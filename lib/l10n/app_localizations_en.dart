@@ -654,6 +654,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolbarEraser => 'Eraser';
 
   @override
+  String toolbarEraserTooltip(String modeName) {
+    return 'Eraser ($modeName) — tap again to configure mode, size & options';
+  }
+
+  @override
   String get toolbarLasso => 'Lasso';
 
   @override
@@ -808,7 +813,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shapePopoverBorderWidth => 'Border width';
 
   @override
-  String get tuningEraserRadius => 'Eraser radius (Whole stroke)';
+  String get eraserModePrecision => 'Precision';
+
+  @override
+  String get eraserModePrecisionHint => 'Partial stroke';
+
+  @override
+  String get eraserModeWholeStroke => 'Standard';
+
+  @override
+  String get eraserModeWholeStrokeHint => 'Whole stroke';
+
+  @override
+  String get eraserPopoverSize => 'Eraser size';
+
+  @override
+  String get eraserSizeSmall => 'S';
+
+  @override
+  String get eraserSizeMedium => 'M';
+
+  @override
+  String get eraserSizeLarge => 'L';
+
+  @override
+  String get eraserPopoverHighlightersTitle => 'Erase highlighters only';
+
+  @override
+  String get eraserPopoverHighlightersSub =>
+      'Keep pen ink untouched while erasing highlights';
+
+  @override
+  String get eraserPopoverAutoDeselectTitle => 'Auto-deselect';
+
+  @override
+  String get eraserPopoverAutoDeselectSub =>
+      'Return to previous writing tool after erasing';
+
+  @override
+  String get eraserPopoverClearPage => 'Clear page';
+
+  @override
+  String get eraserPopoverClearPageHint => 'Undoable (Ctrl+Z)';
+
+  @override
+  String get tuningEraserRadius => 'Eraser radius';
 
   @override
   String get tuningEraseHighlightersOnly => 'Erase highlighters only';

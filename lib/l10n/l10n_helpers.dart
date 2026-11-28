@@ -57,6 +57,12 @@ String localizedLineTypeLabel(AppLocalizations l10n, StrokeLineType t) =>
       StrokeLineType.dotted => l10n.lineDotted,
     };
 
+String localizedEraserModeLabel(AppLocalizations l10n, EraserMode mode) =>
+    switch (mode) {
+      EraserMode.precision => l10n.eraserModePrecision,
+      EraserMode.wholeStroke => l10n.eraserModeWholeStroke,
+    };
+
 String localizedShapeKindLabel(AppLocalizations l10n, PresetShapeKind kind) =>
     switch (kind) {
       PresetShapeKind.square => l10n.shapeSquare,

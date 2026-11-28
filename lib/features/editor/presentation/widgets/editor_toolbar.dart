@@ -6,6 +6,7 @@ import '../../../../l10n/l10n_helpers.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
+import 'eraser_settings_popover.dart';
 import 'page_menu_button.dart';
 import 'pen_settings_popover.dart';
 import 'shape_settings_popover.dart';
@@ -49,6 +50,7 @@ class EditorToolbar extends ConsumerStatefulWidget {
 
 class _EditorToolbarState extends ConsumerState<EditorToolbar> {
   bool _showPenPopover = false;
+  bool _showEraserPopover = false;
   bool _showShapePopover = false;
   bool _showTuningPanel = false;
 
@@ -57,6 +59,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
       notifier.activatePen();
       setState(() {
         _showTuningPanel = false;
+        _showEraserPopover = false;
         _showShapePopover = false;
       });
     } else {
@@ -64,7 +67,32 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
         _showPenPopover = !_showPenPopover;
         if (_showPenPopover) {
           _showTuningPanel = false;
+          _showEraserPopover = false;
           _showShapePopover = false;
+        }
+      });
+    }
+  }
+
+  void _handleEraserButtonTap(
+    EditorToolState state,
+    EditorToolNotifier notifier,
+  ) {
+    if (state.activeMode != EditorActiveMode.strokeEraser) {
+      notifier.selectMode(EditorActiveMode.strokeEraser);
+      setState(() {
+        _showPenPopover = false;
+        _showShapePopover = false;
+        _showTuningPanel = false;
+        _showEraserPopover = false;
+      });
+    } else {
+      setState(() {
+        _showEraserPopover = !_showEraserPopover;
+        if (_showEraserPopover) {
+          _showPenPopover = false;
+          _showShapePopover = false;
+          _showTuningPanel = false;
         }
       });
     }
@@ -78,6 +106,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
       notifier.selectMode(EditorActiveMode.shape);
       setState(() {
         _showPenPopover = false;
+        _showEraserPopover = false;
         _showTuningPanel = false;
         _showShapePopover = true;
       });
@@ -86,6 +115,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
         _showShapePopover = !_showShapePopover;
         if (_showShapePopover) {
           _showPenPopover = false;
+          _showEraserPopover = false;
           _showTuningPanel = false;
         }
       });
@@ -94,9 +124,10 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
 
   void _selectNonPenMode(EditorActiveMode mode, EditorToolNotifier notifier) {
     notifier.selectMode(mode);
-    if (_showPenPopover || _showShapePopover) {
+    if (_showPenPopover || _showEraserPopover || _showShapePopover) {
       setState(() {
         _showPenPopover = false;
+        _showEraserPopover = false;
         _showShapePopover = false;
       });
     }
@@ -343,16 +374,30 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                         notifier,
                       ),
                     ),
-                    ToolbarToolButton(
-                      icon: Icons.cleaning_services_rounded,
+                    // Eraser dropdown button (custom vector icon + chevron)
+                    ToolbarDropdownToolButton(
+                      key: const Key('toolbar_eraser_button'),
+                      tooltip: l10n.toolbarEraserTooltip(
+                        localizedEraserModeLabel(l10n, state.eraserMode),
+                      ),
+                      iconWidget: EraserVectorIcon(
+                        color: state.activeMode == EditorActiveMode.strokeEraser
+                            ? Colors.white
+                            : fgPrimary,
+                        accentColor: state.eraserMode == EraserMode.precision
+                            ? EraserSettingsPopover.precisionAccent
+                            : EraserSettingsPopover.wholeStrokeAccent,
+                      ),
                       label: l10n.toolbarEraser,
                       selected:
                           state.activeMode == EditorActiveMode.strokeEraser,
-                      isDark: isDark,
-                      onTap: () => _selectNonPenMode(
-                        EditorActiveMode.strokeEraser,
-                        notifier,
-                      ),
+                      isPopoverOpen: _showEraserPopover &&
+                          state.activeMode == EditorActiveMode.strokeEraser,
+                      fgPrimary: fgPrimary,
+                      fgMuted: fgMuted,
+                      horizontalPadding: 9,
+                      fontWeight: FontWeight.w600,
+                      onTap: () => _handleEraserButtonTap(state, notifier),
                     ),
                     ToolbarToolButton(
                       icon: Icons.gesture_rounded,
@@ -406,9 +451,12 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                       selected: false,
                       isDark: isDark,
                       onTap: () {
-                        if (_showPenPopover || _showShapePopover) {
+                        if (_showPenPopover ||
+                            _showEraserPopover ||
+                            _showShapePopover) {
                           setState(() {
                             _showPenPopover = false;
+                            _showEraserPopover = false;
                             _showShapePopover = false;
                           });
                         }
@@ -513,6 +561,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                         _showTuningPanel = !_showTuningPanel;
                         if (_showTuningPanel) {
                           _showPenPopover = false;
+                          _showEraserPopover = false;
                           _showShapePopover = false;
                         }
                       }),
@@ -545,6 +594,18 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
               PenSettingsPopover(
                 state: state,
                 notifier: notifier,
+              ),
+
+            if (_showEraserPopover &&
+                state.activeMode == EditorActiveMode.strokeEraser)
+              EraserSettingsPopover(
+                state: state,
+                notifier: notifier,
+                canClearPage: !canvasController.document.isEmpty,
+                onClearPage: () {
+                  canvasController.clearPage();
+                  setState(() => _showEraserPopover = false);
+                },
               ),
 
             if (_showShapePopover)

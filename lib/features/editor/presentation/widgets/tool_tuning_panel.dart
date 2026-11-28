@@ -57,12 +57,38 @@ class ToolTuningPanel extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (state.activeMode == EditorActiveMode.strokeEraser) ...[
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: Text(
+                          l10n.eraserModePrecision,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        selected: state.eraserMode == EraserMode.precision,
+                        onSelected: (_) =>
+                            notifier.setEraserMode(EraserMode.precision),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      ChoiceChip(
+                        label: Text(
+                          l10n.eraserModeWholeStroke,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        selected: state.eraserMode == EraserMode.wholeStroke,
+                        onSelected: (_) =>
+                            notifier.setEraserMode(EraserMode.wholeStroke),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
                   _TuningSliderRow(
                     label: l10n.tuningEraserRadius,
                     valueText: '${state.eraserRadius.toStringAsFixed(0)} pt',
                     value: state.eraserRadius,
                     min: 4,
-                    max: 36,
+                    max: 40,
                     fgPrimary: fgPrimary,
                     fgMuted: fgMuted,
                     onChanged: notifier.setEraserRadius,
@@ -76,6 +102,16 @@ class ToolTuningPanel extends StatelessWidget {
                     ),
                     value: state.eraseHighlightersOnly,
                     onChanged: notifier.setEraseHighlightersOnly,
+                  ),
+                  SwitchListTile.adaptive(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      l10n.eraserPopoverAutoDeselectTitle,
+                      style: TextStyle(fontSize: 13, color: fgPrimary),
+                    ),
+                    value: state.eraserAutoDeselect,
+                    onChanged: notifier.setEraserAutoDeselect,
                   ),
                 ] else if (state.activeMode ==
                     EditorActiveMode.highlighter) ...[

@@ -25,6 +25,7 @@ final class InputRouter {
     required this.readToolState,
     required this.readSelectedObjectId,
     this.onSelectObject,
+    this.onEraseAutoDeselect,
     VoidCallback? onUnfocusText,
     bool Function()? isSpacePressed,
     bool Function()? isCtrlPressed,
@@ -42,6 +43,7 @@ final class InputRouter {
   final EditorToolState Function() readToolState;
   final String? Function() readSelectedObjectId;
   final ValueChanged<String?>? onSelectObject;
+  final VoidCallback? onEraseAutoDeselect;
 
   final VoidCallback _onUnfocusText;
   final bool Function() _isSpacePressed;
@@ -57,6 +59,7 @@ final class InputRouter {
   final ValueNotifier<String?> activeGesturePageId = ValueNotifier<String?>(null);
 
   PageSlot? _activeGestureSlot;
+  EditorPageSession? _hoveredEraserPage;
   final Map<int, Offset> _touchPointers = <int, Offset>{};
   final Set<int> _objectClaimedPointers = <int>{};
   _TouchVelocityTracker? _touchVelocityTracker;
@@ -532,6 +535,49 @@ final class InputRouter {
     }
   }
 
+  void handlePointerHover(PointerHoverEvent event) {
+    if (!notebook.hasPages) {
+      clearHoverCursor();
+      return;
+    }
+    final toolState = readToolState();
+    final showEraserHover =
+        toolState.activeMode == EditorActiveMode.strokeEraser ||
+            event.kind == PointerDeviceKind.invertedStylus;
+    if (!showEraserHover || isMousePanning.value) {
+      clearHoverCursor();
+      return;
+    }
+
+    final stripPos = viewport.viewportToStrip(event.localPosition);
+    final targetSlot = viewport.findSlotForStripPos(stripPos);
+    if (targetSlot == null) {
+      clearHoverCursor();
+      return;
+    }
+
+    final page = targetSlot.page;
+    if (_hoveredEraserPage != null && _hoveredEraserPage != page) {
+      _hoveredEraserPage!.canvasController.clearEraserHover();
+    }
+    _hoveredEraserPage = page;
+    final pagePos = ViewportController.stripToPage(stripPos, targetSlot);
+    page.canvasController.updateEraserHover(
+      pagePos,
+      radius: toolState.eraserRadius,
+      mode: toolState.eraserMode,
+    );
+  }
+
+  /// Clears any hover-only eraser cursor (e.g., when pointer exits canvas or
+  /// user switches away from the Eraser tool).
+  void clearHoverCursor() {
+    final prev = _hoveredEraserPage;
+    if (prev == null) return;
+    _hoveredEraserPage = null;
+    prev.canvasController.clearEraserHover();
+  }
+
   void handlePointerSignal(PointerSignalEvent event) {
     viewport.stopFling();
     if (event is PointerScrollEvent) {
@@ -618,9 +664,22 @@ final class InputRouter {
       page.addObjectUndoable(positioned);
       onSelectObject?.call(positioned.id);
     };
+    page.canvasController.onEraseGestureCompleted = ({
+      required bool didErase,
+      required bool wasForcedEraser,
+    }) {
+      if (wasForcedEraser) return;
+      final toolState = readToolState();
+      if (toolState.activeMode == EditorActiveMode.strokeEraser &&
+          toolState.eraserAutoDeselect) {
+        clearHoverCursor();
+        onEraseAutoDeselect?.call();
+      }
+    };
   }
 
   void dispose() {
+    clearHoverCursor();
     final activePage = _activeGestureSlot?.page;
     final ptrId = activePage?.canvasController.activePointerId;
     if (activePage != null && ptrId != null) {

@@ -71,6 +71,8 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
       readToolState: () => ref.read(editorToolProvider),
       readSelectedObjectId: () => widget.selectedObjectId,
       onSelectObject: widget.onSelectObject,
+      onEraseAutoDeselect: () =>
+          ref.read(editorToolProvider.notifier).returnToPreviousWritingTool(),
     );
     _cullingListenable = Listenable.merge(<Listenable>[
       _viewport.cullingRevision,
@@ -101,7 +103,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
   MouseCursor _cursorFor(EditorToolState state, {required bool isMousePanning}) {
     if (isMousePanning) return SystemMouseCursors.grabbing;
     return switch (state.activeMode) {
-      EditorActiveMode.strokeEraser => SystemMouseCursors.cell,
+      EditorActiveMode.strokeEraser => SystemMouseCursors.precise,
       EditorActiveMode.textBox => SystemMouseCursors.text,
       EditorActiveMode.stickyNote => SystemMouseCursors.click,
       EditorActiveMode.shape => SystemMouseCursors.precise,
@@ -296,6 +298,14 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
   @override
   Widget build(BuildContext context) {
     final toolState = ref.watch(editorToolProvider);
+    ref.listen<EditorActiveMode>(
+      editorToolProvider.select((s) => s.activeMode),
+      (prev, next) {
+        if (next != EditorActiveMode.strokeEraser) {
+          _inputRouter.clearHoverCursor();
+        }
+      },
+    );
     final objectsInteractive =
         toolState.activeMode.isObjectTool || widget.selectedObjectId != null;
 
@@ -372,10 +382,12 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
             valueListenable: _inputRouter.isMousePanning,
             builder: (context, isMousePanning, child) => MouseRegion(
               cursor: _cursorFor(toolState, isMousePanning: isMousePanning),
+              onExit: (_) => _inputRouter.clearHoverCursor(),
               child: child,
             ),
             child: Listener(
               behavior: HitTestBehavior.opaque,
+              onPointerHover: _inputRouter.handlePointerHover,
               onPointerDown: _inputRouter.handlePointerDown,
               onPointerMove: _inputRouter.handlePointerMove,
               onPointerUp: _inputRouter.handlePointerUp,

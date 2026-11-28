@@ -1196,6 +1196,12 @@ abstract class AppLocalizations {
   /// **'Eraser'**
   String get toolbarEraser;
 
+  /// No description provided for @toolbarEraserTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Eraser ({modeName}) — tap again to configure mode, size & options'**
+  String toolbarEraserTooltip(String modeName);
+
   /// No description provided for @toolbarLasso.
   ///
   /// In en, this message translates to:
@@ -1472,10 +1478,94 @@ abstract class AppLocalizations {
   /// **'Border width'**
   String get shapePopoverBorderWidth;
 
+  /// No description provided for @eraserModePrecision.
+  ///
+  /// In en, this message translates to:
+  /// **'Precision'**
+  String get eraserModePrecision;
+
+  /// No description provided for @eraserModePrecisionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial stroke'**
+  String get eraserModePrecisionHint;
+
+  /// No description provided for @eraserModeWholeStroke.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get eraserModeWholeStroke;
+
+  /// No description provided for @eraserModeWholeStrokeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole stroke'**
+  String get eraserModeWholeStrokeHint;
+
+  /// No description provided for @eraserPopoverSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Eraser size'**
+  String get eraserPopoverSize;
+
+  /// No description provided for @eraserSizeSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'S'**
+  String get eraserSizeSmall;
+
+  /// No description provided for @eraserSizeMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'M'**
+  String get eraserSizeMedium;
+
+  /// No description provided for @eraserSizeLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'L'**
+  String get eraserSizeLarge;
+
+  /// No description provided for @eraserPopoverHighlightersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase highlighters only'**
+  String get eraserPopoverHighlightersTitle;
+
+  /// No description provided for @eraserPopoverHighlightersSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep pen ink untouched while erasing highlights'**
+  String get eraserPopoverHighlightersSub;
+
+  /// No description provided for @eraserPopoverAutoDeselectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-deselect'**
+  String get eraserPopoverAutoDeselectTitle;
+
+  /// No description provided for @eraserPopoverAutoDeselectSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to previous writing tool after erasing'**
+  String get eraserPopoverAutoDeselectSub;
+
+  /// No description provided for @eraserPopoverClearPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear page'**
+  String get eraserPopoverClearPage;
+
+  /// No description provided for @eraserPopoverClearPageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Undoable (Ctrl+Z)'**
+  String get eraserPopoverClearPageHint;
+
   /// No description provided for @tuningEraserRadius.
   ///
   /// In en, this message translates to:
-  /// **'Eraser radius (Whole stroke)'**
+  /// **'Eraser radius'**
   String get tuningEraserRadius;
 
   /// No description provided for @tuningEraseHighlightersOnly.

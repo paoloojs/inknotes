@@ -369,6 +369,12 @@
   },
   "toolbarHighlighter": "Highlighter",
   "toolbarEraser": "Eraser",
+  "toolbarEraserTooltip": "Eraser ({modeName}) — tap again to configure mode, size & options",
+  "@toolbarEraserTooltip": {
+    "placeholders": {
+      "modeName": {"type": "String"}
+    }
+  },
   "toolbarLasso": "Lasso",
   "toolbarShapes": "Shapes",
   "toolbarShapesTooltip": "Preset shapes ({shapeName})",
@@ -439,7 +445,22 @@
   "shapePopoverWhiteTooltip": "White",
   "shapePopoverBorderWidth": "Border width",
 
-  "tuningEraserRadius": "Eraser radius (Whole stroke)",
+  "eraserModePrecision": "Precision",
+  "eraserModePrecisionHint": "Partial stroke",
+  "eraserModeWholeStroke": "Standard",
+  "eraserModeWholeStrokeHint": "Whole stroke",
+  "eraserPopoverSize": "Eraser size",
+  "eraserSizeSmall": "S",
+  "eraserSizeMedium": "M",
+  "eraserSizeLarge": "L",
+  "eraserPopoverHighlightersTitle": "Erase highlighters only",
+  "eraserPopoverHighlightersSub": "Keep pen ink untouched while erasing highlights",
+  "eraserPopoverAutoDeselectTitle": "Auto-deselect",
+  "eraserPopoverAutoDeselectSub": "Return to previous writing tool after erasing",
+  "eraserPopoverClearPage": "Clear page",
+  "eraserPopoverClearPageHint": "Undoable (Ctrl+Z)",
+
+  "tuningEraserRadius": "Eraser radius",
   "tuningEraseHighlightersOnly": "Erase highlighters only",
   "tuningHighlighterWidth": "Highlighter thickness",
   "tuningCurveSmoothing": "Curve smoothing (Catmull-Rom)",

@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/editor_tool_state.dart';
 import '../state/canvas_controller.dart';
 import 'shape_object_painter.dart';
 import 'stroke_renderer.dart';
@@ -181,25 +182,88 @@ final class ActiveOverlayPainter extends CustomPainter {
       );
     }
 
-    // 3. Eraser cursor ring.
+    // 3. Bi-color eraser cursor ring (amber for Precision, red for Standard)
+    //    with outer dark + inner light high-contrast rings and 2px center
+    //    crosshair so it remains crisp on both white/cream and dark paper.
     final cursor = controller.eraserCursor;
     if (cursor != null) {
       final center = Offset(cursor.x, cursor.y);
       final r = controller.eraserRadius;
+      final isPrecision = controller.eraserCursorMode == EraserMode.precision;
+      final accent = isPrecision
+          ? const Color(0xFFFF9800)
+          : const Color(0xFFF44336);
+      final fillAlpha = controller.isEraserActivelyDragging ? 0.16 : 0.09;
+
+      // Translucent mode tint fill.
       canvas.drawCircle(
         center,
         r,
         Paint()
-          ..color = const Color(0xFFEF4444).withValues(alpha: 0.12)
-          ..style = PaintingStyle.fill,
+          ..color = accent.withValues(alpha: fillAlpha)
+          ..style = PaintingStyle.fill
+          ..isAntiAlias = true,
       );
+      // Outer high-contrast dark ring (visible on light paper).
+      canvas.drawCircle(
+        center,
+        r + 0.75,
+        Paint()
+          ..color = const Color(0xFF0F172A).withValues(alpha: 0.82)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..isAntiAlias = true,
+      );
+      // Inner high-contrast light ring (visible on dark paper).
+      canvas.drawCircle(
+        center,
+        (r - 0.75).clamp(1.0, double.infinity),
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.92)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.3
+          ..isAntiAlias = true,
+      );
+      // Colored mode indicator ring right on the true eraser radius.
       canvas.drawCircle(
         center,
         r,
         Paint()
-          ..color = const Color(0xFFEF4444).withValues(alpha: 0.75)
+          ..color = accent.withValues(alpha: 0.88)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2,
+          ..strokeWidth = 1.15
+          ..isAntiAlias = true,
+      );
+
+      // 2px center crosshair (dark halo + light core for dual-surface contrast).
+      const crossHalf = 2.0;
+      final crossHalo = Paint()
+        ..color = const Color(0xFF0F172A).withValues(alpha: 0.85)
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round;
+      final crossCore = Paint()
+        ..color = Colors.white.withValues(alpha: 0.95)
+        ..strokeWidth = 1.0
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(
+        Offset(center.dx - crossHalf, center.dy),
+        Offset(center.dx + crossHalf, center.dy),
+        crossHalo,
+      );
+      canvas.drawLine(
+        Offset(center.dx, center.dy - crossHalf),
+        Offset(center.dx, center.dy + crossHalf),
+        crossHalo,
+      );
+      canvas.drawLine(
+        Offset(center.dx - crossHalf, center.dy),
+        Offset(center.dx + crossHalf, center.dy),
+        crossCore,
+      );
+      canvas.drawLine(
+        Offset(center.dx, center.dy - crossHalf),
+        Offset(center.dx, center.dy + crossHalf),
+        crossCore,
       );
     }
 

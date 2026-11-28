@@ -146,6 +146,12 @@ final class CanvasController {
   /// Optional callback fired when a preset shape drag finishes.
   void Function(ShapePageObject shape)? onShapeCreated;
 
+  /// Optional callback fired when an erasing gesture completes (`PointerUp`).
+  /// [wasForcedEraser] is true when erasing was triggered via an inverted
+  /// stylus tail while another tool remained selected.
+  void Function({required bool didErase, required bool wasForcedEraser})?
+      onEraseGestureCompleted;
+
   /// Providers wired by [EditorPageSession] so Scribble-to-erase can detect and
   /// remove preset [ShapePageObject]s together with ink strokes in ONE Undo/Redo step.
   List<ScribbleShapeTarget> Function()? shapeTargetsProvider;
@@ -175,10 +181,20 @@ final class CanvasController {
   Vec2? _holdAnchorPos;
   RecognizedShape? _recognizedShape;
 
-  // StrokeEraser state
-  StrokeEraser? _activeEraser;
+  // Eraser state (supports both PrecisionEraser and Whole-Stroke StrokeEraser)
+  EraserStrategy? _activeEraser;
+  EraserMode _activeEraserMode = EraserMode.wholeStroke;
+  bool _wasForcedEraser = false;
   Vec2? _eraserCursor;
-  final List<Stroke> _transientErasedStrokes = <Stroke>[];
+  Vec2? _eraserHoverCursor;
+  double _eraserHoverRadius = 12.0;
+  EraserMode _eraserHoverMode = EraserMode.wholeStroke;
+
+  /// Pre-existing strokes removed or split during the current erase gesture.
+  final Map<String, Stroke> _erasedOriginals = <String, Stroke>{};
+
+  /// Newly created split fragments still alive in the current erase gesture.
+  final Map<String, Stroke> _erasedCreated = <String, Stroke>{};
 
   // Lasso state
   final List<Vec2> _lassoTrail = <Vec2>[];
@@ -274,8 +290,34 @@ final class CanvasController {
     _liveBakedPictureVersion = -1;
   }
 
-  Vec2? get eraserCursor => _eraserCursor;
-  double get eraserRadius => _activeEraser?.radius ?? 12.0;
+  Vec2? get eraserCursor => _eraserCursor ?? _eraserHoverCursor;
+  double get eraserRadius => _activeEraser?.radius ?? _eraserHoverRadius;
+  EraserMode get eraserCursorMode =>
+      _activeEraser != null ? _activeEraserMode : _eraserHoverMode;
+  bool get isEraserActivelyDragging => _session == _GestureSessionKind.erasing;
+
+  /// Updates the hover-only eraser cursor on Layer 3 without rebuilding widgets.
+  void updateEraserHover(
+    Vec2 pagePos, {
+    required double radius,
+    required EraserMode mode,
+  }) {
+    _eraserHoverCursor = pagePos;
+    _eraserHoverRadius = radius;
+    _eraserHoverMode = mode;
+    if (_session != _GestureSessionKind.erasing) {
+      _activeLayerSignal.notify();
+    }
+  }
+
+  /// Clears any hover-only eraser cursor from Layer 3.
+  void clearEraserHover() {
+    if (_eraserHoverCursor == null) return;
+    _eraserHoverCursor = null;
+    if (_session != _GestureSessionKind.erasing) {
+      _activeLayerSignal.notify();
+    }
+  }
 
   List<Vec2> get lassoTrail => _lassoTrail;
   LassoSelection get lassoSelection => _lassoSelection;
@@ -323,7 +365,12 @@ final class CanvasController {
 
     if (forceEraser || toolState.activeMode == EditorActiveMode.strokeEraser) {
       clearLassoSelection();
-      _beginEraser(pagePos, toolState.toStrokeEraser());
+      _beginEraser(
+        pagePos,
+        toolState.toEraser(),
+        mode: toolState.eraserMode,
+        wasForcedEraser: forceEraser,
+      );
       return;
     }
 
@@ -463,13 +510,26 @@ final class CanvasController {
         _inputFilter = null;
         _recognizedShape = null;
       case _GestureSessionKind.erasing:
-        if (_transientErasedStrokes.isNotEmpty) {
-          document.insertStrokesInternal(_transientErasedStrokes);
-          _transientErasedStrokes.clear();
+        final hadChanges =
+            _erasedOriginals.isNotEmpty || _erasedCreated.isNotEmpty;
+        if (_erasedCreated.isNotEmpty) {
+          document.removeStrokeIdsInternal(_erasedCreated.keys);
+          _erasedCreated.clear();
+        }
+        if (_erasedOriginals.isNotEmpty) {
+          document.insertStrokesInternal(_erasedOriginals.values);
+          _erasedOriginals.clear();
+        }
+        if (hadChanges) {
+          diagnostics.value = diagnostics.value.copyWith(
+            strokeCount: document.strokeCount,
+            cacheRebuilds: inkCache.rebuildCount + 1,
+          );
           _bumpCommittedLayer();
         }
         _eraserCursor = null;
         _activeEraser = null;
+        _wasForcedEraser = false;
       case _GestureSessionKind.lassoDraw:
         _lassoTrail.clear();
       case _GestureSessionKind.lassoDrag:
@@ -970,13 +1030,23 @@ final class CanvasController {
     }
   }
 
-  // --- StrokeEraser (v1) implementation ---
+  // --- Eraser (Precision partial-stroke & Whole-Stroke) implementation ---
 
-  void _beginEraser(Vec2 pagePos, StrokeEraser eraser) {
+  void _beginEraser(
+    Vec2 pagePos,
+    EraserStrategy eraser, {
+    required EraserMode mode,
+    required bool wasForcedEraser,
+  }) {
     _session = _GestureSessionKind.erasing;
     _activeEraser = eraser;
+    _activeEraserMode = mode;
+    _wasForcedEraser = wasForcedEraser;
     _eraserCursor = pagePos;
-    _transientErasedStrokes.clear();
+    _eraserHoverRadius = eraser.radius;
+    _eraserHoverMode = mode;
+    _erasedOriginals.clear();
+    _erasedCreated.clear();
 
     final result = eraser.erasePoint(pagePos, document.spatialIndex);
     _applyTransientErase(result);
@@ -997,8 +1067,21 @@ final class CanvasController {
   void _applyTransientErase(EraserStepResult result) {
     if (!result.hasChanges) return;
     final removed = document.removeStrokesTransient(result.removedStrokeIds);
-    if (removed.isEmpty) return;
-    _transientErasedStrokes.addAll(removed);
+    if (removed.isEmpty && result.addedStrokes.isEmpty) return;
+
+    for (final s in removed) {
+      if (_erasedCreated.remove(s.id) == null) {
+        _erasedOriginals[s.id] = s;
+      }
+    }
+
+    if (result.addedStrokes.isNotEmpty) {
+      document.insertStrokesInternal(result.addedStrokes);
+      for (final s in result.addedStrokes) {
+        _erasedCreated[s.id] = s;
+      }
+    }
+
     diagnostics.value = diagnostics.value.copyWith(
       strokeCount: document.strokeCount,
       cacheRebuilds: inkCache.rebuildCount + 1,
@@ -1007,14 +1090,49 @@ final class CanvasController {
   }
 
   void _finishEraser() {
-    if (_transientErasedStrokes.isNotEmpty) {
-      document.commitTransientRemovals(List<Stroke>.of(_transientErasedStrokes));
-      _transientErasedStrokes.clear();
+    final hadChanges =
+        _erasedOriginals.isNotEmpty || _erasedCreated.isNotEmpty;
+    if (hadChanges) {
+      final removedOrig = List<Stroke>.of(_erasedOriginals.values);
+      final addedFinal = List<Stroke>.of(_erasedCreated.values);
+      _erasedOriginals.clear();
+      _erasedCreated.clear();
+
+      if (addedFinal.isEmpty) {
+        document.commitTransientRemovals(removedOrig);
+      } else {
+        document.pushAppliedCustomAction(
+          onApply: () {
+            if (removedOrig.isNotEmpty) {
+              document.removeStrokeIdsInternal(removedOrig.map((s) => s.id));
+            }
+            if (addedFinal.isNotEmpty) {
+              document.insertStrokesInternal(addedFinal);
+            }
+          },
+          onRevert: () {
+            if (addedFinal.isNotEmpty) {
+              document.removeStrokeIdsInternal(addedFinal.map((s) => s.id));
+            }
+            if (removedOrig.isNotEmpty) {
+              document.insertStrokesInternal(removedOrig);
+            }
+          },
+        );
+      }
       _toolbarStateSignal.notify();
     }
+
+    final forced = _wasForcedEraser;
     _eraserCursor = null;
     _activeEraser = null;
+    _wasForcedEraser = false;
     _activeLayerSignal.notify();
+
+    onEraseGestureCompleted?.call(
+      didErase: hadChanges,
+      wasForcedEraser: forced,
+    );
   }
 
   // --- Lasso selection & drag implementation ---

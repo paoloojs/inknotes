@@ -1,5 +1,23 @@
 import '../../../core/ink_engine/ink_engine.dart';
 import 'page_objects.dart';
+import 'precision_eraser.dart';
+
+/// Eraser cutting behavior: partial-stroke splitting vs whole-stroke removal.
+enum EraserMode {
+  /// Splits intersected strokes cleanly around the eraser radius.
+  precision,
+
+  /// Removes any entire stroke touched by the eraser trail.
+  wholeStroke;
+
+  static EraserMode fromStorageName(String? value) {
+    if (value == null) return EraserMode.wholeStroke;
+    for (final m in EraserMode.values) {
+      if (m.name == value) return m;
+    }
+    return EraserMode.wholeStroke;
+  }
+}
 
 /// User-selected application UI language (`system` follows device locale).
 enum AppLanguage {
@@ -141,14 +159,17 @@ final class EditorToolState {
   const EditorToolState({
     this.activeMode = EditorActiveMode.fountainPen,
     this.lastPenMode = EditorActiveMode.fountainPen,
+    this.lastWritingMode = EditorActiveMode.fountainPen,
     this.penColorArgb = 0xFF1A1D24,
     this.penColorFollowsTheme = true,
     this.penLineType = StrokeLineType.solid,
     this.highlighterColorArgb = 0xFFFFE066,
     this.penWidth = 2.6,
     this.highlighterWidth = 16.0,
+    this.eraserMode = EraserMode.wholeStroke,
     this.eraserRadius = 12.0,
     this.eraseHighlightersOnly = false,
+    this.eraserAutoDeselect = false,
     this.smoothing = 0.35,
     this.streamline = 0.0,
     this.pressureSensitivity = 0.72,
@@ -171,14 +192,23 @@ final class EditorToolState {
 
   final EditorActiveMode activeMode;
   final EditorActiveMode lastPenMode;
+
+  /// Most recent writing tool (pen or highlighter) used before switching to
+  /// eraser, restored when [eraserAutoDeselect] is enabled.
+  final EditorActiveMode lastWritingMode;
   final int penColorArgb;
   final bool penColorFollowsTheme;
   final StrokeLineType penLineType;
   final int highlighterColorArgb;
   final double penWidth;
   final double highlighterWidth;
+  final EraserMode eraserMode;
   final double eraserRadius;
   final bool eraseHighlightersOnly;
+
+  /// When true, lifting the eraser pointer automatically restores
+  /// [lastWritingMode] (previous pen or highlighter).
+  final bool eraserAutoDeselect;
   final double smoothing;
   final double streamline;
   final double pressureSensitivity;
@@ -279,17 +309,29 @@ final class EditorToolState {
         eraseHighlightersOnly: eraseHighlightersOnly,
       );
 
+  /// Creates the active [EraserStrategy] matching [eraserMode].
+  EraserStrategy toEraser() => switch (eraserMode) {
+        EraserMode.precision => PrecisionEraser(
+            radius: eraserRadius,
+            eraseHighlightersOnly: eraseHighlightersOnly,
+          ),
+        EraserMode.wholeStroke => toStrokeEraser(),
+      };
+
   EditorToolState copyWith({
     EditorActiveMode? activeMode,
     EditorActiveMode? lastPenMode,
+    EditorActiveMode? lastWritingMode,
     int? penColorArgb,
     bool? penColorFollowsTheme,
     StrokeLineType? penLineType,
     int? highlighterColorArgb,
     double? penWidth,
     double? highlighterWidth,
+    EraserMode? eraserMode,
     double? eraserRadius,
     bool? eraseHighlightersOnly,
+    bool? eraserAutoDeselect,
     double? smoothing,
     double? streamline,
     double? pressureSensitivity,
@@ -312,15 +354,18 @@ final class EditorToolState {
       EditorToolState(
         activeMode: activeMode ?? this.activeMode,
         lastPenMode: lastPenMode ?? this.lastPenMode,
+        lastWritingMode: lastWritingMode ?? this.lastWritingMode,
         penColorArgb: penColorArgb ?? this.penColorArgb,
         penColorFollowsTheme: penColorFollowsTheme ?? this.penColorFollowsTheme,
         penLineType: penLineType ?? this.penLineType,
         highlighterColorArgb: highlighterColorArgb ?? this.highlighterColorArgb,
         penWidth: penWidth ?? this.penWidth,
         highlighterWidth: highlighterWidth ?? this.highlighterWidth,
+        eraserMode: eraserMode ?? this.eraserMode,
         eraserRadius: eraserRadius ?? this.eraserRadius,
         eraseHighlightersOnly:
             eraseHighlightersOnly ?? this.eraseHighlightersOnly,
+        eraserAutoDeselect: eraserAutoDeselect ?? this.eraserAutoDeselect,
         smoothing: smoothing ?? this.smoothing,
         streamline: streamline ?? this.streamline,
         pressureSensitivity: pressureSensitivity ?? this.pressureSensitivity,

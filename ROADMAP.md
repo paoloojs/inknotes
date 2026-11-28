@@ -28,7 +28,7 @@
 | | **M3** | `ViewportController` & `InputRouter` Extraction (Zero `setState` Pan/Zoom + Fling) | Medium | Completed |
 | | **M4** | O(1) Incremental Live Stroke Baking, LRU Picture Cache & Lazy Page Hydration | Medium | Completed |
 | | **M5** | Modular UI/Repository Refactor & Persistent Editor Preferences (`preferences.json`) | Medium | Completed |
-| **Block 2**<br>*UX & Core Parity* | **M6** | Precision Eraser (`PrecisionEraser`), Bi-Color Cursor, Auto-Deselect & Compact Pill | Medium | Planned |
+| **Block 2**<br>*UX & Core Parity* | **M6** | Precision Eraser (`PrecisionEraser`), Bi-Color Cursor, Auto-Deselect & Compact Pill | Medium | Completed |
 | | **M7** | Advanced Lasso: Freehand/Rect, Full-Selection, Object Lock, Screenshot & Floating Toolbar | High | Planned |
 | | **M8** | 3 Quick Pen Slots, Read-Only Mode, Lock Zoom, Keep Screen On & "Back to Page" Pill | Low | Planned |
 | | **M9** | Outline/TOC (Manual + PDF TOC), Jump to Page N, In-Notebook Search & PDF Reading Filters | Medium | Planned |
@@ -78,7 +78,7 @@
 
 ## Block 2 — UX Polish & Core Parity
 
-### M6 — Precision Eraser (`PrecisionEraser`), Auto-Deselect & Compact Eraser Pill
+### M6 — Precision Eraser (`PrecisionEraser`), Auto-Deselect & Compact Eraser Pill *(Completed)*
 - **Goal:** Add partial-stroke **Precision Eraser** alongside Whole-Stroke Eraser, preserving width/pressure on cut fragments with atomic `ReplaceStrokesCommand` Undo/Redo.
 - **UI & Ergonomics:** Compact secondary pill under toolbar (`Precision` / `Whole Stroke`, `Highlighters only`, **Eraser Auto-Deselect** toggle to switch back automatically to the previous tool after finishing an erase stroke, and 3 quick diameter dots), bi-color canvas cursor (translucent amber `#FF9800` for Precision vs red `#F44336` for Whole Stroke with `2px` center crosshair), custom vector eraser icon, and 1-finger touch-erase deferral to avoid accidental erases during pinch-zoom.
 - **Complexity:** Medium

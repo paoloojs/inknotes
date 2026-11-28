@@ -659,6 +659,11 @@ class AppLocalizationsIt extends AppLocalizations {
   String get toolbarEraser => 'Gomma';
 
   @override
+  String toolbarEraserTooltip(String modeName) {
+    return 'Gomma ($modeName) — tocca di nuovo per modalità, dimensione e opzioni';
+  }
+
+  @override
   String get toolbarLasso => 'Lazo';
 
   @override
@@ -815,7 +820,51 @@ class AppLocalizationsIt extends AppLocalizations {
   String get shapePopoverBorderWidth => 'Spessore bordo';
 
   @override
-  String get tuningEraserRadius => 'Raggio Gomma (Tratto Intero)';
+  String get eraserModePrecision => 'Precisione';
+
+  @override
+  String get eraserModePrecisionHint => 'Tratto parziale';
+
+  @override
+  String get eraserModeWholeStroke => 'Standard';
+
+  @override
+  String get eraserModeWholeStrokeHint => 'Tratto intero';
+
+  @override
+  String get eraserPopoverSize => 'Dimensione gomma';
+
+  @override
+  String get eraserSizeSmall => 'S';
+
+  @override
+  String get eraserSizeMedium => 'M';
+
+  @override
+  String get eraserSizeLarge => 'L';
+
+  @override
+  String get eraserPopoverHighlightersTitle => 'Cancella solo evidenziatori';
+
+  @override
+  String get eraserPopoverHighlightersSub =>
+      'Preserva l\'inchiostro penna cancellando solo gli evidenziatori';
+
+  @override
+  String get eraserPopoverAutoDeselectTitle => 'Deseleziona automaticamente';
+
+  @override
+  String get eraserPopoverAutoDeselectSub =>
+      'Torna allo strumento di scrittura precedente dopo aver cancellato';
+
+  @override
+  String get eraserPopoverClearPage => 'Pulisci pagina';
+
+  @override
+  String get eraserPopoverClearPageHint => 'Annullabile (Ctrl+Z)';
+
+  @override
+  String get tuningEraserRadius => 'Raggio Gomma';
 
   @override
   String get tuningEraseHighlightersOnly => 'Cancella solo evidenziatore';

@@ -22,6 +22,7 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
   Timer? _saveTimer;
   Future<void>? _hydrationFuture;
   Future<void>? _activeSaveFuture;
+  EditorToolState _latestState = const EditorToolState();
   bool _hasUserMutated = false;
   bool _hasPendingSave = false;
 
@@ -30,6 +31,7 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     _saveTimer?.cancel();
     _saveTimer = null;
     _activeSaveFuture = null;
+    _latestState = const EditorToolState();
     _hasUserMutated = false;
     _hasPendingSave = false;
 
@@ -39,7 +41,7 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
       _saveTimer = null;
       if (_hasPendingSave) {
         _hasPendingSave = false;
-        unawaited(_enqueueSave(store, state));
+        unawaited(_enqueueSave(store, _latestState));
       }
     });
 
@@ -77,11 +79,13 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
   Future<void> _hydrateFromStore(EditorPreferencesStore store) async {
     final loaded = await store.load();
     if (!ref.mounted || _hasUserMutated) return;
+    _latestState = loaded;
     state = loaded;
   }
 
   void _update(EditorToolState next) {
     _hasUserMutated = true;
+    _latestState = next;
     state = next;
     _hasPendingSave = true;
     _saveTimer?.cancel();
@@ -90,21 +94,29 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
       _saveTimer = null;
       if (!ref.mounted || !_hasPendingSave) return;
       _hasPendingSave = false;
-      unawaited(_enqueueSave(store, state));
+      unawaited(_enqueueSave(store, _latestState));
     });
   }
 
   void selectMode(EditorActiveMode mode) {
+    final isWriting =
+        mode.isPenTool || mode == EditorActiveMode.highlighter;
     _update(
       state.copyWith(
         activeMode: mode,
         lastPenMode: mode.isPenTool ? mode : state.lastPenMode,
+        lastWritingMode: isWriting ? mode : state.lastWritingMode,
       ),
     );
   }
 
   void activatePen() {
-    _update(state.copyWith(activeMode: state.lastPenMode));
+    _update(
+      state.copyWith(
+        activeMode: state.lastPenMode,
+        lastWritingMode: state.lastPenMode,
+      ),
+    );
   }
 
   void selectPenType(EditorActiveMode penMode) {
@@ -113,8 +125,20 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
       state.copyWith(
         activeMode: penMode,
         lastPenMode: penMode,
+        lastWritingMode: penMode,
       ),
     );
+  }
+
+  /// Restores the most recent writing tool (pen or highlighter) when
+  /// Eraser Auto-Deselect is enabled.
+  void returnToPreviousWritingTool() {
+    if (state.activeMode != EditorActiveMode.strokeEraser) return;
+    final target = (state.lastWritingMode.isPenTool ||
+            state.lastWritingMode == EditorActiveMode.highlighter)
+        ? state.lastWritingMode
+        : state.lastPenMode;
+    _update(state.copyWith(activeMode: target));
   }
 
   void setColor(int argb) {
@@ -160,12 +184,20 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     }
   }
 
+  void setEraserMode(EraserMode mode) {
+    _update(state.copyWith(eraserMode: mode));
+  }
+
   void setEraserRadius(double radius) {
     _update(state.copyWith(eraserRadius: radius.clamp(4.0, 40.0)));
   }
 
   void setEraseHighlightersOnly(bool value) {
     _update(state.copyWith(eraseHighlightersOnly: value));
+  }
+
+  void setEraserAutoDeselect(bool value) {
+    _update(state.copyWith(eraserAutoDeselect: value));
   }
 
   void setSmoothing(double value) {

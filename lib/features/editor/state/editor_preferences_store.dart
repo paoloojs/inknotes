@@ -69,14 +69,17 @@ final class EditorPreferencesStore {
         'version': currentVersion,
         'activeMode': state.activeMode.name,
         'lastPenMode': state.lastPenMode.name,
+        'lastWritingMode': state.lastWritingMode.name,
         'penColorArgb': state.penColorArgb,
         'penColorFollowsTheme': state.penColorFollowsTheme,
         'penLineType': state.penLineType.name,
         'highlighterColorArgb': state.highlighterColorArgb,
         'penWidth': state.penWidth,
         'highlighterWidth': state.highlighterWidth,
+        'eraserMode': state.eraserMode.name,
         'eraserRadius': state.eraserRadius,
         'eraseHighlightersOnly': state.eraseHighlightersOnly,
+        'eraserAutoDeselect': state.eraserAutoDeselect,
         'smoothing': state.smoothing,
         'streamline': state.streamline,
         'pressureSensitivity': state.pressureSensitivity,
@@ -113,10 +116,20 @@ final class EditorPreferencesStore {
     );
     final parsedLastPen =
         rawLastPen.isPenTool ? rawLastPen : defaults.lastPenMode;
+    final rawLastWriting = _enumByName(
+      EditorActiveMode.values,
+      json['lastWritingMode'],
+      parsedLastPen,
+    );
+    final parsedLastWriting = (rawLastWriting.isPenTool ||
+            rawLastWriting == EditorActiveMode.highlighter)
+        ? rawLastWriting
+        : parsedLastPen;
 
     return EditorToolState(
       activeMode: parsedActive,
       lastPenMode: parsedLastPen,
+      lastWritingMode: parsedLastWriting,
       penColorArgb: _asInt(json['penColorArgb'], defaults.penColorArgb),
       penColorFollowsTheme:
           _asBool(json['penColorFollowsTheme'], defaults.penColorFollowsTheme),
@@ -134,11 +147,16 @@ final class EditorPreferencesStore {
         6.0,
         42.0,
       ),
+      eraserMode: EraserMode.fromStorageName(json['eraserMode'] as String?),
       eraserRadius:
           _asDouble(json['eraserRadius'], defaults.eraserRadius, 4.0, 40.0),
       eraseHighlightersOnly: _asBool(
         json['eraseHighlightersOnly'],
         defaults.eraseHighlightersOnly,
+      ),
+      eraserAutoDeselect: _asBool(
+        json['eraserAutoDeselect'],
+        defaults.eraserAutoDeselect,
       ),
       smoothing: _asDouble(json['smoothing'], defaults.smoothing, 0.0, 1.0),
       streamline: _asDouble(json['streamline'], defaults.streamline, 0.0, 1.0),

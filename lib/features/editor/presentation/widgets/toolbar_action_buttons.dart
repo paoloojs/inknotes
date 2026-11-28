@@ -80,12 +80,13 @@ class ToolbarToolButton extends StatelessWidget {
   }
 }
 
-/// Dropdown tool pill button with expandable chevron (used by Pen & Shapes).
+/// Dropdown tool pill button with expandable chevron (used by Pen, Eraser & Shapes).
 class ToolbarDropdownToolButton extends StatelessWidget {
   const ToolbarDropdownToolButton({
     super.key,
     required this.tooltip,
-    required this.icon,
+    this.icon,
+    this.iconWidget,
     required this.label,
     required this.selected,
     required this.isPopoverOpen,
@@ -94,10 +95,11 @@ class ToolbarDropdownToolButton extends StatelessWidget {
     required this.onTap,
     this.horizontalPadding = 10,
     this.fontWeight = FontWeight.w700,
-  });
+  }) : assert(icon != null || iconWidget != null);
 
   final String tooltip;
-  final IconData icon;
+  final IconData? icon;
+  final Widget? iconWidget;
   final String label;
   final bool selected;
   final bool isPopoverOpen;
@@ -132,11 +134,14 @@ class ToolbarDropdownToolButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  icon,
-                  size: 16,
-                  color: selected ? Colors.white : fgPrimary,
-                ),
+                if (iconWidget != null)
+                  iconWidget!
+                else
+                  Icon(
+                    icon,
+                    size: 16,
+                    color: selected ? Colors.white : fgPrimary,
+                  ),
                 const SizedBox(width: 5),
                 Text(
                   label,
