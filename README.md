@@ -44,7 +44,7 @@ Pre-built Windows (x64) binaries — both the **Installer** (`.exe`, no admin re
 
 | Library | Editor & Ink Canvas |
 | :---: | :---: |
-| ![Library view](docs/screenshots/library.png) | ![Editor canvas](docs/screenshots/editor.png) |
+| ![Library view](docs/screenshots/Library.png) | ![Editor canvas](docs/screenshots/Editor.png) |
 
 ---
 
