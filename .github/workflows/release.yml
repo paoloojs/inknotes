@@ -1,0 +1,141 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without leading 'v' (e.g. 0.1.0). Leave empty to read from pubspec.yaml."
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build & Draft Release (Windows x64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version and tag
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}"
+            $version = $tag.TrimStart('v')
+          } elseif ("${{ inputs.version }}".Trim() -ne "") {
+            $version = "${{ inputs.version }}".Trim().TrimStart('v')
+            $tag = "v$version"
+          } else {
+            $line = Select-String -Path "pubspec.yaml" -Pattern '^version:\s*([^\s+]+)' | Select-Object -First 1
+            $version = $line.Matches[0].Groups[1].Value
+            $tag = "v$version"
+          }
+          Write-Host "Resolved version=$version tag=$tag"
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate localizations
+        run: flutter gen-l10n
+
+      - name: Build Windows Release
+        run: flutter build windows --release
+
+      - name: Package portable ZIP
+        shell: pwsh
+        run: |
+          $version = "${{ steps.meta.outputs.version }}"
+          $releaseDir = "build\windows\x64\runner\Release"
+          $distDir = "dist"
+          $stageDir = "build\windows\portable-stage"
+
+          New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+          if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+
+          Copy-Item -Path "$releaseDir\*" -Destination $stageDir -Recurse -Force
+          Get-ChildItem -Path $stageDir -Recurse -Filter "*.pdb" | Remove-Item -Force
+          $zipPath = Join-Path $distDir "InkNotes-$version-windows-x64.zip"
+          Compress-Archive -Path "$stageDir\*" -DestinationPath $zipPath -CompressionLevel Optimal -Force
+
+          if (-not (Test-Path $zipPath)) {
+            throw "Expected portable ZIP not found: $zipPath"
+          }
+
+      - name: Build Windows installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $version = "${{ steps.meta.outputs.version }}"
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $defaultPath = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (Test-Path $defaultPath) {
+              $env:Path = "$(Split-Path $defaultPath);$env:Path"
+            } else {
+              choco install innosetup -y --no-progress
+              $env:Path = "${env:ProgramFiles(x86)}\Inno Setup 6;$env:Path"
+            }
+          }
+
+          iscc "/DMyAppVersion=$version" packaging/windows/inknotes.iss
+          $setupPath = "dist\InkNotes-$version-windows-setup.exe"
+          if (-not (Test-Path $setupPath)) {
+            throw "Expected installer not found: $setupPath"
+          }
+
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $version = "${{ steps.meta.outputs.version }}"
+          $files = @(
+            "InkNotes-$version-windows-setup.exe",
+            "InkNotes-$version-windows-x64.zip"
+          )
+          $lines = foreach ($name in $files) {
+            $hash = (Get-FileHash -Path (Join-Path "dist" $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $name"
+          }
+          [System.IO.File]::WriteAllText(
+            (Join-Path (Resolve-Path "dist") "SHA256SUMS.txt"),
+            ($lines -join "`n") + "`n",
+            (New-Object System.Text.UTF8Encoding($false))
+          )
+          Get-Content "dist\SHA256SUMS.txt"
+
+      - name: Create Draft GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: InkNotes ${{ steps.meta.outputs.tag }}
+          files: |
+            dist/InkNotes-${{ steps.meta.outputs.version }}-windows-setup.exe
+            dist/InkNotes-${{ steps.meta.outputs.version }}-windows-x64.zip
+            dist/SHA256SUMS.txt
+          body: |
+            ## InkNotes ${{ steps.meta.outputs.tag }}
+
+            Lightweight, offline-first handwritten note-taking and PDF annotation app for engineering & STEM workflows (GPLv3).
+
+            ### Windows Downloads (x64)
+            - **Installer (`InkNotes-${{ steps.meta.outputs.version }}-windows-setup.exe`)** — Recommended. Installs per-user by default (no admin privileges required) with Start Menu shortcut and optional Desktop icon.
+            - **Portable Archive (`InkNotes-${{ steps.meta.outputs.version }}-windows-x64.zip`)** — Extract anywhere and run `ink_notes.exe` directly.
+            - **Checksums (`SHA256SUMS.txt`)** — SHA-256 verification hashes for both packages.
+
+            > **Windows SmartScreen Notice:** Because this open-source executable is not commercially code-signed, Windows Defender SmartScreen may display a *"Windows protected your PC"* warning on first launch. Click **More info → Run anyway** to proceed, and optionally verify the download against `SHA256SUMS.txt`.

@@ -9,6 +9,14 @@
 
 ---
 
+## Download
+
+Pre-built Windows (x64) binaries — both the **Installer** (`.exe`, no admin required) and the **Portable Archive** (`.zip`) with `SHA256SUMS.txt` — are available on the [**GitHub Releases**](https://github.com/paoloojs/inknotes/releases) page.
+
+> **Windows SmartScreen:** Because open-source builds are currently unsigned, Windows may show a SmartScreen warning on first run — click **More info → Run anyway** to launch InkNotes.
+
+---
+
 ## Features
 
 - **Low-Latency Vector Ink Engine (`core/ink_engine`)**
