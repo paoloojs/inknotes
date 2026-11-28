@@ -667,6 +667,11 @@ class AppLocalizationsIt extends AppLocalizations {
   String get toolbarLasso => 'Lazo';
 
   @override
+  String toolbarLassoTooltip(String modeName) {
+    return 'Lazo ($modeName) — tocca di nuovo per modalità e filtri';
+  }
+
+  @override
   String get toolbarShapes => 'Forme';
 
   @override
@@ -864,6 +869,97 @@ class AppLocalizationsIt extends AppLocalizations {
   String get eraserPopoverClearPageHint => 'Annullabile (Ctrl+Z)';
 
   @override
+  String get lassoModeFreehand => 'Mano libera';
+
+  @override
+  String get lassoModeFreehandHint => 'Tracciato libero';
+
+  @override
+  String get lassoModeRectangular => 'Rettangolo';
+
+  @override
+  String get lassoModeRectangularHint => 'Riquadro';
+
+  @override
+  String get lassoPopoverFiltersTitle => 'Includi nella selezione';
+
+  @override
+  String get lassoFilterInk => 'Inchiostro';
+
+  @override
+  String get lassoFilterShapes => 'Forme';
+
+  @override
+  String get lassoFilterText => 'Testo';
+
+  @override
+  String get lassoFilterImages => 'Immagini';
+
+  @override
+  String get lassoFilterStickyNotes => 'Post-it';
+
+  @override
+  String get lassoFullSelectionTitle => 'Solo selezione completa';
+
+  @override
+  String get lassoFullSelectionSub =>
+      'Seleziona solo elementi interamente inclusi nel lazo';
+
+  @override
+  String get lassoTapHint =>
+      'Suggerimento: tocca direttamente un tratto o un oggetto per selezionarlo.';
+
+  @override
+  String get lassoActionDuplicate => 'Duplica';
+
+  @override
+  String get lassoActionRecolor => 'Ricolora';
+
+  @override
+  String get lassoActionLock => 'Blocca';
+
+  @override
+  String get lassoActionUnlock => 'Sblocca';
+
+  @override
+  String get lassoActionScreenshot => 'Screenshot';
+
+  @override
+  String get lassoActionCut => 'Taglia';
+
+  @override
+  String get lassoActionCopy => 'Copia';
+
+  @override
+  String get lassoActionPaste => 'Incolla';
+
+  @override
+  String get lassoActionDelete => 'Elimina';
+
+  @override
+  String get lassoScreenshotDialogTitle => 'Salva screenshot Lazo (PNG)';
+
+  @override
+  String lassoScreenshotSavedMessage(String path) {
+    return 'Screenshot salvato in: $path';
+  }
+
+  @override
+  String lassoScreenshotErrorMessage(String error) {
+    return 'Errore screenshot: $error';
+  }
+
+  @override
+  String get lassoCopiedMessage => 'Selezione copiata negli appunti.';
+
+  @override
+  String get lassoCutMessage => 'Selezione tagliata negli appunti.';
+
+  @override
+  String get lassoLockedBadgeTooltip =>
+      'Oggetto bloccato (sblocca per modificare)';
+
+  @override
   String get tuningEraserRadius => 'Raggio Gomma';
 
   @override
@@ -1015,6 +1111,12 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get objectBorderThicker => 'Bordo più spesso';
+
+  @override
+  String get objectLock => 'Blocca oggetto';
+
+  @override
+  String get objectUnlock => 'Sblocca oggetto';
 
   @override
   String get objectDelete => 'Elimina oggetto';

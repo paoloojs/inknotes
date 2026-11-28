@@ -10,6 +10,7 @@ import '../../../core/ink_engine/ink_engine.dart';
 import '../../library/data/library_repository.dart';
 import '../../library/data/page_storage_service.dart';
 import '../../library/domain/page_record.dart';
+import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
 import '../domain/page_model.dart';
 import '../domain/page_objects.dart';
@@ -81,6 +82,8 @@ final class NotebookEditorController extends ChangeNotifier {
   bool _isDisposed = false;
   int _templateRevision = 0;
   int _navigationRevision = 0;
+  LassoClipboardData? _lassoClipboard;
+  String? _lassoClipboardSourcePageId;
 
   bool get isPersistent => notebookId != null && _repository != null;
   List<EditorPageSession> get pages =>
@@ -89,15 +92,57 @@ final class NotebookEditorController extends ChangeNotifier {
   int get currentPageIndex => _currentPageIndex;
   EditorPageSession get currentPage => _pages[_currentPageIndex];
   bool get hasPages => _pages.isNotEmpty;
+  bool get isLoading => _isLoading;
   bool get canGoPrevious => _currentPageIndex > 0;
   bool get canGoNext => _currentPageIndex < _pages.length - 1;
-  bool get isLoading => _isLoading;
   bool get isImportingPdf => _isImportingPdf;
   bool get isSaving => _isSaving;
   int get templateRevision => _templateRevision;
   int get navigationRevision => _navigationRevision;
   int get bookmarkedCount => _pages.where((pg) => pg.isBookmarked).length;
   int get hydratedPageCount => _pages.where((pg) => pg.isHydrated).length;
+  LassoClipboardData? get lassoClipboard => _lassoClipboard;
+  bool get hasLassoClipboard =>
+      _lassoClipboard != null && _lassoClipboard!.isNotEmpty;
+
+  /// Copies the current page's active Lasso selection into the notebook-wide
+  /// clipboard so it can be pasted onto the same page or any other page.
+  bool copyCurrentPageLasso() {
+    if (!hasPages) return false;
+    final data = currentPage.canvasController.copyLassoSelection();
+    if (data == null || data.isEmpty) return false;
+    _lassoClipboard = data;
+    _lassoClipboardSourcePageId = currentPage.id;
+    notifyListeners();
+    return true;
+  }
+
+  /// Cuts the current page's active Lasso selection (strokes + unlocked
+  /// objects) into the notebook-wide clipboard in a single atomic Undo step.
+  bool cutCurrentPageLasso() {
+    if (!hasPages) return false;
+    final data = currentPage.canvasController.cutLassoSelection();
+    if (data == null || data.isEmpty) return false;
+    _lassoClipboard = data;
+    _lassoClipboardSourcePageId = currentPage.id;
+    notifyListeners();
+    return true;
+  }
+
+  /// Pastes the notebook-wide Lasso clipboard onto the currently active page
+  /// as a single atomic Undo/Redo step.
+  bool pasteLassoToCurrentPage() {
+    if (!hasPages || !hasLassoClipboard) return false;
+    final samePage = _lassoClipboardSourcePageId == currentPage.id;
+    final pasted = currentPage.canvasController.pasteLassoClipboard(
+      _lassoClipboard!,
+      applySamePageOffset: samePage,
+    );
+    if (pasted) {
+      notifyListeners();
+    }
+    return pasted;
+  }
 
   /// Loads persisted notebook metadata, local `source.pdf`, and lightweight page
   /// stubs instantly; hydrates `.ink` and `.json` sidecars lazily ONLY for the

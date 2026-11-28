@@ -1,0 +1,222 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/ink_engine/ink_engine.dart';
+import '../domain/page_model.dart';
+import '../domain/page_objects.dart';
+import 'paper_template_painter.dart';
+import 'shape_object_painter.dart';
+import 'stroke_renderer.dart';
+
+/// Pure-Flutter offline renderer that captures a selected canvas region (paper
+/// background, template, images, highlighters, ink strokes, shapes, text boxes,
+/// and sticky notes) into a crisp high-resolution PNG byte buffer.
+abstract final class LassoScreenshotService {
+  static Future<Uint8List?> renderRegionPng({
+    required EditorPageSession page,
+    required Rect2D region,
+    required Future<File?> Function(ImagePageObject img) resolveImageFile,
+    double pixelRatio = 3.0,
+    double padding = 10.0,
+  }) async {
+    if (region.isEmpty) return null;
+
+    final crop = Rect2D(
+      (region.left - padding).clamp(0.0, page.width),
+      (region.top - padding).clamp(0.0, page.height),
+      (region.right + padding).clamp(0.0, page.width),
+      (region.bottom + padding).clamp(0.0, page.height),
+    );
+    if (crop.width < 2.0 || crop.height < 2.0) return null;
+
+    // Cap output dimensions to stay memory-safe even on huge selections.
+    final maxDim = math.max(crop.width, crop.height);
+    final effectiveRatio =
+        (maxDim * pixelRatio > 2400.0) ? (2400.0 / maxDim) : pixelRatio;
+    final outW = math.max(1, (crop.width * effectiveRatio).round());
+    final outH = math.max(1, (crop.height * effectiveRatio).round());
+
+    // Pre-decode any intersecting ImagePageObjects asynchronously.
+    final intersectingObjects = <PageObject>[
+      for (final obj in page.objects)
+        if (obj.bounds.overlaps(crop)) obj,
+    ]..sort((a, b) => a.zIndex.compareTo(b.zIndex));
+
+    final decodedImages = <String, ui.Image>{};
+    try {
+      for (final obj in intersectingObjects) {
+        if (obj is! ImagePageObject) continue;
+        final file = await resolveImageFile(obj);
+        if (file == null || !await file.exists()) continue;
+        final bytes = await file.readAsBytes();
+        final codec = await ui.instantiateImageCodec(bytes);
+        final frame = await codec.getNextFrame();
+        decodedImages[obj.id] = frame.image;
+        codec.dispose();
+      }
+
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(
+        recorder,
+        ui.Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()),
+      );
+
+      canvas.scale(effectiveRatio, effectiveRatio);
+      canvas.translate(-crop.left, -crop.top);
+
+      // 1. Paper fill + ruling template.
+      if (page.hasPdf) {
+        canvas.drawRect(
+          ui.Rect.fromLTRB(crop.left, crop.top, crop.right, crop.bottom),
+          Paint()..color = Colors.white,
+        );
+      } else {
+        PaperTemplatePainter(
+          style: page.style,
+          drawPaperFill: true,
+        ).paint(canvas, Size(page.width, page.height));
+      }
+
+      // 2. Image rasters beneath ink.
+      for (final obj in intersectingObjects) {
+        if (obj is! ImagePageObject) continue;
+        final img = decodedImages[obj.id];
+        if (img == null) continue;
+        canvas.drawImageRect(
+          img,
+          ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+          ui.Rect.fromLTWH(obj.x, obj.y, obj.width, obj.height),
+          Paint()..filterQuality = FilterQuality.high,
+        );
+      }
+
+      // 3. Committed highlighters then pen strokes intersecting crop.
+      final visibleStrokes = <Stroke>[
+        for (final s in page.canvasController.document.strokes)
+          if (s.bounds.overlaps(crop)) s,
+      ];
+      StrokeRenderer.drawStrokes(
+        canvas,
+        visibleStrokes.where((s) => s.style.isHighlighter),
+        isDarkBackground: page.isDarkBackground,
+      );
+      StrokeRenderer.drawStrokes(
+        canvas,
+        visibleStrokes.where((s) => !s.style.isHighlighter),
+        isDarkBackground: page.isDarkBackground,
+      );
+
+      // 4. Shapes, Text boxes & Sticky notes above ink.
+      for (final obj in intersectingObjects) {
+        switch (obj) {
+          case ShapePageObject shape:
+            ShapeVectorPainter.drawShape(
+              canvas,
+              bounds: Rect.fromLTWH(
+                shape.x,
+                shape.y,
+                shape.width,
+                shape.height,
+              ),
+              kind: shape.shapeKind,
+              strokeColorArgb: shape.resolvedStrokeColorArgb(
+                isDarkBackground: page.isDarkBackground,
+              ),
+              strokeWidth: shape.strokeWidth,
+              fillColorArgb: shape.fillColorArgb,
+            );
+          case TextPageObject textObj:
+            _paintTextObject(canvas, textObj, page.isDarkBackground);
+          case StickyNotePageObject sticky:
+            _paintStickyNote(canvas, sticky);
+          case ImagePageObject _:
+            break;
+        }
+      }
+
+      final picture = recorder.endRecording();
+      try {
+        final image = await picture.toImage(outW, outH);
+        try {
+          final byteData =
+              await image.toByteData(format: ui.ImageByteFormat.png);
+          return byteData?.buffer.asUint8List();
+        } finally {
+          image.dispose();
+        }
+      } finally {
+        picture.dispose();
+      }
+    } finally {
+      for (final img in decodedImages.values) {
+        img.dispose();
+      }
+    }
+  }
+
+  static void _paintTextObject(
+    Canvas canvas,
+    TextPageObject textObj,
+    bool isDarkBackground,
+  ) {
+    if (textObj.text.isEmpty) return;
+    final align = switch (textObj.align) {
+      TextObjectAlign.left => TextAlign.left,
+      TextObjectAlign.center => TextAlign.center,
+      TextObjectAlign.right => TextAlign.right,
+    };
+    final painter = TextPainter(
+      text: TextSpan(
+        text: textObj.text,
+        style: TextStyle(
+          fontSize: textObj.fontSize,
+          fontWeight: textObj.isBold ? FontWeight.w700 : FontWeight.w400,
+          fontStyle: textObj.isItalic ? FontStyle.italic : FontStyle.normal,
+          color: Color(
+            textObj.resolvedColorArgb(isDarkBackground: isDarkBackground),
+          ),
+          height: 1.3,
+        ),
+      ),
+      textAlign: align,
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: math.max(8.0, textObj.width - 12.0));
+    painter.paint(canvas, Offset(textObj.x + 6.0, textObj.y + 6.0));
+  }
+
+  static void _paintStickyNote(Canvas canvas, StickyNotePageObject sticky) {
+    final rect = Rect.fromLTWH(
+      sticky.x,
+      sticky.y,
+      sticky.width,
+      sticky.height,
+    );
+    final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
+    canvas.drawRRect(rrect, Paint()..color = Color(sticky.noteColor.fillArgb));
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = Color(sticky.noteColor.borderArgb).withValues(alpha: 0.5)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+    if (sticky.text.isNotEmpty) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: sticky.text,
+          style: TextStyle(
+            fontSize: sticky.fontSize,
+            color: const Color(0xFF0F172A),
+            height: 1.32,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: math.max(8.0, sticky.width - 16.0));
+      painter.paint(canvas, Offset(sticky.x + 8.0, sticky.y + 22.0));
+    }
+  }
+}

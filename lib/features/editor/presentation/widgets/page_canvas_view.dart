@@ -5,7 +5,9 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/ink_engine/ink_engine.dart';
 import '../../domain/editor_tool_state.dart';
+import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
 import '../../rendering/input_router.dart';
 import '../../rendering/page_canvas_painters.dart';
@@ -14,6 +16,7 @@ import '../../rendering/pdf_page_layer.dart';
 import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/viewport_controller.dart';
+import 'lasso_floating_toolbar.dart';
 import 'page_objects_layer.dart';
 
 /// Interactive continuous multi-page canvas supporting 60/120Hz zero-`setState`
@@ -30,6 +33,9 @@ class PageCanvasView extends ConsumerStatefulWidget {
     required this.resolveImageFile,
     this.selectedObjectId,
     this.onSelectObject,
+    this.onLassoScreenshot,
+    this.onLassoCopied,
+    this.onLassoCut,
   });
 
   final NotebookEditorController notebookController;
@@ -38,6 +44,9 @@ class PageCanvasView extends ConsumerStatefulWidget {
   final Future<File?> Function(ImagePageObject img) resolveImageFile;
   final String? selectedObjectId;
   final ValueChanged<String?>? onSelectObject;
+  final void Function(EditorPageSession page, Rect2D bounds)? onLassoScreenshot;
+  final VoidCallback? onLassoCopied;
+  final VoidCallback? onLassoCut;
 
   @override
   ConsumerState<PageCanvasView> createState() => PageCanvasViewState();
@@ -78,10 +87,20 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
       _viewport.cullingRevision,
       _inputRouter.activeGesturePageId,
     ]);
+    widget.zoomNotifier.addListener(_syncLassoZoomHint);
+  }
+
+  void _syncLassoZoomHint() {
+    if (!_notebook.hasPages) return;
+    final cc = _notebook.currentPage.canvasController;
+    if (cc.hasLassoSelection) {
+      cc.setLassoZoomHint(widget.zoomNotifier.value);
+    }
   }
 
   @override
   void dispose() {
+    widget.zoomNotifier.removeListener(_syncLassoZoomHint);
     _inputRouter.dispose();
     _viewport.dispose();
     super.dispose();
@@ -378,36 +397,104 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
             ),
           );
 
-          return ValueListenableBuilder<bool>(
-            valueListenable: _inputRouter.isMousePanning,
-            builder: (context, isMousePanning, child) => MouseRegion(
-              cursor: _cursorFor(toolState, isMousePanning: isMousePanning),
-              onExit: (_) => _inputRouter.clearHoverCursor(),
-              child: child,
-            ),
-            child: Listener(
-              behavior: HitTestBehavior.opaque,
-              onPointerHover: _inputRouter.handlePointerHover,
-              onPointerDown: _inputRouter.handlePointerDown,
-              onPointerMove: _inputRouter.handlePointerMove,
-              onPointerUp: _inputRouter.handlePointerUp,
-              onPointerCancel: _inputRouter.handlePointerCancel,
-              onPointerSignal: _inputRouter.handlePointerSignal,
-              child: Container(
-                color: Theme.of(context).scaffoldBackgroundColor,
-                child: ClipRect(
-                  child: ListenableBuilder(
-                    listenable: _viewport,
-                    child: stripContent,
-                    builder: (context, child) => Transform(
-                      transform: _viewport.transformMatrix,
-                      alignment: Alignment.topLeft,
-                      child: child,
+          final activeSlot =
+              layout.slots.isNotEmpty ? layout.slots[activeIndex] : null;
+          final activePage = activeSlot?.page;
+
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _inputRouter.isMousePanning,
+                  builder: (context, isMousePanning, child) => MouseRegion(
+                    cursor:
+                        _cursorFor(toolState, isMousePanning: isMousePanning),
+                    onExit: (_) => _inputRouter.clearHoverCursor(),
+                    child: child,
+                  ),
+                  child: Listener(
+                    behavior: HitTestBehavior.opaque,
+                    onPointerHover: _inputRouter.handlePointerHover,
+                    onPointerDown: _inputRouter.handlePointerDown,
+                    onPointerMove: _inputRouter.handlePointerMove,
+                    onPointerUp: _inputRouter.handlePointerUp,
+                    onPointerCancel: _inputRouter.handlePointerCancel,
+                    onPointerSignal: _inputRouter.handlePointerSignal,
+                    child: Container(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      child: ClipRect(
+                        child: ListenableBuilder(
+                          listenable: _viewport,
+                          child: stripContent,
+                          builder: (context, child) => Transform(
+                            transform: _viewport.transformMatrix,
+                            alignment: Alignment.topLeft,
+                            child: child,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+
+              // Screen-space clamped Advanced Lasso floating action toolbar.
+              // Outer listener watches toolbarStateListenable so panning/zooming
+              // with NO active selection incurs zero widget rebuilds.
+              if (activeSlot != null && activePage != null)
+                ListenableBuilder(
+                  listenable:
+                      activePage.canvasController.toolbarStateListenable,
+                  builder: (context, _) {
+                    final cc = activePage.canvasController;
+                    final sel = cc.advancedLassoSelection;
+                    if (sel.isEmpty || cc.isLassoTransforming) {
+                      return const SizedBox.shrink();
+                    }
+                    return ListenableBuilder(
+                      listenable: _viewport,
+                      builder: (context, _) {
+                        final viewportRect =
+                            _viewport.pageRectToViewport(sel.bounds, activeSlot);
+                        final origin =
+                            LassoFloatingToolbar.computeClampedPosition(
+                          selectionViewportRect: viewportRect,
+                          viewportSize: size,
+                        );
+                        return Positioned(
+                          left: origin.dx,
+                          top: origin.dy,
+                          child: LassoFloatingToolbar(
+                            selection: sel,
+                            hasClipboard: _notebook.hasLassoClipboard,
+                            onDuplicate: cc.duplicateLassoSelection,
+                            onRecolor: (argb, {colorFollowsTheme = false}) =>
+                                cc.recolorLassoSelection(
+                              argb,
+                              colorFollowsTheme: colorFollowsTheme,
+                            ),
+                            onToggleLock: cc.setLassoObjectsLocked,
+                            onScreenshot: () => widget.onLassoScreenshot
+                                ?.call(activePage, sel.bounds),
+                            onCut: () {
+                              if (_notebook.cutCurrentPageLasso()) {
+                                widget.onLassoCut?.call();
+                              }
+                            },
+                            onCopy: () {
+                              if (_notebook.copyCurrentPageLasso()) {
+                                widget.onLassoCopied?.call();
+                              }
+                            },
+                            onPaste: _notebook.pasteLassoToCurrentPage,
+                            onDelete: cc.deleteLassoSelection,
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+            ],
           );
         },
       ),

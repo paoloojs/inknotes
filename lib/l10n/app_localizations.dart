@@ -1208,6 +1208,12 @@ abstract class AppLocalizations {
   /// **'Lasso'**
   String get toolbarLasso;
 
+  /// No description provided for @toolbarLassoTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Lasso ({modeName}) — tap again to configure mode & filters'**
+  String toolbarLassoTooltip(String modeName);
+
   /// No description provided for @toolbarShapes.
   ///
   /// In en, this message translates to:
@@ -1562,6 +1568,174 @@ abstract class AppLocalizations {
   /// **'Undoable (Ctrl+Z)'**
   String get eraserPopoverClearPageHint;
 
+  /// No description provided for @lassoModeFreehand.
+  ///
+  /// In en, this message translates to:
+  /// **'Freehand'**
+  String get lassoModeFreehand;
+
+  /// No description provided for @lassoModeFreehandHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw loop'**
+  String get lassoModeFreehandHint;
+
+  /// No description provided for @lassoModeRectangular.
+  ///
+  /// In en, this message translates to:
+  /// **'Rectangle'**
+  String get lassoModeRectangular;
+
+  /// No description provided for @lassoModeRectangularHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag box'**
+  String get lassoModeRectangularHint;
+
+  /// No description provided for @lassoPopoverFiltersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Include in selection'**
+  String get lassoPopoverFiltersTitle;
+
+  /// No description provided for @lassoFilterInk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ink'**
+  String get lassoFilterInk;
+
+  /// No description provided for @lassoFilterShapes.
+  ///
+  /// In en, this message translates to:
+  /// **'Shapes'**
+  String get lassoFilterShapes;
+
+  /// No description provided for @lassoFilterText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get lassoFilterText;
+
+  /// No description provided for @lassoFilterImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Images'**
+  String get lassoFilterImages;
+
+  /// No description provided for @lassoFilterStickyNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticky Notes'**
+  String get lassoFilterStickyNotes;
+
+  /// No description provided for @lassoFullSelectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Full selection only'**
+  String get lassoFullSelectionTitle;
+
+  /// No description provided for @lassoFullSelectionSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Select only items completely enclosed inside the lasso'**
+  String get lassoFullSelectionSub;
+
+  /// No description provided for @lassoTapHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tip: tap directly on any stroke or object to select it.'**
+  String get lassoTapHint;
+
+  /// No description provided for @lassoActionDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get lassoActionDuplicate;
+
+  /// No description provided for @lassoActionRecolor.
+  ///
+  /// In en, this message translates to:
+  /// **'Recolor'**
+  String get lassoActionRecolor;
+
+  /// No description provided for @lassoActionLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock'**
+  String get lassoActionLock;
+
+  /// No description provided for @lassoActionUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get lassoActionUnlock;
+
+  /// No description provided for @lassoActionScreenshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshot'**
+  String get lassoActionScreenshot;
+
+  /// No description provided for @lassoActionCut.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut'**
+  String get lassoActionCut;
+
+  /// No description provided for @lassoActionCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get lassoActionCopy;
+
+  /// No description provided for @lassoActionPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get lassoActionPaste;
+
+  /// No description provided for @lassoActionDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get lassoActionDelete;
+
+  /// No description provided for @lassoScreenshotDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Lasso screenshot (PNG)'**
+  String get lassoScreenshotDialogTitle;
+
+  /// No description provided for @lassoScreenshotSavedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshot saved to: {path}'**
+  String lassoScreenshotSavedMessage(String path);
+
+  /// No description provided for @lassoScreenshotErrorMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshot error: {error}'**
+  String lassoScreenshotErrorMessage(String error);
+
+  /// No description provided for @lassoCopiedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Selection copied to clipboard.'**
+  String get lassoCopiedMessage;
+
+  /// No description provided for @lassoCutMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Selection cut to clipboard.'**
+  String get lassoCutMessage;
+
+  /// No description provided for @lassoLockedBadgeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked object (unlock to edit)'**
+  String get lassoLockedBadgeTooltip;
+
   /// No description provided for @tuningEraserRadius.
   ///
   /// In en, this message translates to:
@@ -1819,6 +1993,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Thicker border'**
   String get objectBorderThicker;
+
+  /// No description provided for @objectLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock object'**
+  String get objectLock;
+
+  /// No description provided for @objectUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock object'**
+  String get objectUnlock;
 
   /// No description provided for @objectDelete.
   ///

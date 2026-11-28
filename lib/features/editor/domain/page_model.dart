@@ -41,10 +41,15 @@ final class EditorPageSession {
         _objects = List<PageObject>.of(initialObjects) {
     canvasController.shapeTargetsProvider = () => _objects
         .whereType<ShapePageObject>()
+        .where((s) => !s.isLocked)
         .map((s) => s.toScribbleTarget())
         .toList(growable: false);
     canvasController.onRemoveShapesForUndo = removeObjectsByIds;
     canvasController.onRestoreShapesForUndo = restoreObjects;
+    canvasController.pageObjectsProvider = () => objects;
+    canvasController.onAddObjectsForLasso = restoreObjects;
+    canvasController.onUpdateObjectsForLasso = replaceObjects;
+    canvasController.onRemoveObjectsForLasso = removeObjectsByIds;
   }
 
   final String id;
@@ -227,10 +232,34 @@ final class EditorPageSession {
     canvasController.notifyHistoryChanged();
   }
 
+  /// Batch-replaces matching objects by ID and bumps [sidecarRevision] once.
+  void replaceObjects(Iterable<PageObject> updated) {
+    var changed = false;
+    for (final obj in updated) {
+      final idx = _objects.indexWhere((o) => o.id == obj.id);
+      if (idx != -1) {
+        _objects[idx] = obj;
+        changed = true;
+      }
+    }
+    if (changed) {
+      sidecarRevision.value++;
+    }
+  }
+
+  /// Toggles [PageObject.isLocked] in the unified Undo/Redo stack.
+  void toggleObjectLockUndoable(String objectId) {
+    final existing = objectById(objectId);
+    if (existing == null) return;
+    updateObjectUndoable(existing.copyWithLocked(!existing.isLocked));
+  }
+
   /// Removes [objectId] and records the deletion in the unified page Undo/Redo stack.
-  void removeObjectUndoable(String objectId) {
+  /// Locked objects are ignored unless [allowLocked] is explicitly true.
+  void removeObjectUndoable(String objectId, {bool allowLocked = false}) {
     final removed = objectById(objectId);
     if (removed == null) return;
+    if (removed.isLocked && !allowLocked) return;
     canvasController.document.executeCustomAction(
       onApply: () => removeObject(objectId),
       onRevert: () => restoreObjects(<PageObject>[removed]),

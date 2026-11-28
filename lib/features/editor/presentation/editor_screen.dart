@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/ink_engine/ink_engine.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../l10n/l10n_helpers.dart';
 import '../../library/data/pdf_export_service.dart';
@@ -13,6 +14,7 @@ import '../../library/presentation/widgets/export_pdf_dialog.dart';
 import '../../library/state/library_providers.dart';
 import '../domain/editor_tool_state.dart';
 import '../domain/page_model.dart';
+import '../rendering/lasso_screenshot_service.dart';
 import '../state/canvas_controller.dart';
 import '../state/editor_providers.dart';
 import '../state/notebook_editor_controller.dart';
@@ -100,8 +102,64 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     }
     final selId = _selectedObjectId;
     if (selId != null) {
+      final obj = activePage.objectById(selId);
+      if (obj != null && obj.isLocked) return;
       activePage.removeObjectUndoable(selId);
       setState(() => _selectedObjectId = null);
+    }
+  }
+
+  void _handleCopyShortcut() {
+    if (_isTypingInTextField() || !_notebookController.hasPages) return;
+    if (_notebookController.copyCurrentPageLasso()) {
+      final l10n = AppLocalizations.of(context);
+      if (l10n != null) _showMessage(l10n.lassoCopiedMessage);
+    }
+  }
+
+  void _handleCutShortcut() {
+    if (_isTypingInTextField() || !_notebookController.hasPages) return;
+    if (_notebookController.cutCurrentPageLasso()) {
+      final l10n = AppLocalizations.of(context);
+      if (l10n != null) _showMessage(l10n.lassoCutMessage);
+    }
+  }
+
+  void _handlePasteShortcut() {
+    if (_isTypingInTextField() || !_notebookController.hasPages) return;
+    _notebookController.pasteLassoToCurrentPage();
+  }
+
+  Future<void> _handleLassoScreenshot(
+    EditorPageSession page,
+    Rect2D bounds,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final pngBytes = await LassoScreenshotService.renderRegionPng(
+        page: page,
+        region: bounds,
+        resolveImageFile: _notebookController.resolveImageFile,
+      );
+      if (!mounted) return;
+      if (pngBytes == null || pngBytes.isEmpty) {
+        _showMessage(l10n.lassoScreenshotErrorMessage('empty region'));
+        return;
+      }
+      final savedUri = await FilePicker.saveFile(
+        dialogTitle: l10n.lassoScreenshotDialogTitle,
+        fileName: 'lasso_screenshot.png',
+        bytes: pngBytes,
+        mimeType: 'image/png',
+      );
+      if (!mounted || savedUri == null) return;
+      final displayPath = savedUri.isScheme('file')
+          ? savedUri.toFilePath()
+          : savedUri.toString();
+      _showMessage(l10n.lassoScreenshotSavedMessage(displayPath));
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage(l10n.lassoScreenshotErrorMessage('$e'));
     }
   }
 
@@ -460,6 +518,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             control: true,
             shift: true,
           ): _handleRedoShortcut,
+          const SingleActivator(LogicalKeyboardKey.keyC, control: true):
+              _handleCopyShortcut,
+          const SingleActivator(LogicalKeyboardKey.keyX, control: true):
+              _handleCutShortcut,
+          const SingleActivator(LogicalKeyboardKey.keyV, control: true):
+              _handlePasteShortcut,
           const SingleActivator(LogicalKeyboardKey.escape):
               _handleEscapeShortcut,
           const SingleActivator(LogicalKeyboardKey.delete):
@@ -510,6 +574,19 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                           selectedObjectId: _selectedObjectId,
                           onSelectObject: (id) =>
                               setState(() => _selectedObjectId = id),
+                          onLassoScreenshot: _handleLassoScreenshot,
+                          onLassoCopied: () {
+                            final l10n = AppLocalizations.of(context);
+                            if (l10n != null) {
+                              _showMessage(l10n.lassoCopiedMessage);
+                            }
+                          },
+                          onLassoCut: () {
+                            final l10n = AppLocalizations.of(context);
+                            if (l10n != null) {
+                              _showMessage(l10n.lassoCutMessage);
+                            }
+                          },
                         ),
                       ),
 

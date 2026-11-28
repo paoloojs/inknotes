@@ -212,12 +212,14 @@ class PageObjectsLayer extends StatefulWidget {
     double pageWidth,
     double pageHeight,
   ) {
-    final estWidth = switch (obj) {
-      ShapePageObject _ => 316.0,
-      TextPageObject _ => 260.0,
-      StickyNotePageObject _ => 176.0,
-      ImagePageObject _ => 44.0,
-    };
+    final estWidth = obj.isLocked
+        ? 44.0
+        : switch (obj) {
+            ShapePageObject _ => 344.0,
+            TextPageObject _ => 288.0,
+            StickyNotePageObject _ => 204.0,
+            ImagePageObject _ => 72.0,
+          };
     const estHeight = 36.0;
     final left = obj.x.clamp(4.0, math.max(4.0, pageWidth - estWidth - 4.0));
     final aboveTop = obj.y - estHeight - 6.0;
@@ -410,7 +412,9 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
 
               // Bottom-right zoom-invariant resize handle as direct sibling
               // in main Stack (always inside Stack hit-test bounds).
-              if (selectedObj != null && handleCenter != null)
+              if (selectedObj != null &&
+                  !selectedObj.isLocked &&
+                  handleCenter != null)
                 _buildResizeHandle(selectedObj, handleCenter),
 
               // Contextual mini-toolbar hidden while dragging/resizing and
@@ -491,7 +495,9 @@ class _PageObjectItemState extends State<_PageObjectItem> {
   String? _resolvedImageKey;
 
   bool get _supportsTextEditing =>
-      widget.object is TextPageObject || widget.object is StickyNotePageObject;
+      !widget.object.isLocked &&
+      (widget.object is TextPageObject ||
+          widget.object is StickyNotePageObject);
 
   @override
   void initState() {
@@ -630,17 +636,53 @@ class _PageObjectItemState extends State<_PageObjectItem> {
       StickyNotePageObject sticky => _buildStickyNote(sticky),
     };
 
-    final decorated = Container(
-      decoration: widget.isSelected
-          ? BoxDecoration(
-              border: Border.all(
-                color: const Color(0xFF2563EB),
-                width: 1.4,
+    final decorated = Stack(
+      clipBehavior: Clip.none,
+      fit: StackFit.expand,
+      children: [
+        Container(
+          decoration: widget.isSelected
+              ? BoxDecoration(
+                  border: Border.all(
+                    color: obj.isLocked
+                        ? const Color(0xFFF59E0B)
+                        : const Color(0xFF2563EB),
+                    width: 1.4,
+                  ),
+                  borderRadius: BorderRadius.circular(4),
+                )
+              : null,
+          child: body,
+        ),
+        if (obj.isLocked && !widget.isThumbnail)
+          Positioned(
+            right: -6,
+            top: -6,
+            child: IgnorePointer(
+              child: Container(
+                key: ValueKey('lock_badge_${obj.id}'),
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF59E0B),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.4),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.22),
+                      blurRadius: 3,
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.lock_rounded,
+                  size: 10,
+                  color: Colors.white,
+                ),
               ),
-              borderRadius: BorderRadius.circular(4),
-            )
-          : null,
-      child: body,
+            ),
+          ),
+      ],
     );
 
     // Selected TextBox and StickyNote separate their dedicated drag bar from
@@ -649,7 +691,20 @@ class _PageObjectItemState extends State<_PageObjectItem> {
         _supportsTextEditing && widget.isSelected && !widget.isThumbnail;
 
     final Widget interactiveChild;
-    if (useDedicatedDragHandle) {
+    if (obj.isLocked) {
+      interactiveChild = Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onSelect,
+            child: decorated,
+          ),
+        ),
+      );
+    } else if (useDedicatedDragHandle) {
       interactiveChild = Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
@@ -704,7 +759,7 @@ class _PageObjectItemState extends State<_PageObjectItem> {
       height: 1.3,
     );
 
-    if (widget.isThumbnail || !widget.isSelected) {
+    if (widget.isThumbnail || !widget.isSelected || textObj.isLocked) {
       return Padding(
         padding: const EdgeInsets.all(6),
         child: Text(
@@ -859,7 +914,7 @@ class _PageObjectItemState extends State<_PageObjectItem> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Top sticky strip doubles as dedicated drag bar when selected.
-          if (widget.isSelected && !widget.isThumbnail)
+          if (widget.isSelected && !widget.isThumbnail && !sticky.isLocked)
             MouseRegion(
               cursor: SystemMouseCursors.grab,
               child: GestureDetector(
@@ -877,7 +932,7 @@ class _PageObjectItemState extends State<_PageObjectItem> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
-              child: widget.isThumbnail || !widget.isSelected
+              child: widget.isThumbnail || !widget.isSelected || sticky.isLocked
                   ? Text(
                       sticky.text.isEmpty ? l10n.objectStickyHint : sticky.text,
                       style: sticky.text.isEmpty
@@ -949,7 +1004,16 @@ class _ObjectMiniToolbar extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (obj is TextPageObject) ...[
+            if (obj.isLocked) ...[
+              _MiniBtn(
+                key: ValueKey('object_lock_btn_${obj.id}'),
+                icon: Icons.lock_open_rounded,
+                tooltip: l10n.objectUnlock,
+                color: const Color(0xFFF59E0B),
+                onTap: () => onUpdate(obj.copyWithLocked(false)),
+              ),
+            ] else ...[
+              if (obj is TextPageObject) ...[
               _MiniBtn(
                 icon: Icons.remove_rounded,
                 tooltip: l10n.objectFontDecrease,
@@ -1135,12 +1199,19 @@ class _ObjectMiniToolbar extends StatelessWidget {
                 ),
               ),
             ],
-            _MiniBtn(
-              icon: Icons.delete_outline_rounded,
-              tooltip: l10n.objectDelete,
-              color: const Color(0xFFF87171),
-              onTap: onDelete,
-            ),
+              _MiniBtn(
+                key: ValueKey('object_lock_btn_${obj.id}'),
+                icon: Icons.lock_outline_rounded,
+                tooltip: l10n.objectLock,
+                onTap: () => onUpdate(obj.copyWithLocked(true)),
+              ),
+              _MiniBtn(
+                icon: Icons.delete_outline_rounded,
+                tooltip: l10n.objectDelete,
+                color: const Color(0xFFF87171),
+                onTap: onDelete,
+              ),
+            ],
           ],
         ),
       ),
@@ -1150,6 +1221,7 @@ class _ObjectMiniToolbar extends StatelessWidget {
 
 class _MiniBtn extends StatelessWidget {
   const _MiniBtn({
+    super.key,
     required this.icon,
     required this.tooltip,
     required this.onTap,

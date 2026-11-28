@@ -29,7 +29,7 @@
 | | **M4** | O(1) Incremental Live Stroke Baking, LRU Picture Cache & Lazy Page Hydration | Medium | Completed |
 | | **M5** | Modular UI/Repository Refactor & Persistent Editor Preferences (`preferences.json`) | Medium | Completed |
 | **Block 2**<br>*UX & Core Parity* | **M6** | Precision Eraser (`PrecisionEraser`), Bi-Color Cursor, Auto-Deselect & Compact Pill | Medium | Completed |
-| | **M7** | Advanced Lasso: Freehand/Rect, Full-Selection, Object Lock, Screenshot & Floating Toolbar | High | Planned |
+| | **M7** | Advanced Lasso: Freehand/Rect, Full-Selection, Object Lock, Screenshot & Floating Toolbar | High | Completed |
 | | **M8** | 3 Quick Pen Slots, Read-Only Mode, Lock Zoom, Keep Screen On & "Back to Page" Pill | Low | Planned |
 | | **M9** | Outline/TOC (Manual + PDF TOC), Jump to Page N, In-Notebook Search & PDF Reading Filters | Medium | Planned |
 | | **M10** | Library Polish (Grid/List, Pinned, Folders on Top, Page Presets, Engineering/Isometric/Cornell) & Shortcuts | Medium | Planned |
@@ -83,7 +83,7 @@
 - **UI & Ergonomics:** Compact secondary pill under toolbar (`Precision` / `Whole Stroke`, `Highlighters only`, **Eraser Auto-Deselect** toggle to switch back automatically to the previous tool after finishing an erase stroke, and 3 quick diameter dots), bi-color canvas cursor (translucent amber `#FF9800` for Precision vs red `#F44336` for Whole Stroke with `2px` center crosshair), custom vector eraser icon, and 1-finger touch-erase deferral to avoid accidental erases during pinch-zoom.
 - **Complexity:** Medium
 
-### M7 — Advanced Lasso: Freehand/Rectangular, Full Selection, Object Lock, Screenshot & Floating Toolbar
+### M7 — Advanced Lasso: Freehand/Rectangular, Full Selection, Object Lock, Screenshot & Floating Toolbar *(Completed)*
 - **Goal:** Support **Freehand**, **Rectangular**, and **Tap-to-select** Lasso modes with per-type filters (*Ink*, *Shapes*, *Text*, *Images*, *Sticky Notes*), a **Full Selection Only** toggle (select only objects fully enclosed within the lasso perimeter), and **Object Lock / Unlock** to protect background diagrams or reference elements from accidental edits.
 - **Transforms & UX:** 4 corner resize handles, rotation stem with 15° snap (auto-flipping downward when `bounds.top < 36pt`), and a **screen-space floating action toolbar** clamped inside viewport bounds (*Duplicate* with smart offset, *Recolor*, *Lock / Unlock*, **Lasso Screenshot** to copy or export the selected region as a crisp PNG, *Cut / Copy / Paste* across pages, *Delete*).
 - **Complexity:** High

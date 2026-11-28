@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/ink_engine/ink_engine.dart';
+import '../features/editor/domain/advanced_lasso.dart';
 import '../features/editor/domain/editor_tool_state.dart';
 import '../features/editor/domain/page_objects.dart';
 import '../features/library/data/library_repository.dart';
@@ -61,6 +62,12 @@ String localizedEraserModeLabel(AppLocalizations l10n, EraserMode mode) =>
     switch (mode) {
       EraserMode.precision => l10n.eraserModePrecision,
       EraserMode.wholeStroke => l10n.eraserModeWholeStroke,
+    };
+
+String localizedLassoModeLabel(AppLocalizations l10n, LassoMode mode) =>
+    switch (mode) {
+      LassoMode.freehand => l10n.lassoModeFreehand,
+      LassoMode.rectangular => l10n.lassoModeRectangular,
     };
 
 String localizedShapeKindLabel(AppLocalizations l10n, PresetShapeKind kind) =>

@@ -1,4 +1,5 @@
 import '../../../core/ink_engine/ink_engine.dart';
+import 'advanced_lasso.dart';
 import 'page_objects.dart';
 import 'precision_eraser.dart';
 
@@ -170,6 +171,13 @@ final class EditorToolState {
     this.eraserRadius = 12.0,
     this.eraseHighlightersOnly = false,
     this.eraserAutoDeselect = false,
+    this.lassoMode = LassoMode.freehand,
+    this.lassoFullSelectionOnly = false,
+    this.lassoFilterInk = true,
+    this.lassoFilterShapes = true,
+    this.lassoFilterText = true,
+    this.lassoFilterImages = true,
+    this.lassoFilterStickyNotes = true,
     this.smoothing = 0.35,
     this.streamline = 0.0,
     this.pressureSensitivity = 0.72,
@@ -209,6 +217,15 @@ final class EditorToolState {
   /// When true, lifting the eraser pointer automatically restores
   /// [lastWritingMode] (previous pen or highlighter).
   final bool eraserAutoDeselect;
+
+  /// Advanced Lasso mode (Freehand / Rectangular) & selection filters.
+  final LassoMode lassoMode;
+  final bool lassoFullSelectionOnly;
+  final bool lassoFilterInk;
+  final bool lassoFilterShapes;
+  final bool lassoFilterText;
+  final bool lassoFilterImages;
+  final bool lassoFilterStickyNotes;
   final double smoothing;
   final double streamline;
   final double pressureSensitivity;
@@ -318,6 +335,16 @@ final class EditorToolState {
         EraserMode.wholeStroke => toStrokeEraser(),
       };
 
+  /// Returns the current [LassoFilterConfig] for the Advanced Lasso engine.
+  LassoFilterConfig toLassoFilterConfig() => LassoFilterConfig(
+        includeInk: lassoFilterInk,
+        includeShapes: lassoFilterShapes,
+        includeText: lassoFilterText,
+        includeImages: lassoFilterImages,
+        includeStickyNotes: lassoFilterStickyNotes,
+        fullSelectionOnly: lassoFullSelectionOnly,
+      );
+
   EditorToolState copyWith({
     EditorActiveMode? activeMode,
     EditorActiveMode? lastPenMode,
@@ -332,6 +359,13 @@ final class EditorToolState {
     double? eraserRadius,
     bool? eraseHighlightersOnly,
     bool? eraserAutoDeselect,
+    LassoMode? lassoMode,
+    bool? lassoFullSelectionOnly,
+    bool? lassoFilterInk,
+    bool? lassoFilterShapes,
+    bool? lassoFilterText,
+    bool? lassoFilterImages,
+    bool? lassoFilterStickyNotes,
     double? smoothing,
     double? streamline,
     double? pressureSensitivity,
@@ -366,6 +400,15 @@ final class EditorToolState {
         eraseHighlightersOnly:
             eraseHighlightersOnly ?? this.eraseHighlightersOnly,
         eraserAutoDeselect: eraserAutoDeselect ?? this.eraserAutoDeselect,
+        lassoMode: lassoMode ?? this.lassoMode,
+        lassoFullSelectionOnly:
+            lassoFullSelectionOnly ?? this.lassoFullSelectionOnly,
+        lassoFilterInk: lassoFilterInk ?? this.lassoFilterInk,
+        lassoFilterShapes: lassoFilterShapes ?? this.lassoFilterShapes,
+        lassoFilterText: lassoFilterText ?? this.lassoFilterText,
+        lassoFilterImages: lassoFilterImages ?? this.lassoFilterImages,
+        lassoFilterStickyNotes:
+            lassoFilterStickyNotes ?? this.lassoFilterStickyNotes,
         smoothing: smoothing ?? this.smoothing,
         streamline: streamline ?? this.streamline,
         pressureSensitivity: pressureSensitivity ?? this.pressureSensitivity,

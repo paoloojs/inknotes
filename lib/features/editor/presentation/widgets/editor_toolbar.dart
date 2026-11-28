@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
+import '../../domain/advanced_lasso.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
 import 'eraser_settings_popover.dart';
+import 'lasso_settings_popover.dart';
 import 'page_menu_button.dart';
 import 'pen_settings_popover.dart';
 import 'shape_settings_popover.dart';
@@ -51,6 +53,7 @@ class EditorToolbar extends ConsumerStatefulWidget {
 class _EditorToolbarState extends ConsumerState<EditorToolbar> {
   bool _showPenPopover = false;
   bool _showEraserPopover = false;
+  bool _showLassoPopover = false;
   bool _showShapePopover = false;
   bool _showTuningPanel = false;
 
@@ -60,6 +63,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
       setState(() {
         _showTuningPanel = false;
         _showEraserPopover = false;
+        _showLassoPopover = false;
         _showShapePopover = false;
       });
     } else {
@@ -68,6 +72,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
         if (_showPenPopover) {
           _showTuningPanel = false;
           _showEraserPopover = false;
+          _showLassoPopover = false;
           _showShapePopover = false;
         }
       });
@@ -82,6 +87,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
       notifier.selectMode(EditorActiveMode.strokeEraser);
       setState(() {
         _showPenPopover = false;
+        _showLassoPopover = false;
         _showShapePopover = false;
         _showTuningPanel = false;
         _showEraserPopover = false;
@@ -91,6 +97,33 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
         _showEraserPopover = !_showEraserPopover;
         if (_showEraserPopover) {
           _showPenPopover = false;
+          _showLassoPopover = false;
+          _showShapePopover = false;
+          _showTuningPanel = false;
+        }
+      });
+    }
+  }
+
+  void _handleLassoButtonTap(
+    EditorToolState state,
+    EditorToolNotifier notifier,
+  ) {
+    if (state.activeMode != EditorActiveMode.lasso) {
+      notifier.selectMode(EditorActiveMode.lasso);
+      setState(() {
+        _showPenPopover = false;
+        _showEraserPopover = false;
+        _showShapePopover = false;
+        _showTuningPanel = false;
+        _showLassoPopover = false;
+      });
+    } else {
+      setState(() {
+        _showLassoPopover = !_showLassoPopover;
+        if (_showLassoPopover) {
+          _showPenPopover = false;
+          _showEraserPopover = false;
           _showShapePopover = false;
           _showTuningPanel = false;
         }
@@ -107,6 +140,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
       setState(() {
         _showPenPopover = false;
         _showEraserPopover = false;
+        _showLassoPopover = false;
         _showTuningPanel = false;
         _showShapePopover = true;
       });
@@ -116,6 +150,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
         if (_showShapePopover) {
           _showPenPopover = false;
           _showEraserPopover = false;
+          _showLassoPopover = false;
           _showTuningPanel = false;
         }
       });
@@ -124,10 +159,14 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
 
   void _selectNonPenMode(EditorActiveMode mode, EditorToolNotifier notifier) {
     notifier.selectMode(mode);
-    if (_showPenPopover || _showEraserPopover || _showShapePopover) {
+    if (_showPenPopover ||
+        _showEraserPopover ||
+        _showLassoPopover ||
+        _showShapePopover) {
       setState(() {
         _showPenPopover = false;
         _showEraserPopover = false;
+        _showLassoPopover = false;
         _showShapePopover = false;
       });
     }
@@ -399,13 +438,24 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                       fontWeight: FontWeight.w600,
                       onTap: () => _handleEraserButtonTap(state, notifier),
                     ),
-                    ToolbarToolButton(
-                      icon: Icons.gesture_rounded,
+                    // Advanced Lasso dropdown button (2nd tap opens settings popover)
+                    ToolbarDropdownToolButton(
+                      key: const Key('toolbar_lasso_button'),
+                      tooltip: l10n.toolbarLassoTooltip(
+                        localizedLassoModeLabel(l10n, state.lassoMode),
+                      ),
+                      icon: state.lassoMode == LassoMode.rectangular
+                          ? Icons.crop_free_rounded
+                          : Icons.gesture_rounded,
                       label: l10n.toolbarLasso,
                       selected: state.activeMode == EditorActiveMode.lasso,
-                      isDark: isDark,
-                      onTap: () =>
-                          _selectNonPenMode(EditorActiveMode.lasso, notifier),
+                      isPopoverOpen: _showLassoPopover &&
+                          state.activeMode == EditorActiveMode.lasso,
+                      fgPrimary: fgPrimary,
+                      fgMuted: fgMuted,
+                      horizontalPadding: 9,
+                      fontWeight: FontWeight.w600,
+                      onTap: () => _handleLassoButtonTap(state, notifier),
                     ),
 
                     // Preset Shapes dropdown button
@@ -453,10 +503,12 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                       onTap: () {
                         if (_showPenPopover ||
                             _showEraserPopover ||
+                            _showLassoPopover ||
                             _showShapePopover) {
                           setState(() {
                             _showPenPopover = false;
                             _showEraserPopover = false;
+                            _showLassoPopover = false;
                             _showShapePopover = false;
                           });
                         }
@@ -474,11 +526,24 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                       ),
                     ),
 
+                    if (notebook.hasLassoClipboard)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 2),
+                        child: ToolbarIconAction(
+                          key: const Key('toolbar_lasso_paste_button'),
+                          icon: Icons.content_paste_rounded,
+                          tooltip: l10n.lassoActionPaste,
+                          isDark: isDark,
+                          onTap: notebook.pasteLassoToCurrentPage,
+                        ),
+                      ),
+
                     // Delete active lasso selection when present
                     ListenableBuilder(
                       listenable: canvasController.toolbarStateListenable,
                       builder: (context, _) {
-                        if (!canvasController.hasLassoSelection) {
+                        final sel = canvasController.advancedLassoSelection;
+                        if (sel.isEmpty || !sel.hasUnlockedContent) {
                           return const SizedBox.shrink();
                         }
                         return Padding(
@@ -490,10 +555,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                               size: 16,
                             ),
                             label: Text(
-                              l10n.toolbarDeleteSelection(
-                                canvasController
-                                    .lassoSelection.strokeIds.length,
-                              ),
+                              l10n.toolbarDeleteSelection(sel.totalCount),
                               style: const TextStyle(fontSize: 12),
                             ),
                             style: FilledButton.styleFrom(
@@ -562,6 +624,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                         if (_showTuningPanel) {
                           _showPenPopover = false;
                           _showEraserPopover = false;
+                          _showLassoPopover = false;
                           _showShapePopover = false;
                         }
                       }),
@@ -606,6 +669,13 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                   canvasController.clearPage();
                   setState(() => _showEraserPopover = false);
                 },
+              ),
+
+            if (_showLassoPopover &&
+                state.activeMode == EditorActiveMode.lasso)
+              LassoSettingsPopover(
+                state: state,
+                notifier: notifier,
               ),
 
             if (_showShapePopover)

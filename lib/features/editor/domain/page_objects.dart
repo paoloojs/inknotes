@@ -67,6 +67,7 @@ sealed class PageObject {
     required this.width,
     required this.height,
     this.zIndex = 0,
+    this.isLocked = false,
   });
 
   final String id;
@@ -76,6 +77,12 @@ sealed class PageObject {
   final double height;
   final int zIndex;
 
+  /// When true, the object is protected against accidental moves, resizes,
+  /// edits, and deletions until explicitly unlocked.
+  final bool isLocked;
+
+  Rect2D get bounds => Rect2D(x, y, x + width, y + height);
+
   PageObject copyWithRect({
     double? x,
     double? y,
@@ -84,6 +91,8 @@ sealed class PageObject {
   });
 
   PageObject copyWithId(String newId);
+
+  PageObject copyWithLocked(bool locked);
 
   Map<String, Object?> toJson();
 
@@ -97,6 +106,7 @@ sealed class PageObject {
     final width = (json['width'] as num?)?.toDouble() ?? 160.0;
     final height = (json['height'] as num?)?.toDouble() ?? 100.0;
     final zIndex = (json['zIndex'] as num?)?.toInt() ?? 0;
+    final isLocked = (json['isLocked'] as bool?) ?? false;
 
     return switch (type) {
       'shape' => ShapePageObject(
@@ -106,6 +116,7 @@ sealed class PageObject {
           width: width,
           height: height,
           zIndex: zIndex,
+          isLocked: isLocked,
           shapeKind: PresetShapeKind.fromName(json['shapeKind'] as String?),
           strokeColorArgb:
               (json['strokeColorArgb'] as num?)?.toInt() ?? 0xFF2563EB,
@@ -120,6 +131,7 @@ sealed class PageObject {
           width: width,
           height: height,
           zIndex: zIndex,
+          isLocked: isLocked,
           text: (json['text'] as String?) ?? '',
           fontSize: (json['fontSize'] as num?)?.toDouble() ?? 16.0,
           isBold: (json['isBold'] as bool?) ?? false,
@@ -135,6 +147,7 @@ sealed class PageObject {
           width: width,
           height: height,
           zIndex: zIndex,
+          isLocked: isLocked,
           imageRelPath: (json['imageRelPath'] as String?) ?? '',
           fallbackAbsPath: json['fallbackAbsPath'] as String?,
         ),
@@ -145,6 +158,7 @@ sealed class PageObject {
           width: width,
           height: height,
           zIndex: zIndex,
+          isLocked: isLocked,
           text: (json['text'] as String?) ?? '',
           noteColor: StickyNoteColor.fromName(json['noteColor'] as String?),
           fontSize: (json['fontSize'] as num?)?.toDouble() ?? 14.0,
@@ -162,6 +176,7 @@ final class ShapePageObject extends PageObject {
     required super.width,
     required super.height,
     super.zIndex = 0,
+    super.isLocked = false,
     required this.shapeKind,
     this.strokeColorArgb = 0xFF2563EB,
     this.strokeWidth = 2.5,
@@ -273,6 +288,7 @@ final class ShapePageObject extends PageObject {
     double? width,
     double? height,
     int? zIndex,
+    bool? isLocked,
     PresetShapeKind? shapeKind,
     int? strokeColorArgb,
     double? strokeWidth,
@@ -287,6 +303,7 @@ final class ShapePageObject extends PageObject {
         width: width ?? this.width,
         height: height ?? this.height,
         zIndex: zIndex ?? this.zIndex,
+        isLocked: isLocked ?? this.isLocked,
         shapeKind: shapeKind ?? this.shapeKind,
         strokeColorArgb: strokeColorArgb ?? this.strokeColorArgb,
         strokeWidth: strokeWidth ?? this.strokeWidth,
@@ -307,6 +324,9 @@ final class ShapePageObject extends PageObject {
   ShapePageObject copyWithId(String newId) => copyWith(id: newId);
 
   @override
+  ShapePageObject copyWithLocked(bool locked) => copyWith(isLocked: locked);
+
+  @override
   Map<String, Object?> toJson() => <String, Object?>{
         'type': 'shape',
         'id': id,
@@ -315,6 +335,7 @@ final class ShapePageObject extends PageObject {
         'width': width,
         'height': height,
         'zIndex': zIndex,
+        if (isLocked) 'isLocked': true,
         'shapeKind': shapeKind.name,
         'strokeColorArgb': strokeColorArgb,
         'strokeWidth': strokeWidth,
@@ -331,6 +352,7 @@ final class TextPageObject extends PageObject {
     required super.width,
     required super.height,
     super.zIndex = 0,
+    super.isLocked = false,
     this.text = '',
     this.fontSize = 16.0,
     this.isBold = false,
@@ -360,6 +382,7 @@ final class TextPageObject extends PageObject {
     double? width,
     double? height,
     int? zIndex,
+    bool? isLocked,
     String? text,
     double? fontSize,
     bool? isBold,
@@ -375,6 +398,7 @@ final class TextPageObject extends PageObject {
         width: width ?? this.width,
         height: height ?? this.height,
         zIndex: zIndex ?? this.zIndex,
+        isLocked: isLocked ?? this.isLocked,
         text: text ?? this.text,
         fontSize: fontSize ?? this.fontSize,
         isBold: isBold ?? this.isBold,
@@ -397,6 +421,9 @@ final class TextPageObject extends PageObject {
   TextPageObject copyWithId(String newId) => copyWith(id: newId);
 
   @override
+  TextPageObject copyWithLocked(bool locked) => copyWith(isLocked: locked);
+
+  @override
   Map<String, Object?> toJson() => <String, Object?>{
         'type': 'text',
         'id': id,
@@ -405,6 +432,7 @@ final class TextPageObject extends PageObject {
         'width': width,
         'height': height,
         'zIndex': zIndex,
+        if (isLocked) 'isLocked': true,
         'text': text,
         'fontSize': fontSize,
         'isBold': isBold,
@@ -423,6 +451,7 @@ final class ImagePageObject extends PageObject {
     required super.width,
     required super.height,
     super.zIndex = 0,
+    super.isLocked = false,
     required this.imageRelPath,
     this.fallbackAbsPath,
   });
@@ -440,6 +469,7 @@ final class ImagePageObject extends PageObject {
     double? width,
     double? height,
     int? zIndex,
+    bool? isLocked,
     String? imageRelPath,
     String? fallbackAbsPath,
   }) =>
@@ -450,6 +480,7 @@ final class ImagePageObject extends PageObject {
         width: width ?? this.width,
         height: height ?? this.height,
         zIndex: zIndex ?? this.zIndex,
+        isLocked: isLocked ?? this.isLocked,
         imageRelPath: imageRelPath ?? this.imageRelPath,
         fallbackAbsPath: fallbackAbsPath ?? this.fallbackAbsPath,
       );
@@ -467,6 +498,9 @@ final class ImagePageObject extends PageObject {
   ImagePageObject copyWithId(String newId) => copyWith(id: newId);
 
   @override
+  ImagePageObject copyWithLocked(bool locked) => copyWith(isLocked: locked);
+
+  @override
   Map<String, Object?> toJson() => <String, Object?>{
         'type': 'image',
         'id': id,
@@ -475,6 +509,7 @@ final class ImagePageObject extends PageObject {
         'width': width,
         'height': height,
         'zIndex': zIndex,
+        if (isLocked) 'isLocked': true,
         'imageRelPath': imageRelPath,
         if (fallbackAbsPath != null) 'fallbackAbsPath': fallbackAbsPath,
       };
@@ -488,6 +523,7 @@ final class StickyNotePageObject extends PageObject {
     required super.width,
     required super.height,
     super.zIndex = 0,
+    super.isLocked = false,
     this.text = '',
     this.noteColor = StickyNoteColor.yellow,
     this.fontSize = 14.0,
@@ -504,6 +540,7 @@ final class StickyNotePageObject extends PageObject {
     double? width,
     double? height,
     int? zIndex,
+    bool? isLocked,
     String? text,
     StickyNoteColor? noteColor,
     double? fontSize,
@@ -515,6 +552,7 @@ final class StickyNotePageObject extends PageObject {
         width: width ?? this.width,
         height: height ?? this.height,
         zIndex: zIndex ?? this.zIndex,
+        isLocked: isLocked ?? this.isLocked,
         text: text ?? this.text,
         noteColor: noteColor ?? this.noteColor,
         fontSize: fontSize ?? this.fontSize,
@@ -533,6 +571,9 @@ final class StickyNotePageObject extends PageObject {
   StickyNotePageObject copyWithId(String newId) => copyWith(id: newId);
 
   @override
+  StickyNotePageObject copyWithLocked(bool locked) => copyWith(isLocked: locked);
+
+  @override
   Map<String, Object?> toJson() => <String, Object?>{
         'type': 'sticky',
         'id': id,
@@ -541,6 +582,7 @@ final class StickyNotePageObject extends PageObject {
         'width': width,
         'height': height,
         'zIndex': zIndex,
+        if (isLocked) 'isLocked': true,
         'text': text,
         'noteColor': noteColor.name,
         'fontSize': fontSize,

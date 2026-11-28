@@ -189,7 +189,11 @@ final class InputRouter {
     }
 
     final stripPos = viewport.viewportToStrip(event.localPosition);
-    final targetSlot = viewport.findSlotForStripPos(stripPos);
+    final edgeSlop = toolState.activeMode == EditorActiveMode.lasso
+        ? (44.0 / viewport.scale.clamp(0.5, 3.0))
+        : 14.0;
+    final targetSlot =
+        viewport.findSlotForStripPos(stripPos, edgeSlop: edgeSlop);
 
     final rawSelectedId = readSelectedObjectId();
     final hadSelectedObject = rawSelectedId != null &&
@@ -294,6 +298,7 @@ final class InputRouter {
         kind: kind,
         toolState: toolState,
         forceEraser: kind == PointerDeviceKind.invertedStylus,
+        zoom: viewport.scale,
       );
       return;
     }
@@ -324,6 +329,7 @@ final class InputRouter {
       timestampMicros: event.timeStamp.inMicroseconds,
       kind: kind,
       toolState: toolState,
+      zoom: viewport.scale,
     );
   }
 
@@ -550,7 +556,11 @@ final class InputRouter {
     }
 
     final stripPos = viewport.viewportToStrip(event.localPosition);
-    final targetSlot = viewport.findSlotForStripPos(stripPos);
+    final edgeSlop = toolState.activeMode == EditorActiveMode.lasso
+        ? (44.0 / viewport.scale.clamp(0.5, 3.0))
+        : 14.0;
+    final targetSlot =
+        viewport.findSlotForStripPos(stripPos, edgeSlop: edgeSlop);
     if (targetSlot == null) {
       clearHoverCursor();
       return;

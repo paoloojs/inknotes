@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../../shared/platform/app_directories.dart';
+import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
 import '../domain/page_objects.dart';
 
@@ -80,6 +81,13 @@ final class EditorPreferencesStore {
         'eraserRadius': state.eraserRadius,
         'eraseHighlightersOnly': state.eraseHighlightersOnly,
         'eraserAutoDeselect': state.eraserAutoDeselect,
+        'lassoMode': state.lassoMode.name,
+        'lassoFullSelectionOnly': state.lassoFullSelectionOnly,
+        'lassoFilterInk': state.lassoFilterInk,
+        'lassoFilterShapes': state.lassoFilterShapes,
+        'lassoFilterText': state.lassoFilterText,
+        'lassoFilterImages': state.lassoFilterImages,
+        'lassoFilterStickyNotes': state.lassoFilterStickyNotes,
         'smoothing': state.smoothing,
         'streamline': state.streamline,
         'pressureSensitivity': state.pressureSensitivity,
@@ -157,6 +165,22 @@ final class EditorPreferencesStore {
       eraserAutoDeselect: _asBool(
         json['eraserAutoDeselect'],
         defaults.eraserAutoDeselect,
+      ),
+      lassoMode: LassoMode.fromStorageName(json['lassoMode'] as String?),
+      lassoFullSelectionOnly: _asBool(
+        json['lassoFullSelectionOnly'],
+        defaults.lassoFullSelectionOnly,
+      ),
+      lassoFilterInk: _asBool(json['lassoFilterInk'], defaults.lassoFilterInk),
+      lassoFilterShapes:
+          _asBool(json['lassoFilterShapes'], defaults.lassoFilterShapes),
+      lassoFilterText:
+          _asBool(json['lassoFilterText'], defaults.lassoFilterText),
+      lassoFilterImages:
+          _asBool(json['lassoFilterImages'], defaults.lassoFilterImages),
+      lassoFilterStickyNotes: _asBool(
+        json['lassoFilterStickyNotes'],
+        defaults.lassoFilterStickyNotes,
       ),
       smoothing: _asDouble(json['smoothing'], defaults.smoothing, 0.0, 1.0),
       streamline: _asDouble(json['streamline'], defaults.streamline, 0.0, 1.0),

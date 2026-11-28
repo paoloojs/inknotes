@@ -223,6 +223,42 @@ final class ViewportController extends ChangeNotifier {
     };
   }
 
+  /// Inverse of [stripToPage]: maps a point in [slot.page]'s unrotated logical
+  /// space into continuous strip coordinates.
+  static Offset pageToStrip(Vec2 pagePos, PageSlot slot) {
+    final w = slot.page.width;
+    final h = slot.page.height;
+    final (vx, vy) = switch (((slot.page.rotationQuarterTurns % 4) + 4) % 4) {
+      1 => (h - pagePos.y, pagePos.x),
+      2 => (w - pagePos.x, h - pagePos.y),
+      3 => (pagePos.y, w - pagePos.x),
+      _ => (pagePos.x, pagePos.y),
+    };
+    return Offset(slot.rect.left + vx, slot.rect.top + vy);
+  }
+
+  /// Projects a page-space [Rect2D] onto screen/viewport coordinates.
+  Rect pageRectToViewport(Rect2D pageRect, PageSlot slot) {
+    final corners = <Offset>[
+      stripToViewport(pageToStrip(Vec2(pageRect.left, pageRect.top), slot)),
+      stripToViewport(pageToStrip(Vec2(pageRect.right, pageRect.top), slot)),
+      stripToViewport(pageToStrip(Vec2(pageRect.right, pageRect.bottom), slot)),
+      stripToViewport(pageToStrip(Vec2(pageRect.left, pageRect.bottom), slot)),
+    ];
+    var minX = corners.first.dx;
+    var maxX = corners.first.dx;
+    var minY = corners.first.dy;
+    var maxY = corners.first.dy;
+    for (var i = 1; i < corners.length; i++) {
+      final c = corners[i];
+      if (c.dx < minX) minX = c.dx;
+      if (c.dx > maxX) maxX = c.dx;
+      if (c.dy < minY) minY = c.dy;
+      if (c.dy > maxY) maxY = c.dy;
+    }
+    return Rect.fromLTRB(minX, minY, maxX, maxY);
+  }
+
   /// Finds the [PageSlot] containing [stripPos], falling back to a slight
   /// [edgeSlop] margin so handles and border strokes near page edges still hit.
   PageSlot? findSlotForStripPos(Offset stripPos, {double edgeSlop = 14.0}) {

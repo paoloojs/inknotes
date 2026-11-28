@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../library/state/library_providers.dart';
+import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
 import '../domain/page_objects.dart';
 import 'editor_preferences_store.dart';
@@ -198,6 +199,34 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
 
   void setEraserAutoDeselect(bool value) {
     _update(state.copyWith(eraserAutoDeselect: value));
+  }
+
+  void setLassoMode(LassoMode mode) {
+    _update(state.copyWith(lassoMode: mode));
+  }
+
+  void setLassoFullSelectionOnly(bool value) {
+    _update(state.copyWith(lassoFullSelectionOnly: value));
+  }
+
+  void setLassoFilterInk(bool value) {
+    _update(state.copyWith(lassoFilterInk: value));
+  }
+
+  void setLassoFilterShapes(bool value) {
+    _update(state.copyWith(lassoFilterShapes: value));
+  }
+
+  void setLassoFilterText(bool value) {
+    _update(state.copyWith(lassoFilterText: value));
+  }
+
+  void setLassoFilterImages(bool value) {
+    _update(state.copyWith(lassoFilterImages: value));
+  }
+
+  void setLassoFilterStickyNotes(bool value) {
+    _update(state.copyWith(lassoFilterStickyNotes: value));
   }
 
   void setSmoothing(double value) {

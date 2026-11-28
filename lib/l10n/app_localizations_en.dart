@@ -662,6 +662,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolbarLasso => 'Lasso';
 
   @override
+  String toolbarLassoTooltip(String modeName) {
+    return 'Lasso ($modeName) — tap again to configure mode & filters';
+  }
+
+  @override
   String get toolbarShapes => 'Shapes';
 
   @override
@@ -857,6 +862,96 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eraserPopoverClearPageHint => 'Undoable (Ctrl+Z)';
 
   @override
+  String get lassoModeFreehand => 'Freehand';
+
+  @override
+  String get lassoModeFreehandHint => 'Draw loop';
+
+  @override
+  String get lassoModeRectangular => 'Rectangle';
+
+  @override
+  String get lassoModeRectangularHint => 'Drag box';
+
+  @override
+  String get lassoPopoverFiltersTitle => 'Include in selection';
+
+  @override
+  String get lassoFilterInk => 'Ink';
+
+  @override
+  String get lassoFilterShapes => 'Shapes';
+
+  @override
+  String get lassoFilterText => 'Text';
+
+  @override
+  String get lassoFilterImages => 'Images';
+
+  @override
+  String get lassoFilterStickyNotes => 'Sticky Notes';
+
+  @override
+  String get lassoFullSelectionTitle => 'Full selection only';
+
+  @override
+  String get lassoFullSelectionSub =>
+      'Select only items completely enclosed inside the lasso';
+
+  @override
+  String get lassoTapHint =>
+      'Tip: tap directly on any stroke or object to select it.';
+
+  @override
+  String get lassoActionDuplicate => 'Duplicate';
+
+  @override
+  String get lassoActionRecolor => 'Recolor';
+
+  @override
+  String get lassoActionLock => 'Lock';
+
+  @override
+  String get lassoActionUnlock => 'Unlock';
+
+  @override
+  String get lassoActionScreenshot => 'Screenshot';
+
+  @override
+  String get lassoActionCut => 'Cut';
+
+  @override
+  String get lassoActionCopy => 'Copy';
+
+  @override
+  String get lassoActionPaste => 'Paste';
+
+  @override
+  String get lassoActionDelete => 'Delete';
+
+  @override
+  String get lassoScreenshotDialogTitle => 'Save Lasso screenshot (PNG)';
+
+  @override
+  String lassoScreenshotSavedMessage(String path) {
+    return 'Screenshot saved to: $path';
+  }
+
+  @override
+  String lassoScreenshotErrorMessage(String error) {
+    return 'Screenshot error: $error';
+  }
+
+  @override
+  String get lassoCopiedMessage => 'Selection copied to clipboard.';
+
+  @override
+  String get lassoCutMessage => 'Selection cut to clipboard.';
+
+  @override
+  String get lassoLockedBadgeTooltip => 'Locked object (unlock to edit)';
+
+  @override
   String get tuningEraserRadius => 'Eraser radius';
 
   @override
@@ -1008,6 +1103,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get objectBorderThicker => 'Thicker border';
+
+  @override
+  String get objectLock => 'Lock object';
+
+  @override
+  String get objectUnlock => 'Unlock object';
 
   @override
   String get objectDelete => 'Delete object';

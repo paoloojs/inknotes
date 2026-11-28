@@ -376,6 +376,12 @@
     }
   },
   "toolbarLasso": "Lasso",
+  "toolbarLassoTooltip": "Lasso ({modeName}) — tap again to configure mode & filters",
+  "@toolbarLassoTooltip": {
+    "placeholders": {
+      "modeName": {"type": "String"}
+    }
+  },
   "toolbarShapes": "Shapes",
   "toolbarShapesTooltip": "Preset shapes ({shapeName})",
   "@toolbarShapesTooltip": {
@@ -459,6 +465,45 @@
   "eraserPopoverAutoDeselectSub": "Return to previous writing tool after erasing",
   "eraserPopoverClearPage": "Clear page",
   "eraserPopoverClearPageHint": "Undoable (Ctrl+Z)",
+
+  "lassoModeFreehand": "Freehand",
+  "lassoModeFreehandHint": "Draw loop",
+  "lassoModeRectangular": "Rectangle",
+  "lassoModeRectangularHint": "Drag box",
+  "lassoPopoverFiltersTitle": "Include in selection",
+  "lassoFilterInk": "Ink",
+  "lassoFilterShapes": "Shapes",
+  "lassoFilterText": "Text",
+  "lassoFilterImages": "Images",
+  "lassoFilterStickyNotes": "Sticky Notes",
+  "lassoFullSelectionTitle": "Full selection only",
+  "lassoFullSelectionSub": "Select only items completely enclosed inside the lasso",
+  "lassoTapHint": "Tip: tap directly on any stroke or object to select it.",
+  "lassoActionDuplicate": "Duplicate",
+  "lassoActionRecolor": "Recolor",
+  "lassoActionLock": "Lock",
+  "lassoActionUnlock": "Unlock",
+  "lassoActionScreenshot": "Screenshot",
+  "lassoActionCut": "Cut",
+  "lassoActionCopy": "Copy",
+  "lassoActionPaste": "Paste",
+  "lassoActionDelete": "Delete",
+  "lassoScreenshotDialogTitle": "Save Lasso screenshot (PNG)",
+  "lassoScreenshotSavedMessage": "Screenshot saved to: {path}",
+  "@lassoScreenshotSavedMessage": {
+    "placeholders": {
+      "path": {"type": "String"}
+    }
+  },
+  "lassoScreenshotErrorMessage": "Screenshot error: {error}",
+  "@lassoScreenshotErrorMessage": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "lassoCopiedMessage": "Selection copied to clipboard.",
+  "lassoCutMessage": "Selection cut to clipboard.",
+  "lassoLockedBadgeTooltip": "Locked object (unlock to edit)",
 
   "tuningEraserRadius": "Eraser radius",
   "tuningEraseHighlightersOnly": "Erase highlighters only",
@@ -550,5 +595,7 @@
   "objectAutoAdaptive": "Auto (adaptive to paper)",
   "objectBorderThinner": "Thinner border",
   "objectBorderThicker": "Thicker border",
+  "objectLock": "Lock object",
+  "objectUnlock": "Unlock object",
   "objectDelete": "Delete object"
 }
