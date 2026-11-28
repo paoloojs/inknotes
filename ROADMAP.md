@@ -1,6 +1,6 @@
 # InkNotes Roadmap
 
-**Goal:** Build **InkNotes** into a fast, rock-solid, offline-first handwritten note-taking and PDF annotation app for **Windows, Android, Linux, and macOS**, tailored to engineering and STEM workflows through **18 focused, verifiable milestones**.
+**Goal:** Build **InkNotes** into a fast, rock-solid, offline-first handwritten note-taking and PDF annotation app for **Windows, Android, Linux, and macOS**, tailored to engineering and STEM workflows through **20 focused, verifiable milestones**.
 
 ---
 
@@ -28,19 +28,21 @@
 | | **M3** | `ViewportController` & `InputRouter` Extraction (Zero `setState` Pan/Zoom + Fling) | Medium | Completed |
 | | **M4** | O(1) Incremental Live Stroke Baking, LRU Picture Cache & Lazy Page Hydration | Medium | Completed |
 | | **M5** | Modular UI/Repository Refactor & Persistent Editor Preferences (`preferences.json`) | Medium | Completed |
-| **Block 2**<br>*UX & Core Parity* | **M6** | Precision Eraser (`PrecisionEraser`), Bi-Color Cursor & Compact Eraser Pill | Medium | Planned |
-| | **M7** | Advanced Lasso: Freehand/Rect, Object Filters, Resize/15° Rotate & Screen-Space Toolbar | High | Planned |
-| | **M8** | 3 Quick Pen Slots, Read-Only Mode & Directional "Back to Page" Pill | Low | Planned |
+| **Block 2**<br>*UX & Core Parity* | **M6** | Precision Eraser (`PrecisionEraser`), Bi-Color Cursor, Auto-Deselect & Compact Pill | Medium | Planned |
+| | **M7** | Advanced Lasso: Freehand/Rect, Full-Selection, Object Lock, Screenshot & Floating Toolbar | High | Planned |
+| | **M8** | 3 Quick Pen Slots, Read-Only Mode, Lock Zoom, Keep Screen On & "Back to Page" Pill | Low | Planned |
 | | **M9** | Outline/TOC (Manual + PDF TOC), Jump to Page N, In-Notebook Search & PDF Reading Filters | Medium | Planned |
-| | **M10** | Library Polish (Grid/List, Page Size Presets, Isometric & Cornell Templates) & Scoped Shortcuts | Medium | Planned |
+| | **M10** | Library Polish (Grid/List, Pinned, Folders on Top, Page Presets, Engineering/Isometric/Cornell) & Shortcuts | Medium | Planned |
 | **Block 3**<br>*STEM & Productivity* | **M11** | Vertical Insert Space Tool (`SpaceCut`) for Strokes & Page Objects | Medium | Planned |
-| | **M12** | Virtual Ruler & Protractor with Geometric Edge Snapping (`cm` / `°`) | Medium | Planned |
+| | **M12** | Virtual Ruler, Set Squares (45°/30°/60°) & Protractor with Geometric Snapping (`cm` / `°`) | Medium | Planned |
 | | **M13** | Infinite Whiteboard (`whiteboard`) with Unbounded 2D Canvas, Grid & Minimap | High | Planned |
-| | **M14** | Pure-Dart Offline LaTeX Equations (`EquationPageObject`) & Study Tape | Medium | Planned |
-| | **M15** | Hold-to-Shape Upgrades (Arrow, Single-Loop Guard) & Content-Aware PDF Export | Medium | Planned |
+| | **M14** | Pure-Dart Offline LaTeX Equations (`EquationPageObject`) & Study Tape (Page Show/Hide All) | Medium | Planned |
+| | **M15** | Hold-to-Shape Upgrades, Parametric STEM Shapes Pack & Flexible/Bulk PDF Export | Medium | Planned |
 | **Block 4**<br>*Android & Sync* | **M16** | Android Stylus Optimization (Side Button Latch, Palm Cooldown) & 2/3-Finger Undo/Redo | Medium | Planned |
-| | **M17** | Native Android Packaging (PDF View/Share Intents, Scoped Storage & Release APK) | Medium | Planned |
+| | **M17** | Native Android Packaging (PDF Intents/`SEND_MULTIPLE`, Split View, Protected PDFs & Release APK) | Medium | Planned |
 | | **M18** | Offline-First Sync Layer (Syncthing-Safe Manifests, `.inkpack` ZIP & WebDAV 3-Way Merge) | High | Planned |
+| **Block 5**<br>*Power Workflows* | **M19** | Zoombox (Magnified Writing Window) & Two-Page Spread View | Medium | Planned |
+| | **M20** | Reusable Vector Elements Library (`INK1` + Tags) & Internal Hyperlinks | Medium | Planned |
 
 ---
 
@@ -76,18 +78,18 @@
 
 ## Block 2 — UX Polish & Core Parity
 
-### M6 — Precision Eraser (`PrecisionEraser`) & Compact Eraser Pill
+### M6 — Precision Eraser (`PrecisionEraser`), Auto-Deselect & Compact Eraser Pill
 - **Goal:** Add partial-stroke **Precision Eraser** alongside Whole-Stroke Eraser, preserving width/pressure on cut fragments with atomic `ReplaceStrokesCommand` Undo/Redo.
-- **UI & Ergonomics:** Compact secondary pill under toolbar (`Precision` / `Whole Stroke`, `Highlighters only`, 3 quick diameter dots), bi-color canvas cursor (translucent amber `#FF9800` for Precision vs red `#F44336` for Whole Stroke with `2px` center crosshair), custom vector eraser icon, and 1-finger touch-erase deferral to avoid accidental erases during pinch-zoom.
+- **UI & Ergonomics:** Compact secondary pill under toolbar (`Precision` / `Whole Stroke`, `Highlighters only`, **Eraser Auto-Deselect** toggle to switch back automatically to the previous tool after finishing an erase stroke, and 3 quick diameter dots), bi-color canvas cursor (translucent amber `#FF9800` for Precision vs red `#F44336` for Whole Stroke with `2px` center crosshair), custom vector eraser icon, and 1-finger touch-erase deferral to avoid accidental erases during pinch-zoom.
 - **Complexity:** Medium
 
-### M7 — Advanced Lasso: Freehand/Rectangular, Object Filters, Resize/15° Rotate & Floating Toolbar
-- **Goal:** Support **Freehand**, **Rectangular**, and **Tap-to-select** Lasso modes with per-type filters (*Ink*, *Shapes*, *Text*, *Images*, *Sticky Notes*).
-- **Transforms & UX:** 4 corner resize handles, rotation stem with 15° snap (auto-flipping downward when `bounds.top < 36pt`), and a **screen-space floating action toolbar** clamped inside viewport bounds (*Duplicate* with smart offset, *Recolor*, *Cut / Copy / Paste* across pages, *Delete*).
+### M7 — Advanced Lasso: Freehand/Rectangular, Full Selection, Object Lock, Screenshot & Floating Toolbar
+- **Goal:** Support **Freehand**, **Rectangular**, and **Tap-to-select** Lasso modes with per-type filters (*Ink*, *Shapes*, *Text*, *Images*, *Sticky Notes*), a **Full Selection Only** toggle (select only objects fully enclosed within the lasso perimeter), and **Object Lock / Unlock** to protect background diagrams or reference elements from accidental edits.
+- **Transforms & UX:** 4 corner resize handles, rotation stem with 15° snap (auto-flipping downward when `bounds.top < 36pt`), and a **screen-space floating action toolbar** clamped inside viewport bounds (*Duplicate* with smart offset, *Recolor*, *Lock / Unlock*, **Lasso Screenshot** to copy or export the selected region as a crisp PNG, *Cut / Copy / Paste* across pages, *Delete*).
 - **Complexity:** High
 
-### M8 — 3 Quick Pen Slots, Read-Only Mode & Directional "Back to Page" Pill
-- **Goal:** 3 independent, persisted quick-access pen slots in the toolbar (`1`/`2`/`3` shortcuts), a **Read-Only** toggle that turns all pointer input into safe scrolling/zooming, subtle save-status indicator, and a 4-edge directional **"Back to page"** pill (`↑`/`↓`/`←`/`→` when the active page moves >40px off-screen) with smooth `280ms` `easeOutCubic` camera re-centering.
+### M8 — 3 Quick Pen Slots, Read-Only Mode, Lock Zoom, Keep Screen On & "Back to Page" Pill
+- **Goal:** 3 independent, persisted quick-access pen slots in the toolbar (`1`/`2`/`3` shortcuts), a **Read-Only** toggle that turns all pointer input into safe scrolling/zooming, **Lock Zoom** (freezes the current zoom scale so 2-finger drags behave as pure pan without accidental zoom shifts), **Keep Screen On** toggle (prevents screen sleep during lectures and study sessions), subtle save-status indicator, and a 4-edge directional **"Back to page"** pill (`↑`/`↓`/`←`/`→` when the active page moves >40px off-screen) with smooth `280ms` `easeOutCubic` camera re-centering.
 - **Complexity:** Low
 
 ### M9 — Outline/TOC (Manual + PDF TOC), Jump to Page N, Search & PDF Reading Filters
@@ -96,7 +98,7 @@
 - **Complexity:** Medium
 
 ### M10 — Library Polish, STEM Templates & Context-Aware Shortcuts
-- **Goal:** Grid/List view toggle, enhanced "New Notebook" dialog with page size presets (`A4`, `A5`, `US Letter`, `16:9`) and orientation (`Portrait`/`Landscape`), plus procedural **Isometric** and **Cornell** vector templates (also supported in PDF export).
+- **Goal:** Grid/List view toggle, **Pinned Notes** for quick top-of-library access, **Keep Folders on Top** sorting toggle, enhanced "New Notebook" dialog with page size presets (`A4`, `A5`, `US Letter`, `16:9`) and orientation (`Portrait`/`Landscape`), plus procedural **Engineering Grid 5x5** (major/minor vector grid lines), **Isometric**, and **Cornell** vector templates (all supported in vector PDF export).
 - **Desktop Ergonomics:** Context-aware keyboard shortcuts (`1/2/3`, `H`, `E`, `L`, `S`, `T`, `Ctrl+F`, `Ctrl+0/+/-`, `F11`) automatically disabled while typing in any `EditableText`, plus a `?` shortcuts help dialog.
 - **Complexity:** Medium
 
@@ -108,8 +110,8 @@
 - **Goal:** Drag a horizontal cut line downward or upward to open or compact vertical space, shifting all strokes and `PageObject`s below the cut line together in a single atomic Undo/Redo step (keeping PDF backgrounds intact).
 - **Complexity:** Medium
 
-### M12 — Virtual Ruler & Protractor (`Ruler` & `Protractor`)
-- **Goal:** Pure-Dart geometric snapping engine (`ruler_engine.dart`) with draggable/rotatable straight ruler (cm ticks scaled to zoom, 0°/45°/90° snap) and protractor (degree dial and circular arc snapping), with zero overhead when hidden.
+### M12 — Virtual Ruler, Set Squares & Protractor (`Ruler`, `Set Squares` & `Protractor`)
+- **Goal:** Pure-Dart geometric snapping engine (`ruler_engine.dart`) with draggable/rotatable straight ruler (cm ticks scaled to zoom, 0°/45°/90° snap), **Set Squares** (`45°/45°` and `30°/60°` technical triangles), and protractor (degree dial and circular arc snapping), with quick tap gestures for 45°/90° incremental rotation and zero overhead when hidden.
 - **Complexity:** Medium
 
 ### M13 — Infinite Whiteboard (`whiteboard`)
@@ -117,11 +119,11 @@
 - **Complexity:** High
 
 ### M14 — Pure-Dart Offline LaTeX Equations & Study Tape
-- **Goal:** Lightweight `EquationPageObject` rendered offline in pure Dart (zero WebView/Python/ONNX dependencies) with quick STEM symbol chips and crisp PDF export, plus `TapePageObject` (**Study Tape**) for tap-to-reveal active recall (working even in Read-Only mode).
+- **Goal:** Lightweight `EquationPageObject` rendered offline in pure Dart (zero WebView/Python/ONNX dependencies) with quick STEM symbol chips and crisp PDF export, plus `TapePageObject` (**Study Tape**) for tap-to-reveal active recall (working even in Read-Only mode) with a page-level **Show All / Hide All Study Tape** quick toggle.
 - **Complexity:** Medium
 
-### M15 — Hold-to-Shape Upgrades & Content-Aware PDF Export
-- **Goal:** Add freehand **Arrow** recognition, single-loop anti-false-positive guard (`pathLen / hullPerimeter <= 1.25`), and tangent-guided polygon closure in `shape_recognizer.dart`. Extend `ExportPdfDialog` with page ranges (`All`, `Current`, `Bookmarked`, custom `1-5`), Study Tape toggle, and content-aware multi-page tiling for large whiteboards.
+### M15 — Hold-to-Shape Upgrades, Parametric STEM Shapes Pack & Flexible/Bulk PDF Export
+- **Goal:** Add freehand **Arrow** recognition, single-loop anti-false-positive guard (`pathLen / hullPerimeter <= 1.25`), and tangent-guided polygon closure in `shape_recognizer.dart`, alongside a pure-Dart vector **Parametric STEM Shapes Pack** (Cartesian coordinate axes, vectors, curly brackets, and multi-vertex polylines). Extend `ExportPdfDialog` with page ranges (`All`, `Current`, `Bookmarked`, custom `1-5`), Study Tape toggle, content-aware multi-page tiling for large whiteboards, optional **Rasterized PDF Export** for maximum viewer/print compatibility, and **Bulk Export** for multi-notebook export directly from the Library.
 - **Complexity:** Medium
 
 ---
@@ -133,7 +135,7 @@
 - **Complexity:** Medium
 
 ### M17 — Native Android Configuration & Release APK
-- **Goal:** Signed `arm64-v8a` Release APK setup (`key.properties` gitignored), Android `VIEW`/`SEND` intent filters for opening/sharing `.pdf` files directly into InkNotes, Scoped Storage (`content://`) compatibility, and `android:largeHeap="true"`.
+- **Goal:** Signed `arm64-v8a` Release APK setup (`key.properties` gitignored), Android `VIEW`, `SEND`, and `SEND_MULTIPLE` intent filters for opening/sharing `.pdf` and image files directly into InkNotes, **Password-Protected PDF** prompt & unlock support, Scoped Storage (`content://`) compatibility, **Multi-Instance Split View** support on tablets, `android:hasFragileUserData="true"` to safeguard local notes on uninstall, and `android:largeHeap="true"`.
 - **Complexity:** Medium
 
 ### M18 — Offline-First Sync Layer (Syncthing-Safe + `.inkpack` + WebDAV 3-Way Merge)
@@ -142,3 +144,15 @@
   2. **Portable `.inkpack` ZIP archive** for lossless single-file notebook backup/sharing.
   3. **Optional pure-Dart WebDAV client** with deterministic per-page 3-way merge and non-destructive `[Conflict]` page copies whenever the same page is edited offline on two devices.
 - **Complexity:** High
+
+---
+
+## Block 5 — Power Workflows & Reusable Knowledge
+
+### M19 — Zoombox & Two-Page Spread View
+- **Goal:** Add a bottom-anchored **Zoombox** (magnified writing window) synchronized with `ViewportController` featuring a visible active-area frame on the page and automatic line advance for comfortable fine handwriting on 10–11" tablets and dense PDFs, plus a **Two-Page Spread** side-by-side layout for landscape tablets and desktop widescreen displays.
+- **Complexity:** Medium
+
+### M20 — Reusable Vector Elements Library & Internal Hyperlinks
+- **Goal:** Add a local **Reusable Vector Elements Library** where users can save any Lasso selection (*Save to Elements*) as a tagged, lossless vector asset serialized with the existing `INK1` codec (ideal for circuits, diagrams, axes, and recurring STEM symbols) and stamp it onto any page offline. Add clickable **Internal Hyperlinks** linking text, shapes, or regions to specific pages within the same notebook or across notebooks.
+- **Complexity:** Medium
