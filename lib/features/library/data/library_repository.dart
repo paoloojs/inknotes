@@ -1,0 +1,847 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/ink_engine/ink_engine.dart';
+import '../../editor/domain/editor_tool_state.dart';
+import '../../editor/domain/page_objects.dart';
+import '../domain/folder.dart';
+import '../domain/notebook.dart';
+import '../domain/page_record.dart';
+import 'local_database.dart' as db;
+import 'page_storage_service.dart';
+import 'pdf_import_service.dart';
+
+/// Sorting criteria for notebooks in the Library screen.
+enum LibrarySortOption {
+  modifiedDesc('Data di modifica'),
+  nameAsc('Nome (A-Z)'),
+  typeAsc('Tipo');
+
+  const LibrarySortOption(this.label);
+
+  final String label;
+}
+
+/// Transactional repository coordinating Drift SQLite metadata (`folders`,
+/// `notebooks`, `pages` with `deletedAt` soft-delete) and atomic filesystem
+/// storage (`.ink` binary blobs + copied `source.pdf`).
+final class LibraryRepository {
+  LibraryRepository({
+    required db.LocalDatabase database,
+    required this._storage,
+  })  : _db = database,
+        _pdfImport = PdfImportService(database: database, storage: _storage);
+
+  static const Uuid _uuid = Uuid();
+
+  final db.LocalDatabase _db;
+  final PageStorageService _storage;
+  final PdfImportService _pdfImport;
+
+  PageStorageService get storage => _storage;
+
+  // --- Reactive Streams (.watch()) ---
+
+  Stream<List<Folder>> watchFolders({String? parentId}) {
+    final query = _db.select(_db.folders)
+      ..where((f) {
+        final notDeleted = f.deletedAt.isNull();
+        final parentMatch = parentId == null
+            ? f.parentId.isNull()
+            : f.parentId.equals(parentId);
+        return notDeleted & parentMatch;
+      })
+      ..orderBy([(f) => OrderingTerm.asc(f.name)]);
+    return query.watch().map((rows) => rows.map(_mapFolder).toList());
+  }
+
+  Stream<List<Folder>> watchAllActiveFolders() {
+    final query = _db.select(_db.folders)
+      ..where((f) => f.deletedAt.isNull())
+      ..orderBy([(f) => OrderingTerm.asc(f.name)]);
+    return query.watch().map((rows) => rows.map(_mapFolder).toList());
+  }
+
+  Stream<List<Notebook>> watchNotebooks({
+    String? folderId,
+    bool allFolders = false,
+    bool favoritesOnly = false,
+    LibrarySortOption sort = LibrarySortOption.modifiedDesc,
+    String searchQuery = '',
+  }) {
+    final trimmed = searchQuery.trim().toLowerCase();
+    final query = _db.select(_db.notebooks)
+      ..where((n) {
+        Expression<bool> cond = n.deletedAt.isNull();
+        if (favoritesOnly) {
+          cond = cond & n.isFavorite.equals(true);
+        } else if (!allFolders) {
+          final folderCond = folderId == null
+              ? n.folderId.isNull()
+              : n.folderId.equals(folderId);
+          cond = cond & folderCond;
+        }
+        if (trimmed.isNotEmpty) {
+          cond = cond & n.title.lower().like('%$trimmed%');
+        }
+        return cond;
+      });
+
+    switch (sort) {
+      case LibrarySortOption.modifiedDesc:
+        query.orderBy([
+          (n) => OrderingTerm.desc(n.updatedAt),
+        ]);
+      case LibrarySortOption.nameAsc:
+        query.orderBy([
+          (n) => OrderingTerm.asc(n.title.lower()),
+        ]);
+      case LibrarySortOption.typeAsc:
+        query.orderBy([
+          (n) => OrderingTerm.asc(n.notebookType),
+          (n) => OrderingTerm.asc(n.title.lower()),
+        ]);
+    }
+
+    return query.watch().map((rows) {
+      final mapped = rows.map(_mapNotebook).toList();
+      if (sort == LibrarySortOption.typeAsc) {
+        // Group by (notebookType, hasPdf) then alphabetical title so PDFs,
+        // notebooks, and future whiteboards cluster cleanly together.
+        mapped.sort((a, b) {
+          final typeCmp = a.notebookType.index.compareTo(b.notebookType.index);
+          if (typeCmp != 0) return typeCmp;
+          final pdfCmp = (a.hasPdf ? 1 : 0).compareTo(b.hasPdf ? 1 : 0);
+          if (pdfCmp != 0) return pdfCmp;
+          return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        });
+      }
+      return mapped;
+    });
+  }
+
+  Stream<int> watchFavoritesCount() {
+    final query = _db.select(_db.notebooks)
+      ..where((n) => n.deletedAt.isNull() & n.isFavorite.equals(true));
+    return query.watch().map((rows) => rows.length);
+  }
+
+  Stream<List<PageRecord>> watchPages(String notebookId) {
+    final query = _db.select(_db.pages)
+      ..where((pg) => pg.notebookId.equals(notebookId) & pg.deletedAt.isNull())
+      ..orderBy([(pg) => OrderingTerm.asc(pg.pageIndex)]);
+    return query.watch().map((rows) => rows.map(_mapPage).toList());
+  }
+
+  /// Watches all soft-deleted folders, notebooks, and standalone deleted pages
+  /// (pages whose parent notebook is still active), sorted newest-deleted first.
+  Stream<List<TrashItem>> watchTrashItems() {
+    final controller = StreamController<List<TrashItem>>.broadcast();
+    List<db.Folder> latestFolders = const [];
+    List<db.Notebook> latestNotebooks = const [];
+    List<db.Page> latestPages = const [];
+    var hasFolders = false;
+    var hasNotebooks = false;
+    var hasPages = false;
+
+    void emit() {
+      if (controller.isClosed || !hasFolders || !hasNotebooks || !hasPages) {
+        return;
+      }
+      final activeNotebooksById = <String, db.Notebook>{
+        for (final nb in latestNotebooks)
+          if (nb.deletedAt == null) nb.id: nb,
+      };
+      final items = <TrashItem>[];
+
+      for (final f in latestFolders) {
+        if (f.deletedAt == null) continue;
+        items.add(
+          TrashItem(
+            id: f.id,
+            kind: TrashItemKind.folder,
+            title: f.name,
+            subtitle: 'Cartella',
+            deletedAt: f.deletedAt!,
+          ),
+        );
+      }
+
+      for (final nb in latestNotebooks) {
+        if (nb.deletedAt == null) continue;
+        items.add(
+          TrashItem(
+            id: nb.id,
+            kind: TrashItemKind.notebook,
+            title: nb.title,
+            subtitle: nb.sourcePdfRelPath != null
+                ? 'Quaderno PDF'
+                : 'Quaderno',
+            deletedAt: nb.deletedAt!,
+          ),
+        );
+      }
+
+      for (final pg in latestPages) {
+        if (pg.deletedAt == null) continue;
+        final parent = activeNotebooksById[pg.notebookId];
+        // Hide pages belonging to a notebook that is itself in Trash to keep
+        // the Trash list clean and avoid confusing duplicate entries.
+        if (parent == null) continue;
+        items.add(
+          TrashItem(
+            id: pg.id,
+            kind: TrashItemKind.page,
+            title: 'Pagina ${pg.pageIndex + 1}',
+            subtitle: 'Da "${parent.title}"',
+            deletedAt: pg.deletedAt!,
+            parentNotebookId: parent.id,
+          ),
+        );
+      }
+
+      items.sort((a, b) => b.deletedAt.compareTo(a.deletedAt));
+      controller.add(items);
+    }
+
+    late final StreamSubscription<List<db.Folder>> subF;
+    late final StreamSubscription<List<db.Notebook>> subN;
+    late final StreamSubscription<List<db.Page>> subP;
+
+    controller.onListen = () {
+      subF = _db.select(_db.folders).watch().listen((rows) {
+        latestFolders = rows;
+        hasFolders = true;
+        emit();
+      });
+      subN = _db.select(_db.notebooks).watch().listen((rows) {
+        latestNotebooks = rows;
+        hasNotebooks = true;
+        emit();
+      });
+      subP = _db.select(_db.pages).watch().listen((rows) {
+        latestPages = rows;
+        hasPages = true;
+        emit();
+      });
+    };
+
+    controller.onCancel = () async {
+      await subF.cancel();
+      await subN.cancel();
+      await subP.cancel();
+    };
+
+    return controller.stream;
+  }
+
+  // --- Queries ---
+
+  Future<List<Folder>> getAllActiveFolders() async {
+    final rows = await (_db.select(_db.folders)
+          ..where((f) => f.deletedAt.isNull())
+          ..orderBy([(f) => OrderingTerm.asc(f.name)]))
+        .get();
+    return rows.map(_mapFolder).toList();
+  }
+
+  Future<Notebook?> getNotebook(String notebookId) async {
+    final row = await (_db.select(_db.notebooks)
+          ..where((n) => n.id.equals(notebookId)))
+        .getSingleOrNull();
+    return row == null ? null : _mapNotebook(row);
+  }
+
+  Future<List<PageRecord>> getActivePages(String notebookId) async {
+    final rows = await (_db.select(_db.pages)
+          ..where(
+            (pg) => pg.notebookId.equals(notebookId) & pg.deletedAt.isNull(),
+          )
+          ..orderBy([(pg) => OrderingTerm.asc(pg.pageIndex)]))
+        .get();
+    return rows.map(_mapPage).toList();
+  }
+
+  Future<List<Folder>> getFolderBreadcrumb(String? folderId) async {
+    final trail = <Folder>[];
+    var currentId = folderId;
+    final visited = <String>{};
+    while (currentId != null && visited.add(currentId)) {
+      final row = await (_db.select(_db.folders)
+            ..where((f) => f.id.equals(currentId!)))
+          .getSingleOrNull();
+      if (row == null) break;
+      trail.insert(0, _mapFolder(row));
+      currentId = row.parentId;
+    }
+    return trail;
+  }
+
+  Future<Map<String, int>> getActivePageCountsByNotebook() async {
+    final rows = await (_db.select(_db.pages)
+          ..where((pg) => pg.deletedAt.isNull()))
+        .get();
+    final counts = <String, int>{};
+    for (final r in rows) {
+      counts[r.notebookId] = (counts[r.notebookId] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  // --- Folder CRUD + Soft Delete ---
+
+  Future<Folder> createFolder({
+    required String name,
+    String? parentId,
+    int colorArgb = 0xFF3B82F6,
+  }) async {
+    final now = DateTime.now();
+    final id = _uuid.v4();
+    await _db.into(_db.folders).insert(
+          db.FoldersCompanion.insert(
+            id: id,
+            parentId: Value(parentId),
+            name: name.trim(),
+            colorArgb: Value(colorArgb),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    return Folder(
+      id: id,
+      name: name.trim(),
+      parentId: parentId,
+      colorArgb: colorArgb,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
+  Future<void> renameFolder(String folderId, String newName) async {
+    await (_db.update(_db.folders)..where((f) => f.id.equals(folderId))).write(
+      db.FoldersCompanion(
+        name: Value(newName.trim()),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> softDeleteFolder(String folderId) async {
+    final now = DateTime.now();
+    await _db.transaction(() async {
+      await (_db.update(_db.folders)..where((f) => f.id.equals(folderId)))
+          .write(
+        db.FoldersCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+        ),
+      );
+      // Soft-delete direct notebooks inside the folder so Trash stays coherent.
+      await (_db.update(_db.notebooks)
+            ..where(
+              (n) => n.folderId.equals(folderId) & n.deletedAt.isNull(),
+            ))
+          .write(
+        db.NotebooksCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+        ),
+      );
+    });
+  }
+
+  Future<void> restoreFolder(String folderId) async {
+    final now = DateTime.now();
+    await _db.transaction(() async {
+      await (_db.update(_db.folders)..where((f) => f.id.equals(folderId)))
+          .write(
+        db.FoldersCompanion(
+          deletedAt: const Value(null),
+          updatedAt: Value(now),
+        ),
+      );
+      await (_db.update(_db.notebooks)
+            ..where((n) => n.folderId.equals(folderId)))
+          .write(
+        db.NotebooksCompanion(
+          deletedAt: const Value(null),
+          updatedAt: Value(now),
+        ),
+      );
+    });
+  }
+
+  Future<void> purgeFolder(String folderId) async {
+    final notebooksInFolder = await (_db.select(_db.notebooks)
+          ..where((n) => n.folderId.equals(folderId)))
+        .get();
+    for (final nb in notebooksInFolder) {
+      await purgeNotebook(nb.id);
+    }
+    // Re-parent any child folders to root rather than orphaning them.
+    await (_db.update(_db.folders)..where((f) => f.parentId.equals(folderId)))
+        .write(const db.FoldersCompanion(parentId: Value(null)));
+    await (_db.delete(_db.folders)..where((f) => f.id.equals(folderId))).go();
+  }
+
+  // --- Notebook CRUD + Soft Delete ---
+
+  Future<Notebook> createNotebook({
+    required String title,
+    String? folderId,
+    NotebookType notebookType = NotebookType.notebook,
+    int coverColorArgb = 0xFF1E293B,
+    PaperTemplate defaultTemplate = PaperTemplate.dotted,
+    PageBackground defaultBackground = PageBackground.white,
+    bool createStarterPage = true,
+  }) async {
+    final now = DateTime.now();
+    final notebookId = _uuid.v4();
+
+    await _db.transaction(() async {
+      await _db.into(_db.notebooks).insert(
+            db.NotebooksCompanion.insert(
+              id: notebookId,
+              folderId: Value(folderId),
+              title: title.trim(),
+              notebookType: Value(notebookType.name),
+              coverColorArgb: Value(coverColorArgb),
+              defaultTemplate: Value(defaultTemplate.name),
+              defaultBackground: Value(defaultBackground.name),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+
+      if (createStarterPage) {
+        final pageId = _uuid.v4();
+        await _db.into(_db.pages).insert(
+              db.PagesCompanion.insert(
+                id: pageId,
+                notebookId: notebookId,
+                pageIndex: 0,
+                templateType: Value(defaultTemplate.name),
+                backgroundType: Value(defaultBackground.name),
+                inkFileRelPath:
+                    PageStorageService.relativeInkPath(notebookId, pageId),
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+      }
+    });
+
+    return Notebook(
+      id: notebookId,
+      title: title.trim(),
+      folderId: folderId,
+      notebookType: notebookType,
+      coverColorArgb: coverColorArgb,
+      defaultTemplate: defaultTemplate,
+      defaultBackground: defaultBackground,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
+  Future<void> renameNotebook(String notebookId, String newTitle) async {
+    await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
+        .write(
+      db.NotebooksCompanion(
+        title: Value(newTitle.trim()),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> toggleFavorite(String notebookId, bool isFavorite) async {
+    await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
+        .write(
+      db.NotebooksCompanion(
+        isFavorite: Value(isFavorite),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> moveNotebookToFolder(String notebookId, String? folderId) async {
+    await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
+        .write(
+      db.NotebooksCompanion(
+        folderId: Value(folderId),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> softDeleteNotebook(String notebookId) async {
+    final now = DateTime.now();
+    await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
+        .write(
+      db.NotebooksCompanion(
+        deletedAt: Value(now),
+        updatedAt: Value(now),
+      ),
+    );
+  }
+
+  Future<void> restoreNotebook(String notebookId) async {
+    final now = DateTime.now();
+    final nb = await (_db.select(_db.notebooks)
+          ..where((n) => n.id.equals(notebookId)))
+        .getSingleOrNull();
+    if (nb == null) return;
+
+    // If parent folder was deleted, restore notebook to root.
+    String? targetFolderId = nb.folderId;
+    if (targetFolderId != null) {
+      final folder = await (_db.select(_db.folders)
+            ..where((f) => f.id.equals(targetFolderId!)))
+          .getSingleOrNull();
+      if (folder == null || folder.deletedAt != null) {
+        targetFolderId = null;
+      }
+    }
+
+    await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
+        .write(
+      db.NotebooksCompanion(
+        folderId: Value(targetFolderId),
+        deletedAt: const Value(null),
+        updatedAt: Value(now),
+      ),
+    );
+  }
+
+  Future<void> purgeNotebook(String notebookId) async {
+    await _db.transaction(() async {
+      await (_db.delete(_db.pages)..where((pg) => pg.notebookId.equals(notebookId)))
+          .go();
+      await (_db.delete(_db.notebooks)..where((n) => n.id.equals(notebookId)))
+          .go();
+    });
+    await _storage.deleteNotebookFiles(notebookId);
+  }
+
+  // --- PDF Local Copy & Import (delegated to PdfImportService) ---
+
+  /// Imports a local PDF file by copying it into the notebook's private
+  /// `source.pdf` storage and creating one persisted [PageRecord] per PDF page.
+  Future<Notebook> importPdfAsNotebook({
+    required String sourcePdfPath,
+    String? folderId,
+    int coverColorArgb = 0xFFB91C1C,
+  }) =>
+      _pdfImport.importPdfAsNotebook(
+        sourcePdfPath: sourcePdfPath,
+        folderId: folderId,
+        coverColorArgb: coverColorArgb,
+      );
+
+  /// Copies [sourcePdfPath] into an existing notebook's local `source.pdf` and
+  /// links it to the notebook record.
+  Future<String> copyPdfForNotebook({
+    required String notebookId,
+    required String sourcePdfPath,
+  }) =>
+      _pdfImport.copyPdfForNotebook(
+        notebookId: notebookId,
+        sourcePdfPath: sourcePdfPath,
+      );
+
+  // --- Page CRUD, Reordering, Style & Ink Persistence ---
+
+  Future<PageRecord> insertPage({
+    required String notebookId,
+    String? pageId,
+    required int pageIndex,
+    double widthPt = 595.0,
+    double heightPt = 842.0,
+    PageStyle style = const PageStyle(),
+    int? pdfPageNumber,
+  }) async {
+    final now = DateTime.now();
+    final id = pageId ?? _uuid.v4();
+    final relPath = PageStorageService.relativeInkPath(notebookId, id);
+
+    await _db.transaction(() async {
+      // Shift following pages forward so `pageIndex` stays densely ordered.
+      final existing = await (_db.select(_db.pages)
+            ..where(
+              (pg) =>
+                  pg.notebookId.equals(notebookId) &
+                  pg.deletedAt.isNull() &
+                  pg.pageIndex.isBiggerOrEqualValue(pageIndex),
+            )
+            ..orderBy([(pg) => OrderingTerm.desc(pg.pageIndex)]))
+          .get();
+
+      for (final pg in existing) {
+        await (_db.update(_db.pages)..where((p0) => p0.id.equals(pg.id))).write(
+          db.PagesCompanion(pageIndex: Value(pg.pageIndex + 1)),
+        );
+      }
+
+      await _db.into(_db.pages).insert(
+            db.PagesCompanion.insert(
+              id: id,
+              notebookId: notebookId,
+              pageIndex: pageIndex,
+              widthPt: Value(widthPt),
+              heightPt: Value(heightPt),
+              templateType: Value(style.template.name),
+              backgroundType: Value(style.background.name),
+              pdfPageNumber: Value(pdfPageNumber),
+              inkFileRelPath: relPath,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+
+      await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
+          .write(db.NotebooksCompanion(updatedAt: Value(now)));
+    });
+
+    return PageRecord(
+      id: id,
+      notebookId: notebookId,
+      pageIndex: pageIndex,
+      widthPt: widthPt,
+      heightPt: heightPt,
+      style: style,
+      pdfPageNumber: pdfPageNumber,
+      inkFileRelPath: relPath,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
+  Future<void> updatePageStyle(String pageId, String notebookId, PageStyle style) async {
+    final now = DateTime.now();
+    await _db.transaction(() async {
+      await (_db.update(_db.pages)..where((pg) => pg.id.equals(pageId))).write(
+        db.PagesCompanion(
+          templateType: Value(style.template.name),
+          backgroundType: Value(style.background.name),
+          updatedAt: Value(now),
+        ),
+      );
+      await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
+          .write(db.NotebooksCompanion(updatedAt: Value(now)));
+    });
+  }
+
+  Future<void> updatePageOrder(
+    String notebookId,
+    List<String> orderedPageIds,
+  ) async {
+    final now = DateTime.now();
+    await _db.transaction(() async {
+      for (var i = 0; i < orderedPageIds.length; i++) {
+        await (_db.update(_db.pages)
+              ..where((pg) => pg.id.equals(orderedPageIds[i])))
+            .write(db.PagesCompanion(pageIndex: Value(i)));
+      }
+      await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
+          .write(db.NotebooksCompanion(updatedAt: Value(now)));
+    });
+  }
+
+  Future<void> softDeletePage(String pageId, String notebookId) async {
+    final now = DateTime.now();
+    await _db.transaction(() async {
+      await (_db.update(_db.pages)..where((pg) => pg.id.equals(pageId))).write(
+        db.PagesCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+        ),
+      );
+      await _reindexActivePages(notebookId);
+      await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
+          .write(db.NotebooksCompanion(updatedAt: Value(now)));
+    });
+  }
+
+  Future<void> restorePage(String pageId) async {
+    final row = await (_db.select(_db.pages)
+          ..where((pg) => pg.id.equals(pageId)))
+        .getSingleOrNull();
+    if (row == null) return;
+
+    final now = DateTime.now();
+    await _db.transaction(() async {
+      final activeCount = (await (_db.select(_db.pages)
+                ..where(
+                  (pg) =>
+                      pg.notebookId.equals(row.notebookId) &
+                      pg.deletedAt.isNull(),
+                ))
+              .get())
+          .length;
+      await (_db.update(_db.pages)..where((pg) => pg.id.equals(pageId))).write(
+        db.PagesCompanion(
+          deletedAt: const Value(null),
+          pageIndex: Value(activeCount),
+          updatedAt: Value(now),
+        ),
+      );
+      await (_db.update(_db.notebooks)
+            ..where((n) => n.id.equals(row.notebookId)))
+          .write(db.NotebooksCompanion(updatedAt: Value(now)));
+    });
+  }
+
+  Future<void> purgePage(String pageId) async {
+    final row = await (_db.select(_db.pages)
+          ..where((pg) => pg.id.equals(pageId)))
+        .getSingleOrNull();
+    if (row == null) return;
+
+    await (_db.delete(_db.pages)..where((pg) => pg.id.equals(pageId))).go();
+    await _storage.deletePageFile(row.inkFileRelPath);
+  }
+
+  Future<void> emptyTrash() async {
+    final deletedFolders = await (_db.select(_db.folders)
+          ..where((f) => f.deletedAt.isNotNull()))
+        .get();
+    final deletedNotebooks = await (_db.select(_db.notebooks)
+          ..where((n) => n.deletedAt.isNotNull()))
+        .get();
+    final deletedPages = await (_db.select(_db.pages)
+          ..where((pg) => pg.deletedAt.isNotNull()))
+        .get();
+
+    for (final nb in deletedNotebooks) {
+      await purgeNotebook(nb.id);
+    }
+    for (final pg in deletedPages) {
+      await purgePage(pg.id);
+    }
+    for (final f in deletedFolders) {
+      await purgeFolder(f.id);
+    }
+  }
+
+  /// Atomically writes a page's strokes to its `.ink` file and bumps timestamps.
+  Future<void> savePageInk({
+    required String notebookId,
+    required String pageId,
+    required List<Stroke> strokes,
+  }) async {
+    final relPath = await _storage.savePageStrokes(
+      notebookId: notebookId,
+      pageId: pageId,
+      strokes: strokes,
+    );
+    final now = DateTime.now();
+    await _db.transaction(() async {
+      await (_db.update(_db.pages)..where((pg) => pg.id.equals(pageId))).write(
+        db.PagesCompanion(
+          inkFileRelPath: Value(relPath),
+          updatedAt: Value(now),
+        ),
+      );
+      await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
+          .write(db.NotebooksCompanion(updatedAt: Value(now)));
+    });
+  }
+
+  Future<List<Stroke>> loadPageInk(PageRecord page) =>
+      _storage.loadPageStrokes(page.inkFileRelPath);
+
+  Future<void> savePageSidecar({
+    required String notebookId,
+    required String pageId,
+    required PageSidecarData data,
+  }) async {
+    await _storage.savePageSidecar(
+      notebookId: notebookId,
+      pageId: pageId,
+      data: data,
+    );
+    final now = DateTime.now();
+    await _db.transaction(() async {
+      await (_db.update(_db.pages)..where((pg) => pg.id.equals(pageId)))
+          .write(db.PagesCompanion(updatedAt: Value(now)));
+      await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
+          .write(db.NotebooksCompanion(updatedAt: Value(now)));
+    });
+  }
+
+  Future<PageSidecarData> loadPageSidecar({
+    required String notebookId,
+    required String pageId,
+  }) =>
+      _storage.loadPageSidecar(notebookId: notebookId, pageId: pageId);
+
+  Future<String> copyImageForNotebook({
+    required String notebookId,
+    required String sourceImagePath,
+  }) =>
+      _storage.copyImageAsset(
+        notebookId: notebookId,
+        sourceFilePath: sourceImagePath,
+      );
+
+  Future<void> _reindexActivePages(String notebookId) async {
+    final active = await (_db.select(_db.pages)
+          ..where(
+            (pg) => pg.notebookId.equals(notebookId) & pg.deletedAt.isNull(),
+          )
+          ..orderBy([(pg) => OrderingTerm.asc(pg.pageIndex)]))
+        .get();
+    for (var i = 0; i < active.length; i++) {
+      if (active[i].pageIndex != i) {
+        await (_db.update(_db.pages)..where((pg) => pg.id.equals(active[i].id)))
+            .write(db.PagesCompanion(pageIndex: Value(i)));
+      }
+    }
+  }
+
+  // --- Mappers ---
+
+  static Folder _mapFolder(db.Folder row) => Folder(
+        id: row.id,
+        name: row.name,
+        parentId: row.parentId,
+        colorArgb: row.colorArgb,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        deletedAt: row.deletedAt,
+      );
+
+  static Notebook _mapNotebook(db.Notebook row) => Notebook(
+        id: row.id,
+        title: row.title,
+        folderId: row.folderId,
+        notebookType: NotebookType.fromStorageName(row.notebookType),
+        coverColorArgb: row.coverColorArgb,
+        defaultTemplate: PaperTemplate.fromStorageName(row.defaultTemplate),
+        defaultBackground: PageBackground.fromStorageName(row.defaultBackground),
+        sourcePdfRelPath: row.sourcePdfRelPath,
+        isFavorite: row.isFavorite,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        deletedAt: row.deletedAt,
+      );
+
+  static PageRecord _mapPage(db.Page row) => PageRecord(
+        id: row.id,
+        notebookId: row.notebookId,
+        pageIndex: row.pageIndex,
+        widthPt: row.widthPt,
+        heightPt: row.heightPt,
+        style: PageStyle(
+          template: PaperTemplate.fromStorageName(row.templateType),
+          background: PageBackground.fromStorageName(row.backgroundType),
+        ),
+        pdfPageNumber: row.pdfPageNumber,
+        inkFileRelPath: row.inkFileRelPath,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        deletedAt: row.deletedAt,
+      );
+}

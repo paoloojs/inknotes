@@ -1,0 +1,533 @@
+{
+  "@@locale": "en",
+
+  "appTitle": "InkNotes",
+
+  "commonCancel": "Cancel",
+  "commonCreate": "Create",
+  "commonSave": "Save",
+  "commonClose": "Close",
+  "commonDone": "Done",
+  "commonApply": "Apply",
+  "commonDelete": "Delete",
+  "commonRename": "Rename",
+  "commonMoveToTrash": "Move to Trash",
+  "commonPdf": "PDF",
+  "commonWhiteboardBadge": "WHITEBOARD",
+
+  "templateBlank": "Blank",
+  "templateLined": "Lined",
+  "templateLinedWide": "Wide Ruled",
+  "templateGrid": "Grid",
+  "templateGridSmall": "Fine Grid",
+  "templateDotted": "Dotted",
+  "templateHexagonal": "Hexagonal",
+
+  "backgroundWhite": "White",
+  "backgroundCream": "Cream",
+  "backgroundDark": "Dark",
+
+  "scrollVertical": "Vertical",
+  "scrollHorizontal": "Horizontal",
+
+  "penBallpoint": "Ballpoint",
+  "penBallpointHint": "Uniform",
+  "penFountain": "Fountain Pen",
+  "penFountainHint": "Elegant",
+  "penBrush": "Brush Pen",
+  "penBrushHint": "Calligraphic",
+  "penPencil": "Pencil",
+  "penPencilHint": "Graphite",
+  "penGeneric": "Pen",
+
+  "lineSolid": "Solid",
+  "lineDashed": "Dashed",
+  "lineDotted": "Dotted",
+
+  "shapeSquare": "Square",
+  "shapeCircle": "Circle",
+  "shapeTriangle": "Triangle",
+  "shapeDiamond": "Diamond",
+  "shapeArrow": "Arrow",
+
+  "sortModifiedDesc": "Date modified",
+  "sortNameAsc": "Name (A-Z)",
+  "sortTypeAsc": "Type",
+
+  "librarySearchHint": "Search notebooks...",
+  "librarySettingsTooltip": "Settings",
+  "libraryBackupsTooltip": "Local SQLite database backups",
+  "libraryLabel": "Library",
+  "libraryTrash": "Trash",
+  "libraryTrashCount": "Trash ({count})",
+  "@libraryTrashCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "libraryNewNotebook": "New notebook",
+  "libraryNewFolder": "New folder",
+  "libraryImportPdf": "Import PDF",
+  "libraryFilterAll": "All",
+  "libraryFilterFavorites": "Favorites",
+  "libraryFilterFavoritesCount": "Favorites ({count})",
+  "@libraryFilterFavoritesCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "librarySortTooltip": "Sort notebooks",
+  "librarySortPrefix": "Sort: {label}",
+  "@librarySortPrefix": {
+    "placeholders": {
+      "label": {"type": "String"}
+    }
+  },
+  "libraryFavoritesSearchResults": "Favorites · Search results",
+  "libraryFavoriteNotebooks": "Favorite notebooks",
+  "librarySearchResults": "Search results",
+  "libraryAllNotebooks": "All notebooks",
+  "libraryFoldersSection": "Folders",
+  "libraryFoldersLoadError": "Error loading folders: {error}",
+  "@libraryFoldersLoadError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "libraryNotebooksLoadError": "Error loading notebooks: {error}",
+  "@libraryNotebooksLoadError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "libraryEmptySearch": "No notebooks found for \"{query}\"",
+  "@libraryEmptySearch": {
+    "placeholders": {
+      "query": {"type": "String"}
+    }
+  },
+  "libraryEmptyFavorites": "No favorite notebooks yet",
+  "libraryEmptyFolder": "No notebooks in this folder",
+  "libraryEmptyFavoritesHint": "Tap the star on any notebook to add it to Favorites.",
+  "libraryEmptyFolderHint": "Create a new freehand notebook or import a PDF to annotate.",
+  "libraryShowAllNotebooks": "Show all notebooks",
+  "libraryCreateNotebookBtn": "Create notebook",
+
+  "libraryNewFolderTitle": "New folder",
+  "libraryNewFolderLabel": "Folder name",
+  "libraryNewFolderHint": "e.g. University, Projects...",
+  "libraryRenameFolderTitle": "Rename folder",
+  "libraryRenameFolderLabel": "Name",
+  "libraryRenameNotebookTitle": "Rename notebook",
+  "libraryRenameNotebookLabel": "Title",
+  "libraryImportPdfDialogTitle": "Import PDF as new notebook",
+  "libraryPdfPathReadError": "Unable to read the selected PDF path.",
+  "libraryPdfImportedMessage": "PDF imported into notebook \"{title}\".",
+  "@libraryPdfImportedMessage": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "libraryPdfImportError": "PDF import error: {error}",
+  "@libraryPdfImportError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "libraryNotebookMovedMessage": "\"{title}\" moved to {destination}.",
+  "@libraryNotebookMovedMessage": {
+    "placeholders": {
+      "title": {"type": "String"},
+      "destination": {"type": "String"}
+    }
+  },
+  "libraryFolderTrashedMessage": "Folder \"{name}\" moved to Trash.",
+  "@libraryFolderTrashedMessage": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "libraryNotebookTrashedMessage": "\"{title}\" moved to Trash.",
+  "@libraryNotebookTrashedMessage": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "libraryNoPagesToExport": "This notebook has no pages to export.",
+  "libraryExportPdfDialogTitle": "Export vector PDF",
+  "libraryPdfExportedMessage": "PDF exported to: {path}",
+  "@libraryPdfExportedMessage": {
+    "placeholders": {
+      "path": {"type": "String"}
+    }
+  },
+  "libraryPdfExportError": "PDF export error: {error}",
+  "@libraryPdfExportError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "libraryBackupCreatedMessage": "Local backup created successfully.",
+
+  "notebookCardMoveTo": "Move to...",
+  "notebookCardExportPdf": "Export PDF",
+  "notebookCardAddFavorite": "Add to Favorites",
+  "notebookCardRemoveFavorite": "Remove from Favorites",
+  "notebookCardOptionsTooltip": "Notebook options",
+
+  "createNotebookTitle": "New notebook",
+  "createNotebookDefaultTitle": "New notebook",
+  "createNotebookTitleLabel": "Notebook title",
+  "createNotebookTitleHint": "e.g. Calculus, Meeting Notes...",
+  "createNotebookCoverColor": "Cover color",
+  "createNotebookDefaultBackground": "Default paper background",
+  "createNotebookDefaultTemplate": "Default paper template",
+
+  "moveNotebookTitle": "Move notebook",
+  "moveNotebookSubtitle": "Choose destination for \"{title}\":",
+  "@moveNotebookSubtitle": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "moveNotebookRootTitle": "Main Library (No folder)",
+  "moveNotebookRootLabel": "Main Library",
+  "moveNotebookNoFoldersHint": "No active folders. Create a folder from the Library to organize your notebooks.",
+  "moveNotebookCurrentBadge": "Current",
+
+  "exportPdfTitle": "Export vector PDF",
+  "exportPdfNotebookSummary": "{count, plural, =1{Notebook: \"{title}\" (1 page)} other{Notebook: \"{title}\" ({count} pages)}}",
+  "@exportPdfNotebookSummary": {
+    "placeholders": {
+      "title": {"type": "String"},
+      "count": {"type": "int"}
+    }
+  },
+  "exportPdfIncludeTemplate": "Include paper template",
+  "exportPdfIncludeTemplateSub": "Exports lines, grid, dots, or hexagonal pattern as vector graphics",
+  "exportPdfIncludeBackground": "Include paper background color",
+  "exportPdfIncludeBackgroundSub": "Preserves cream or dark background (disable for white paper printing)",
+  "exportPdfChooseDestination": "Choose destination...",
+
+  "trashEmptyTitle": "Trash is empty",
+  "trashEmptySubtitle": "Deleted folders, notebooks, and pages will appear here for recovery.",
+  "trashItemCount": "{count, plural, =1{(1 item)} other{({count} items)}}",
+  "@trashItemCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "trashEmptyButton": "Empty Trash",
+  "trashEmptyConfirmTitle": "Empty Trash",
+  "trashEmptyConfirmBody": "All items in Trash and their .ink/PDF files will be permanently deleted.",
+  "trashEmptyConfirmAction": "Empty",
+  "trashEmptiedMessage": "Trash emptied.",
+  "trashDeletedOn": "{subtitle} · Deleted on {date}",
+  "@trashDeletedOn": {
+    "placeholders": {
+      "subtitle": {"type": "String"},
+      "date": {"type": "String"}
+    }
+  },
+  "trashRestore": "Restore",
+  "trashRestoredMessage": "\"{title}\" restored.",
+  "@trashRestoredMessage": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "trashDeleteForeverTooltip": "Delete permanently",
+  "trashDeletedForeverMessage": "\"{title}\" permanently deleted.",
+  "@trashDeletedForeverMessage": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "trashLoadError": "Trash error: {error}",
+  "@trashLoadError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "trashKindFolder": "Folder",
+  "trashKindNotebook": "Notebook",
+  "trashKindPdfNotebook": "PDF Notebook",
+
+  "settingsTitle": "Settings",
+  "settingsThemeSection": "App theme",
+  "settingsThemeHint": "Paper surface remains configurable independently for each page.",
+  "settingsThemeDark": "Dark (Default)",
+  "settingsThemeDarkSub": "Comfortable dark interface for long sessions",
+  "settingsThemeLight": "Light",
+  "settingsThemeLightSub": "High-contrast light interface",
+  "settingsThemeSystem": "System",
+  "settingsThemeSystemSub": "Automatically follows device theme",
+  "settingsLanguageSection": "Language",
+  "settingsLanguageHint": "Choose the interface language (saved automatically).",
+  "settingsLanguageSystem": "System",
+  "settingsLanguageEnglish": "English",
+  "settingsLanguageItalian": "Italiano",
+  "settingsBackupsTitle": "Local SQLite backups",
+  "settingsBackupsSub": "View automatic snapshots or create a manual backup",
+
+  "backupsDialogTitle": "Local SQLite backups",
+  "backupsAutoInfo": "Automatic backups active every {hours}h (keeping last {maxBackups} snapshots).",
+  "@backupsAutoInfo": {
+    "placeholders": {
+      "hours": {"type": "int"},
+      "maxBackups": {"type": "int"}
+    }
+  },
+  "backupsEmpty": "No backups available yet.",
+  "backupsNowButton": "Backup now",
+
+  "editorLoadingNotebook": "Loading notebook...",
+  "editorInsertImageDialogTitle": "Insert image onto page",
+  "editorImagePathReadError": "Unable to read the selected image path.",
+  "editorImageInsertedMessage": "Image inserted onto page.",
+  "editorImageInsertError": "Error inserting image: {error}",
+  "@editorImageInsertError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "editorEditPageTemplateTitle": "Paper template — Page {pageNumber}",
+  "@editorEditPageTemplateTitle": {
+    "placeholders": {
+      "pageNumber": {"type": "int"}
+    }
+  },
+  "editorPageBackgroundLabel": "Paper background",
+  "editorPaperRulingLabel": "Paper ruling template",
+  "editorSinglePageExportTitle": "{title} - Page {pageNumber}",
+  "@editorSinglePageExportTitle": {
+    "placeholders": {
+      "title": {"type": "String"},
+      "pageNumber": {"type": "int"}
+    }
+  },
+  "editorExportSinglePageDialogTitle": "Export page {pageNumber} as PDF",
+  "@editorExportSinglePageDialogTitle": {
+    "placeholders": {
+      "pageNumber": {"type": "int"}
+    }
+  },
+  "editorPageExportedMessage": "Page {pageNumber} exported to: {path}",
+  "@editorPageExportedMessage": {
+    "placeholders": {
+      "pageNumber": {"type": "int"},
+      "path": {"type": "String"}
+    }
+  },
+  "editorPageExportError": "Error exporting PDF page: {error}",
+  "@editorPageExportError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "editorImportPdfDialogTitle": "Import PDF into notebook",
+  "editorPdfPagesImportedMessage": "{count, plural, =1{Imported 1 PDF page into notebook.} other{Imported {count} PDF pages into notebook.}}",
+  "@editorPdfPagesImportedMessage": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "editorPdfNoPagesMessage": "The selected PDF contains no pages.",
+  "editorPdfImportError": "Error importing PDF: {error}",
+  "@editorPdfImportError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "editorVectorPdfExportedMessage": "Vector PDF exported to: {path}",
+  "@editorVectorPdfExportedMessage": {
+    "placeholders": {
+      "path": {"type": "String"}
+    }
+  },
+  "editorVectorPdfExportError": "Error exporting PDF: {error}",
+  "@editorVectorPdfExportError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+
+  "toolbarBackToLibrary": "Back to Library",
+  "toolbarPageThumbnails": "Page thumbnails",
+  "toolbarPreviousPage": "Previous page (PageUp)",
+  "toolbarNextPage": "Next page (PageDown)",
+  "toolbarNewPage": "New page",
+  "toolbarImportPdfBackground": "Import PDF as page backgrounds",
+  "toolbarExportVectorPdf": "Export vector PDF",
+  "toolbarUndo": "Undo current page (Ctrl+Z)",
+  "toolbarRedo": "Redo current page (Ctrl+Y)",
+  "toolbarPenTooltip": "Pen ({penName}) — click to configure type, pressure & stabilization",
+  "@toolbarPenTooltip": {
+    "placeholders": {
+      "penName": {"type": "String"}
+    }
+  },
+  "toolbarHighlighter": "Highlighter",
+  "toolbarEraser": "Eraser",
+  "toolbarLasso": "Lasso",
+  "toolbarShapes": "Shapes",
+  "toolbarShapesTooltip": "Preset shapes ({shapeName})",
+  "@toolbarShapesTooltip": {
+    "placeholders": {
+      "shapeName": {"type": "String"}
+    }
+  },
+  "toolbarLaser": "Laser",
+  "toolbarText": "Text",
+  "toolbarPhoto": "Photo",
+  "toolbarStickyNote": "Sticky",
+  "toolbarDeleteSelection": "Delete ({count})",
+  "@toolbarDeleteSelection": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "toolbarAdaptiveInkTooltip": "Adaptive ink (black on light paper, white on dark paper)",
+  "toolbarPalmRejectOnTooltip": "Palm Rejection ON: touch pans/zooms, only stylus/mouse draws",
+  "toolbarPalmRejectOffTooltip": "Palm Rejection OFF: touch also draws (2 fingers to pan/zoom)",
+  "toolbarPalmRejectOnLabel": "Palm Reject ON",
+  "toolbarPalmRejectOffLabel": "Touch Draws",
+  "toolbarTuningTooltip": "Page, eraser & highlighter settings",
+  "toolbarFitPageTooltip": "Fit page to screen",
+  "toolbarDiagnosticsTooltip": "Show/hide input diagnostics",
+  "toolbarClearPageTooltip": "Clear strokes on current page (Ctrl+Z)",
+
+  "pageMenuTooltip": "Current page actions",
+  "pageMenuTileTooltip": "Page {pageNumber} actions",
+  "@pageMenuTileTooltip": {
+    "placeholders": {
+      "pageNumber": {"type": "int"}
+    }
+  },
+  "pageMenuAddBefore": "Add page before",
+  "pageMenuAddAfter": "Add page after",
+  "pageMenuDuplicate": "Duplicate page",
+  "pageMenuRotate90": "Rotate page (90°)",
+  "pageMenuAddBookmark": "Add bookmark",
+  "pageMenuRemoveBookmark": "Remove bookmark",
+  "pageMenuEditTemplate": "Edit paper template",
+  "pageMenuExportSinglePdf": "Export page as PDF",
+  "pageMenuScrollDirection": "Scroll: {direction}",
+  "@pageMenuScrollDirection": {
+    "placeholders": {
+      "direction": {"type": "String"}
+    }
+  },
+  "pageMenuDelete": "Delete page",
+  "pageTemplateQuickTooltip": "Current page background template",
+
+  "penPopoverThickness": "Thickness",
+  "penPopoverPressureSensitivity": "Pressure sensitivity",
+  "penPopoverStabilization": "Stroke stabilization",
+  "penPopoverLineType": "Line:",
+  "penPopoverScribbleTitle": "Scribble to erase",
+  "penPopoverScribbleSub": "Scribble back and forth over strokes to erase them",
+  "penPopoverScribbleShapesTitle": "Erase shapes & highlighters",
+  "penPopoverScribbleShapesSub": "Also erases preset shapes and highlighter strokes",
+  "penPopoverHoldToShapeTitle": "Draw and hold",
+  "penPopoverHoldToShapeSub": "Hold tip still ~450ms to snap lines, circles & polygons",
+
+  "shapePopoverHeader": "Preset shapes — drag on page to insert",
+  "shapePopoverBorderColorAuto": "Border color (Auto):",
+  "shapePopoverBorderColor": "Border color:",
+  "shapePopoverAutoTooltip": "Auto (black on light paper, white on dark paper)",
+  "shapePopoverWhiteTooltip": "White",
+  "shapePopoverBorderWidth": "Border width",
+
+  "tuningEraserRadius": "Eraser radius (Whole stroke)",
+  "tuningEraseHighlightersOnly": "Erase highlighters only",
+  "tuningHighlighterWidth": "Highlighter thickness",
+  "tuningCurveSmoothing": "Curve smoothing (Catmull-Rom)",
+  "tuningSimulatePressure": "Simulate pressure from speed (mouse/tablet fallback)",
+  "tuningPaperBackground": "Paper background:",
+  "tuningTemplate": "Template:",
+
+  "thumbnailsPageCount": "{count, plural, =1{1 page} other{{count} pages}}",
+  "@thumbnailsPageCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "thumbnailsCloseTooltip": "Close pages panel",
+  "thumbnailsFilterAll": "All",
+  "thumbnailsFilterBookmarks": "Bookmarks ({count})",
+  "@thumbnailsFilterBookmarks": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "thumbnailsAddPageBtn": "Page",
+  "thumbnailsNoBookmarks": "No bookmarked pages.\nUse the \"...\" menu on a page to add one.",
+
+  "zoomOutTooltip": "Zoom out",
+  "zoomResetInPlaceTooltip": "Reset zoom to 100% in place",
+  "zoomInTooltip": "Zoom in",
+  "zoomFitPageTooltip": "Fit and center page",
+
+  "diagPage": "Page {current}/{total}",
+  "@diagPage": {
+    "placeholders": {
+      "current": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "diagInput": "Input: {kind}",
+  "@diagInput": {
+    "placeholders": {
+      "kind": {"type": "String"}
+    }
+  },
+  "diagInputStylus": "Stylus",
+  "diagInputStylusEraser": "Stylus (Eraser)",
+  "diagInputTouch": "Touch",
+  "diagInputMouse": "Mouse",
+  "diagInputTrackpad": "Trackpad",
+  "diagPressure": "Pressure ({tag}): {value}",
+  "@diagPressure": {
+    "placeholders": {
+      "tag": {"type": "String"},
+      "value": {"type": "String"}
+    }
+  },
+  "diagStrokes": "Strokes: {count}",
+  "@diagStrokes": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "diagPoints": "Pts: {raw}→{committed}",
+  "@diagPoints": {
+    "placeholders": {
+      "raw": {"type": "int"},
+      "committed": {"type": "int"}
+    }
+  },
+  "diagRejectedTouches": "Ignored touch: {count}",
+  "@diagRejectedTouches": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+
+  "objectTextPlaceholder": "Text...",
+  "objectTextHint": "Type text...",
+  "objectStickyHint": "Quick note...",
+  "objectFontDecrease": "Decrease font size",
+  "objectFontIncrease": "Increase font size",
+  "objectBold": "Bold",
+  "objectItalic": "Italic",
+  "objectAlignLeft": "Align left",
+  "objectAlignCenter": "Align center",
+  "objectAlignRight": "Align right",
+  "objectFontMinus": "Font -",
+  "objectFontPlus": "Font +",
+  "objectAutoAdaptive": "Auto (adaptive to paper)",
+  "objectBorderThinner": "Thinner border",
+  "objectBorderThicker": "Thicker border",
+  "objectDelete": "Delete object"
+}

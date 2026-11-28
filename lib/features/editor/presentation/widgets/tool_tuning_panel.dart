@@ -1,0 +1,263 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/l10n_helpers.dart';
+import '../../domain/editor_tool_state.dart';
+import '../../domain/page_model.dart';
+import '../../state/editor_providers.dart';
+import '../../state/notebook_editor_controller.dart';
+
+/// Expandable popover below [EditorToolbar] for tuning eraser radius,
+/// highlighter width, curve smoothing, pressure simulation, and active page
+/// surface/template settings.
+class ToolTuningPanel extends StatelessWidget {
+  const ToolTuningPanel({
+    super.key,
+    required this.state,
+    required this.notifier,
+    required this.notebook,
+    required this.activePage,
+    required this.isDark,
+    required this.barBg,
+    required this.barBorder,
+    required this.fgPrimary,
+    required this.fgMuted,
+  });
+
+  final EditorToolState state;
+  final EditorToolNotifier notifier;
+  final NotebookEditorController notebook;
+  final EditorPageSession activePage;
+  final bool isDark;
+  final Color barBg;
+  final Color barBorder;
+  final Color fgPrimary;
+  final Color fgMuted;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: Material(
+          color: barBg,
+          elevation: isDark ? 10 : 6,
+          shadowColor: Colors.black.withValues(alpha: isDark ? 0.45 : 0.16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: barBorder),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (state.activeMode == EditorActiveMode.strokeEraser) ...[
+                  _TuningSliderRow(
+                    label: l10n.tuningEraserRadius,
+                    valueText: '${state.eraserRadius.toStringAsFixed(0)} pt',
+                    value: state.eraserRadius,
+                    min: 4,
+                    max: 36,
+                    fgPrimary: fgPrimary,
+                    fgMuted: fgMuted,
+                    onChanged: notifier.setEraserRadius,
+                  ),
+                  SwitchListTile.adaptive(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      l10n.tuningEraseHighlightersOnly,
+                      style: TextStyle(fontSize: 13, color: fgPrimary),
+                    ),
+                    value: state.eraseHighlightersOnly,
+                    onChanged: notifier.setEraseHighlightersOnly,
+                  ),
+                ] else if (state.activeMode ==
+                    EditorActiveMode.highlighter) ...[
+                  _TuningSliderRow(
+                    label: l10n.tuningHighlighterWidth,
+                    valueText:
+                        '${state.highlighterWidth.toStringAsFixed(1)} pt',
+                    value: state.highlighterWidth,
+                    min: 6.0,
+                    max: 36.0,
+                    fgPrimary: fgPrimary,
+                    fgMuted: fgMuted,
+                    onChanged: notifier.setStrokeWidth,
+                  ),
+                ] else ...[
+                  _TuningSliderRow(
+                    label: l10n.tuningCurveSmoothing,
+                    valueText: '${(state.smoothing * 100).round()}%',
+                    value: state.smoothing,
+                    min: 0.0,
+                    max: 1.0,
+                    fgPrimary: fgPrimary,
+                    fgMuted: fgMuted,
+                    onChanged: notifier.setSmoothing,
+                  ),
+                  SwitchListTile.adaptive(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      l10n.tuningSimulatePressure,
+                      style: TextStyle(fontSize: 13, color: fgPrimary),
+                    ),
+                    value: state.simulatePressure,
+                    onChanged: notifier.setSimulatePressure,
+                  ),
+                ],
+                Divider(height: 16, color: barBorder),
+                if (!activePage.hasPdf) ...[
+                  Row(
+                    children: [
+                      Text(
+                        l10n.tuningPaperBackground,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: fgPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final bg in PageBackground.values)
+                            ChoiceChip(
+                              label: Text(
+                                localizedPageBackgroundLabel(l10n, bg),
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              avatar: Container(
+                                width: 12,
+                                height: 12,
+                                decoration: BoxDecoration(
+                                  color: Color(bg.colorArgb),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: const Color(0xFF94A3B8),
+                                  ),
+                                ),
+                              ),
+                              selected: activePage.background == bg,
+                              onSelected: (_) {
+                                notebook.setCurrentPageBackground(bg);
+                                notifier.setPageBackground(bg);
+                              },
+                              visualDensity: VisualDensity.compact,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        l10n.tuningTemplate,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: fgPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final t in PaperTemplate.values)
+                            ChoiceChip(
+                              label: Text(
+                                localizedPaperTemplateLabel(l10n, t),
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              selected: activePage.template == t,
+                              onSelected: (_) {
+                                notebook.setCurrentPageTemplate(t);
+                                notifier.setPaperTemplate(t);
+                              },
+                              visualDensity: VisualDensity.compact,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TuningSliderRow extends StatelessWidget {
+  const _TuningSliderRow({
+    required this.label,
+    required this.valueText,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.fgPrimary,
+    required this.fgMuted,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String valueText;
+  final double value;
+  final double min;
+  final double max;
+  final Color fgPrimary;
+  final Color fgMuted;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 210,
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 13, color: fgMuted),
+          ),
+        ),
+        Expanded(
+          child: Slider(
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            onChanged: onChanged,
+          ),
+        ),
+        SizedBox(
+          width: 48,
+          child: Text(
+            valueText,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: fgPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

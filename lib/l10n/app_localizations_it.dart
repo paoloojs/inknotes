@@ -1,0 +1,972 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Italian (`it`).
+class AppLocalizationsIt extends AppLocalizations {
+  AppLocalizationsIt([String locale = 'it']) : super(locale);
+
+  @override
+  String get appTitle => 'InkNotes';
+
+  @override
+  String get commonCancel => 'Annulla';
+
+  @override
+  String get commonCreate => 'Crea';
+
+  @override
+  String get commonSave => 'Salva';
+
+  @override
+  String get commonClose => 'Chiudi';
+
+  @override
+  String get commonDone => 'Fatto';
+
+  @override
+  String get commonApply => 'Applica';
+
+  @override
+  String get commonDelete => 'Elimina';
+
+  @override
+  String get commonRename => 'Rinomina';
+
+  @override
+  String get commonMoveToTrash => 'Sposta nel Cestino';
+
+  @override
+  String get commonPdf => 'PDF';
+
+  @override
+  String get commonWhiteboardBadge => 'LAVAGNA';
+
+  @override
+  String get templateBlank => 'Bianco';
+
+  @override
+  String get templateLined => 'Righe';
+
+  @override
+  String get templateLinedWide => 'Righe larghe';
+
+  @override
+  String get templateGrid => 'Quadretti';
+
+  @override
+  String get templateGridSmall => 'Quadretti fini';
+
+  @override
+  String get templateDotted => 'Puntinato';
+
+  @override
+  String get templateHexagonal => 'Esagonale';
+
+  @override
+  String get backgroundWhite => 'Bianco';
+
+  @override
+  String get backgroundCream => 'Crema';
+
+  @override
+  String get backgroundDark => 'Scuro';
+
+  @override
+  String get scrollVertical => 'Verticale';
+
+  @override
+  String get scrollHorizontal => 'Orizzontale';
+
+  @override
+  String get penBallpoint => 'Sfera';
+
+  @override
+  String get penBallpointHint => 'Uniforme';
+
+  @override
+  String get penFountain => 'Stilografica';
+
+  @override
+  String get penFountainHint => 'Elegante';
+
+  @override
+  String get penBrush => 'Pennello';
+
+  @override
+  String get penBrushHint => 'Calligrafico';
+
+  @override
+  String get penPencil => 'Matita';
+
+  @override
+  String get penPencilHint => 'Grafite';
+
+  @override
+  String get penGeneric => 'Penna';
+
+  @override
+  String get lineSolid => 'Continua';
+
+  @override
+  String get lineDashed => 'Tratteggiata';
+
+  @override
+  String get lineDotted => 'Punteggiata';
+
+  @override
+  String get shapeSquare => 'Quadrato';
+
+  @override
+  String get shapeCircle => 'Cerchio';
+
+  @override
+  String get shapeTriangle => 'Triangolo';
+
+  @override
+  String get shapeDiamond => 'Rombo';
+
+  @override
+  String get shapeArrow => 'Freccia';
+
+  @override
+  String get sortModifiedDesc => 'Data di modifica';
+
+  @override
+  String get sortNameAsc => 'Nome (A-Z)';
+
+  @override
+  String get sortTypeAsc => 'Tipo';
+
+  @override
+  String get librarySearchHint => 'Cerca quaderni...';
+
+  @override
+  String get librarySettingsTooltip => 'Impostazioni';
+
+  @override
+  String get libraryBackupsTooltip => 'Backup locali del database SQLite';
+
+  @override
+  String get libraryLabel => 'Libreria';
+
+  @override
+  String get libraryTrash => 'Cestino';
+
+  @override
+  String libraryTrashCount(int count) {
+    return 'Cestino ($count)';
+  }
+
+  @override
+  String get libraryNewNotebook => 'Nuovo quaderno';
+
+  @override
+  String get libraryNewFolder => 'Nuova cartella';
+
+  @override
+  String get libraryImportPdf => 'Importa PDF';
+
+  @override
+  String get libraryFilterAll => 'Tutti';
+
+  @override
+  String get libraryFilterFavorites => 'Preferiti';
+
+  @override
+  String libraryFilterFavoritesCount(int count) {
+    return 'Preferiti ($count)';
+  }
+
+  @override
+  String get librarySortTooltip => 'Ordina quaderni';
+
+  @override
+  String librarySortPrefix(String label) {
+    return 'Ordina: $label';
+  }
+
+  @override
+  String get libraryFavoritesSearchResults => 'Preferiti · Risultati ricerca';
+
+  @override
+  String get libraryFavoriteNotebooks => 'Quaderni preferiti';
+
+  @override
+  String get librarySearchResults => 'Risultati ricerca';
+
+  @override
+  String get libraryAllNotebooks => 'Tutti i quaderni';
+
+  @override
+  String get libraryFoldersSection => 'Cartelle';
+
+  @override
+  String libraryFoldersLoadError(String error) {
+    return 'Errore caricamento cartelle: $error';
+  }
+
+  @override
+  String libraryNotebooksLoadError(String error) {
+    return 'Errore caricamento quaderni: $error';
+  }
+
+  @override
+  String libraryEmptySearch(String query) {
+    return 'Nessun quaderno trovato per \"$query\"';
+  }
+
+  @override
+  String get libraryEmptyFavorites => 'Nessun quaderno tra i Preferiti';
+
+  @override
+  String get libraryEmptyFolder => 'Nessun quaderno in questa cartella';
+
+  @override
+  String get libraryEmptyFavoritesHint =>
+      'Tocca la stellina su qualsiasi quaderno per aggiungerlo ai Preferiti.';
+
+  @override
+  String get libraryEmptyFolderHint =>
+      'Crea un nuovo quaderno a mano libera o importa un PDF da annotare.';
+
+  @override
+  String get libraryShowAllNotebooks => 'Mostra tutti i quaderni';
+
+  @override
+  String get libraryCreateNotebookBtn => 'Crea quaderno';
+
+  @override
+  String get libraryNewFolderTitle => 'Nuova cartella';
+
+  @override
+  String get libraryNewFolderLabel => 'Nome cartella';
+
+  @override
+  String get libraryNewFolderHint => 'Es. Università, Progetti...';
+
+  @override
+  String get libraryRenameFolderTitle => 'Rinomina cartella';
+
+  @override
+  String get libraryRenameFolderLabel => 'Nome';
+
+  @override
+  String get libraryRenameNotebookTitle => 'Rinomina quaderno';
+
+  @override
+  String get libraryRenameNotebookLabel => 'Titolo';
+
+  @override
+  String get libraryImportPdfDialogTitle => 'Importa PDF come nuovo quaderno';
+
+  @override
+  String get libraryPdfPathReadError =>
+      'Impossibile leggere il percorso del PDF selezionato.';
+
+  @override
+  String libraryPdfImportedMessage(String title) {
+    return 'PDF importato nel quaderno \"$title\".';
+  }
+
+  @override
+  String libraryPdfImportError(String error) {
+    return 'Errore importazione PDF: $error';
+  }
+
+  @override
+  String libraryNotebookMovedMessage(String title, String destination) {
+    return '\"$title\" spostato in $destination.';
+  }
+
+  @override
+  String libraryFolderTrashedMessage(String name) {
+    return 'Cartella \"$name\" spostata nel Cestino.';
+  }
+
+  @override
+  String libraryNotebookTrashedMessage(String title) {
+    return '\"$title\" spostato nel Cestino.';
+  }
+
+  @override
+  String get libraryNoPagesToExport =>
+      'Il quaderno non contiene pagine da esportare.';
+
+  @override
+  String get libraryExportPdfDialogTitle => 'Esporta PDF vettoriale';
+
+  @override
+  String libraryPdfExportedMessage(String path) {
+    return 'PDF esportato in: $path';
+  }
+
+  @override
+  String libraryPdfExportError(String error) {
+    return 'Errore esportazione PDF: $error';
+  }
+
+  @override
+  String get libraryBackupCreatedMessage =>
+      'Backup locale creato con successo.';
+
+  @override
+  String get notebookCardMoveTo => 'Sposta in...';
+
+  @override
+  String get notebookCardExportPdf => 'Esporta PDF';
+
+  @override
+  String get notebookCardAddFavorite => 'Aggiungi ai Preferiti';
+
+  @override
+  String get notebookCardRemoveFavorite => 'Rimuovi dai Preferiti';
+
+  @override
+  String get notebookCardOptionsTooltip => 'Opzioni quaderno';
+
+  @override
+  String get createNotebookTitle => 'Nuovo quaderno';
+
+  @override
+  String get createNotebookDefaultTitle => 'Nuovo quaderno';
+
+  @override
+  String get createNotebookTitleLabel => 'Titolo del quaderno';
+
+  @override
+  String get createNotebookTitleHint =>
+      'Es. Analisi Matematica, Appunti Riunioni...';
+
+  @override
+  String get createNotebookCoverColor => 'Colore copertina';
+
+  @override
+  String get createNotebookDefaultBackground => 'Sfondo foglio predefinito';
+
+  @override
+  String get createNotebookDefaultTemplate => 'Template carta predefinito';
+
+  @override
+  String get moveNotebookTitle => 'Sposta quaderno';
+
+  @override
+  String moveNotebookSubtitle(String title) {
+    return 'Scegli la destinazione per \"$title\":';
+  }
+
+  @override
+  String get moveNotebookRootTitle => 'Libreria principale (Nessuna cartella)';
+
+  @override
+  String get moveNotebookRootLabel => 'Libreria principale';
+
+  @override
+  String get moveNotebookNoFoldersHint =>
+      'Nessuna cartella attiva. Crea una cartella dalla Libreria per organizzare i tuoi quaderni.';
+
+  @override
+  String get moveNotebookCurrentBadge => 'Attuale';
+
+  @override
+  String get exportPdfTitle => 'Esporta PDF vettoriale';
+
+  @override
+  String exportPdfNotebookSummary(String title, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Quaderno: \"$title\" ($count pagine)',
+      one: 'Quaderno: \"$title\" (1 pagina)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exportPdfIncludeTemplate => 'Includi template carta';
+
+  @override
+  String get exportPdfIncludeTemplateSub =>
+      'Esporta righe, quadretti, puntini o griglia esagonale in vettoriale';
+
+  @override
+  String get exportPdfIncludeBackground => 'Includi colore sfondo foglio';
+
+  @override
+  String get exportPdfIncludeBackgroundSub =>
+      'Mantiene sfondo crema o scuro (disattiva per stampa su carta bianca)';
+
+  @override
+  String get exportPdfChooseDestination => 'Scegli destinazione...';
+
+  @override
+  String get trashEmptyTitle => 'Il Cestino è vuoto';
+
+  @override
+  String get trashEmptySubtitle =>
+      'Cartelle, quaderni e pagine eliminate appariranno qui per il ripristino.';
+
+  @override
+  String trashItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '($count elementi)',
+      one: '(1 elemento)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trashEmptyButton => 'Svuota Cestino';
+
+  @override
+  String get trashEmptyConfirmTitle => 'Svuota Cestino';
+
+  @override
+  String get trashEmptyConfirmBody =>
+      'Tutti gli elementi nel Cestino e i relativi file .ink/PDF saranno eliminati definitivamente.';
+
+  @override
+  String get trashEmptyConfirmAction => 'Svuota';
+
+  @override
+  String get trashEmptiedMessage => 'Cestino svuotato.';
+
+  @override
+  String trashDeletedOn(String subtitle, String date) {
+    return '$subtitle · Eliminato il $date';
+  }
+
+  @override
+  String get trashRestore => 'Ripristina';
+
+  @override
+  String trashRestoredMessage(String title) {
+    return '\"$title\" ripristinato.';
+  }
+
+  @override
+  String get trashDeleteForeverTooltip => 'Elimina definitivamente';
+
+  @override
+  String trashDeletedForeverMessage(String title) {
+    return '\"$title\" eliminato definitivamente.';
+  }
+
+  @override
+  String trashLoadError(String error) {
+    return 'Errore Cestino: $error';
+  }
+
+  @override
+  String get trashKindFolder => 'Cartella';
+
+  @override
+  String get trashKindNotebook => 'Quaderno';
+
+  @override
+  String get trashKindPdfNotebook => 'Quaderno PDF';
+
+  @override
+  String get settingsTitle => 'Impostazioni';
+
+  @override
+  String get settingsThemeSection => 'Tema applicazione';
+
+  @override
+  String get settingsThemeHint =>
+      'Il foglio di carta resta configurabile indipendentemente per ogni pagina.';
+
+  @override
+  String get settingsThemeDark => 'Scuro (Predefinito)';
+
+  @override
+  String get settingsThemeDarkSub =>
+      'Interfaccia scura riposante per lunghe sessioni';
+
+  @override
+  String get settingsThemeLight => 'Chiaro';
+
+  @override
+  String get settingsThemeLightSub => 'Interfaccia chiara ad alto contrasto';
+
+  @override
+  String get settingsThemeSystem => 'Sistema';
+
+  @override
+  String get settingsThemeSystemSub =>
+      'Segue automaticamente il tema del dispositivo';
+
+  @override
+  String get settingsLanguageSection => 'Lingua';
+
+  @override
+  String get settingsLanguageHint =>
+      'Scegli la lingua dell\'interfaccia (salvata automaticamente).';
+
+  @override
+  String get settingsLanguageSystem => 'Sistema';
+
+  @override
+  String get settingsLanguageEnglish => 'English';
+
+  @override
+  String get settingsLanguageItalian => 'Italiano';
+
+  @override
+  String get settingsBackupsTitle => 'Backup locali SQLite';
+
+  @override
+  String get settingsBackupsSub =>
+      'Visualizza snapshot automatici o esegui un backup manuale';
+
+  @override
+  String get backupsDialogTitle => 'Backup locali SQLite';
+
+  @override
+  String backupsAutoInfo(int hours, int maxBackups) {
+    return 'Backup automatici attivi ogni ${hours}h (rotazione ultimi $maxBackups snapshot).';
+  }
+
+  @override
+  String get backupsEmpty => 'Nessun backup ancora presente.';
+
+  @override
+  String get backupsNowButton => 'Backup ora';
+
+  @override
+  String get editorLoadingNotebook => 'Caricamento quaderno...';
+
+  @override
+  String get editorInsertImageDialogTitle => 'Inserisci immagine sul foglio';
+
+  @override
+  String get editorImagePathReadError =>
+      'Impossibile leggere il percorso dell\'immagine selezionata.';
+
+  @override
+  String get editorImageInsertedMessage => 'Immagine inserita sul foglio.';
+
+  @override
+  String editorImageInsertError(String error) {
+    return 'Errore durante l\'inserimento dell\'immagine: $error';
+  }
+
+  @override
+  String editorEditPageTemplateTitle(int pageNumber) {
+    return 'Modello carta — Pagina $pageNumber';
+  }
+
+  @override
+  String get editorPageBackgroundLabel => 'Sfondo foglio';
+
+  @override
+  String get editorPaperRulingLabel => 'Template rigatura';
+
+  @override
+  String editorSinglePageExportTitle(String title, int pageNumber) {
+    return '$title - Pag. $pageNumber';
+  }
+
+  @override
+  String editorExportSinglePageDialogTitle(int pageNumber) {
+    return 'Esporta pagina $pageNumber come PDF';
+  }
+
+  @override
+  String editorPageExportedMessage(int pageNumber, String path) {
+    return 'Pagina $pageNumber esportata in: $path';
+  }
+
+  @override
+  String editorPageExportError(String error) {
+    return 'Errore durante l\'esportazione della pagina PDF: $error';
+  }
+
+  @override
+  String get editorImportPdfDialogTitle => 'Importa PDF nel quaderno';
+
+  @override
+  String editorPdfPagesImportedMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Importate $count pagine PDF nel quaderno.',
+      one: 'Importata 1 pagina PDF nel quaderno.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get editorPdfNoPagesMessage =>
+      'Il PDF selezionato non contiene pagine.';
+
+  @override
+  String editorPdfImportError(String error) {
+    return 'Errore durante l\'importazione del PDF: $error';
+  }
+
+  @override
+  String editorVectorPdfExportedMessage(String path) {
+    return 'PDF vettoriale esportato in: $path';
+  }
+
+  @override
+  String editorVectorPdfExportError(String error) {
+    return 'Errore durante l\'esportazione PDF: $error';
+  }
+
+  @override
+  String get toolbarBackToLibrary => 'Torna alla libreria';
+
+  @override
+  String get toolbarPageThumbnails => 'Miniature pagine';
+
+  @override
+  String get toolbarPreviousPage => 'Pagina precedente (PagSu)';
+
+  @override
+  String get toolbarNextPage => 'Pagina successiva (PagGiù)';
+
+  @override
+  String get toolbarNewPage => 'Nuova pagina';
+
+  @override
+  String get toolbarImportPdfBackground => 'Importa PDF come sfondo pagine';
+
+  @override
+  String get toolbarExportVectorPdf => 'Esporta PDF vettoriale';
+
+  @override
+  String get toolbarUndo => 'Annulla pagina corrente (Ctrl+Z)';
+
+  @override
+  String get toolbarRedo => 'Ripeti pagina corrente (Ctrl+Y)';
+
+  @override
+  String toolbarPenTooltip(String penName) {
+    return 'Penna ($penName) — clicca per selezionare tipo, pressione e stabilizzazione';
+  }
+
+  @override
+  String get toolbarHighlighter => 'Evidenz.';
+
+  @override
+  String get toolbarEraser => 'Gomma';
+
+  @override
+  String get toolbarLasso => 'Lazo';
+
+  @override
+  String get toolbarShapes => 'Forme';
+
+  @override
+  String toolbarShapesTooltip(String shapeName) {
+    return 'Forme preimpostate ($shapeName)';
+  }
+
+  @override
+  String get toolbarLaser => 'Laser';
+
+  @override
+  String get toolbarText => 'Testo';
+
+  @override
+  String get toolbarPhoto => 'Foto';
+
+  @override
+  String get toolbarStickyNote => 'Post-it';
+
+  @override
+  String toolbarDeleteSelection(int count) {
+    return 'Elimina ($count)';
+  }
+
+  @override
+  String get toolbarAdaptiveInkTooltip =>
+      'Inchiostro adattivo (nero su carta chiara, bianco su carta scura)';
+
+  @override
+  String get toolbarPalmRejectOnTooltip =>
+      'Palm Rejection ATTIVO: il touch sposta/zooma, solo pennino/mouse disegnano';
+
+  @override
+  String get toolbarPalmRejectOffTooltip =>
+      'Palm Rejection DISATTIVO: anche il touch disegna (2 dita per zoom/pan)';
+
+  @override
+  String get toolbarPalmRejectOnLabel => 'Palm Reject ON';
+
+  @override
+  String get toolbarPalmRejectOffLabel => 'Touch Disegna';
+
+  @override
+  String get toolbarTuningTooltip =>
+      'Impostazioni foglio, gomma ed evidenziatore';
+
+  @override
+  String get toolbarFitPageTooltip => 'Adatta pagina allo schermo';
+
+  @override
+  String get toolbarDiagnosticsTooltip => 'Mostra/nascondi diagnostica input';
+
+  @override
+  String get toolbarClearPageTooltip =>
+      'Pulisci tratti pagina corrente (Ctrl+Z)';
+
+  @override
+  String get pageMenuTooltip => 'Azioni pagina corrente';
+
+  @override
+  String pageMenuTileTooltip(int pageNumber) {
+    return 'Azioni pagina $pageNumber';
+  }
+
+  @override
+  String get pageMenuAddBefore => 'Aggiungi pagina prima';
+
+  @override
+  String get pageMenuAddAfter => 'Aggiungi pagina dopo';
+
+  @override
+  String get pageMenuDuplicate => 'Duplica pagina';
+
+  @override
+  String get pageMenuRotate90 => 'Ruota pagina (90°)';
+
+  @override
+  String get pageMenuAddBookmark => 'Aggiungi segnalibro';
+
+  @override
+  String get pageMenuRemoveBookmark => 'Rimuovi segnalibro';
+
+  @override
+  String get pageMenuEditTemplate => 'Modifica modello carta';
+
+  @override
+  String get pageMenuExportSinglePdf => 'Esporta pagina come PDF';
+
+  @override
+  String pageMenuScrollDirection(String direction) {
+    return 'Scorrimento: $direction';
+  }
+
+  @override
+  String get pageMenuDelete => 'Elimina pagina';
+
+  @override
+  String get pageTemplateQuickTooltip => 'Template sfondo pagina corrente';
+
+  @override
+  String get penPopoverThickness => 'Spessore';
+
+  @override
+  String get penPopoverPressureSensitivity => 'Sensibilità alla pressione';
+
+  @override
+  String get penPopoverStabilization => 'Stabilizzazione del tratto';
+
+  @override
+  String get penPopoverLineType => 'Tratto:';
+
+  @override
+  String get penPopoverScribbleTitle => 'Barrare per cancellare';
+
+  @override
+  String get penPopoverScribbleSub =>
+      'Scarabocchia avanti e indietro sui tratti per eliminarli';
+
+  @override
+  String get penPopoverScribbleShapesTitle => 'Cancella forme ed evidenziatori';
+
+  @override
+  String get penPopoverScribbleShapesSub =>
+      'Elimina anche forme preimpostate ed evidenziatore';
+
+  @override
+  String get penPopoverHoldToShapeTitle => 'Disegna e tieni premuto';
+
+  @override
+  String get penPopoverHoldToShapeSub =>
+      'Tieni ferma la punta ~450ms per linee, cerchi e poligoni';
+
+  @override
+  String get shapePopoverHeader =>
+      'Forme preimpostate — trascina sul foglio per inserire';
+
+  @override
+  String get shapePopoverBorderColorAuto => 'Colore bordo (Auto):';
+
+  @override
+  String get shapePopoverBorderColor => 'Colore bordo:';
+
+  @override
+  String get shapePopoverAutoTooltip =>
+      'Auto (nero su carta chiara, bianco su carta scura)';
+
+  @override
+  String get shapePopoverWhiteTooltip => 'Bianco';
+
+  @override
+  String get shapePopoverBorderWidth => 'Spessore bordo';
+
+  @override
+  String get tuningEraserRadius => 'Raggio Gomma (Tratto Intero)';
+
+  @override
+  String get tuningEraseHighlightersOnly => 'Cancella solo evidenziatore';
+
+  @override
+  String get tuningHighlighterWidth => 'Spessore Evidenziatore';
+
+  @override
+  String get tuningCurveSmoothing => 'Smoothing curva (Catmull-Rom)';
+
+  @override
+  String get tuningSimulatePressure =>
+      'Simula pressione da velocità (fallback mouse/tavoletta)';
+
+  @override
+  String get tuningPaperBackground => 'Sfondo foglio:';
+
+  @override
+  String get tuningTemplate => 'Template:';
+
+  @override
+  String thumbnailsPageCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pagine',
+      one: '1 pagina',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get thumbnailsCloseTooltip => 'Chiudi pannello pagine';
+
+  @override
+  String get thumbnailsFilterAll => 'Tutte';
+
+  @override
+  String thumbnailsFilterBookmarks(int count) {
+    return 'Segnalibri ($count)';
+  }
+
+  @override
+  String get thumbnailsAddPageBtn => 'Pagina';
+
+  @override
+  String get thumbnailsNoBookmarks =>
+      'Nessuna pagina nei segnalibri.\nUsa il menu \"...\" su una pagina per aggiungerne uno.';
+
+  @override
+  String get zoomOutTooltip => 'Riduci zoom';
+
+  @override
+  String get zoomResetInPlaceTooltip => 'Reimposta zoom al 100% sul posto';
+
+  @override
+  String get zoomInTooltip => 'Aumenta zoom';
+
+  @override
+  String get zoomFitPageTooltip => 'Adatta e centra pagina';
+
+  @override
+  String diagPage(int current, int total) {
+    return 'Pag. $current/$total';
+  }
+
+  @override
+  String diagInput(String kind) {
+    return 'Input: $kind';
+  }
+
+  @override
+  String get diagInputStylus => 'Stylus';
+
+  @override
+  String get diagInputStylusEraser => 'Stylus (Gomma)';
+
+  @override
+  String get diagInputTouch => 'Touch';
+
+  @override
+  String get diagInputMouse => 'Mouse';
+
+  @override
+  String get diagInputTrackpad => 'Trackpad';
+
+  @override
+  String diagPressure(String tag, String value) {
+    return 'Pressione ($tag): $value';
+  }
+
+  @override
+  String diagStrokes(int count) {
+    return 'Tratti: $count';
+  }
+
+  @override
+  String diagPoints(int raw, int committed) {
+    return 'RDP: $raw→$committed pt';
+  }
+
+  @override
+  String diagRejectedTouches(int count) {
+    return 'Touch ignorati: $count';
+  }
+
+  @override
+  String get objectTextPlaceholder => 'Testo...';
+
+  @override
+  String get objectTextHint => 'Scrivi testo...';
+
+  @override
+  String get objectStickyHint => 'Nota rapida...';
+
+  @override
+  String get objectFontDecrease => 'Riduci font';
+
+  @override
+  String get objectFontIncrease => 'Ingrandisci font';
+
+  @override
+  String get objectBold => 'Grassetto';
+
+  @override
+  String get objectItalic => 'Corsivo';
+
+  @override
+  String get objectAlignLeft => 'Allinea a sinistra';
+
+  @override
+  String get objectAlignCenter => 'Allinea al centro';
+
+  @override
+  String get objectAlignRight => 'Allinea a destra';
+
+  @override
+  String get objectFontMinus => 'Font -';
+
+  @override
+  String get objectFontPlus => 'Font +';
+
+  @override
+  String get objectAutoAdaptive => 'Auto (adattivo al foglio)';
+
+  @override
+  String get objectBorderThinner => 'Bordo più sottile';
+
+  @override
+  String get objectBorderThicker => 'Bordo più spesso';
+
+  @override
+  String get objectDelete => 'Elimina oggetto';
+}

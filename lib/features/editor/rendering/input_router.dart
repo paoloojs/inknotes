@@ -1,0 +1,671 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/ink_engine/ink_engine.dart';
+import '../domain/editor_tool_state.dart';
+import '../domain/page_model.dart';
+import '../domain/page_objects.dart';
+import '../presentation/widgets/page_objects_layer.dart';
+import '../state/notebook_editor_controller.dart';
+import '../state/viewport_controller.dart';
+
+/// Routes raw pointer and scroll/scale events across the continuous multi-page
+/// canvas between viewport navigation (mouse pan, touch pan + fling inertia,
+/// pinch-zoom, wheel scroll), page objects (deferred TextBox/StickyNote tap vs
+/// drag, object pointer claiming), and per-page [CanvasController] gestures
+/// (stylus/pen/eraser/lasso/shape/laser with palm rejection).
+final class InputRouter {
+  InputRouter({
+    required this.viewport,
+    required this.notebook,
+    required this.readToolState,
+    required this.readSelectedObjectId,
+    this.onSelectObject,
+    VoidCallback? onUnfocusText,
+    bool Function()? isSpacePressed,
+    bool Function()? isCtrlPressed,
+    bool Function()? isShiftPressed,
+  })  : _onUnfocusText = onUnfocusText ?? _defaultUnfocusText,
+        _isSpacePressed = isSpacePressed ?? _defaultIsSpacePressed,
+        _isCtrlPressed = isCtrlPressed ?? _defaultIsCtrlPressed,
+        _isShiftPressed = isShiftPressed ?? _defaultIsShiftPressed;
+
+  static const Uuid _uuid = Uuid();
+  static const double spawnTapSlopPx = 10.0;
+
+  final ViewportController viewport;
+  final NotebookEditorController notebook;
+  final EditorToolState Function() readToolState;
+  final String? Function() readSelectedObjectId;
+  final ValueChanged<String?>? onSelectObject;
+
+  final VoidCallback _onUnfocusText;
+  final bool Function() _isSpacePressed;
+  final bool Function() _isCtrlPressed;
+  final bool Function() _isShiftPressed;
+
+  /// Fires when desktop middle/right/Space+Left mouse panning starts or stops
+  /// so the cursor updates without rebuilding [PageCanvasView].
+  final ValueNotifier<bool> isMousePanning = ValueNotifier<bool>(false);
+
+  /// Page ID currently receiving an active ink/shape/lasso/eraser gesture so
+  /// viewport culling never unmounts a page mid-stroke.
+  final ValueNotifier<String?> activeGesturePageId = ValueNotifier<String?>(null);
+
+  PageSlot? _activeGestureSlot;
+  final Map<int, Offset> _touchPointers = <int, Offset>{};
+  final Set<int> _objectClaimedPointers = <int>{};
+  _TouchVelocityTracker? _touchVelocityTracker;
+  int? _mousePanPointerId;
+  Offset? _lastMousePanPos;
+  bool _stylusDown = false;
+
+  // Deferred TextBox / StickyNote tap-vs-drag state (spawns only on PointerUp
+  // if single pointer moved < spawnTapSlopPx, avoiding accidental boxes on pan/pinch).
+  int? _pendingSpawnPointerId;
+  Offset? _pendingSpawnStartLocalPos;
+  PageSlot? _pendingSpawnSlot;
+  Vec2? _pendingSpawnPagePos;
+
+  bool get isStylusDown => _stylusDown;
+  bool get hasPendingSpawn => _pendingSpawnPointerId != null;
+
+  static void _defaultUnfocusText() =>
+      FocusManager.instance.primaryFocus?.unfocus();
+
+  static bool _defaultIsSpacePressed() =>
+      HardwareKeyboard.instance.isLogicalKeyPressed(LogicalKeyboardKey.space);
+
+  static bool _defaultIsCtrlPressed() =>
+      HardwareKeyboard.instance.isControlPressed ||
+      HardwareKeyboard.instance.isMetaPressed;
+
+  static bool _defaultIsShiftPressed() =>
+      HardwareKeyboard.instance.isShiftPressed;
+
+  /// Marks [pointerId] as owned by a child inside [PageObjectsLayer] (object,
+  /// drag handle, resize handle, or mini-toolbar) so the parent canvas
+  /// [Listener] does not deselect or initiate a canvas gesture.
+  void claimObjectPointer(int pointerId, {int? pageIndex}) {
+    viewport.stopFling();
+    _objectClaimedPointers.add(pointerId);
+    if (pageIndex != null && pageIndex != notebook.currentPageIndex) {
+      notebook.setCurrentPageIndexFromScroll(pageIndex);
+    }
+  }
+
+  /// Normalizes pointer pressure into `[0.05, 1.0]`, defaulting to `0.5`.
+  static double normalizePressure(PointerEvent event) {
+    final minP = event.pressureMin;
+    final maxP = event.pressureMax;
+    if (maxP > minP && event.pressure > 0.0) {
+      return ((event.pressure - minP) / (maxP - minP)).clamp(0.05, 1.0);
+    }
+    return 0.5;
+  }
+
+  /// Returns true if [event] originates from a pressure-capable stylus.
+  static bool hasHardwarePressure(PointerEvent event) {
+    if (event.kind == PointerDeviceKind.stylus ||
+        event.kind == PointerDeviceKind.invertedStylus) {
+      return event.pressureMax > event.pressureMin;
+    }
+    return false;
+  }
+
+  /// Returns true if [pagePos] hits any persisted object, the selected object's
+  /// mini-toolbar, or its zoom-invariant resize handle.
+  bool hitsAnyObject(EditorPageSession page, Vec2 pagePos) {
+    final selectedId = readSelectedObjectId();
+    final pt = Offset(pagePos.x, pagePos.y);
+    for (final obj in page.objects) {
+      if (pagePos.x >= obj.x - 8 &&
+          pagePos.x <= obj.x + obj.width + 8 &&
+          pagePos.y >= obj.y - 8 &&
+          pagePos.y <= obj.y + obj.height + 8) {
+        return true;
+      }
+      if (obj.id == selectedId) {
+        final toolbarRect = PageObjectsLayer.toolbarRectFor(
+          obj,
+          page.width,
+          page.height,
+        ).inflate(8.0);
+        if (toolbarRect.contains(pt)) return true;
+
+        final handleCenter = PageObjectsLayer.resizeHandleCenterFor(
+          obj,
+          page.width,
+          page.height,
+        );
+        final handleRadius =
+            PageObjectsLayer.resizeHitSizeForZoom(viewport.scale) * 0.5 + 4.0;
+        if ((pt - handleCenter).distance <= handleRadius) return true;
+      }
+    }
+    return false;
+  }
+
+  void handlePointerDown(PointerDownEvent event) {
+    // Interrupt any running touch fling immediately on the next touch/click.
+    viewport.stopFling();
+
+    if (!notebook.hasPages) return;
+
+    // 0. Child in PageObjectsLayer already claimed this pointer.
+    if (_objectClaimedPointers.contains(event.pointer)) {
+      _cancelPendingSpawn();
+      return;
+    }
+
+    // Any multi-pointer arrival cancels a pending TextBox/StickyNote tap spawn.
+    if (_pendingSpawnPointerId != null &&
+        _pendingSpawnPointerId != event.pointer) {
+      _cancelPendingSpawn();
+    }
+
+    final toolState = readToolState();
+    final kind = event.kind;
+
+    // 1. Desktop mouse panning: middle button, right button, or Space + left click.
+    if (kind == PointerDeviceKind.mouse) {
+      final isMiddleOrRight = (event.buttons & kMiddleMouseButton) != 0 ||
+          (event.buttons & kSecondaryMouseButton) != 0;
+      if (isMiddleOrRight || _isSpacePressed()) {
+        _cancelPendingSpawn();
+        _mousePanPointerId = event.pointer;
+        _lastMousePanPos = event.localPosition;
+        isMousePanning.value = true;
+        return;
+      }
+      if ((event.buttons & kPrimaryMouseButton) == 0) return;
+    }
+
+    final stripPos = viewport.viewportToStrip(event.localPosition);
+    final targetSlot = viewport.findSlotForStripPos(stripPos);
+
+    final rawSelectedId = readSelectedObjectId();
+    final hadSelectedObject = rawSelectedId != null &&
+        notebook.pages.any((p) => p.objectById(rawSelectedId) != null);
+    if (rawSelectedId != null && !hadSelectedObject) {
+      onSelectObject?.call(null);
+    }
+
+    if (targetSlot != null) {
+      final page = targetSlot.page;
+      final pagePos = ViewportController.stripToPage(stripPos, targetSlot);
+
+      // 2. Object tool or active object selection hitting an object/toolbar/handle.
+      if ((toolState.activeMode.isObjectTool || hadSelectedObject) &&
+          hitsAnyObject(page, pagePos)) {
+        if (targetSlot.index != notebook.currentPageIndex) {
+          notebook.setCurrentPageIndexFromScroll(targetSlot.index);
+        }
+        return;
+      }
+
+      // Clicking empty paper deselects any selected object and unfocuses text.
+      if (hadSelectedObject) {
+        _onUnfocusText();
+        onSelectObject?.call(null);
+      }
+
+      // 3. Deferred TextBox / StickyNote creation (spawns on PointerUp only if
+      //    single pointer moved < spawnTapSlopPx).
+      if (toolState.activeMode == EditorActiveMode.textBox ||
+          toolState.activeMode == EditorActiveMode.stickyNote) {
+        if (kind == PointerDeviceKind.touch) {
+          _registerTouchPointer(event);
+          if (_stylusDown || _touchPointers.length >= 2) {
+            _cancelPendingSpawn();
+            return;
+          }
+        }
+        if (hadSelectedObject) return;
+        if (pagePos.x >= 0 &&
+            pagePos.x <= page.width &&
+            pagePos.y >= 0 &&
+            pagePos.y <= page.height) {
+          _pendingSpawnPointerId = event.pointer;
+          _pendingSpawnStartLocalPos = event.localPosition;
+          _pendingSpawnSlot = targetSlot;
+          _pendingSpawnPagePos = pagePos;
+        }
+        return;
+      }
+    } else if (hadSelectedObject) {
+      _onUnfocusText();
+      onSelectObject?.call(null);
+    }
+
+    // Touch pan/pinch outside pages when TextBox/StickyNote is active.
+    if (toolState.activeMode == EditorActiveMode.textBox ||
+        toolState.activeMode == EditorActiveMode.stickyNote) {
+      if (kind == PointerDeviceKind.touch && !_stylusDown) {
+        _registerTouchPointer(event);
+      }
+      return;
+    }
+
+    // 4. Touch panning (with palm rejection ON or while stylus is down) works
+    //    anywhere on the strip including page gaps.
+    if (kind == PointerDeviceKind.touch &&
+        (_stylusDown || toolState.rejectTouchForDrawing)) {
+      final activePage = targetSlot?.page ?? notebook.currentPage;
+      activePage.canvasController.recordRejectedTouch();
+      if (!_stylusDown) {
+        _registerTouchPointer(event);
+      }
+      return;
+    }
+
+    if (targetSlot == null) return;
+
+    if (targetSlot.index != notebook.currentPageIndex) {
+      notebook.setCurrentPageIndexFromScroll(targetSlot.index);
+    }
+
+    final page = targetSlot.page;
+    final pagePos = ViewportController.stripToPage(stripPos, targetSlot);
+    _bindShapeCallback(page);
+
+    // 5. Stylus / invertedStylus always has highest priority + palm lock.
+    if (kind == PointerDeviceKind.stylus ||
+        kind == PointerDeviceKind.invertedStylus) {
+      _stylusDown = true;
+      _touchPointers.clear();
+      _touchVelocityTracker = null;
+      _setActiveGestureSlot(targetSlot);
+      page.canvasController.startPointer(
+        pointerId: event.pointer,
+        pagePos: pagePos,
+        pressure: normalizePressure(event),
+        hasHardwarePressure: hasHardwarePressure(event),
+        tiltX: event.tilt,
+        tiltY: event.orientation,
+        timestampMicros: event.timeStamp.inMicroseconds,
+        kind: kind,
+        toolState: toolState,
+        forceEraser: kind == PointerDeviceKind.invertedStylus,
+      );
+      return;
+    }
+
+    // 6. Touch input when palm rejection is OFF (1 finger draws, 2 fingers pan/zoom).
+    if (kind == PointerDeviceKind.touch) {
+      _registerTouchPointer(event);
+      if (_touchPointers.length >= 2) {
+        final activeSlot = _activeGestureSlot;
+        final activeId = activeSlot?.page.canvasController.activePointerId;
+        if (activeSlot != null && activeId != null) {
+          activeSlot.page.canvasController.cancelPointer(activeId);
+        }
+        _setActiveGestureSlot(null);
+        return;
+      }
+    }
+
+    // 7. Route to ink/shape/laser/eraser/lasso engine on the touched page.
+    _setActiveGestureSlot(targetSlot);
+    page.canvasController.startPointer(
+      pointerId: event.pointer,
+      pagePos: pagePos,
+      pressure: normalizePressure(event),
+      hasHardwarePressure: hasHardwarePressure(event),
+      tiltX: event.tilt,
+      tiltY: event.orientation,
+      timestampMicros: event.timeStamp.inMicroseconds,
+      kind: kind,
+      toolState: toolState,
+    );
+  }
+
+  void handlePointerMove(PointerMoveEvent event) {
+    if (_objectClaimedPointers.contains(event.pointer)) {
+      return;
+    }
+
+    // Cancel pending TextBox/StickyNote tap spawn if dragged past slop or if
+    // a second touch finger is active (pan/pinch takes over cleanly).
+    if (_pendingSpawnPointerId != null) {
+      if (_touchPointers.length >= 2) {
+        _cancelPendingSpawn();
+      } else if (_pendingSpawnPointerId == event.pointer &&
+          _pendingSpawnStartLocalPos != null) {
+        final dist = (event.localPosition - _pendingSpawnStartLocalPos!).distance;
+        if (dist >= spawnTapSlopPx) {
+          _cancelPendingSpawn();
+        } else if (event.kind == PointerDeviceKind.touch) {
+          _touchVelocityTracker?.addPosition(
+            event.timeStamp,
+            event.localPosition,
+          );
+          return;
+        }
+      }
+    }
+
+    if (_mousePanPointerId == event.pointer && _lastMousePanPos != null) {
+      final delta = event.localPosition - _lastMousePanPos!;
+      _lastMousePanPos = event.localPosition;
+      viewport.panBy(delta);
+      return;
+    }
+
+    final activeSlot = _activeGestureSlot;
+    final activeController = activeSlot?.page.canvasController;
+
+    if (event.kind == PointerDeviceKind.touch &&
+        _touchPointers.containsKey(event.pointer) &&
+        activeController?.activePointerId != event.pointer) {
+      if (_stylusDown) return;
+
+      final prevPos = _touchPointers[event.pointer]!;
+      final nextPos = event.localPosition;
+
+      if (_touchPointers.length == 1) {
+        _touchPointers[event.pointer] = nextPos;
+        _touchVelocityTracker?.addPosition(event.timeStamp, nextPos);
+        viewport.panBy(nextPos - prevPos);
+        return;
+      }
+
+      if (_touchPointers.length == 2) {
+        _touchVelocityTracker = null;
+        final otherEntry = _touchPointers.entries
+            .firstWhere((e) => e.key != event.pointer);
+        final otherPos = otherEntry.value;
+
+        final prevCenter = (prevPos + otherPos) * 0.5;
+        final nextCenter = (nextPos + otherPos) * 0.5;
+        final prevDist = (prevPos - otherPos).distance;
+        final nextDist = (nextPos - otherPos).distance;
+
+        _touchPointers[event.pointer] = nextPos;
+
+        final scaleDelta =
+            prevDist > 10.0 ? (nextDist / prevDist).clamp(0.85, 1.18) : 1.0;
+        viewport.pinchZoom(
+          prevCenter: prevCenter,
+          nextCenter: nextCenter,
+          scaleDelta: scaleDelta,
+        );
+        return;
+      }
+
+      _touchPointers[event.pointer] = nextPos;
+      return;
+    }
+
+    if (activeSlot != null &&
+        activeController != null &&
+        activeController.activePointerId == event.pointer) {
+      final pagePos = ViewportController.stripToPage(
+        viewport.viewportToStrip(event.localPosition),
+        activeSlot,
+      );
+      activeController.updatePointer(
+        pointerId: event.pointer,
+        pagePos: pagePos,
+        pressure: normalizePressure(event),
+        tiltX: event.tilt,
+        tiltY: event.orientation,
+        timestampMicros: event.timeStamp.inMicroseconds,
+        kind: event.kind,
+      );
+    }
+  }
+
+  void handlePointerUp(PointerUpEvent event) {
+    if (_objectClaimedPointers.remove(event.pointer)) {
+      return;
+    }
+
+    if (_mousePanPointerId == event.pointer) {
+      _mousePanPointerId = null;
+      _lastMousePanPos = null;
+      isMousePanning.value = false;
+      return;
+    }
+
+    final activeSlot = _activeGestureSlot;
+    final activeController = activeSlot?.page.canvasController;
+    final wasTouchPan = event.kind == PointerDeviceKind.touch &&
+        _touchPointers.length == 1 &&
+        _touchPointers.containsKey(event.pointer) &&
+        activeController?.activePointerId != event.pointer;
+
+    _touchPointers.remove(event.pointer);
+
+    if (event.kind == PointerDeviceKind.stylus ||
+        event.kind == PointerDeviceKind.invertedStylus) {
+      _stylusDown = false;
+    }
+
+    if (_pendingSpawnPointerId == event.pointer) {
+      final slot = _pendingSpawnSlot;
+      final pagePos = _pendingSpawnPagePos;
+      final startLocal = _pendingSpawnStartLocalPos;
+      _cancelPendingSpawn();
+      _touchVelocityTracker = null;
+
+      final movedTooFar = startLocal != null &&
+          (event.localPosition - startLocal).distance >= spawnTapSlopPx;
+      if (!movedTooFar &&
+          _touchPointers.isEmpty &&
+          slot != null &&
+          pagePos != null) {
+        final toolState = readToolState();
+        if (toolState.activeMode == EditorActiveMode.textBox ||
+            toolState.activeMode == EditorActiveMode.stickyNote) {
+          if (slot.index != notebook.currentPageIndex) {
+            notebook.setCurrentPageIndexFromScroll(slot.index);
+          }
+          _spawnTextOrSticky(slot.page, pagePos, toolState);
+        }
+      }
+      return;
+    }
+
+    if (wasTouchPan && _touchPointers.isEmpty && !_stylusDown) {
+      final tracker = _touchVelocityTracker;
+      _touchVelocityTracker = null;
+      if (tracker != null) {
+        tracker.addPosition(event.timeStamp, event.localPosition);
+        final velocity = tracker.getPixelsPerSecond();
+        if (velocity.distance >= ViewportController.minFlingVelocity) {
+          viewport.startFling(velocity);
+        }
+      }
+      return;
+    }
+
+    if (_touchPointers.isEmpty) {
+      _touchVelocityTracker = null;
+    }
+
+    if (activeSlot != null &&
+        activeController != null &&
+        activeController.activePointerId == event.pointer) {
+      final pagePos = ViewportController.stripToPage(
+        viewport.viewportToStrip(event.localPosition),
+        activeSlot,
+      );
+      activeController.endPointer(
+        pointerId: event.pointer,
+        pagePos: pagePos,
+        pressure: normalizePressure(event),
+        tiltX: event.tilt,
+        tiltY: event.orientation,
+        timestampMicros: event.timeStamp.inMicroseconds,
+      );
+      _setActiveGestureSlot(null);
+    }
+  }
+
+  void handlePointerCancel(PointerCancelEvent event) {
+    _objectClaimedPointers.remove(event.pointer);
+    if (_pendingSpawnPointerId == event.pointer) {
+      _cancelPendingSpawn();
+    }
+    if (_mousePanPointerId == event.pointer) {
+      _mousePanPointerId = null;
+      _lastMousePanPos = null;
+      isMousePanning.value = false;
+    }
+    _touchPointers.remove(event.pointer);
+    if (_touchPointers.isEmpty) {
+      _touchVelocityTracker = null;
+    }
+    if (event.kind == PointerDeviceKind.stylus ||
+        event.kind == PointerDeviceKind.invertedStylus) {
+      _stylusDown = false;
+    }
+    final activeSlot = _activeGestureSlot;
+    if (activeSlot != null) {
+      activeSlot.page.canvasController.cancelPointer(event.pointer);
+      _setActiveGestureSlot(null);
+    }
+  }
+
+  void handlePointerSignal(PointerSignalEvent event) {
+    viewport.stopFling();
+    if (event is PointerScrollEvent) {
+      if (_isCtrlPressed()) {
+        final zoomFactor = math.exp(-event.scrollDelta.dy * 0.0022);
+        viewport.zoomAround(event.localPosition, zoomFactor);
+      } else {
+        viewport.scrollByWheel(
+          scrollDelta: event.scrollDelta,
+          isShiftPressed: _isShiftPressed(),
+        );
+      }
+    } else if (event is PointerScaleEvent) {
+      viewport.zoomAround(event.localPosition, event.scale);
+    }
+  }
+
+  void _registerTouchPointer(PointerDownEvent event) {
+    _touchPointers[event.pointer] = event.localPosition;
+    if (_touchPointers.length == 1) {
+      _touchVelocityTracker = _TouchVelocityTracker()
+        ..addPosition(event.timeStamp, event.localPosition);
+    } else {
+      _touchVelocityTracker = null;
+    }
+  }
+
+  void _cancelPendingSpawn() {
+    _pendingSpawnPointerId = null;
+    _pendingSpawnStartLocalPos = null;
+    _pendingSpawnSlot = null;
+    _pendingSpawnPagePos = null;
+  }
+
+  void _setActiveGestureSlot(PageSlot? slot) {
+    _activeGestureSlot = slot;
+    final nextId = slot?.page.id;
+    if (activeGesturePageId.value != nextId) {
+      activeGesturePageId.value = nextId;
+    }
+  }
+
+  void _spawnTextOrSticky(
+    EditorPageSession page,
+    Vec2 pagePos,
+    EditorToolState toolState,
+  ) {
+    if (toolState.activeMode == EditorActiveMode.textBox) {
+      const boxW = 200.0;
+      const boxH = 68.0;
+      final obj = TextPageObject(
+        id: _uuid.v4(),
+        x: pagePos.x.clamp(8.0, math.max(8.0, page.width - boxW)),
+        y: pagePos.y.clamp(8.0, math.max(8.0, page.height - boxH)),
+        width: boxW,
+        height: boxH,
+        zIndex: page.nextObjectZIndex(),
+        colorArgb: toolState.penColorArgb,
+        colorFollowsTheme: toolState.penColorFollowsTheme,
+      );
+      page.addObjectUndoable(obj);
+      onSelectObject?.call(obj.id);
+    } else if (toolState.activeMode == EditorActiveMode.stickyNote) {
+      const noteW = 165.0;
+      const noteH = 145.0;
+      final obj = StickyNotePageObject(
+        id: _uuid.v4(),
+        x: (pagePos.x - noteW * 0.5)
+            .clamp(8.0, math.max(8.0, page.width - noteW)),
+        y: (pagePos.y - 24.0).clamp(8.0, math.max(8.0, page.height - noteH)),
+        width: noteW,
+        height: noteH,
+        zIndex: page.nextObjectZIndex(),
+        noteColor: toolState.selectedStickyColor,
+      );
+      page.addObjectUndoable(obj);
+      onSelectObject?.call(obj.id);
+    }
+  }
+
+  void _bindShapeCallback(EditorPageSession page) {
+    page.canvasController.onShapeCreated = (shape) {
+      final positioned = shape.copyWith(zIndex: page.nextObjectZIndex());
+      page.addObjectUndoable(positioned);
+      onSelectObject?.call(positioned.id);
+    };
+  }
+
+  void dispose() {
+    final activePage = _activeGestureSlot?.page;
+    final ptrId = activePage?.canvasController.activePointerId;
+    if (activePage != null && ptrId != null) {
+      activePage.canvasController.cancelPointer(ptrId);
+    }
+    _activeGestureSlot = null;
+    _touchVelocityTracker = null;
+    isMousePanning.dispose();
+    activeGesturePageId.dispose();
+  }
+}
+
+/// Lightweight, binding-independent touch velocity estimator over a sliding
+/// ~100ms window using event timestamps directly.
+final class _TouchVelocityTracker {
+  static const Duration _window = Duration(milliseconds: 110);
+  static const Duration _pauseCutoff = Duration(milliseconds: 60);
+
+  final List<({Duration time, Offset pos})> _samples =
+      <({Duration time, Offset pos})>[];
+
+  void addPosition(Duration timeStamp, Offset position) {
+    _samples.add((time: timeStamp, pos: position));
+    final cutoff = timeStamp - _window;
+    while (_samples.length > 2 && _samples.first.time < cutoff) {
+      _samples.removeAt(0);
+    }
+    if (_samples.length > 16) {
+      _samples.removeRange(0, _samples.length - 16);
+    }
+  }
+
+  Offset getPixelsPerSecond() {
+    if (_samples.length < 2) return Offset.zero;
+    final last = _samples.last;
+    final prev = _samples[_samples.length - 2];
+    // If the user held their finger still before lifting, do not fling.
+    if (last.time - prev.time > _pauseCutoff &&
+        (last.pos - prev.pos).distanceSquared < 4.0) {
+      return Offset.zero;
+    }
+    final first = _samples.first;
+    final dtSec = (last.time - first.time).inMicroseconds /
+        Duration.microsecondsPerSecond;
+    if (dtSec < 0.004) return Offset.zero;
+    return (last.pos - first.pos) / dtSec;
+  }
+}

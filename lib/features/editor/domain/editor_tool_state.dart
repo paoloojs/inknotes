@@ -1,0 +1,375 @@
+import '../../../core/ink_engine/ink_engine.dart';
+import 'page_objects.dart';
+
+/// User-selected application UI language (`system` follows device locale).
+enum AppLanguage {
+  system,
+  en,
+  it;
+
+  static AppLanguage fromStorageName(String? value) {
+    if (value == null) return AppLanguage.system;
+    for (final lang in AppLanguage.values) {
+      if (lang.name == value) return lang;
+    }
+    return AppLanguage.system;
+  }
+}
+
+/// Scroll axis preference for navigating pages inside the editor.
+enum PageScrollDirection {
+  vertical('Verticale'),
+  horizontal('Orizzontale');
+
+  const PageScrollDirection(this.label);
+
+  final String label;
+}
+
+/// Active interactive mode in the editor toolbar.
+enum EditorActiveMode {
+  ballpoint,
+  fountainPen,
+  brushPen,
+  pencil,
+  highlighter,
+  strokeEraser,
+  lasso,
+  shape,
+  laser,
+  textBox,
+  stickyNote;
+
+  bool get isPenTool =>
+      this == EditorActiveMode.ballpoint ||
+      this == EditorActiveMode.fountainPen ||
+      this == EditorActiveMode.brushPen ||
+      this == EditorActiveMode.pencil;
+
+  bool get isObjectTool =>
+      this == EditorActiveMode.shape ||
+      this == EditorActiveMode.textBox ||
+      this == EditorActiveMode.stickyNote;
+
+  String get penLabel => switch (this) {
+        EditorActiveMode.ballpoint => 'Sfera',
+        EditorActiveMode.fountainPen => 'Stilografica',
+        EditorActiveMode.brushPen => 'Pennello',
+        EditorActiveMode.pencil => 'Matita',
+        _ => 'Penna',
+      };
+}
+
+/// Built-in vector paper background templates (extended set).
+enum PaperTemplate {
+  dotted,
+  lined,
+  linedWide,
+  grid,
+  gridSmall,
+  hexagonal,
+  blank;
+
+  static PaperTemplate fromStorageName(String? value) {
+    if (value == null) return PaperTemplate.dotted;
+    for (final t in PaperTemplate.values) {
+      if (t.name == value) return t;
+    }
+    return PaperTemplate.dotted;
+  }
+}
+
+/// Supported paper background surface presets.
+enum PageBackground {
+  white(0xFFFFFDF9, isDark: false, label: 'Bianco'),
+  cream(0xFFFBF5E6, isDark: false, label: 'Crema'),
+  dark(0xFF181C24, isDark: true, label: 'Scuro');
+
+  const PageBackground(
+    this.colorArgb, {
+    required this.isDark,
+    required this.label,
+  });
+
+  final int colorArgb;
+  final bool isDark;
+  final String label;
+
+  static PageBackground fromStorageName(String? value) {
+    if (value == null) return PageBackground.white;
+    for (final bg in PageBackground.values) {
+      if (bg.name == value) return bg;
+    }
+    return PageBackground.white;
+  }
+}
+
+/// Visual configuration of a page surface (background color + vector ruling).
+final class PageStyle {
+  const PageStyle({
+    this.template = PaperTemplate.dotted,
+    this.background = PageBackground.white,
+  });
+
+  final PaperTemplate template;
+  final PageBackground background;
+
+  bool get isDark => background.isDark;
+  int get backgroundColorArgb => background.colorArgb;
+
+  PageStyle copyWith({
+    PaperTemplate? template,
+    PageBackground? background,
+  }) =>
+      PageStyle(
+        template: template ?? this.template,
+        background: background ?? this.background,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is PageStyle &&
+      template == other.template &&
+      background == other.background;
+
+  @override
+  int get hashCode => Object.hash(template, background);
+}
+
+/// Immutable state for the editor toolbar and drawing preferences.
+final class EditorToolState {
+  const EditorToolState({
+    this.activeMode = EditorActiveMode.fountainPen,
+    this.lastPenMode = EditorActiveMode.fountainPen,
+    this.penColorArgb = 0xFF1A1D24,
+    this.penColorFollowsTheme = true,
+    this.penLineType = StrokeLineType.solid,
+    this.highlighterColorArgb = 0xFFFFE066,
+    this.penWidth = 2.6,
+    this.highlighterWidth = 16.0,
+    this.eraserRadius = 12.0,
+    this.eraseHighlightersOnly = false,
+    this.smoothing = 0.35,
+    this.streamline = 0.0,
+    this.pressureSensitivity = 0.72,
+    this.simulatePressure = true,
+    this.scribbleToEraseEnabled = true,
+    this.scribbleEraseShapesAndHighlighters = true,
+    this.holdToShapeEnabled = true,
+    this.selectedShapeKind = PresetShapeKind.square,
+    this.shapeColorArgb = 0xFF1A1D24,
+    this.shapeColorFollowsTheme = true,
+    this.shapeStrokeWidth = 2.5,
+    this.selectedStickyColor = StickyNoteColor.yellow,
+    this.scrollDirection = PageScrollDirection.vertical,
+    this.rejectTouchForDrawing = true,
+    this.paperTemplate = PaperTemplate.dotted,
+    this.pageBackground = PageBackground.white,
+    this.showDiagnostics = false,
+    this.language = AppLanguage.system,
+  });
+
+  final EditorActiveMode activeMode;
+  final EditorActiveMode lastPenMode;
+  final int penColorArgb;
+  final bool penColorFollowsTheme;
+  final StrokeLineType penLineType;
+  final int highlighterColorArgb;
+  final double penWidth;
+  final double highlighterWidth;
+  final double eraserRadius;
+  final bool eraseHighlightersOnly;
+  final double smoothing;
+  final double streamline;
+  final double pressureSensitivity;
+  final bool simulatePressure;
+
+  /// Pen gesture: rapid back-and-forth scribbling over ink erases it.
+  final bool scribbleToEraseEnabled;
+
+  /// When true, scribble-to-erase also erases intersecting preset shapes and
+  /// highlighter strokes in the same undoable action.
+  final bool scribbleEraseShapesAndHighlighters;
+
+  /// Pen gesture: holding the nib stationary ~450ms snaps to line/shape.
+  final bool holdToShapeEnabled;
+
+  /// Preset shape tool configuration.
+  final PresetShapeKind selectedShapeKind;
+  final int shapeColorArgb;
+  final bool shapeColorFollowsTheme;
+  final double shapeStrokeWidth;
+
+  /// Default color for newly created sticky notes.
+  final StickyNoteColor selectedStickyColor;
+
+  /// Page scroll direction preference (Vertical / Horizontal).
+  final PageScrollDirection scrollDirection;
+
+  /// Palm rejection: when true, `PointerDeviceKind.touch` is ignored for
+  /// drawing and routed only to viewport pan/zoom, while `stylus` and `mouse`
+  /// continue to draw.
+  final bool rejectTouchForDrawing;
+
+  final PaperTemplate paperTemplate;
+  final PageBackground pageBackground;
+  final bool showDiagnostics;
+  final AppLanguage language;
+
+  bool get isPenActive => activeMode.isPenTool;
+
+  EditorActiveMode get selectedPenMode =>
+      activeMode.isPenTool ? activeMode : lastPenMode;
+
+  bool get isDrawingTool =>
+      activeMode.isPenTool || activeMode == EditorActiveMode.highlighter;
+
+  int get activeColorArgb => switch (activeMode) {
+        EditorActiveMode.highlighter => highlighterColorArgb,
+        EditorActiveMode.shape => shapeColorArgb,
+        _ => penColorArgb,
+      };
+
+  double get activeStrokeWidth => switch (activeMode) {
+        EditorActiveMode.highlighter => highlighterWidth,
+        EditorActiveMode.shape => shapeStrokeWidth,
+        _ => penWidth,
+      };
+
+  StrokeStyle toStrokeStyle({EditorActiveMode? overrideMode}) {
+    final mode = overrideMode ?? activeMode;
+    final toolType = switch (mode) {
+      EditorActiveMode.ballpoint => InkToolType.ballpoint,
+      EditorActiveMode.fountainPen => InkToolType.fountainPen,
+      EditorActiveMode.brushPen => InkToolType.brushPen,
+      EditorActiveMode.pencil => InkToolType.pencil,
+      EditorActiveMode.highlighter => InkToolType.highlighter,
+      EditorActiveMode.strokeEraser ||
+      EditorActiveMode.lasso ||
+      EditorActiveMode.shape ||
+      EditorActiveMode.laser ||
+      EditorActiveMode.textBox ||
+      EditorActiveMode.stickyNote =>
+        InkToolType.ballpoint,
+    };
+
+    final isHighlighter = toolType == InkToolType.highlighter;
+    final isPencil = toolType == InkToolType.pencil;
+    final effectiveWidth = isHighlighter
+        ? highlighterWidth
+        : (isPencil ? (penWidth * 0.75).clamp(0.8, 12.0) : penWidth);
+    final effectiveOpacity = isHighlighter ? 0.38 : (isPencil ? 0.56 : 1.0);
+
+    return StrokeStyle(
+      toolType: toolType,
+      colorArgb: isHighlighter ? highlighterColorArgb : penColorArgb,
+      baseWidth: effectiveWidth,
+      opacity: effectiveOpacity,
+      smoothing: smoothing,
+      streamline: streamline,
+      pressureSensitivity: pressureSensitivity,
+      simulatePressure: simulatePressure,
+      colorFollowsTheme: isHighlighter ? false : penColorFollowsTheme,
+      lineType: isHighlighter ? StrokeLineType.solid : penLineType,
+    );
+  }
+
+  StrokeEraser toStrokeEraser() => StrokeEraser(
+        radius: eraserRadius,
+        eraseHighlightersOnly: eraseHighlightersOnly,
+      );
+
+  EditorToolState copyWith({
+    EditorActiveMode? activeMode,
+    EditorActiveMode? lastPenMode,
+    int? penColorArgb,
+    bool? penColorFollowsTheme,
+    StrokeLineType? penLineType,
+    int? highlighterColorArgb,
+    double? penWidth,
+    double? highlighterWidth,
+    double? eraserRadius,
+    bool? eraseHighlightersOnly,
+    double? smoothing,
+    double? streamline,
+    double? pressureSensitivity,
+    bool? simulatePressure,
+    bool? scribbleToEraseEnabled,
+    bool? scribbleEraseShapesAndHighlighters,
+    bool? holdToShapeEnabled,
+    PresetShapeKind? selectedShapeKind,
+    int? shapeColorArgb,
+    bool? shapeColorFollowsTheme,
+    double? shapeStrokeWidth,
+    StickyNoteColor? selectedStickyColor,
+    PageScrollDirection? scrollDirection,
+    bool? rejectTouchForDrawing,
+    PaperTemplate? paperTemplate,
+    PageBackground? pageBackground,
+    bool? showDiagnostics,
+    AppLanguage? language,
+  }) =>
+      EditorToolState(
+        activeMode: activeMode ?? this.activeMode,
+        lastPenMode: lastPenMode ?? this.lastPenMode,
+        penColorArgb: penColorArgb ?? this.penColorArgb,
+        penColorFollowsTheme: penColorFollowsTheme ?? this.penColorFollowsTheme,
+        penLineType: penLineType ?? this.penLineType,
+        highlighterColorArgb: highlighterColorArgb ?? this.highlighterColorArgb,
+        penWidth: penWidth ?? this.penWidth,
+        highlighterWidth: highlighterWidth ?? this.highlighterWidth,
+        eraserRadius: eraserRadius ?? this.eraserRadius,
+        eraseHighlightersOnly:
+            eraseHighlightersOnly ?? this.eraseHighlightersOnly,
+        smoothing: smoothing ?? this.smoothing,
+        streamline: streamline ?? this.streamline,
+        pressureSensitivity: pressureSensitivity ?? this.pressureSensitivity,
+        simulatePressure: simulatePressure ?? this.simulatePressure,
+        scribbleToEraseEnabled:
+            scribbleToEraseEnabled ?? this.scribbleToEraseEnabled,
+        scribbleEraseShapesAndHighlighters:
+            scribbleEraseShapesAndHighlighters ??
+                this.scribbleEraseShapesAndHighlighters,
+        holdToShapeEnabled: holdToShapeEnabled ?? this.holdToShapeEnabled,
+        selectedShapeKind: selectedShapeKind ?? this.selectedShapeKind,
+        shapeColorArgb: shapeColorArgb ?? this.shapeColorArgb,
+        shapeColorFollowsTheme:
+            shapeColorFollowsTheme ?? this.shapeColorFollowsTheme,
+        shapeStrokeWidth: shapeStrokeWidth ?? this.shapeStrokeWidth,
+        selectedStickyColor: selectedStickyColor ?? this.selectedStickyColor,
+        scrollDirection: scrollDirection ?? this.scrollDirection,
+        rejectTouchForDrawing:
+            rejectTouchForDrawing ?? this.rejectTouchForDrawing,
+        paperTemplate: paperTemplate ?? this.paperTemplate,
+        pageBackground: pageBackground ?? this.pageBackground,
+        showDiagnostics: showDiagnostics ?? this.showDiagnostics,
+        language: language ?? this.language,
+      );
+
+  static const List<int> penPalette = <int>[
+    0xFF1A1D24, // Ink Black
+    0xFF1D4ED8, // Royal Blue
+    0xFFDC2626, // Crimson Red
+    0xFF059669, // Emerald Green
+    0xFF7C3AED, // Deep Violet
+    0xFFEA580C, // Burnt Orange
+  ];
+
+  static const List<int> shapePalette = <int>[
+    0xFF1A1D24, // Ink Black
+    0xFFFFFFFF, // Pure White (for dark paper)
+    0xFF1D4ED8, // Royal Blue
+    0xFFDC2626, // Crimson Red
+    0xFF059669, // Emerald Green
+    0xFF7C3AED, // Deep Violet
+    0xFFEA580C, // Burnt Orange
+  ];
+
+  static const List<int> highlighterPalette = <int>[
+    0xFFFFE066, // Warm Yellow
+    0xFF86EFAC, // Mint Green
+    0xFF93C5FD, // Sky Blue
+    0xFFF9A8D4, // Soft Pink
+    0xFFFDBA74, // Peach
+  ];
+}

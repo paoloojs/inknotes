@@ -1,0 +1,397 @@
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../state/canvas_controller.dart';
+import 'shape_object_painter.dart';
+import 'stroke_renderer.dart';
+
+/// Selects which committed ink sub-layer [CommittedInkPainter] renders.
+enum CommittedInkLayer {
+  /// Renders highlighters first, then opaque pen strokes on top.
+  all,
+
+  /// Renders only committed highlighter strokes (below live highlighter & pens).
+  highlightersOnly,
+
+  /// Renders only committed pen & pencil strokes (above highlighters).
+  pensOnly,
+}
+
+/// Layer 2: draws the cached [ui.Picture]s containing all committed page strokes.
+///
+/// Replays highlighters first and opaque pen strokes second so ink and PDF text
+/// stay crisp. Only repaints when [CanvasController.committedLayerVersion]
+/// increments, when [isDarkBackground] changes, or when switching pages.
+final class CommittedInkPainter extends CustomPainter {
+  CommittedInkPainter({
+    required this.controller,
+    this.isDarkBackground = false,
+    this.layer = CommittedInkLayer.all,
+  }) : super(repaint: controller.committedLayerVersion);
+
+  final CanvasController controller;
+  final bool isDarkBackground;
+  final CommittedInkLayer layer;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pictures = controller.inkCache.obtainPictures(
+      controller.document,
+      hiddenStrokeIds: controller.hiddenStrokeIds,
+      isDarkBackground: isDarkBackground,
+    );
+    switch (layer) {
+      case CommittedInkLayer.all:
+        canvas.drawPicture(pictures.highlighters);
+        canvas.drawPicture(pictures.pens);
+      case CommittedInkLayer.highlightersOnly:
+        canvas.drawPicture(pictures.highlighters);
+      case CommittedInkLayer.pensOnly:
+        canvas.drawPicture(pictures.pens);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CommittedInkPainter oldDelegate) =>
+      oldDelegate.controller != controller ||
+      oldDelegate.isDarkBackground != isDarkBackground ||
+      oldDelegate.layer != layer;
+}
+
+/// Layer 2a-live: draws ONLY the active live highlighter stroke between
+/// committed highlighters and committed pen strokes so highlighter ink glides
+/// immediately beneath pen strokes with zero visual jump on `PointerUp`.
+final class ActiveHighlighterPainter extends CustomPainter {
+  ActiveHighlighterPainter({
+    required this.controller,
+    this.isDarkBackground = false,
+  }) : super(repaint: controller.activeLayerListenable);
+
+  final CanvasController controller;
+  final bool isDarkBackground;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final style = controller.activeStyle;
+    if (style == null ||
+        !style.isHighlighter ||
+        controller.activePoints.isEmpty) {
+      return;
+    }
+    StrokeRenderer.drawRawStroke(
+      canvas,
+      controller.activePoints,
+      style,
+      prebuiltOutline: controller.activeOutline,
+      isDarkBackground: isDarkBackground,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant ActiveHighlighterPainter oldDelegate) =>
+      oldDelegate.controller != controller ||
+      oldDelegate.isDarkBackground != isDarkBackground;
+}
+
+/// Layer 3: ultra-lightweight painter for 120Hz active stroke preview,
+/// Hold-to-Shape snap indicator, StrokeEraser cursor, Lasso overlay,
+/// and preset shape drag preview.
+final class ActiveOverlayPainter extends CustomPainter {
+  ActiveOverlayPainter({
+    required this.controller,
+    this.isDarkBackground = false,
+    this.includeHighlighter = true,
+  }) : super(repaint: controller.activeLayerListenable);
+
+  final CanvasController controller;
+  final bool isDarkBackground;
+  final bool includeHighlighter;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 1. Live active stroke preview (or Hold-to-Shape adjusted stroke).
+    final style = controller.activeStyle;
+    if (style != null && controller.activePoints.isNotEmpty) {
+      if (!style.isHighlighter || includeHighlighter) {
+        if (controller.hasLiveBakedChunks) {
+          final baked = controller.obtainLiveBakedPicture(
+            isDarkBackground: isDarkBackground,
+          );
+          if (baked != null) {
+            canvas.drawPicture(baked);
+          }
+          StrokeRenderer.drawRawStroke(
+            canvas,
+            controller.activeTailPoints,
+            style,
+            prebuiltOutline: controller.activeOutline,
+            isDarkBackground: isDarkBackground,
+          );
+        } else {
+          StrokeRenderer.drawRawStroke(
+            canvas,
+            controller.activePoints,
+            style,
+            prebuiltOutline: controller.activeOutline,
+            isDarkBackground: isDarkBackground,
+          );
+        }
+      }
+
+      // Visual anchor/handle cue when snapped via Hold-to-Shape.
+      final snapped = controller.recognizedShape;
+      if (controller.isAdjustingHoldShape && snapped != null) {
+        final handle = Offset(snapped.handle.x, snapped.handle.y);
+        canvas.drawCircle(
+          handle,
+          5.5,
+          Paint()
+            ..color = const Color(0xFF2563EB).withValues(alpha: 0.25)
+            ..style = PaintingStyle.fill,
+        );
+        canvas.drawCircle(
+          handle,
+          3.2,
+          Paint()
+            ..color = const Color(0xFF2563EB)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5,
+        );
+      }
+    }
+
+    // 2. Preset Shape live drag preview.
+    final shapePreview = controller.activeShapePreview;
+    if (shapePreview != null) {
+      ShapeVectorPainter.drawShape(
+        canvas,
+        bounds: Rect.fromLTWH(
+          shapePreview.x,
+          shapePreview.y,
+          shapePreview.width,
+          shapePreview.height,
+        ),
+        kind: shapePreview.shapeKind,
+        strokeColorArgb: shapePreview.resolvedStrokeColorArgb(
+          isDarkBackground: isDarkBackground,
+        ),
+        strokeWidth: shapePreview.strokeWidth,
+        fillColorArgb: shapePreview.fillColorArgb,
+      );
+    }
+
+    // 3. Eraser cursor ring.
+    final cursor = controller.eraserCursor;
+    if (cursor != null) {
+      final center = Offset(cursor.x, cursor.y);
+      final r = controller.eraserRadius;
+      canvas.drawCircle(
+        center,
+        r,
+        Paint()
+          ..color = const Color(0xFFEF4444).withValues(alpha: 0.12)
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawCircle(
+        center,
+        r,
+        Paint()
+          ..color = const Color(0xFFEF4444).withValues(alpha: 0.75)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2,
+      );
+    }
+
+    // 5. Live lasso drawing polygon.
+    final trail = controller.lassoTrail;
+    if (trail.length >= 2) {
+      final path = ui.Path()..moveTo(trail.first.x, trail.first.y);
+      for (var i = 1; i < trail.length; i++) {
+        path.lineTo(trail[i].x, trail[i].y);
+      }
+      path.close();
+
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = const Color(0xFF2563EB).withValues(alpha: 0.08)
+          ..style = PaintingStyle.fill,
+      );
+      _drawDashedPath(
+        canvas,
+        path,
+        Paint()
+          ..color = const Color(0xFF2563EB)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.3
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+
+    // 6. Dragged lasso strokes (rendered live at offset without rebuilding cache).
+    if (controller.lassoDraggedStrokes.isNotEmpty) {
+      final delta = controller.lassoDragDelta;
+      canvas.save();
+      canvas.translate(delta.x, delta.y);
+      StrokeRenderer.drawStrokes(
+        canvas,
+        controller.lassoDraggedStrokes,
+        isDarkBackground: isDarkBackground,
+      );
+      canvas.restore();
+    }
+
+    // 7. Active lasso selection bounding box.
+    final selection = controller.lassoSelection;
+    if (selection.isNotEmpty) {
+      final delta = controller.lassoDragDelta;
+      final b = selection.bounds.inflate(6.0);
+      final rect = Rect.fromLTRB(
+        b.left + delta.x,
+        b.top + delta.y,
+        b.right + delta.x,
+        b.bottom + delta.y,
+      );
+      final boxPath = ui.Path()
+        ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(6)));
+
+      canvas.drawPath(
+        boxPath,
+        Paint()
+          ..color = const Color(0xFF2563EB).withValues(alpha: 0.06)
+          ..style = PaintingStyle.fill,
+      );
+      _drawDashedPath(
+        canvas,
+        boxPath,
+        Paint()
+          ..color = const Color(0xFF2563EB)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+  }
+
+  static void _drawDashedPath(Canvas canvas, ui.Path source, Paint paint) {
+    const dashLen = 6.0;
+    const gapLen = 4.0;
+    for (final metric in source.computeMetrics()) {
+      var dist = 0.0;
+      while (dist < metric.length) {
+        final end = (dist + dashLen).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(dist, end), paint);
+        dist += dashLen + gapLen;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant ActiveOverlayPainter oldDelegate) =>
+      oldDelegate.controller != controller ||
+      oldDelegate.isDarkBackground != isDarkBackground ||
+      oldDelegate.includeHighlighter != includeHighlighter;
+}
+
+/// Dedicated ultra-lightweight painter for the ephemeral red Laser Pointer
+/// trail, isolated inside its own [RepaintBoundary] with zero per-segment
+/// `MaskFilter.blur` passes.
+final class LaserOverlayPainter extends CustomPainter {
+  LaserOverlayPainter({required this.controller})
+      : super(repaint: controller.laserLayerListenable);
+
+  final CanvasController controller;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    controller.pruneExpiredLaserSamples(now);
+    final samples = controller.laserSamples;
+    if (samples.isEmpty) return;
+
+    const lifetime = CanvasController.laserLifetimeMs;
+
+    // Group consecutive segments into 4 fading opacity buckets so the entire
+    // trail renders with only a handful of lightweight Path draws (no blur).
+    const bucketCount = 4;
+    final bucketPaths = List<ui.Path>.generate(bucketCount, (_) => ui.Path());
+    final bucketHasSegments = List<bool>.filled(bucketCount, false);
+
+    for (var i = 1; i < samples.length; i++) {
+      final curr = samples[i];
+      if (curr.isBreak) continue;
+      final prev = samples[i - 1];
+      final life = (1.0 - (now - curr.createdAtMs) / lifetime).clamp(0.0, 1.0);
+      if (life <= 0.01) continue;
+
+      final bIdx = (life * bucketCount).floor().clamp(0, bucketCount - 1);
+      final path = bucketPaths[bIdx];
+      path.moveTo(prev.position.x, prev.position.y);
+      path.lineTo(curr.position.x, curr.position.y);
+      bucketHasSegments[bIdx] = true;
+    }
+
+    final outerHaloPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..isAntiAlias = true;
+
+    final innerCorePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..isAntiAlias = true;
+
+    for (var b = 0; b < bucketCount; b++) {
+      if (!bucketHasSegments[b]) continue;
+      final t = (b + 0.65) / bucketCount; // 0.16 .. 0.91
+
+      // Pass 1: Wide translucent red outer halo (zero blur overhead).
+      outerHaloPaint
+        ..color = const Color(0xFFFF1E1E).withValues(alpha: t * 0.28)
+        ..strokeWidth = 7.5 + 5.5 * t;
+      canvas.drawPath(bucketPaths[b], outerHaloPaint);
+
+      // Pass 2: Crisp luminous red/white core.
+      innerCorePaint
+        ..color = Color.lerp(
+          const Color(0xFFFF3B30),
+          Colors.white,
+          t * 0.58,
+        )!
+            .withValues(alpha: (t * 0.96).clamp(0.0, 1.0))
+        ..strokeWidth = 2.0 + 1.8 * t;
+      canvas.drawPath(bucketPaths[b], innerCorePaint);
+    }
+
+    // Lightweight concentric glowing tip dot at newest sample.
+    final tip = samples.last;
+    final tipLife = (1.0 - (now - tip.createdAtMs) / lifetime).clamp(0.0, 1.0);
+    if (tipLife > 0.05) {
+      final tipOffset = Offset(tip.position.x, tip.position.y);
+      canvas.drawCircle(
+        tipOffset,
+        9.0 * tipLife,
+        Paint()..color = const Color(0xFFFF1E1E).withValues(alpha: tipLife * 0.24),
+      );
+      canvas.drawCircle(
+        tipOffset,
+        5.2 * tipLife,
+        Paint()..color = const Color(0xFFFF2D2D).withValues(alpha: tipLife * 0.55),
+      );
+      canvas.drawCircle(
+        tipOffset,
+        2.8 * tipLife,
+        Paint()..color = Colors.white.withValues(alpha: tipLife),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant LaserOverlayPainter oldDelegate) =>
+      oldDelegate.controller != controller;
+}

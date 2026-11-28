@@ -1,0 +1,1772 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_en.dart';
+import 'app_localizations_it.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'l10n/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations? of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations);
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('it'),
+  ];
+
+  /// No description provided for @appTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'InkNotes'**
+  String get appTitle;
+
+  /// No description provided for @commonCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get commonCancel;
+
+  /// No description provided for @commonCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get commonCreate;
+
+  /// No description provided for @commonSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get commonSave;
+
+  /// No description provided for @commonClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get commonClose;
+
+  /// No description provided for @commonDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get commonDone;
+
+  /// No description provided for @commonApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get commonApply;
+
+  /// No description provided for @commonDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get commonDelete;
+
+  /// No description provided for @commonRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get commonRename;
+
+  /// No description provided for @commonMoveToTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to Trash'**
+  String get commonMoveToTrash;
+
+  /// No description provided for @commonPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF'**
+  String get commonPdf;
+
+  /// No description provided for @commonWhiteboardBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'WHITEBOARD'**
+  String get commonWhiteboardBadge;
+
+  /// No description provided for @templateBlank.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank'**
+  String get templateBlank;
+
+  /// No description provided for @templateLined.
+  ///
+  /// In en, this message translates to:
+  /// **'Lined'**
+  String get templateLined;
+
+  /// No description provided for @templateLinedWide.
+  ///
+  /// In en, this message translates to:
+  /// **'Wide Ruled'**
+  String get templateLinedWide;
+
+  /// No description provided for @templateGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid'**
+  String get templateGrid;
+
+  /// No description provided for @templateGridSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Fine Grid'**
+  String get templateGridSmall;
+
+  /// No description provided for @templateDotted.
+  ///
+  /// In en, this message translates to:
+  /// **'Dotted'**
+  String get templateDotted;
+
+  /// No description provided for @templateHexagonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Hexagonal'**
+  String get templateHexagonal;
+
+  /// No description provided for @backgroundWhite.
+  ///
+  /// In en, this message translates to:
+  /// **'White'**
+  String get backgroundWhite;
+
+  /// No description provided for @backgroundCream.
+  ///
+  /// In en, this message translates to:
+  /// **'Cream'**
+  String get backgroundCream;
+
+  /// No description provided for @backgroundDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get backgroundDark;
+
+  /// No description provided for @scrollVertical.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical'**
+  String get scrollVertical;
+
+  /// No description provided for @scrollHorizontal.
+  ///
+  /// In en, this message translates to:
+  /// **'Horizontal'**
+  String get scrollHorizontal;
+
+  /// No description provided for @penBallpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ballpoint'**
+  String get penBallpoint;
+
+  /// No description provided for @penBallpointHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Uniform'**
+  String get penBallpointHint;
+
+  /// No description provided for @penFountain.
+  ///
+  /// In en, this message translates to:
+  /// **'Fountain Pen'**
+  String get penFountain;
+
+  /// No description provided for @penFountainHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Elegant'**
+  String get penFountainHint;
+
+  /// No description provided for @penBrush.
+  ///
+  /// In en, this message translates to:
+  /// **'Brush Pen'**
+  String get penBrush;
+
+  /// No description provided for @penBrushHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Calligraphic'**
+  String get penBrushHint;
+
+  /// No description provided for @penPencil.
+  ///
+  /// In en, this message translates to:
+  /// **'Pencil'**
+  String get penPencil;
+
+  /// No description provided for @penPencilHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Graphite'**
+  String get penPencilHint;
+
+  /// No description provided for @penGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen'**
+  String get penGeneric;
+
+  /// No description provided for @lineSolid.
+  ///
+  /// In en, this message translates to:
+  /// **'Solid'**
+  String get lineSolid;
+
+  /// No description provided for @lineDashed.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashed'**
+  String get lineDashed;
+
+  /// No description provided for @lineDotted.
+  ///
+  /// In en, this message translates to:
+  /// **'Dotted'**
+  String get lineDotted;
+
+  /// No description provided for @shapeSquare.
+  ///
+  /// In en, this message translates to:
+  /// **'Square'**
+  String get shapeSquare;
+
+  /// No description provided for @shapeCircle.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle'**
+  String get shapeCircle;
+
+  /// No description provided for @shapeTriangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Triangle'**
+  String get shapeTriangle;
+
+  /// No description provided for @shapeDiamond.
+  ///
+  /// In en, this message translates to:
+  /// **'Diamond'**
+  String get shapeDiamond;
+
+  /// No description provided for @shapeArrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrow'**
+  String get shapeArrow;
+
+  /// No description provided for @sortModifiedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Date modified'**
+  String get sortModifiedDesc;
+
+  /// No description provided for @sortNameAsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (A-Z)'**
+  String get sortNameAsc;
+
+  /// No description provided for @sortTypeAsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get sortTypeAsc;
+
+  /// No description provided for @librarySearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search notebooks...'**
+  String get librarySearchHint;
+
+  /// No description provided for @librarySettingsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get librarySettingsTooltip;
+
+  /// No description provided for @libraryBackupsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Local SQLite database backups'**
+  String get libraryBackupsTooltip;
+
+  /// No description provided for @libraryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get libraryLabel;
+
+  /// No description provided for @libraryTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash'**
+  String get libraryTrash;
+
+  /// No description provided for @libraryTrashCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash ({count})'**
+  String libraryTrashCount(int count);
+
+  /// No description provided for @libraryNewNotebook.
+  ///
+  /// In en, this message translates to:
+  /// **'New notebook'**
+  String get libraryNewNotebook;
+
+  /// No description provided for @libraryNewFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'New folder'**
+  String get libraryNewFolder;
+
+  /// No description provided for @libraryImportPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Import PDF'**
+  String get libraryImportPdf;
+
+  /// No description provided for @libraryFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get libraryFilterAll;
+
+  /// No description provided for @libraryFilterFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get libraryFilterFavorites;
+
+  /// No description provided for @libraryFilterFavoritesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites ({count})'**
+  String libraryFilterFavoritesCount(int count);
+
+  /// No description provided for @librarySortTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort notebooks'**
+  String get librarySortTooltip;
+
+  /// No description provided for @librarySortPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort: {label}'**
+  String librarySortPrefix(String label);
+
+  /// No description provided for @libraryFavoritesSearchResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites · Search results'**
+  String get libraryFavoritesSearchResults;
+
+  /// No description provided for @libraryFavoriteNotebooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite notebooks'**
+  String get libraryFavoriteNotebooks;
+
+  /// No description provided for @librarySearchResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Search results'**
+  String get librarySearchResults;
+
+  /// No description provided for @libraryAllNotebooks.
+  ///
+  /// In en, this message translates to:
+  /// **'All notebooks'**
+  String get libraryAllNotebooks;
+
+  /// No description provided for @libraryFoldersSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get libraryFoldersSection;
+
+  /// No description provided for @libraryFoldersLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error loading folders: {error}'**
+  String libraryFoldersLoadError(String error);
+
+  /// No description provided for @libraryNotebooksLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error loading notebooks: {error}'**
+  String libraryNotebooksLoadError(String error);
+
+  /// No description provided for @libraryEmptySearch.
+  ///
+  /// In en, this message translates to:
+  /// **'No notebooks found for \"{query}\"'**
+  String libraryEmptySearch(String query);
+
+  /// No description provided for @libraryEmptyFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'No favorite notebooks yet'**
+  String get libraryEmptyFavorites;
+
+  /// No description provided for @libraryEmptyFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'No notebooks in this folder'**
+  String get libraryEmptyFolder;
+
+  /// No description provided for @libraryEmptyFavoritesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the star on any notebook to add it to Favorites.'**
+  String get libraryEmptyFavoritesHint;
+
+  /// No description provided for @libraryEmptyFolderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a new freehand notebook or import a PDF to annotate.'**
+  String get libraryEmptyFolderHint;
+
+  /// No description provided for @libraryShowAllNotebooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all notebooks'**
+  String get libraryShowAllNotebooks;
+
+  /// No description provided for @libraryCreateNotebookBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Create notebook'**
+  String get libraryCreateNotebookBtn;
+
+  /// No description provided for @libraryNewFolderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New folder'**
+  String get libraryNewFolderTitle;
+
+  /// No description provided for @libraryNewFolderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder name'**
+  String get libraryNewFolderLabel;
+
+  /// No description provided for @libraryNewFolderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. University, Projects...'**
+  String get libraryNewFolderHint;
+
+  /// No description provided for @libraryRenameFolderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename folder'**
+  String get libraryRenameFolderTitle;
+
+  /// No description provided for @libraryRenameFolderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get libraryRenameFolderLabel;
+
+  /// No description provided for @libraryRenameNotebookTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename notebook'**
+  String get libraryRenameNotebookTitle;
+
+  /// No description provided for @libraryRenameNotebookLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get libraryRenameNotebookLabel;
+
+  /// No description provided for @libraryImportPdfDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import PDF as new notebook'**
+  String get libraryImportPdfDialogTitle;
+
+  /// No description provided for @libraryPdfPathReadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to read the selected PDF path.'**
+  String get libraryPdfPathReadError;
+
+  /// No description provided for @libraryPdfImportedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF imported into notebook \"{title}\".'**
+  String libraryPdfImportedMessage(String title);
+
+  /// No description provided for @libraryPdfImportError.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF import error: {error}'**
+  String libraryPdfImportError(String error);
+
+  /// No description provided for @libraryNotebookMovedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{title}\" moved to {destination}.'**
+  String libraryNotebookMovedMessage(String title, String destination);
+
+  /// No description provided for @libraryFolderTrashedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder \"{name}\" moved to Trash.'**
+  String libraryFolderTrashedMessage(String name);
+
+  /// No description provided for @libraryNotebookTrashedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{title}\" moved to Trash.'**
+  String libraryNotebookTrashedMessage(String title);
+
+  /// No description provided for @libraryNoPagesToExport.
+  ///
+  /// In en, this message translates to:
+  /// **'This notebook has no pages to export.'**
+  String get libraryNoPagesToExport;
+
+  /// No description provided for @libraryExportPdfDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export vector PDF'**
+  String get libraryExportPdfDialogTitle;
+
+  /// No description provided for @libraryPdfExportedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF exported to: {path}'**
+  String libraryPdfExportedMessage(String path);
+
+  /// No description provided for @libraryPdfExportError.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF export error: {error}'**
+  String libraryPdfExportError(String error);
+
+  /// No description provided for @libraryBackupCreatedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Local backup created successfully.'**
+  String get libraryBackupCreatedMessage;
+
+  /// No description provided for @notebookCardMoveTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to...'**
+  String get notebookCardMoveTo;
+
+  /// No description provided for @notebookCardExportPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Export PDF'**
+  String get notebookCardExportPdf;
+
+  /// No description provided for @notebookCardAddFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Favorites'**
+  String get notebookCardAddFavorite;
+
+  /// No description provided for @notebookCardRemoveFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from Favorites'**
+  String get notebookCardRemoveFavorite;
+
+  /// No description provided for @notebookCardOptionsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Notebook options'**
+  String get notebookCardOptionsTooltip;
+
+  /// No description provided for @createNotebookTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New notebook'**
+  String get createNotebookTitle;
+
+  /// No description provided for @createNotebookDefaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New notebook'**
+  String get createNotebookDefaultTitle;
+
+  /// No description provided for @createNotebookTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Notebook title'**
+  String get createNotebookTitleLabel;
+
+  /// No description provided for @createNotebookTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Calculus, Meeting Notes...'**
+  String get createNotebookTitleHint;
+
+  /// No description provided for @createNotebookCoverColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover color'**
+  String get createNotebookCoverColor;
+
+  /// No description provided for @createNotebookDefaultBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Default paper background'**
+  String get createNotebookDefaultBackground;
+
+  /// No description provided for @createNotebookDefaultTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Default paper template'**
+  String get createNotebookDefaultTemplate;
+
+  /// No description provided for @moveNotebookTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move notebook'**
+  String get moveNotebookTitle;
+
+  /// No description provided for @moveNotebookSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose destination for \"{title}\":'**
+  String moveNotebookSubtitle(String title);
+
+  /// No description provided for @moveNotebookRootTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Main Library (No folder)'**
+  String get moveNotebookRootTitle;
+
+  /// No description provided for @moveNotebookRootLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Main Library'**
+  String get moveNotebookRootLabel;
+
+  /// No description provided for @moveNotebookNoFoldersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No active folders. Create a folder from the Library to organize your notebooks.'**
+  String get moveNotebookNoFoldersHint;
+
+  /// No description provided for @moveNotebookCurrentBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get moveNotebookCurrentBadge;
+
+  /// No description provided for @exportPdfTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export vector PDF'**
+  String get exportPdfTitle;
+
+  /// No description provided for @exportPdfNotebookSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Notebook: \"{title}\" (1 page)} other{Notebook: \"{title}\" ({count} pages)}}'**
+  String exportPdfNotebookSummary(String title, int count);
+
+  /// No description provided for @exportPdfIncludeTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Include paper template'**
+  String get exportPdfIncludeTemplate;
+
+  /// No description provided for @exportPdfIncludeTemplateSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Exports lines, grid, dots, or hexagonal pattern as vector graphics'**
+  String get exportPdfIncludeTemplateSub;
+
+  /// No description provided for @exportPdfIncludeBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Include paper background color'**
+  String get exportPdfIncludeBackground;
+
+  /// No description provided for @exportPdfIncludeBackgroundSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Preserves cream or dark background (disable for white paper printing)'**
+  String get exportPdfIncludeBackgroundSub;
+
+  /// No description provided for @exportPdfChooseDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose destination...'**
+  String get exportPdfChooseDestination;
+
+  /// No description provided for @trashEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash is empty'**
+  String get trashEmptyTitle;
+
+  /// No description provided for @trashEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted folders, notebooks, and pages will appear here for recovery.'**
+  String get trashEmptySubtitle;
+
+  /// No description provided for @trashItemCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{(1 item)} other{({count} items)}}'**
+  String trashItemCount(int count);
+
+  /// No description provided for @trashEmptyButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty Trash'**
+  String get trashEmptyButton;
+
+  /// No description provided for @trashEmptyConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty Trash'**
+  String get trashEmptyConfirmTitle;
+
+  /// No description provided for @trashEmptyConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All items in Trash and their .ink/PDF files will be permanently deleted.'**
+  String get trashEmptyConfirmBody;
+
+  /// No description provided for @trashEmptyConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get trashEmptyConfirmAction;
+
+  /// No description provided for @trashEmptiedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash emptied.'**
+  String get trashEmptiedMessage;
+
+  /// No description provided for @trashDeletedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{subtitle} · Deleted on {date}'**
+  String trashDeletedOn(String subtitle, String date);
+
+  /// No description provided for @trashRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get trashRestore;
+
+  /// No description provided for @trashRestoredMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{title}\" restored.'**
+  String trashRestoredMessage(String title);
+
+  /// No description provided for @trashDeleteForeverTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permanently'**
+  String get trashDeleteForeverTooltip;
+
+  /// No description provided for @trashDeletedForeverMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{title}\" permanently deleted.'**
+  String trashDeletedForeverMessage(String title);
+
+  /// No description provided for @trashLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash error: {error}'**
+  String trashLoadError(String error);
+
+  /// No description provided for @trashKindFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get trashKindFolder;
+
+  /// No description provided for @trashKindNotebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Notebook'**
+  String get trashKindNotebook;
+
+  /// No description provided for @trashKindPdfNotebook.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF Notebook'**
+  String get trashKindPdfNotebook;
+
+  /// No description provided for @settingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// No description provided for @settingsThemeSection.
+  ///
+  /// In en, this message translates to:
+  /// **'App theme'**
+  String get settingsThemeSection;
+
+  /// No description provided for @settingsThemeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper surface remains configurable independently for each page.'**
+  String get settingsThemeHint;
+
+  /// No description provided for @settingsThemeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark (Default)'**
+  String get settingsThemeDark;
+
+  /// No description provided for @settingsThemeDarkSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Comfortable dark interface for long sessions'**
+  String get settingsThemeDarkSub;
+
+  /// No description provided for @settingsThemeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get settingsThemeLight;
+
+  /// No description provided for @settingsThemeLightSub.
+  ///
+  /// In en, this message translates to:
+  /// **'High-contrast light interface'**
+  String get settingsThemeLightSub;
+
+  /// No description provided for @settingsThemeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get settingsThemeSystem;
+
+  /// No description provided for @settingsThemeSystemSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically follows device theme'**
+  String get settingsThemeSystemSub;
+
+  /// No description provided for @settingsLanguageSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguageSection;
+
+  /// No description provided for @settingsLanguageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the interface language (saved automatically).'**
+  String get settingsLanguageHint;
+
+  /// No description provided for @settingsLanguageSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get settingsLanguageSystem;
+
+  /// No description provided for @settingsLanguageEnglish.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get settingsLanguageEnglish;
+
+  /// No description provided for @settingsLanguageItalian.
+  ///
+  /// In en, this message translates to:
+  /// **'Italiano'**
+  String get settingsLanguageItalian;
+
+  /// No description provided for @settingsBackupsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local SQLite backups'**
+  String get settingsBackupsTitle;
+
+  /// No description provided for @settingsBackupsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'View automatic snapshots or create a manual backup'**
+  String get settingsBackupsSub;
+
+  /// No description provided for @backupsDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local SQLite backups'**
+  String get backupsDialogTitle;
+
+  /// No description provided for @backupsAutoInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic backups active every {hours}h (keeping last {maxBackups} snapshots).'**
+  String backupsAutoInfo(int hours, int maxBackups);
+
+  /// No description provided for @backupsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No backups available yet.'**
+  String get backupsEmpty;
+
+  /// No description provided for @backupsNowButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup now'**
+  String get backupsNowButton;
+
+  /// No description provided for @editorLoadingNotebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading notebook...'**
+  String get editorLoadingNotebook;
+
+  /// No description provided for @editorInsertImageDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert image onto page'**
+  String get editorInsertImageDialogTitle;
+
+  /// No description provided for @editorImagePathReadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to read the selected image path.'**
+  String get editorImagePathReadError;
+
+  /// No description provided for @editorImageInsertedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image inserted onto page.'**
+  String get editorImageInsertedMessage;
+
+  /// No description provided for @editorImageInsertError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error inserting image: {error}'**
+  String editorImageInsertError(String error);
+
+  /// No description provided for @editorEditPageTemplateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper template — Page {pageNumber}'**
+  String editorEditPageTemplateTitle(int pageNumber);
+
+  /// No description provided for @editorPageBackgroundLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper background'**
+  String get editorPageBackgroundLabel;
+
+  /// No description provided for @editorPaperRulingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper ruling template'**
+  String get editorPaperRulingLabel;
+
+  /// No description provided for @editorSinglePageExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} - Page {pageNumber}'**
+  String editorSinglePageExportTitle(String title, int pageNumber);
+
+  /// No description provided for @editorExportSinglePageDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export page {pageNumber} as PDF'**
+  String editorExportSinglePageDialogTitle(int pageNumber);
+
+  /// No description provided for @editorPageExportedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {pageNumber} exported to: {path}'**
+  String editorPageExportedMessage(int pageNumber, String path);
+
+  /// No description provided for @editorPageExportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error exporting PDF page: {error}'**
+  String editorPageExportError(String error);
+
+  /// No description provided for @editorImportPdfDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import PDF into notebook'**
+  String get editorImportPdfDialogTitle;
+
+  /// No description provided for @editorPdfPagesImportedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Imported 1 PDF page into notebook.} other{Imported {count} PDF pages into notebook.}}'**
+  String editorPdfPagesImportedMessage(int count);
+
+  /// No description provided for @editorPdfNoPagesMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected PDF contains no pages.'**
+  String get editorPdfNoPagesMessage;
+
+  /// No description provided for @editorPdfImportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error importing PDF: {error}'**
+  String editorPdfImportError(String error);
+
+  /// No description provided for @editorVectorPdfExportedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Vector PDF exported to: {path}'**
+  String editorVectorPdfExportedMessage(String path);
+
+  /// No description provided for @editorVectorPdfExportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error exporting PDF: {error}'**
+  String editorVectorPdfExportError(String error);
+
+  /// No description provided for @toolbarBackToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Library'**
+  String get toolbarBackToLibrary;
+
+  /// No description provided for @toolbarPageThumbnails.
+  ///
+  /// In en, this message translates to:
+  /// **'Page thumbnails'**
+  String get toolbarPageThumbnails;
+
+  /// No description provided for @toolbarPreviousPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page (PageUp)'**
+  String get toolbarPreviousPage;
+
+  /// No description provided for @toolbarNextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page (PageDown)'**
+  String get toolbarNextPage;
+
+  /// No description provided for @toolbarNewPage.
+  ///
+  /// In en, this message translates to:
+  /// **'New page'**
+  String get toolbarNewPage;
+
+  /// No description provided for @toolbarImportPdfBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Import PDF as page backgrounds'**
+  String get toolbarImportPdfBackground;
+
+  /// No description provided for @toolbarExportVectorPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Export vector PDF'**
+  String get toolbarExportVectorPdf;
+
+  /// No description provided for @toolbarUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo current page (Ctrl+Z)'**
+  String get toolbarUndo;
+
+  /// No description provided for @toolbarRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo current page (Ctrl+Y)'**
+  String get toolbarRedo;
+
+  /// No description provided for @toolbarPenTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen ({penName}) — click to configure type, pressure & stabilization'**
+  String toolbarPenTooltip(String penName);
+
+  /// No description provided for @toolbarHighlighter.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlighter'**
+  String get toolbarHighlighter;
+
+  /// No description provided for @toolbarEraser.
+  ///
+  /// In en, this message translates to:
+  /// **'Eraser'**
+  String get toolbarEraser;
+
+  /// No description provided for @toolbarLasso.
+  ///
+  /// In en, this message translates to:
+  /// **'Lasso'**
+  String get toolbarLasso;
+
+  /// No description provided for @toolbarShapes.
+  ///
+  /// In en, this message translates to:
+  /// **'Shapes'**
+  String get toolbarShapes;
+
+  /// No description provided for @toolbarShapesTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Preset shapes ({shapeName})'**
+  String toolbarShapesTooltip(String shapeName);
+
+  /// No description provided for @toolbarLaser.
+  ///
+  /// In en, this message translates to:
+  /// **'Laser'**
+  String get toolbarLaser;
+
+  /// No description provided for @toolbarText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get toolbarText;
+
+  /// No description provided for @toolbarPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get toolbarPhoto;
+
+  /// No description provided for @toolbarStickyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticky'**
+  String get toolbarStickyNote;
+
+  /// No description provided for @toolbarDeleteSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete ({count})'**
+  String toolbarDeleteSelection(int count);
+
+  /// No description provided for @toolbarAdaptiveInkTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Adaptive ink (black on light paper, white on dark paper)'**
+  String get toolbarAdaptiveInkTooltip;
+
+  /// No description provided for @toolbarPalmRejectOnTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Palm Rejection ON: touch pans/zooms, only stylus/mouse draws'**
+  String get toolbarPalmRejectOnTooltip;
+
+  /// No description provided for @toolbarPalmRejectOffTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Palm Rejection OFF: touch also draws (2 fingers to pan/zoom)'**
+  String get toolbarPalmRejectOffTooltip;
+
+  /// No description provided for @toolbarPalmRejectOnLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Palm Reject ON'**
+  String get toolbarPalmRejectOnLabel;
+
+  /// No description provided for @toolbarPalmRejectOffLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch Draws'**
+  String get toolbarPalmRejectOffLabel;
+
+  /// No description provided for @toolbarTuningTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Page, eraser & highlighter settings'**
+  String get toolbarTuningTooltip;
+
+  /// No description provided for @toolbarFitPageTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit page to screen'**
+  String get toolbarFitPageTooltip;
+
+  /// No description provided for @toolbarDiagnosticsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show/hide input diagnostics'**
+  String get toolbarDiagnosticsTooltip;
+
+  /// No description provided for @toolbarClearPageTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear strokes on current page (Ctrl+Z)'**
+  String get toolbarClearPageTooltip;
+
+  /// No description provided for @pageMenuTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Current page actions'**
+  String get pageMenuTooltip;
+
+  /// No description provided for @pageMenuTileTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {pageNumber} actions'**
+  String pageMenuTileTooltip(int pageNumber);
+
+  /// No description provided for @pageMenuAddBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Add page before'**
+  String get pageMenuAddBefore;
+
+  /// No description provided for @pageMenuAddAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Add page after'**
+  String get pageMenuAddAfter;
+
+  /// No description provided for @pageMenuDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate page'**
+  String get pageMenuDuplicate;
+
+  /// No description provided for @pageMenuRotate90.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate page (90°)'**
+  String get pageMenuRotate90;
+
+  /// No description provided for @pageMenuAddBookmark.
+  ///
+  /// In en, this message translates to:
+  /// **'Add bookmark'**
+  String get pageMenuAddBookmark;
+
+  /// No description provided for @pageMenuRemoveBookmark.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove bookmark'**
+  String get pageMenuRemoveBookmark;
+
+  /// No description provided for @pageMenuEditTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit paper template'**
+  String get pageMenuEditTemplate;
+
+  /// No description provided for @pageMenuExportSinglePdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Export page as PDF'**
+  String get pageMenuExportSinglePdf;
+
+  /// No description provided for @pageMenuScrollDirection.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll: {direction}'**
+  String pageMenuScrollDirection(String direction);
+
+  /// No description provided for @pageMenuDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete page'**
+  String get pageMenuDelete;
+
+  /// No description provided for @pageTemplateQuickTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Current page background template'**
+  String get pageTemplateQuickTooltip;
+
+  /// No description provided for @penPopoverThickness.
+  ///
+  /// In en, this message translates to:
+  /// **'Thickness'**
+  String get penPopoverThickness;
+
+  /// No description provided for @penPopoverPressureSensitivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressure sensitivity'**
+  String get penPopoverPressureSensitivity;
+
+  /// No description provided for @penPopoverStabilization.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroke stabilization'**
+  String get penPopoverStabilization;
+
+  /// No description provided for @penPopoverLineType.
+  ///
+  /// In en, this message translates to:
+  /// **'Line:'**
+  String get penPopoverLineType;
+
+  /// No description provided for @penPopoverScribbleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scribble to erase'**
+  String get penPopoverScribbleTitle;
+
+  /// No description provided for @penPopoverScribbleSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Scribble back and forth over strokes to erase them'**
+  String get penPopoverScribbleSub;
+
+  /// No description provided for @penPopoverScribbleShapesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase shapes & highlighters'**
+  String get penPopoverScribbleShapesTitle;
+
+  /// No description provided for @penPopoverScribbleShapesSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Also erases preset shapes and highlighter strokes'**
+  String get penPopoverScribbleShapesSub;
+
+  /// No description provided for @penPopoverHoldToShapeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw and hold'**
+  String get penPopoverHoldToShapeTitle;
+
+  /// No description provided for @penPopoverHoldToShapeSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold tip still ~450ms to snap lines, circles & polygons'**
+  String get penPopoverHoldToShapeSub;
+
+  /// No description provided for @shapePopoverHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Preset shapes — drag on page to insert'**
+  String get shapePopoverHeader;
+
+  /// No description provided for @shapePopoverBorderColorAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Border color (Auto):'**
+  String get shapePopoverBorderColorAuto;
+
+  /// No description provided for @shapePopoverBorderColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Border color:'**
+  String get shapePopoverBorderColor;
+
+  /// No description provided for @shapePopoverAutoTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto (black on light paper, white on dark paper)'**
+  String get shapePopoverAutoTooltip;
+
+  /// No description provided for @shapePopoverWhiteTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'White'**
+  String get shapePopoverWhiteTooltip;
+
+  /// No description provided for @shapePopoverBorderWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Border width'**
+  String get shapePopoverBorderWidth;
+
+  /// No description provided for @tuningEraserRadius.
+  ///
+  /// In en, this message translates to:
+  /// **'Eraser radius (Whole stroke)'**
+  String get tuningEraserRadius;
+
+  /// No description provided for @tuningEraseHighlightersOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase highlighters only'**
+  String get tuningEraseHighlightersOnly;
+
+  /// No description provided for @tuningHighlighterWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlighter thickness'**
+  String get tuningHighlighterWidth;
+
+  /// No description provided for @tuningCurveSmoothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Curve smoothing (Catmull-Rom)'**
+  String get tuningCurveSmoothing;
+
+  /// No description provided for @tuningSimulatePressure.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulate pressure from speed (mouse/tablet fallback)'**
+  String get tuningSimulatePressure;
+
+  /// No description provided for @tuningPaperBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper background:'**
+  String get tuningPaperBackground;
+
+  /// No description provided for @tuningTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Template:'**
+  String get tuningTemplate;
+
+  /// No description provided for @thumbnailsPageCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 page} other{{count} pages}}'**
+  String thumbnailsPageCount(int count);
+
+  /// No description provided for @thumbnailsCloseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Close pages panel'**
+  String get thumbnailsCloseTooltip;
+
+  /// No description provided for @thumbnailsFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get thumbnailsFilterAll;
+
+  /// No description provided for @thumbnailsFilterBookmarks.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarks ({count})'**
+  String thumbnailsFilterBookmarks(int count);
+
+  /// No description provided for @thumbnailsAddPageBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Page'**
+  String get thumbnailsAddPageBtn;
+
+  /// No description provided for @thumbnailsNoBookmarks.
+  ///
+  /// In en, this message translates to:
+  /// **'No bookmarked pages.\nUse the \"...\" menu on a page to add one.'**
+  String get thumbnailsNoBookmarks;
+
+  /// No description provided for @zoomOutTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get zoomOutTooltip;
+
+  /// No description provided for @zoomResetInPlaceTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset zoom to 100% in place'**
+  String get zoomResetInPlaceTooltip;
+
+  /// No description provided for @zoomInTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get zoomInTooltip;
+
+  /// No description provided for @zoomFitPageTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit and center page'**
+  String get zoomFitPageTooltip;
+
+  /// No description provided for @diagPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {current}/{total}'**
+  String diagPage(int current, int total);
+
+  /// No description provided for @diagInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Input: {kind}'**
+  String diagInput(String kind);
+
+  /// No description provided for @diagInputStylus.
+  ///
+  /// In en, this message translates to:
+  /// **'Stylus'**
+  String get diagInputStylus;
+
+  /// No description provided for @diagInputStylusEraser.
+  ///
+  /// In en, this message translates to:
+  /// **'Stylus (Eraser)'**
+  String get diagInputStylusEraser;
+
+  /// No description provided for @diagInputTouch.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch'**
+  String get diagInputTouch;
+
+  /// No description provided for @diagInputMouse.
+  ///
+  /// In en, this message translates to:
+  /// **'Mouse'**
+  String get diagInputMouse;
+
+  /// No description provided for @diagInputTrackpad.
+  ///
+  /// In en, this message translates to:
+  /// **'Trackpad'**
+  String get diagInputTrackpad;
+
+  /// No description provided for @diagPressure.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressure ({tag}): {value}'**
+  String diagPressure(String tag, String value);
+
+  /// No description provided for @diagStrokes.
+  ///
+  /// In en, this message translates to:
+  /// **'Strokes: {count}'**
+  String diagStrokes(int count);
+
+  /// No description provided for @diagPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Pts: {raw}→{committed}'**
+  String diagPoints(int raw, int committed);
+
+  /// No description provided for @diagRejectedTouches.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignored touch: {count}'**
+  String diagRejectedTouches(int count);
+
+  /// No description provided for @objectTextPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Text...'**
+  String get objectTextPlaceholder;
+
+  /// No description provided for @objectTextHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type text...'**
+  String get objectTextHint;
+
+  /// No description provided for @objectStickyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick note...'**
+  String get objectStickyHint;
+
+  /// No description provided for @objectFontDecrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease font size'**
+  String get objectFontDecrease;
+
+  /// No description provided for @objectFontIncrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase font size'**
+  String get objectFontIncrease;
+
+  /// No description provided for @objectBold.
+  ///
+  /// In en, this message translates to:
+  /// **'Bold'**
+  String get objectBold;
+
+  /// No description provided for @objectItalic.
+  ///
+  /// In en, this message translates to:
+  /// **'Italic'**
+  String get objectItalic;
+
+  /// No description provided for @objectAlignLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Align left'**
+  String get objectAlignLeft;
+
+  /// No description provided for @objectAlignCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Align center'**
+  String get objectAlignCenter;
+
+  /// No description provided for @objectAlignRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Align right'**
+  String get objectAlignRight;
+
+  /// No description provided for @objectFontMinus.
+  ///
+  /// In en, this message translates to:
+  /// **'Font -'**
+  String get objectFontMinus;
+
+  /// No description provided for @objectFontPlus.
+  ///
+  /// In en, this message translates to:
+  /// **'Font +'**
+  String get objectFontPlus;
+
+  /// No description provided for @objectAutoAdaptive.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto (adaptive to paper)'**
+  String get objectAutoAdaptive;
+
+  /// No description provided for @objectBorderThinner.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinner border'**
+  String get objectBorderThinner;
+
+  /// No description provided for @objectBorderThicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Thicker border'**
+  String get objectBorderThicker;
+
+  /// No description provided for @objectDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete object'**
+  String get objectDelete;
+}
+
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['en', 'it'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'en':
+      return AppLocalizationsEn();
+    case 'it':
+      return AppLocalizationsIt();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

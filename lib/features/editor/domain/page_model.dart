@@ -1,0 +1,286 @@
+import 'package:flutter/foundation.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+import '../../../core/ink_engine/ink_engine.dart';
+import '../rendering/page_cache_budget.dart';
+import '../state/canvas_controller.dart';
+import 'editor_tool_state.dart';
+import 'page_objects.dart';
+
+/// Represents a single page inside an open notebook.
+///
+/// Each page owns its own isolated [CanvasController] (and therefore its own
+/// [PageInkDocument], [QuadTreeSpatialIndex], [PageInkCache], and Undo/Redo
+/// [InkCommandStack]), its own list of interactive [PageObject]s, rotation,
+/// and bookmark state.
+final class EditorPageSession {
+  EditorPageSession({
+    required this.id,
+    this.width = 595.0,
+    this.height = 842.0,
+    PaperTemplate? template,
+    PageStyle? style,
+    this.pdfDocument,
+    this.pdfPageNumber,
+    this.inkFileRelPath,
+    this.deletedAt,
+    this.rotationQuarterTurns = 0,
+    this.isBookmarked = false,
+    this.isHydrated = true,
+    Iterable<Stroke> initialStrokes = const <Stroke>[],
+    Iterable<PageObject> initialObjects = const <PageObject>[],
+    PageCacheBudget? cacheBudget,
+  })  : style = style ??
+            PageStyle(template: template ?? PaperTemplate.dotted),
+        canvasController = CanvasController(
+          pageWidth: width,
+          pageHeight: height,
+          initialStrokes: initialStrokes,
+          cacheBudget: cacheBudget,
+        ),
+        _objects = List<PageObject>.of(initialObjects) {
+    canvasController.shapeTargetsProvider = () => _objects
+        .whereType<ShapePageObject>()
+        .map((s) => s.toScribbleTarget())
+        .toList(growable: false);
+    canvasController.onRemoveShapesForUndo = removeObjectsByIds;
+    canvasController.onRestoreShapesForUndo = restoreObjects;
+  }
+
+  final String id;
+
+  /// Logical page dimensions in PDF points (default A4: 595 x 842 pt).
+  final double width;
+  final double height;
+
+  /// Optional imported PDF backing document + 1-based page number.
+  final PdfDocument? pdfDocument;
+  final int? pdfPageNumber;
+
+  /// Relative path of the persisted `.ink` file when backed by local storage.
+  String? inkFileRelPath;
+
+  /// Soft-delete timestamp (null when active).
+  DateTime? deletedAt;
+
+  /// Clockwise rotation in 90-degree increments (`0, 1, 2, 3`).
+  int rotationQuarterTurns;
+
+  /// Whether this page is bookmarked in the thumbnails drawer.
+  bool isBookmarked;
+
+  /// Whether this page's persisted `.ink` strokes and `.json` sidecar have
+  /// been loaded from disk. Unvisited pages in large notebooks start with
+  /// `isHydrated = false` and hydrate lazily on demand.
+  bool isHydrated;
+
+  final CanvasController canvasController;
+
+  PageStyle style;
+
+  final List<PageObject> _objects;
+
+  /// Increments whenever [objects], [rotationQuarterTurns], or [isBookmarked]
+  /// changes so UI overlays and background autosave react cleanly.
+  final ValueNotifier<int> sidecarRevision = ValueNotifier<int>(0);
+
+  List<PageObject> get objects => List<PageObject>.unmodifiable(_objects);
+
+  double get visualWidth => rotationQuarterTurns.isOdd ? height : width;
+  double get visualHeight => rotationQuarterTurns.isOdd ? width : height;
+
+  PaperTemplate get template => style.template;
+  set template(PaperTemplate value) {
+    style = style.copyWith(template: value);
+  }
+
+  PageBackground get background => style.background;
+  set background(PageBackground value) {
+    style = style.copyWith(background: value);
+  }
+
+  bool get isDarkBackground => !hasPdf && style.isDark;
+
+  bool get hasPdf => pdfDocument != null && pdfPageNumber != null;
+
+  bool get isUntouchedStarter =>
+      !hasPdf &&
+      canvasController.document.isEmpty &&
+      !canvasController.canUndo &&
+      _objects.isEmpty &&
+      !isBookmarked;
+
+  PageSidecarData toSidecarData() => PageSidecarData(
+        objects: List<PageObject>.of(_objects),
+        rotationQuarterTurns: rotationQuarterTurns % 4,
+        isBookmarked: isBookmarked,
+      );
+
+  /// Hydrates a lazily-loaded page from disk (`.ink` + `.json` sidecar) without
+  /// pushing to Undo history or losing any concurrent in-memory edits.
+  /// Returns true if page geometry/metadata (`rotationQuarterTurns` or
+  /// `isBookmarked`) changed.
+  bool hydrateFromStorage({
+    required Iterable<Stroke> strokes,
+    required PageSidecarData sidecar,
+  }) {
+    if (isHydrated) return false;
+    isHydrated = true;
+
+    if (strokes.isNotEmpty) {
+      canvasController.hydrateInitialStrokes(strokes);
+    }
+
+    var metadataChanged = false;
+    var sidecarChanged = false;
+
+    if (rotationQuarterTurns == 0 && sidecar.rotationQuarterTurns != 0) {
+      rotationQuarterTurns = sidecar.rotationQuarterTurns % 4;
+      metadataChanged = true;
+      sidecarChanged = true;
+    }
+    if (!isBookmarked && sidecar.isBookmarked) {
+      isBookmarked = true;
+      metadataChanged = true;
+      sidecarChanged = true;
+    }
+    for (final obj in sidecar.objects) {
+      if (_objects.every((existing) => existing.id != obj.id)) {
+        _objects.add(obj);
+        sidecarChanged = true;
+      }
+    }
+    if (sidecarChanged) {
+      _objects.sort((a, b) => a.zIndex.compareTo(b.zIndex));
+      sidecarRevision.value++;
+    }
+    return metadataChanged;
+  }
+
+  int nextObjectZIndex() {
+    var maxZ = 0;
+    for (final o in _objects) {
+      if (o.zIndex >= maxZ) maxZ = o.zIndex + 1;
+    }
+    return maxZ;
+  }
+
+  void addObject(PageObject object) {
+    _objects.add(object);
+    sidecarRevision.value++;
+  }
+
+  void updateObject(PageObject updated) {
+    final idx = _objects.indexWhere((o) => o.id == updated.id);
+    if (idx == -1) return;
+    _objects[idx] = updated;
+    sidecarRevision.value++;
+  }
+
+  void removeObject(String objectId) {
+    final before = _objects.length;
+    _objects.removeWhere((o) => o.id == objectId);
+    if (_objects.length != before) {
+      sidecarRevision.value++;
+    }
+  }
+
+  /// Adds [object] to this page and records it in the unified page Undo/Redo stack.
+  void addObjectUndoable(PageObject object) {
+    canvasController.document.executeCustomAction(
+      onApply: () => restoreObjects(<PageObject>[object]),
+      onRevert: () => removeObject(object.id),
+    );
+    canvasController.notifyHistoryChanged();
+  }
+
+  /// Replaces an existing object with [updated] and records the mutation in
+  /// the unified page Undo/Redo stack (optionally coalescing consecutive edits
+  /// such as typing via [coalesceKey]).
+  void updateObjectUndoable(PageObject updated, {String? coalesceKey}) {
+    final previous = objectById(updated.id);
+    if (previous == null) return;
+    canvasController.document.executeCustomAction(
+      coalesceKey: coalesceKey,
+      onApply: () => updateObject(updated),
+      onRevert: () => updateObject(previous),
+    );
+    canvasController.notifyHistoryChanged();
+  }
+
+  /// Commits a single Undo/Redo step for a continuous drag or resize whose
+  /// intermediate frames were applied live via [updateObject].
+  void commitObjectUpdateUndoable({
+    required PageObject before,
+    required PageObject after,
+  }) {
+    if (before.x == after.x &&
+        before.y == after.y &&
+        before.width == after.width &&
+        before.height == after.height) {
+      return;
+    }
+    canvasController.document.pushAppliedCustomAction(
+      onApply: () => updateObject(after),
+      onRevert: () => updateObject(before),
+    );
+    canvasController.notifyHistoryChanged();
+  }
+
+  /// Removes [objectId] and records the deletion in the unified page Undo/Redo stack.
+  void removeObjectUndoable(String objectId) {
+    final removed = objectById(objectId);
+    if (removed == null) return;
+    canvasController.document.executeCustomAction(
+      onApply: () => removeObject(objectId),
+      onRevert: () => restoreObjects(<PageObject>[removed]),
+    );
+    canvasController.notifyHistoryChanged();
+  }
+
+  /// Removes all objects whose IDs appear in [objectIds] and returns the
+  /// removed snapshots in original order (for unified Undo/Redo).
+  List<PageObject> removeObjectsByIds(Iterable<String> objectIds) {
+    final idSet = objectIds.toSet();
+    if (idSet.isEmpty) return const <PageObject>[];
+    final removed = <PageObject>[];
+    _objects.removeWhere((o) {
+      if (idSet.contains(o.id)) {
+        removed.add(o);
+        return true;
+      }
+      return false;
+    });
+    if (removed.isNotEmpty) {
+      sidecarRevision.value++;
+    }
+    return removed;
+  }
+
+  /// Restores previously removed [objects] (used on Undo of scribble-erase).
+  void restoreObjects(Iterable<PageObject> objects) {
+    var changed = false;
+    for (final obj in objects) {
+      if (_objects.every((existing) => existing.id != obj.id)) {
+        _objects.add(obj);
+        changed = true;
+      }
+    }
+    if (changed) {
+      _objects.sort((a, b) => a.zIndex.compareTo(b.zIndex));
+      sidecarRevision.value++;
+    }
+  }
+
+  PageObject? objectById(String id) {
+    for (final o in _objects) {
+      if (o.id == id) return o;
+    }
+    return null;
+  }
+
+  void dispose() {
+    canvasController.dispose();
+    sidecarRevision.dispose();
+  }
+}

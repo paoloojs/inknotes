@@ -1,0 +1,201 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../models/stroke.dart';
+import '../models/stroke_point.dart';
+import '../models/stroke_style.dart';
+
+/// Compact, versioned pure-Dart binary codec for page strokes (`INK1`).
+///
+/// Format versions:
+/// - v1: original schema (`simulatePressure` flag byte).
+/// - v2: adds `colorFollowsTheme` bit in flags byte + `lineType` (`uint8`).
+/// - v3: adds `pressureSensitivity` (`float32`) and `InkToolType.pencil`.
+abstract final class InkBinaryCodec {
+  static const List<int> _magic = <int>[0x49, 0x4E, 0x4B, 0x31]; // "INK1"
+  static const int currentVersion = 3;
+
+  static const int _flagSimulatePressure = 1 << 0;
+  static const int _flagColorFollowsTheme = 1 << 1;
+  static const int _flagUniformShape = 1 << 2;
+
+  static Uint8List encode(List<Stroke> strokes) {
+    final builder = BytesBuilder(copy: false);
+
+    // Header: 4-byte magic + uint16 version + uint32 strokeCount
+    final header = ByteData(10);
+    for (var i = 0; i < 4; i++) {
+      header.setUint8(i, _magic[i]);
+    }
+    header.setUint16(4, currentVersion, Endian.little);
+    header.setUint32(6, strokes.length, Endian.little);
+    builder.add(header.buffer.asUint8List());
+
+    for (final stroke in strokes) {
+      final idBytes = utf8.encode(stroke.id);
+      // idLen(2) + id + tool(1) + color(4) + baseWidth(4) + opacity(4) +
+      // smoothing(4) + streamline(4) + pressureSensitivity(4) +
+      // flags(1) + lineType(1) + zIndex(4) + ptCount(4)
+      final metaSize =
+          2 + idBytes.length + 1 + 4 + 4 + 4 + 4 + 4 + 4 + 1 + 1 + 4 + 4;
+      final meta = ByteData(metaSize);
+      var offset = 0;
+
+      meta.setUint16(offset, idBytes.length, Endian.little);
+      offset += 2;
+      for (final b in idBytes) {
+        meta.setUint8(offset++, b);
+      }
+
+      meta.setUint8(offset++, stroke.style.toolType.index);
+      meta.setUint32(offset, stroke.style.colorArgb, Endian.little);
+      offset += 4;
+      meta.setFloat32(offset, stroke.style.baseWidth, Endian.little);
+      offset += 4;
+      meta.setFloat32(offset, stroke.style.opacity, Endian.little);
+      offset += 4;
+      meta.setFloat32(offset, stroke.style.smoothing, Endian.little);
+      offset += 4;
+      meta.setFloat32(offset, stroke.style.streamline, Endian.little);
+      offset += 4;
+      meta.setFloat32(offset, stroke.style.pressureSensitivity, Endian.little);
+      offset += 4;
+
+      var flags = 0;
+      if (stroke.style.simulatePressure) flags |= _flagSimulatePressure;
+      if (stroke.style.colorFollowsTheme) flags |= _flagColorFollowsTheme;
+      if (stroke.style.isUniformShape) flags |= _flagUniformShape;
+      meta.setUint8(offset++, flags);
+      meta.setUint8(offset++, stroke.style.lineType.index);
+
+      meta.setInt32(offset, stroke.zIndex, Endian.little);
+      offset += 4;
+      meta.setUint32(offset, stroke.points.length, Endian.little);
+
+      builder.add(meta.buffer.asUint8List());
+
+      // Points payload: 5 float32 (x, y, pressure, tiltX, tiltY) = 20 bytes/pt
+      final ptBytes = ByteData(stroke.points.length * 20);
+      var pOff = 0;
+      for (final pt in stroke.points) {
+        ptBytes.setFloat32(pOff, pt.x, Endian.little);
+        ptBytes.setFloat32(pOff + 4, pt.y, Endian.little);
+        ptBytes.setFloat32(pOff + 8, pt.pressure, Endian.little);
+        ptBytes.setFloat32(pOff + 12, pt.tiltX, Endian.little);
+        ptBytes.setFloat32(pOff + 16, pt.tiltY, Endian.little);
+        pOff += 20;
+      }
+      builder.add(ptBytes.buffer.asUint8List());
+    }
+
+    return builder.takeBytes();
+  }
+
+  static List<Stroke> decode(Uint8List bytes) {
+    if (bytes.length < 10) {
+      throw const FormatException('Ink binary payload is too short.');
+    }
+    final data = ByteData.sublistView(bytes);
+    for (var i = 0; i < 4; i++) {
+      if (data.getUint8(i) != _magic[i]) {
+        throw const FormatException('Invalid ink binary magic header.');
+      }
+    }
+    final version = data.getUint16(4, Endian.little);
+    if (version < 1 || version > currentVersion) {
+      throw FormatException('Unsupported ink binary version: $version');
+    }
+
+    final strokeCount = data.getUint32(6, Endian.little);
+    var offset = 10;
+    final strokes = <Stroke>[];
+
+    for (var s = 0; s < strokeCount; s++) {
+      final idLen = data.getUint16(offset, Endian.little);
+      offset += 2;
+      final id = utf8.decode(bytes.sublist(offset, offset + idLen));
+      offset += idLen;
+
+      final toolIdx = data.getUint8(offset++);
+      final toolType =
+          InkToolType.values[toolIdx.clamp(0, InkToolType.values.length - 1)];
+      final colorArgb = data.getUint32(offset, Endian.little);
+      offset += 4;
+      final baseWidth = data.getFloat32(offset, Endian.little);
+      offset += 4;
+      final opacity = data.getFloat32(offset, Endian.little);
+      offset += 4;
+      final smoothing = data.getFloat32(offset, Endian.little);
+      offset += 4;
+      final streamline = data.getFloat32(offset, Endian.little);
+      offset += 4;
+
+      var pressureSensitivity = 0.70;
+      if (version >= 3) {
+        pressureSensitivity = data.getFloat32(offset, Endian.little);
+        offset += 4;
+      }
+
+      final flags = data.getUint8(offset++);
+      final simulatePressure = (flags & _flagSimulatePressure) != 0;
+      final colorFollowsTheme =
+          version >= 2 ? (flags & _flagColorFollowsTheme) != 0 : false;
+      final isUniformShape =
+          version >= 3 ? (flags & _flagUniformShape) != 0 : false;
+
+      var lineType = StrokeLineType.solid;
+      if (version >= 2) {
+        final lineTypeIdx = data.getUint8(offset++);
+        lineType = StrokeLineType
+            .values[lineTypeIdx.clamp(0, StrokeLineType.values.length - 1)];
+      }
+
+      final zIndex = data.getInt32(offset, Endian.little);
+      offset += 4;
+      final ptCount = data.getUint32(offset, Endian.little);
+      offset += 4;
+
+      final points = <StrokePoint>[];
+      for (var i = 0; i < ptCount; i++) {
+        final x = data.getFloat32(offset, Endian.little);
+        final y = data.getFloat32(offset + 4, Endian.little);
+        final pressure = data.getFloat32(offset + 8, Endian.little);
+        final tiltX = data.getFloat32(offset + 12, Endian.little);
+        final tiltY = data.getFloat32(offset + 16, Endian.little);
+        offset += 20;
+        points.add(
+          StrokePoint(
+            x: x,
+            y: y,
+            pressure: pressure,
+            tiltX: tiltX,
+            tiltY: tiltY,
+          ),
+        );
+      }
+
+      strokes.add(
+        Stroke(
+          id: id,
+          zIndex: zIndex,
+          style: StrokeStyle(
+            toolType: toolType,
+            colorArgb: colorArgb,
+            baseWidth: baseWidth,
+            opacity: opacity,
+            smoothing: smoothing,
+            streamline: streamline,
+            pressureSensitivity: pressureSensitivity,
+            simulatePressure: simulatePressure,
+            colorFollowsTheme: colorFollowsTheme,
+            lineType: lineType,
+            isUniformShape: isUniformShape,
+          ),
+          points: points,
+        ),
+      );
+    }
+
+    return strokes;
+  }
+}

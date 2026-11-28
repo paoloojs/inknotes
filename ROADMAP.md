@@ -1,0 +1,144 @@
+# InkNotes Roadmap
+
+**Goal:** Build **InkNotes** into a fast, rock-solid, offline-first handwritten note-taking and PDF annotation app for **Windows, Android, Linux, and macOS**, tailored to engineering and STEM workflows through **18 focused, verifiable milestones**.
+
+---
+
+## Non-Regression Invariants (All Milestones)
+
+1. **Calibrated Ink Engine (`lib/core/ink_engine/pipeline/`):**
+   - Preserve the zero-lag bypass (`streamline <= 0.001` with `1.0 px` micro-jitter gate and single-pass `[0.2, 0.6, 0.2]` interior spatial cleanup) and gentle One-Euro cutoff ramp in `input_filter.dart` / `stroke_smoother.dart`.
+   - Do not alter the 5 calibrated pen profiles (`ballpoint`, `fountainPen`, `brushPen`, `pencil`, `highlighter`) in `pressure_mapper.dart`, Centripetal Catmull-Rom interpolation in `stroke_smoother.dart`, or `StrokeOutlineBuilder` without explicit review.
+   - Do not reintroduce destructive RDP decimation on `PointerUp` in `canvas_controller.dart` (committed ink must remain visually identical to live ink).
+2. **Data Backwards Compatibility:**
+   - `InkBinaryCodec` (`INK1` v1/v2/v3) must always decode all previously saved `.ink` files losslessly; new fields bump `currentVersion` while keeping legacy readers intact.
+   - `PageSidecarData` (`.json`) and `LocalDatabase` (`Drift` `schemaVersion`) must migrate additively.
+   - Persisted relative paths always use POSIX `/` separators for cross-platform compatibility.
+3. **Milestone Quality Gate:**
+   - Every milestone closes with `flutter gen-l10n`, `flutter analyze` (0 errors/warnings), `flutter test` passing, and manual verification of acceptance criteria.
+
+---
+
+## Milestone Overview
+
+| Block | ID | Title | Complexity | Status |
+| :---: | :---: | :--- | :---: | :---: |
+| **Block 1**<br>*Core Hardening* | **M1** | Data Integrity: Library PDF Export Parity, POSIX Paths & Layer 2 `RepaintBoundary` | Low | Completed |
+| | **M2** | Unified `PageObject` Undo/Redo, Deferred Tap-vs-Drag & Safe Transform UX | Medium | Completed |
+| | **M3** | `ViewportController` & `InputRouter` Extraction (Zero `setState` Pan/Zoom + Fling) | Medium | Completed |
+| | **M4** | O(1) Incremental Live Stroke Baking, LRU Picture Cache & Lazy Page Hydration | Medium | Completed |
+| | **M5** | Modular UI/Repository Refactor & Persistent Editor Preferences (`preferences.json`) | Medium | Completed |
+| **Block 2**<br>*UX & Core Parity* | **M6** | Precision Eraser (`PrecisionEraser`), Bi-Color Cursor & Compact Eraser Pill | Medium | Planned |
+| | **M7** | Advanced Lasso: Freehand/Rect, Object Filters, Resize/15° Rotate & Screen-Space Toolbar | High | Planned |
+| | **M8** | 3 Quick Pen Slots, Read-Only Mode & Directional "Back to Page" Pill | Low | Planned |
+| | **M9** | Outline/TOC (Manual + PDF TOC), Jump to Page N, In-Notebook Search & PDF Reading Filters | Medium | Planned |
+| | **M10** | Library Polish (Grid/List, Page Size Presets, Isometric & Cornell Templates) & Scoped Shortcuts | Medium | Planned |
+| **Block 3**<br>*STEM & Productivity* | **M11** | Vertical Insert Space Tool (`SpaceCut`) for Strokes & Page Objects | Medium | Planned |
+| | **M12** | Virtual Ruler & Protractor with Geometric Edge Snapping (`cm` / `°`) | Medium | Planned |
+| | **M13** | Infinite Whiteboard (`whiteboard`) with Unbounded 2D Canvas, Grid & Minimap | High | Planned |
+| | **M14** | Pure-Dart Offline LaTeX Equations (`EquationPageObject`) & Study Tape | Medium | Planned |
+| | **M15** | Hold-to-Shape Upgrades (Arrow, Single-Loop Guard) & Content-Aware PDF Export | Medium | Planned |
+| **Block 4**<br>*Android & Sync* | **M16** | Android Stylus Optimization (Side Button Latch, Palm Cooldown) & 2/3-Finger Undo/Redo | Medium | Planned |
+| | **M17** | Native Android Packaging (PDF View/Share Intents, Scoped Storage & Release APK) | Medium | Planned |
+| | **M18** | Offline-First Sync Layer (Syncthing-Safe Manifests, `.inkpack` ZIP & WebDAV 3-Way Merge) | High | Planned |
+
+---
+
+## Block 1 — Core Hardening & Structural Refactor (Completed)
+
+### M1 — Data Integrity: Library PDF Export Parity, POSIX Paths & Layer 2 Cache *(Completed)*
+- Shared `ExportablePageData` / `NotebookExportHelper` pipeline so Library and Editor PDF exports produce identical vector output (ink, shapes, text boxes, sticky notes, images, and rotation).
+- Persisted relative paths use POSIX `/` separators with backwards-compatible resolution of legacy Windows `\` paths.
+- Layer 2 committed ink wrapped in `RepaintBoundary` with collision-free `hiddenStrokeIds` cache key checks.
+
+### M2 — Unified `PageObject` Undo/Redo & Safe Object UX *(Completed)*
+- All object operations (add, move, resize, edit, delete) participate in the per-page `InkCommandStack` with coalesced drag/text edits.
+- Deferred tap-vs-drag creation for `TextBox` and `StickyNote` prevents accidental spawns during pan/pinch.
+- Floating mini-toolbar hides while transforming; resize handles stay zoom-invariant across `50%–300%`.
+
+### M3 — `ViewportController` & `InputRouter` Extraction *(Completed)*
+- Pan, wheel scroll, and pinch-to-zoom update only the transform matrix via `ViewportController` (zero widget-tree `setState` rebuilds).
+- Touch scrolling features `FrictionSimulation` fling inertia interrupted immediately on the next tap.
+- Pointer routing, palm rejection, and 0°/90°/180°/270° rotated page coordinate mapping live in dedicated, unit-tested modules.
+
+### M4 — Long-Stroke O(1) Live Baking, LRU Cache & Lazy Page Hydration *(Completed)*
+- Opaque live strokes incrementally bake settled prefix chunks so 400+ point strokes remain O(1) per frame.
+- `PageCacheBudget` enforces LRU eviction of off-screen `ui.Picture` caches.
+- Multi-page notebooks hydrate on demand (`±2` window around active page) and remember `lastOpenedPageIndex`, while exports and duplication force hydration transparently.
+
+### M5 — Modular Refactor, Fluidity Polish, Preferences & Multilingual UI *(Completed)*
+- Split monolithic toolbar, library, and repository files into focused, maintainable modules.
+- Added atomic `preferences.json` persistence (`EditorPreferencesStore`) with silent fallback on corruption.
+- Added pre-M5 fluidity upgrades (Layer 2.5/3 `RepaintBoundary`, live highlighter beneath committed pens, throttled opt-in diagnostics, floating zoom pill, image rasters under ink, 5 one-tap pen thickness presets, pinch focal clamp).
+- Added official Flutter `l10n` (`app_en.arb` + `app_it.arb`) and persistent language switcher in Settings.
+
+---
+
+## Block 2 — UX Polish & Core Parity
+
+### M6 — Precision Eraser (`PrecisionEraser`) & Compact Eraser Pill
+- **Goal:** Add partial-stroke **Precision Eraser** alongside Whole-Stroke Eraser, preserving width/pressure on cut fragments with atomic `ReplaceStrokesCommand` Undo/Redo.
+- **UI & Ergonomics:** Compact secondary pill under toolbar (`Precision` / `Whole Stroke`, `Highlighters only`, 3 quick diameter dots), bi-color canvas cursor (translucent amber `#FF9800` for Precision vs red `#F44336` for Whole Stroke with `2px` center crosshair), custom vector eraser icon, and 1-finger touch-erase deferral to avoid accidental erases during pinch-zoom.
+- **Complexity:** Medium
+
+### M7 — Advanced Lasso: Freehand/Rectangular, Object Filters, Resize/15° Rotate & Floating Toolbar
+- **Goal:** Support **Freehand**, **Rectangular**, and **Tap-to-select** Lasso modes with per-type filters (*Ink*, *Shapes*, *Text*, *Images*, *Sticky Notes*).
+- **Transforms & UX:** 4 corner resize handles, rotation stem with 15° snap (auto-flipping downward when `bounds.top < 36pt`), and a **screen-space floating action toolbar** clamped inside viewport bounds (*Duplicate* with smart offset, *Recolor*, *Cut / Copy / Paste* across pages, *Delete*).
+- **Complexity:** High
+
+### M8 — 3 Quick Pen Slots, Read-Only Mode & Directional "Back to Page" Pill
+- **Goal:** 3 independent, persisted quick-access pen slots in the toolbar (`1`/`2`/`3` shortcuts), a **Read-Only** toggle that turns all pointer input into safe scrolling/zooming, subtle save-status indicator, and a 4-edge directional **"Back to page"** pill (`↑`/`↓`/`←`/`→` when the active page moves >40px off-screen) with smooth `280ms` `easeOutCubic` camera re-centering.
+- **Complexity:** Low
+
+### M9 — Outline/TOC (Manual + PDF TOC), Jump to Page N, Search & PDF Reading Filters
+- **Goal:** 3-tab Editor sidebar (`Thumbnails` | `Outline` | `Bookmarks`) with drag-and-drop page reordering, manual outline headings (`PageSidecarData.outlineTitle`), and automatic PDF Table of Contents via `pdfrx`.
+- **Navigation & Reading:** "Go to page N" dialog, async in-notebook text search (text boxes, sticky notes, outline titles, PDF text), and screen-only PDF color filters (`Original` / `Night` / `Sepia`) via `ColorFilter.matrix`.
+- **Complexity:** Medium
+
+### M10 — Library Polish, STEM Templates & Context-Aware Shortcuts
+- **Goal:** Grid/List view toggle, enhanced "New Notebook" dialog with page size presets (`A4`, `A5`, `US Letter`, `16:9`) and orientation (`Portrait`/`Landscape`), plus procedural **Isometric** and **Cornell** vector templates (also supported in PDF export).
+- **Desktop Ergonomics:** Context-aware keyboard shortcuts (`1/2/3`, `H`, `E`, `L`, `S`, `T`, `Ctrl+F`, `Ctrl+0/+/-`, `F11`) automatically disabled while typing in any `EditableText`, plus a `?` shortcuts help dialog.
+- **Complexity:** Medium
+
+---
+
+## Block 3 — STEM & Productivity Features
+
+### M11 — Vertical Insert Space Tool (`SpaceCut`)
+- **Goal:** Drag a horizontal cut line downward or upward to open or compact vertical space, shifting all strokes and `PageObject`s below the cut line together in a single atomic Undo/Redo step (keeping PDF backgrounds intact).
+- **Complexity:** Medium
+
+### M12 — Virtual Ruler & Protractor (`Ruler` & `Protractor`)
+- **Goal:** Pure-Dart geometric snapping engine (`ruler_engine.dart`) with draggable/rotatable straight ruler (cm ticks scaled to zoom, 0°/45°/90° snap) and protractor (degree dial and circular arc snapping), with zero overhead when hidden.
+- **Complexity:** Medium
+
+### M13 — Infinite Whiteboard (`whiteboard`)
+- **Goal:** Unbounded 2D canvas supporting arbitrary negative and positive coordinates, viewport-aligned infinite background grid/dots, `15%–500%` zoom, "Fit to content", optional lightweight minimap, and bounding-box PDF export—reusing the existing `INK1` v3 binary format.
+- **Complexity:** High
+
+### M14 — Pure-Dart Offline LaTeX Equations & Study Tape
+- **Goal:** Lightweight `EquationPageObject` rendered offline in pure Dart (zero WebView/Python/ONNX dependencies) with quick STEM symbol chips and crisp PDF export, plus `TapePageObject` (**Study Tape**) for tap-to-reveal active recall (working even in Read-Only mode).
+- **Complexity:** Medium
+
+### M15 — Hold-to-Shape Upgrades & Content-Aware PDF Export
+- **Goal:** Add freehand **Arrow** recognition, single-loop anti-false-positive guard (`pathLen / hullPerimeter <= 1.25`), and tangent-guided polygon closure in `shape_recognizer.dart`. Extend `ExportPdfDialog` with page ranges (`All`, `Current`, `Bookmarked`, custom `1-5`), Study Tape toggle, and content-aware multi-page tiling for large whiteboards.
+- **Complexity:** Medium
+
+---
+
+## Block 4 — Android Packaging & Offline-First Sync
+
+### M16 — Android Stylus Optimization & Multi-Finger Gestures
+- **Goal:** Native-grade tablet stylus support: side button hold-to-erase/lasso latch (via `PointerEvent.buttons` and Bluetooth/USI `KeyEvent`), post-stylus palm rejection cooldown (`~900–1500ms`), and configurable 2-finger tap (`Undo`) / 3-finger tap (`Redo`) that never conflict with pinch-zoom.
+- **Complexity:** Medium
+
+### M17 — Native Android Configuration & Release APK
+- **Goal:** Signed `arm64-v8a` Release APK setup (`key.properties` gitignored), Android `VIEW`/`SEND` intent filters for opening/sharing `.pdf` files directly into InkNotes, Scoped Storage (`content://`) compatibility, and `android:largeHeap="true"`.
+- **Complexity:** Medium
+
+### M18 — Offline-First Sync Layer (Syncthing-Safe + `.inkpack` + WebDAV 3-Way Merge)
+- **Goal:** User-owned cross-device sync with zero proprietary cloud accounts:
+  1. **Syncthing-safe external notebooks directory** with atomic per-notebook `manifest.json` + SHA-256 page hashes (keeping `library.sqlite` strictly local and self-reconciling).
+  2. **Portable `.inkpack` ZIP archive** for lossless single-file notebook backup/sharing.
+  3. **Optional pure-Dart WebDAV client** with deterministic per-page 3-way merge and non-destructive `[Conflict]` page copies whenever the same page is edited offline on two devices.
+- **Complexity:** High

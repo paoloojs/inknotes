@@ -1,0 +1,965 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'InkNotes';
+
+  @override
+  String get commonCancel => 'Cancel';
+
+  @override
+  String get commonCreate => 'Create';
+
+  @override
+  String get commonSave => 'Save';
+
+  @override
+  String get commonClose => 'Close';
+
+  @override
+  String get commonDone => 'Done';
+
+  @override
+  String get commonApply => 'Apply';
+
+  @override
+  String get commonDelete => 'Delete';
+
+  @override
+  String get commonRename => 'Rename';
+
+  @override
+  String get commonMoveToTrash => 'Move to Trash';
+
+  @override
+  String get commonPdf => 'PDF';
+
+  @override
+  String get commonWhiteboardBadge => 'WHITEBOARD';
+
+  @override
+  String get templateBlank => 'Blank';
+
+  @override
+  String get templateLined => 'Lined';
+
+  @override
+  String get templateLinedWide => 'Wide Ruled';
+
+  @override
+  String get templateGrid => 'Grid';
+
+  @override
+  String get templateGridSmall => 'Fine Grid';
+
+  @override
+  String get templateDotted => 'Dotted';
+
+  @override
+  String get templateHexagonal => 'Hexagonal';
+
+  @override
+  String get backgroundWhite => 'White';
+
+  @override
+  String get backgroundCream => 'Cream';
+
+  @override
+  String get backgroundDark => 'Dark';
+
+  @override
+  String get scrollVertical => 'Vertical';
+
+  @override
+  String get scrollHorizontal => 'Horizontal';
+
+  @override
+  String get penBallpoint => 'Ballpoint';
+
+  @override
+  String get penBallpointHint => 'Uniform';
+
+  @override
+  String get penFountain => 'Fountain Pen';
+
+  @override
+  String get penFountainHint => 'Elegant';
+
+  @override
+  String get penBrush => 'Brush Pen';
+
+  @override
+  String get penBrushHint => 'Calligraphic';
+
+  @override
+  String get penPencil => 'Pencil';
+
+  @override
+  String get penPencilHint => 'Graphite';
+
+  @override
+  String get penGeneric => 'Pen';
+
+  @override
+  String get lineSolid => 'Solid';
+
+  @override
+  String get lineDashed => 'Dashed';
+
+  @override
+  String get lineDotted => 'Dotted';
+
+  @override
+  String get shapeSquare => 'Square';
+
+  @override
+  String get shapeCircle => 'Circle';
+
+  @override
+  String get shapeTriangle => 'Triangle';
+
+  @override
+  String get shapeDiamond => 'Diamond';
+
+  @override
+  String get shapeArrow => 'Arrow';
+
+  @override
+  String get sortModifiedDesc => 'Date modified';
+
+  @override
+  String get sortNameAsc => 'Name (A-Z)';
+
+  @override
+  String get sortTypeAsc => 'Type';
+
+  @override
+  String get librarySearchHint => 'Search notebooks...';
+
+  @override
+  String get librarySettingsTooltip => 'Settings';
+
+  @override
+  String get libraryBackupsTooltip => 'Local SQLite database backups';
+
+  @override
+  String get libraryLabel => 'Library';
+
+  @override
+  String get libraryTrash => 'Trash';
+
+  @override
+  String libraryTrashCount(int count) {
+    return 'Trash ($count)';
+  }
+
+  @override
+  String get libraryNewNotebook => 'New notebook';
+
+  @override
+  String get libraryNewFolder => 'New folder';
+
+  @override
+  String get libraryImportPdf => 'Import PDF';
+
+  @override
+  String get libraryFilterAll => 'All';
+
+  @override
+  String get libraryFilterFavorites => 'Favorites';
+
+  @override
+  String libraryFilterFavoritesCount(int count) {
+    return 'Favorites ($count)';
+  }
+
+  @override
+  String get librarySortTooltip => 'Sort notebooks';
+
+  @override
+  String librarySortPrefix(String label) {
+    return 'Sort: $label';
+  }
+
+  @override
+  String get libraryFavoritesSearchResults => 'Favorites · Search results';
+
+  @override
+  String get libraryFavoriteNotebooks => 'Favorite notebooks';
+
+  @override
+  String get librarySearchResults => 'Search results';
+
+  @override
+  String get libraryAllNotebooks => 'All notebooks';
+
+  @override
+  String get libraryFoldersSection => 'Folders';
+
+  @override
+  String libraryFoldersLoadError(String error) {
+    return 'Error loading folders: $error';
+  }
+
+  @override
+  String libraryNotebooksLoadError(String error) {
+    return 'Error loading notebooks: $error';
+  }
+
+  @override
+  String libraryEmptySearch(String query) {
+    return 'No notebooks found for \"$query\"';
+  }
+
+  @override
+  String get libraryEmptyFavorites => 'No favorite notebooks yet';
+
+  @override
+  String get libraryEmptyFolder => 'No notebooks in this folder';
+
+  @override
+  String get libraryEmptyFavoritesHint =>
+      'Tap the star on any notebook to add it to Favorites.';
+
+  @override
+  String get libraryEmptyFolderHint =>
+      'Create a new freehand notebook or import a PDF to annotate.';
+
+  @override
+  String get libraryShowAllNotebooks => 'Show all notebooks';
+
+  @override
+  String get libraryCreateNotebookBtn => 'Create notebook';
+
+  @override
+  String get libraryNewFolderTitle => 'New folder';
+
+  @override
+  String get libraryNewFolderLabel => 'Folder name';
+
+  @override
+  String get libraryNewFolderHint => 'e.g. University, Projects...';
+
+  @override
+  String get libraryRenameFolderTitle => 'Rename folder';
+
+  @override
+  String get libraryRenameFolderLabel => 'Name';
+
+  @override
+  String get libraryRenameNotebookTitle => 'Rename notebook';
+
+  @override
+  String get libraryRenameNotebookLabel => 'Title';
+
+  @override
+  String get libraryImportPdfDialogTitle => 'Import PDF as new notebook';
+
+  @override
+  String get libraryPdfPathReadError => 'Unable to read the selected PDF path.';
+
+  @override
+  String libraryPdfImportedMessage(String title) {
+    return 'PDF imported into notebook \"$title\".';
+  }
+
+  @override
+  String libraryPdfImportError(String error) {
+    return 'PDF import error: $error';
+  }
+
+  @override
+  String libraryNotebookMovedMessage(String title, String destination) {
+    return '\"$title\" moved to $destination.';
+  }
+
+  @override
+  String libraryFolderTrashedMessage(String name) {
+    return 'Folder \"$name\" moved to Trash.';
+  }
+
+  @override
+  String libraryNotebookTrashedMessage(String title) {
+    return '\"$title\" moved to Trash.';
+  }
+
+  @override
+  String get libraryNoPagesToExport => 'This notebook has no pages to export.';
+
+  @override
+  String get libraryExportPdfDialogTitle => 'Export vector PDF';
+
+  @override
+  String libraryPdfExportedMessage(String path) {
+    return 'PDF exported to: $path';
+  }
+
+  @override
+  String libraryPdfExportError(String error) {
+    return 'PDF export error: $error';
+  }
+
+  @override
+  String get libraryBackupCreatedMessage =>
+      'Local backup created successfully.';
+
+  @override
+  String get notebookCardMoveTo => 'Move to...';
+
+  @override
+  String get notebookCardExportPdf => 'Export PDF';
+
+  @override
+  String get notebookCardAddFavorite => 'Add to Favorites';
+
+  @override
+  String get notebookCardRemoveFavorite => 'Remove from Favorites';
+
+  @override
+  String get notebookCardOptionsTooltip => 'Notebook options';
+
+  @override
+  String get createNotebookTitle => 'New notebook';
+
+  @override
+  String get createNotebookDefaultTitle => 'New notebook';
+
+  @override
+  String get createNotebookTitleLabel => 'Notebook title';
+
+  @override
+  String get createNotebookTitleHint => 'e.g. Calculus, Meeting Notes...';
+
+  @override
+  String get createNotebookCoverColor => 'Cover color';
+
+  @override
+  String get createNotebookDefaultBackground => 'Default paper background';
+
+  @override
+  String get createNotebookDefaultTemplate => 'Default paper template';
+
+  @override
+  String get moveNotebookTitle => 'Move notebook';
+
+  @override
+  String moveNotebookSubtitle(String title) {
+    return 'Choose destination for \"$title\":';
+  }
+
+  @override
+  String get moveNotebookRootTitle => 'Main Library (No folder)';
+
+  @override
+  String get moveNotebookRootLabel => 'Main Library';
+
+  @override
+  String get moveNotebookNoFoldersHint =>
+      'No active folders. Create a folder from the Library to organize your notebooks.';
+
+  @override
+  String get moveNotebookCurrentBadge => 'Current';
+
+  @override
+  String get exportPdfTitle => 'Export vector PDF';
+
+  @override
+  String exportPdfNotebookSummary(String title, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Notebook: \"$title\" ($count pages)',
+      one: 'Notebook: \"$title\" (1 page)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exportPdfIncludeTemplate => 'Include paper template';
+
+  @override
+  String get exportPdfIncludeTemplateSub =>
+      'Exports lines, grid, dots, or hexagonal pattern as vector graphics';
+
+  @override
+  String get exportPdfIncludeBackground => 'Include paper background color';
+
+  @override
+  String get exportPdfIncludeBackgroundSub =>
+      'Preserves cream or dark background (disable for white paper printing)';
+
+  @override
+  String get exportPdfChooseDestination => 'Choose destination...';
+
+  @override
+  String get trashEmptyTitle => 'Trash is empty';
+
+  @override
+  String get trashEmptySubtitle =>
+      'Deleted folders, notebooks, and pages will appear here for recovery.';
+
+  @override
+  String trashItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '($count items)',
+      one: '(1 item)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trashEmptyButton => 'Empty Trash';
+
+  @override
+  String get trashEmptyConfirmTitle => 'Empty Trash';
+
+  @override
+  String get trashEmptyConfirmBody =>
+      'All items in Trash and their .ink/PDF files will be permanently deleted.';
+
+  @override
+  String get trashEmptyConfirmAction => 'Empty';
+
+  @override
+  String get trashEmptiedMessage => 'Trash emptied.';
+
+  @override
+  String trashDeletedOn(String subtitle, String date) {
+    return '$subtitle · Deleted on $date';
+  }
+
+  @override
+  String get trashRestore => 'Restore';
+
+  @override
+  String trashRestoredMessage(String title) {
+    return '\"$title\" restored.';
+  }
+
+  @override
+  String get trashDeleteForeverTooltip => 'Delete permanently';
+
+  @override
+  String trashDeletedForeverMessage(String title) {
+    return '\"$title\" permanently deleted.';
+  }
+
+  @override
+  String trashLoadError(String error) {
+    return 'Trash error: $error';
+  }
+
+  @override
+  String get trashKindFolder => 'Folder';
+
+  @override
+  String get trashKindNotebook => 'Notebook';
+
+  @override
+  String get trashKindPdfNotebook => 'PDF Notebook';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsThemeSection => 'App theme';
+
+  @override
+  String get settingsThemeHint =>
+      'Paper surface remains configurable independently for each page.';
+
+  @override
+  String get settingsThemeDark => 'Dark (Default)';
+
+  @override
+  String get settingsThemeDarkSub =>
+      'Comfortable dark interface for long sessions';
+
+  @override
+  String get settingsThemeLight => 'Light';
+
+  @override
+  String get settingsThemeLightSub => 'High-contrast light interface';
+
+  @override
+  String get settingsThemeSystem => 'System';
+
+  @override
+  String get settingsThemeSystemSub => 'Automatically follows device theme';
+
+  @override
+  String get settingsLanguageSection => 'Language';
+
+  @override
+  String get settingsLanguageHint =>
+      'Choose the interface language (saved automatically).';
+
+  @override
+  String get settingsLanguageSystem => 'System';
+
+  @override
+  String get settingsLanguageEnglish => 'English';
+
+  @override
+  String get settingsLanguageItalian => 'Italiano';
+
+  @override
+  String get settingsBackupsTitle => 'Local SQLite backups';
+
+  @override
+  String get settingsBackupsSub =>
+      'View automatic snapshots or create a manual backup';
+
+  @override
+  String get backupsDialogTitle => 'Local SQLite backups';
+
+  @override
+  String backupsAutoInfo(int hours, int maxBackups) {
+    return 'Automatic backups active every ${hours}h (keeping last $maxBackups snapshots).';
+  }
+
+  @override
+  String get backupsEmpty => 'No backups available yet.';
+
+  @override
+  String get backupsNowButton => 'Backup now';
+
+  @override
+  String get editorLoadingNotebook => 'Loading notebook...';
+
+  @override
+  String get editorInsertImageDialogTitle => 'Insert image onto page';
+
+  @override
+  String get editorImagePathReadError =>
+      'Unable to read the selected image path.';
+
+  @override
+  String get editorImageInsertedMessage => 'Image inserted onto page.';
+
+  @override
+  String editorImageInsertError(String error) {
+    return 'Error inserting image: $error';
+  }
+
+  @override
+  String editorEditPageTemplateTitle(int pageNumber) {
+    return 'Paper template — Page $pageNumber';
+  }
+
+  @override
+  String get editorPageBackgroundLabel => 'Paper background';
+
+  @override
+  String get editorPaperRulingLabel => 'Paper ruling template';
+
+  @override
+  String editorSinglePageExportTitle(String title, int pageNumber) {
+    return '$title - Page $pageNumber';
+  }
+
+  @override
+  String editorExportSinglePageDialogTitle(int pageNumber) {
+    return 'Export page $pageNumber as PDF';
+  }
+
+  @override
+  String editorPageExportedMessage(int pageNumber, String path) {
+    return 'Page $pageNumber exported to: $path';
+  }
+
+  @override
+  String editorPageExportError(String error) {
+    return 'Error exporting PDF page: $error';
+  }
+
+  @override
+  String get editorImportPdfDialogTitle => 'Import PDF into notebook';
+
+  @override
+  String editorPdfPagesImportedMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Imported $count PDF pages into notebook.',
+      one: 'Imported 1 PDF page into notebook.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get editorPdfNoPagesMessage => 'The selected PDF contains no pages.';
+
+  @override
+  String editorPdfImportError(String error) {
+    return 'Error importing PDF: $error';
+  }
+
+  @override
+  String editorVectorPdfExportedMessage(String path) {
+    return 'Vector PDF exported to: $path';
+  }
+
+  @override
+  String editorVectorPdfExportError(String error) {
+    return 'Error exporting PDF: $error';
+  }
+
+  @override
+  String get toolbarBackToLibrary => 'Back to Library';
+
+  @override
+  String get toolbarPageThumbnails => 'Page thumbnails';
+
+  @override
+  String get toolbarPreviousPage => 'Previous page (PageUp)';
+
+  @override
+  String get toolbarNextPage => 'Next page (PageDown)';
+
+  @override
+  String get toolbarNewPage => 'New page';
+
+  @override
+  String get toolbarImportPdfBackground => 'Import PDF as page backgrounds';
+
+  @override
+  String get toolbarExportVectorPdf => 'Export vector PDF';
+
+  @override
+  String get toolbarUndo => 'Undo current page (Ctrl+Z)';
+
+  @override
+  String get toolbarRedo => 'Redo current page (Ctrl+Y)';
+
+  @override
+  String toolbarPenTooltip(String penName) {
+    return 'Pen ($penName) — click to configure type, pressure & stabilization';
+  }
+
+  @override
+  String get toolbarHighlighter => 'Highlighter';
+
+  @override
+  String get toolbarEraser => 'Eraser';
+
+  @override
+  String get toolbarLasso => 'Lasso';
+
+  @override
+  String get toolbarShapes => 'Shapes';
+
+  @override
+  String toolbarShapesTooltip(String shapeName) {
+    return 'Preset shapes ($shapeName)';
+  }
+
+  @override
+  String get toolbarLaser => 'Laser';
+
+  @override
+  String get toolbarText => 'Text';
+
+  @override
+  String get toolbarPhoto => 'Photo';
+
+  @override
+  String get toolbarStickyNote => 'Sticky';
+
+  @override
+  String toolbarDeleteSelection(int count) {
+    return 'Delete ($count)';
+  }
+
+  @override
+  String get toolbarAdaptiveInkTooltip =>
+      'Adaptive ink (black on light paper, white on dark paper)';
+
+  @override
+  String get toolbarPalmRejectOnTooltip =>
+      'Palm Rejection ON: touch pans/zooms, only stylus/mouse draws';
+
+  @override
+  String get toolbarPalmRejectOffTooltip =>
+      'Palm Rejection OFF: touch also draws (2 fingers to pan/zoom)';
+
+  @override
+  String get toolbarPalmRejectOnLabel => 'Palm Reject ON';
+
+  @override
+  String get toolbarPalmRejectOffLabel => 'Touch Draws';
+
+  @override
+  String get toolbarTuningTooltip => 'Page, eraser & highlighter settings';
+
+  @override
+  String get toolbarFitPageTooltip => 'Fit page to screen';
+
+  @override
+  String get toolbarDiagnosticsTooltip => 'Show/hide input diagnostics';
+
+  @override
+  String get toolbarClearPageTooltip =>
+      'Clear strokes on current page (Ctrl+Z)';
+
+  @override
+  String get pageMenuTooltip => 'Current page actions';
+
+  @override
+  String pageMenuTileTooltip(int pageNumber) {
+    return 'Page $pageNumber actions';
+  }
+
+  @override
+  String get pageMenuAddBefore => 'Add page before';
+
+  @override
+  String get pageMenuAddAfter => 'Add page after';
+
+  @override
+  String get pageMenuDuplicate => 'Duplicate page';
+
+  @override
+  String get pageMenuRotate90 => 'Rotate page (90°)';
+
+  @override
+  String get pageMenuAddBookmark => 'Add bookmark';
+
+  @override
+  String get pageMenuRemoveBookmark => 'Remove bookmark';
+
+  @override
+  String get pageMenuEditTemplate => 'Edit paper template';
+
+  @override
+  String get pageMenuExportSinglePdf => 'Export page as PDF';
+
+  @override
+  String pageMenuScrollDirection(String direction) {
+    return 'Scroll: $direction';
+  }
+
+  @override
+  String get pageMenuDelete => 'Delete page';
+
+  @override
+  String get pageTemplateQuickTooltip => 'Current page background template';
+
+  @override
+  String get penPopoverThickness => 'Thickness';
+
+  @override
+  String get penPopoverPressureSensitivity => 'Pressure sensitivity';
+
+  @override
+  String get penPopoverStabilization => 'Stroke stabilization';
+
+  @override
+  String get penPopoverLineType => 'Line:';
+
+  @override
+  String get penPopoverScribbleTitle => 'Scribble to erase';
+
+  @override
+  String get penPopoverScribbleSub =>
+      'Scribble back and forth over strokes to erase them';
+
+  @override
+  String get penPopoverScribbleShapesTitle => 'Erase shapes & highlighters';
+
+  @override
+  String get penPopoverScribbleShapesSub =>
+      'Also erases preset shapes and highlighter strokes';
+
+  @override
+  String get penPopoverHoldToShapeTitle => 'Draw and hold';
+
+  @override
+  String get penPopoverHoldToShapeSub =>
+      'Hold tip still ~450ms to snap lines, circles & polygons';
+
+  @override
+  String get shapePopoverHeader => 'Preset shapes — drag on page to insert';
+
+  @override
+  String get shapePopoverBorderColorAuto => 'Border color (Auto):';
+
+  @override
+  String get shapePopoverBorderColor => 'Border color:';
+
+  @override
+  String get shapePopoverAutoTooltip =>
+      'Auto (black on light paper, white on dark paper)';
+
+  @override
+  String get shapePopoverWhiteTooltip => 'White';
+
+  @override
+  String get shapePopoverBorderWidth => 'Border width';
+
+  @override
+  String get tuningEraserRadius => 'Eraser radius (Whole stroke)';
+
+  @override
+  String get tuningEraseHighlightersOnly => 'Erase highlighters only';
+
+  @override
+  String get tuningHighlighterWidth => 'Highlighter thickness';
+
+  @override
+  String get tuningCurveSmoothing => 'Curve smoothing (Catmull-Rom)';
+
+  @override
+  String get tuningSimulatePressure =>
+      'Simulate pressure from speed (mouse/tablet fallback)';
+
+  @override
+  String get tuningPaperBackground => 'Paper background:';
+
+  @override
+  String get tuningTemplate => 'Template:';
+
+  @override
+  String thumbnailsPageCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get thumbnailsCloseTooltip => 'Close pages panel';
+
+  @override
+  String get thumbnailsFilterAll => 'All';
+
+  @override
+  String thumbnailsFilterBookmarks(int count) {
+    return 'Bookmarks ($count)';
+  }
+
+  @override
+  String get thumbnailsAddPageBtn => 'Page';
+
+  @override
+  String get thumbnailsNoBookmarks =>
+      'No bookmarked pages.\nUse the \"...\" menu on a page to add one.';
+
+  @override
+  String get zoomOutTooltip => 'Zoom out';
+
+  @override
+  String get zoomResetInPlaceTooltip => 'Reset zoom to 100% in place';
+
+  @override
+  String get zoomInTooltip => 'Zoom in';
+
+  @override
+  String get zoomFitPageTooltip => 'Fit and center page';
+
+  @override
+  String diagPage(int current, int total) {
+    return 'Page $current/$total';
+  }
+
+  @override
+  String diagInput(String kind) {
+    return 'Input: $kind';
+  }
+
+  @override
+  String get diagInputStylus => 'Stylus';
+
+  @override
+  String get diagInputStylusEraser => 'Stylus (Eraser)';
+
+  @override
+  String get diagInputTouch => 'Touch';
+
+  @override
+  String get diagInputMouse => 'Mouse';
+
+  @override
+  String get diagInputTrackpad => 'Trackpad';
+
+  @override
+  String diagPressure(String tag, String value) {
+    return 'Pressure ($tag): $value';
+  }
+
+  @override
+  String diagStrokes(int count) {
+    return 'Strokes: $count';
+  }
+
+  @override
+  String diagPoints(int raw, int committed) {
+    return 'Pts: $raw→$committed';
+  }
+
+  @override
+  String diagRejectedTouches(int count) {
+    return 'Ignored touch: $count';
+  }
+
+  @override
+  String get objectTextPlaceholder => 'Text...';
+
+  @override
+  String get objectTextHint => 'Type text...';
+
+  @override
+  String get objectStickyHint => 'Quick note...';
+
+  @override
+  String get objectFontDecrease => 'Decrease font size';
+
+  @override
+  String get objectFontIncrease => 'Increase font size';
+
+  @override
+  String get objectBold => 'Bold';
+
+  @override
+  String get objectItalic => 'Italic';
+
+  @override
+  String get objectAlignLeft => 'Align left';
+
+  @override
+  String get objectAlignCenter => 'Align center';
+
+  @override
+  String get objectAlignRight => 'Align right';
+
+  @override
+  String get objectFontMinus => 'Font -';
+
+  @override
+  String get objectFontPlus => 'Font +';
+
+  @override
+  String get objectAutoAdaptive => 'Auto (adaptive to paper)';
+
+  @override
+  String get objectBorderThinner => 'Thinner border';
+
+  @override
+  String get objectBorderThicker => 'Thicker border';
+
+  @override
+  String get objectDelete => 'Delete object';
+}

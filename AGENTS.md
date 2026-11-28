@@ -1,0 +1,80 @@
+# AGENTS.md — Guidelines for AI Coding Agents & Contributors
+
+This repository contains **InkNotes**, a lightweight, offline-first Flutter note-taking and PDF annotation app tailored for engineering and STEM workflows, licensed under **GPLv3** and targeting **Windows, Android, Linux, and macOS**.
+
+## 1. Repository Layout
+
+```text
+lib/
+├── app/                     # MaterialApp root, l10n delegates, theme wiring
+├── core/ink_engine/         # Pure-Dart vector ink engine (zero Flutter UI deps)
+│   ├── pipeline/            # InputFilter, PressureMapper, StrokeSmoother, OutlineBuilder, RDP
+│   ├── models/              # StrokePoint, StrokeStyle, Stroke, PageInkDocument, Geometry
+│   ├── spatial/             # SpatialIndex & QuadTree for O(log N) hit-testing
+│   ├── tools/               # EraserEngine, LassoEngine, ScribbleDetector, HoldToShapeRecognizer
+│   ├── history/             # InkCommandStack (unified per-page Undo/Redo)
+│   └── serialization/       # InkBinaryCodec (INK1 v1/v2/v3 ZLib binary format)
+├── features/
+│   ├── editor/              # Multi-page canvas, ViewportController, InputRouter, toolbar, popovers,
+│   │                        # page objects, thumbnails drawer, preferences.json store
+│   └── library/             # Nested folders, notebooks, Drift SQLite DB, atomic .ink/.json storage,
+│                            # PDF import (pdfrx), vector PDF export (pdf), Trash, rotating backups
+├── l10n/                    # app_en.arb (template), app_it.arb, generated app_localizations*.dart
+└── shared/                  # AppDirectories (POSIX path resolution) & Light/Dark AppTheme
+```
+
+## 2. Strict Non-Regression Invariants
+
+1. **Ink Pipeline Lock (`lib/core/ink_engine/pipeline/`):**
+   - **DO NOT** modify `input_filter.dart`, `pressure_mapper.dart`, `stroke_smoother.dart`, or `outline_builder.dart` unless the user explicitly asks to tune the ink pipeline.
+   - Keep the zero-lag default (`streamline = 0.0`, `minDistance = 1.0`, `[0.2, 0.6, 0.2]` interior spatial pass) and gentle One-Euro cutoff ramp for `streamline > 0`.
+   - Never reintroduce destructive RDP decimation on `PointerUp` in `canvas_controller.dart`; committed ink must remain pixel-identical to live ink.
+2. **Storage & Schema Backwards Compatibility:**
+   - `InkBinaryCodec` (`INK1` v1/v2/v3) must always decode older `.ink` files losslessly; bump `currentVersion` only for additive fields while keeping legacy readers intact.
+   - `PageSidecarData` (`.json`) and `LocalDatabase` (`Drift` `schemaVersion`) migrations must be strictly additive and non-destructive.
+   - Always persist relative asset/page paths using POSIX `/` separators (`path.posix.join`); keep `\` normalization on read in `AppDirectories.resolveRelativeFile` for legacy Windows records.
+   - Keep Library and Editor PDF exports aligned via `NotebookExportHelper` and `ExportablePageData`.
+
+## 3. Flutter, Canvas & Localization Rules
+
+- **Layer Isolation:**
+  - Keep `RepaintBoundary` around heavy canvas layers (PDF/template, committed ink, page objects, active overlay).
+  - Render live highlighter strokes beneath committed pen ink (no lift-off jump) and render `ImagePageObject` rasters beneath ink so users can annotate over diagrams and screenshots.
+- **Zero Hot-Path Rebuilds:**
+  - Never call `setState()` during pan, wheel scroll, or pinch-to-zoom; drive camera transforms solely through `ViewportController`.
+  - Never trigger widget rebuilds at 120Hz inside `PointerMove` / `updatePointer`; throttle diagnostics updates (`>= 100ms`) only when actively observed.
+  - Keep `PageInkCache` memory bounded via `PageCacheBudget` LRU eviction and hydrate multi-page notebooks lazily via `ensurePageLoaded`.
+- **UI Packages & Localization:**
+  - InkNotes uses `package:material_ui/material_ui.dart` and `package:cupertino_ui/cupertino_ui.dart`. Keep `GlobalMaterialLocalizations.delegate` from `material_ui` and `GlobalCupertinoLocalizations.delegate` from `cupertino_ui` in `MaterialApp`.
+  - Never hardcode user-visible strings in widgets. Add keys to **both** `lib/l10n/app_en.arb` (English fallback) and `lib/l10n/app_it.arb` (Italian), then run `flutter gen-l10n`.
+  - Keep widget tests locale-independent by resolving strings through `AppLocalizations.of(...)` or using explicit widget `Key`s.
+
+## 4. Clean-Room, Privacy & Git Rules
+
+- **Clean-Room Only:** Never copy source code, proprietary logic, or copyrighted assets from third-party apps or repositories.
+- **Lightweight & Offline-First:** Avoid heavyweight native runtimes, WebViews, cloud SDKs, or telemetry. Keep every core workflow 100% functional offline.
+- **Privacy & Secrets:** Never commit local machine paths (e.g. `C:\Users\...`), private analysis notes (`ANALYSIS_*.md`, `RESEARCH_*.md`), SQLite databases (`*.sqlite`), `.tmp` files, or Android signing secrets (`*.jks`, `key.properties`).
+- **Git Hygiene:**
+  - Commit locally only when changes are clean, analyzed, and tested.
+  - **NEVER** run `git push` unless the user explicitly confirms the build works or explicitly asks to push.
+  - **NEVER** run `git push --force`.
+
+## 5. Testing & State Conventions
+
+- **State Boundaries:** Keep Riverpod (`editorToolProvider`, `libraryRepositoryProvider`, `themeModeProvider`) for low-frequency UI and repository state; keep high-frequency canvas state (active strokes, viewport matrix, live baking) in dedicated `ChangeNotifier` / `ValueNotifier` controllers (`CanvasController`, `ViewportController`).
+- **Deterministic Widget Tests:** Override `appDirectoriesProvider` with a temporary directory, override `autoBackupTriggerProvider` when mounting `LibraryScreen`, and flush disk I/O inside `tester.runAsync(...)` so tests never lock temp files on Windows or race with `FakeAsync`.
+- **Platform Parity:** When changing file I/O, PDF import/export, or pointer routing, verify behavior remains cross-platform (POSIX paths, macOS sandbox entitlements, Windows/Android stylus & touch routing).
+
+## 6. Mandatory Verification Commands
+
+Before considering any task complete, run and verify all checks pass with zero errors:
+
+```bash
+flutter gen-l10n
+flutter analyze
+flutter test
+flutter build windows --debug
+```
+
+- Ensure `git diff --name-only` contains zero unintended modifications under `lib/core/ink_engine/`.
+- For milestone details and pull request conventions, see [ROADMAP.md](ROADMAP.md) and [CONTRIBUTING.md](CONTRIBUTING.md).

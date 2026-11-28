@@ -1,0 +1,424 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/app_localizations.dart';
+import '../../domain/editor_tool_state.dart';
+
+/// Material icon representing a [PaperTemplate].
+IconData paperTemplateIcon(PaperTemplate t) => switch (t) {
+      PaperTemplate.blank => Icons.crop_portrait_rounded,
+      PaperTemplate.lined => Icons.format_align_justify_rounded,
+      PaperTemplate.linedWide => Icons.view_headline_rounded,
+      PaperTemplate.grid => Icons.grid_4x4_rounded,
+      PaperTemplate.gridSmall => Icons.grid_on_rounded,
+      PaperTemplate.dotted => Icons.blur_on_rounded,
+      PaperTemplate.hexagonal => Icons.hexagon_outlined,
+    };
+
+/// Icon representing a pen writing instrument mode.
+IconData penModeIcon(EditorActiveMode mode) => switch (mode) {
+      EditorActiveMode.ballpoint => Icons.edit_rounded,
+      EditorActiveMode.fountainPen => Icons.draw_rounded,
+      EditorActiveMode.brushPen => Icons.brush_rounded,
+      EditorActiveMode.pencil => Icons.create_outlined,
+      _ => Icons.draw_rounded,
+    };
+
+/// Compact labeled pill button for selecting a tool in the floating toolbar.
+class ToolbarToolButton extends StatelessWidget {
+  const ToolbarToolButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFF2563EB) : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? Colors.white : fg,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? Colors.white : fg,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Dropdown tool pill button with expandable chevron (used by Pen & Shapes).
+class ToolbarDropdownToolButton extends StatelessWidget {
+  const ToolbarDropdownToolButton({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.isPopoverOpen,
+    required this.fgPrimary,
+    required this.fgMuted,
+    required this.onTap,
+    this.horizontalPadding = 10,
+    this.fontWeight = FontWeight.w700,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final bool isPopoverOpen;
+  final Color fgPrimary;
+  final Color fgMuted;
+  final VoidCallback onTap;
+  final double horizontalPadding;
+  final FontWeight fontWeight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            padding: EdgeInsets.symmetric(
+              horizontal: horizontalPadding,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              color: selected ? const Color(0xFF2563EB) : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              border: isPopoverOpen
+                  ? Border.all(color: const Color(0xFF60A5FA))
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 16,
+                  color: selected ? Colors.white : fgPrimary,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: fontWeight,
+                    color: selected ? Colors.white : fgPrimary,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  isPopoverOpen
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  size: 16,
+                  color: selected
+                      ? Colors.white.withValues(alpha: 0.9)
+                      : fgMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact square icon action button for the editor toolbar.
+class ToolbarIconAction extends StatelessWidget {
+  const ToolbarIconAction({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    required this.isDark,
+    this.enabled = true,
+    this.active = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool isDark;
+  final bool enabled;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final activeBg =
+        isDark ? const Color(0xFF283347) : const Color(0xFFE2E8F0);
+    final enabledFg =
+        isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
+    final disabledFg =
+        isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1);
+
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(
+            color: active ? activeBg : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(
+            icon,
+            size: 18,
+            color: enabled ? enabledFg : disabledFg,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Adaptive light/dark ink color swatch (black on light paper, white on dark).
+class ToolbarAdaptiveColorDot extends StatelessWidget {
+  const ToolbarAdaptiveColorDot({
+    super.key,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Tooltip(
+      message: l10n.toolbarAdaptiveInkTooltip,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              stops: [0.5, 0.5],
+              colors: [Color(0xFF1A1D24), Color(0xFFF8FAFC)],
+            ),
+            border: Border.all(
+              color: selected ? const Color(0xFF60A5FA) : Colors.white38,
+              width: selected ? 2.4 : 1.0,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Circular color swatch dot for quick palette selection.
+class ToolbarColorDot extends StatelessWidget {
+  const ToolbarColorDot({
+    super.key,
+    required this.argb,
+    required this.selected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  final int argb;
+  final bool selected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        width: 22,
+        height: 22,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Color(argb),
+          border: Border.all(
+            color: selected
+                ? const Color(0xFF60A5FA)
+                : (isDark ? Colors.white24 : Colors.black12),
+            width: selected ? 2.4 : 1.0,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Palm rejection toggle status pill.
+class ToolbarPalmRejectionPill extends StatelessWidget {
+  const ToolbarPalmRejectionPill({
+    super.key,
+    required this.rejectTouchForDrawing,
+    required this.isDark,
+    required this.chipBg,
+    required this.barBorder,
+    required this.fgMuted,
+    required this.onTap,
+  });
+
+  final bool rejectTouchForDrawing;
+  final bool isDark;
+  final Color chipBg;
+  final Color barBorder;
+  final Color fgMuted;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Tooltip(
+      message: rejectTouchForDrawing
+          ? l10n.toolbarPalmRejectOnTooltip
+          : l10n.toolbarPalmRejectOffTooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: rejectTouchForDrawing
+                ? (isDark
+                    ? const Color(0xFF143828)
+                    : const Color(0xFFDCFCE7))
+                : chipBg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: rejectTouchForDrawing
+                  ? (isDark
+                      ? const Color(0xFF22C55E)
+                      : const Color(0xFF86EFAC))
+                  : barBorder,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                rejectTouchForDrawing
+                    ? Icons.pan_tool_alt_rounded
+                    : Icons.touch_app_rounded,
+                size: 16,
+                color: rejectTouchForDrawing
+                    ? (isDark
+                        ? const Color(0xFF4ADE80)
+                        : const Color(0xFF15803D))
+                    : fgMuted,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                rejectTouchForDrawing
+                    ? l10n.toolbarPalmRejectOnLabel
+                    : l10n.toolbarPalmRejectOffLabel,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: rejectTouchForDrawing
+                      ? (isDark
+                          ? const Color(0xFF4ADE80)
+                          : const Color(0xFF15803D))
+                      : fgMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Vertical hairline separator inside the horizontal toolbar strip.
+class ToolbarDivider extends StatelessWidget {
+  const ToolbarDivider({super.key, required this.isDark});
+
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      height: 22,
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      color: isDark ? const Color(0xFF2B3548) : const Color(0xFFE2E8F0),
+    );
+  }
+}
+
+/// Icon + label row for toolbar popup menus.
+class ToolbarMenuRow extends StatelessWidget {
+  const ToolbarMenuRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 17, color: color),
+        const SizedBox(width: 8),
+        Text(
+          label,
+          style: TextStyle(fontSize: 13, color: color),
+        ),
+      ],
+    );
+  }
+}
