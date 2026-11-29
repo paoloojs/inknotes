@@ -13,52 +13,11 @@ import '../domain/page_objects.dart';
 import '../rendering/page_cache_budget.dart';
 import '../rendering/page_ink_cache.dart';
 import '../rendering/stroke_renderer.dart';
+import 'canvas_host.dart';
+import 'input_diagnostics.dart';
+import 'page_objects_bridge.dart';
 
-/// Diagnostic metrics updated live for testing stroke fluidity, pressure,
-/// point decimation, and palm rejection.
-final class InputDiagnostics {
-  const InputDiagnostics({
-    this.lastPointerKind,
-    this.lastPressure = 0.0,
-    this.hasHardwarePressure = false,
-    this.rejectedTouchEvents = 0,
-    this.lastStrokeRawPoints = 0,
-    this.lastStrokeCommittedPoints = 0,
-    this.strokeCount = 0,
-    this.cacheRebuilds = 0,
-  });
-
-  final PointerDeviceKind? lastPointerKind;
-  final double lastPressure;
-  final bool hasHardwarePressure;
-  final int rejectedTouchEvents;
-  final int lastStrokeRawPoints;
-  final int lastStrokeCommittedPoints;
-  final int strokeCount;
-  final int cacheRebuilds;
-
-  InputDiagnostics copyWith({
-    PointerDeviceKind? lastPointerKind,
-    double? lastPressure,
-    bool? hasHardwarePressure,
-    int? rejectedTouchEvents,
-    int? lastStrokeRawPoints,
-    int? lastStrokeCommittedPoints,
-    int? strokeCount,
-    int? cacheRebuilds,
-  }) =>
-      InputDiagnostics(
-        lastPointerKind: lastPointerKind ?? this.lastPointerKind,
-        lastPressure: lastPressure ?? this.lastPressure,
-        hasHardwarePressure: hasHardwarePressure ?? this.hasHardwarePressure,
-        rejectedTouchEvents: rejectedTouchEvents ?? this.rejectedTouchEvents,
-        lastStrokeRawPoints: lastStrokeRawPoints ?? this.lastStrokeRawPoints,
-        lastStrokeCommittedPoints:
-            lastStrokeCommittedPoints ?? this.lastStrokeCommittedPoints,
-        strokeCount: strokeCount ?? this.strokeCount,
-        cacheRebuilds: cacheRebuilds ?? this.cacheRebuilds,
-      );
-}
+export 'input_diagnostics.dart';
 
 /// Ephemeral laser trail sample (never persisted to the page document).
 final class LaserSample {
@@ -91,7 +50,7 @@ enum _GestureSessionKind {
 /// Decoupled from Riverpod so `PointerMoveEvent` updates repaint ONLY Layer 3
 /// ([activeLayerListenable]) without rebuilding any Flutter widgets or Layer 2
 /// ([committedLayerVersion]).
-final class CanvasController {
+final class CanvasController implements CanvasHost {
   CanvasController({
     double pageWidth = 595.0,
     double pageHeight = 842.0,
@@ -115,7 +74,9 @@ final class CanvasController {
   static const int laserLifetimeMs = 1500;
   static const int maxLaserSamples = 72;
 
+  @override
   final PageInkDocument document;
+  @override
   final PageInkCache inkCache;
 
   /// Fires ONLY when Layer 2 (committed ink picture cache) must repaint.
@@ -133,6 +94,7 @@ final class CanvasController {
   /// lasso selection presence, diagnostics).
   final _DiagnosticsNotifier _diagnostics =
       _DiagnosticsNotifier(const InputDiagnostics());
+  @override
   ValueNotifier<InputDiagnostics> get diagnostics => _diagnostics;
   int _lastDiagnosticsUpdateMicros = 0;
 
@@ -141,26 +103,72 @@ final class CanvasController {
   final _SignalNotifier _toolbarStateSignal = _SignalNotifier();
   Listenable get toolbarStateListenable => _toolbarStateSignal;
 
+  final PageObjectsBridge _pageObjects = PageObjectsBridge();
+  @override
+  PageObjectsBridge get pageObjects => _pageObjects;
+
   /// Optional callback fired when a preset shape drag finishes.
-  void Function(ShapePageObject shape)? onShapeCreated;
+  void Function(ShapePageObject shape)? get onShapeCreated =>
+      _pageObjects.onShapeCreated;
+  set onShapeCreated(void Function(ShapePageObject shape)? value) =>
+      _pageObjects.onShapeCreated = value;
 
   /// Optional callback fired when an erasing gesture completes (`PointerUp`).
   /// [wasForcedEraser] is true when erasing was triggered via an inverted
   /// stylus tail while another tool remained selected.
   void Function({required bool didErase, required bool wasForcedEraser})?
-      onEraseGestureCompleted;
+      get onEraseGestureCompleted => _pageObjects.onEraseGestureCompleted;
+  set onEraseGestureCompleted(
+    void Function({required bool didErase, required bool wasForcedEraser})?
+        value,
+  ) =>
+      _pageObjects.onEraseGestureCompleted = value;
 
   /// Providers wired by [EditorPageSession] so Scribble-to-erase and Advanced
   /// Lasso can query and mutate [PageObject]s together with ink strokes in ONE
   /// atomic Undo/Redo step.
-  List<ScribbleShapeTarget> Function()? shapeTargetsProvider;
-  List<PageObject> Function(Iterable<String> shapeIds)? onRemoveShapesForUndo;
-  void Function(Iterable<PageObject> restored)? onRestoreShapesForUndo;
-  List<PageObject> Function()? pageObjectsProvider;
-  void Function(Iterable<PageObject> added)? onAddObjectsForLasso;
-  void Function(Iterable<PageObject> updated)? onUpdateObjectsForLasso;
+  List<ScribbleShapeTarget> Function()? get shapeTargetsProvider =>
+      _pageObjects.shapeTargetsProvider;
+  set shapeTargetsProvider(List<ScribbleShapeTarget> Function()? value) =>
+      _pageObjects.shapeTargetsProvider = value;
+
+  List<PageObject> Function(Iterable<String> shapeIds)?
+      get onRemoveShapesForUndo => _pageObjects.onRemoveShapesForUndo;
+  set onRemoveShapesForUndo(
+    List<PageObject> Function(Iterable<String> shapeIds)? value,
+  ) =>
+      _pageObjects.onRemoveShapesForUndo = value;
+
+  void Function(Iterable<PageObject> restored)? get onRestoreShapesForUndo =>
+      _pageObjects.onRestoreShapesForUndo;
+  set onRestoreShapesForUndo(
+    void Function(Iterable<PageObject> restored)? value,
+  ) =>
+      _pageObjects.onRestoreShapesForUndo = value;
+
+  List<PageObject> Function()? get pageObjectsProvider =>
+      _pageObjects.pageObjectsProvider;
+  set pageObjectsProvider(List<PageObject> Function()? value) =>
+      _pageObjects.pageObjectsProvider = value;
+
+  void Function(Iterable<PageObject> added)? get onAddObjectsForLasso =>
+      _pageObjects.onAddObjectsForLasso;
+  set onAddObjectsForLasso(void Function(Iterable<PageObject> added)? value) =>
+      _pageObjects.onAddObjectsForLasso = value;
+
+  void Function(Iterable<PageObject> updated)? get onUpdateObjectsForLasso =>
+      _pageObjects.onUpdateObjectsForLasso;
+  set onUpdateObjectsForLasso(
+    void Function(Iterable<PageObject> updated)? value,
+  ) =>
+      _pageObjects.onUpdateObjectsForLasso = value;
+
   List<PageObject> Function(Iterable<String> removedIds)?
-      onRemoveObjectsForLasso;
+      get onRemoveObjectsForLasso => _pageObjects.onRemoveObjectsForLasso;
+  set onRemoveObjectsForLasso(
+    List<PageObject> Function(Iterable<String> removedIds)? value,
+  ) =>
+      _pageObjects.onRemoveObjectsForLasso = value;
 
   // --- Active gesture state ---
   _GestureSessionKind _session = _GestureSessionKind.none;
@@ -1873,6 +1881,15 @@ final class CanvasController {
     );
     _bumpCommittedLayer();
   }
+
+  @override
+  void notifyActiveLayer() => _activeLayerSignal.notify();
+
+  @override
+  void notifyToolbar() => _toolbarStateSignal.notify();
+
+  @override
+  void bumpCommittedLayer() => _bumpCommittedLayer();
 
   void _bumpCommittedLayer() {
     committedLayerVersion.value++;
