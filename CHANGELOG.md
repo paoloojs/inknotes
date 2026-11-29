@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to **InkNotes** will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- **Milestone 6 — Precision Eraser:**
+  - Pressure-preserving stroke splitting (`PrecisionEraser`) that cuts strokes cleanly along the eraser path without distorting remaining segments.
+  - *Highlighters only* erase filter to remove highlighting while leaving pen ink intact.
+  - *Auto-deselect* option to automatically return to the previously active writing instrument on pointer up.
+  - Bi-color eraser cursor clearly distinguishing Precision mode from Whole-Stroke mode.
+  - Compact eraser settings popover with quick size presets, mode switch, and filters.
+- **Milestone 7 — Advanced Lasso & Object Lock:**
+  - Freehand and rectangular lasso selection modes, proportional resize and rotation handles, floating action toolbar, region screenshot export, and per-object lock support.
+- **Ink Engine Regression & Resilience Suite:**
+  - Added pure-Dart invariant tests (`test/core/ink_engine_invariants_test.dart`) guarding `committed == live` stroke parity, `INK1` codec round-trip and malformed-input safety, and a 500-point pipeline micro-benchmark.
+
+### Changed
+
+- Updated `README.md` with a Platform Support matrix, transparent architecture highlights, and removal of stale screenshot placeholder text.
+- Refined `AGENTS.md` with two-tier verification gates (Fast Gate vs. Full Gate), explicit GPLv3-compatible dependency policy, and aligned platform parity guidance.
+
+## [0.1.0] - 2026-11-28
+
+Initial open-source release covering **Milestones M1–M5**.
+
+### Added
+
+- **Pure-Dart Vector Ink Pipeline (`lib/core/ink_engine/`):**
+  - Calibrated writing tools (**Fountain Pen**, **Ballpoint**, **Brush Pen**, **Pencil**) and translucent **Highlighter** rendered beneath committed pen ink with zero lift-off jump.
+  - Zero-lag default input path (`streamline = 0.0`, `1.0` px micro-jitter gate, `[0.2, 0.6, 0.2]` interior spatial pass) with optional exponential One-Euro stabilization ramp, hardware pressure/tilt support, velocity fallback, solid/dashed/dotted line styles, Scribble-to-erase, Hold-to-Shape snapping, Whole-Stroke Eraser, Lasso, and ephemeral Laser Pointer.
+  - O(1) incremental live stroke baking for long pen strokes, lossless pen-up commit, and versioned ZLib-compressed `INK1` (v1/v2/v3) binary stroke serialization.
+- **Multi-Page Editor & PDF Annotation:**
+  - Continuous vertical/horizontal scrolling, lazy page hydration, bounded LRU `ui.Picture` caching, native palm rejection, and floating zoom controls.
+  - Local PDF import powered by `pdfrx` (PDFium) and vector PDF export (single page or full notebook, with template and background toggles).
+  - Vector paper templates (Blank, Lined, Wide Ruled, Grid, Fine Grid, Dotted, Hexagonal) on White, Cream, and Dark paper with adaptive ink.
+  - Rich page objects (Preset Shapes, Text Boxes, Sticky Notes, Images rendered beneath ink), thumbnails drawer with bookmarks/rotation/duplication, and unified per-page Undo/Redo.
+- **Offline-First Local Library & Preferences:**
+  - Nested folders, favorites, search, sorting, recoverable Trash, Drift SQLite database, atomic `.ink`/`.json` storage with POSIX relative paths, and rotating local backups.
+  - Persisted editor preferences (`preferences.json`), Light/Dark/System themes, and multilingual UI (**English** and **Italian**) with instant in-app switching.
+- **Windows Distribution:**
+  - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
+
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/paoloojs/inknotes/releases/tag/v0.1.0
