@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-29
+
+### Fixed
+
+- **Focus-independent keyboard shortcuts:** Registered editor shortcuts (`Ctrl+Z`, `Ctrl+Y` / `Ctrl+Shift+Z`, and Quick Pen Slots `1` / `2` / `3`, including numpad) via `HardwareKeyboard.instance.addHandler(...)` so shortcuts continue working reliably after clicking toolbar buttons, popovers, or canvas areas while staying safely suppressed inside `EditableText`, inactive routes, and Read-Only mode.
+- **Zero toolbar layout shift on autosave:** Relocated `ToolbarSaveStatusBadge` out of the main tools row into a dedicated fixed-size corner slot (`SizedBox` + `AnimatedOpacity`), eliminating button reflow during `idle` → `saving` → `saved` transitions.
+- **Live-to-committed ink parity:** Eliminated live chunk joint artifacts and double anti-aliasing seams, achieving pixel-mask parity (`live == committed` with `maskMismatch = 0`, verified by automated T2/T3 raster tests).
+
+### Changed
+
+- **Performance — Causal incremental stroke outline builder:** Added `IncrementalStrokeOutlineBuilder` with causal prefix-stability for live stroke rendering (`4.5x–6.1x` faster live outline updates on long strokes, guarded by T0/T1/T2/T3 regression invariants).
+- **Architecture — Modular `CanvasController` facade & sessions:** Refactored `CanvasController` into a thin facade/router delegating ephemeral pointer gestures to `GestureSession` implementations (`StrokeSession`, `EraserSession`, `LassoGestureSession`, `ShapeCreateSession`, `LaserSession`) and persistent tool state to dedicated controllers (`LaserTrail`, `EraserHover`, `LassoSelectionController`), backed by 157/157 passing tests including full characterization coverage.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added
@@ -55,6 +68,7 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/paoloojs/inknotes/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/paoloojs/inknotes/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/paoloojs/inknotes/releases/tag/v0.1.0
