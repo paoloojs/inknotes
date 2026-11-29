@@ -244,7 +244,7 @@ final class IncrementalStrokeOutlineBuilder {
     }
 
     if (!style.isHighlighter) {
-      _advanceCausalStages();
+      _advance(endOfStream: false);
     }
   }
 
@@ -362,16 +362,21 @@ final class IncrementalStrokeOutlineBuilder {
     }
   }
 
-  void _advanceCausalStages() {
-    final finalizedCount = _pts.length;
-    if (finalizedCount < 2) return;
+  void _advance({required bool endOfStream}) {
+    final n = _pts.length;
+    if (n < 2) return;
 
-    // 1. Advance rawNormals (needs next point for interior indices -> up to finalizedCount - 1).
-    while (_rawNormals.length < finalizedCount - 1) {
+    // 1. Advance rawNormals.
+    // Causal mode stops at `n - 2` (interior indices need `_pts[i + 1]`).
+    // End-of-stream closes `n - 1` using the final segment tangent.
+    final rawNormalLimit = endOfStream ? n : n - 1;
+    while (_rawNormals.length < rawNormalLimit) {
       final i = _rawNormals.length;
       final Vec2 tangent;
       if (i == 0) {
         tangent = (_pts[1].position - _pts[0].position).normalized();
+      } else if (i == n - 1) {
+        tangent = (_pts[n - 1].position - _pts[n - 2].position).normalized();
       } else {
         final tPrev = (_pts[i].position - _pts[i - 1].position).normalized();
         final tNext = (_pts[i + 1].position - _pts[i].position).normalized();
@@ -388,7 +393,8 @@ final class IncrementalStrokeOutlineBuilder {
       _prevRawNormal = normal;
     }
 
-    // 2. Advance blended normals (index 0 exact; interior i needs rawNormals[i + 1]).
+    // 2. Advance blended normals (index 0 exact; interior i needs rawNormals[i + 1];
+    //    end-of-stream closes endpoint `n - 1` unsmoothed).
     if (_rawNormals.isNotEmpty) {
       if (_normals.isEmpty) {
         _normals.add(_rawNormals[0]);
@@ -402,14 +408,22 @@ final class IncrementalStrokeOutlineBuilder {
           blended.lengthSquared > 1e-6 ? blended.normalized() : _rawNormals[i],
         );
       }
+      if (endOfStream && _normals.length < n) {
+        _normals.add(_rawNormals[n - 1]);
+      }
     }
 
-    // 3. Pressure stage (gated on causal pressure latch).
-    if (!_pressureLatched) return;
+    // 3. Pressure stage (gated on causal pressure latch; resolved speculatively
+    //    from observed raw points at end-of-stream when fewer than 12 raw points).
+    if (!_pressureLatched) {
+      if (!endOfStream) return;
+      _pressureLatched = true;
+      _latchedConstantPressure = (_latchMaxP - _latchMinP) < 0.015;
+    }
     if (_latchedConstantPressure && style.simulatePressure) {
       const rateOfChange = 0.275;
       final sizeRef = math.max(2.0, style.baseWidth * 1.35);
-      while (_pressures.length < finalizedCount) {
+      while (_pressures.length < n) {
         final i = _pressures.length;
         if (i == 0) {
           _simP = 0.52;
@@ -426,26 +440,45 @@ final class IncrementalStrokeOutlineBuilder {
         }
       }
     } else {
-      while (_pressures.length < finalizedCount) {
+      while (_pressures.length < n) {
         _pressures.add(_pts[_pressures.length].pressure);
       }
     }
 
-    // 4. Start-taper & dot-threshold gate.
-    final totalFinalLen = _cumLen.last;
-    final startGate = math.max(0.35, 5.0 * _maxTaperStartDist);
-    if (totalFinalLen < startGate) return;
+    // 4. Start-taper & dot-threshold gate (omitted at end-of-stream).
+    final totalLen = _cumLen.last;
+    if (!endOfStream) {
+      final startGate = math.max(0.35, 5.0 * _maxTaperStartDist);
+      if (totalLen < startGate) return;
+    }
 
-    // 5. End-taper gate: rawRadii[i] is final once totalFinalLen - cumLen[i] >= _maxTaperEndDist.
-    while (_rawRadii.length < finalizedCount) {
+    final taperStartDist = endOfStream
+        ? (_maxTaperStartDist > 0.0
+            ? math.min(totalLen * 0.20, _maxTaperStartDist)
+            : 0.0)
+        : _maxTaperStartDist;
+    final taperEndDist = endOfStream && _maxTaperEndDist > 0.0
+        ? math.min(totalLen * 0.26, _maxTaperEndDist)
+        : 0.0;
+
+    // 5. Raw radii: causal mode stops at `_maxTaperEndDist` from the current tip;
+    //    end-of-stream computes through `n - 1` including end taper.
+    while (_rawRadii.length < n) {
       final i = _rawRadii.length;
-      if (totalFinalLen - _cumLen[i] < _maxTaperEndDist) break;
+      final cl = _cumLen[i];
+      final distFromEnd = totalLen - cl;
+      if (!endOfStream && distFromEnd < _maxTaperEndDist) break;
 
       var taperFactor = 1.0;
-      if (_maxTaperStartDist > 0.5 && _cumLen[i] < _maxTaperStartDist) {
-        final k = (_cumLen[i] / _maxTaperStartDist).clamp(0.0, 1.0);
+      if (taperStartDist > 0.5 && cl < taperStartDist) {
+        final k = (cl / taperStartDist).clamp(0.0, 1.0);
         final ease = k * k * (3.0 - 2.0 * k);
         taperFactor = math.min(taperFactor, 0.36 + 0.64 * ease);
+      }
+      if (endOfStream && taperEndDist > 0.5 && distFromEnd < taperEndDist) {
+        final k = (distFromEnd / taperEndDist).clamp(0.0, 1.0);
+        final ease = k * k * (3.0 - 2.0 * k);
+        taperFactor = math.min(taperFactor, 0.14 + 0.86 * ease);
       }
 
       _rawRadii.add(
@@ -459,48 +492,35 @@ final class IncrementalStrokeOutlineBuilder {
     }
 
     // 6. Binomial radius smoothing pass 1 (and pass 2 for brushPen).
-    if (_rawRadii.isNotEmpty) {
-      if (_smoothRadii1.isEmpty) {
-        _smoothRadii1.add(_rawRadii[0]);
-      }
-      while (_smoothRadii1.length < _rawRadii.length - 1) {
-        final i = _smoothRadii1.length;
-        _smoothRadii1.add(
-          0.25 * _rawRadii[i - 1] +
-              0.50 * _rawRadii[i] +
-              0.25 * _rawRadii[i + 1],
-        );
-      }
-    }
-
-    if (_isBrush && _smoothRadii1.isNotEmpty) {
-      if (_smoothRadii2.isEmpty) {
-        _smoothRadii2.add(_smoothRadii1[0]);
-      }
-      while (_smoothRadii2.length < _smoothRadii1.length - 1) {
-        final i = _smoothRadii2.length;
-        _smoothRadii2.add(
-          0.25 * _smoothRadii1[i - 1] +
-              0.50 * _smoothRadii1[i] +
-              0.25 * _smoothRadii1[i + 1],
-        );
-      }
+    _advanceBinomialPass(_rawRadii, _smoothRadii1, endOfStream: endOfStream);
+    if (_isBrush) {
+      _advanceBinomialPass(
+        _smoothRadii1,
+        _smoothRadii2,
+        endOfStream: endOfStream,
+      );
     }
 
     final finalRadii = _isBrush ? _smoothRadii2 : _smoothRadii1;
     final settledLimit = math.min(finalRadii.length, _normals.length);
 
-    // 7. Advance settled ribbon chains (left/right offset + causal dedupe).
+    // 7. Advance ribbon chains (left/right offset + dedupe; start index 0 and
+    //    end-of-stream tip `n - 1` are always kept).
     while (_ribbonCursor < settledLimit) {
       final i = _ribbonCursor;
       final offset = _normals[i] * finalRadii[i];
       final lPt = _pts[i].position + offset;
       final rPt = _pts[i].position - offset;
+      final isTip = endOfStream && i == n - 1;
 
-      if (i == 0 || _settledLeft.last.distanceSquaredTo(lPt) > _dupEpsSq) {
+      if (i == 0 ||
+          isTip ||
+          _settledLeft.last.distanceSquaredTo(lPt) > _dupEpsSq) {
         _settledLeft.add(lPt);
       }
-      if (i == 0 || _settledRight.last.distanceSquaredTo(rPt) > _dupEpsSq) {
+      if (i == 0 ||
+          isTip ||
+          _settledRight.last.distanceSquaredTo(rPt) > _dupEpsSq) {
         _settledRight.add(rPt);
       }
       _sampleLeftIdx.add(_settledLeft.length - 1);
@@ -508,9 +528,27 @@ final class IncrementalStrokeOutlineBuilder {
       _ribbonCursor++;
     }
 
-    // 8. Emit FinalizedChunks for opaque solid pen strokes.
-    if (_supportsChunks) {
+    // 8. Emit FinalizedChunks only during causal streaming (never speculatively).
+    if (!endOfStream && _supportsChunks) {
       _tryEmitChunks();
+    }
+  }
+
+  static void _advanceBinomialPass(
+    List<double> src,
+    List<double> dst, {
+    required bool endOfStream,
+  }) {
+    if (src.isEmpty) return;
+    if (dst.isEmpty) {
+      dst.add(src[0]);
+    }
+    while (dst.length < src.length - 1) {
+      final i = dst.length;
+      dst.add(0.25 * src[i - 1] + 0.50 * src[i] + 0.25 * src[i + 1]);
+    }
+    if (endOfStream && dst.length < src.length) {
+      dst.add(src[src.length - 1]);
     }
   }
 
