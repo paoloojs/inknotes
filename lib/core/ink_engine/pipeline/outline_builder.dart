@@ -265,7 +265,7 @@ final class IncrementalStrokeOutlineBuilder {
   StrokeOutline tail() {
     if (_rawAddedCount == 0) return StrokeOutline.empty;
     if (_chunks.isEmpty) {
-      return _buildFullOutline();
+      return _buildSpeculativeFullOutline();
     }
     return _buildTailSliceOutline();
   }
@@ -275,10 +275,9 @@ final class IncrementalStrokeOutlineBuilder {
   /// Matches the union of all [finalizedChunks] plus [tail] by construction.
   StrokeOutline finish() {
     if (_rawAddedCount == 0) return StrokeOutline.empty;
-    return _buildFullOutline();
+    return _buildSpeculativeFullOutline();
   }
 
-  // ignore: unused_element
   _OutlineCheckpoint _saveCheckpoint() => _OutlineCheckpoint(
         ptsLen: _pts.length,
         vel0: _velocities.isNotEmpty ? _velocities[0] : 0.0,
@@ -299,7 +298,6 @@ final class IncrementalStrokeOutlineBuilder {
         ribbonCursor: _ribbonCursor,
       );
 
-  // ignore: unused_element
   void _restoreCheckpoint(_OutlineCheckpoint cp) {
     _pts.length = cp.ptsLen;
     _cumLen.length = cp.ptsLen;
@@ -604,289 +602,62 @@ final class IncrementalStrokeOutlineBuilder {
     }
   }
 
-  /// Builds the full stroke outline (finalized prefix + provisional suffix),
-  /// matching legacy `StrokeOutlineBuilder.build` vertex-for-vertex.
-  StrokeOutline _buildFullOutline() {
+  /// Speculatively appends provisional smoother samples, runs the unified
+  /// `_advance(endOfStream: true)` stages, assembles the full stroke outline,
+  /// and rolls back all speculative state in `finally`.
+  StrokeOutline _buildSpeculativeFullOutline() {
     if (_rawAddedCount == 1) {
-      final p = _firstRawPoint!;
-      final r = PressureMapper.radiusFor(pressure: p.pressure, style: style);
-      return StrokeOutline(
-        polygon: _circlePolygon(p.position, r, segments: 16),
-        centerline: <Vec2>[p.position],
-        isDot: true,
-        dotCenter: p.position,
-        dotRadius: r,
-      );
+      return _dotOutline(_firstRawPoint!);
     }
 
-    // Collect deduplicated provisional smoothed samples after `_pts`.
-    final provSmoothed = _smoother.computeProvisionalTail();
-    final provPts = <StrokePoint>[];
-    StrokePoint? lastPt = _pts.isEmpty ? null : _pts.last;
-    for (final pt in provSmoothed) {
-      if (lastPt == null ||
-          pt.position.distanceSquaredTo(lastPt.position) > _dupEpsSq) {
-        provPts.add(pt);
-        lastPt = pt;
+    final cp = _saveCheckpoint();
+    try {
+      final provSmoothed = _smoother.computeProvisionalTail();
+      for (final pt in provSmoothed) {
+        _appendFinalizedPoint(pt);
       }
-    }
 
-    final finalizedCount = _pts.length;
-    final n = finalizedCount + provPts.length;
-    if (n == 0) return StrokeOutline.empty;
+      final n = _pts.length;
+      if (n == 0) return StrokeOutline.empty;
+      if (n == 1) return _dotOutline(_pts[0]);
 
-    StrokePoint ptAt(int i) =>
-        i < finalizedCount ? _pts[i] : provPts[i - finalizedCount];
+      final centerline = <Vec2>[
+        for (var i = 0; i < n; i++) _pts[i].position,
+      ];
+      if (style.isHighlighter) {
+        return StrokeOutline(
+          polygon: const <Vec2>[],
+          centerline: centerline,
+          isDot: false,
+        );
+      }
 
-    if (n == 1) {
-      final p = ptAt(0);
-      final r = PressureMapper.radiusFor(pressure: p.pressure, style: style);
-      return StrokeOutline(
-        polygon: _circlePolygon(p.position, r, segments: 16),
-        centerline: <Vec2>[p.position],
-        isDot: true,
-        dotCenter: p.position,
-        dotRadius: r,
-      );
-    }
+      if (_cumLen.last < 0.35) {
+        return _dotOutline(_pts[0]);
+      }
 
-    final centerline = <Vec2>[
-      for (var i = 0; i < n; i++) ptAt(i).position,
-    ];
+      _advance(endOfStream: true);
 
-    if (style.isHighlighter) {
-      return StrokeOutline(
-        polygon: const <Vec2>[],
+      return _assembleFullPolygon(
+        left: _settledLeft,
+        right: _settledRight,
+        startCenter: _pts.first.position,
+        endCenter: _pts.last.position,
         centerline: centerline,
-        isDot: false,
       );
+    } finally {
+      _restoreCheckpoint(cp);
     }
+  }
 
-    // Extend cumLen & velocities over provisional samples.
-    final provCumLen = List<double>.filled(provPts.length, 0.0);
-    final provVel = List<double>.filled(provPts.length, 0.0);
-    var prevLen = finalizedCount > 0 ? _cumLen.last : 0.0;
-    var emaVel = _emaVelocity;
-    for (var k = 0; k < provPts.length; k++) {
-      final idx = finalizedCount + k;
-      if (idx == 0) {
-        provCumLen[k] = 0.0;
-        provVel[k] = 0.0;
-        continue;
-      }
-      final prev = ptAt(idx - 1);
-      final curr = provPts[k];
-      final segLen = curr.position.distanceTo(prev.position);
-      prevLen += segLen;
-      provCumLen[k] = prevLen;
-
-      final dtMicros = curr.timestampMicros - prev.timestampMicros;
-      if (dtMicros > 0) {
-        final instVel = (segLen / (dtMicros / 1e6)).clamp(0.0, 3500.0);
-        emaVel = idx == 1 ? instVel : (emaVel * 0.76 + instVel * 0.24);
-      } else {
-        final proxyVel = (segLen * 120.0).clamp(0.0, 2600.0);
-        emaVel = idx == 1 ? proxyVel : (emaVel * 0.78 + proxyVel * 0.22);
-      }
-      provVel[k] = emaVel;
-    }
-
-    double cumLenAt(int i) =>
-        i < finalizedCount ? _cumLen[i] : provCumLen[i - finalizedCount];
-
-    final vel0 = finalizedCount >= 2
-        ? _velocities[0]
-        : (finalizedCount == 1
-            ? provVel[0]
-            : (provVel.length > 1 ? provVel[1] : 0.0));
-
-    double velAt(int i) {
-      if (i == 0) return vel0;
-      return i < finalizedCount ? _velocities[i] : provVel[i - finalizedCount];
-    }
-
-    final totalLen = cumLenAt(n - 1);
-    if (totalLen < 0.35) {
-      final p = ptAt(0);
-      final r = PressureMapper.radiusFor(pressure: p.pressure, style: style);
-      return StrokeOutline(
-        polygon: _circlePolygon(p.position, r, segments: 16),
-        centerline: <Vec2>[p.position],
-        isDot: true,
-        dotCenter: p.position,
-        dotRadius: r,
-      );
-    }
-
-    // Resolve pressure mode using causal latch (or observed raw points if < 12).
-    final hasConstantPressure = _pressureLatched
-        ? _latchedConstantPressure
-        : ((_latchMaxP - _latchMinP) < 0.015);
-
-    final pressures = List<double>.filled(n, 0.5);
-    if (hasConstantPressure && style.simulatePressure) {
-      const rateOfChange = 0.275;
-      final sizeRef = math.max(2.0, style.baseWidth * 1.35);
-      final reusableCount = _pressureLatched ? _pressures.length : 0;
-      for (var i = 0; i < reusableCount; i++) {
-        pressures[i] = _pressures[i];
-      }
-      var simP = reusableCount > 0 ? _simP : 0.52;
-      for (var i = reusableCount; i < n; i++) {
-        if (i == 0) {
-          pressures[0] = simP;
-        } else {
-          final dist = cumLenAt(i) - cumLenAt(i - 1);
-          final sp = math.min(1.0, dist / sizeRef);
-          final velNorm = (velAt(i) / 1450.0).clamp(0.0, 1.0);
-          final combinedSpeed = math.max(sp, velNorm * 0.85);
-          final rp = (1.0 - combinedSpeed).clamp(0.12, 0.94);
-          simP = (simP + (rp - simP) * (combinedSpeed * rateOfChange + 0.06))
-              .clamp(0.12, 0.94);
-          pressures[i] = simP;
-        }
-      }
-    } else {
-      for (var i = 0; i < n; i++) {
-        pressures[i] = ptAt(i).pressure;
-      }
-    }
-
-    final taperStartDist = _profile.taperStartFactor > 0
-        ? math.min(totalLen * 0.20, style.baseWidth * _profile.taperStartFactor)
-        : 0.0;
-    final taperEndDist = _profile.taperEndFactor > 0
-        ? math.min(totalLen * 0.26, style.baseWidth * _profile.taperEndFactor)
-        : 0.0;
-
-    // Radii: reuse settled rawRadii prefix when taperStartDist already saturated.
-    final rawRadii = List<double>.filled(n, 0.0);
-    final settledRawCount = _rawRadii.length;
-    for (var i = 0; i < settledRawCount; i++) {
-      rawRadii[i] = _rawRadii[i];
-    }
-    for (var i = settledRawCount; i < n; i++) {
-      var taperFactor = 1.0;
-      final cl = cumLenAt(i);
-      if (taperStartDist > 0.5 && cl < taperStartDist) {
-        final k = (cl / taperStartDist).clamp(0.0, 1.0);
-        final ease = k * k * (3.0 - 2.0 * k);
-        taperFactor = math.min(taperFactor, 0.36 + 0.64 * ease);
-      }
-      final distFromEnd = totalLen - cl;
-      if (taperEndDist > 0.5 && distFromEnd < taperEndDist) {
-        final k = (distFromEnd / taperEndDist).clamp(0.0, 1.0);
-        final ease = k * k * (3.0 - 2.0 * k);
-        taperFactor = math.min(taperFactor, 0.14 + 0.86 * ease);
-      }
-
-      rawRadii[i] = PressureMapper.radiusFor(
-        pressure: pressures[i],
-        velocity: velAt(i),
-        style: style,
-        taperFactor: taperFactor,
-      );
-    }
-
-    // Smooth radii (1 pass; 2 passes for brushPen).
-    final radii1 = List<double>.filled(n, 0.0);
-    final s1Count = math.min(_smoothRadii1.length, n);
-    for (var i = 0; i < s1Count; i++) {
-      radii1[i] = _smoothRadii1[i];
-    }
-    if (s1Count == 0) radii1[0] = rawRadii[0];
-    for (var i = math.max(1, s1Count); i < n - 1; i++) {
-      radii1[i] =
-          0.25 * rawRadii[i - 1] + 0.50 * rawRadii[i] + 0.25 * rawRadii[i + 1];
-    }
-    radii1[n - 1] = rawRadii[n - 1];
-
-    List<double> radii;
-    if (_isBrush) {
-      final radii2 = List<double>.filled(n, 0.0);
-      final s2Count = math.min(_smoothRadii2.length, n);
-      for (var i = 0; i < s2Count; i++) {
-        radii2[i] = _smoothRadii2[i];
-      }
-      if (s2Count == 0) radii2[0] = radii1[0];
-      for (var i = math.max(1, s2Count); i < n - 1; i++) {
-        radii2[i] =
-            0.25 * radii1[i - 1] + 0.50 * radii1[i] + 0.25 * radii1[i + 1];
-      }
-      radii2[n - 1] = radii1[n - 1];
-      radii = radii2;
-    } else {
-      radii = radii1;
-    }
-
-    // Normals: reuse finalized _rawNormals and _normals prefixes.
-    final rawNormals = List<Vec2>.filled(n, const Vec2(0, 1));
-    final rnCount = math.min(_rawNormals.length, n - 1);
-    for (var i = 0; i < rnCount; i++) {
-      rawNormals[i] = _rawNormals[i];
-    }
-    var prevNormal = rnCount > 0 ? rawNormals[rnCount - 1] : const Vec2(0, 1);
-    for (var i = rnCount; i < n; i++) {
-      final Vec2 tangent;
-      if (i == 0) {
-        tangent = (ptAt(1).position - ptAt(0).position).normalized();
-      } else if (i == n - 1) {
-        tangent = (ptAt(n - 1).position - ptAt(n - 2).position).normalized();
-      } else {
-        final tPrev = (ptAt(i).position - ptAt(i - 1).position).normalized();
-        final tNext = (ptAt(i + 1).position - ptAt(i).position).normalized();
-        final sum = tPrev + tNext;
-        tangent = sum.lengthSquared > 1e-6 ? sum.normalized() : tNext;
-      }
-      var normal = tangent.perpendicular;
-      if (normal.lengthSquared <= 1e-9) {
-        normal = prevNormal;
-      } else {
-        normal = normal.normalized();
-      }
-      rawNormals[i] = normal;
-      prevNormal = normal;
-    }
-
-    final normals = List<Vec2>.filled(n, const Vec2(0, 1));
-    final normCount = math.min(_normals.length, n - 1);
-    for (var i = 0; i < normCount; i++) {
-      normals[i] = _normals[i];
-    }
-    if (normCount == 0) normals[0] = rawNormals[0];
-    for (var i = math.max(1, normCount); i < n - 1; i++) {
-      final blended = rawNormals[i - 1] * 0.12 +
-          rawNormals[i] * 0.76 +
-          rawNormals[i + 1] * 0.12;
-      normals[i] =
-          blended.lengthSquared > 1e-6 ? blended.normalized() : rawNormals[i];
-    }
-    normals[n - 1] = rawNormals[n - 1];
-
-    // Ribbon chains: copy settled prefix directly, append unsettled suffix.
-    final left = List<Vec2>.of(_settledLeft);
-    final right = List<Vec2>.of(_settledRight);
-    for (var i = _ribbonCursor; i < n; i++) {
-      final offset = normals[i] * radii[i];
-      final lPt = ptAt(i).position + offset;
-      final rPt = ptAt(i).position - offset;
-
-      if (i == 0 || i == n - 1 || left.last.distanceSquaredTo(lPt) > _dupEpsSq) {
-        left.add(lPt);
-      }
-      if (i == 0 ||
-          i == n - 1 ||
-          right.last.distanceSquaredTo(rPt) > _dupEpsSq) {
-        right.add(rPt);
-      }
-    }
-
-    return _assembleFullPolygon(
-      left: left,
-      right: right,
-      startCenter: ptAt(0).position,
-      endCenter: ptAt(n - 1).position,
-      centerline: centerline,
+  StrokeOutline _dotOutline(StrokePoint p) {
+    final r = PressureMapper.radiusFor(pressure: p.pressure, style: style);
+    return StrokeOutline(
+      polygon: _circlePolygon(p.position, r, segments: 16),
+      centerline: <Vec2>[p.position],
+      isDot: true,
+      dotCenter: p.position,
+      dotRadius: r,
     );
   }
 
@@ -1213,7 +984,6 @@ final class IncrementalStrokeOutlineBuilder {
 
 /// Lightweight snapshot of append-only list lengths and mutable stage scalars
 /// taken before speculative `endOfStream` evaluation and restored in `finally`.
-// ignore: unused_element
 final class _OutlineCheckpoint {
   const _OutlineCheckpoint({
     required this.ptsLen,
