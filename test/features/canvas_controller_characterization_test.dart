@@ -523,20 +523,21 @@ void main() {
           strokeColorArgb: 0xFF000000,
         ),
       ];
-      controller.shapeTargetsProvider = () => <ScribbleShapeTarget>[
+      final bridge = controller.pageObjects;
+      bridge.shapeTargetsProvider = () => <ScribbleShapeTarget>[
             for (final o in shapes)
               ScribbleShapeTarget(
                 id: o.id,
                 bounds: Rect2D(o.x, o.y, o.x + o.width, o.y + o.height),
               ),
           ];
-      controller.onRemoveShapesForUndo = (ids) {
+      bridge.onRemoveShapesForUndo = (ids) {
         final idSet = ids.toSet();
         final removed = shapes.where((o) => idSet.contains(o.id)).toList();
         shapes.removeWhere((o) => idSet.contains(o.id));
         return removed;
       };
-      controller.onRestoreShapesForUndo = (restored) {
+      bridge.onRestoreShapesForUndo = (restored) {
         shapes.addAll(restored);
       };
 
@@ -613,7 +614,7 @@ void main() {
       );
       final counts = _SignalCounts(controller);
       final callbacks = <(bool didErase, bool wasForced)>[];
-      controller.onEraseGestureCompleted =
+      controller.pageObjects.onEraseGestureCompleted =
           ({required bool didErase, required bool wasForcedEraser}) {
         callbacks.add((didErase, wasForcedEraser));
       };
@@ -736,7 +737,7 @@ void main() {
       );
       final counts = _SignalCounts(controller);
       final callbacks = <(bool didErase, bool wasForced)>[];
-      controller.onEraseGestureCompleted =
+      controller.pageObjects.onEraseGestureCompleted =
           ({required bool didErase, required bool wasForcedEraser}) {
         callbacks.add((didErase, wasForcedEraser));
       };
@@ -933,7 +934,7 @@ void main() {
       final controller = CanvasController();
       final counts = _SignalCounts(controller);
       final createdShapes = <ShapePageObject>[];
-      controller.onShapeCreated = createdShapes.add;
+      controller.pageObjects.onShapeCreated = createdShapes.add;
 
       const shapeTool = EditorToolState(
         activeMode: EditorActiveMode.shape,
@@ -1076,16 +1077,17 @@ void main() {
           colorArgb: 0xFF111827,
         ),
       ];
-      controller.pageObjectsProvider = () => List<PageObject>.unmodifiable(objects);
-      controller.onAddObjectsForLasso = (added) => objects.addAll(added);
-      controller.onUpdateObjectsForLasso = (updated) {
+      final bridge = controller.pageObjects;
+      bridge.pageObjectsProvider = () => List<PageObject>.unmodifiable(objects);
+      bridge.onAddObjectsForLasso = (added) => objects.addAll(added);
+      bridge.onUpdateObjectsForLasso = (updated) {
         final byId = {for (final o in updated) o.id: o};
         for (var i = 0; i < objects.length; i++) {
           final repl = byId[objects[i].id];
           if (repl != null) objects[i] = repl;
         }
       };
-      controller.onRemoveObjectsForLasso = (ids) {
+      bridge.onRemoveObjectsForLasso = (ids) {
         final idSet = ids.toSet();
         final removed = objects.where((o) => idSet.contains(o.id)).toList();
         objects.removeWhere((o) => idSet.contains(o.id));
@@ -1508,16 +1510,17 @@ void main() {
           colorArgb: 0xFF000000,
         ),
       ];
-      controller.pageObjectsProvider = () => List<PageObject>.unmodifiable(objects);
-      controller.onAddObjectsForLasso = (added) => objects.addAll(added);
-      controller.onUpdateObjectsForLasso = (updated) {
+      final bridge = controller.pageObjects;
+      bridge.pageObjectsProvider = () => List<PageObject>.unmodifiable(objects);
+      bridge.onAddObjectsForLasso = (added) => objects.addAll(added);
+      bridge.onUpdateObjectsForLasso = (updated) {
         final byId = {for (final o in updated) o.id: o};
         for (var i = 0; i < objects.length; i++) {
           final repl = byId[objects[i].id];
           if (repl != null) objects[i] = repl;
         }
       };
-      controller.onRemoveObjectsForLasso = (ids) {
+      bridge.onRemoveObjectsForLasso = (ids) {
         final idSet = ids.toSet();
         final removed = objects.where((o) => idSet.contains(o.id)).toList();
         objects.removeWhere((o) => idSet.contains(o.id));

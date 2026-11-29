@@ -31,9 +31,7 @@ export 'tools/laser_trail.dart' show LaserSample;
 /// diagnostics, and `PageObjectsBridge`), delegates persistent tool state to
 /// dedicated controllers (`LaserTrail`, `EraserHover`, `LassoSelectionController`),
 /// and dispatches ephemeral pointer gestures to [GestureSession] instances.
-final class CanvasController
-    with PageObjectsBridgeForwarders
-    implements CanvasHost {
+final class CanvasController implements CanvasHost {
   CanvasController({
     double pageWidth = 595.0,
     double pageHeight = 842.0,
@@ -107,8 +105,6 @@ final class CanvasController
   bool get hasLiveBakedChunks => _stroke?.hasLiveBakedChunks ?? false;
   int get liveBakedChunkCount => _stroke?.liveBakedChunkCount ?? 0;
   int get liveTailPointCount => _stroke?.liveTailPointCount ?? 0;
-  List<StrokePoint> get activeTailPoints =>
-      _stroke?.activeTailPoints ?? const <StrokePoint>[];
   RecognizedShape? get recognizedShape => _stroke?.recognizedShape;
   bool get isAdjustingHoldShape => _stroke?.isAdjustingHoldShape ?? false;
   ui.Picture? obtainLiveBakedPicture({required bool isDarkBackground}) =>

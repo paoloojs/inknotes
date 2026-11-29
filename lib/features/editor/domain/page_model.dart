@@ -40,17 +40,18 @@ final class EditorPageSession {
           cacheBudget: cacheBudget,
         ),
         _objects = List<PageObject>.of(initialObjects) {
-    canvasController.shapeTargetsProvider = () => _objects
+    final bridge = canvasController.pageObjects;
+    bridge.shapeTargetsProvider = () => _objects
         .whereType<ShapePageObject>()
         .where((s) => !s.isLocked)
         .map((s) => s.toScribbleTarget())
         .toList(growable: false);
-    canvasController.onRemoveShapesForUndo = removeObjectsByIds;
-    canvasController.onRestoreShapesForUndo = restoreObjects;
-    canvasController.pageObjectsProvider = () => objects;
-    canvasController.onAddObjectsForLasso = restoreObjects;
-    canvasController.onUpdateObjectsForLasso = replaceObjects;
-    canvasController.onRemoveObjectsForLasso = removeObjectsByIds;
+    bridge.onRemoveShapesForUndo = removeObjectsByIds;
+    bridge.onRestoreShapesForUndo = restoreObjects;
+    bridge.pageObjectsProvider = () => objects;
+    bridge.onAddObjectsForLasso = restoreObjects;
+    bridge.onUpdateObjectsForLasso = replaceObjects;
+    bridge.onRemoveObjectsForLasso = removeObjectsByIds;
   }
 
   final String id;

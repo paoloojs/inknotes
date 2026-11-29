@@ -332,7 +332,7 @@ void main() {
 
       var callbackCount = 0;
       var lastDidErase = false;
-      ctrl.onEraseGestureCompleted = ({
+      ctrl.pageObjects.onEraseGestureCompleted = ({
         required bool didErase,
         required bool wasForcedEraser,
       }) {

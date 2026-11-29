@@ -697,12 +697,13 @@ final class InputRouter {
   }
 
   void _bindShapeCallback(EditorPageSession page) {
-    page.canvasController.onShapeCreated = (shape) {
+    final bridge = page.canvasController.pageObjects;
+    bridge.onShapeCreated = (shape) {
       final positioned = shape.copyWith(zIndex: page.nextObjectZIndex());
       page.addObjectUndoable(positioned);
       onSelectObject?.call(positioned.id);
     };
-    page.canvasController.onEraseGestureCompleted = ({
+    bridge.onEraseGestureCompleted = ({
       required bool didErase,
       required bool wasForcedEraser,
     }) {

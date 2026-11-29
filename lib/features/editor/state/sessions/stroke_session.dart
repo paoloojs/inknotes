@@ -117,7 +117,6 @@ final class StrokeSession implements GestureSession {
     return _activePoints.length;
   }
 
-  List<StrokePoint> get activeTailPoints => _activePoints;
   RecognizedShape? get recognizedShape => _recognizedShape;
   bool get isAdjustingHoldShape => _subState == _StrokeSubState.shapeAdjust;
 

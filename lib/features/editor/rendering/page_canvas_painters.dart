@@ -125,22 +125,14 @@ final class ActiveOverlayPainter extends CustomPainter {
           if (baked != null) {
             canvas.drawPicture(baked);
           }
-          StrokeRenderer.drawRawStroke(
-            canvas,
-            controller.activeTailPoints,
-            style,
-            prebuiltOutline: controller.activeOutline,
-            isDarkBackground: isDarkBackground,
-          );
-        } else {
-          StrokeRenderer.drawRawStroke(
-            canvas,
-            controller.activePoints,
-            style,
-            prebuiltOutline: controller.activeOutline,
-            isDarkBackground: isDarkBackground,
-          );
         }
+        StrokeRenderer.drawRawStroke(
+          canvas,
+          controller.activePoints,
+          style,
+          prebuiltOutline: controller.activeOutline,
+          isDarkBackground: isDarkBackground,
+        );
       }
 
       // Visual anchor/handle cue when snapped via Hold-to-Shape.
