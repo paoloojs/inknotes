@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -378,9 +379,12 @@ final class ActiveOverlayPainter extends CustomPainter {
       final handleStroke = (1.8 / zoom.clamp(0.5, 3.0)).clamp(0.8, 3.0);
 
       if (selection.hasUnlockedContent) {
-        // Rotation stem + circular handle (flips downward when bounds.top < 36pt).
-        final stemAnchor =
-            AdvancedLassoEngine.rotationStemAnchor(selection.bounds);
+        // Rotation stem + circular handle with rotation arrow icon
+        // (flips downward when selection is near top of page).
+        final stemAnchor = AdvancedLassoEngine.rotationStemAnchor(
+          selection.bounds,
+          zoom: zoom,
+        );
         final stemPos = AdvancedLassoEngine.handlePosition(
           selection.bounds,
           LassoHandleKind.rotateStem,
@@ -394,12 +398,12 @@ final class ActiveOverlayPainter extends CustomPainter {
             ..strokeWidth = handleStroke
             ..strokeCap = StrokeCap.round,
         );
-        _drawHandleDot(
+        _drawRotationHandle(
           canvas,
           Offset(stemPos.x, stemPos.y),
-          radius: handleRadius * 1.15,
-          fill: Colors.white,
-          border: accentColor,
+          radius: handleRadius * 1.65,
+          fill: accentColor,
+          border: Colors.white,
           strokeWidth: handleStroke,
         );
 
@@ -442,11 +446,12 @@ final class ActiveOverlayPainter extends CustomPainter {
 
       canvas.restore();
 
-      // Live snapped rotation angle readout pill while rotating.
+      // Live rotation angle readout pill while rotating.
       final rotDeg = controller.lassoLiveRotationDegrees;
       if (rotDeg != null) {
         final center = selection.bounds.center;
-        final label = '${rotDeg.round()}°';
+        final rounded = rotDeg.round();
+        final label = '${rounded == 0 ? 0 : rounded}°';
         final tp = TextPainter(
           text: TextSpan(
             text: label,
@@ -487,6 +492,76 @@ final class ActiveOverlayPainter extends CustomPainter {
         0.0, 0.0, 1.0, 0.0,
         t.tx, t.ty, 0.0, 1.0,
       ]);
+
+  static void _drawRotationHandle(
+    Canvas canvas,
+    Offset center, {
+    required double radius,
+    required Color fill,
+    required Color border,
+    required double strokeWidth,
+  }) {
+    // Soft outer halo shadow for high legibility on light & dark paper.
+    canvas.drawCircle(
+      center,
+      radius + strokeWidth * 0.65,
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.22)
+        ..style = PaintingStyle.fill
+        ..isAntiAlias = true,
+    );
+    _drawHandleDot(
+      canvas,
+      center,
+      radius: radius,
+      fill: fill,
+      border: border,
+      strokeWidth: strokeWidth,
+    );
+
+    // Pure-vector clockwise circular rotation arrow icon inside the handle.
+    final iconR = radius * 0.46;
+    final iconStroke = (radius * 0.17).clamp(0.8, 3.0);
+    final iconPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = iconStroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..isAntiAlias = true;
+
+    const startAngle = -math.pi * 0.65;
+    const sweepAngle = math.pi * 1.45;
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: iconR),
+      startAngle,
+      sweepAngle,
+      false,
+      iconPaint,
+    );
+
+    // Arrowhead at the end of the arc.
+    final endAngle = startAngle + sweepAngle;
+    final tip = Offset(
+      center.dx + iconR * math.cos(endAngle),
+      center.dy + iconR * math.sin(endAngle),
+    );
+    final tangentAngle = endAngle + math.pi * 0.5;
+    final headLen = iconR * 0.68;
+    final wingA = Offset(
+      tip.dx - headLen * math.cos(tangentAngle - 0.65),
+      tip.dy - headLen * math.sin(tangentAngle - 0.65),
+    );
+    final wingB = Offset(
+      tip.dx - headLen * math.cos(tangentAngle + 0.65),
+      tip.dy - headLen * math.sin(tangentAngle + 0.65),
+    );
+    final headPath = ui.Path()
+      ..moveTo(wingA.dx, wingA.dy)
+      ..lineTo(tip.dx, tip.dy)
+      ..lineTo(wingB.dx, wingB.dy);
+    canvas.drawPath(headPath, iconPaint);
+  }
 
   static void _drawHandleDot(
     Canvas canvas,

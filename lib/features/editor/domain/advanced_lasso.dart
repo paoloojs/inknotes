@@ -153,20 +153,33 @@ abstract final class AdvancedLassoEngine {
   /// Angle snap increment in degrees.
   static const double rotationSnapDegrees = 15.0;
 
-  /// Visual diameter of each corner/rotation handle in screen px (zoom-invariant).
+  /// Magnetic snap tolerance in degrees around each [rotationSnapDegrees] step.
+  static const double rotationMagneticToleranceDegrees = 4.0;
+
+  /// Visual diameter of each corner handle in screen px (zoom-invariant).
   static const double handleVisualScreenPx = 12.0;
 
-  /// Touch/mouse hit radius around each handle in screen px (zoom-invariant).
+  /// Touch/mouse hit radius around each corner handle in screen px (zoom-invariant).
   static const double handleHitRadiusScreenPx = 15.0;
+
+  /// Generous touch/mouse hit radius around the dedicated rotation handle in
+  /// screen px (zoom-invariant).
+  static const double rotateHandleHitRadiusScreenPx = 20.0;
 
   /// Minimum pointer travel (page logical pt) before a drag becomes a marquee
   /// instead of Tap-to-select.
   static const double tapSlopPt = 6.0;
 
   /// Returns true when the rotation stem must flip downward because
-  /// `bounds.top < 36pt`.
-  static bool shouldFlipRotationStemDown(Rect2D bounds) =>
-      bounds.top < autoFlipTopThresholdPt;
+  /// `bounds.top` is too close to the top edge of the page (`< 36pt` at
+  /// `zoom >= 1.0`, scaling smoothly when zoomed out so the handle stays visible).
+  static bool shouldFlipRotationStemDown(Rect2D bounds, {double zoom = 1.0}) {
+    final threshold = math.max(
+      autoFlipTopThresholdPt,
+      framePaddingPt + rotationStemLengthForZoom(zoom) + 2.0,
+    );
+    return bounds.top < threshold;
+  }
 
   /// Zoom-invariant handle visual radius in logical page coordinates across
   /// `50%–300%` (clamped safely for extreme zoom levels).
@@ -175,10 +188,16 @@ abstract final class AdvancedLassoEngine {
     return (handleVisualScreenPx * 0.5) / safeZoom;
   }
 
-  /// Zoom-invariant handle hit-test radius in logical page coordinates.
+  /// Zoom-invariant corner handle hit-test radius in logical page coordinates.
   static double handleHitRadiusForZoom(double zoom) {
     final safeZoom = zoom.clamp(0.5, 3.0);
     return handleHitRadiusScreenPx / safeZoom;
+  }
+
+  /// Zoom-invariant rotation handle hit-test radius in logical page coordinates.
+  static double rotateHandleHitRadiusForZoom(double zoom) {
+    final safeZoom = zoom.clamp(0.5, 3.0);
+    return rotateHandleHitRadiusScreenPx / safeZoom;
   }
 
   /// Zoom-invariant rotation stem length in logical page coordinates.
@@ -204,18 +223,31 @@ abstract final class AdvancedLassoEngine {
       LassoHandleKind.topRight => Vec2(frame.right, frame.top),
       LassoHandleKind.bottomRight => Vec2(frame.right, frame.bottom),
       LassoHandleKind.bottomLeft => Vec2(frame.left, frame.bottom),
-      LassoHandleKind.rotateStem => shouldFlipRotationStemDown(bounds)
-          ? Vec2(frame.center.x, frame.bottom + stemLen)
-          : Vec2(frame.center.x, frame.top - stemLen),
+      LassoHandleKind.rotateStem =>
+        shouldFlipRotationStemDown(bounds, zoom: zoom)
+            ? Vec2(frame.center.x, frame.bottom + stemLen)
+            : Vec2(frame.center.x, frame.top - stemLen),
     };
   }
 
   /// Returns the stem anchor point on the selection frame border.
-  static Vec2 rotationStemAnchor(Rect2D bounds) {
+  static Vec2 rotationStemAnchor(Rect2D bounds, {double zoom = 1.0}) {
     final frame = selectionFrameRect(bounds);
-    return shouldFlipRotationStemDown(bounds)
+    return shouldFlipRotationStemDown(bounds, zoom: zoom)
         ? Vec2(frame.center.x, frame.bottom)
         : Vec2(frame.center.x, frame.top);
+  }
+
+  /// Returns the page-space bounding rect covering the rotation handle and its
+  /// generous hit-test zone (used to ensure floating toolbars never overlap it).
+  static Rect2D rotationHandlePageRect(Rect2D bounds, {double zoom = 1.0}) {
+    final center = handlePosition(
+      bounds,
+      LassoHandleKind.rotateStem,
+      zoom: zoom,
+    );
+    final r = rotateHandleHitRadiusForZoom(zoom);
+    return Rect2D.fromCenter(center, r, r);
   }
 
   /// Hit-tests the rotation stem and 4 corner handles around [bounds].
@@ -224,20 +256,30 @@ abstract final class AdvancedLassoEngine {
     required Rect2D bounds,
     double zoom = 1.0,
   }) {
-    final hitRadius = handleHitRadiusForZoom(zoom);
-    final hitRadiusSq = hitRadius * hitRadius;
+    final cornerHitRadius = handleHitRadiusForZoom(zoom);
+    final cornerHitRadiusSq = cornerHitRadius * cornerHitRadius;
+    final rotateHitRadius = rotateHandleHitRadiusForZoom(zoom);
+    final rotateHitRadiusSq = rotateHitRadius * rotateHitRadius;
 
-    // Check rotation stem first so it wins cleanly when selection is small.
-    const order = <LassoHandleKind>[
+    // Check rotation stem first so it always wins cleanly over corners & drag.
+    final rotatePos = handlePosition(
+      bounds,
       LassoHandleKind.rotateStem,
+      zoom: zoom,
+    );
+    if (rotatePos.distanceSquaredTo(pagePos) <= rotateHitRadiusSq) {
+      return LassoHandleKind.rotateStem;
+    }
+
+    const corners = <LassoHandleKind>[
       LassoHandleKind.topLeft,
       LassoHandleKind.topRight,
       LassoHandleKind.bottomRight,
       LassoHandleKind.bottomLeft,
     ];
-    for (final kind in order) {
+    for (final kind in corners) {
       final pos = handlePosition(bounds, kind, zoom: zoom);
-      if (pos.distanceSquaredTo(pagePos) <= hitRadiusSq) {
+      if (pos.distanceSquaredTo(pagePos) <= cornerHitRadiusSq) {
         return kind;
       }
     }
@@ -252,6 +294,36 @@ abstract final class AdvancedLassoEngine {
     final deg = rawRadians * 180.0 / math.pi;
     final snappedDeg = (deg / snapDegrees).round() * snapDegrees;
     return snappedDeg * math.pi / 180.0;
+  }
+
+  /// Smooth continuous rotation with subtle magnetic snap within
+  /// `±[toleranceDegrees]` (default `±4°`) of `[snapDegrees]` (default `15°`)
+  /// increments.
+  static double magneticSnapAngleRadians(
+    double rawRadians, {
+    double snapDegrees = rotationSnapDegrees,
+    double toleranceDegrees = rotationMagneticToleranceDegrees,
+  }) {
+    final step = snapDegrees * math.pi / 180.0;
+    final tolerance = toleranceDegrees * math.pi / 180.0;
+    final nearest = (rawRadians / step).round() * step;
+    var angle =
+        (rawRadians - nearest).abs() <= tolerance ? nearest : rawRadians;
+    if (angle.abs() < 1e-6) angle = 0.0;
+    return angle;
+  }
+
+  /// Normalizes an angle in radians into `(-pi, pi]`.
+  static double normalizeRadians(double radians) {
+    var angle = radians;
+    while (angle <= -math.pi) {
+      angle += math.pi * 2.0;
+    }
+    while (angle > math.pi) {
+      angle -= math.pi * 2.0;
+    }
+    if (angle.abs() < 1e-6) return 0.0;
+    return angle;
   }
 
   /// Computes a proportional scaling [Transform2D] anchored at the corner
@@ -296,14 +368,20 @@ abstract final class AdvancedLassoEngine {
     return Transform2D.scaleAround(scale, scale, anchor);
   }
 
-  /// Computes a 15°-snapped rotation [Transform2D] around `initialBounds.center`.
+  /// Computes a smooth continuous rotation [Transform2D] around
+  /// `initialBounds.center` with magnetic snapping to [snapDegrees] (default
+  /// `15°`) increments within `±[magneticToleranceDegrees]` (default `±4°`).
   static ({Transform2D matrix, double snappedRadians}) computeRotationTransform({
     required Rect2D initialBounds,
     required Vec2 dragStartPos,
     required Vec2 currentPos,
     double snapDegrees = rotationSnapDegrees,
+    double magneticToleranceDegrees = rotationMagneticToleranceDegrees,
   }) {
     final pivot = initialBounds.center;
+    if (currentPos.distanceSquaredTo(pivot) < 4.0) {
+      return (matrix: Transform2D.identity, snappedRadians: 0.0);
+    }
     final startAngle = math.atan2(
       dragStartPos.y - pivot.y,
       dragStartPos.x - pivot.x,
@@ -313,14 +391,18 @@ abstract final class AdvancedLassoEngine {
       currentPos.x - pivot.x,
     );
     var delta = currAngle - startAngle;
-    // Normalize delta into [-pi, pi] to avoid sudden jumps across +/-180 deg.
+    // Normalize delta into (-pi, pi] to avoid sudden jumps across +/-180 deg.
     while (delta > math.pi) {
       delta -= math.pi * 2.0;
     }
-    while (delta < -math.pi) {
+    while (delta <= -math.pi) {
       delta += math.pi * 2.0;
     }
-    final snapped = snapAngleRadians(delta, snapDegrees: snapDegrees);
+    final snapped = magneticSnapAngleRadians(
+      delta,
+      snapDegrees: snapDegrees,
+      toleranceDegrees: magneticToleranceDegrees,
+    );
     return (
       matrix: Transform2D.rotationAround(snapped, pivot),
       snappedRadians: snapped,
@@ -328,7 +410,7 @@ abstract final class AdvancedLassoEngine {
   }
 
   /// Applies [transform] to an unlocked [PageObject] (translation, proportional
-  /// scale, and center rotation around pivot).
+  /// scale, center orbit around pivot, and local [PageObject.rotationRadians]).
   static PageObject transformPageObject(
     PageObject obj,
     Transform2D transform,
@@ -351,6 +433,9 @@ abstract final class AdvancedLassoEngine {
 
     final scaled = (scale - 1.0).abs() > 1e-4;
     final deltaRot = math.atan2(transform.b, transform.a);
+    final nextRotation = deltaRot.abs() > 1e-6
+        ? normalizeRadians(obj.rotationRadians + deltaRot)
+        : obj.rotationRadians;
     return switch (obj) {
       ShapePageObject s => s.copyWith(
           x: newX,
@@ -360,9 +445,7 @@ abstract final class AdvancedLassoEngine {
           strokeWidth: scaled
               ? (s.strokeWidth * scale).clamp(0.8, 24.0)
               : s.strokeWidth,
-          rotationRadians: deltaRot.abs() > 1e-6
-              ? s.rotationRadians + deltaRot
-              : s.rotationRadians,
+          rotationRadians: nextRotation,
         ),
       TextPageObject t => t.copyWith(
           x: newX,
@@ -371,6 +454,7 @@ abstract final class AdvancedLassoEngine {
           height: newH,
           fontSize:
               scaled ? (t.fontSize * scale).clamp(8.0, 72.0) : t.fontSize,
+          rotationRadians: nextRotation,
         ),
       StickyNotePageObject sn => sn.copyWith(
           x: newX,
@@ -379,12 +463,14 @@ abstract final class AdvancedLassoEngine {
           height: newH,
           fontSize:
               scaled ? (sn.fontSize * scale).clamp(8.0, 40.0) : sn.fontSize,
+          rotationRadians: nextRotation,
         ),
       ImagePageObject img => img.copyWith(
           x: newX,
           y: newY,
           width: newW,
           height: newH,
+          rotationRadians: nextRotation,
         ),
     };
   }
@@ -439,10 +525,10 @@ abstract final class AdvancedLassoEngine {
 
     for (final obj in objects) {
       if (obj.isLocked || !filter.matchesObject(obj)) continue;
-      final b = obj is ShapePageObject ? obj.rotatedBounds : obj.bounds;
+      final b = obj.rotatedBounds;
       if (!b.overlaps(polyBounds)) continue;
-      if (_rectMatchesPolygon(
-        b,
+      if (_objectMatchesPolygon(
+        obj,
         polygon,
         fullOnly: filter.fullSelectionOnly,
       )) {
@@ -492,7 +578,7 @@ abstract final class AdvancedLassoEngine {
 
     for (final obj in objects) {
       if (obj.isLocked || !filter.matchesObject(obj)) continue;
-      final b = obj is ShapePageObject ? obj.rotatedBounds : obj.bounds;
+      final b = obj.rotatedBounds;
       final matches = filter.fullSelectionOnly
           ? (b.left >= rect.left &&
               b.right <= rect.right &&
@@ -529,15 +615,11 @@ abstract final class AdvancedLassoEngine {
       ..sort((a, b) => b.zIndex.compareTo(a.zIndex));
     for (final obj in sorted) {
       if (!filter.matchesObject(obj)) continue;
-      final hit = obj is ShapePageObject && obj.rotationRadians != 0.0
-          ? _rotatedShapeContains(obj, point, inflate: 4.0)
-          : obj.bounds.inflate(4.0).contains(point);
-      if (hit) {
-        final b = obj is ShapePageObject ? obj.rotatedBounds : obj.bounds;
+      if (obj.containsPoint(point, inflate: 4.0)) {
         return AdvancedLassoSelection(
           strokeIds: const <String>[],
           objectIds: <String>[obj.id],
-          bounds: b,
+          bounds: obj.rotatedBounds,
           hasLockedObjects: obj.isLocked,
           allObjectsLocked: obj.isLocked,
         );
@@ -594,7 +676,7 @@ abstract final class AdvancedLassoEngine {
       final o = lookupObject(id);
       if (o != null) {
         liveObjects.add(id);
-        bounds = bounds.union(o.bounds);
+        bounds = bounds.union(o.rotatedBounds);
         if (o.isLocked) lockedCount++;
       }
     }
@@ -663,17 +745,12 @@ abstract final class AdvancedLassoEngine {
     return false;
   }
 
-  static bool _rectMatchesPolygon(
-    Rect2D rect,
+  static bool _objectMatchesPolygon(
+    PageObject obj,
     List<Vec2> polygon, {
     required bool fullOnly,
   }) {
-    final corners = <Vec2>[
-      Vec2(rect.left, rect.top),
-      Vec2(rect.right, rect.top),
-      Vec2(rect.right, rect.bottom),
-      Vec2(rect.left, rect.bottom),
-    ];
+    final corners = obj.rotatedCorners();
 
     if (fullOnly) {
       for (final c in corners) {
@@ -685,9 +762,9 @@ abstract final class AdvancedLassoEngine {
     for (final c in corners) {
       if (GeometryUtils.pointInPolygon(c, polygon)) return true;
     }
-    if (GeometryUtils.pointInPolygon(rect.center, polygon)) return true;
+    if (GeometryUtils.pointInPolygon(obj.bounds.center, polygon)) return true;
     for (final v in polygon) {
-      if (rect.contains(v)) return true;
+      if (obj.containsPoint(v)) return true;
     }
     for (var i = 0; i < 4; i++) {
       final a = corners[i];
@@ -741,22 +818,5 @@ abstract final class AdvancedLassoEngine {
       }
     }
     return false;
-  }
-
-  static bool _rotatedShapeContains(
-    ShapePageObject shape,
-    Vec2 point, {
-    double inflate = 0.0,
-  }) {
-    final c = shape.bounds.center;
-    final dx = point.x - c.x;
-    final dy = point.y - c.y;
-    final cosA = math.cos(-shape.rotationRadians);
-    final sinA = math.sin(-shape.rotationRadians);
-    final local = Vec2(
-      c.x + dx * cosA - dy * sinA,
-      c.y + dx * sinA + dy * cosA,
-    );
-    return shape.bounds.inflate(inflate).contains(local);
   }
 }

@@ -118,6 +118,7 @@ sealed class PageObject {
     required this.height,
     this.zIndex = 0,
     this.isLocked = false,
+    this.rotationRadians = 0.0,
   });
 
   final String id;
@@ -128,10 +129,73 @@ sealed class PageObject {
   final int zIndex;
 
   /// When true, the object is protected against accidental moves, resizes,
-  /// edits, and deletions until explicitly unlocked.
+  /// rotations, edits, and deletions until explicitly unlocked.
   final bool isLocked;
 
+  /// Clockwise rotation in radians around [bounds.center] (`0.0` = unrotated).
+  final double rotationRadians;
+
   Rect2D get bounds => Rect2D(x, y, x + width, y + height);
+
+  /// Axis-aligned bounding box of the 4 corners rotated by [rotationRadians]
+  /// around [bounds.center].
+  Rect2D get rotatedBounds {
+    if (rotationRadians == 0.0) return bounds;
+    final c = bounds.center;
+    final hw = width * 0.5;
+    final hh = height * 0.5;
+    final cosA = math.cos(rotationRadians).abs();
+    final sinA = math.sin(rotationRadians).abs();
+    final rx = hw * cosA + hh * sinA;
+    final ry = hw * sinA + hh * cosA;
+    return Rect2D(c.x - rx, c.y - ry, c.x + rx, c.y + ry);
+  }
+
+  /// Returns true when [point] lies inside this object's oriented bounding box
+  /// inflated by [inflate] logical points on each edge.
+  bool containsPoint(Vec2 point, {double inflate = 0.0}) {
+    if (rotationRadians == 0.0) {
+      return bounds.inflate(inflate).contains(point);
+    }
+    final c = bounds.center;
+    final dx = point.x - c.x;
+    final dy = point.y - c.y;
+    final cosA = math.cos(-rotationRadians);
+    final sinA = math.sin(-rotationRadians);
+    final local = Vec2(
+      c.x + dx * cosA - dy * sinA,
+      c.y + dx * sinA + dy * cosA,
+    );
+    return bounds.inflate(inflate).contains(local);
+  }
+
+  /// Returns the 4 corners of this object in page space (TL, TR, BR, BL),
+  /// rotated by [rotationRadians] around [bounds.center].
+  List<Vec2> rotatedCorners() {
+    final c = bounds.center;
+    final hw = width * 0.5;
+    final hh = height * 0.5;
+    if (rotationRadians == 0.0) {
+      return <Vec2>[
+        Vec2(c.x - hw, c.y - hh),
+        Vec2(c.x + hw, c.y - hh),
+        Vec2(c.x + hw, c.y + hh),
+        Vec2(c.x - hw, c.y + hh),
+      ];
+    }
+    final cosA = math.cos(rotationRadians);
+    final sinA = math.sin(rotationRadians);
+    Vec2 rot(double lx, double ly) => Vec2(
+          c.x + lx * cosA - ly * sinA,
+          c.y + lx * sinA + ly * cosA,
+        );
+    return <Vec2>[
+      rot(-hw, -hh),
+      rot(hw, -hh),
+      rot(hw, hh),
+      rot(-hw, hh),
+    ];
+  }
 
   PageObject copyWithRect({
     double? x,
@@ -143,6 +207,8 @@ sealed class PageObject {
   PageObject copyWithId(String newId);
 
   PageObject copyWithLocked(bool locked);
+
+  PageObject copyWithRotation(double rotationRadians);
 
   Map<String, Object?> toJson();
 
@@ -157,6 +223,8 @@ sealed class PageObject {
     final height = (json['height'] as num?)?.toDouble() ?? 100.0;
     final zIndex = (json['zIndex'] as num?)?.toInt() ?? 0;
     final isLocked = (json['isLocked'] as bool?) ?? false;
+    final rotationRadians =
+        (json['rotationRadians'] as num?)?.toDouble() ?? 0.0;
 
     return switch (type) {
       'shape' => ShapePageObject(
@@ -167,6 +235,7 @@ sealed class PageObject {
           height: height,
           zIndex: zIndex,
           isLocked: isLocked,
+          rotationRadians: rotationRadians,
           shapeKind: PresetShapeKind.fromName(json['shapeKind'] as String?),
           strokeColorArgb:
               (json['strokeColorArgb'] as num?)?.toInt() ?? 0xFF2563EB,
@@ -176,8 +245,6 @@ sealed class PageObject {
                   ?.toInt(),
           colorFollowsTheme: (json['colorFollowsTheme'] as bool?) ?? false,
           lineStyle: _parseLineStyle(json['lineStyle'] as String?),
-          rotationRadians:
-              (json['rotationRadians'] as num?)?.toDouble() ?? 0.0,
         ),
       'text' => TextPageObject(
           id: id,
@@ -187,6 +254,7 @@ sealed class PageObject {
           height: height,
           zIndex: zIndex,
           isLocked: isLocked,
+          rotationRadians: rotationRadians,
           text: (json['text'] as String?) ?? '',
           fontSize: (json['fontSize'] as num?)?.toDouble() ?? 16.0,
           isBold: (json['isBold'] as bool?) ?? false,
@@ -203,6 +271,7 @@ sealed class PageObject {
           height: height,
           zIndex: zIndex,
           isLocked: isLocked,
+          rotationRadians: rotationRadians,
           imageRelPath: (json['imageRelPath'] as String?) ?? '',
           fallbackAbsPath: json['fallbackAbsPath'] as String?,
         ),
@@ -214,6 +283,7 @@ sealed class PageObject {
           height: height,
           zIndex: zIndex,
           isLocked: isLocked,
+          rotationRadians: rotationRadians,
           text: (json['text'] as String?) ?? '',
           noteColor: StickyNoteColor.fromName(json['noteColor'] as String?),
           fontSize: (json['fontSize'] as num?)?.toDouble() ?? 14.0,
@@ -240,13 +310,13 @@ final class ShapePageObject extends PageObject {
     required super.height,
     super.zIndex = 0,
     super.isLocked = false,
+    super.rotationRadians = 0.0,
     required this.shapeKind,
     this.strokeColorArgb = 0xFF2563EB,
     this.strokeWidth = 2.5,
     this.fillColorArgb,
     this.colorFollowsTheme = false,
     this.lineStyle = StrokeLineType.solid,
-    this.rotationRadians = 0.0,
   });
 
   final PresetShapeKind shapeKind;
@@ -255,24 +325,9 @@ final class ShapePageObject extends PageObject {
   final int? fillColorArgb;
   final bool colorFollowsTheme;
   final StrokeLineType lineStyle;
-  final double rotationRadians;
 
   /// Alias for [fillColorArgb] (`null` = No fill).
   int? get fillColorValue => fillColorArgb;
-
-  /// Axis-aligned bounding box of the 4 corners rotated by [rotationRadians]
-  /// around [bounds.center].
-  Rect2D get rotatedBounds {
-    if (rotationRadians == 0.0) return bounds;
-    final c = bounds.center;
-    final hw = width * 0.5;
-    final hh = height * 0.5;
-    final cosA = math.cos(rotationRadians).abs();
-    final sinA = math.sin(rotationRadians).abs();
-    final rx = hw * cosA + hh * sinA;
-    final ry = hw * sinA + hh * cosA;
-    return Rect2D(c.x - rx, c.y - ry, c.x + rx, c.y + ry);
-  }
 
   /// Resolves the effective border color for light/dark paper surfaces.
   int resolvedStrokeColorArgb({required bool isDarkBackground}) {
@@ -500,6 +555,10 @@ final class ShapePageObject extends PageObject {
   ShapePageObject copyWithLocked(bool locked) => copyWith(isLocked: locked);
 
   @override
+  ShapePageObject copyWithRotation(double rotationRadians) =>
+      copyWith(rotationRadians: rotationRadians);
+
+  @override
   Map<String, Object?> toJson() => <String, Object?>{
         'type': 'shape',
         'id': id,
@@ -528,6 +587,7 @@ final class TextPageObject extends PageObject {
     required super.height,
     super.zIndex = 0,
     super.isLocked = false,
+    super.rotationRadians = 0.0,
     this.text = '',
     this.fontSize = 16.0,
     this.isBold = false,
@@ -558,6 +618,7 @@ final class TextPageObject extends PageObject {
     double? height,
     int? zIndex,
     bool? isLocked,
+    double? rotationRadians,
     String? text,
     double? fontSize,
     bool? isBold,
@@ -574,6 +635,7 @@ final class TextPageObject extends PageObject {
         height: height ?? this.height,
         zIndex: zIndex ?? this.zIndex,
         isLocked: isLocked ?? this.isLocked,
+        rotationRadians: rotationRadians ?? this.rotationRadians,
         text: text ?? this.text,
         fontSize: fontSize ?? this.fontSize,
         isBold: isBold ?? this.isBold,
@@ -599,6 +661,10 @@ final class TextPageObject extends PageObject {
   TextPageObject copyWithLocked(bool locked) => copyWith(isLocked: locked);
 
   @override
+  TextPageObject copyWithRotation(double rotationRadians) =>
+      copyWith(rotationRadians: rotationRadians);
+
+  @override
   Map<String, Object?> toJson() => <String, Object?>{
         'type': 'text',
         'id': id,
@@ -608,6 +674,7 @@ final class TextPageObject extends PageObject {
         'height': height,
         'zIndex': zIndex,
         if (isLocked) 'isLocked': true,
+        if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
         'text': text,
         'fontSize': fontSize,
         'isBold': isBold,
@@ -627,6 +694,7 @@ final class ImagePageObject extends PageObject {
     required super.height,
     super.zIndex = 0,
     super.isLocked = false,
+    super.rotationRadians = 0.0,
     required this.imageRelPath,
     this.fallbackAbsPath,
   });
@@ -645,6 +713,7 @@ final class ImagePageObject extends PageObject {
     double? height,
     int? zIndex,
     bool? isLocked,
+    double? rotationRadians,
     String? imageRelPath,
     String? fallbackAbsPath,
   }) =>
@@ -656,6 +725,7 @@ final class ImagePageObject extends PageObject {
         height: height ?? this.height,
         zIndex: zIndex ?? this.zIndex,
         isLocked: isLocked ?? this.isLocked,
+        rotationRadians: rotationRadians ?? this.rotationRadians,
         imageRelPath: imageRelPath ?? this.imageRelPath,
         fallbackAbsPath: fallbackAbsPath ?? this.fallbackAbsPath,
       );
@@ -676,6 +746,10 @@ final class ImagePageObject extends PageObject {
   ImagePageObject copyWithLocked(bool locked) => copyWith(isLocked: locked);
 
   @override
+  ImagePageObject copyWithRotation(double rotationRadians) =>
+      copyWith(rotationRadians: rotationRadians);
+
+  @override
   Map<String, Object?> toJson() => <String, Object?>{
         'type': 'image',
         'id': id,
@@ -685,6 +759,7 @@ final class ImagePageObject extends PageObject {
         'height': height,
         'zIndex': zIndex,
         if (isLocked) 'isLocked': true,
+        if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
         'imageRelPath': imageRelPath,
         if (fallbackAbsPath != null) 'fallbackAbsPath': fallbackAbsPath,
       };
@@ -699,6 +774,7 @@ final class StickyNotePageObject extends PageObject {
     required super.height,
     super.zIndex = 0,
     super.isLocked = false,
+    super.rotationRadians = 0.0,
     this.text = '',
     this.noteColor = StickyNoteColor.yellow,
     this.fontSize = 14.0,
@@ -716,6 +792,7 @@ final class StickyNotePageObject extends PageObject {
     double? height,
     int? zIndex,
     bool? isLocked,
+    double? rotationRadians,
     String? text,
     StickyNoteColor? noteColor,
     double? fontSize,
@@ -728,6 +805,7 @@ final class StickyNotePageObject extends PageObject {
         height: height ?? this.height,
         zIndex: zIndex ?? this.zIndex,
         isLocked: isLocked ?? this.isLocked,
+        rotationRadians: rotationRadians ?? this.rotationRadians,
         text: text ?? this.text,
         noteColor: noteColor ?? this.noteColor,
         fontSize: fontSize ?? this.fontSize,
@@ -749,6 +827,10 @@ final class StickyNotePageObject extends PageObject {
   StickyNotePageObject copyWithLocked(bool locked) => copyWith(isLocked: locked);
 
   @override
+  StickyNotePageObject copyWithRotation(double rotationRadians) =>
+      copyWith(rotationRadians: rotationRadians);
+
+  @override
   Map<String, Object?> toJson() => <String, Object?>{
         'type': 'sticky',
         'id': id,
@@ -758,6 +840,7 @@ final class StickyNotePageObject extends PageObject {
         'height': height,
         'zIndex': zIndex,
         if (isLocked) 'isLocked': true,
+        if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
         'text': text,
         'noteColor': noteColor.name,
         'fontSize': fontSize,

@@ -274,18 +274,22 @@ final class PdfExportService {
                   ),
                 ),
 
-                // 6. Persisted images, sticky notes, and text boxes.
+                // 6. Persisted images, sticky notes, and text boxes (all
+                //    honoring universal [PageObject.rotationRadians]).
                 for (final obj in sortedObjects)
                   if (obj is ImagePageObject && pdfImages.containsKey(obj.id))
                     pw.Positioned(
                       left: obj.x,
                       top: obj.y,
-                      child: pw.SizedBox(
-                        width: obj.width,
-                        height: obj.height,
-                        child: pw.Image(
-                          pdfImages[obj.id]!,
-                          fit: pw.BoxFit.cover,
+                      child: _maybeRotateWidget(
+                        obj.rotationRadians,
+                        pw.SizedBox(
+                          width: obj.width,
+                          height: obj.height,
+                          child: pw.Image(
+                            pdfImages[obj.id]!,
+                            fit: pw.BoxFit.cover,
+                          ),
                         ),
                       ),
                     )
@@ -293,23 +297,26 @@ final class PdfExportService {
                     pw.Positioned(
                       left: obj.x,
                       top: obj.y,
-                      child: pw.Container(
-                        width: obj.width,
-                        height: obj.height,
-                        padding: const pw.EdgeInsets.all(8),
-                        decoration: pw.BoxDecoration(
-                          color: PdfColor.fromInt(obj.noteColor.fillArgb),
-                          border: pw.Border.all(
-                            color: PdfColor.fromInt(obj.noteColor.borderArgb),
-                            width: 1.0,
+                      child: _maybeRotateWidget(
+                        obj.rotationRadians,
+                        pw.Container(
+                          width: obj.width,
+                          height: obj.height,
+                          padding: const pw.EdgeInsets.all(8),
+                          decoration: pw.BoxDecoration(
+                            color: PdfColor.fromInt(obj.noteColor.fillArgb),
+                            border: pw.Border.all(
+                              color: PdfColor.fromInt(obj.noteColor.borderArgb),
+                              width: 1.0,
+                            ),
+                            borderRadius: pw.BorderRadius.circular(6),
                           ),
-                          borderRadius: pw.BorderRadius.circular(6),
-                        ),
-                        child: pw.Text(
-                          obj.text,
-                          style: pw.TextStyle(
-                            fontSize: obj.fontSize,
-                            color: const PdfColor.fromInt(0xFF1E293B),
+                          child: pw.Text(
+                            obj.text,
+                            style: pw.TextStyle(
+                              fontSize: obj.fontSize,
+                              color: const PdfColor.fromInt(0xFF1E293B),
+                            ),
                           ),
                         ),
                       ),
@@ -318,29 +325,32 @@ final class PdfExportService {
                     pw.Positioned(
                       left: obj.x,
                       top: obj.y,
-                      child: pw.SizedBox(
-                        width: obj.width,
-                        height: obj.height,
-                        child: pw.Padding(
-                          padding: const pw.EdgeInsets.all(4),
-                          child: pw.Text(
-                            obj.text,
-                            textAlign: switch (obj.align) {
-                              TextObjectAlign.left => pw.TextAlign.left,
-                              TextObjectAlign.center => pw.TextAlign.center,
-                              TextObjectAlign.right => pw.TextAlign.right,
-                            },
-                            style: pw.TextStyle(
-                              fontSize: obj.fontSize,
-                              fontWeight: obj.isBold
-                                  ? pw.FontWeight.bold
-                                  : pw.FontWeight.normal,
-                              fontStyle: obj.isItalic
-                                  ? pw.FontStyle.italic
-                                  : pw.FontStyle.normal,
-                              color: PdfColor.fromInt(
-                                obj.resolvedColorArgb(
-                                  isDarkBackground: isDarkSurface,
+                      child: _maybeRotateWidget(
+                        obj.rotationRadians,
+                        pw.SizedBox(
+                          width: obj.width,
+                          height: obj.height,
+                          child: pw.Padding(
+                            padding: const pw.EdgeInsets.all(4),
+                            child: pw.Text(
+                              obj.text,
+                              textAlign: switch (obj.align) {
+                                TextObjectAlign.left => pw.TextAlign.left,
+                                TextObjectAlign.center => pw.TextAlign.center,
+                                TextObjectAlign.right => pw.TextAlign.right,
+                              },
+                              style: pw.TextStyle(
+                                fontSize: obj.fontSize,
+                                fontWeight: obj.isBold
+                                    ? pw.FontWeight.bold
+                                    : pw.FontWeight.normal,
+                                fontStyle: obj.isItalic
+                                    ? pw.FontStyle.italic
+                                    : pw.FontStyle.normal,
+                                color: PdfColor.fromInt(
+                                  obj.resolvedColorArgb(
+                                    isDarkBackground: isDarkSurface,
+                                  ),
                                 ),
                               ),
                             ),
@@ -356,6 +366,18 @@ final class PdfExportService {
     }
 
     return doc.save();
+  }
+
+  /// Wraps [child] in a centered PDF rotation matching Flutter's clockwise
+  /// [rotationRadians] convention (PDF's +Y axis points upward, so clockwise
+  /// screen rotation is `-rotationRadians`).
+  static pw.Widget _maybeRotateWidget(double rotationRadians, pw.Widget child) {
+    if (rotationRadians.abs() <= 1e-6) return child;
+    return pw.Transform.rotate(
+      angle: -rotationRadians,
+      alignment: pw.Alignment.center,
+      child: child,
+    );
   }
 
   /// Writes the exported PDF atomically to [destinationPath].

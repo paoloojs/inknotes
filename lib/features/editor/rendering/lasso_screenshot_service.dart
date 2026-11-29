@@ -43,7 +43,7 @@ abstract final class LassoScreenshotService {
     // Pre-decode any intersecting ImagePageObjects asynchronously.
     final intersectingObjects = <PageObject>[
       for (final obj in page.objects)
-        if (obj.bounds.overlaps(crop)) obj,
+        if (obj.rotatedBounds.overlaps(crop)) obj,
     ]..sort((a, b) => a.zIndex.compareTo(b.zIndex));
 
     final decodedImages = <String, ui.Image>{};
@@ -86,12 +86,14 @@ abstract final class LassoScreenshotService {
         if (obj is! ImagePageObject) continue;
         final img = decodedImages[obj.id];
         if (img == null) continue;
-        canvas.drawImageRect(
-          img,
-          ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-          ui.Rect.fromLTWH(obj.x, obj.y, obj.width, obj.height),
-          Paint()..filterQuality = FilterQuality.high,
-        );
+        _withObjectRotation(canvas, obj, () {
+          canvas.drawImageRect(
+            img,
+            ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+            ui.Rect.fromLTWH(obj.x, obj.y, obj.width, obj.height),
+            Paint()..filterQuality = FilterQuality.high,
+          );
+        });
       }
 
       // 3. Committed highlighters then pen strokes intersecting crop.
@@ -160,6 +162,25 @@ abstract final class LassoScreenshotService {
     }
   }
 
+  static void _withObjectRotation(
+    Canvas canvas,
+    PageObject obj,
+    VoidCallback draw,
+  ) {
+    if (obj.rotationRadians.abs() <= 1e-6) {
+      draw();
+      return;
+    }
+    final cx = obj.x + obj.width * 0.5;
+    final cy = obj.y + obj.height * 0.5;
+    canvas.save();
+    canvas.translate(cx, cy);
+    canvas.rotate(obj.rotationRadians);
+    canvas.translate(-cx, -cy);
+    draw();
+    canvas.restore();
+  }
+
   static void _paintTextObject(
     Canvas canvas,
     TextPageObject textObj,
@@ -187,38 +208,42 @@ abstract final class LassoScreenshotService {
       textAlign: align,
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: math.max(8.0, textObj.width - 12.0));
-    painter.paint(canvas, Offset(textObj.x + 6.0, textObj.y + 6.0));
+    _withObjectRotation(canvas, textObj, () {
+      painter.paint(canvas, Offset(textObj.x + 6.0, textObj.y + 6.0));
+    });
   }
 
   static void _paintStickyNote(Canvas canvas, StickyNotePageObject sticky) {
-    final rect = Rect.fromLTWH(
-      sticky.x,
-      sticky.y,
-      sticky.width,
-      sticky.height,
-    );
-    final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
-    canvas.drawRRect(rrect, Paint()..color = Color(sticky.noteColor.fillArgb));
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..color = Color(sticky.noteColor.borderArgb).withValues(alpha: 0.5)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
-    );
-    if (sticky.text.isNotEmpty) {
-      final painter = TextPainter(
-        text: TextSpan(
-          text: sticky.text,
-          style: TextStyle(
-            fontSize: sticky.fontSize,
-            color: const Color(0xFF0F172A),
-            height: 1.32,
+    _withObjectRotation(canvas, sticky, () {
+      final rect = Rect.fromLTWH(
+        sticky.x,
+        sticky.y,
+        sticky.width,
+        sticky.height,
+      );
+      final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
+      canvas.drawRRect(rrect, Paint()..color = Color(sticky.noteColor.fillArgb));
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..color = Color(sticky.noteColor.borderArgb).withValues(alpha: 0.5)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2,
+      );
+      if (sticky.text.isNotEmpty) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: sticky.text,
+            style: TextStyle(
+              fontSize: sticky.fontSize,
+              color: const Color(0xFF0F172A),
+              height: 1.32,
+            ),
           ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: math.max(8.0, sticky.width - 16.0));
-      painter.paint(canvas, Offset(sticky.x + 8.0, sticky.y + 22.0));
-    }
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: math.max(8.0, sticky.width - 16.0));
+        painter.paint(canvas, Offset(sticky.x + 8.0, sticky.y + 22.0));
+      }
+    });
   }
 }

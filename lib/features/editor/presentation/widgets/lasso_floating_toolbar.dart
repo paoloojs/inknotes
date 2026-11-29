@@ -43,11 +43,13 @@ class LassoFloatingToolbar extends StatefulWidget {
   static const double edgeMargin = 12.0;
 
   /// Computes a screen-space `(left, top)` origin for the floating toolbar
-  /// anchored above [selectionViewportRect] (or below if too close to the top),
-  /// clamped strictly inside [viewportSize].
+  /// anchored around [selectionViewportRect] (opposite [avoidViewportRect]
+  /// when provided so it NEVER covers the rotation handle), clamped strictly
+  /// inside [viewportSize].
   static Offset computeClampedPosition({
     required Rect selectionViewportRect,
     required Size viewportSize,
+    Rect? avoidViewportRect,
     double toolbarWidth = estimatedWidth,
     double toolbarHeight = estimatedHeight,
     double topInset = topSafeInset,
@@ -55,22 +57,85 @@ class LassoFloatingToolbar extends StatefulWidget {
   }) {
     final maxLeft = math.max(margin, viewportSize.width - toolbarWidth - margin);
     final idealLeft = selectionViewportRect.center.dx - toolbarWidth * 0.5;
-    final left = idealLeft.clamp(margin, maxLeft).toDouble();
+    var left = idealLeft.clamp(margin, maxLeft).toDouble();
 
-    final aboveTop = selectionViewportRect.top - toolbarHeight - 14.0;
-    final belowTop = selectionViewportRect.bottom + 14.0;
     final maxTop =
         math.max(topInset, viewportSize.height - toolbarHeight - margin);
+    const gap = 14.0;
 
     final double rawTop;
-    if (aboveTop >= topInset) {
-      rawTop = aboveTop;
-    } else if (belowTop <= maxTop) {
-      rawTop = belowTop;
+    if (avoidViewportRect != null) {
+      final avoidIsAbove =
+          avoidViewportRect.center.dy <= selectionViewportRect.center.dy;
+      final clearAboveTop =
+          math.min(selectionViewportRect.top, avoidViewportRect.top) -
+              toolbarHeight -
+              gap;
+      final clearBelowTop =
+          math.max(selectionViewportRect.bottom, avoidViewportRect.bottom) +
+              gap;
+      final oppBelowTop = selectionViewportRect.bottom + gap;
+      final oppAboveTop = selectionViewportRect.top - toolbarHeight - gap;
+
+      if (avoidIsAbove) {
+        // Rotation handle is above selection -> prefer placing toolbar below
+        // selection (opposite side), falling back cleanly above the handle.
+        if (oppBelowTop <= maxTop) {
+          rawTop = oppBelowTop;
+        } else if (clearAboveTop >= topInset) {
+          rawTop = clearAboveTop;
+        } else {
+          rawTop = oppBelowTop;
+        }
+      } else {
+        // Rotation handle is below selection -> prefer placing toolbar above
+        // selection (opposite side), falling back cleanly below the handle.
+        if (oppAboveTop >= topInset) {
+          rawTop = oppAboveTop;
+        } else if (clearBelowTop <= maxTop) {
+          rawTop = clearBelowTop;
+        } else {
+          rawTop = oppAboveTop;
+        }
+      }
     } else {
-      rawTop = aboveTop;
+      final aboveTop = selectionViewportRect.top - toolbarHeight - gap;
+      final belowTop = selectionViewportRect.bottom + gap;
+      if (aboveTop >= topInset) {
+        rawTop = aboveTop;
+      } else if (belowTop <= maxTop) {
+        rawTop = belowTop;
+      } else {
+        rawTop = aboveTop;
+      }
     }
-    final top = rawTop.clamp(topInset, maxTop).toDouble();
+
+    var top = rawTop.clamp(topInset, maxTop).toDouble();
+
+    // Final guarantee: when viewport clamping forced an overlap with
+    // [avoidViewportRect], shift vertically or horizontally clear of it.
+    if (avoidViewportRect != null) {
+      final guard = avoidViewportRect.inflate(6.0);
+      Rect toolbarRect() => Rect.fromLTWH(left, top, toolbarWidth, toolbarHeight);
+      if (toolbarRect().overlaps(guard)) {
+        final belowGuard = guard.bottom + 6.0;
+        final aboveGuard = guard.top - toolbarHeight - 6.0;
+        if (belowGuard <= maxTop) {
+          top = belowGuard;
+        } else if (aboveGuard >= topInset) {
+          top = aboveGuard;
+        } else {
+          final rightOfGuard = guard.right + 8.0;
+          final leftOfGuard = guard.left - toolbarWidth - 8.0;
+          if (rightOfGuard <= maxLeft) {
+            left = rightOfGuard;
+          } else if (leftOfGuard >= margin) {
+            left = leftOfGuard;
+          }
+        }
+      }
+    }
+
     return Offset(left, top);
   }
 

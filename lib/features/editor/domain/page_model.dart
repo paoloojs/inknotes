@@ -234,10 +234,7 @@ final class EditorPageSession {
     required PageObject before,
     required PageObject after,
   }) {
-    final rotationChanged = before is ShapePageObject &&
-        after is ShapePageObject &&
-        before.rotationRadians != after.rotationRadians;
-    if (!rotationChanged &&
+    if (before.rotationRadians == after.rotationRadians &&
         before.x == after.x &&
         before.y == after.y &&
         before.width == after.width &&

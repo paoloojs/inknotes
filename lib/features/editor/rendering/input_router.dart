@@ -120,16 +120,14 @@ final class InputRouter {
     return false;
   }
 
-  /// Returns true if [pagePos] hits any persisted object, the selected object's
-  /// mini-toolbar, or its zoom-invariant resize handle.
+  /// Returns true if [pagePos] hits any persisted object (respecting rotation),
+  /// the selected object's mini-toolbar, or its zoom-invariant resize/rotation
+  /// handles.
   bool hitsAnyObject(EditorPageSession page, Vec2 pagePos) {
     final selectedId = readSelectedObjectId();
     final pt = Offset(pagePos.x, pagePos.y);
     for (final obj in page.objects) {
-      if (pagePos.x >= obj.x - 8 &&
-          pagePos.x <= obj.x + obj.width + 8 &&
-          pagePos.y >= obj.y - 8 &&
-          pagePos.y <= obj.y + obj.height + 8) {
+      if (obj.containsPoint(pagePos, inflate: 8.0)) {
         return true;
       }
       if (obj.id == selectedId) {
@@ -140,14 +138,47 @@ final class InputRouter {
         ).inflate(8.0);
         if (toolbarRect.contains(pt)) return true;
 
-        final handleCenter = PageObjectsLayer.resizeHandleCenterFor(
-          obj,
-          page.width,
-          page.height,
-        );
-        final handleRadius =
-            PageObjectsLayer.resizeHitSizeForZoom(viewport.scale) * 0.5 + 4.0;
-        if ((pt - handleCenter).distance <= handleRadius) return true;
+        if (!obj.isLocked) {
+          final handleRadius =
+              PageObjectsLayer.resizeHitSizeForZoom(viewport.scale) * 0.5 + 4.0;
+          final rotateCenter = PageObjectsLayer.objectRotateHandleCenterFor(
+            obj,
+            viewport.scale,
+            page.width,
+            page.height,
+          );
+          final rotateRadius =
+              (PageObjectsLayer.resizeHitSizeForZoom(viewport.scale) * 1.15)
+                          .clamp(24.0, 72.0) *
+                      0.5 +
+                  4.0;
+          if ((pt - rotateCenter).distance <= rotateRadius) return true;
+
+          if (obj is ShapePageObject) {
+            for (final (sx, sy) in const <(double, double)>[
+              (-1.0, -1.0),
+              (1.0, -1.0),
+              (-1.0, 1.0),
+              (1.0, 1.0),
+            ]) {
+              final corner = PageObjectsLayer.objectCornerCenterFor(
+                obj,
+                sx,
+                sy,
+                page.width,
+                page.height,
+              );
+              if ((pt - corner).distance <= handleRadius) return true;
+            }
+          } else {
+            final handleCenter = PageObjectsLayer.resizeHandleCenterFor(
+              obj,
+              page.width,
+              page.height,
+            );
+            if ((pt - handleCenter).distance <= handleRadius) return true;
+          }
+        }
       }
     }
     return false;

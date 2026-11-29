@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/ink_engine/ink_engine.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../domain/advanced_lasso.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
@@ -481,12 +482,27 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                     return ListenableBuilder(
                       listenable: _viewport,
                       builder: (context, _) {
-                        final viewportRect =
-                            _viewport.pageRectToViewport(sel.bounds, activeSlot);
+                        final framePageRect =
+                            AdvancedLassoEngine.selectionFrameRect(sel.bounds);
+                        final viewportRect = _viewport.pageRectToViewport(
+                          framePageRect,
+                          activeSlot,
+                        );
+                        final Rect? rotateHandleViewportRect =
+                            sel.hasUnlockedContent
+                                ? _viewport.pageRectToViewport(
+                                    AdvancedLassoEngine.rotationHandlePageRect(
+                                      sel.bounds,
+                                      zoom: _viewport.scale,
+                                    ),
+                                    activeSlot,
+                                  )
+                                : null;
                         final origin =
                             LassoFloatingToolbar.computeClampedPosition(
                           selectionViewportRect: viewportRect,
                           viewportSize: size,
+                          avoidViewportRect: rotateHandleViewportRect,
                         );
                         return Positioned(
                           left: origin.dx,

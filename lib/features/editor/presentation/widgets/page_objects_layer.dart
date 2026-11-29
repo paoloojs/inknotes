@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
+import '../../domain/advanced_lasso.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
 import '../../rendering/shape_object_painter.dart';
@@ -48,10 +49,19 @@ class PageImageRasterLayer extends StatelessWidget {
                   top: img.y,
                   width: img.width,
                   height: img.height,
-                  child: _ImageRasterTile(
-                    image: img,
-                    resolveImageFile: resolveImageFile,
-                  ),
+                  child: img.rotationRadians != 0.0
+                      ? Transform.rotate(
+                          angle: img.rotationRadians,
+                          alignment: Alignment.center,
+                          child: _ImageRasterTile(
+                            image: img,
+                            resolveImageFile: resolveImageFile,
+                          ),
+                        )
+                      : _ImageRasterTile(
+                          image: img,
+                          resolveImageFile: resolveImageFile,
+                        ),
                 ),
             ],
           ),
@@ -223,7 +233,7 @@ class PageObjectsLayer extends StatefulWidget {
             ImagePageObject _ => 72.0,
           };
     const estHeight = 36.0;
-    final bounds = obj is ShapePageObject ? obj.rotatedBounds : obj.bounds;
+    final bounds = obj.rotatedBounds;
     final preferredLeft = obj is ShapePageObject
         ? bounds.center.x - estWidth * 0.5
         : bounds.left;
@@ -232,11 +242,22 @@ class PageObjectsLayer extends StatefulWidget {
       math.max(4.0, pageWidth - estWidth - 4.0),
     );
     final aboveTop = bounds.top - estHeight - 10.0;
-    final top = aboveTop >= 4.0
-        ? aboveTop
-        : (bounds.bottom + 10.0)
-            .clamp(4.0, math.max(4.0, pageHeight - estHeight - 4.0));
-    return Rect.fromLTWH(left.toDouble(), top.toDouble(), estWidth, estHeight);
+    final belowTop = bounds.bottom + 10.0;
+    final maxTop = math.max(4.0, pageHeight - estHeight - 4.0);
+    // When rotated upside-down, the local bottom rotation handle points upward,
+    // so prefer placing the toolbar below to avoid overlapping it.
+    final handlePointsUp = !obj.isLocked && math.cos(obj.rotationRadians) < -0.5;
+    final double top;
+    if (handlePointsUp) {
+      top = belowTop <= maxTop
+          ? belowTop
+          : aboveTop.clamp(4.0, maxTop).toDouble();
+    } else {
+      top = aboveTop >= 4.0
+          ? aboveTop
+          : belowTop.clamp(4.0, maxTop).toDouble();
+    }
+    return Rect.fromLTWH(left.toDouble(), top, estWidth, estHeight);
   }
 
   /// Computes the center point (in page logical coordinates) of the bottom-right
@@ -245,22 +266,15 @@ class PageObjectsLayer extends StatefulWidget {
     PageObject obj,
     double pageWidth,
     double pageHeight,
-  ) {
-    if (obj is ShapePageObject) {
-      return shapeCornerCenterFor(obj, 1.0, 1.0, pageWidth, pageHeight);
-    }
-    return Offset(
-      (obj.x + obj.width).clamp(10.0, math.max(10.0, pageWidth - 10.0)),
-      (obj.y + obj.height).clamp(10.0, math.max(10.0, pageHeight - 10.0)),
-    );
-  }
+  ) =>
+      objectCornerCenterFor(obj, 1.0, 1.0, pageWidth, pageHeight);
 
-  /// Rotates a local offset `(lx, ly)` around [shape]'s center by
-  /// `shape.rotationRadians`.
-  static Offset shapeLocalToPage(ShapePageObject shape, double lx, double ly) {
-    final cx = shape.x + shape.width * 0.5;
-    final cy = shape.y + shape.height * 0.5;
-    final a = shape.rotationRadians;
+  /// Rotates a local offset `(lx, ly)` around [obj]'s center by
+  /// `obj.rotationRadians`.
+  static Offset objectLocalToPage(PageObject obj, double lx, double ly) {
+    final cx = obj.x + obj.width * 0.5;
+    final cy = obj.y + obj.height * 0.5;
+    final a = obj.rotationRadians;
     if (a == 0.0) return Offset(cx + lx, cy + ly);
     final cosA = math.cos(a);
     final sinA = math.sin(a);
@@ -270,19 +284,50 @@ class PageObjectsLayer extends StatefulWidget {
     );
   }
 
+  /// Rotates a local offset `(lx, ly)` around [shape]'s center by
+  /// `shape.rotationRadians`.
+  static Offset shapeLocalToPage(ShapePageObject shape, double lx, double ly) =>
+      objectLocalToPage(shape, lx, ly);
+
   /// Computes the page-space center for corner `(sx, sy)` where `sx, sy ∈ {-1, 1}`.
+  static Offset objectCornerCenterFor(
+    PageObject obj,
+    double sx,
+    double sy,
+    double pageWidth,
+    double pageHeight,
+  ) {
+    final p = objectLocalToPage(
+      obj,
+      sx * obj.width * 0.5,
+      sy * obj.height * 0.5,
+    );
+    return Offset(
+      p.dx.clamp(10.0, math.max(10.0, pageWidth - 10.0)),
+      p.dy.clamp(10.0, math.max(10.0, pageHeight - 10.0)),
+    );
+  }
+
+  /// Computes the page-space center for corner `(sx, sy)` of [shape].
   static Offset shapeCornerCenterFor(
     ShapePageObject shape,
     double sx,
     double sy,
     double pageWidth,
     double pageHeight,
+  ) =>
+      objectCornerCenterFor(shape, sx, sy, pageWidth, pageHeight);
+
+  /// Computes the page-space center for the dedicated rotation handle of [obj].
+  static Offset objectRotateHandleCenterFor(
+    PageObject obj,
+    double zoom,
+    double pageWidth,
+    double pageHeight,
   ) {
-    final p = shapeLocalToPage(
-      shape,
-      sx * shape.width * 0.5,
-      sy * shape.height * 0.5,
-    );
+    final safeZoom = zoom.clamp(0.35, 5.0);
+    final stemOffset = (26.0 / safeZoom).clamp(10.0, 56.0);
+    final p = objectLocalToPage(obj, 0.0, obj.height * 0.5 + stemOffset);
     return Offset(
       p.dx.clamp(10.0, math.max(10.0, pageWidth - 10.0)),
       p.dy.clamp(10.0, math.max(10.0, pageHeight - 10.0)),
@@ -295,15 +340,8 @@ class PageObjectsLayer extends StatefulWidget {
     double zoom,
     double pageWidth,
     double pageHeight,
-  ) {
-    final safeZoom = zoom.clamp(0.35, 5.0);
-    final stemOffset = (26.0 / safeZoom).clamp(10.0, 56.0);
-    final p = shapeLocalToPage(shape, 0.0, shape.height * 0.5 + stemOffset);
-    return Offset(
-      p.dx.clamp(10.0, math.max(10.0, pageWidth - 10.0)),
-      p.dy.clamp(10.0, math.max(10.0, pageHeight - 10.0)),
-    );
-  }
+  ) =>
+      objectRotateHandleCenterFor(shape, zoom, pageWidth, pageHeight);
 
   static Object tapRegionGroupIdFor(String objectId) =>
       'page_object_region_$objectId';
@@ -385,34 +423,37 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
     }
   }
 
-  void _resizeShapeCorner(
-    ShapePageObject selectedObj,
+  void _resizeObjectCorner(
+    PageObject selectedObj,
     double sx,
     double sy,
     Offset worldDelta,
   ) {
-    final latest = widget.page.objectById(selectedObj.id);
-    final shape = latest is ShapePageObject ? latest : selectedObj;
-    final a = shape.rotationRadians;
+    final obj = widget.page.objectById(selectedObj.id) ?? selectedObj;
+    final a = obj.rotationRadians;
     final cosA = math.cos(a);
     final sinA = math.sin(a);
 
-    // Project page delta onto shape's local axes.
+    // Project page delta onto the object's local axes.
     final localDx = worldDelta.dx * cosA + worldDelta.dy * sinA;
     final localDy = -worldDelta.dx * sinA + worldDelta.dy * cosA;
 
     // Anchor opposite corner in page coordinates so it stays stationary.
-    final anchorWorld = PageObjectsLayer.shapeLocalToPage(
-      shape,
-      -sx * shape.width * 0.5,
-      -sy * shape.height * 0.5,
+    final anchorWorld = PageObjectsLayer.objectLocalToPage(
+      obj,
+      -sx * obj.width * 0.5,
+      -sy * obj.height * 0.5,
     );
 
-    final nextW = (shape.width + sx * localDx)
-        .clamp(32.0, widget.page.width)
+    final minW = obj is ShapePageObject ? 32.0 : 48.0;
+    final minH = obj is TextPageObject || obj is StickyNotePageObject
+        ? 44.0
+        : 32.0;
+    final nextW = (obj.width + sx * localDx)
+        .clamp(minW, widget.page.width)
         .toDouble();
-    final nextH = (shape.height + sy * localDy)
-        .clamp(32.0, widget.page.height)
+    final nextH = (obj.height + sy * localDy)
+        .clamp(minH, widget.page.height)
         .toDouble();
 
     final halfLocalX = sx * nextW * 0.5;
@@ -430,42 +471,29 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
         .toDouble();
 
     _liveUpdate(
-      shape.copyWith(x: nextX, y: nextY, width: nextW, height: nextH),
+      obj.copyWithRect(x: nextX, y: nextY, width: nextW, height: nextH),
     );
   }
 
-  void _updateShapeRotation(
-    ShapePageObject selectedObj,
+  void _updateObjectRotation(
+    PageObject selectedObj,
     Offset globalPosition,
   ) {
     final box = context.findRenderObject() as RenderBox?;
     if (box == null) return;
-    final latest = widget.page.objectById(selectedObj.id);
-    final shape = latest is ShapePageObject ? latest : selectedObj;
+    final current = widget.page.objectById(selectedObj.id) ?? selectedObj;
     final center = _rotateCenterPagePos ??
-        Offset(shape.x + shape.width * 0.5, shape.y + shape.height * 0.5);
+        Offset(current.x + current.width * 0.5, current.y + current.height * 0.5);
     final pagePos = box.globalToLocal(globalPosition);
     final dx = pagePos.dx - center.dx;
     final dy = pagePos.dy - center.dy;
     if (dx * dx + dy * dy < 4.0) return;
 
-    var angle = math.atan2(dy, dx) - math.pi * 0.5;
-    // Normalize to (-pi, pi].
-    while (angle <= -math.pi) {
-      angle += math.pi * 2.0;
-    }
-    while (angle > math.pi) {
-      angle -= math.pi * 2.0;
-    }
-
+    var angle = AdvancedLassoEngine.normalizeRadians(
+      math.atan2(dy, dx) - math.pi * 0.5,
+    );
     // Continuous rotation with subtle magnetic snap within ±4° of 15° steps.
-    const snapStep = math.pi / 12.0;
-    const snapTolerance = 4.0 * math.pi / 180.0;
-    final nearest = (angle / snapStep).round() * snapStep;
-    if ((angle - nearest).abs() <= snapTolerance) {
-      angle = nearest;
-    }
-    if (angle.abs() < 1e-6) angle = 0.0;
+    angle = AdvancedLassoEngine.magneticSnapAngleRadians(angle);
 
     var deg = (angle * 180.0 / math.pi).round();
     if (deg < 0) deg += 360;
@@ -473,29 +501,34 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
     if (_liveRotationDegrees != deg && mounted) {
       setState(() => _liveRotationDegrees = deg);
     }
-    _liveUpdate(shape.copyWith(rotationRadians: angle));
+    _liveUpdate(current.copyWithRotation(angle));
   }
 
-  Widget _buildShapeHandles(ShapePageObject shape) {
+  Widget _buildObjectHandles(PageObject obj) {
+    final isShape = obj is ShapePageObject;
     Widget buildForZoom(double zoom) {
       final hitSize = PageObjectsLayer.resizeHitSizeForZoom(zoom);
       final visualSize = PageObjectsLayer.resizeVisualDiameterForZoom(zoom);
       final borderW = PageObjectsLayer.resizeBorderWidthForZoom(zoom);
 
-      final corners = <(String, double, double, MouseCursor)>[
-        ('resize_handle_tl_${shape.id}', -1.0, -1.0, SystemMouseCursors.resizeUpLeftDownRight),
-        ('resize_handle_tr_${shape.id}', 1.0, -1.0, SystemMouseCursors.resizeUpRightDownLeft),
-        ('resize_handle_bl_${shape.id}', -1.0, 1.0, SystemMouseCursors.resizeUpRightDownLeft),
-        ('resize_handle_${shape.id}', 1.0, 1.0, SystemMouseCursors.resizeUpLeftDownRight),
-      ];
+      final corners = isShape
+          ? <(String, double, double, MouseCursor)>[
+              ('resize_handle_tl_${obj.id}', -1.0, -1.0, SystemMouseCursors.resizeUpLeftDownRight),
+              ('resize_handle_tr_${obj.id}', 1.0, -1.0, SystemMouseCursors.resizeUpRightDownLeft),
+              ('resize_handle_bl_${obj.id}', -1.0, 1.0, SystemMouseCursors.resizeUpRightDownLeft),
+              ('resize_handle_${obj.id}', 1.0, 1.0, SystemMouseCursors.resizeUpLeftDownRight),
+            ]
+          : <(String, double, double, MouseCursor)>[
+              ('resize_handle_${obj.id}', 1.0, 1.0, SystemMouseCursors.resizeDownRight),
+            ];
 
-      final bottomCenter = PageObjectsLayer.shapeLocalToPage(
-        shape,
+      final bottomCenter = PageObjectsLayer.objectLocalToPage(
+        obj,
         0.0,
-        shape.height * 0.5,
+        obj.height * 0.5,
       );
-      final rotateCenter = PageObjectsLayer.shapeRotateHandleCenterFor(
-        shape,
+      final rotateCenter = PageObjectsLayer.objectRotateHandleCenterFor(
+        obj,
         zoom,
         widget.page.width,
         widget.page.height,
@@ -518,12 +551,12 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
               ),
             ),
           ),
-          // 4 corner resize handles.
+          // Resize handle(s): 4 corners for Shapes, bottom-right for other objects.
           for (final (keyName, sx, sy, cursor) in corners)
             Builder(
               builder: (_) {
-                final center = PageObjectsLayer.shapeCornerCenterFor(
-                  shape,
+                final center = PageObjectsLayer.objectCornerCenterFor(
+                  obj,
                   sx,
                   sy,
                   widget.page.width,
@@ -543,12 +576,11 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onPanStart: (_) {
-                          final latest =
-                              widget.page.objectById(shape.id) ?? shape;
+                          final latest = widget.page.objectById(obj.id) ?? obj;
                           _beginTransform(latest);
                         },
                         onPanUpdate: (details) =>
-                            _resizeShapeCorner(shape, sx, sy, details.delta),
+                            _resizeObjectCorner(obj, sx, sy, details.delta),
                         onPanEnd: (_) => _endTransform(),
                         onPanCancel: _endTransform,
                         child: Center(
@@ -557,10 +589,14 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                             width: visualSize,
                             height: visualSize,
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: isShape
+                                  ? Colors.white
+                                  : const Color(0xFF2563EB),
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: const Color(0xFF2563EB),
+                                color: isShape
+                                    ? const Color(0xFF2563EB)
+                                    : Colors.white,
                                 width: borderW,
                               ),
                               boxShadow: [
@@ -578,7 +614,7 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                 );
               },
             ),
-          // Dedicated rotation handle.
+          // Dedicated rotation handle (universal across all unlocked PageObjects).
           Positioned(
             left: rotateCenter.dx - rotateHit * 0.5,
             top: rotateCenter.dy - rotateHit * 0.5,
@@ -592,8 +628,7 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onPanStart: (_) {
-                    final latest = widget.page.objectById(shape.id);
-                    final current = latest is ShapePageObject ? latest : shape;
+                    final current = widget.page.objectById(obj.id) ?? obj;
                     _rotateCenterPagePos = Offset(
                       current.x + current.width * 0.5,
                       current.y + current.height * 0.5,
@@ -601,12 +636,12 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                     _beginTransform(current);
                   },
                   onPanUpdate: (details) =>
-                      _updateShapeRotation(shape, details.globalPosition),
+                      _updateObjectRotation(obj, details.globalPosition),
                   onPanEnd: (_) => _endTransform(),
                   onPanCancel: _endTransform,
                   child: Center(
                     child: Container(
-                      key: ValueKey('rotate_handle_${shape.id}'),
+                      key: ValueKey('rotate_handle_${obj.id}'),
                       width: rotateVisual,
                       height: rotateVisual,
                       decoration: BoxDecoration(
@@ -640,6 +675,7 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                   .clamp(4.0, math.max(4.0, widget.page.height - 24.0)),
               child: IgnorePointer(
                 child: Container(
+                  key: ValueKey('rotate_badge_${obj.id}'),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 6,
                     vertical: 2,
@@ -661,79 +697,6 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
               ),
             ),
         ],
-      );
-    }
-
-    final zoomListenable = widget.zoomListenable;
-    if (zoomListenable == null) {
-      return buildForZoom(1.0);
-    }
-    return ValueListenableBuilder<double>(
-      valueListenable: zoomListenable,
-      builder: (context, zoom, _) => buildForZoom(zoom),
-    );
-  }
-
-  Widget _buildResizeHandle(PageObject selectedObj, Offset handleCenter) {
-    Widget buildForZoom(double zoom) {
-      final hitSize = PageObjectsLayer.resizeHitSizeForZoom(zoom);
-      final visualSize = PageObjectsLayer.resizeVisualDiameterForZoom(zoom);
-      final borderW = PageObjectsLayer.resizeBorderWidthForZoom(zoom);
-
-      return Positioned(
-        left: handleCenter.dx - hitSize * 0.5,
-        top: handleCenter.dy - hitSize * 0.5,
-        width: hitSize,
-        height: hitSize,
-        child: Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
-          child: MouseRegion(
-            cursor: SystemMouseCursors.resizeDownRight,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onPanStart: (_) {
-                final latest =
-                    widget.page.objectById(selectedObj.id) ?? selectedObj;
-                _beginTransform(latest);
-              },
-              onPanUpdate: (details) {
-                final obj =
-                    widget.page.objectById(selectedObj.id) ?? selectedObj;
-                final minH = obj is TextPageObject || obj is StickyNotePageObject
-                    ? 44.0
-                    : 32.0;
-                final nextW = (obj.width + details.delta.dx)
-                    .clamp(48.0, widget.page.width)
-                    .toDouble();
-                final nextH = (obj.height + details.delta.dy)
-                    .clamp(minH, widget.page.height)
-                    .toDouble();
-                _liveUpdate(obj.copyWithRect(width: nextW, height: nextH));
-              },
-              onPanEnd: (_) => _endTransform(),
-              onPanCancel: _endTransform,
-              child: Center(
-                child: Container(
-                  key: ValueKey('resize_handle_${selectedObj.id}'),
-                  width: visualSize,
-                  height: visualSize,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: borderW),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.24),
-                        blurRadius: 4 / zoom.clamp(0.5, 4.0),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       );
     }
 
@@ -772,13 +735,6 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                 widget.page.width,
                 widget.page.height,
               );
-        final handleCenter = selectedObj == null
-            ? null
-            : PageObjectsLayer.resizeHandleCenterFor(
-                selectedObj,
-                widget.page.width,
-                widget.page.height,
-              );
 
         return IgnorePointer(
           ignoring: widget.isThumbnail || !widget.interactive,
@@ -803,13 +759,10 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                   onTextChanged: widget.onTextChanged ?? widget.onUpdateObject,
                 ),
 
-              // 4 corner resize handles + dedicated rotation handle for Shapes,
-              // or single bottom-right zoom-invariant handle for other objects.
+              // Resize handle(s) + dedicated universal rotation handle for
+              // every unlocked selected PageObject (shapes, text, sticky, image).
               if (selectedObj != null && !selectedObj.isLocked)
-                if (selectedObj is ShapePageObject)
-                  Positioned.fill(child: _buildShapeHandles(selectedObj))
-                else if (handleCenter != null)
-                  _buildResizeHandle(selectedObj, handleCenter),
+                Positioned.fill(child: _buildObjectHandles(selectedObj)),
 
               // Contextual mini-toolbar hidden while dragging/resizing/rotating
               // and sharing TapRegion + pointer-claim with the selected object.
@@ -1012,7 +965,7 @@ class _PageObjectItemState extends State<_PageObjectItem> {
   void _moveBy(Offset delta) {
     final obj = widget.page.objectById(widget.object.id) ?? widget.object;
     var worldDelta = delta;
-    if (obj is ShapePageObject && obj.rotationRadians != 0.0) {
+    if (obj.rotationRadians != 0.0) {
       final cosA = math.cos(obj.rotationRadians);
       final sinA = math.sin(obj.rotationRadians);
       worldDelta = Offset(
@@ -1171,14 +1124,13 @@ class _PageObjectItemState extends State<_PageObjectItem> {
       );
     }
 
-    final Widget positionedChild =
-        obj is ShapePageObject && obj.rotationRadians != 0.0
-            ? Transform.rotate(
-                angle: obj.rotationRadians,
-                alignment: Alignment.center,
-                child: interactiveChild,
-              )
-            : interactiveChild;
+    final Widget positionedChild = obj.rotationRadians != 0.0
+        ? Transform.rotate(
+            angle: obj.rotationRadians,
+            alignment: Alignment.center,
+            child: interactiveChild,
+          )
+        : interactiveChild;
 
     return Positioned(
       left: obj.x,
