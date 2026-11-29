@@ -18,6 +18,7 @@ import 'input_diagnostics.dart';
 import 'page_objects_bridge.dart';
 import 'sessions/gesture_session.dart';
 import 'sessions/laser_session.dart';
+import 'sessions/shape_create_session.dart';
 import 'tools/laser_trail.dart';
 
 export 'input_diagnostics.dart';
@@ -32,7 +33,6 @@ enum _GestureSessionKind {
   lassoDrag,
   lassoResize,
   lassoRotate,
-  shapeCreate,
 }
 
 /// High-frequency (120Hz) controller for a single page canvas.
@@ -219,10 +219,6 @@ final class CanvasController implements CanvasHost {
   double? _lassoLiveRotationDegrees;
   double _lassoZoomHint = 1.0;
 
-  // Preset shape drag creation preview
-  Vec2? _shapeCreateStart;
-  ShapePageObject? _activeShapePreview;
-
   // --- Read-only getters for painters & UI ---
   bool get isSessionActive =>
       _activeSession != null || _session != _GestureSessionKind.none;
@@ -367,7 +363,9 @@ final class CanvasController implements CanvasHost {
   /// right before painting.
   void pruneExpiredLaserSamples([int? nowMs]) => _laserTrail.pruneExpired(nowMs);
 
-  ShapePageObject? get activeShapePreview => _activeShapePreview;
+  ShapePageObject? get activeShapePreview => _activeSession is ShapeCreateSession
+      ? (_activeSession! as ShapeCreateSession).preview
+      : null;
 
   bool get canUndo => document.canUndo;
   bool get canRedo => document.canRedo;
@@ -429,7 +427,12 @@ final class CanvasController implements CanvasHost {
 
     if (toolState.activeMode == EditorActiveMode.shape) {
       clearLassoSelection();
-      _beginShapeCreate(pagePos, toolState);
+      _activeSession = ShapeCreateSession(
+        host: this,
+        startPos: pagePos,
+        toolState: toolState,
+        id: _uuid.v4(),
+      );
       return;
     }
 
@@ -512,8 +515,6 @@ final class CanvasController implements CanvasHost {
         _updateLassoResize(pagePos);
       case _GestureSessionKind.lassoRotate:
         _updateLassoRotate(pagePos);
-      case _GestureSessionKind.shapeCreate:
-        _updateShapeCreate(pagePos);
     }
   }
 
@@ -566,8 +567,6 @@ final class CanvasController implements CanvasHost {
       case _GestureSessionKind.lassoResize:
       case _GestureSessionKind.lassoRotate:
         _finishLassoTransform();
-      case _GestureSessionKind.shapeCreate:
-        _finishShapeCreate();
     }
 
     _session = _GestureSessionKind.none;
@@ -639,9 +638,6 @@ final class CanvasController implements CanvasHost {
         _lassoLiveRotationDegrees = null;
         _bumpCommittedLayer();
         _toolbarStateSignal.notify();
-      case _GestureSessionKind.shapeCreate:
-        _shapeCreateStart = null;
-        _activeShapePreview = null;
       case _GestureSessionKind.none:
         break;
     }
@@ -984,66 +980,6 @@ final class CanvasController implements CanvasHost {
     _activeStyle = null;
     _inputFilter = null;
     _activeLayerSignal.notify();
-  }
-
-  // --- Preset Shape Drag Creation ---
-
-  void _beginShapeCreate(Vec2 pagePos, EditorToolState toolState) {
-    _session = _GestureSessionKind.shapeCreate;
-    _shapeCreateStart = pagePos;
-    _activeShapePreview = ShapePageObject(
-      id: _uuid.v4(),
-      x: pagePos.x,
-      y: pagePos.y,
-      width: 2.0,
-      height: 2.0,
-      shapeKind: toolState.selectedShapeKind,
-      strokeColorArgb: toolState.shapeColorArgb,
-      strokeWidth: toolState.shapeStrokeWidth,
-      colorFollowsTheme: toolState.shapeColorFollowsTheme,
-    );
-    _activeLayerSignal.notify();
-  }
-
-  void _updateShapeCreate(Vec2 pagePos) {
-    final start = _shapeCreateStart;
-    final preview = _activeShapePreview;
-    if (start == null || preview == null) return;
-
-    final left = math.min(start.x, pagePos.x);
-    final top = math.min(start.y, pagePos.y);
-    final w = math.max(8.0, (pagePos.x - start.x).abs());
-    final h = math.max(8.0, (pagePos.y - start.y).abs());
-    _activeShapePreview = preview.copyWithRect(
-      x: left,
-      y: top,
-      width: w,
-      height: h,
-    );
-    _activeLayerSignal.notify();
-  }
-
-  void _finishShapeCreate() {
-    final created = _activeShapePreview;
-    _shapeCreateStart = null;
-    _activeShapePreview = null;
-    _activeLayerSignal.notify();
-
-    if (created != null && (created.width >= 12.0 || created.height >= 12.0)) {
-      onShapeCreated?.call(created);
-    } else if (created != null) {
-      // Single click spawns a neat default-sized shape centered at tap.
-      const defaultW = 110.0;
-      const defaultH = 90.0;
-      onShapeCreated?.call(
-        created.copyWithRect(
-          x: math.max(8.0, created.x - defaultW * 0.5),
-          y: math.max(8.0, created.y - defaultH * 0.5),
-          width: defaultW,
-          height: defaultH,
-        ),
-      );
-    }
   }
 
   // --- Eraser (Precision partial-stroke & Whole-Stroke) implementation ---
