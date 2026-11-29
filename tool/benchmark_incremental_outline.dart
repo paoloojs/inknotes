@@ -181,8 +181,89 @@ void main() {
       print(
         'Incremental (chunkSamples=${cs.toString().padLeft(3)}):      '
         '${(sum / trials).toStringAsFixed(1)} us/event '
-        '(bakes=$bakes, rewalkVerts=$rewalks, tailVerts=$tailVerts)',
+        '(${((sum / trials) * paintEveryN).toStringAsFixed(1)} us/frame, '
+        'bakes=$bakes, rewalkVerts=$rewalks, tailVerts=$tailVerts)',
       );
     }
   }
+
+  // T6: finish() benchmark on a 5000-point stroke.
+  const longCount = 5000;
+  final rawLong = List<StrokePoint>.generate(longCount, (i) {
+    final t = i / (longCount - 1);
+    return StrokePoint(
+      x: 300.0 + 230.0 * math.sin(t * math.pi * 24.0),
+      y: 60.0 + t * 2400.0 + 24.0 * math.sin(t * math.pi * 64.0),
+      pressure: (0.18 + 0.74 * (0.5 + 0.5 * math.sin(t * math.pi * 41.0)))
+          .clamp(0.10, 0.98),
+      timestampMicros: i * 8333,
+    );
+  });
+  final longFilter = StrokeInputFilter(
+    style: style,
+    hasHardwarePressure: true,
+    minDistance: 0.5,
+  );
+  final longStream = <StrokePoint>[];
+  for (var i = 0; i < rawLong.length; i++) {
+    final pt = longFilter.push(rawLong[i], forceAccept: i == 0);
+    if (pt != null) longStream.add(pt);
+  }
+
+  print(
+    '\n=== T6 Benchmark: finish() on ${longStream.length}-point stroke (from $longCount raw) ===',
+  );
+  const longTrials = 10;
+
+  // Warm-up.
+  {
+    final b = IncrementalStrokeOutlineBuilder(style);
+    for (final p in longStream) {
+      b.add(p);
+    }
+    b.finish();
+    LegacyStrokeOutlineBuilder.build(longStream, style);
+  }
+
+  var legacyBuildUs = 0.0;
+  var incFinishOnlyUs = 0.0;
+  var incTotalUs = 0.0;
+  var polyVerts = 0;
+
+  for (var t = 0; t < longTrials; t++) {
+    final swLegacy = Stopwatch()..start();
+    LegacyStrokeOutlineBuilder.build(longStream, style);
+    swLegacy.stop();
+    legacyBuildUs += swLegacy.elapsedMicroseconds;
+
+    final swTotal = Stopwatch()..start();
+    final builder = IncrementalStrokeOutlineBuilder(style);
+    for (final p in longStream) {
+      builder.add(p);
+    }
+    final swFinish = Stopwatch()..start();
+    final outline = builder.finish();
+    swFinish.stop();
+    swTotal.stop();
+
+    incFinishOnlyUs += swFinish.elapsedMicroseconds;
+    incTotalUs += swTotal.elapsedMicroseconds;
+    polyVerts = outline.polygon.length;
+  }
+
+  print(
+    'Legacy build(5000 pts):              '
+    '${(legacyBuildUs / longTrials / 1000.0).toStringAsFixed(2)} ms '
+    '(${(legacyBuildUs / longTrials).toStringAsFixed(0)} us)',
+  );
+  print(
+    'Incremental finish() only (5000 pts):'
+    '${(incFinishOnlyUs / longTrials / 1000.0).toStringAsFixed(2)} ms '
+    '(${(incFinishOnlyUs / longTrials).toStringAsFixed(0)} us, polygon=$polyVerts verts)',
+  );
+  print(
+    'Incremental add-all + finish():      '
+    '${(incTotalUs / longTrials / 1000.0).toStringAsFixed(2)} ms '
+    '(${(incTotalUs / longTrials).toStringAsFixed(0)} us)',
+  );
 }

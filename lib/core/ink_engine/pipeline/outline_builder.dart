@@ -95,8 +95,7 @@ final class IncrementalStrokeOutlineBuilder {
     this.style, {
     this.stepLength = 0.9,
     this.chunkSamples = 32,
-  })  : _profile = PressureMapper.profileFor(style.toolType),
-        _isBrush = style.toolType == InkToolType.brushPen,
+  })  : _isBrush = style.toolType == InkToolType.brushPen,
         _supportsChunks = supports(style),
         _maxTaperStartDist =
             PressureMapper.profileFor(style.toolType).taperStartFactor > 0
@@ -140,7 +139,6 @@ final class IncrementalStrokeOutlineBuilder {
   final double stepLength;
   final int chunkSamples;
 
-  final ToolPhysicsProfile _profile;
   final bool _isBrush;
   final bool _supportsChunks;
   final double _maxTaperStartDist;
@@ -264,10 +262,7 @@ final class IncrementalStrokeOutlineBuilder {
   /// styles), returns the complete provisional stroke outline.
   StrokeOutline tail() {
     if (_rawAddedCount == 0) return StrokeOutline.empty;
-    if (_chunks.isEmpty) {
-      return _buildSpeculativeFullOutline();
-    }
-    return _buildTailSliceOutline();
+    return _buildSpeculativeOutline(tailSlice: _chunks.isNotEmpty);
   }
 
   /// Builds the complete committed outline for the entire stroke.
@@ -275,7 +270,7 @@ final class IncrementalStrokeOutlineBuilder {
   /// Matches the union of all [finalizedChunks] plus [tail] by construction.
   StrokeOutline finish() {
     if (_rawAddedCount == 0) return StrokeOutline.empty;
-    return _buildSpeculativeFullOutline();
+    return _buildSpeculativeOutline(tailSlice: false);
   }
 
   _OutlineCheckpoint _saveCheckpoint() => _OutlineCheckpoint(
@@ -603,10 +598,12 @@ final class IncrementalStrokeOutlineBuilder {
   }
 
   /// Speculatively appends provisional smoother samples, runs the unified
-  /// `_advance(endOfStream: true)` stages, assembles the full stroke outline,
-  /// and rolls back all speculative state in `finally`.
-  StrokeOutline _buildSpeculativeFullOutline() {
-    if (_rawAddedCount == 1) {
+  /// `_advance(endOfStream: true)` stages, assembles either the full stroke
+  /// outline (`tailSlice: false`) or the live tail slice starting 1 segment
+  /// behind the last finalized chunk (`tailSlice: true`), and rolls back all
+  /// speculative state in `finally`.
+  StrokeOutline _buildSpeculativeOutline({required bool tailSlice}) {
+    if (!tailSlice && _rawAddedCount == 1) {
       return _dotOutline(_firstRawPoint!);
     }
 
@@ -619,31 +616,69 @@ final class IncrementalStrokeOutlineBuilder {
 
       final n = _pts.length;
       if (n == 0) return StrokeOutline.empty;
-      if (n == 1) return _dotOutline(_pts[0]);
+      if (!tailSlice) {
+        if (n == 1) return _dotOutline(_pts[0]);
+        if (style.isHighlighter) {
+          return StrokeOutline(
+            polygon: const <Vec2>[],
+            centerline: <Vec2>[for (var i = 0; i < n; i++) _pts[i].position],
+            isDot: false,
+          );
+        }
+        if (_cumLen.last < 0.35) {
+          return _dotOutline(_pts[0]);
+        }
+      }
 
-      final centerline = <Vec2>[
-        for (var i = 0; i < n; i++) _pts[i].position,
-      ];
-      if (style.isHighlighter) {
+      _advance(endOfStream: true);
+
+      if (tailSlice) {
+        // Start tail 1 segment behind the chunk cut (`_chunkFromLeftIdx - 2` /
+        // `_chunkFromRightIdx - 2`) so the overlap hides the seam cleanly
+        // without leaving a hairline AA crack.
+        final lOverlapStart = math.max(0, _chunkFromLeftIdx - 2);
+        final rOverlapStart = math.max(0, _chunkFromRightIdx - 2);
+        final left = _settledLeft.sublist(lOverlapStart);
+        final right = _settledRight.sublist(rOverlapStart);
+
+        final polygon = <Vec2>[...left];
+        final endCenter = _pts.last.position;
+        final endStartVec = left.last - endCenter;
+        final endRadius = endStartVec.length;
+        if (endRadius > 0.12) {
+          final startAngle = math.atan2(endStartVec.y, endStartVec.x);
+          for (var k = 1; k < _capSteps; k++) {
+            final angle = startAngle - math.pi * (k / _capSteps);
+            polygon.add(
+              Vec2(
+                endCenter.x + math.cos(angle) * endRadius,
+                endCenter.y + math.sin(angle) * endRadius,
+              ),
+            );
+          }
+        }
+        for (var i = right.length - 1; i >= 0; i--) {
+          polygon.add(right[i]);
+        }
+
+        final centerline = <Vec2>[
+          for (var i = math.max(0, _chunkFromSample - 1); i < n; i++)
+            _pts[i].position,
+        ];
+
         return StrokeOutline(
-          polygon: const <Vec2>[],
+          polygon: polygon,
           centerline: centerline,
           isDot: false,
         );
       }
-
-      if (_cumLen.last < 0.35) {
-        return _dotOutline(_pts[0]);
-      }
-
-      _advance(endOfStream: true);
 
       return _assembleFullPolygon(
         left: _settledLeft,
         right: _settledRight,
         startCenter: _pts.first.position,
         endCenter: _pts.last.position,
-        centerline: centerline,
+        centerline: <Vec2>[for (var i = 0; i < n; i++) _pts[i].position],
       );
     } finally {
       _restoreCheckpoint(cp);
@@ -658,254 +693,6 @@ final class IncrementalStrokeOutlineBuilder {
       isDot: true,
       dotCenter: p.position,
       dotRadius: r,
-    );
-  }
-
-  /// O(tail) outline builder for the live tail starting 1 segment behind the
-  /// last finalized chunk's on-curve cut (guaranteeing zero hairline AA gaps).
-  StrokeOutline _buildTailSliceOutline() {
-    final provSmoothed = _smoother.computeProvisionalTail();
-    final provPts = <StrokePoint>[];
-    StrokePoint? lastPt = _pts.isEmpty ? null : _pts.last;
-    for (final pt in provSmoothed) {
-      if (lastPt == null ||
-          pt.position.distanceSquaredTo(lastPt.position) > _dupEpsSq) {
-        provPts.add(pt);
-        lastPt = pt;
-      }
-    }
-
-    final finalizedCount = _pts.length;
-    final n = finalizedCount + provPts.length;
-    StrokePoint ptAt(int i) =>
-        i < finalizedCount ? _pts[i] : provPts[i - finalizedCount];
-
-    // Extend cumLen & velocities only over provisional samples (O(provisional)).
-    final provCumLen = List<double>.filled(provPts.length, 0.0);
-    final provVel = List<double>.filled(provPts.length, 0.0);
-    var prevLen = _cumLen.last;
-    var emaVel = _emaVelocity;
-    for (var k = 0; k < provPts.length; k++) {
-      final idx = finalizedCount + k;
-      final prev = ptAt(idx - 1);
-      final curr = provPts[k];
-      final segLen = curr.position.distanceTo(prev.position);
-      prevLen += segLen;
-      provCumLen[k] = prevLen;
-
-      final dtMicros = curr.timestampMicros - prev.timestampMicros;
-      if (dtMicros > 0) {
-        final instVel = (segLen / (dtMicros / 1e6)).clamp(0.0, 3500.0);
-        emaVel = emaVel * 0.76 + instVel * 0.24;
-      } else {
-        final proxyVel = (segLen * 120.0).clamp(0.0, 2600.0);
-        emaVel = emaVel * 0.78 + proxyVel * 0.22;
-      }
-      provVel[k] = emaVel;
-    }
-
-    double cumLenAt(int i) =>
-        i < finalizedCount ? _cumLen[i] : provCumLen[i - finalizedCount];
-    double velAt(int i) =>
-        i < finalizedCount ? _velocities[i] : provVel[i - finalizedCount];
-
-    // Extend pressures over provisional samples (already latched!).
-    final provPressures = List<double>.filled(provPts.length, 0.5);
-    if (_latchedConstantPressure && style.simulatePressure) {
-      const rateOfChange = 0.275;
-      final sizeRef = math.max(2.0, style.baseWidth * 1.35);
-      var simP = _simP;
-      for (var k = 0; k < provPts.length; k++) {
-        final idx = finalizedCount + k;
-        final dist = cumLenAt(idx) - cumLenAt(idx - 1);
-        final sp = math.min(1.0, dist / sizeRef);
-        final velNorm = (velAt(idx) / 1450.0).clamp(0.0, 1.0);
-        final combinedSpeed = math.max(sp, velNorm * 0.85);
-        final rp = (1.0 - combinedSpeed).clamp(0.12, 0.94);
-        simP = (simP + (rp - simP) * (combinedSpeed * rateOfChange + 0.06))
-            .clamp(0.12, 0.94);
-        provPressures[k] = simP;
-      }
-    } else {
-      for (var k = 0; k < provPts.length; k++) {
-        provPressures[k] = provPts[k].pressure;
-      }
-    }
-
-    double pressureAt(int i) =>
-        i < finalizedCount ? _pressures[i] : provPressures[i - finalizedCount];
-
-    final totalLen = cumLenAt(n - 1);
-    final taperStartDist = _maxTaperStartDist;
-    final taperEndDist = _profile.taperEndFactor > 0
-        ? math.min(totalLen * 0.26, _maxTaperEndDist)
-        : 0.0;
-
-    // Only compute radii & normals from `workStart` (just before _ribbonCursor)
-    // to `n - 1` so per-frame cost is strictly O(tail).
-    final workStart = math.max(0, _ribbonCursor - 3);
-    final tailCount = n - workStart;
-
-    final rawRadii = List<double>.filled(tailCount, 0.0);
-    for (var j = 0; j < tailCount; j++) {
-      final i = workStart + j;
-      if (i < _rawRadii.length) {
-        rawRadii[j] = _rawRadii[i];
-      } else {
-        var taperFactor = 1.0;
-        final cl = cumLenAt(i);
-        if (taperStartDist > 0.5 && cl < taperStartDist) {
-          final k = (cl / taperStartDist).clamp(0.0, 1.0);
-          final ease = k * k * (3.0 - 2.0 * k);
-          taperFactor = math.min(taperFactor, 0.36 + 0.64 * ease);
-        }
-        final distFromEnd = totalLen - cl;
-        if (taperEndDist > 0.5 && distFromEnd < taperEndDist) {
-          final k = (distFromEnd / taperEndDist).clamp(0.0, 1.0);
-          final ease = k * k * (3.0 - 2.0 * k);
-          taperFactor = math.min(taperFactor, 0.14 + 0.86 * ease);
-        }
-        rawRadii[j] = PressureMapper.radiusFor(
-          pressure: pressureAt(i),
-          velocity: velAt(i),
-          style: style,
-          taperFactor: taperFactor,
-        );
-      }
-    }
-
-    final radii1 = List<double>.filled(tailCount, 0.0);
-    for (var j = 0; j < tailCount; j++) {
-      final i = workStart + j;
-      if (i < _smoothRadii1.length) {
-        radii1[j] = _smoothRadii1[i];
-      } else if (i == n - 1 || j == 0 || j == tailCount - 1) {
-        radii1[j] = rawRadii[j];
-      } else {
-        radii1[j] =
-            0.25 * rawRadii[j - 1] + 0.50 * rawRadii[j] + 0.25 * rawRadii[j + 1];
-      }
-    }
-
-    List<double> radii;
-    if (_isBrush) {
-      final radii2 = List<double>.filled(tailCount, 0.0);
-      for (var j = 0; j < tailCount; j++) {
-        final i = workStart + j;
-        if (i < _smoothRadii2.length) {
-          radii2[j] = _smoothRadii2[i];
-        } else if (i == n - 1 || j == 0 || j == tailCount - 1) {
-          radii2[j] = radii1[j];
-        } else {
-          radii2[j] =
-              0.25 * radii1[j - 1] + 0.50 * radii1[j] + 0.25 * radii1[j + 1];
-        }
-      }
-      radii = radii2;
-    } else {
-      radii = radii1;
-    }
-
-    final rawNormals = List<Vec2>.filled(tailCount, const Vec2(0, 1));
-    var prevNormal =
-        workStart > 0 ? _rawNormals[workStart - 1] : const Vec2(0, 1);
-    for (var j = 0; j < tailCount; j++) {
-      final i = workStart + j;
-      if (i < _rawNormals.length) {
-        rawNormals[j] = _rawNormals[i];
-        prevNormal = rawNormals[j];
-      } else {
-        final Vec2 tangent;
-        if (i == n - 1) {
-          tangent = (ptAt(n - 1).position - ptAt(n - 2).position).normalized();
-        } else {
-          final tPrev = (ptAt(i).position - ptAt(i - 1).position).normalized();
-          final tNext = (ptAt(i + 1).position - ptAt(i).position).normalized();
-          final sum = tPrev + tNext;
-          tangent = sum.lengthSquared > 1e-6 ? sum.normalized() : tNext;
-        }
-        var normal = tangent.perpendicular;
-        if (normal.lengthSquared <= 1e-9) {
-          normal = prevNormal;
-        } else {
-          normal = normal.normalized();
-        }
-        rawNormals[j] = normal;
-        prevNormal = normal;
-      }
-    }
-
-    final normals = List<Vec2>.filled(tailCount, const Vec2(0, 1));
-    for (var j = 0; j < tailCount; j++) {
-      final i = workStart + j;
-      if (i < _normals.length) {
-        normals[j] = _normals[i];
-      } else if (i == n - 1 || j == 0 || j == tailCount - 1) {
-        normals[j] = rawNormals[j];
-      } else {
-        final blended = rawNormals[j - 1] * 0.12 +
-            rawNormals[j] * 0.76 +
-            rawNormals[j + 1] * 0.12;
-        normals[j] = blended.lengthSquared > 1e-6
-            ? blended.normalized()
-            : rawNormals[j];
-      }
-    }
-
-    // Start tail 1 segment behind the chunk cut (`_chunkFromLeftIdx - 2` /
-    // `_chunkFromRightIdx - 2`) so the overlap hides the seam cleanly without
-    // leaving a hairline AA crack.
-    final lOverlapStart = math.max(0, _chunkFromLeftIdx - 2);
-    final rOverlapStart = math.max(0, _chunkFromRightIdx - 2);
-    final left = _settledLeft.sublist(lOverlapStart);
-    final right = _settledRight.sublist(rOverlapStart);
-
-    for (var i = _ribbonCursor; i < n; i++) {
-      final j = i - workStart;
-      final offset = normals[j] * radii[j];
-      final lPt = ptAt(i).position + offset;
-      final rPt = ptAt(i).position - offset;
-
-      if (i == n - 1 || left.last.distanceSquaredTo(lPt) > _dupEpsSq) {
-        left.add(lPt);
-      }
-      if (i == n - 1 || right.last.distanceSquaredTo(rPt) > _dupEpsSq) {
-        right.add(rPt);
-      }
-    }
-
-    // Assemble closed tail polygon: left forward -> rounded end cap -> right
-    // reversed -> closed straight across the interior back edge (hidden inside
-    // the last baked chunk).
-    final polygon = <Vec2>[...left];
-    final endCenter = ptAt(n - 1).position;
-    final endStartVec = left.last - endCenter;
-    final endRadius = endStartVec.length;
-    if (endRadius > 0.12) {
-      final startAngle = math.atan2(endStartVec.y, endStartVec.x);
-      for (var k = 1; k < _capSteps; k++) {
-        final angle = startAngle - math.pi * (k / _capSteps);
-        polygon.add(
-          Vec2(
-            endCenter.x + math.cos(angle) * endRadius,
-            endCenter.y + math.sin(angle) * endRadius,
-          ),
-        );
-      }
-    }
-    for (var i = right.length - 1; i >= 0; i--) {
-      polygon.add(right[i]);
-    }
-
-    final centerline = <Vec2>[
-      for (var i = math.max(0, _chunkFromSample - 1); i < n; i++)
-        ptAt(i).position,
-    ];
-
-    return StrokeOutline(
-      polygon: polygon,
-      centerline: centerline,
-      isDot: false,
     );
   }
 
