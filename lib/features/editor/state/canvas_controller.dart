@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:ui' show PointerDeviceKind;
 
@@ -19,6 +18,7 @@ import 'page_objects_bridge.dart';
 import 'sessions/eraser_session.dart';
 import 'sessions/gesture_session.dart';
 import 'sessions/laser_session.dart';
+import 'sessions/lasso_gesture_session.dart';
 import 'sessions/shape_create_session.dart';
 import 'tools/eraser_hover.dart';
 import 'tools/laser_trail.dart';
@@ -31,10 +31,6 @@ enum _GestureSessionKind {
   none,
   drawing,
   shapeAdjust,
-  lassoDraw,
-  lassoDrag,
-  lassoResize,
-  lassoRotate,
 }
 
 /// High-frequency (120Hz) controller for a single page canvas.
@@ -194,22 +190,6 @@ final class CanvasController implements CanvasHost {
   Vec2? _holdAnchorPos;
   RecognizedShape? _recognizedShape;
 
-  // Advanced Lasso gesture state (extracted to LassoGestureSession in next step)
-  final List<Vec2> _lassoTrail = <Vec2>[];
-  LassoFilterConfig _activeLassoFilter = const LassoFilterConfig();
-  Vec2? _lassoDrawStartPos;
-  double _lassoMaxDragDistSq = 0.0;
-  Rect2D? _lassoRectPreview;
-  final Set<String> _hiddenForLassoDrag = <String>{};
-  List<Stroke> _lassoTransformOriginalStrokes = const <Stroke>[];
-  List<PageObject> _lassoTransformOriginalObjects = const <PageObject>[];
-  Rect2D _lassoTransformInitialBounds = Rect2D.empty;
-  Vec2? _lassoTransformStartPos;
-  LassoHandleKind? _lassoActiveHandle;
-  Transform2D _lassoLiveTransform = Transform2D.identity;
-  Vec2 _lassoDragDelta = Vec2.zero;
-  double? _lassoLiveRotationDegrees;
-
   // --- Read-only getters for painters & UI ---
   bool get isSessionActive =>
       _activeSession != null || _session != _GestureSessionKind.none;
@@ -324,23 +304,29 @@ final class CanvasController implements CanvasHost {
         notifyActiveLayer: notifyActiveLayer,
       );
 
-  List<Vec2> get lassoTrail => _lassoTrail;
+  LassoGestureSession? get _activeLassoSession =>
+      _activeSession is LassoGestureSession
+          ? _activeSession! as LassoGestureSession
+          : null;
+
+  List<Vec2> get lassoTrail => _activeLassoSession?.trail ?? const <Vec2>[];
   LassoMode get activeLassoDrawMode => _lassoSelection.lastDrawMode;
-  Rect2D? get lassoRectPreview => _lassoRectPreview;
+  Rect2D? get lassoRectPreview => _activeLassoSession?.rectPreview;
   LassoSelection get lassoSelection => _lassoSelection.coreSelection;
   AdvancedLassoSelection get advancedLassoSelection =>
       _lassoSelection.selection;
   bool get hasLassoSelection => _lassoSelection.hasSelection;
-  Set<String> get hiddenStrokeIds => _hiddenForLassoDrag;
-  List<Stroke> get lassoDraggedStrokes => _lassoTransformOriginalStrokes;
-  Vec2 get lassoDragDelta => _lassoDragDelta;
-  Transform2D get lassoLiveTransform => _lassoLiveTransform;
-  double? get lassoLiveRotationDegrees => _lassoLiveRotationDegrees;
+  Set<String> get hiddenStrokeIds =>
+      _activeLassoSession?.hiddenStrokeIds ?? const <String>{};
+  List<Stroke> get lassoDraggedStrokes =>
+      _activeLassoSession?.draggedStrokes ?? const <Stroke>[];
+  Vec2 get lassoDragDelta => _activeLassoSession?.dragDelta ?? Vec2.zero;
+  Transform2D get lassoLiveTransform =>
+      _activeLassoSession?.liveTransform ?? Transform2D.identity;
+  double? get lassoLiveRotationDegrees =>
+      _activeLassoSession?.liveRotationDegrees;
   double get lassoZoomHint => _lassoSelection.zoomHint;
-  bool get isLassoTransforming =>
-      _session == _GestureSessionKind.lassoDrag ||
-      _session == _GestureSessionKind.lassoResize ||
-      _session == _GestureSessionKind.lassoRotate;
+  bool get isLassoTransforming => _activeLassoSession?.isTransforming ?? false;
 
   /// Updates zoom hint used by Layer 3 to keep lasso handles zoom-invariant.
   void setLassoZoomHint(double zoom) => _lassoSelection.setZoomHint(zoom);
@@ -405,7 +391,14 @@ final class CanvasController implements CanvasHost {
     }
 
     if (toolState.activeMode == EditorActiveMode.lasso) {
-      _beginLasso(pagePos, toolState, zoom: zoom);
+      _activeSession = LassoGestureSession(
+        host: this,
+        selectionController: _lassoSelection,
+        startPos: pagePos,
+        toolState: toolState,
+        zoom: zoom,
+        clearSelection: clearLassoSelection,
+      );
       return;
     }
 
@@ -495,14 +488,6 @@ final class CanvasController implements CanvasHost {
         );
       case _GestureSessionKind.shapeAdjust:
         _updateShapeAdjust(pagePos);
-      case _GestureSessionKind.lassoDraw:
-        _updateLassoDraw(pagePos);
-      case _GestureSessionKind.lassoDrag:
-        _updateLassoDrag(pagePos);
-      case _GestureSessionKind.lassoResize:
-        _updateLassoResize(pagePos);
-      case _GestureSessionKind.lassoRotate:
-        _updateLassoRotate(pagePos);
     }
   }
 
@@ -547,12 +532,6 @@ final class CanvasController implements CanvasHost {
         );
       case _GestureSessionKind.shapeAdjust:
         _finishShapeAdjust();
-      case _GestureSessionKind.lassoDraw:
-        _finishLassoDraw();
-      case _GestureSessionKind.lassoDrag:
-      case _GestureSessionKind.lassoResize:
-      case _GestureSessionKind.lassoRotate:
-        _finishLassoTransform();
     }
 
     _session = _GestureSessionKind.none;
@@ -582,27 +561,6 @@ final class CanvasController implements CanvasHost {
         _activeStyle = null;
         _inputFilter = null;
         _recognizedShape = null;
-      case _GestureSessionKind.lassoDraw:
-        _lassoTrail.clear();
-        _lassoDrawStartPos = null;
-        _lassoRectPreview = null;
-        _lassoMaxDragDistSq = 0.0;
-      case _GestureSessionKind.lassoDrag:
-      case _GestureSessionKind.lassoResize:
-      case _GestureSessionKind.lassoRotate:
-        if (_lassoTransformOriginalObjects.isNotEmpty) {
-          onUpdateObjectsForLasso?.call(_lassoTransformOriginalObjects);
-        }
-        _hiddenForLassoDrag.clear();
-        _lassoTransformOriginalStrokes = const <Stroke>[];
-        _lassoTransformOriginalObjects = const <PageObject>[];
-        _lassoTransformStartPos = null;
-        _lassoActiveHandle = null;
-        _lassoLiveTransform = Transform2D.identity;
-        _lassoDragDelta = Vec2.zero;
-        _lassoLiveRotationDegrees = null;
-        _bumpCommittedLayer();
-        _toolbarStateSignal.notify();
       case _GestureSessionKind.none:
         break;
     }
@@ -947,266 +905,7 @@ final class CanvasController implements CanvasHost {
     _activeLayerSignal.notify();
   }
 
-  // --- Advanced Lasso (Freehand / Rectangular / Tap + Resize / 15° Rotate) ---
-
-  void _beginLasso(
-    Vec2 pagePos,
-    EditorToolState toolState, {
-    double zoom = 1.0,
-  }) {
-    final currentSel = _lassoSelection.selection;
-    if (currentSel.isNotEmpty && currentSel.hasUnlockedContent) {
-      final hitHandle = AdvancedLassoEngine.hitTestHandle(
-        pagePos: pagePos,
-        bounds: currentSel.bounds,
-        zoom: zoom,
-      );
-      if (hitHandle != null) {
-        _beginLassoTransformSession(
-          kind: hitHandle == LassoHandleKind.rotateStem
-              ? _GestureSessionKind.lassoRotate
-              : _GestureSessionKind.lassoResize,
-          pagePos: pagePos,
-          handle: hitHandle,
-        );
-        return;
-      }
-
-      if (currentSel.bounds.inflate(8.0).contains(pagePos)) {
-        _beginLassoTransformSession(
-          kind: _GestureSessionKind.lassoDrag,
-          pagePos: pagePos,
-        );
-        return;
-      }
-    }
-
-    clearLassoSelection();
-    _session = _GestureSessionKind.lassoDraw;
-    _lassoSelection.lastDrawMode = toolState.lassoMode;
-    _activeLassoFilter = toolState.toLassoFilterConfig();
-    _lassoDrawStartPos = pagePos;
-    _lassoMaxDragDistSq = 0.0;
-    _lassoRectPreview = null;
-    _lassoTrail
-      ..clear()
-      ..add(pagePos);
-    _activeLayerSignal.notify();
-  }
-
-  void _beginLassoTransformSession({
-    required _GestureSessionKind kind,
-    required Vec2 pagePos,
-    LassoHandleKind? handle,
-  }) {
-    final currentSel = _lassoSelection.selection;
-    _session = kind;
-    _lassoTransformStartPos = pagePos;
-    _lassoActiveHandle = handle;
-    _lassoTransformInitialBounds = currentSel.bounds;
-    _lassoLiveTransform = Transform2D.identity;
-    _lassoDragDelta = Vec2.zero;
-    _lassoLiveRotationDegrees =
-        kind == _GestureSessionKind.lassoRotate ? 0.0 : null;
-
-    _hiddenForLassoDrag
-      ..clear()
-      ..addAll(currentSel.strokeIds);
-    _lassoTransformOriginalStrokes = <Stroke>[
-      for (final id in currentSel.strokeIds) ?document.strokeById(id),
-    ];
-    _lassoTransformOriginalObjects = <PageObject>[
-      for (final id in currentSel.objectIds)
-        if (_pageObjects.lookupPageObject(id) case final obj? when !obj.isLocked)
-          obj,
-    ];
-
-    _bumpCommittedLayer();
-    _activeLayerSignal.notify();
-    _toolbarStateSignal.notify();
-  }
-
-  void _updateLassoDraw(Vec2 pagePos) {
-    final start = _lassoDrawStartPos;
-    if (start != null) {
-      final dSq = start.distanceSquaredTo(pagePos);
-      if (dSq > _lassoMaxDragDistSq) _lassoMaxDragDistSq = dSq;
-    }
-
-    if (_lassoSelection.lastDrawMode == LassoMode.rectangular) {
-      if (start != null) {
-        _lassoRectPreview = Rect2D.fromPoints(start, pagePos);
-        _activeLayerSignal.notify();
-      }
-      return;
-    }
-
-    if (_lassoTrail.isEmpty ||
-        _lassoTrail.last.distanceSquaredTo(pagePos) >= 9.0) {
-      _lassoTrail.add(pagePos);
-      _activeLayerSignal.notify();
-    }
-  }
-
-  void _finishLassoDraw() {
-    final start = _lassoDrawStartPos;
-    final wasTap = _lassoMaxDragDistSq <
-        AdvancedLassoEngine.tapSlopPt * AdvancedLassoEngine.tapSlopPt;
-
-    if (wasTap && start != null) {
-      _lassoSelection.replaceSelection(
-        AdvancedLassoEngine.selectByTap(
-          point: start,
-          index: document.spatialIndex,
-          objects: _pageObjects.currentPageObjects,
-          filter: _activeLassoFilter,
-        ),
-      );
-    } else if (_lassoSelection.lastDrawMode == LassoMode.rectangular &&
-        _lassoRectPreview != null) {
-      _lassoSelection.replaceSelection(
-        AdvancedLassoEngine.selectRectangular(
-          rect: _lassoRectPreview!,
-          index: document.spatialIndex,
-          objects: _pageObjects.currentPageObjects,
-          filter: _activeLassoFilter,
-        ),
-      );
-    } else if (_lassoTrail.length >= 3) {
-      _lassoSelection.replaceSelection(
-        AdvancedLassoEngine.selectFreehand(
-          polygon: _lassoTrail,
-          index: document.spatialIndex,
-          objects: _pageObjects.currentPageObjects,
-          filter: _activeLassoFilter,
-        ),
-      );
-    }
-
-    _lassoTrail.clear();
-    _lassoDrawStartPos = null;
-    _lassoRectPreview = null;
-    _lassoMaxDragDistSq = 0.0;
-    _activeLayerSignal.notify();
-    _toolbarStateSignal.notify();
-  }
-
-  void _updateLassoDrag(Vec2 pagePos) {
-    final start = _lassoTransformStartPos;
-    if (start == null) return;
-    _lassoDragDelta = pagePos - start;
-    _lassoLiveTransform =
-        Transform2D.translation(_lassoDragDelta.x, _lassoDragDelta.y);
-    _applyLiveObjectsTransform();
-    _activeLayerSignal.notify();
-  }
-
-  void _updateLassoResize(Vec2 pagePos) {
-    final handle = _lassoActiveHandle;
-    if (handle == null) return;
-    _lassoLiveTransform = AdvancedLassoEngine.computeCornerResizeTransform(
-      initialBounds: _lassoTransformInitialBounds,
-      draggedCorner: handle,
-      pointerPos: pagePos,
-    );
-    _applyLiveObjectsTransform();
-    _activeLayerSignal.notify();
-  }
-
-  void _updateLassoRotate(Vec2 pagePos) {
-    final start = _lassoTransformStartPos;
-    if (start == null) return;
-    final rot = AdvancedLassoEngine.computeRotationTransform(
-      initialBounds: _lassoTransformInitialBounds,
-      dragStartPos: start,
-      currentPos: pagePos,
-    );
-    _lassoLiveTransform = rot.matrix;
-    _lassoLiveRotationDegrees = rot.snappedRadians * 180.0 / math.pi;
-    _applyLiveObjectsTransform();
-    _activeLayerSignal.notify();
-  }
-
-  void _applyLiveObjectsTransform() {
-    if (_lassoTransformOriginalObjects.isEmpty) return;
-    final transformed = <PageObject>[
-      for (final obj in _lassoTransformOriginalObjects)
-        AdvancedLassoEngine.transformPageObject(obj, _lassoLiveTransform),
-    ];
-    onUpdateObjectsForLasso?.call(transformed);
-  }
-
-  void _finishLassoTransform() {
-    final matrix = _lassoLiveTransform;
-    final origStrokes = _lassoTransformOriginalStrokes;
-    final origObjects = _lassoTransformOriginalObjects;
-
-    final isIdentity = (matrix.a - 1.0).abs() < 1e-4 &&
-        matrix.b.abs() < 1e-4 &&
-        matrix.c.abs() < 1e-4 &&
-        (matrix.d - 1.0).abs() < 1e-4 &&
-        matrix.tx.abs() < 0.25 &&
-        matrix.ty.abs() < 0.25;
-
-    _hiddenForLassoDrag.clear();
-    _lassoTransformOriginalStrokes = const <Stroke>[];
-    _lassoTransformOriginalObjects = const <PageObject>[];
-    _lassoTransformStartPos = null;
-    _lassoActiveHandle = null;
-    _lassoLiveTransform = Transform2D.identity;
-    _lassoDragDelta = Vec2.zero;
-    _lassoLiveRotationDegrees = null;
-
-    if (!isIdentity && (origStrokes.isNotEmpty || origObjects.isNotEmpty)) {
-      final afterStrokes = <Stroke>[
-        for (final s in origStrokes) s.transformed(matrix),
-      ];
-      final afterObjects = <PageObject>[
-        for (final o in origObjects)
-          AdvancedLassoEngine.transformPageObject(o, matrix),
-      ];
-
-      if (origObjects.isEmpty) {
-        document.transformStrokes(
-          origStrokes.map((s) => s.id),
-          matrix,
-        );
-      } else {
-        // Apply final stroke & object transforms atomically in one Undo/Redo step.
-        if (afterStrokes.isNotEmpty) {
-          document.replaceStrokesInternal(afterStrokes);
-        }
-        onUpdateObjectsForLasso?.call(afterObjects);
-        document.pushAppliedCustomAction(
-          onApply: () {
-            if (afterStrokes.isNotEmpty) {
-              document.replaceStrokesInternal(afterStrokes);
-            }
-            if (afterObjects.isNotEmpty) {
-              onUpdateObjectsForLasso?.call(afterObjects);
-            }
-          },
-          onRevert: () {
-            if (origStrokes.isNotEmpty) {
-              document.replaceStrokesInternal(origStrokes);
-            }
-            if (origObjects.isNotEmpty) {
-              onUpdateObjectsForLasso?.call(origObjects);
-            }
-          },
-        );
-      }
-
-      _lassoSelection.refreshSelection();
-    } else if (origObjects.isNotEmpty) {
-      // Snap objects back cleanly if transform ended at identity (e.g. 0° snap).
-      onUpdateObjectsForLasso?.call(origObjects);
-    }
-
-    _bumpCommittedLayer();
-    _activeLayerSignal.notify();
-    _toolbarStateSignal.notify();
-  }
+  // --- Advanced Lasso selection & commands (delegated to LassoSelectionController) ---
 
   /// Programmatically selects a specific set of strokes/objects (useful for
   /// paste, duplicate, and deterministic unit tests).
@@ -1220,19 +919,10 @@ final class CanvasController implements CanvasHost {
       );
 
   void clearLassoSelection() {
+    final activeLasso = _activeLassoSession;
     _lassoSelection.clear(
-      hasActivePreview: _lassoTrail.isNotEmpty || _lassoRectPreview != null,
-      onClearPreview: () {
-        _lassoTrail.clear();
-        _lassoRectPreview = null;
-        _lassoDrawStartPos = null;
-        _hiddenForLassoDrag.clear();
-        _lassoTransformOriginalStrokes = const <Stroke>[];
-        _lassoTransformOriginalObjects = const <PageObject>[];
-        _lassoLiveTransform = Transform2D.identity;
-        _lassoDragDelta = Vec2.zero;
-        _lassoLiveRotationDegrees = null;
-      },
+      hasActivePreview: activeLasso?.hasActivePreview ?? false,
+      onClearPreview: activeLasso?.clearVisualPreview,
     );
   }
 
