@@ -178,7 +178,7 @@ final class PageStyle {
   int get hashCode => Object.hash(template, background);
 }
 
-/// Configuration for one of the 3 quick-access pen slots in the editor toolbar.
+/// Configuration for one of the 3 independent pen slots in the editor toolbar.
 final class PenSlotConfig {
   const PenSlotConfig({
     required this.penMode,
@@ -187,6 +187,9 @@ final class PenSlotConfig {
     required this.width,
     this.lineType = StrokeLineType.solid,
     this.pressureSensitivity = 0.72,
+    this.holdToShapeEnabled = true,
+    this.streamline = 0.0,
+    this.customColors = const <int>[],
   });
 
   final EditorActiveMode penMode;
@@ -195,6 +198,9 @@ final class PenSlotConfig {
   final double width;
   final StrokeLineType lineType;
   final double pressureSensitivity;
+  final bool holdToShapeEnabled;
+  final double streamline;
+  final List<int> customColors;
 
   PenSlotConfig copyWith({
     EditorActiveMode? penMode,
@@ -203,6 +209,9 @@ final class PenSlotConfig {
     double? width,
     StrokeLineType? lineType,
     double? pressureSensitivity,
+    bool? holdToShapeEnabled,
+    double? streamline,
+    List<int>? customColors,
   }) =>
       PenSlotConfig(
         penMode: penMode ?? this.penMode,
@@ -211,17 +220,30 @@ final class PenSlotConfig {
         width: width ?? this.width,
         lineType: lineType ?? this.lineType,
         pressureSensitivity: pressureSensitivity ?? this.pressureSensitivity,
+        holdToShapeEnabled: holdToShapeEnabled ?? this.holdToShapeEnabled,
+        streamline: streamline ?? this.streamline,
+        customColors: customColors ?? this.customColors,
       );
 
   @override
-  bool operator ==(Object other) =>
-      other is PenSlotConfig &&
-      penMode == other.penMode &&
-      colorArgb == other.colorArgb &&
-      colorFollowsTheme == other.colorFollowsTheme &&
-      width == other.width &&
-      lineType == other.lineType &&
-      pressureSensitivity == other.pressureSensitivity;
+  bool operator ==(Object other) {
+    if (other is! PenSlotConfig ||
+        penMode != other.penMode ||
+        colorArgb != other.colorArgb ||
+        colorFollowsTheme != other.colorFollowsTheme ||
+        width != other.width ||
+        lineType != other.lineType ||
+        pressureSensitivity != other.pressureSensitivity ||
+        holdToShapeEnabled != other.holdToShapeEnabled ||
+        streamline != other.streamline ||
+        customColors.length != other.customColors.length) {
+      return false;
+    }
+    for (var i = 0; i < customColors.length; i++) {
+      if (customColors[i] != other.customColors[i]) return false;
+    }
+    return true;
+  }
 
   @override
   int get hashCode => Object.hash(
@@ -231,6 +253,9 @@ final class PenSlotConfig {
         width,
         lineType,
         pressureSensitivity,
+        holdToShapeEnabled,
+        streamline,
+        Object.hashAll(customColors),
       );
 }
 
@@ -246,6 +271,7 @@ final class EditorToolState {
     this.penColorFollowsTheme = true,
     this.penLineType = StrokeLineType.solid,
     this.highlighterColorArgb = 0xFFFFE066,
+    this.highlighterCustomColors = const <int>[],
     this.penWidth = 2.6,
     this.highlighterWidth = 16.0,
     this.eraserMode = EraserMode.wholeStroke,
@@ -328,6 +354,7 @@ final class EditorToolState {
   final bool penColorFollowsTheme;
   final StrokeLineType penLineType;
   final int highlighterColorArgb;
+  final List<int> highlighterCustomColors;
   final double penWidth;
   final double highlighterWidth;
   final EraserMode eraserMode;
@@ -495,6 +522,7 @@ final class EditorToolState {
     bool? penColorFollowsTheme,
     StrokeLineType? penLineType,
     int? highlighterColorArgb,
+    List<int>? highlighterCustomColors,
     double? penWidth,
     double? highlighterWidth,
     EraserMode? eraserMode,
@@ -541,6 +569,8 @@ final class EditorToolState {
         penColorFollowsTheme: penColorFollowsTheme ?? this.penColorFollowsTheme,
         penLineType: penLineType ?? this.penLineType,
         highlighterColorArgb: highlighterColorArgb ?? this.highlighterColorArgb,
+        highlighterCustomColors:
+            highlighterCustomColors ?? this.highlighterCustomColors,
         penWidth: penWidth ?? this.penWidth,
         highlighterWidth: highlighterWidth ?? this.highlighterWidth,
         eraserMode: eraserMode ?? this.eraserMode,
@@ -595,6 +625,18 @@ final class EditorToolState {
     0xFFEA580C, // Burnt Orange
   ];
 
+  /// 8 fixed pen popover swatches (paired with Adaptive Ink as the 9th swatch).
+  static const List<int> penPopoverFixedPalette = <int>[
+    0xFF1A1D24, // Black
+    0xFFDC2626, // Red
+    0xFF06B6D4, // Cyan
+    0xFF10B981, // Green
+    0xFFFACC15, // Yellow
+    0xFFF97316, // Orange
+    0xFF8B5CF6, // Purple
+    0xFF1D4ED8, // Blue
+  ];
+
   static const List<int> shapePalette = <int>[
     0xFF1A1D24, // Ink Black
     0xFFFFFFFF, // Pure White (for dark paper)
@@ -611,5 +653,17 @@ final class EditorToolState {
     0xFF93C5FD, // Sky Blue
     0xFFF9A8D4, // Soft Pink
     0xFFFDBA74, // Peach
+  ];
+
+  /// Dedicated 8-color palette for the Highlighter popover.
+  static const List<int> highlighterPopoverPalette = <int>[
+    0xFFF8FAFC, // White / Light
+    0xFFCBD5E1, // Gray
+    0xFFFFE066, // Yellow
+    0xFF86EFAC, // Mint Green
+    0xFF93C5FD, // Sky Blue
+    0xFFF9A8D4, // Pink
+    0xFFFDBA74, // Peach Orange
+    0xFFC4B5FD, // Lavender
   ];
 }

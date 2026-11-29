@@ -11,7 +11,6 @@ import 'package:ink_notes/features/editor/rendering/page_canvas_painters.dart';
 import 'package:ink_notes/features/editor/state/canvas_controller.dart';
 import 'package:ink_notes/features/editor/state/notebook_editor_controller.dart';
 import 'package:ink_notes/features/editor/state/viewport_controller.dart';
-import 'package:ink_notes/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -211,9 +210,8 @@ void main() {
           customPaints.whereType<ActiveOverlayPainter>().single;
       expect(activeOverlay.includeHighlighter, isFalse);
 
-      // 3. Open Pen popover and tap one-tap thickness preset chip (5pt).
-      final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
-      await tester.tap(find.text(l10n.penFountain));
+      // 3. Open Pen 1 popover and tap one-tap thickness preset chip (5pt).
+      await tester.tap(find.byKey(const Key('toolbar_pen_slot_1')));
       await tester.pumpAndSettle();
       for (final label in const ['1.5', '3', '5', '8', '14']) {
         expect(find.byKey(ValueKey('pen_width_preset_$label')), findsOneWidget);

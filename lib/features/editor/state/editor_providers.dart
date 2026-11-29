@@ -112,8 +112,9 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     return List<PenSlotConfig>.unmodifiable(updated);
   }
 
-  /// Switches to one of the 3 persisted quick pen slots (`0`, `1`, or `2`),
-  /// applying its pen type, color, thickness, line style, and pressure profile.
+  /// Switches to one of the 3 persisted independent pen slots (`0`, `1`, or `2`),
+  /// applying its pen type, color, thickness, line style, pressure profile,
+  /// stabilization (`streamline`), and hold-for-straight-line setting.
   void selectPenSlot(int index) {
     final source = state.penSlots.length == EditorToolState.penSlotCount
         ? state.penSlots
@@ -133,6 +134,8 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
         penWidth: slot.width,
         penLineType: slot.lineType,
         pressureSensitivity: slot.pressureSensitivity,
+        holdToShapeEnabled: slot.holdToShapeEnabled,
+        streamline: slot.streamline,
       ),
     );
   }
@@ -166,6 +169,8 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
         penWidth: slot.width,
         penLineType: slot.lineType,
         pressureSensitivity: slot.pressureSensitivity,
+        holdToShapeEnabled: slot.holdToShapeEnabled,
+        streamline: slot.streamline,
       ),
     );
   }
@@ -223,6 +228,91 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
         penColorFollowsTheme: true,
         penSlots: _withUpdatedActiveSlot(
           (s) => s.copyWith(colorArgb: 0xFF1A1D24, colorFollowsTheme: true),
+        ),
+      ),
+    );
+  }
+
+  /// Adds [argb] to the active pen slot's saved custom colors (deduplicated,
+  /// max 12) and selects it as the active pen color.
+  void addCustomPenColor(int argb) {
+    final opaque = 0xFF000000 | (argb & 0x00FFFFFF);
+    _update(
+      state.copyWith(
+        penColorArgb: opaque,
+        penColorFollowsTheme: false,
+        penSlots: _withUpdatedActiveSlot((s) {
+          final nextColors = <int>[
+            for (final c in s.customColors)
+              if (c != opaque) c,
+            opaque,
+          ];
+          if (nextColors.length > 12) {
+            nextColors.removeRange(0, nextColors.length - 12);
+          }
+          return s.copyWith(
+            colorArgb: opaque,
+            colorFollowsTheme: false,
+            customColors: List<int>.unmodifiable(nextColors),
+          );
+        }),
+      ),
+    );
+  }
+
+  /// Removes [argb] from the active pen slot's saved custom colors.
+  void removeCustomPenColor(int argb) {
+    final opaque = 0xFF000000 | (argb & 0x00FFFFFF);
+    _update(
+      state.copyWith(
+        penSlots: _withUpdatedActiveSlot(
+          (s) => s.copyWith(
+            customColors: List<int>.unmodifiable(
+              s.customColors.where((c) => c != opaque),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Sets the highlighter color directly (even if another mode was active).
+  void setHighlighterColor(int argb) {
+    final opaque = 0xFF000000 | (argb & 0x00FFFFFF);
+    _update(state.copyWith(highlighterColorArgb: opaque));
+  }
+
+  /// Sets the highlighter stroke width directly (`6.0..42.0` pt).
+  void setHighlighterWidth(double width) {
+    _update(state.copyWith(highlighterWidth: width.clamp(6.0, 42.0)));
+  }
+
+  /// Adds [argb] to the saved custom highlighter palette and selects it.
+  void addCustomHighlighterColor(int argb) {
+    final opaque = 0xFF000000 | (argb & 0x00FFFFFF);
+    final nextColors = <int>[
+      for (final c in state.highlighterCustomColors)
+        if (c != opaque) c,
+      opaque,
+    ];
+    if (nextColors.length > 12) {
+      nextColors.removeRange(0, nextColors.length - 12);
+    }
+    _update(
+      state.copyWith(
+        highlighterColorArgb: opaque,
+        highlighterCustomColors: List<int>.unmodifiable(nextColors),
+      ),
+    );
+  }
+
+  /// Removes [argb] from the saved custom highlighter palette.
+  void removeCustomHighlighterColor(int argb) {
+    final opaque = 0xFF000000 | (argb & 0x00FFFFFF);
+    _update(
+      state.copyWith(
+        highlighterCustomColors: List<int>.unmodifiable(
+          state.highlighterCustomColors.where((c) => c != opaque),
         ),
       ),
     );
@@ -302,7 +392,13 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
   }
 
   void setStreamline(double value) {
-    _update(state.copyWith(streamline: value.clamp(0.0, 1.0)));
+    final clamped = value.clamp(0.0, 1.0);
+    _update(
+      state.copyWith(
+        streamline: clamped,
+        penSlots: _withUpdatedActiveSlot((s) => s.copyWith(streamline: clamped)),
+      ),
+    );
   }
 
   void setPressureSensitivity(double value) {
@@ -330,7 +426,14 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
   }
 
   void setHoldToShape(bool value) {
-    _update(state.copyWith(holdToShapeEnabled: value));
+    _update(
+      state.copyWith(
+        holdToShapeEnabled: value,
+        penSlots: _withUpdatedActiveSlot(
+          (s) => s.copyWith(holdToShapeEnabled: value),
+        ),
+      ),
+    );
   }
 
   void setSelectedShapeKind(PresetShapeKind kind) {

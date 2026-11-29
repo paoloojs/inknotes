@@ -81,12 +81,16 @@ final class EditorPreferencesStore {
               'width': slot.width,
               'lineType': slot.lineType.name,
               'pressureSensitivity': slot.pressureSensitivity,
+              'holdToShapeEnabled': slot.holdToShapeEnabled,
+              'streamline': slot.streamline,
+              'customColors': slot.customColors,
             },
         ],
         'penColorArgb': state.penColorArgb,
         'penColorFollowsTheme': state.penColorFollowsTheme,
         'penLineType': state.penLineType.name,
         'highlighterColorArgb': state.highlighterColorArgb,
+        'highlighterCustomColors': state.highlighterCustomColors,
         'penWidth': state.penWidth,
         'highlighterWidth': state.highlighterWidth,
         'eraserMode': state.eraserMode.name,
@@ -166,6 +170,10 @@ final class EditorPreferencesStore {
       0.0,
       1.0,
     );
+    final parsedStreamline =
+        _asDouble(json['streamline'], defaults.streamline, 0.0, 1.0);
+    final parsedHoldToShape =
+        _asBool(json['holdToShapeEnabled'], defaults.holdToShapeEnabled);
 
     final parsedPenSlots = _parsePenSlots(
       json['penSlots'],
@@ -176,6 +184,8 @@ final class EditorPreferencesStore {
         width: parsedPenWidth,
         lineType: parsedPenLineType,
         pressureSensitivity: parsedPressureSensitivity,
+        holdToShapeEnabled: parsedHoldToShape,
+        streamline: parsedStreamline,
       ),
     );
     final parsedActiveSlotIndex = _asInt(
@@ -194,6 +204,7 @@ final class EditorPreferencesStore {
       penLineType: parsedPenLineType,
       highlighterColorArgb:
           _asInt(json['highlighterColorArgb'], defaults.highlighterColorArgb),
+      highlighterCustomColors: _asIntList(json['highlighterCustomColors']),
       penWidth: parsedPenWidth,
       highlighterWidth: _asDouble(
         json['highlighterWidth'],
@@ -229,7 +240,7 @@ final class EditorPreferencesStore {
         defaults.lassoFilterStickyNotes,
       ),
       smoothing: _asDouble(json['smoothing'], defaults.smoothing, 0.0, 1.0),
-      streamline: _asDouble(json['streamline'], defaults.streamline, 0.0, 1.0),
+      streamline: parsedStreamline,
       pressureSensitivity: parsedPressureSensitivity,
       simulatePressure:
           _asBool(json['simulatePressure'], defaults.simulatePressure),
@@ -241,8 +252,7 @@ final class EditorPreferencesStore {
         json['scribbleEraseShapesAndHighlighters'],
         defaults.scribbleEraseShapesAndHighlighters,
       ),
-      holdToShapeEnabled:
-          _asBool(json['holdToShapeEnabled'], defaults.holdToShapeEnabled),
+      holdToShapeEnabled: parsedHoldToShape,
       selectedShapeKind: _enumByName(
         PresetShapeKind.values,
         json['selectedShapeKind'],
@@ -330,10 +340,36 @@ final class EditorPreferencesStore {
             0.0,
             1.0,
           ),
+          holdToShapeEnabled: _asBool(
+            map['holdToShapeEnabled'],
+            fallback.holdToShapeEnabled,
+          ),
+          streamline: _asDouble(
+            map['streamline'],
+            fallback.streamline,
+            0.0,
+            1.0,
+          ),
+          customColors: _asIntList(map['customColors']),
         ),
       );
     }
     return List<PenSlotConfig>.unmodifiable(parsed);
+  }
+
+  static List<int> _asIntList(Object? raw) {
+    if (raw is! List) return const <int>[];
+    final out = <int>[];
+    for (final item in raw) {
+      if (item is int) {
+        final opaque = 0xFF000000 | (item & 0x00FFFFFF);
+        if (!out.contains(opaque)) {
+          out.add(opaque);
+          if (out.length >= 12) break;
+        }
+      }
+    }
+    return List<int>.unmodifiable(out);
   }
 
   static T _enumByName<T extends Enum>(

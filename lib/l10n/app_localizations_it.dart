@@ -1295,4 +1295,61 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get stickyColorPink => 'Rosa';
+
+  @override
+  String penSlotTitle(int slot) {
+    return 'Penna $slot';
+  }
+
+  @override
+  String get penPopoverHoldStraightLine => 'Tieni premuto per linea dritta';
+
+  @override
+  String get penPopoverHoldStraightLineTooltip =>
+      'Tieni ferma la penna alla fine di un tratto per trasformarlo in una linea dritta o forma geometrica';
+
+  @override
+  String get penPopoverStabilizationTooltip =>
+      'Attenua il tremolio della mano durante la scrittura (0% = risposta istantanea senza latenza)';
+
+  @override
+  String get penPopoverColorLabel => 'Colore';
+
+  @override
+  String get penPopoverAddCustomColorTooltip =>
+      'Aggiungi colore personalizzato';
+
+  @override
+  String get penPopoverColorWheelTooltip => 'Selettore colore personalizzato';
+
+  @override
+  String get penPopoverRemoveCustomColorHint => 'Tieni premuto per rimuovere';
+
+  @override
+  String get penPopoverDecreaseTooltip => 'Diminuisci';
+
+  @override
+  String get penPopoverIncreaseTooltip => 'Aumenta';
+
+  @override
+  String get highlighterPopoverTitle => 'Evidenziatore';
+
+  @override
+  String get highlighterPreviewSample => 'Evidenzia i tuoi appunti';
+
+  @override
+  String get toolbarHighlighterTooltip =>
+      'Evidenziatore — tocca di nuovo per le opzioni';
+
+  @override
+  String get colorPickerTitle => 'Colore personalizzato';
+
+  @override
+  String get colorPickerHexLabel => 'Hex';
+
+  @override
+  String get colorPickerSaveToPalette => 'Salva e applica';
+
+  @override
+  String get colorPickerApply => 'Applica';
 }

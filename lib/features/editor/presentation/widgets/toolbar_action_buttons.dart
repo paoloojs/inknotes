@@ -431,8 +431,9 @@ class ToolbarMenuRow extends StatelessWidget {
   }
 }
 
-/// Compact quick-access pen slot button (`1` / `2` / `3`) showing the slot's
-/// color swatch (or adaptive split ink dot), shortcut badge, and active ring.
+/// Independent toolbar pen button (`Pen 1` / `Pen 2` / `Pen 3`) showing the
+/// slot's pen instrument icon, color dot (or adaptive split ink dot), localized
+/// title, and expandable options chevron when active.
 class ToolbarPenSlotButton extends StatelessWidget {
   const ToolbarPenSlotButton({
     super.key,
@@ -441,23 +442,22 @@ class ToolbarPenSlotButton extends StatelessWidget {
     required this.selected,
     required this.isDark,
     required this.onTap,
+    this.isPopoverOpen = false,
   });
 
   final int slotNumber;
   final PenSlotConfig slot;
   final bool selected;
+  final bool isPopoverOpen;
   final bool isDark;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final fg = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
-    final activeBg = isDark
-        ? const Color(0xFF1E3A5F)
-        : const Color(0xFFEFF6FF);
+    final fg = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
     final borderColor = selected
-        ? const Color(0xFF2563EB)
+        ? (isPopoverOpen ? const Color(0xFF93C5FD) : const Color(0xFF2563EB))
         : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1));
 
     final dotDecoration = slot.colorFollowsTheme
@@ -470,16 +470,20 @@ class ToolbarPenSlotButton extends StatelessWidget {
               colors: [Color(0xFF1A1D24), Color(0xFFF8FAFC)],
             ),
             border: Border.all(
-              color: isDark ? Colors.white38 : Colors.black26,
-              width: 0.8,
+              color: selected
+                  ? Colors.white70
+                  : (isDark ? Colors.white38 : Colors.black26),
+              width: 1.0,
             ),
           )
         : BoxDecoration(
             shape: BoxShape.circle,
             color: Color(slot.colorArgb),
             border: Border.all(
-              color: isDark ? Colors.white30 : Colors.black12,
-              width: 0.8,
+              color: selected
+                  ? Colors.white70
+                  : (isDark ? Colors.white30 : Colors.black12),
+              width: 1.0,
             ),
           );
 
@@ -492,40 +496,52 @@ class ToolbarPenSlotButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(10),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
-              color: selected ? activeBg : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
+              color: selected ? const Color(0xFF2563EB) : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: borderColor,
-                width: selected ? 1.6 : 1.0,
+                width: selected ? 1.4 : 1.0,
               ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Icon(
+                  penModeIcon(slot.penMode),
+                  size: 15,
+                  color: selected ? Colors.white : fg,
+                ),
+                const SizedBox(width: 4),
                 Container(
-                  width: 12,
-                  height: 12,
+                  width: 10,
+                  height: 10,
                   decoration: dotDecoration,
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  '$slotNumber',
+                  l10n.penSlotTitle(slotNumber),
                   style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                    color: selected
-                        ? (isDark
-                            ? const Color(0xFF93C5FD)
-                            : const Color(0xFF1D4ED8))
-                        : fg,
+                    fontSize: 11.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: selected ? Colors.white : fg,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
+                if (selected) ...[
+                  const SizedBox(width: 2),
+                  Icon(
+                    isPopoverOpen
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    size: 15,
+                    color: Colors.white.withValues(alpha: 0.9),
+                  ),
+                ],
               ],
             ),
           ),

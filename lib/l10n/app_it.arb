@@ -405,5 +405,25 @@
 
   "stickyColorYellow": "Giallo",
   "stickyColorBlue": "Azzurro",
-  "stickyColorPink": "Rosa"
+  "stickyColorPink": "Rosa",
+
+  "penSlotTitle": "Penna {slot}",
+  "penPopoverHoldStraightLine": "Tieni premuto per linea dritta",
+  "penPopoverHoldStraightLineTooltip": "Tieni ferma la penna alla fine di un tratto per trasformarlo in una linea dritta o forma geometrica",
+  "penPopoverStabilizationTooltip": "Attenua il tremolio della mano durante la scrittura (0% = risposta istantanea senza latenza)",
+  "penPopoverColorLabel": "Colore",
+  "penPopoverAddCustomColorTooltip": "Aggiungi colore personalizzato",
+  "penPopoverColorWheelTooltip": "Selettore colore personalizzato",
+  "penPopoverRemoveCustomColorHint": "Tieni premuto per rimuovere",
+  "penPopoverDecreaseTooltip": "Diminuisci",
+  "penPopoverIncreaseTooltip": "Aumenta",
+
+  "highlighterPopoverTitle": "Evidenziatore",
+  "highlighterPreviewSample": "Evidenzia i tuoi appunti",
+  "toolbarHighlighterTooltip": "Evidenziatore — tocca di nuovo per le opzioni",
+
+  "colorPickerTitle": "Colore personalizzato",
+  "colorPickerHexLabel": "Hex",
+  "colorPickerSaveToPalette": "Salva e applica",
+  "colorPickerApply": "Applica"
 }

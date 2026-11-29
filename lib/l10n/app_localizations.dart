@@ -2317,6 +2317,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pink'**
   String get stickyColorPink;
+
+  /// No description provided for @penSlotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen {slot}'**
+  String penSlotTitle(int slot);
+
+  /// No description provided for @penPopoverHoldStraightLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold for straight line'**
+  String get penPopoverHoldStraightLine;
+
+  /// No description provided for @penPopoverHoldStraightLineTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the stylus still at the end of a stroke to snap into a straight line or geometric shape'**
+  String get penPopoverHoldStraightLineTooltip;
+
+  /// No description provided for @penPopoverStabilizationTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooths hand tremor while drawing (0% = zero-lag raw response)'**
+  String get penPopoverStabilizationTooltip;
+
+  /// No description provided for @penPopoverColorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get penPopoverColorLabel;
+
+  /// No description provided for @penPopoverAddCustomColorTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Add custom color'**
+  String get penPopoverAddCustomColorTooltip;
+
+  /// No description provided for @penPopoverColorWheelTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom color picker'**
+  String get penPopoverColorWheelTooltip;
+
+  /// No description provided for @penPopoverRemoveCustomColorHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press to remove'**
+  String get penPopoverRemoveCustomColorHint;
+
+  /// No description provided for @penPopoverDecreaseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease'**
+  String get penPopoverDecreaseTooltip;
+
+  /// No description provided for @penPopoverIncreaseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase'**
+  String get penPopoverIncreaseTooltip;
+
+  /// No description provided for @highlighterPopoverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlighter'**
+  String get highlighterPopoverTitle;
+
+  /// No description provided for @highlighterPreviewSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight your notes'**
+  String get highlighterPreviewSample;
+
+  /// No description provided for @toolbarHighlighterTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlighter — tap again for options'**
+  String get toolbarHighlighterTooltip;
+
+  /// No description provided for @colorPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Color'**
+  String get colorPickerTitle;
+
+  /// No description provided for @colorPickerHexLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hex'**
+  String get colorPickerHexLabel;
+
+  /// No description provided for @colorPickerSaveToPalette.
+  ///
+  /// In en, this message translates to:
+  /// **'Save & Apply'**
+  String get colorPickerSaveToPalette;
+
+  /// No description provided for @colorPickerApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get colorPickerApply;
 }
 
 class _AppLocalizationsDelegate

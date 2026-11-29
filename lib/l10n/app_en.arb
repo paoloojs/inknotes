@@ -696,5 +696,30 @@
 
   "stickyColorYellow": "Yellow",
   "stickyColorBlue": "Sky blue",
-  "stickyColorPink": "Pink"
+  "stickyColorPink": "Pink",
+
+  "penSlotTitle": "Pen {slot}",
+  "@penSlotTitle": {
+    "placeholders": {
+      "slot": {"type": "int"}
+    }
+  },
+  "penPopoverHoldStraightLine": "Hold for straight line",
+  "penPopoverHoldStraightLineTooltip": "Hold the stylus still at the end of a stroke to snap into a straight line or geometric shape",
+  "penPopoverStabilizationTooltip": "Smooths hand tremor while drawing (0% = zero-lag raw response)",
+  "penPopoverColorLabel": "Color",
+  "penPopoverAddCustomColorTooltip": "Add custom color",
+  "penPopoverColorWheelTooltip": "Custom color picker",
+  "penPopoverRemoveCustomColorHint": "Long-press to remove",
+  "penPopoverDecreaseTooltip": "Decrease",
+  "penPopoverIncreaseTooltip": "Increase",
+
+  "highlighterPopoverTitle": "Highlighter",
+  "highlighterPreviewSample": "Highlight your notes",
+  "toolbarHighlighterTooltip": "Highlighter — tap again for options",
+
+  "colorPickerTitle": "Custom Color",
+  "colorPickerHexLabel": "Hex",
+  "colorPickerSaveToPalette": "Save & Apply",
+  "colorPickerApply": "Apply"
 }

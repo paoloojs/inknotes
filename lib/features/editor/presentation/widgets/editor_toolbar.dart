@@ -8,6 +8,7 @@ import '../../domain/editor_tool_state.dart';
 import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
 import 'eraser_settings_popover.dart';
+import 'highlighter_settings_popover.dart';
 import 'lasso_settings_popover.dart';
 import 'page_menu_button.dart';
 import 'pen_settings_popover.dart';
@@ -60,6 +61,7 @@ class EditorToolbar extends ConsumerStatefulWidget {
 
 class _EditorToolbarState extends ConsumerState<EditorToolbar> {
   bool _showPenPopover = false;
+  bool _showHighlighterPopover = false;
   bool _showEraserPopover = false;
   bool _showLassoPopover = false;
   bool _showShapePopover = false;
@@ -67,12 +69,14 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
 
   void _closeAllPopovers() {
     if (_showPenPopover ||
+        _showHighlighterPopover ||
         _showEraserPopover ||
         _showLassoPopover ||
         _showShapePopover ||
         _showTuningPanel) {
       setState(() {
         _showPenPopover = false;
+        _showHighlighterPopover = false;
         _showEraserPopover = false;
         _showLassoPopover = false;
         _showShapePopover = false;
@@ -90,6 +94,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
       setState(() {
         _showPenPopover = !_showPenPopover;
         if (_showPenPopover) {
+          _showHighlighterPopover = false;
           _showTuningPanel = false;
           _showEraserPopover = false;
           _showLassoPopover = false;
@@ -102,23 +107,22 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
     }
   }
 
-  void _handlePenButtonTap(EditorToolState state, EditorToolNotifier notifier) {
-    if (!state.isPenActive) {
-      notifier.activatePen();
-      setState(() {
-        _showTuningPanel = false;
-        _showEraserPopover = false;
-        _showLassoPopover = false;
-        _showShapePopover = false;
-      });
+  void _handleHighlighterButtonTap(
+    EditorToolState state,
+    EditorToolNotifier notifier,
+  ) {
+    if (state.activeMode != EditorActiveMode.highlighter) {
+      notifier.selectMode(EditorActiveMode.highlighter);
+      _closeAllPopovers();
     } else {
       setState(() {
-        _showPenPopover = !_showPenPopover;
-        if (_showPenPopover) {
-          _showTuningPanel = false;
+        _showHighlighterPopover = !_showHighlighterPopover;
+        if (_showHighlighterPopover) {
+          _showPenPopover = false;
           _showEraserPopover = false;
           _showLassoPopover = false;
           _showShapePopover = false;
+          _showTuningPanel = false;
         }
       });
     }
@@ -130,18 +134,13 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
   ) {
     if (state.activeMode != EditorActiveMode.strokeEraser) {
       notifier.selectMode(EditorActiveMode.strokeEraser);
-      setState(() {
-        _showPenPopover = false;
-        _showLassoPopover = false;
-        _showShapePopover = false;
-        _showTuningPanel = false;
-        _showEraserPopover = false;
-      });
+      _closeAllPopovers();
     } else {
       setState(() {
         _showEraserPopover = !_showEraserPopover;
         if (_showEraserPopover) {
           _showPenPopover = false;
+          _showHighlighterPopover = false;
           _showLassoPopover = false;
           _showShapePopover = false;
           _showTuningPanel = false;
@@ -156,18 +155,13 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
   ) {
     if (state.activeMode != EditorActiveMode.lasso) {
       notifier.selectMode(EditorActiveMode.lasso);
-      setState(() {
-        _showPenPopover = false;
-        _showEraserPopover = false;
-        _showShapePopover = false;
-        _showTuningPanel = false;
-        _showLassoPopover = false;
-      });
+      _closeAllPopovers();
     } else {
       setState(() {
         _showLassoPopover = !_showLassoPopover;
         if (_showLassoPopover) {
           _showPenPopover = false;
+          _showHighlighterPopover = false;
           _showEraserPopover = false;
           _showShapePopover = false;
           _showTuningPanel = false;
@@ -184,6 +178,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
       notifier.selectMode(EditorActiveMode.shape);
       setState(() {
         _showPenPopover = false;
+        _showHighlighterPopover = false;
         _showEraserPopover = false;
         _showLassoPopover = false;
         _showTuningPanel = false;
@@ -194,6 +189,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
         _showShapePopover = !_showShapePopover;
         if (_showShapePopover) {
           _showPenPopover = false;
+          _showHighlighterPopover = false;
           _showEraserPopover = false;
           _showLassoPopover = false;
           _showTuningPanel = false;
@@ -204,17 +200,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
 
   void _selectNonPenMode(EditorActiveMode mode, EditorToolNotifier notifier) {
     notifier.selectMode(mode);
-    if (_showPenPopover ||
-        _showEraserPopover ||
-        _showLassoPopover ||
-        _showShapePopover) {
-      setState(() {
-        _showPenPopover = false;
-        _showEraserPopover = false;
-        _showLassoPopover = false;
-        _showShapePopover = false;
-      });
-    }
+    _closeAllPopovers();
   }
 
   @override
@@ -240,7 +226,6 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
       builder: (context, _) {
         final activePage = notebook.currentPage;
         final canvasController = activePage.canvasController;
-        final activePenMode = state.selectedPenMode;
 
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -457,21 +442,8 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                     ),
                     ToolbarDivider(isDark: isDark),
 
-                    // Unified Goodnotes-style "Pen" dropdown button
-                    ToolbarDropdownToolButton(
-                      tooltip: l10n.toolbarPenTooltip(
-                        localizedPenLabel(l10n, activePenMode),
-                      ),
-                      icon: penModeIcon(activePenMode),
-                      label: localizedPenLabel(l10n, activePenMode),
-                      selected: state.isPenActive && !state.readOnlyMode,
-                      isPopoverOpen: _showPenPopover && !state.readOnlyMode,
-                      fgPrimary: fgPrimary,
-                      fgMuted: fgMuted,
-                      onTap: () => _handlePenButtonTap(state, notifier),
-                    ),
-
-                    // 3 Quick Pen Slots (persisted + 1/2/3 keyboard shortcuts)
+                    // 3 Independent Pen Slots (Pen 1 / Pen 2 / Pen 3 — tap selects,
+                    // 2nd tap on active pen opens its dedicated settings popover)
                     for (var i = 0; i < state.penSlots.length; i++)
                       ToolbarPenSlotButton(
                         key: Key('toolbar_pen_slot_${i + 1}'),
@@ -480,20 +452,31 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                         selected: state.isPenActive &&
                             !state.readOnlyMode &&
                             state.activePenSlotIndex == i,
+                        isPopoverOpen: _showPenPopover &&
+                            state.isPenActive &&
+                            !state.readOnlyMode &&
+                            state.activePenSlotIndex == i,
                         isDark: isDark,
                         onTap: () => _handlePenSlotTap(i, state, notifier),
                       ),
 
-                    ToolbarToolButton(
+                    // Highlighter dropdown button (2nd tap opens Highlighter popover)
+                    ToolbarDropdownToolButton(
+                      key: const Key('toolbar_highlighter_button'),
+                      tooltip: l10n.toolbarHighlighterTooltip,
                       icon: Icons.border_color_rounded,
                       label: l10n.toolbarHighlighter,
-                      selected:
-                          state.activeMode == EditorActiveMode.highlighter,
-                      isDark: isDark,
-                      onTap: () => _selectNonPenMode(
-                        EditorActiveMode.highlighter,
-                        notifier,
-                      ),
+                      selected: state.activeMode ==
+                              EditorActiveMode.highlighter &&
+                          !state.readOnlyMode,
+                      isPopoverOpen: _showHighlighterPopover &&
+                          state.activeMode == EditorActiveMode.highlighter &&
+                          !state.readOnlyMode,
+                      fgPrimary: fgPrimary,
+                      fgMuted: fgMuted,
+                      horizontalPadding: 9,
+                      fontWeight: FontWeight.w600,
+                      onTap: () => _handleHighlighterButtonTap(state, notifier),
                     ),
                     // Eraser dropdown button (custom vector icon + chevron)
                     ToolbarDropdownToolButton(
@@ -583,17 +566,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                       selected: false,
                       isDark: isDark,
                       onTap: () {
-                        if (_showPenPopover ||
-                            _showEraserPopover ||
-                            _showLassoPopover ||
-                            _showShapePopover) {
-                          setState(() {
-                            _showPenPopover = false;
-                            _showEraserPopover = false;
-                            _showLassoPopover = false;
-                            _showShapePopover = false;
-                          });
-                        }
+                        _closeAllPopovers();
                         widget.onInsertImage();
                       },
                     ),
@@ -734,6 +707,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                         _showTuningPanel = !_showTuningPanel;
                         if (_showTuningPanel) {
                           _showPenPopover = false;
+                          _showHighlighterPopover = false;
                           _showEraserPopover = false;
                           _showLassoPopover = false;
                           _showShapePopover = false;
@@ -764,10 +738,20 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
               ),
             ),
 
-            if (_showPenPopover)
+            if (_showPenPopover && state.isPenActive && !state.readOnlyMode)
               PenSettingsPopover(
                 state: state,
                 notifier: notifier,
+                onClose: _closeAllPopovers,
+              ),
+
+            if (_showHighlighterPopover &&
+                state.activeMode == EditorActiveMode.highlighter &&
+                !state.readOnlyMode)
+              HighlighterSettingsPopover(
+                state: state,
+                notifier: notifier,
+                onClose: _closeAllPopovers,
               ),
 
             if (_showEraserPopover &&

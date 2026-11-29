@@ -1287,4 +1287,59 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stickyColorPink => 'Pink';
+
+  @override
+  String penSlotTitle(int slot) {
+    return 'Pen $slot';
+  }
+
+  @override
+  String get penPopoverHoldStraightLine => 'Hold for straight line';
+
+  @override
+  String get penPopoverHoldStraightLineTooltip =>
+      'Hold the stylus still at the end of a stroke to snap into a straight line or geometric shape';
+
+  @override
+  String get penPopoverStabilizationTooltip =>
+      'Smooths hand tremor while drawing (0% = zero-lag raw response)';
+
+  @override
+  String get penPopoverColorLabel => 'Color';
+
+  @override
+  String get penPopoverAddCustomColorTooltip => 'Add custom color';
+
+  @override
+  String get penPopoverColorWheelTooltip => 'Custom color picker';
+
+  @override
+  String get penPopoverRemoveCustomColorHint => 'Long-press to remove';
+
+  @override
+  String get penPopoverDecreaseTooltip => 'Decrease';
+
+  @override
+  String get penPopoverIncreaseTooltip => 'Increase';
+
+  @override
+  String get highlighterPopoverTitle => 'Highlighter';
+
+  @override
+  String get highlighterPreviewSample => 'Highlight your notes';
+
+  @override
+  String get toolbarHighlighterTooltip => 'Highlighter — tap again for options';
+
+  @override
+  String get colorPickerTitle => 'Custom Color';
+
+  @override
+  String get colorPickerHexLabel => 'Hex';
+
+  @override
+  String get colorPickerSaveToPalette => 'Save & Apply';
+
+  @override
+  String get colorPickerApply => 'Apply';
 }
