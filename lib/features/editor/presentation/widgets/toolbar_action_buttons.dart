@@ -47,30 +47,30 @@ class ToolbarToolButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final fg = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 1.5),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(9),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
           decoration: BoxDecoration(
             color: selected ? const Color(0xFF2563EB) : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(9),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 icon,
-                size: 16,
+                size: 15,
                 color: selected ? Colors.white : fg,
               ),
-              const SizedBox(width: 5),
+              const SizedBox(width: 4),
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                   color: selected ? Colors.white : fg,
                 ),
@@ -96,7 +96,7 @@ class ToolbarDropdownToolButton extends StatelessWidget {
     required this.fgPrimary,
     required this.fgMuted,
     required this.onTap,
-    this.horizontalPadding = 10,
+    this.horizontalPadding = 8,
     this.fontWeight = FontWeight.w700,
   }) : assert(icon != null || iconWidget != null);
 
@@ -117,19 +117,19 @@ class ToolbarDropdownToolButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 1.5),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(9),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             padding: EdgeInsets.symmetric(
               horizontal: horizontalPadding,
-              vertical: 6,
+              vertical: 5,
             ),
             decoration: BoxDecoration(
               color: selected ? const Color(0xFF2563EB) : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(9),
               border: isPopoverOpen
                   ? Border.all(color: const Color(0xFF60A5FA))
                   : null,
@@ -142,24 +142,24 @@ class ToolbarDropdownToolButton extends StatelessWidget {
                 else
                   Icon(
                     icon,
-                    size: 16,
+                    size: 15,
                     color: selected ? Colors.white : fgPrimary,
                   ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 4),
                 Text(
                   label,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 11.5,
                     fontWeight: fontWeight,
                     color: selected ? Colors.white : fgPrimary,
                   ),
                 ),
-                const SizedBox(width: 2),
+                const SizedBox(width: 1),
                 Icon(
                   isPopoverOpen
                       ? Icons.keyboard_arrow_up_rounded
                       : Icons.keyboard_arrow_down_rounded,
-                  size: 16,
+                  size: 15,
                   color: selected
                       ? Colors.white.withValues(alpha: 0.9)
                       : fgMuted,
@@ -207,94 +207,15 @@ class ToolbarIconAction extends StatelessWidget {
         onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(8),
         child: Container(
-          padding: const EdgeInsets.all(7),
+          padding: const EdgeInsets.all(5.5),
           decoration: BoxDecoration(
             color: active ? activeBg : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(
             icon,
-            size: 18,
+            size: 17,
             color: enabled ? enabledFg : disabledFg,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Adaptive light/dark ink color swatch (black on light paper, white on dark).
-class ToolbarAdaptiveColorDot extends StatelessWidget {
-  const ToolbarAdaptiveColorDot({
-    super.key,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return Tooltip(
-      message: l10n.toolbarAdaptiveInkTooltip,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          width: 22,
-          height: 22,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              stops: [0.5, 0.5],
-              colors: [Color(0xFF1A1D24), Color(0xFFF8FAFC)],
-            ),
-            border: Border.all(
-              color: selected ? const Color(0xFF60A5FA) : Colors.white38,
-              width: selected ? 2.4 : 1.0,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Circular color swatch dot for quick palette selection.
-class ToolbarColorDot extends StatelessWidget {
-  const ToolbarColorDot({
-    super.key,
-    required this.argb,
-    required this.selected,
-    required this.isDark,
-    required this.onTap,
-  });
-
-  final int argb;
-  final bool selected;
-  final bool isDark;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 3),
-        width: 22,
-        height: 22,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Color(argb),
-          border: Border.all(
-            color: selected
-                ? const Color(0xFF60A5FA)
-                : (isDark ? Colors.white24 : Colors.black12),
-            width: selected ? 2.4 : 1.0,
           ),
         ),
       ),
@@ -395,8 +316,8 @@ class ToolbarDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: 1,
-      height: 22,
-      margin: const EdgeInsets.symmetric(horizontal: 8),
+      height: 20,
+      margin: const EdgeInsets.symmetric(horizontal: 5),
       color: isDark ? const Color(0xFF2B3548) : const Color(0xFFE2E8F0),
     );
   }
@@ -488,21 +409,19 @@ class ToolbarPenSlotButton extends StatelessWidget {
           );
 
     return Tooltip(
-      message: l10n.toolbarPenSlotTooltip(
-        slotNumber,
-        localizedPenLabel(l10n, slot.penMode),
-      ),
+      message:
+          '${l10n.penSlotTitle(slotNumber)} — ${localizedPenLabel(l10n, slot.penMode)}',
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 1.5),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(9),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 5),
             decoration: BoxDecoration(
               color: selected ? const Color(0xFF2563EB) : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(9),
               border: Border.all(
                 color: borderColor,
                 width: selected ? 1.4 : 1.0,
@@ -513,32 +432,32 @@ class ToolbarPenSlotButton extends StatelessWidget {
               children: [
                 Icon(
                   penModeIcon(slot.penMode),
-                  size: 15,
+                  size: 14.5,
                   color: selected ? Colors.white : fg,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 3.5),
                 Container(
-                  width: 10,
-                  height: 10,
+                  width: 9,
+                  height: 9,
                   decoration: dotDecoration,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 3.5),
                 Text(
-                  l10n.penSlotTitle(slotNumber),
+                  '$slotNumber',
                   style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    fontSize: 11,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                     color: selected ? Colors.white : fg,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
                 if (selected) ...[
-                  const SizedBox(width: 2),
+                  const SizedBox(width: 1),
                   Icon(
                     isPopoverOpen
                         ? Icons.keyboard_arrow_up_rounded
                         : Icons.keyboard_arrow_down_rounded,
-                    size: 15,
+                    size: 14,
                     color: Colors.white.withValues(alpha: 0.9),
                   ),
                 ],

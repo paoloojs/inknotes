@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_notes/app/app.dart';
@@ -487,6 +488,117 @@ void main() {
         await tester.runAsync(
           () => container.read(editorToolProvider.notifier).flushSave(),
         );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
+
+    testWidgets(
+      'Responsive 3-zone EditorToolbar: zero overflow at 1440px and 900px, right controls stay inside viewport, no inline color swatches, mouse wheel scrolls center strip',
+      (tester) async {
+        final tempDir = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('inknotes_toolbar_resp_'),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            appDirectoriesProvider.overrideWithValue(
+              AppDirectories(overrideRootDir: tempDir!),
+            ),
+            screenWakeLockServiceProvider.overrideWithValue(
+              const NoopScreenWakeLockService(),
+            ),
+          ],
+        );
+        addTearDown(() async {
+          await tester.runAsync(() async {
+            await container.read(editorToolProvider.notifier).flushSave();
+            container.dispose();
+            if (await tempDir.exists()) {
+              try {
+                await tempDir.delete(recursive: true);
+              } on FileSystemException {
+                await Future<void>.delayed(const Duration(milliseconds: 50));
+                if (await tempDir.exists()) {
+                  await tempDir.delete(recursive: true);
+                }
+              }
+            }
+          });
+        });
+
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).ensureLoaded(),
+        );
+
+        Future<void> verifyAtWidth(double width) async {
+          await tester.binding.setSurfaceSize(Size(width, 800));
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: const InkNotesApp(home: EditorScreen()),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'No RenderFlex overflow or layout exception at ${width}px',
+          );
+
+          final l10n =
+              AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
+
+          // Inline color swatches must no longer be present in the toolbar.
+          expect(
+            find.byTooltip(l10n.toolbarAdaptiveInkTooltip),
+            findsNothing,
+          );
+
+          // Left-zone & right-zone controls must stay fully inside viewport.
+          final readOnlyRect =
+              tester.getRect(find.byKey(const Key('toolbar_read_only_button')));
+          final tuningRect =
+              tester.getRect(find.byKey(const Key('toolbar_tuning_button')));
+          final sidebarRect =
+              tester.getRect(find.byKey(const Key('toolbar_sidebar_button')));
+
+          expect(sidebarRect.left, greaterThanOrEqualTo(0.0));
+          expect(readOnlyRect.left, greaterThanOrEqualTo(0.0));
+          expect(readOnlyRect.right, lessThanOrEqualTo(width));
+          expect(tuningRect.left, greaterThanOrEqualTo(0.0));
+          expect(tuningRect.right, lessThanOrEqualTo(width));
+          expect(readOnlyRect.right, lessThanOrEqualTo(tuningRect.left + 1.0));
+        }
+
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        // 1. Wide desktop window (1440px).
+        await verifyAtWidth(1440);
+
+        // 2. Narrow window (900px) — right zone stays fully visible & center scrolls via wheel.
+        await verifyAtWidth(900);
+
+        final scrollableFinder = find.descendant(
+          of: find.byKey(const Key('toolbar_center_scroll')),
+          matching: find.byType(Scrollable),
+        );
+        expect(scrollableFinder, findsOneWidget);
+        final scrollState = tester.state<ScrollableState>(scrollableFinder);
+        expect(scrollState.position.maxScrollExtent, greaterThan(0.0));
+        final beforeOffset = scrollState.position.pixels;
+
+        final centerRect =
+            tester.getRect(find.byKey(const Key('toolbar_center_scroll')));
+        tester.binding.handlePointerEvent(
+          PointerScrollEvent(
+            position: centerRect.center,
+            scrollDelta: const Offset(0, 120),
+          ),
+        );
+        await tester.pump();
+        expect(scrollState.position.pixels, greaterThan(beforeOffset));
+
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(milliseconds: 50));
       },
