@@ -7,13 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
 ### Added
 
-- **Milestone 9 — Outline/TOC, Jump to Page N, In-Notebook Search & PDF Reading Filters:**
+- **Milestone 9 — Navigation, Search & PDF Reading:**
   - **3-Tab Editor Sidebar (`Pages` | `Outline` | `Bookmarks`):** Added drag-and-drop page reordering (`ReorderableListView.builder` with persisted order), manual page outline headings (`PageSidecarData.outlineTitle`, backwards-compatible sidecar JSON), and automatic hierarchical PDF Table of Contents loaded via `pdfrx` (`PdfDocument.loadOutline`) that stays synchronized across page reorderings.
-  - **"Go to page N" Dialog (`Ctrl+G`):** Accessible from the toolbar page indicator, page menu, and `Ctrl+G` shortcut with `1..N` range validation.
-  - **Async In-Notebook Search (`Ctrl+F`):** Floating search overlay scanning manual outline titles, text boxes, sticky notes, and cached PDF page text (`pdfrx` `loadText`) case-insensitively with context snippets, match navigation, and automatic lazy hydration of unvisited pages.
+  - **"Jump to Page N" Dialog (`Ctrl+G`):** Accessible from the toolbar page indicator, page menu, and `Ctrl+G` shortcut with `1..N` range validation.
+  - **Debounced Async In-Notebook Search (`Ctrl+F`):** Floating search overlay scanning manual outline headings, text boxes, sticky notes, and cached PDF page text (`pdfrx` `loadText`) case-insensitively with context snippets, match navigation, and automatic lazy hydration of unvisited pages.
   - **Screen-Only PDF Reading Filters (`Original` / `Night` / `Sepia`):** Persisted in `preferences.json` and applied strictly on screen via `ColorFilter.matrix` on `PdfPageLayer` without re-rasterizing PDFium bitmaps or altering vector PDF exports.
+- **Tools, 2D/3D STEM Shapes & Universal Rotation:**
+  - **3 Independent Configurable Pens (`Pen 1` / `Pen 2` / `Pen 3`):** Each slot independently stores its pen type, line style (`Solid` / `Dashed` / `Dotted`), per-slot *Hold for straight line* toggle, thickness, stabilization, and saved custom colors, backed by a live sine-wave preview popover.
+  - **Pure-Flutter HSV + Hex Color Picker & Live-Preview Highlighter Popover:** Added an offline HSV wheel + Hex input color dialog and a live-preview Highlighter configuration popover.
+  - **21-Shape 2D & 3D STEM Library:** Expanded preset shapes to 12 2D primitives and 9 3D STEM solids with dashed hidden back edges, a 2-page shape popover with fill / no-fill controls, and a 7-action contextual floating shape toolbar.
+  - **Universal Rotation with Magnetic `15°` Snap:** Enabled smooth continuous rotation with magnetic `15°` snapping, live degree readout, and atomic Undo/Redo across both Lasso selections (handwriting, Hold-to-Shape strokes, and mixed object selections) and direct selection of all page objects (`Shape`, `Text`, `Sticky Note`, `Image`) with faithful rotated rendering in PNG region screenshots and vector PDF export.
+
+### Changed
+
+- **Performance — Unified `IncrementalStrokeOutlineBuilder` stages:** Unified causal streaming, live `tail()`, and committed `finish()` paths via checkpoint/rollback in `outline_builder.dart` (reduced from 1151 to 786 lines with zero duplicate stage formulas, guarded by the T5 no-side-effects invariant, achieving `4.16×` faster `finish()` on 5000-point strokes).
+- **Responsive 3-Zone Anti-Clipping `EditorToolbar`:** Reorganized the editor toolbar into 3 responsive zones with mouse-wheel horizontal scrolling and removed redundant inline color swatches.
+- **Architecture — `PageObjectsBridge` migration:** Completed migration of page-object callbacks from `CanvasController` to `PageObjectsBridge`.
+
+### Fixed
+
+- **Binary Codec Hardening:** Added preventive bounds-checking in `InkBinaryCodec.decode` so truncated or corrupted `.ink` payloads fail cleanly with a strict `FormatException`.
+- **Localization Cleanup:** Removed remaining hardcoded Italian domain labels in favor of ARB-localized strings.
+- **Lasso Rotation Handle Accessibility:** Fixed `LassoFloatingToolbar` overlapping the Lasso rotation handle by automatically positioning the toolbar clear of the handle across all viewport bounds, zoom levels, and page rotations.
+- **Lint & Verification:** Enabled the `unawaited_futures` lint rule with 0 analyzer issues and 202/202 passing tests.
 
 ## [0.2.1] - 2026-11-29
 
@@ -76,7 +96,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/paoloojs/inknotes/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/paoloojs/inknotes/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/paoloojs/inknotes/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/paoloojs/inknotes/releases/tag/v0.1.0
