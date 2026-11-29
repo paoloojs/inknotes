@@ -6,12 +6,42 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_notes/core/ink_engine/ink_engine.dart';
 import 'package:ink_notes/features/editor/domain/editor_tool_state.dart';
 import 'package:ink_notes/features/editor/rendering/page_canvas_painters.dart';
+import 'package:ink_notes/features/editor/rendering/stroke_renderer.dart';
 import 'package:ink_notes/features/editor/state/canvas_controller.dart';
+
+/// A pixel counts as "ink" when it differs substantially from white paper.
+bool _ink(Uint8List d, int i) => 765 - (d[i] + d[i + 1] + d[i + 2]) > 384;
+
+/// Counts ink pixels in [a] with no ink pixel in [b] within [tol] px,
+/// plus the symmetric count for [b] against [a].
+int _maskMismatch(Uint8List a, Uint8List b, int w, int h, {int tol = 1}) {
+  bool near(Uint8List m, int x, int y) {
+    for (var dy = -tol; dy <= tol; dy++) {
+      for (var dx = -tol; dx <= tol; dx++) {
+        final xx = x + dx;
+        final yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        if (_ink(m, (yy * w + xx) * 4)) return true;
+      }
+    }
+    return false;
+  }
+
+  var n = 0;
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final i = (y * w + x) * 4;
+      if (_ink(a, i) && !near(b, x, y)) n++;
+      if (_ink(b, i) && !near(a, x, y)) n++;
+    }
+  }
+  return n;
+}
 
 /// Drives [CanvasController] with a realistic ~900-point 120 Hz stroke,
 /// rasterizes the live view (baked chunks + live tail) immediately before
 /// `endPointer`, then rasterizes the committed view after `endPointer`, and
-/// compares both bitmaps pixel-by-pixel.
+/// compares both bitmaps using both the mask mismatch metric and AA diff count.
 Future<_PixelDiffResult> _measureLiveVsCommitted({
   required EditorActiveMode mode,
   required bool hasHardwarePressure,
@@ -45,9 +75,6 @@ Future<_PixelDiffResult> _measureLiveVsCommitted({
     holdToShapeEnabled: false,
   );
 
-  // Generate samples at 120 Hz (~8333 us spacing) along a C-infinity smooth
-  // serpentine curve (no discontinuous jumps) spanning the page, with
-  // >= 2.2 px per tick and smooth speed/pressure variation.
   final samples = <({Vec2 pos, double pressure, int ts})>[];
   for (var i = 0; i < totalSamples; i++) {
     final t = i / (totalSamples - 1);
@@ -118,22 +145,48 @@ Future<_PixelDiffResult> _measureLiveVsCommitted({
     ).paint(canvas, size);
   });
 
+  final stats = _compareBitmaps(
+    liveBytes,
+    committedBytes,
+    width,
+    height,
+    channelTolerance: channelTolerance,
+  );
+
+  return _PixelDiffResult(
+    maskMismatch: stats.maskMismatch,
+    diffPixels: stats.diffPixels,
+    strokePixels: stats.strokePixels,
+    maxChannelDiff: stats.maxChannelDiff,
+    bakedChunks: bakedChunks,
+    activePointCount: activePointCount,
+    committedPointCount: controller.document.strokes.single.points.length,
+  );
+}
+
+({int maskMismatch, int diffPixels, int strokePixels, int maxChannelDiff})
+    _compareBitmaps(
+  Uint8List a,
+  Uint8List b,
+  int width,
+  int height, {
+  int channelTolerance = 24,
+}) {
   var diffPixels = 0;
   var strokePixels = 0;
   var maxChannelDiff = 0;
 
-  for (var i = 0; i < liveBytes.length; i += 4) {
-    final lr = liveBytes[i];
-    final lg = liveBytes[i + 1];
-    final lb = liveBytes[i + 2];
-    final la = liveBytes[i + 3];
+  for (var i = 0; i < a.length; i += 4) {
+    final lr = a[i];
+    final lg = a[i + 1];
+    final lb = a[i + 2];
+    final la = a[i + 3];
 
-    final cr = committedBytes[i];
-    final cg = committedBytes[i + 1];
-    final cb = committedBytes[i + 2];
-    final ca = committedBytes[i + 3];
+    final cr = b[i];
+    final cg = b[i + 1];
+    final cb = b[i + 2];
+    final ca = b[i + 3];
 
-    // Canvas background is solid white (255, 255, 255, 255).
     final liveHasInk = lr < 255 || lg < 255 || lb < 255;
     final committedHasInk = cr < 255 || cg < 255 || cb < 255;
     if (liveHasInk || committedHasInk) {
@@ -153,13 +206,11 @@ Future<_PixelDiffResult> _measureLiveVsCommitted({
     }
   }
 
-  return _PixelDiffResult(
+  return (
+    maskMismatch: _maskMismatch(a, b, width, height, tol: 1),
     diffPixels: diffPixels,
     strokePixels: strokePixels,
     maxChannelDiff: maxChannelDiff,
-    bakedChunks: bakedChunks,
-    activePointCount: activePointCount,
-    committedPointCount: controller.document.strokes.single.points.length,
   );
 }
 
@@ -173,7 +224,6 @@ Future<Uint8List> _rasterize(
     recorder,
     ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
   );
-  // Paint on opaque white page background matching default light paper.
   canvas.drawRect(
     ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
     ui.Paint()..color = const ui.Color(0xFFFFFFFF),
@@ -189,6 +239,7 @@ Future<Uint8List> _rasterize(
 
 final class _PixelDiffResult {
   const _PixelDiffResult({
+    required this.maskMismatch,
     required this.diffPixels,
     required this.strokePixels,
     required this.maxChannelDiff,
@@ -197,6 +248,7 @@ final class _PixelDiffResult {
     required this.committedPointCount,
   });
 
+  final int maskMismatch;
   final int diffPixels;
   final int strokePixels;
   final int maxChannelDiff;
@@ -234,11 +286,9 @@ void main() {
         toolState: toolState,
       );
 
-      // Eager dot outline is immediately ready on PointerDown.
       final initialOutline = controller.activeOutline;
       expect(initialOutline.isDot, isTrue);
 
-      // Push multiple PointerMove updates without reading activeOutline.
       for (var i = 1; i <= 10; i++) {
         controller.updatePointer(
           pointerId: 1,
@@ -251,15 +301,12 @@ void main() {
         );
       }
 
-      // First read lazily computes the outline; second read returns the exact
-      // same cached instance (no redundant rebuild in the same frame).
       final firstRead = controller.activeOutline;
       final secondRead = controller.activeOutline;
       expect(firstRead.isDot, isFalse);
       expect(firstRead.polygon, isNotEmpty);
       expect(identical(firstRead, secondRead), isTrue);
 
-      // Finishing the stroke resets activeOutline to empty and clears dirty state.
       controller.endPointer(
         pointerId: 1,
         pagePos: controller.activePoints.last.position,
@@ -272,7 +319,7 @@ void main() {
     });
   });
 
-  group('Diagnostic: live (baked chunks + tail) vs committed pixel diff', () {
+  group('T2: live (incremental chunks + tail) vs committed pixel parity', () {
     test(
       'short stroke without chunk baking has 0 pixel diff (harness sanity check)',
       () async {
@@ -281,22 +328,17 @@ void main() {
           hasHardwarePressure: true,
           kind: ui.PointerDeviceKind.stylus,
           penWidth: 3.0,
-          totalSamples: 40,
+          totalSamples: 10,
           channelTolerance: 0,
         );
         expect(result.bakedChunks, equals(0));
         expect(result.strokePixels, greaterThan(0));
+        expect(result.maskMismatch, equals(0));
         expect(result.diffPixels, equals(0));
         expect(result.maxChannelDiff, equals(0));
       },
     );
 
-    // Measured baseline on 900-pt 120 Hz smooth serpentine (858 accepted pts,
-    // 23 live-baked chunks, per-channel tolerance = 24):
-    // - fountainPen + hardware pressure:        914 / 10601 px (8.622%), maxDiff=62
-    // - fountainPen + simulated pressure:       900 / 11610 px (7.752%), maxDiff=63
-    // - brushPen + hardware pressure:           501 / 16146 px (3.103%), maxDiff=136
-    // - ballpoint + hardware pressure:         1328 /  9143 px (14.525%), maxDiff=71
     final cases = <({
       String name,
       EditorActiveMode mode,
@@ -335,31 +377,129 @@ void main() {
     ];
 
     for (final c in cases) {
+      test(c.name, () async {
+        final result = await _measureLiveVsCommitted(
+          mode: c.mode,
+          hasHardwarePressure: c.hasHardwarePressure,
+          kind: c.kind,
+          penWidth: c.penWidth,
+        );
+
+        // ignore: avoid_print
+        print(
+          '[T2 live_vs_committed] ${c.name}: '
+          'maskMismatch=${result.maskMismatch}, '
+          'aaDiff=${result.diffPixels} / ${result.strokePixels} stroke px '
+          '(${result.diffPercent.toStringAsFixed(4)}%), '
+          'maxChannelDiff=${result.maxChannelDiff}, '
+          'bakedChunks=${result.bakedChunks}, '
+          'pts=${result.activePointCount}->${result.committedPointCount}',
+        );
+
+        // Must have emitted finalized chunks; otherwise the test is vacuous.
+        expect(result.bakedChunks, greaterThanOrEqualTo(1));
+        expect(result.committedPointCount, equals(result.activePointCount));
+        expect(result.maskMismatch, equals(0));
+        expect(result.diffPercent, lessThanOrEqualTo(0.1));
+      });
+    }
+  });
+
+  group('T3: chunk union + tail raster parity with full stroke', () {
+    final styles = <String, StrokeStyle>{
+      'fountainPen': const StrokeStyle(
+        toolType: InkToolType.fountainPen,
+        colorArgb: 0xFF1A1D24,
+        baseWidth: 3.2,
+        smoothing: 0.35,
+        streamline: 0.0,
+        pressureSensitivity: 0.72,
+      ),
+      'brushPen': const StrokeStyle(
+        toolType: InkToolType.brushPen,
+        colorArgb: 0xFF1A1D24,
+        baseWidth: 4.5,
+        smoothing: 0.35,
+        streamline: 0.0,
+        pressureSensitivity: 0.85,
+      ),
+      'ballpoint': const StrokeStyle(
+        toolType: InkToolType.ballpoint,
+        colorArgb: 0xFF1A1D24,
+        baseWidth: 2.6,
+        smoothing: 0.35,
+        streamline: 0.0,
+        pressureSensitivity: 0.72,
+      ),
+    };
+
+    for (final entry in styles.entries) {
       test(
-        c.name,
+        '${entry.key}: single nonZero chunk path + tail matches finish() outline',
         () async {
-          final result = await _measureLiveVsCommitted(
-            mode: c.mode,
-            hasHardwarePressure: c.hasHardwarePressure,
-            kind: c.kind,
-            penWidth: c.penWidth,
-          );
+          const width = 600;
+          const height = 800;
+          final style = entry.value;
+          final pts = <StrokePoint>[
+            for (var i = 0; i < 400; i++)
+              StrokePoint(
+                x: 300.0 + 210.0 * math.sin(i / 399.0 * math.pi * 4.0),
+                y: 60.0 + (i / 399.0) * 660.0 + 20.0 * math.sin(i * 0.25),
+                pressure: (0.20 + 0.72 * (0.5 + 0.5 * math.sin(i * 0.22)))
+                    .clamp(0.10, 0.98),
+                timestampMicros: i * 8333,
+              ),
+          ];
+
+          final builder = IncrementalStrokeOutlineBuilder(style);
+          for (final p in pts) {
+            builder.add(p);
+          }
+          expect(builder.finalizedChunks.length, greaterThanOrEqualTo(5));
+
+          final tailOutline = builder.tail();
+          final fullOutline = builder.finish();
+
+          final unionBytes = await _rasterize(width, height, (canvas) {
+            StrokeRenderer.drawFinalizedChunks(
+              canvas,
+              builder.finalizedChunks,
+              style,
+            );
+            StrokeRenderer.drawRawStroke(
+              canvas,
+              pts,
+              style,
+              prebuiltOutline: tailOutline,
+            );
+          });
+
+          final fullBytes = await _rasterize(width, height, (canvas) {
+            StrokeRenderer.drawRawStroke(
+              canvas,
+              pts,
+              style,
+              prebuiltOutline: fullOutline,
+            );
+          });
+
+          final stats = _compareBitmaps(unionBytes, fullBytes, width, height);
+          final pct = stats.strokePixels == 0
+              ? 0.0
+              : (stats.diffPixels * 100.0) / stats.strokePixels;
 
           // ignore: avoid_print
           print(
-            '[live_vs_committed] ${c.name}: '
-            'diff=${result.diffPixels} / ${result.strokePixels} stroke px '
-            '(${result.diffPercent.toStringAsFixed(3)}%), '
-            'maxChannelDiff=${result.maxChannelDiff}, '
-            'bakedChunks=${result.bakedChunks}, '
-            'pts=${result.activePointCount}->${result.committedPointCount}',
+            '[T3 chunk_union] ${entry.key}: '
+            'maskMismatch=${stats.maskMismatch}, '
+            'aaDiff=${stats.diffPixels} / ${stats.strokePixels} '
+            '(${pct.toStringAsFixed(4)}%), '
+            'chunks=${builder.finalizedChunks.length}',
           );
 
-          expect(result.bakedChunks, greaterThanOrEqualTo(1));
-          expect(result.committedPointCount, equals(result.activePointCount));
-          expect(result.diffPixels, equals(0));
+          expect(stats.maskMismatch, equals(0));
+          expect(pct, lessThanOrEqualTo(0.1));
         },
-        skip: 'Baseline live-vs-committed diff measured; fix tracked separately',
       );
     }
   });

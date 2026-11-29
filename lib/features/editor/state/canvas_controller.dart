@@ -115,11 +115,6 @@ final class CanvasController {
   static const int laserLifetimeMs = 1500;
   static const int maxLaserSamples = 72;
 
-  // Incremental live baking parameters for long opaque pen strokes (O(1)/frame).
-  static const int _liveBakeTriggerTailPoints = 56;
-  static const int _liveBakeKeepTailPoints = 20;
-  static const int _liveBakeOverlapPoints = 14;
-
   final PageInkDocument document;
   final PageInkCache inkCache;
 
@@ -173,13 +168,11 @@ final class CanvasController {
 
   // Drawing + pen gesture state
   StrokeInputFilter? _inputFilter;
+  IncrementalStrokeOutlineBuilder? _outlineBuilder;
   StrokeStyle? _activeStyle;
   final List<StrokePoint> _activePoints = <StrokePoint>[];
   StrokeOutline _activeOutline = StrokeOutline.empty;
   bool _activeOutlineDirty = false;
-  final List<StrokeOutline> _liveBakedOutlines = <StrokeOutline>[];
-  int _liveBakedEndIndex = 0;
-  int _liveBakedVersion = 0;
   ui.Picture? _liveBakedPicture;
   int _liveBakedPictureVersion = -1;
   bool _liveBakedPictureDark = false;
@@ -243,52 +236,44 @@ final class CanvasController {
     if (_activeOutlineDirty) {
       _activeOutlineDirty = false;
       final style = _activeStyle;
+      final builder = _outlineBuilder;
       if (style == null || _activePoints.isEmpty) {
         _activeOutline = StrokeOutline.empty;
+      } else if (builder != null) {
+        _activeOutline = builder.tail();
       } else {
-        final tailStart = _liveTailStartIndex;
-        final tailPts = tailStart == 0
-            ? _activePoints
-            : _activePoints.sublist(tailStart);
-        _activeOutline = StrokeOutlineBuilder.build(tailPts, style);
+        _activeOutline = StrokeOutlineBuilder.build(_activePoints, style);
       }
     }
     return _activeOutline;
   }
-  bool get hasLiveBakedChunks => _liveBakedOutlines.isNotEmpty;
-  int get liveBakedChunkCount => _liveBakedOutlines.length;
-  int get liveTailPointCount =>
-      _activePoints.length - _liveTailStartIndex;
-  List<StrokePoint> get activeTailPoints {
-    final start = _liveTailStartIndex;
-    if (start <= 0) return _activePoints;
-    if (start >= _activePoints.length) return const <StrokePoint>[];
-    return _activePoints.sublist(start);
+
+  bool get hasLiveBakedChunks => _outlineBuilder?.hasFinalizedChunks ?? false;
+  int get liveBakedChunkCount => _outlineBuilder?.settledVersion ?? 0;
+  int get liveTailPointCount {
+    final builder = _outlineBuilder;
+    if (builder != null && builder.hasFinalizedChunks) {
+      return builder.liveTailSampleCount;
+    }
+    return _activePoints.length;
   }
+
+  List<StrokePoint> get activeTailPoints => _activePoints;
   RecognizedShape? get recognizedShape => _recognizedShape;
   bool get isAdjustingHoldShape => _session == _GestureSessionKind.shapeAdjust;
 
-  int get _liveTailStartIndex => _liveBakedOutlines.isEmpty
-      ? 0
-      : math.max(0, _liveBakedEndIndex - _liveBakeOverlapPoints);
-
-  /// Only opaque solid pen strokes use incremental chunk baking; translucent
-  /// tools (highlighter, pencil) and dashed/dotted patterns stay on the full
-  /// integral path to guarantee zero alpha-overlap or dash-phase artifacts.
-  static bool _supportsIncrementalBake(StrokeStyle style) =>
-      !style.isHighlighter &&
-      !style.isPencil &&
-      !style.isUniformShape &&
-      style.opacity >= 0.999 &&
-      style.lineType == StrokeLineType.solid;
-
-  /// Returns a cached [ui.Picture] of settled live stroke chunks (re-recorded
-  /// only when a new chunk bakes or [isDarkBackground] changes — O(1) per frame).
+  /// Returns a cached [ui.Picture] of all settled live stroke chunks drawn in
+  /// a single `nonZero` path (re-recorded ONLY when `builder.settledVersion`
+  /// advances or [isDarkBackground] changes — O(1) per frame).
   ui.Picture? obtainLiveBakedPicture({required bool isDarkBackground}) {
     final style = _activeStyle;
-    if (style == null || _liveBakedOutlines.isEmpty) return null;
+    final builder = _outlineBuilder;
+    if (style == null || builder == null || !builder.hasFinalizedChunks) {
+      return null;
+    }
+    final version = builder.settledVersion;
     if (_liveBakedPicture != null &&
-        _liveBakedPictureVersion == _liveBakedVersion &&
+        _liveBakedPictureVersion == version &&
         _liveBakedPictureDark == isDarkBackground) {
       return _liveBakedPicture;
     }
@@ -302,25 +287,20 @@ final class CanvasController {
     );
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder, cullRect);
-    for (final outline in _liveBakedOutlines) {
-      StrokeRenderer.drawRawStroke(
-        canvas,
-        _activePoints,
-        style,
-        prebuiltOutline: outline,
-        isDarkBackground: isDarkBackground,
-      );
-    }
+    StrokeRenderer.drawFinalizedChunks(
+      canvas,
+      builder.finalizedChunks,
+      style,
+      isDarkBackground: isDarkBackground,
+    );
     _liveBakedPicture = recorder.endRecording();
-    _liveBakedPictureVersion = _liveBakedVersion;
+    _liveBakedPictureVersion = version;
     _liveBakedPictureDark = isDarkBackground;
     return _liveBakedPicture;
   }
 
   void _clearLiveBake() {
-    _liveBakedOutlines.clear();
-    _liveBakedEndIndex = 0;
-    _liveBakedVersion = 0;
+    _outlineBuilder = null;
     _liveBakedPicture?.dispose();
     _liveBakedPicture = null;
     _liveBakedPictureVersion = -1;
@@ -664,6 +644,9 @@ final class CanvasController {
       hasHardwarePressure: hasHardwarePressure,
       minDistance: 0.5,
     );
+    _outlineBuilder = IncrementalStrokeOutlineBuilder.supports(style)
+        ? IncrementalStrokeOutlineBuilder(style)
+        : null;
 
     final pt = _inputFilter!.push(
       StrokePoint(
@@ -679,7 +662,9 @@ final class CanvasController {
 
     if (pt != null) {
       _activePoints.add(pt);
-      _activeOutline = StrokeOutlineBuilder.build(_activePoints, style);
+      _outlineBuilder?.add(pt);
+      _activeOutline = _outlineBuilder?.tail() ??
+          StrokeOutlineBuilder.build(_activePoints, style);
     } else {
       _activeOutline = StrokeOutline.empty;
     }
@@ -722,28 +707,7 @@ final class CanvasController {
     if (accepted == null) return;
 
     _activePoints.add(accepted);
-
-    if (_supportsIncrementalBake(style)) {
-      // Periodically bake settled prefix segments into a cached chunk so
-      // long continuous strokes (400+ pts) stay strictly O(1) per frame.
-      if (_activePoints.length - _liveBakedEndIndex >=
-          _liveBakeTriggerTailPoints) {
-        final sliceStart = _liveBakedOutlines.isEmpty
-            ? 0
-            : math.max(0, _liveBakedEndIndex - _liveBakeOverlapPoints);
-        final sliceEnd = _activePoints.length - _liveBakeKeepTailPoints;
-        if (sliceEnd - sliceStart >= 8) {
-          _liveBakedOutlines.add(
-            StrokeOutlineBuilder.build(
-              _activePoints.sublist(sliceStart, sliceEnd),
-              style,
-            ),
-          );
-          _liveBakedEndIndex = sliceEnd;
-          _liveBakedVersion++;
-        }
-      }
-    }
+    _outlineBuilder?.add(accepted);
     // Defer tail outline construction until the frame actually paints
     // (`activeOutline` getter), avoiding redundant builds across batched
     // high-frequency PointerMove events within a single vsync.

@@ -205,6 +205,9 @@ final class IncrementalStrokeOutlineBuilder {
   /// permanently finalized (never change as more points arrive).
   int get settledSampleCount => _ribbonCursor;
 
+  /// Number of finalized smoothed samples remaining after the last emitted chunk.
+  int get liveTailSampleCount => math.max(0, _pts.length - _chunkFromSample);
+
   /// Permanently finalized left ribbon chain vertices (prefix-stable).
   List<Vec2> get settledLeftChain => List<Vec2>.unmodifiable(_settledLeft);
 

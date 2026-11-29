@@ -214,6 +214,96 @@ abstract final class StrokeRenderer {
     canvas.drawPath(path, paint);
   }
 
+  /// Renders all settled [FinalizedChunk]s of an active opaque pen stroke in a
+  /// **single** `PathFillType.nonZero` [ui.Path] and a **single** `drawPath`
+  /// call so adjacent on-curve cuts cancel cleanly with zero double-AA seam.
+  static void drawFinalizedChunks(
+    ui.Canvas canvas,
+    List<FinalizedChunk> chunks,
+    StrokeStyle style, {
+    bool isDarkBackground = false,
+  }) {
+    if (chunks.isEmpty) return;
+
+    final path = buildFinalizedChunksPath(chunks);
+    final resolvedArgb =
+        style.resolvedColorArgb(isDarkBackground: isDarkBackground);
+    final effectiveColor = ui.Color(resolvedArgb).withValues(alpha: style.opacity);
+    final paint = ui.Paint()
+      ..color = effectiveColor
+      ..style = ui.PaintingStyle.fill
+      ..strokeCap = ui.StrokeCap.round
+      ..strokeJoin = ui.StrokeJoin.round
+      ..isAntiAlias = true;
+    canvas.drawPath(path, paint);
+  }
+
+  /// Builds a single unified `nonZero` [ui.Path] containing every settled
+  /// [FinalizedChunk], sliced strictly **on-curve** at quadratic Bézier
+  /// midpoints so every outer contour segment matches [_buildSmoothPolygonPath]
+  /// bit-for-bit.
+  static ui.Path buildFinalizedChunksPath(List<FinalizedChunk> chunks) {
+    final path = ui.Path()..fillType = ui.PathFillType.nonZero;
+    for (final chunk in chunks) {
+      final left = chunk.left;
+      final right = chunk.right;
+      if (chunk.isFirst) {
+        if (left.length < 2 || right.length < 2) continue;
+        final cap = chunk.startCap;
+        final startAnchor = cap.isNotEmpty ? cap.last : right.first;
+        final firstMid = Vec2.lerp(startAnchor, left.first, 0.5);
+        path.moveTo(firstMid.x, firstMid.y);
+
+        for (var j = 0; j < left.length - 1; j++) {
+          final curr = left[j];
+          final mid = Vec2.lerp(curr, left[j + 1], 0.5);
+          path.quadraticBezierTo(curr.x, curr.y, mid.x, mid.y);
+        }
+
+        final midREnd = Vec2.lerp(right[right.length - 2], right.last, 0.5);
+        path.lineTo(midREnd.x, midREnd.y);
+
+        for (var j = right.length - 2; j >= 1; j--) {
+          final curr = right[j];
+          final mid = Vec2.lerp(curr, right[j - 1], 0.5);
+          path.quadraticBezierTo(curr.x, curr.y, mid.x, mid.y);
+        }
+
+        final capTarget = cap.isNotEmpty ? cap.first : left.first;
+        final midR0 = Vec2.lerp(right.first, capTarget, 0.5);
+        path.quadraticBezierTo(right.first.x, right.first.y, midR0.x, midR0.y);
+
+        for (var c = 0; c < cap.length; c++) {
+          final next = c + 1 < cap.length ? cap[c + 1] : left.first;
+          final mid = Vec2.lerp(cap[c], next, 0.5);
+          path.quadraticBezierTo(cap[c].x, cap[c].y, mid.x, mid.y);
+        }
+        path.close();
+      } else {
+        if (left.length < 3 || right.length < 3) continue;
+        final midLStart = Vec2.lerp(left[0], left[1], 0.5);
+        path.moveTo(midLStart.x, midLStart.y);
+
+        for (var j = 1; j < left.length - 1; j++) {
+          final curr = left[j];
+          final mid = Vec2.lerp(curr, left[j + 1], 0.5);
+          path.quadraticBezierTo(curr.x, curr.y, mid.x, mid.y);
+        }
+
+        final midREnd = Vec2.lerp(right[right.length - 2], right.last, 0.5);
+        path.lineTo(midREnd.x, midREnd.y);
+
+        for (var j = right.length - 2; j >= 1; j--) {
+          final curr = right[j];
+          final mid = Vec2.lerp(curr, right[j - 1], 0.5);
+          path.quadraticBezierTo(curr.x, curr.y, mid.x, mid.y);
+        }
+        path.close();
+      }
+    }
+    return path;
+  }
+
   /// Renders a Hold-to-Shape geometric primitive with strictly uniform width,
   /// `StrokeCap.round`, `StrokeJoin.round`, and zero start/end tapering so
   /// closed shapes (circles, ellipses, triangles, rectangles) have identical
