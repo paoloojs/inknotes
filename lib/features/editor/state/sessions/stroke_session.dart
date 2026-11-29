@@ -9,10 +9,7 @@ import '../../rendering/stroke_renderer.dart';
 import '../canvas_host.dart';
 import 'gesture_session.dart';
 
-enum _StrokeSubState {
-  drawing,
-  shapeAdjust,
-}
+enum _StrokeSubState { drawing, shapeAdjust }
 
 /// Ephemeral gesture session for pen and highlighter strokes, owning the
 /// incremental live-bake builder, lazy active outline, Hold-to-Shape timer &
@@ -42,7 +39,6 @@ final class StrokeSession implements GestureSession {
     _outlineBuilder = IncrementalStrokeOutlineBuilder.supports(style)
         ? IncrementalStrokeOutlineBuilder(style)
         : null;
-
     final pt = _inputFilter!.push(
       StrokePoint(
         x: startPos.x,
@@ -54,7 +50,6 @@ final class StrokeSession implements GestureSession {
       ),
       forceAccept: true,
     );
-
     if (pt != null) {
       _activePoints.add(pt);
       _outlineBuilder?.add(pt);
@@ -190,6 +185,10 @@ final class StrokeSession implements GestureSession {
   void cancel() {
     _isClosed = true;
     _cancelHoldToShapeTimer();
+    _resetVisualState();
+  }
+
+  void _resetVisualState() {
     _clearLiveBake();
     _activePoints.clear();
     _activeOutline = StrokeOutline.empty;
@@ -197,6 +196,25 @@ final class StrokeSession implements GestureSession {
     _activeStyle = null;
     _inputFilter = null;
     _recognizedShape = null;
+  }
+
+  void _commitStroke(StrokeStyle style) {
+    final committedPoints = List<StrokePoint>.of(_activePoints);
+    final stroke = Stroke(
+      id: _uuid.v4(),
+      style: style,
+      points: committedPoints,
+      zIndex: host.document.allocateZIndex(),
+    );
+    host.document.addStroke(stroke);
+    host.diagnostics.value = host.diagnostics.value.copyWith(
+      lastStrokeRawPoints: _rawSamplesInStroke,
+      lastStrokeCommittedPoints: committedPoints.length,
+      strokeCount: host.document.strokeCount,
+      cacheRebuilds: host.inkCache.rebuildCount + 1,
+    );
+    host.bumpCommittedLayer();
+    host.notifyToolbar();
   }
 
   void _clearLiveBake() {
@@ -318,32 +336,9 @@ final class StrokeSession implements GestureSession {
     _cancelHoldToShapeTimer();
     final style = _activeStyle;
     if (style != null && _activePoints.isNotEmpty) {
-      final committedPoints = List<StrokePoint>.of(_activePoints);
-      final stroke = Stroke(
-        id: _uuid.v4(),
-        style: style,
-        points: committedPoints,
-        zIndex: host.document.allocateZIndex(),
-      );
-      host.document.addStroke(stroke);
-
-      host.diagnostics.value = host.diagnostics.value.copyWith(
-        lastStrokeRawPoints: _rawSamplesInStroke,
-        lastStrokeCommittedPoints: committedPoints.length,
-        strokeCount: host.document.strokeCount,
-        cacheRebuilds: host.inkCache.rebuildCount + 1,
-      );
-      host.bumpCommittedLayer();
-      host.notifyToolbar();
+      _commitStroke(style);
     }
-
-    _clearLiveBake();
-    _activePoints.clear();
-    _activeOutline = StrokeOutline.empty;
-    _activeOutlineDirty = false;
-    _activeStyle = null;
-    _inputFilter = null;
-    _recognizedShape = null;
+    _resetVisualState();
     host.notifyActiveLayer();
   }
 
@@ -429,13 +424,7 @@ final class StrokeSession implements GestureSession {
           );
           host.bumpCommittedLayer();
           host.notifyToolbar();
-
-          _clearLiveBake();
-          _activePoints.clear();
-          _activeOutline = StrokeOutline.empty;
-          _activeOutlineDirty = false;
-          _activeStyle = null;
-          _inputFilter = null;
+          _resetVisualState();
           host.notifyActiveLayer();
           return;
         }
@@ -443,32 +432,10 @@ final class StrokeSession implements GestureSession {
 
       // Commit filtered/raw points losslessly (zero RDP decimation on pen-up)
       // so the cached stroke is pixel-identical to the live stroke.
-      final committedPoints = List<StrokePoint>.of(_activePoints);
-
-      final stroke = Stroke(
-        id: _uuid.v4(),
-        style: style,
-        points: committedPoints,
-        zIndex: host.document.allocateZIndex(),
-      );
-      host.document.addStroke(stroke);
-
-      host.diagnostics.value = host.diagnostics.value.copyWith(
-        lastStrokeRawPoints: _rawSamplesInStroke,
-        lastStrokeCommittedPoints: committedPoints.length,
-        strokeCount: host.document.strokeCount,
-        cacheRebuilds: host.inkCache.rebuildCount + 1,
-      );
-      host.bumpCommittedLayer();
-      host.notifyToolbar();
+      _commitStroke(style);
     }
 
-    _clearLiveBake();
-    _activePoints.clear();
-    _activeOutline = StrokeOutline.empty;
-    _activeOutlineDirty = false;
-    _activeStyle = null;
-    _inputFilter = null;
+    _resetVisualState();
     host.notifyActiveLayer();
   }
 }

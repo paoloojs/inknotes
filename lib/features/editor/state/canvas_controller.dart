@@ -2,7 +2,6 @@ import 'dart:ui' as ui;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/foundation.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
 import '../domain/advanced_lasso.dart';
@@ -26,16 +25,15 @@ import 'tools/lasso_selection_controller.dart';
 export 'input_diagnostics.dart';
 export 'tools/laser_trail.dart' show LaserSample;
 
-enum _GestureSessionKind {
-  none,
-}
-
-/// High-frequency (120Hz) controller for a single page canvas.
+/// High-frequency facade and gesture router for a single page canvas.
 ///
-/// Decoupled from Riverpod so `PointerMoveEvent` updates repaint ONLY Layer 3
-/// ([activeLayerListenable]) without rebuilding any Flutter widgets or Layer 2
-/// ([committedLayerVersion]).
-final class CanvasController implements CanvasHost {
+/// Owns page-level infrastructure (`document`, `inkCache`, listenables,
+/// diagnostics, and `PageObjectsBridge`), delegates persistent tool state to
+/// dedicated controllers (`LaserTrail`, `EraserHover`, `LassoSelectionController`),
+/// and dispatches ephemeral pointer gestures to [GestureSession] instances.
+final class CanvasController
+    with PageObjectsBridgeForwarders
+    implements CanvasHost {
   CanvasController({
     double pageWidth = 595.0,
     double pageHeight = 842.0,
@@ -48,172 +46,80 @@ final class CanvasController implements CanvasHost {
         ),
         inkCache = PageInkCache(budget: cacheBudget) {
     if (document.strokeCount > 0) {
-      diagnostics.value = diagnostics.value.copyWith(
-        strokeCount: document.strokeCount,
-      );
+      diagnostics.value =
+          diagnostics.value.copyWith(strokeCount: document.strokeCount);
     }
   }
 
-  static const Uuid _uuid = Uuid();
   static const Duration holdToShapeDuration = StrokeSession.holdToShapeDuration;
   static const int laserLifetimeMs = LaserTrail.lifetimeMs;
   static const int maxLaserSamples = LaserTrail.maxSamples;
+  static const int _diagnosticsThrottleMicros = 100000; // 100ms (max 10Hz)
 
   @override
   final PageInkDocument document;
   @override
   final PageInkCache inkCache;
 
-  /// Fires ONLY when Layer 2 (committed ink picture cache) must repaint.
   final ValueNotifier<int> committedLayerVersion = ValueNotifier<int>(0);
-
-  /// Fires on every pointer move for Layer 3 (active stroke / eraser / lasso / shape preview).
   final _SignalNotifier _activeLayerSignal = _SignalNotifier();
-  Listenable get activeLayerListenable => _activeLayerSignal;
+  final _SignalNotifier _toolbarStateSignal = _SignalNotifier();
+  final _DiagnosticsNotifier _diagnostics =
+      _DiagnosticsNotifier(const InputDiagnostics());
+  final PageObjectsBridge _pageObjects = PageObjectsBridge();
 
-  /// Persistent page-scoped laser trail state & listenable.
   final LaserTrail _laserTrail = LaserTrail();
-
-  /// Persistent page-scoped eraser hover cursor state.
   final EraserHover _eraserHover = EraserHover();
-
-  /// Persistent page-scoped lasso selection, commands, and clipboard controller.
   late final LassoSelectionController _lassoSelection =
       LassoSelectionController(this);
 
-  /// Fires ONLY for the dedicated Laser Pointer `RepaintBoundary`.
-  Listenable get laserLayerListenable => _laserTrail.layerListenable;
-
-  /// Fires when toolbar-relevant status changes (undo/redo availability,
-  /// lasso selection presence, diagnostics).
-  final _DiagnosticsNotifier _diagnostics =
-      _DiagnosticsNotifier(const InputDiagnostics());
-  @override
-  ValueNotifier<InputDiagnostics> get diagnostics => _diagnostics;
   int _lastDiagnosticsUpdateMicros = 0;
-
-  static const int _diagnosticsThrottleMicros = 100000; // 100ms (max 10Hz)
-
-  final _SignalNotifier _toolbarStateSignal = _SignalNotifier();
-  Listenable get toolbarStateListenable => _toolbarStateSignal;
-
-  final PageObjectsBridge _pageObjects = PageObjectsBridge();
-  @override
-  PageObjectsBridge get pageObjects => _pageObjects;
-
-  /// Optional callback fired when a preset shape drag finishes.
-  void Function(ShapePageObject shape)? get onShapeCreated =>
-      _pageObjects.onShapeCreated;
-  set onShapeCreated(void Function(ShapePageObject shape)? value) =>
-      _pageObjects.onShapeCreated = value;
-
-  /// Optional callback fired when an erasing gesture completes (`PointerUp`).
-  /// [wasForcedEraser] is true when erasing was triggered via an inverted
-  /// stylus tail while another tool remained selected.
-  void Function({required bool didErase, required bool wasForcedEraser})?
-      get onEraseGestureCompleted => _pageObjects.onEraseGestureCompleted;
-  set onEraseGestureCompleted(
-    void Function({required bool didErase, required bool wasForcedEraser})?
-        value,
-  ) =>
-      _pageObjects.onEraseGestureCompleted = value;
-
-  /// Providers wired by [EditorPageSession] so Scribble-to-erase and Advanced
-  /// Lasso can query and mutate [PageObject]s together with ink strokes in ONE
-  /// atomic Undo/Redo step.
-  List<ScribbleShapeTarget> Function()? get shapeTargetsProvider =>
-      _pageObjects.shapeTargetsProvider;
-  set shapeTargetsProvider(List<ScribbleShapeTarget> Function()? value) =>
-      _pageObjects.shapeTargetsProvider = value;
-
-  List<PageObject> Function(Iterable<String> shapeIds)?
-      get onRemoveShapesForUndo => _pageObjects.onRemoveShapesForUndo;
-  set onRemoveShapesForUndo(
-    List<PageObject> Function(Iterable<String> shapeIds)? value,
-  ) =>
-      _pageObjects.onRemoveShapesForUndo = value;
-
-  void Function(Iterable<PageObject> restored)? get onRestoreShapesForUndo =>
-      _pageObjects.onRestoreShapesForUndo;
-  set onRestoreShapesForUndo(
-    void Function(Iterable<PageObject> restored)? value,
-  ) =>
-      _pageObjects.onRestoreShapesForUndo = value;
-
-  List<PageObject> Function()? get pageObjectsProvider =>
-      _pageObjects.pageObjectsProvider;
-  set pageObjectsProvider(List<PageObject> Function()? value) =>
-      _pageObjects.pageObjectsProvider = value;
-
-  void Function(Iterable<PageObject> added)? get onAddObjectsForLasso =>
-      _pageObjects.onAddObjectsForLasso;
-  set onAddObjectsForLasso(void Function(Iterable<PageObject> added)? value) =>
-      _pageObjects.onAddObjectsForLasso = value;
-
-  void Function(Iterable<PageObject> updated)? get onUpdateObjectsForLasso =>
-      _pageObjects.onUpdateObjectsForLasso;
-  set onUpdateObjectsForLasso(
-    void Function(Iterable<PageObject> updated)? value,
-  ) =>
-      _pageObjects.onUpdateObjectsForLasso = value;
-
-  List<PageObject> Function(Iterable<String> removedIds)?
-      get onRemoveObjectsForLasso => _pageObjects.onRemoveObjectsForLasso;
-  set onRemoveObjectsForLasso(
-    List<PageObject> Function(Iterable<String> removedIds)? value,
-  ) =>
-      _pageObjects.onRemoveObjectsForLasso = value;
-
-  // --- Active gesture state ---
-  final _GestureSessionKind _session = _GestureSessionKind.none;
   GestureSession? _activeSession;
   int? _activePointerId;
 
+  Listenable get activeLayerListenable => _activeLayerSignal;
+  Listenable get laserLayerListenable => _laserTrail.layerListenable;
+  Listenable get toolbarStateListenable => _toolbarStateSignal;
+  @override
+  ValueNotifier<InputDiagnostics> get diagnostics => _diagnostics;
+  @override
+  PageObjectsBridge get pageObjects => _pageObjects;
+
   // --- Read-only getters for painters & UI ---
-  bool get isSessionActive =>
-      _activeSession != null || _session != _GestureSessionKind.none;
+  bool get isSessionActive => _activeSession != null;
   int? get activePointerId => _activePointerId;
+  bool get canUndo => document.canUndo;
+  bool get canRedo => document.canRedo;
 
-  StrokeSession? get _activeStrokeSession =>
+  StrokeSession? get _stroke =>
       _activeSession is StrokeSession ? _activeSession! as StrokeSession : null;
-
-  StrokeStyle? get activeStyle => _activeStrokeSession?.activeStyle;
-  List<StrokePoint> get activePoints =>
-      _activeStrokeSession?.activePoints ?? const <StrokePoint>[];
-  StrokeOutline get activeOutline =>
-      _activeStrokeSession?.activeOutline ?? StrokeOutline.empty;
-  bool get hasLiveBakedChunks =>
-      _activeStrokeSession?.hasLiveBakedChunks ?? false;
-  int get liveBakedChunkCount => _activeStrokeSession?.liveBakedChunkCount ?? 0;
-  int get liveTailPointCount => _activeStrokeSession?.liveTailPointCount ?? 0;
-  List<StrokePoint> get activeTailPoints =>
-      _activeStrokeSession?.activeTailPoints ?? const <StrokePoint>[];
-  RecognizedShape? get recognizedShape => _activeStrokeSession?.recognizedShape;
-  bool get isAdjustingHoldShape =>
-      _activeStrokeSession?.isAdjustingHoldShape ?? false;
-
-  /// Returns a cached [ui.Picture] of all settled live stroke chunks drawn in
-  /// a single `nonZero` path (re-recorded ONLY when `builder.settledVersion`
-  /// advances or [isDarkBackground] changes — O(1) per frame).
-  ui.Picture? obtainLiveBakedPicture({required bool isDarkBackground}) =>
-      _activeStrokeSession?.obtainLiveBakedPicture(
-        isDarkBackground: isDarkBackground,
-      );
-
-  EraserSession? get _activeEraserSession =>
+  EraserSession? get _eraser =>
       _activeSession is EraserSession ? _activeSession! as EraserSession : null;
+  LassoGestureSession? get _lasso => _activeSession is LassoGestureSession
+      ? _activeSession! as LassoGestureSession
+      : null;
 
-  Vec2? get eraserCursor =>
-      _activeEraserSession?.cursor ?? _eraserHover.cursor;
-  double get eraserRadius =>
-      _activeEraserSession?.radius ?? _eraserHover.radius;
+  StrokeStyle? get activeStyle => _stroke?.activeStyle;
+  List<StrokePoint> get activePoints =>
+      _stroke?.activePoints ?? const <StrokePoint>[];
+  StrokeOutline get activeOutline =>
+      _stroke?.activeOutline ?? StrokeOutline.empty;
+  bool get hasLiveBakedChunks => _stroke?.hasLiveBakedChunks ?? false;
+  int get liveBakedChunkCount => _stroke?.liveBakedChunkCount ?? 0;
+  int get liveTailPointCount => _stroke?.liveTailPointCount ?? 0;
+  List<StrokePoint> get activeTailPoints =>
+      _stroke?.activeTailPoints ?? const <StrokePoint>[];
+  RecognizedShape? get recognizedShape => _stroke?.recognizedShape;
+  bool get isAdjustingHoldShape => _stroke?.isAdjustingHoldShape ?? false;
+  ui.Picture? obtainLiveBakedPicture({required bool isDarkBackground}) =>
+      _stroke?.obtainLiveBakedPicture(isDarkBackground: isDarkBackground);
+
+  Vec2? get eraserCursor => _eraser?.cursor ?? _eraserHover.cursor;
+  double get eraserRadius => _eraser?.radius ?? _eraserHover.radius;
   EraserMode get eraserCursorMode =>
-      (_activeEraserSession?.hasActiveEraser ?? false)
-          ? _activeEraserSession!.mode
-          : _eraserHover.mode;
+      (_eraser?.hasActiveEraser ?? false) ? _eraser!.mode : _eraserHover.mode;
   bool get isEraserActivelyDragging => _activeSession is EraserSession;
 
-  /// Updates the hover-only eraser cursor on Layer 3 without rebuilding widgets.
   void updateEraserHover(
     Vec2 pagePos, {
     required double radius,
@@ -227,53 +133,36 @@ final class CanvasController implements CanvasHost {
         notifyActiveLayer: notifyActiveLayer,
       );
 
-  /// Clears any hover-only eraser cursor from Layer 3.
   void clearEraserHover() => _eraserHover.clear(
         isErasing: isEraserActivelyDragging,
         notifyActiveLayer: notifyActiveLayer,
       );
 
-  LassoGestureSession? get _activeLassoSession =>
-      _activeSession is LassoGestureSession
-          ? _activeSession! as LassoGestureSession
-          : null;
-
-  List<Vec2> get lassoTrail => _activeLassoSession?.trail ?? const <Vec2>[];
+  List<Vec2> get lassoTrail => _lasso?.trail ?? const <Vec2>[];
   LassoMode get activeLassoDrawMode => _lassoSelection.lastDrawMode;
-  Rect2D? get lassoRectPreview => _activeLassoSession?.rectPreview;
+  Rect2D? get lassoRectPreview => _lasso?.rectPreview;
   LassoSelection get lassoSelection => _lassoSelection.coreSelection;
   AdvancedLassoSelection get advancedLassoSelection =>
       _lassoSelection.selection;
   bool get hasLassoSelection => _lassoSelection.hasSelection;
-  Set<String> get hiddenStrokeIds =>
-      _activeLassoSession?.hiddenStrokeIds ?? const <String>{};
+  Set<String> get hiddenStrokeIds => _lasso?.hiddenStrokeIds ?? const <String>{};
   List<Stroke> get lassoDraggedStrokes =>
-      _activeLassoSession?.draggedStrokes ?? const <Stroke>[];
-  Vec2 get lassoDragDelta => _activeLassoSession?.dragDelta ?? Vec2.zero;
+      _lasso?.draggedStrokes ?? const <Stroke>[];
+  Vec2 get lassoDragDelta => _lasso?.dragDelta ?? Vec2.zero;
   Transform2D get lassoLiveTransform =>
-      _activeLassoSession?.liveTransform ?? Transform2D.identity;
-  double? get lassoLiveRotationDegrees =>
-      _activeLassoSession?.liveRotationDegrees;
+      _lasso?.liveTransform ?? Transform2D.identity;
+  double? get lassoLiveRotationDegrees => _lasso?.liveRotationDegrees;
   double get lassoZoomHint => _lassoSelection.zoomHint;
-  bool get isLassoTransforming => _activeLassoSession?.isTransforming ?? false;
-
-  /// Updates zoom hint used by Layer 3 to keep lasso handles zoom-invariant.
+  bool get isLassoTransforming => _lasso?.isTransforming ?? false;
   void setLassoZoomHint(double zoom) => _lassoSelection.setZoomHint(zoom);
 
   List<LaserSample> get laserSamples => _laserTrail.samples;
-
-  /// Drops laser samples older than [laserLifetimeMs] immediately. Safe to call
-  /// right before painting.
   void pruneExpiredLaserSamples([int? nowMs]) => _laserTrail.pruneExpired(nowMs);
 
   ShapePageObject? get activeShapePreview => _activeSession is ShapeCreateSession
       ? (_activeSession! as ShapeCreateSession).preview
       : null;
 
-  bool get canUndo => document.canUndo;
-  bool get canRedo => document.canRedo;
-
-  /// Records a palm/touch rejection event for diagnostic telemetry.
   void recordRejectedTouch() {
     diagnostics.value = diagnostics.value.copyWith(
       lastPointerKind: PointerDeviceKind.touch,
@@ -281,7 +170,8 @@ final class CanvasController implements CanvasHost {
     );
   }
 
-  /// Starts a drawing, erasing, lasso, laser, or preset shape session at [pagePos].
+  // --- Pointer gesture router ---
+
   void startPointer({
     required int pointerId,
     required Vec2 pagePos,
@@ -295,7 +185,7 @@ final class CanvasController implements CanvasHost {
     bool forceEraser = false,
     double zoom = 1.0,
   }) {
-    if (isSessionActive) return;
+    if (_activeSession != null) return;
     _activePointerId = pointerId;
     _lassoSelection.setZoomHintSilently(zoom);
 
@@ -331,24 +221,20 @@ final class CanvasController implements CanvasHost {
       return;
     }
 
+    clearLassoSelection();
     if (toolState.activeMode == EditorActiveMode.laser) {
-      clearLassoSelection();
       _activeSession = LaserSession(_laserTrail, pagePos);
       return;
     }
-
     if (toolState.activeMode == EditorActiveMode.shape) {
-      clearLassoSelection();
       _activeSession = ShapeCreateSession(
         host: this,
         startPos: pagePos,
         toolState: toolState,
-        id: _uuid.v4(),
       );
       return;
     }
 
-    clearLassoSelection();
     _activeSession = StrokeSession(
       host: this,
       startPos: pagePos,
@@ -377,8 +263,6 @@ final class CanvasController implements CanvasHost {
   }) {
     if (_activePointerId != pointerId) return;
 
-    // Avoid 120Hz widget rebuilds on PointerMove: update diagnostics only when
-    // actively observed (diagnostics bar visible) and throttled to >= 100ms.
     if (_diagnostics.isObserved &&
         (timestampMicros - _lastDiagnosticsUpdateMicros).abs() >=
             _diagnosticsThrottleMicros) {
@@ -389,26 +273,17 @@ final class CanvasController implements CanvasHost {
       );
     }
 
-    final activeSession = _activeSession;
-    if (activeSession != null) {
-      activeSession.update(
-        PointerSample(
-          pointerId: pointerId,
-          pagePos: pagePos,
-          pressure: pressure,
-          tiltX: tiltX,
-          tiltY: tiltY,
-          timestampMicros: timestampMicros,
-          kind: kind,
-        ),
-      );
-      return;
-    }
-
-    switch (_session) {
-      case _GestureSessionKind.none:
-        return;
-    }
+    _activeSession?.update(
+      PointerSample(
+        pointerId: pointerId,
+        pagePos: pagePos,
+        pressure: pressure,
+        tiltX: tiltX,
+        tiltY: tiltY,
+        timestampMicros: timestampMicros,
+        kind: kind,
+      ),
+    );
   }
 
   void endPointer({
@@ -420,112 +295,64 @@ final class CanvasController implements CanvasHost {
     required int timestampMicros,
   }) {
     if (_activePointerId != pointerId) return;
-
-    final activeSession = _activeSession;
-    if (activeSession != null) {
-      activeSession.end(
-        PointerSample(
-          pointerId: pointerId,
-          pagePos: pagePos,
-          pressure: pressure,
-          tiltX: tiltX,
-          tiltY: tiltY,
-          timestampMicros: timestampMicros,
-          kind: diagnostics.value.lastPointerKind ?? PointerDeviceKind.unknown,
-        ),
-      );
-      _activeSession = null;
-      _activePointerId = null;
-      return;
-    }
-
-    switch (_session) {
-      case _GestureSessionKind.none:
-        break;
-    }
-
+    _activeSession?.end(
+      PointerSample(
+        pointerId: pointerId,
+        pagePos: pagePos,
+        pressure: pressure,
+        tiltX: tiltX,
+        tiltY: tiltY,
+        timestampMicros: timestampMicros,
+        kind: diagnostics.value.lastPointerKind ?? PointerDeviceKind.unknown,
+      ),
+    );
+    _activeSession = null;
     _activePointerId = null;
   }
 
   void cancelPointer(int pointerId) {
     if (_activePointerId != pointerId) return;
-
-    final activeSession = _activeSession;
-    if (activeSession != null) {
-      activeSession.cancel();
-      _activeSession = null;
-      _activePointerId = null;
-      _activeLayerSignal.notify();
-      return;
-    }
-
-    switch (_session) {
-      case _GestureSessionKind.none:
-        break;
-    }
-
+    _activeSession?.cancel();
+    _activeSession = null;
     _activePointerId = null;
-    _activeLayerSignal.notify();
+    notifyActiveLayer();
   }
 
-  // --- Advanced Lasso selection & commands (delegated to LassoSelectionController) ---
+  // --- Lasso selection & commands ---
 
-  /// Programmatically selects a specific set of strokes/objects (useful for
-  /// paste, duplicate, and deterministic unit tests).
   void setLassoSelection({
     Iterable<String> strokeIds = const <String>[],
     Iterable<String> objectIds = const <String>[],
   }) =>
-      _lassoSelection.setSelection(
-        strokeIds: strokeIds,
-        objectIds: objectIds,
-      );
+      _lassoSelection.setSelection(strokeIds: strokeIds, objectIds: objectIds);
 
   void clearLassoSelection() {
-    final activeLasso = _activeLassoSession;
+    final activeLasso = _lasso;
     _lassoSelection.clear(
       hasActivePreview: activeLasso?.hasActivePreview ?? false,
       onClearPreview: activeLasso?.clearVisualPreview,
     );
   }
 
-  /// Deletes all selected strokes and unlocked [PageObject]s in ONE atomic
-  /// Undo/Redo step (locked objects remain protected).
-  void deleteLassoSelection() => _lassoSelection.deleteSelection(
-        onClearSelection: clearLassoSelection,
-      );
+  void deleteLassoSelection() =>
+      _lassoSelection.deleteSelection(onClearSelection: clearLassoSelection);
 
-  /// Duplicates all selected strokes & unlocked [PageObject]s with a smart
-  /// visible offset in ONE atomic Undo/Redo step and selects the duplicates.
   bool duplicateLassoSelection() => _lassoSelection.duplicateSelection();
 
-  /// Recolors all selected strokes and unlocked shapes/text boxes in ONE
-  /// atomic Undo/Redo step.
-  bool recolorLassoSelection(
-    int colorArgb, {
-    bool colorFollowsTheme = false,
-  }) =>
+  bool recolorLassoSelection(int colorArgb, {bool colorFollowsTheme = false}) =>
       _lassoSelection.recolorSelection(
         colorArgb,
         colorFollowsTheme: colorFollowsTheme,
       );
 
-  /// Locks or unlocks all [PageObject]s in the active Lasso selection in ONE
-  /// atomic Undo/Redo step.
   bool setLassoObjectsLocked(bool locked) =>
       _lassoSelection.setObjectsLocked(locked);
 
-  /// Copies all selected strokes & objects into an immutable clipboard snapshot.
   LassoClipboardData? copyLassoSelection() => _lassoSelection.copySelection();
 
-  /// Copies selected strokes & unlocked objects and deletes them in ONE atomic
-  /// Undo/Redo step.
-  LassoClipboardData? cutLassoSelection() => _lassoSelection.cutSelection(
-        onClearSelection: clearLassoSelection,
-      );
+  LassoClipboardData? cutLassoSelection() =>
+      _lassoSelection.cutSelection(onClearSelection: clearLassoSelection);
 
-  /// Pastes [clipboard] onto this page in ONE atomic Undo/Redo step, assigning
-  /// fresh UUIDs and selecting the pasted elements immediately.
   bool pasteLassoClipboard(
     LassoClipboardData clipboard, {
     bool applySamePageOffset = true,
@@ -535,57 +362,46 @@ final class CanvasController implements CanvasHost {
         applySamePageOffset: applySamePageOffset,
       );
 
-  // --- History & page operations ---
+  // --- History, page operations & CanvasHost signals ---
 
   void undo() {
     clearLassoSelection();
     if (!document.undo()) return;
-    diagnostics.value = diagnostics.value.copyWith(
-      strokeCount: document.strokeCount,
-      cacheRebuilds: inkCache.rebuildCount + 1,
-    );
-    _bumpCommittedLayer();
-    _toolbarStateSignal.notify();
+    _commitDocumentMutation();
   }
 
   void redo() {
     clearLassoSelection();
     if (!document.redo()) return;
-    diagnostics.value = diagnostics.value.copyWith(
-      strokeCount: document.strokeCount,
-      cacheRebuilds: inkCache.rebuildCount + 1,
-    );
-    _bumpCommittedLayer();
-    _toolbarStateSignal.notify();
+    _commitDocumentMutation();
   }
 
   void clearPage() {
     clearLassoSelection();
     if (document.isEmpty) return;
     document.clearPage();
+    _commitDocumentMutation();
+  }
+
+  void hydrateInitialStrokes(Iterable<Stroke> strokes) {
+    final incoming = <Stroke>[
+      for (final s in strokes)
+        if (document.strokeById(s.id) == null) s,
+    ];
+    if (incoming.isEmpty) return;
+    document.insertStrokesInternal(incoming);
+    diagnostics.value =
+        diagnostics.value.copyWith(strokeCount: document.strokeCount);
+    bumpCommittedLayer();
+  }
+
+  void _commitDocumentMutation() {
     diagnostics.value = diagnostics.value.copyWith(
       strokeCount: document.strokeCount,
       cacheRebuilds: inkCache.rebuildCount + 1,
     );
-    _bumpCommittedLayer();
-    _toolbarStateSignal.notify();
-  }
-
-  /// Loads persisted strokes into [document] during lazy page hydration without
-  /// pushing to the Undo/Redo history stack.
-  void hydrateInitialStrokes(Iterable<Stroke> strokes) {
-    final incoming = <Stroke>[];
-    for (final s in strokes) {
-      if (document.strokeById(s.id) == null) {
-        incoming.add(s);
-      }
-    }
-    if (incoming.isEmpty) return;
-    document.insertStrokesInternal(incoming);
-    diagnostics.value = diagnostics.value.copyWith(
-      strokeCount: document.strokeCount,
-    );
-    _bumpCommittedLayer();
+    bumpCommittedLayer();
+    notifyToolbar();
   }
 
   @override
@@ -595,21 +411,14 @@ final class CanvasController implements CanvasHost {
   void notifyToolbar() => _toolbarStateSignal.notify();
 
   @override
-  void bumpCommittedLayer() => _bumpCommittedLayer();
+  void bumpCommittedLayer() => committedLayerVersion.value++;
 
-  void _bumpCommittedLayer() {
-    committedLayerVersion.value++;
-  }
-
-  /// Notifies toolbar listeners (e.g., Undo/Redo buttons) when page-level
-  /// non-ink commands (such as [PageObject] edits) are recorded in [document].
-  void notifyHistoryChanged() {
-    _toolbarStateSignal.notify();
-  }
+  void notifyHistoryChanged() => notifyToolbar();
 
   void dispose() {
     _activeSession?.cancel();
     _activeSession = null;
+    _activePointerId = null;
     _laserTrail.dispose();
     inkCache.dispose();
     committedLayerVersion.dispose();

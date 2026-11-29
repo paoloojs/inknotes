@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:uuid/uuid.dart';
+
 import '../../../../core/ink_engine/ink_engine.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/page_objects.dart';
@@ -12,10 +14,10 @@ final class ShapeCreateSession implements GestureSession {
     required this.host,
     required Vec2 startPos,
     required EditorToolState toolState,
-    required String id,
+    String? id,
   })  : _start = startPos,
         _preview = ShapePageObject(
-          id: id,
+          id: id ?? _uuid.v4(),
           x: startPos.x,
           y: startPos.y,
           width: 2.0,
@@ -27,6 +29,8 @@ final class ShapeCreateSession implements GestureSession {
         ) {
     host.notifyActiveLayer();
   }
+
+  static const Uuid _uuid = Uuid();
 
   final CanvasHost host;
   Vec2? _start;
