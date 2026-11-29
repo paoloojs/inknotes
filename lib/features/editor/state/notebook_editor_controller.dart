@@ -375,7 +375,7 @@ final class NotebookEditorController extends ChangeNotifier {
           notifyListeners();
         }
       } finally {
-        _inFlightHydrations.remove(page.id);
+        unawaited(_inFlightHydrations.remove(page.id));
       }
     }();
 

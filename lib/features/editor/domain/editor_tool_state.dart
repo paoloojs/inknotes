@@ -74,12 +74,8 @@ enum PdfReadingFilter {
 
 /// Scroll axis preference for navigating pages inside the editor.
 enum PageScrollDirection {
-  vertical('Verticale'),
-  horizontal('Orizzontale');
-
-  const PageScrollDirection(this.label);
-
-  final String label;
+  vertical,
+  horizontal,
 }
 
 /// Active interactive mode in the editor toolbar.
@@ -106,14 +102,6 @@ enum EditorActiveMode {
       this == EditorActiveMode.shape ||
       this == EditorActiveMode.textBox ||
       this == EditorActiveMode.stickyNote;
-
-  String get penLabel => switch (this) {
-        EditorActiveMode.ballpoint => 'Sfera',
-        EditorActiveMode.fountainPen => 'Stilografica',
-        EditorActiveMode.brushPen => 'Pennello',
-        EditorActiveMode.pencil => 'Matita',
-        _ => 'Penna',
-      };
 }
 
 /// Built-in vector paper background templates (extended set).
@@ -137,19 +125,17 @@ enum PaperTemplate {
 
 /// Supported paper background surface presets.
 enum PageBackground {
-  white(0xFFFFFDF9, isDark: false, label: 'Bianco'),
-  cream(0xFFFBF5E6, isDark: false, label: 'Crema'),
-  dark(0xFF181C24, isDark: true, label: 'Scuro');
+  white(0xFFFFFDF9, isDark: false),
+  cream(0xFFFBF5E6, isDark: false),
+  dark(0xFF181C24, isDark: true);
 
   const PageBackground(
     this.colorArgb, {
     required this.isDark,
-    required this.label,
   });
 
   final int colorArgb;
   final bool isDark;
-  final String label;
 
   static PageBackground fromStorageName(String? value) {
     if (value == null) return PageBackground.white;

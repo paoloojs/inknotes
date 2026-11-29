@@ -5,15 +5,11 @@ import '../../../core/ink_engine/ink_engine.dart';
 
 /// Preset geometric shapes available in the Shapes tool.
 enum PresetShapeKind {
-  square('Quadrato'),
-  circle('Cerchio'),
-  triangle('Triangolo'),
-  diamond('Rombo'),
-  arrow('Freccia');
-
-  const PresetShapeKind(this.label);
-
-  final String label;
+  square,
+  circle,
+  triangle,
+  diamond,
+  arrow;
 
   static PresetShapeKind fromName(String? value) {
     for (final v in values) {
@@ -25,15 +21,14 @@ enum PresetShapeKind {
 
 /// Sticky-note color presets (yellow, sky blue, soft pink).
 enum StickyNoteColor {
-  yellow(0xFFFFF59D, 0xFFF59E0B, 'Giallo'),
-  blue(0xFFBAE6FD, 0xFF0284C7, 'Azzurro'),
-  pink(0xFFFBCFE8, 0xFFDB2777, 'Rosa');
+  yellow(0xFFFFF59D, 0xFFF59E0B),
+  blue(0xFFBAE6FD, 0xFF0284C7),
+  pink(0xFFFBCFE8, 0xFFDB2777);
 
-  const StickyNoteColor(this.fillArgb, this.borderArgb, this.label);
+  const StickyNoteColor(this.fillArgb, this.borderArgb);
 
   final int fillArgb;
   final int borderArgb;
-  final String label;
 
   static StickyNoteColor fromName(String? value) {
     for (final v in values) {

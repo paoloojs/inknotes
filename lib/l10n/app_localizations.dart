@@ -2299,6 +2299,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sepia'**
   String get pdfFilterSepia;
+
+  /// No description provided for @stickyColorYellow.
+  ///
+  /// In en, this message translates to:
+  /// **'Yellow'**
+  String get stickyColorYellow;
+
+  /// No description provided for @stickyColorBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Sky blue'**
+  String get stickyColorBlue;
+
+  /// No description provided for @stickyColorPink.
+  ///
+  /// In en, this message translates to:
+  /// **'Pink'**
+  String get stickyColorPink;
 }
 
 class _AppLocalizationsDelegate

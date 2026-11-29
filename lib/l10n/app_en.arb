@@ -692,5 +692,9 @@
   "pdfReadingFilterHint": "Screen-only — PDF exports remain original",
   "pdfFilterOriginal": "Original",
   "pdfFilterNight": "Night",
-  "pdfFilterSepia": "Sepia"
+  "pdfFilterSepia": "Sepia",
+
+  "stickyColorYellow": "Yellow",
+  "stickyColorBlue": "Sky blue",
+  "stickyColorPink": "Pink"
 }

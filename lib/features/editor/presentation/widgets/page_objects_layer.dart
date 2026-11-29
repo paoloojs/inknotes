@@ -1074,21 +1074,24 @@ class _ObjectMiniToolbar extends StatelessWidget {
             ],
             if (obj is StickyNotePageObject) ...[
               for (final c in StickyNoteColor.values)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onUpdate(obj.copyWith(noteColor: c)),
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    width: 16,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      color: Color(c.fillArgb),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: obj.noteColor == c
-                            ? Colors.white
-                            : const Color(0xFF64748B),
-                        width: obj.noteColor == c ? 2.0 : 1.0,
+                Tooltip(
+                  message: localizedStickyNoteColorLabel(l10n, c),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onUpdate(obj.copyWith(noteColor: c)),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        color: Color(c.fillArgb),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: obj.noteColor == c
+                              ? Colors.white
+                              : const Color(0xFF64748B),
+                          width: obj.noteColor == c ? 2.0 : 1.0,
+                        ),
                       ),
                     ),
                   ),

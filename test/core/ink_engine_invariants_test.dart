@@ -549,44 +549,58 @@ void main() {
           ),
         ]);
 
-        final truncationPoints = <int>[
-          10, // right after header (strokeCount=1 but no body)
-          14, // mid-ID
-          38, // mid-metadata
-          validBytes.length - 25, // mid-points payload
-          validBytes.length - 1, // missing final byte
-        ];
-        for (final cut in truncationPoints) {
+        // 5. Exhaustive truncation at EVERY byte boundary (header, idLen,
+        //    id bytes, metadata, and points payload) must throw FormatException
+        //    (never RangeError).
+        for (var cut = 0; cut < validBytes.length; cut++) {
           final truncated = Uint8List.sublistView(validBytes, 0, cut);
           expect(
             () => InkBinaryCodec.decode(truncated),
-            throwsA(anyOf(isA<FormatException>(), isA<RangeError>())),
-            reason: 'Truncated payload at $cut bytes must fail with a typed error',
+            throwsA(isA<FormatException>()),
+            reason:
+                'Truncated payload at $cut/${validBytes.length} bytes must throw FormatException',
           );
         }
 
-        // 6. Corrupted strokeCount in header claiming far more strokes than bytes exist.
-        final inflatedStrokeCount = Uint8List.fromList(validBytes);
-        ByteData.sublistView(inflatedStrokeCount)
-            .setUint32(6, 500, Endian.little);
+        // 5b. Oversized idLen (0xFFFF) claiming more bytes than remain.
+        final inflatedIdLen = Uint8List.fromList(validBytes);
+        ByteData.sublistView(inflatedIdLen).setUint16(10, 0xFFFF, Endian.little);
         expect(
-          () => InkBinaryCodec.decode(inflatedStrokeCount),
-          throwsA(anyOf(isA<FormatException>(), isA<RangeError>())),
+          () => InkBinaryCodec.decode(inflatedIdLen),
+          throwsA(isA<FormatException>()),
         );
 
-        // 7. Corrupted ptCount inside stroke metadata claiming 10,000 points.
-        final inflatedPtCount = Uint8List.fromList(validBytes);
-        final idLen = ByteData.sublistView(inflatedPtCount)
-            .getUint16(10, Endian.little);
+        // 6. Corrupted strokeCount in header claiming far more strokes than
+        //    bytes exist (including max uint32 to guard against OOM/loops).
+        for (final badStrokeCount in <int>[500, 0x7FFFFFFF, 0xFFFFFFFF]) {
+          final inflatedStrokeCount = Uint8List.fromList(validBytes);
+          ByteData.sublistView(inflatedStrokeCount)
+              .setUint32(6, badStrokeCount, Endian.little);
+          expect(
+            () => InkBinaryCodec.decode(inflatedStrokeCount),
+            throwsA(isA<FormatException>()),
+            reason:
+                'Inflated strokeCount=$badStrokeCount must throw FormatException',
+          );
+        }
+
+        // 7. Corrupted ptCount inside stroke metadata claiming far more points
+        //    than bytes exist (including huge values that could overflow *20 or OOM).
+        final idLen =
+            ByteData.sublistView(validBytes).getUint16(10, Endian.little);
         final toolOffset = 10 + 2 + idLen;
         // tool(1) + 6*4-byte fields (color..pressureSensitivity) + flags(1) + lineType(1) + zIndex(4)
         final ptCountOffset = toolOffset + 1 + (4 * 6) + 1 + 1 + 4;
-        ByteData.sublistView(inflatedPtCount)
-            .setUint32(ptCountOffset, 10000, Endian.little);
-        expect(
-          () => InkBinaryCodec.decode(inflatedPtCount),
-          throwsA(anyOf(isA<FormatException>(), isA<RangeError>())),
-        );
+        for (final badPtCount in <int>[10000, 0x10000000, 0xFFFFFFFF]) {
+          final inflatedPtCount = Uint8List.fromList(validBytes);
+          ByteData.sublistView(inflatedPtCount)
+              .setUint32(ptCountOffset, badPtCount, Endian.little);
+          expect(
+            () => InkBinaryCodec.decode(inflatedPtCount),
+            throwsA(isA<FormatException>()),
+            reason: 'Inflated ptCount=$badPtCount must throw FormatException',
+          );
+        }
 
         // 8. Corrupted invalid UTF-8 bytes in stroke ID.
         final badUtf8 = Uint8List.fromList(validBytes);

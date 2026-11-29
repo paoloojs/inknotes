@@ -1286,4 +1286,13 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get pdfFilterSepia => 'Seppia';
+
+  @override
+  String get stickyColorYellow => 'Giallo';
+
+  @override
+  String get stickyColorBlue => 'Azzurro';
+
+  @override
+  String get stickyColorPink => 'Rosa';
 }

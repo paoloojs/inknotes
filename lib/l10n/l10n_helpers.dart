@@ -89,6 +89,16 @@ String localizedShapeKindLabel(AppLocalizations l10n, PresetShapeKind kind) =>
       PresetShapeKind.arrow => l10n.shapeArrow,
     };
 
+String localizedStickyNoteColorLabel(
+  AppLocalizations l10n,
+  StickyNoteColor color,
+) =>
+    switch (color) {
+      StickyNoteColor.yellow => l10n.stickyColorYellow,
+      StickyNoteColor.blue => l10n.stickyColorBlue,
+      StickyNoteColor.pink => l10n.stickyColorPink,
+    };
+
 String localizedSortOptionLabel(
   AppLocalizations l10n,
   LibrarySortOption option,

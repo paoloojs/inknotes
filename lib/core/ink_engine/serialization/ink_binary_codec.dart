@@ -108,13 +108,45 @@ abstract final class InkBinaryCodec {
 
     final strokeCount = data.getUint32(6, Endian.little);
     var offset = 10;
+
+    void requireBytes(int count, String field) {
+      if (count < 0 || count > bytes.length - offset) {
+        throw FormatException(
+          'Truncated ink binary payload while reading $field '
+          '(need $count bytes at offset $offset, payload length ${bytes.length}).',
+        );
+      }
+    }
+
+    // Fixed metadata size after stroke ID bytes:
+    // v1: tool(1) + color(4) + baseWidth(4) + opacity(4) + smoothing(4) +
+    //     streamline(4) + flags(1) + zIndex(4) + ptCount(4) = 30 bytes
+    // v2: + lineType(1) = 31 bytes
+    // v3: + pressureSensitivity(4) = 35 bytes
+    final metaBytesAfterId =
+        30 + (version >= 2 ? 1 : 0) + (version >= 3 ? 4 : 0);
+    final minStrokeBytes = 2 + metaBytesAfterId;
+    final maxPossibleStrokes = (bytes.length - offset) ~/ minStrokeBytes;
+    if (strokeCount > maxPossibleStrokes) {
+      throw FormatException(
+        'Invalid ink binary stroke count ($strokeCount exceeds maximum '
+        '$maxPossibleStrokes for payload length ${bytes.length}).',
+      );
+    }
+
     final strokes = <Stroke>[];
 
     for (var s = 0; s < strokeCount; s++) {
+      requireBytes(2, 'stroke id length');
       final idLen = data.getUint16(offset, Endian.little);
       offset += 2;
-      final id = utf8.decode(bytes.sublist(offset, offset + idLen));
+
+      requireBytes(idLen, 'stroke id');
+      final id =
+          utf8.decode(Uint8List.sublistView(bytes, offset, offset + idLen));
       offset += idLen;
+
+      requireBytes(metaBytesAfterId, 'stroke metadata');
 
       final toolIdx = data.getUint8(offset++);
       final toolType =
@@ -155,6 +187,15 @@ abstract final class InkBinaryCodec {
       final ptCount = data.getUint32(offset, Endian.little);
       offset += 4;
 
+      const bytesPerPoint = 20;
+      final maxPossiblePoints = (bytes.length - offset) ~/ bytesPerPoint;
+      if (ptCount > maxPossiblePoints) {
+        throw FormatException(
+          'Invalid ink binary point count ($ptCount exceeds remaining '
+          '${bytes.length - offset} bytes at offset $offset).',
+        );
+      }
+
       final points = <StrokePoint>[];
       for (var i = 0; i < ptCount; i++) {
         final x = data.getFloat32(offset, Endian.little);
@@ -162,7 +203,7 @@ abstract final class InkBinaryCodec {
         final pressure = data.getFloat32(offset + 8, Endian.little);
         final tiltX = data.getFloat32(offset + 12, Endian.little);
         final tiltY = data.getFloat32(offset + 16, Endian.little);
-        offset += 20;
+        offset += bytesPerPoint;
         points.add(
           StrokePoint(
             x: x,
