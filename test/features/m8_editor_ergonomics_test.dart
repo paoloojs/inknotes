@@ -1,0 +1,844 @@
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ink_notes/app/app.dart';
+import 'package:ink_notes/core/ink_engine/ink_engine.dart';
+import 'package:ink_notes/features/editor/domain/editor_tool_state.dart';
+import 'package:ink_notes/features/editor/presentation/editor_screen.dart';
+import 'package:ink_notes/features/editor/presentation/widgets/page_canvas_view.dart';
+import 'package:ink_notes/features/editor/presentation/widgets/toolbar_action_buttons.dart';
+import 'package:ink_notes/features/editor/rendering/input_router.dart';
+import 'package:ink_notes/features/editor/state/editor_preferences_store.dart';
+import 'package:ink_notes/features/editor/state/editor_providers.dart';
+import 'package:ink_notes/features/editor/state/notebook_editor_controller.dart';
+import 'package:ink_notes/features/editor/state/viewport_controller.dart';
+import 'package:ink_notes/features/library/data/library_repository.dart';
+import 'package:ink_notes/features/library/data/local_database.dart';
+import 'package:ink_notes/features/library/data/page_storage_service.dart';
+import 'package:ink_notes/features/library/state/library_providers.dart';
+import 'package:ink_notes/l10n/app_localizations.dart';
+import 'package:ink_notes/shared/platform/app_directories.dart';
+import 'package:ink_notes/shared/platform/screen_wakelock_service.dart';
+import 'package:material_ui/material_ui.dart';
+
+final class _SpyScreenWakeLockService extends ScreenWakeLockService {
+  final List<bool> calls = <bool>[];
+  bool isEnabled = false;
+
+  @override
+  Future<void> setEnabled(bool enabled) async {
+    calls.add(enabled);
+    isEnabled = enabled;
+  }
+}
+
+void main() {
+  group('M8: 3 Quick Pen Slots & Preferences Backwards Compatibility', () {
+    test(
+      'independently updates 3 pen slots and persists them with lockZoom & keepScreenOn',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp('inknotes_m8_');
+        addTearDown(() async {
+          if (await tempDir.exists()) {
+            await tempDir.delete(recursive: true);
+          }
+        });
+
+        final dirs = AppDirectories(overrideRootDir: tempDir);
+        final store = EditorPreferencesStore(directories: dirs);
+
+        final container = ProviderContainer(
+          overrides: [
+            appDirectoriesProvider.overrideWithValue(dirs),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final notifier = container.read(editorToolProvider.notifier);
+        await notifier.ensureLoaded();
+
+        // Customize Slot 1 (index 0): Brush Pen, Emerald Green, 5.5pt, dashed.
+        notifier.selectPenSlot(0);
+        notifier.selectPenType(EditorActiveMode.brushPen);
+        notifier.setColor(0xFF059669);
+        notifier.setStrokeWidth(5.5);
+        notifier.setPenLineType(StrokeLineType.dashed);
+        notifier.setPressureSensitivity(0.90);
+
+        // Customize Slot 2 (index 1): Pencil, Deep Violet, 3.0pt, dotted.
+        notifier.selectPenSlot(1);
+        notifier.selectPenType(EditorActiveMode.pencil);
+        notifier.setColor(0xFF7C3AED);
+        notifier.setStrokeWidth(3.0);
+        notifier.setPenLineType(StrokeLineType.dotted);
+
+        // Slot 3 (index 2) keeps its independent default (Fountain Pen, Red).
+        notifier.selectPenSlot(2);
+        var state = container.read(editorToolProvider);
+        expect(state.activePenSlotIndex, 2);
+        expect(state.activeMode, EditorActiveMode.fountainPen);
+        expect(state.penColorArgb, 0xFFDC2626);
+        expect(state.penColorFollowsTheme, isFalse);
+
+        // Switch back to Slot 1 -> restores Brush Pen + Green + 5.5pt + dashed.
+        notifier.selectPenSlot(0);
+        state = container.read(editorToolProvider);
+        expect(state.activePenSlotIndex, 0);
+        expect(state.activeMode, EditorActiveMode.brushPen);
+        expect(state.penColorArgb, 0xFF059669);
+        expect(state.penWidth, closeTo(5.5, 1e-4));
+        expect(state.penLineType, StrokeLineType.dashed);
+        expect(state.pressureSensitivity, closeTo(0.90, 1e-4));
+
+        // Toggle persisted M8 flags: Lock Zoom & Keep Screen On.
+        notifier.setLockZoom(true);
+        notifier.setKeepScreenOn(true);
+        await notifier.flushSave();
+
+        // Reload from disk into a fresh store instance.
+        final reloaded = await store.load();
+        expect(reloaded.activePenSlotIndex, 0);
+        expect(reloaded.penSlots.length, 3);
+        expect(reloaded.penSlots[0].penMode, EditorActiveMode.brushPen);
+        expect(reloaded.penSlots[0].colorArgb, 0xFF059669);
+        expect(reloaded.penSlots[0].width, closeTo(5.5, 1e-4));
+        expect(reloaded.penSlots[0].lineType, StrokeLineType.dashed);
+        expect(reloaded.penSlots[1].penMode, EditorActiveMode.pencil);
+        expect(reloaded.penSlots[1].colorArgb, 0xFF7C3AED);
+        expect(reloaded.penSlots[1].width, closeTo(3.0, 1e-4));
+        expect(reloaded.penSlots[1].lineType, StrokeLineType.dotted);
+        expect(reloaded.penSlots[2].colorArgb, 0xFFDC2626);
+        expect(reloaded.lockZoom, isTrue);
+        expect(reloaded.keepScreenOn, isTrue);
+        // Session-only Read-Only defaults to false on fresh load.
+        expect(reloaded.readOnlyMode, isFalse);
+      },
+    );
+
+    test(
+      'legacy preferences.json without M8 fields loads cleanly and migrates pen into slot 1',
+      () {
+        final legacyJson = <String, dynamic>{
+          'version': 1,
+          'activeMode': 'ballpoint',
+          'lastPenMode': 'ballpoint',
+          'penColorArgb': 0xFF059669,
+          'penColorFollowsTheme': false,
+          'penWidth': 4.2,
+          'penLineType': 'dashed',
+          'pressureSensitivity': 0.55,
+        };
+
+        final loaded = EditorPreferencesStore.fromJson(legacyJson);
+        expect(loaded.penSlots.length, 3);
+        expect(loaded.activePenSlotIndex, 0);
+        expect(loaded.penSlots[0].penMode, EditorActiveMode.ballpoint);
+        expect(loaded.penSlots[0].colorArgb, 0xFF059669);
+        expect(loaded.penSlots[0].colorFollowsTheme, isFalse);
+        expect(loaded.penSlots[0].width, closeTo(4.2, 1e-4));
+        expect(loaded.penSlots[0].lineType, StrokeLineType.dashed);
+        expect(loaded.lockZoom, isFalse);
+        expect(loaded.keepScreenOn, isFalse);
+        expect(loaded.readOnlyMode, isFalse);
+      },
+    );
+
+    testWidgets(
+      'shortcuts 1/2/3 switch pen slots on canvas but are disabled inside EditableText',
+      (tester) async {
+        final tempDir = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('inknotes_m8_keys_'),
+        );
+        addTearDown(() async {
+          await tester.runAsync(() async {
+            if (tempDir != null && await tempDir.exists()) {
+              await tempDir.delete(recursive: true);
+            }
+          });
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            appDirectoriesProvider.overrideWithValue(
+              AppDirectories(overrideRootDir: tempDir),
+            ),
+            screenWakeLockServiceProvider.overrideWithValue(
+              const NoopScreenWakeLockService(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const InkNotesApp(home: EditorScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(container.read(editorToolProvider).activePenSlotIndex, 0);
+
+        // Press '2' -> switches to slot index 1 (Blue Ballpoint).
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+        await tester.pump();
+        expect(container.read(editorToolProvider).activePenSlotIndex, 1);
+        expect(
+          container.read(editorToolProvider).activeMode,
+          EditorActiveMode.ballpoint,
+        );
+
+        // Press '3' -> switches to slot index 2 (Red Fountain Pen).
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+        await tester.pump();
+        expect(container.read(editorToolProvider).activePenSlotIndex, 2);
+        expect(
+          container.read(editorToolProvider).penColorArgb,
+          0xFFDC2626,
+        );
+
+        // Tap toolbar slot 1 directly -> switches back to index 0.
+        await tester.tap(find.byKey(const Key('toolbar_pen_slot_1')));
+        await tester.pump();
+        expect(container.read(editorToolProvider).activePenSlotIndex, 0);
+
+        // Flush pending debounced preferences write before pumpAndSettle so
+        // FakeAsync does not fire real file I/O inside its zone.
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).flushSave(),
+        );
+
+        // Open a dialog containing a focused TextField (EditableText):
+        // pressing '2' and '3' MUST NOT switch pen slots.
+        final textCtrl = TextEditingController();
+        addTearDown(textCtrl.dispose);
+        final editorCtx = tester.element(find.byType(EditorScreen));
+        showDialog<void>(
+          context: editorCtx,
+          builder: (_) => AlertDialog(
+            content: TextField(
+              key: const Key('m8_guard_text_field'),
+              controller: textCtrl,
+              autofocus: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+        await tester.pump();
+
+        expect(container.read(editorToolProvider).activePenSlotIndex, 0);
+
+        Navigator.of(editorCtx).pop();
+        await tester.pumpAndSettle();
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).flushSave(),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
+  });
+
+  group('M8: Read-Only Mode & Lock Zoom', () {
+    test(
+      'Read-Only Mode blocks drawing, erasing, lasso, and object spawn while allowing pan & zoom',
+      () {
+        final notebook = NotebookEditorController();
+        addTearDown(notebook.dispose);
+        final viewport = ViewportController();
+        addTearDown(viewport.dispose);
+        viewport.updateViewportSize(const Size(1280, 800));
+        viewport.updateLayout(notebook.pages, PageScrollDirection.vertical);
+        viewport.fitPageToViewport(0);
+
+        // Pre-populate one stroke so we can verify eraser & lasso never mutate it.
+        final page = notebook.currentPage;
+        page.canvasController.document.addStroke(
+          Stroke(
+            id: 'existing-stroke',
+            style: const StrokeStyle(
+              toolType: InkToolType.fountainPen,
+              colorArgb: 0xFF1A1D24,
+              baseWidth: 3.0,
+            ),
+            points: const <StrokePoint>[
+              StrokePoint(x: 100, y: 100),
+              StrokePoint(x: 240, y: 100),
+            ],
+          ),
+        );
+
+        var currentTool = const EditorToolState(
+          activeMode: EditorActiveMode.fountainPen,
+          readOnlyMode: true,
+          scribbleToEraseEnabled: false,
+          holdToShapeEnabled: false,
+        );
+
+        final router = InputRouter(
+          viewport: viewport,
+          notebook: notebook,
+          readToolState: () => currentTool,
+          readSelectedObjectId: () => null,
+          onUnfocusText: () {},
+          isSpacePressed: () => false,
+          isCtrlPressed: () => false,
+          isShiftPressed: () => false,
+        );
+        addTearDown(router.dispose);
+
+        final slot = viewport.layout.slots.first;
+        final pStart = viewport.stripToViewport(
+          slot.rect.topLeft + const Offset(100, 100),
+        );
+        final pEnd = viewport.stripToViewport(
+          slot.rect.topLeft + const Offset(220, 140),
+        );
+
+        // 1. Stylus drag in Read-Only mode pans the viewport instead of drawing.
+        final panBeforeStylus = viewport.panOffset;
+        router.handlePointerDown(
+          PointerDownEvent(
+            pointer: 1,
+            kind: PointerDeviceKind.stylus,
+            position: pStart,
+            pressure: 0.7,
+            pressureMin: 0.0,
+            pressureMax: 1.0,
+            timeStamp: const Duration(milliseconds: 10),
+          ),
+        );
+        router.handlePointerMove(
+          PointerMoveEvent(
+            pointer: 1,
+            kind: PointerDeviceKind.stylus,
+            position: pEnd,
+            pressure: 0.7,
+            pressureMin: 0.0,
+            pressureMax: 1.0,
+            timeStamp: const Duration(milliseconds: 26),
+          ),
+        );
+        router.handlePointerUp(
+          PointerUpEvent(
+            pointer: 1,
+            kind: PointerDeviceKind.stylus,
+            position: pEnd,
+            timeStamp: const Duration(milliseconds: 42),
+          ),
+        );
+        expect(page.canvasController.document.strokeCount, 1);
+        expect(viewport.panOffset, isNot(equals(panBeforeStylus)));
+
+        // 2. Eraser mode + Read-Only still does NOT erase strokes.
+        currentTool = currentTool.copyWith(
+          activeMode: EditorActiveMode.strokeEraser,
+        );
+        final startAfterPan = viewport.stripToViewport(
+          slot.rect.topLeft + const Offset(100, 100),
+        );
+        final endAfterPan = viewport.stripToViewport(
+          slot.rect.topLeft + const Offset(240, 100),
+        );
+        router.handlePointerDown(
+          PointerDownEvent(
+            pointer: 2,
+            kind: PointerDeviceKind.mouse,
+            buttons: kPrimaryMouseButton,
+            position: startAfterPan,
+            timeStamp: const Duration(milliseconds: 60),
+          ),
+        );
+        router.handlePointerMove(
+          PointerMoveEvent(
+            pointer: 2,
+            kind: PointerDeviceKind.mouse,
+            buttons: kPrimaryMouseButton,
+            position: endAfterPan,
+            timeStamp: const Duration(milliseconds: 76),
+          ),
+        );
+        router.handlePointerUp(
+          PointerUpEvent(
+            pointer: 2,
+            kind: PointerDeviceKind.mouse,
+            position: endAfterPan,
+            timeStamp: const Duration(milliseconds: 92),
+          ),
+        );
+        expect(page.canvasController.document.strokeCount, 1);
+
+        // 3. Lasso mode + Read-Only does NOT select strokes.
+        currentTool = currentTool.copyWith(activeMode: EditorActiveMode.lasso);
+        router.handlePointerDown(
+          PointerDownEvent(
+            pointer: 3,
+            kind: PointerDeviceKind.mouse,
+            buttons: kPrimaryMouseButton,
+            position: startAfterPan,
+            timeStamp: const Duration(milliseconds: 110),
+          ),
+        );
+        router.handlePointerUp(
+          PointerUpEvent(
+            pointer: 3,
+            kind: PointerDeviceKind.mouse,
+            position: startAfterPan,
+            timeStamp: const Duration(milliseconds: 120),
+          ),
+        );
+        expect(page.canvasController.hasLassoSelection, isFalse);
+
+        // 4. Touch pinch-to-zoom still zooms smoothly in Read-Only mode.
+        final scaleBefore = viewport.scale;
+        router.handlePointerDown(
+          const PointerDownEvent(
+            pointer: 10,
+            kind: PointerDeviceKind.touch,
+            position: Offset(400, 400),
+            timeStamp: Duration(milliseconds: 150),
+          ),
+        );
+        router.handlePointerDown(
+          const PointerDownEvent(
+            pointer: 11,
+            kind: PointerDeviceKind.touch,
+            position: Offset(500, 400),
+            timeStamp: Duration(milliseconds: 155),
+          ),
+        );
+        router.handlePointerMove(
+          const PointerMoveEvent(
+            pointer: 11,
+            kind: PointerDeviceKind.touch,
+            position: Offset(620, 400),
+            timeStamp: Duration(milliseconds: 170),
+          ),
+        );
+        router.handlePointerUp(
+          const PointerUpEvent(
+            pointer: 10,
+            kind: PointerDeviceKind.touch,
+            position: Offset(400, 400),
+            timeStamp: Duration(milliseconds: 185),
+          ),
+        );
+        router.handlePointerUp(
+          const PointerUpEvent(
+            pointer: 11,
+            kind: PointerDeviceKind.touch,
+            position: Offset(620, 400),
+            timeStamp: Duration(milliseconds: 190),
+          ),
+        );
+        expect(viewport.scale, greaterThan(scaleBefore));
+      },
+    );
+
+    test(
+      'Lock Zoom freezes scale on pinch, zoomBy, and Ctrl+wheel while preserving pan/scroll',
+      () {
+        final notebook = NotebookEditorController();
+        addTearDown(notebook.dispose);
+        final viewport = ViewportController();
+        addTearDown(viewport.dispose);
+        viewport.updateViewportSize(const Size(1280, 800));
+        viewport.updateLayout(notebook.pages, PageScrollDirection.vertical);
+        viewport.fitPageToViewport(0);
+
+        // Zoom to ~1.4x first, then lock zoom.
+        viewport.zoomBy(1.4 / viewport.scale);
+        final lockedScale = viewport.scale;
+        expect(lockedScale, closeTo(1.4, 0.02));
+        viewport.setZoomLocked(true);
+
+        // zoomBy, zoomAround, and resetZoomInPlace must keep scale frozen.
+        viewport.zoomBy(1.5);
+        expect(viewport.scale, closeTo(lockedScale, 1e-6));
+        viewport.zoomAround(const Offset(500, 400), 0.5);
+        expect(viewport.scale, closeTo(lockedScale, 1e-6));
+        viewport.resetZoomInPlace();
+        expect(viewport.scale, closeTo(lockedScale, 1e-6));
+
+        // 2-finger pinchZoom keeps scale frozen while panning cleanly by center delta.
+        final panBeforePinch = viewport.panOffset;
+        viewport.pinchZoom(
+          prevCenter: const Offset(400, 400),
+          nextCenter: const Offset(460, 430),
+          scaleDelta: 1.5,
+        );
+        expect(viewport.scale, closeTo(lockedScale, 1e-6));
+        expect(viewport.panOffset.dx, closeTo(panBeforePinch.dx + 60.0, 0.5));
+        expect(viewport.panOffset.dy, closeTo(panBeforePinch.dy + 30.0, 0.5));
+
+        // Ctrl + mouse wheel behaves as pure scroll instead of changing zoom.
+        final router = InputRouter(
+          viewport: viewport,
+          notebook: notebook,
+          readToolState: () => const EditorToolState(lockZoom: true),
+          readSelectedObjectId: () => null,
+          onUnfocusText: () {},
+          isSpacePressed: () => false,
+          isCtrlPressed: () => true,
+          isShiftPressed: () => false,
+        );
+        addTearDown(router.dispose);
+
+        final panBeforeWheel = viewport.panOffset;
+        router.handlePointerSignal(
+          const PointerScrollEvent(
+            position: Offset(640, 400),
+            scrollDelta: Offset(0, 120),
+          ),
+        );
+        expect(viewport.scale, closeTo(lockedScale, 1e-6));
+        expect(viewport.panOffset.dy, lessThan(panBeforeWheel.dy));
+      },
+    );
+  });
+
+  group('M8: Keep Screen On & Discreet Save Indicator', () {
+    testWidgets(
+      'Keep Screen On toggles ScreenWakeLockService and always releases on dispose',
+      (tester) async {
+        final tempDir = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('inknotes_m8_wake_'),
+        );
+        addTearDown(() async {
+          await tester.runAsync(() async {
+            if (tempDir != null && await tempDir.exists()) {
+              await tempDir.delete(recursive: true);
+            }
+          });
+        });
+
+        final spy = _SpyScreenWakeLockService();
+        final container = ProviderContainer(
+          overrides: [
+            appDirectoriesProvider.overrideWithValue(
+              AppDirectories(overrideRootDir: tempDir),
+            ),
+            screenWakeLockServiceProvider.overrideWithValue(spy),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const InkNotesApp(home: EditorScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(spy.isEnabled, isFalse);
+
+        // Scroll the horizontal toolbar so the Keep Screen On button is visible.
+        final keepOnFinder =
+            find.byKey(const Key('toolbar_keep_screen_on_button'));
+        await tester.ensureVisible(keepOnFinder);
+        await tester.pump();
+
+        // Toggle ON via toolbar button.
+        await tester.tap(keepOnFinder);
+        await tester.pump();
+        expect(container.read(editorToolProvider).keepScreenOn, isTrue);
+        expect(spy.isEnabled, isTrue);
+
+        // Toggle OFF via toolbar button.
+        await tester.tap(keepOnFinder);
+        await tester.pump();
+        expect(container.read(editorToolProvider).keepScreenOn, isFalse);
+        expect(spy.isEnabled, isFalse);
+
+        // Toggle ON again, flush debounced preferences save before unmounting,
+        // then unmount EditorScreen -> must release wake lock on dispose!
+        await tester.tap(keepOnFinder);
+        await tester.pump();
+        expect(spy.isEnabled, isTrue);
+
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).flushSave(),
+        );
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const SizedBox.shrink(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(spy.isEnabled, isFalse);
+        expect(spy.calls.last, isFalse);
+      },
+    );
+
+    test(
+      'NotebookEditorController saveStatus reflects debounce saving -> saved with zero canvas notifications',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp('inknotes_m8_sv_');
+        final db = LocalDatabase.forTesting(NativeDatabase.memory());
+        final dirs = AppDirectories(overrideRootDir: tempDir);
+        final storage = PageStorageService(directories: dirs);
+        final repo = LibraryRepository(database: db, storage: storage);
+        addTearDown(() async {
+          await db.close();
+          if (await tempDir.exists()) {
+            await tempDir.delete(recursive: true);
+          }
+        });
+
+        final nb = await repo.createNotebook(title: 'Save Status Test');
+        final controller = NotebookEditorController(
+          notebookId: nb.id,
+          repository: repo,
+          autosaveDebounce: const Duration(milliseconds: 80),
+        );
+        addTearDown(controller.dispose);
+
+        await controller.loadPersistedNotebook();
+        expect(controller.saveStatus.value, NotebookSaveStatus.idle);
+
+        var notebookNotifies = 0;
+        controller.addListener(() => notebookNotifies++);
+
+        // Trigger an ink edit -> saveStatus flips immediately to `saving`
+        // without notifying NotebookEditorController listeners (zero canvas rebuild).
+        controller.currentPage.canvasController.document.addStroke(
+          Stroke(
+            id: 's1',
+            style: const StrokeStyle(
+              toolType: InkToolType.fountainPen,
+              colorArgb: 0xFF1A1D24,
+              baseWidth: 2.6,
+            ),
+            points: const <StrokePoint>[
+              StrokePoint(x: 10, y: 10),
+              StrokePoint(x: 50, y: 30),
+            ],
+          ),
+        );
+        controller.currentPage.canvasController.committedLayerVersion.value++;
+
+        expect(controller.saveStatus.value, NotebookSaveStatus.saving);
+        expect(notebookNotifies, 0);
+
+        await controller.flushPendingSaves();
+        expect(controller.saveStatus.value, NotebookSaveStatus.saved);
+        expect(notebookNotifies, 0);
+      },
+    );
+
+    testWidgets('ToolbarSaveStatusBadge renders Saving and Saved labels', (
+      tester,
+    ) async {
+      final notifier = ValueNotifier<NotebookSaveStatus>(
+        NotebookSaveStatus.idle,
+      );
+      addTearDown(notifier.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: Scaffold(
+            body: ToolbarSaveStatusBadge(
+              saveStatus: notifier,
+              isDark: false,
+            ),
+          ),
+        ),
+      );
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(ToolbarSaveStatusBadge)),
+      )!;
+      expect(find.text(l10n.saveStatusSaving), findsNothing);
+      expect(find.text(l10n.saveStatusSaved), findsNothing);
+
+      notifier.value = NotebookSaveStatus.saving;
+      await tester.pump();
+      expect(find.text(l10n.saveStatusSaving), findsOneWidget);
+
+      notifier.value = NotebookSaveStatus.saved;
+      await tester.pump();
+      expect(find.text(l10n.saveStatusSaved), findsOneWidget);
+    });
+  });
+
+  group('M8: 4-Edge Directional "Back to Page" Pill & 280ms Animation', () {
+    test(
+      'computeOffscreenDirection detects >40px overflow on all 4 edges and animateToPageIndex eases in 280ms',
+      () {
+        final notebook = NotebookEditorController();
+        addTearDown(notebook.dispose);
+        final viewport = ViewportController(
+          currentPageIndexProvider: () => 0,
+        );
+        addTearDown(viewport.dispose);
+
+        viewport.updateViewportSize(const Size(1000, 800));
+        viewport.updateLayout(notebook.pages, PageScrollDirection.vertical);
+        viewport.fitPageToViewport(0);
+
+        // Centered page is within viewport -> null.
+        expect(viewport.offscreenDirection.value, isNull);
+        expect(viewport.computeOffscreenDirection(0), isNull);
+
+        // Lock zoom to confirm re-centering preserves scale cleanly.
+        final initialScale = viewport.scale;
+        viewport.setZoomLocked(true);
+
+        // 1. Push page >40px ABOVE viewport (pageBottom < -40) -> up arrow.
+        viewport.panBy(const Offset(0, -1500));
+        expect(viewport.offscreenDirection.value, OffscreenDirection.up);
+
+        // 2. Push page >40px BELOW viewport (pageTop > H + 40) -> down arrow.
+        viewport.panBy(const Offset(0, 3000));
+        expect(viewport.offscreenDirection.value, OffscreenDirection.down);
+
+        // 3. Re-center vertically, then push >40px LEFT (pageRight < -40) -> left arrow.
+        viewport.scrollToPageIndex(0);
+        expect(viewport.offscreenDirection.value, isNull);
+        viewport.panBy(const Offset(-1600, 0));
+        expect(viewport.offscreenDirection.value, OffscreenDirection.left);
+
+        // 4. Push >40px RIGHT (pageLeft > W + 40) -> right arrow.
+        viewport.panBy(const Offset(3200, 0));
+        expect(viewport.offscreenDirection.value, OffscreenDirection.right);
+
+        // Animate back to page over 280ms with Curves.easeOutCubic.
+        final startOffset = viewport.panOffset;
+        expect(viewport.animateToPageIndex(0), isTrue);
+        expect(viewport.isAnimatingToPage, isTrue);
+
+        // Midpoint at 140ms: easeOutCubic(0.5) = 0.875 (> 0.5 linear!).
+        expect(
+          viewport.stepRecenterAt(const Duration(milliseconds: 140)),
+          isTrue,
+        );
+        final midOffset = viewport.panOffset;
+        expect(viewport.scale, closeTo(initialScale, 1e-6));
+
+        // Completion at 280ms: settled at exact target & pill hidden.
+        expect(
+          viewport.stepRecenterAt(const Duration(milliseconds: 280)),
+          isFalse,
+        );
+        expect(viewport.isAnimatingToPage, isFalse);
+        expect(viewport.offscreenDirection.value, isNull);
+
+        final totalDx = (viewport.panOffset.dx - startOffset.dx).abs();
+        final midDx = (midOffset.dx - startOffset.dx).abs();
+        expect(midDx / totalDx, closeTo(Curves.easeOutCubic.transform(0.5), 0.02));
+      },
+    );
+
+    testWidgets(
+      'shows 4-edge directional Back to Page pill in EditorScreen and animates smoothly on tap',
+      (tester) async {
+        final tempDir = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('inknotes_m8_pill_'),
+        );
+        addTearDown(() async {
+          await tester.runAsync(() async {
+            if (tempDir != null && await tempDir.exists()) {
+              await tempDir.delete(recursive: true);
+            }
+          });
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            appDirectoriesProvider.overrideWithValue(
+              AppDirectories(overrideRootDir: tempDir),
+            ),
+            screenWakeLockServiceProvider.overrideWithValue(
+              const NoopScreenWakeLockService(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const InkNotesApp(home: EditorScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final canvasState = tester.state<PageCanvasViewState>(
+          find.byType(PageCanvasView),
+        );
+        final viewport = canvasState.viewportController;
+
+        // Initially centered -> pill is hidden.
+        expect(find.byKey(const Key('back_to_page_pill')), findsNothing);
+
+        // Pan page above viewport -> UP arrow.
+        viewport.panBy(const Offset(0, -1800));
+        await tester.pump();
+        expect(find.byKey(const Key('back_to_page_pill')), findsOneWidget);
+        expect(find.byKey(const Key('back_to_page_arrow_up')), findsOneWidget);
+
+        // Pan page below viewport -> DOWN arrow.
+        viewport.panBy(const Offset(0, 3600));
+        await tester.pump();
+        expect(
+          find.byKey(const Key('back_to_page_arrow_down')),
+          findsOneWidget,
+        );
+
+        // Reset, then pan page left -> LEFT arrow.
+        viewport.scrollToPageIndex(0);
+        await tester.pump();
+        expect(find.byKey(const Key('back_to_page_pill')), findsNothing);
+        viewport.panBy(const Offset(-2000, 0));
+        await tester.pump();
+        expect(
+          find.byKey(const Key('back_to_page_arrow_left')),
+          findsOneWidget,
+        );
+
+        // Pan page right -> RIGHT arrow.
+        viewport.panBy(const Offset(4000, 0));
+        await tester.pump();
+        expect(
+          find.byKey(const Key('back_to_page_arrow_right')),
+          findsOneWidget,
+        );
+
+        // Tap the pill -> 280ms smooth re-center brings page back and hides pill.
+        await tester.tap(find.byKey(const Key('back_to_page_pill')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 140));
+        expect(viewport.isAnimatingToPage, isTrue);
+
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(viewport.isAnimatingToPage, isFalse);
+        expect(find.byKey(const Key('back_to_page_pill')), findsNothing);
+
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).flushSave(),
+        );
+      },
+    );
+  });
+}

@@ -71,6 +71,18 @@ final class EditorPreferencesStore {
         'activeMode': state.activeMode.name,
         'lastPenMode': state.lastPenMode.name,
         'lastWritingMode': state.lastWritingMode.name,
+        'activePenSlotIndex': state.activePenSlotIndex,
+        'penSlots': <Map<String, Object?>>[
+          for (final slot in state.penSlots)
+            <String, Object?>{
+              'penMode': slot.penMode.name,
+              'colorArgb': slot.colorArgb,
+              'colorFollowsTheme': slot.colorFollowsTheme,
+              'width': slot.width,
+              'lineType': slot.lineType.name,
+              'pressureSensitivity': slot.pressureSensitivity,
+            },
+        ],
         'penColorArgb': state.penColorArgb,
         'penColorFollowsTheme': state.penColorFollowsTheme,
         'penLineType': state.penLineType.name,
@@ -103,6 +115,8 @@ final class EditorPreferencesStore {
         'selectedStickyColor': state.selectedStickyColor.name,
         'scrollDirection': state.scrollDirection.name,
         'rejectTouchForDrawing': state.rejectTouchForDrawing,
+        'lockZoom': state.lockZoom,
+        'keepScreenOn': state.keepScreenOn,
         'paperTemplate': state.paperTemplate.name,
         'pageBackground': state.pageBackground.name,
         'showDiagnostics': state.showDiagnostics,
@@ -134,21 +148,52 @@ final class EditorPreferencesStore {
         ? rawLastWriting
         : parsedLastPen;
 
+    final parsedPenColorArgb =
+        _asInt(json['penColorArgb'], defaults.penColorArgb);
+    final parsedPenColorFollowsTheme =
+        _asBool(json['penColorFollowsTheme'], defaults.penColorFollowsTheme);
+    final parsedPenLineType = _enumByName(
+      StrokeLineType.values,
+      json['penLineType'],
+      defaults.penLineType,
+    );
+    final parsedPenWidth =
+        _asDouble(json['penWidth'], defaults.penWidth, 0.8, 18.0);
+    final parsedPressureSensitivity = _asDouble(
+      json['pressureSensitivity'],
+      defaults.pressureSensitivity,
+      0.0,
+      1.0,
+    );
+
+    final parsedPenSlots = _parsePenSlots(
+      json['penSlots'],
+      fallbackSlot0: PenSlotConfig(
+        penMode: parsedLastPen,
+        colorArgb: parsedPenColorArgb,
+        colorFollowsTheme: parsedPenColorFollowsTheme,
+        width: parsedPenWidth,
+        lineType: parsedPenLineType,
+        pressureSensitivity: parsedPressureSensitivity,
+      ),
+    );
+    final parsedActiveSlotIndex = _asInt(
+      json['activePenSlotIndex'],
+      defaults.activePenSlotIndex,
+    ).clamp(0, EditorToolState.penSlotCount - 1);
+
     return EditorToolState(
       activeMode: parsedActive,
       lastPenMode: parsedLastPen,
       lastWritingMode: parsedLastWriting,
-      penColorArgb: _asInt(json['penColorArgb'], defaults.penColorArgb),
-      penColorFollowsTheme:
-          _asBool(json['penColorFollowsTheme'], defaults.penColorFollowsTheme),
-      penLineType: _enumByName(
-        StrokeLineType.values,
-        json['penLineType'],
-        defaults.penLineType,
-      ),
+      penSlots: parsedPenSlots,
+      activePenSlotIndex: parsedActiveSlotIndex,
+      penColorArgb: parsedPenColorArgb,
+      penColorFollowsTheme: parsedPenColorFollowsTheme,
+      penLineType: parsedPenLineType,
       highlighterColorArgb:
           _asInt(json['highlighterColorArgb'], defaults.highlighterColorArgb),
-      penWidth: _asDouble(json['penWidth'], defaults.penWidth, 0.8, 18.0),
+      penWidth: parsedPenWidth,
       highlighterWidth: _asDouble(
         json['highlighterWidth'],
         defaults.highlighterWidth,
@@ -184,12 +229,7 @@ final class EditorPreferencesStore {
       ),
       smoothing: _asDouble(json['smoothing'], defaults.smoothing, 0.0, 1.0),
       streamline: _asDouble(json['streamline'], defaults.streamline, 0.0, 1.0),
-      pressureSensitivity: _asDouble(
-        json['pressureSensitivity'],
-        defaults.pressureSensitivity,
-        0.0,
-        1.0,
-      ),
+      pressureSensitivity: parsedPressureSensitivity,
       simulatePressure:
           _asBool(json['simulatePressure'], defaults.simulatePressure),
       scribbleToEraseEnabled: _asBool(
@@ -232,6 +272,8 @@ final class EditorPreferencesStore {
         json['rejectTouchForDrawing'],
         defaults.rejectTouchForDrawing,
       ),
+      lockZoom: _asBool(json['lockZoom'], defaults.lockZoom),
+      keepScreenOn: _asBool(json['keepScreenOn'], defaults.keepScreenOn),
       paperTemplate:
           PaperTemplate.fromStorageName(json['paperTemplate'] as String?),
       pageBackground:
@@ -240,6 +282,54 @@ final class EditorPreferencesStore {
           _asBool(json['showDiagnostics'], defaults.showDiagnostics),
       language: AppLanguage.fromStorageName(json['language'] as String?),
     );
+  }
+
+  static List<PenSlotConfig> _parsePenSlots(
+    Object? raw, {
+    required PenSlotConfig fallbackSlot0,
+  }) {
+    final defaults = <PenSlotConfig>[
+      fallbackSlot0,
+      EditorToolState.defaultPenSlots[1],
+      EditorToolState.defaultPenSlots[2],
+    ];
+    if (raw is! List) return List<PenSlotConfig>.unmodifiable(defaults);
+
+    final parsed = <PenSlotConfig>[];
+    for (var i = 0; i < EditorToolState.penSlotCount; i++) {
+      final fallback = defaults[i];
+      if (i >= raw.length || raw[i] is! Map) {
+        parsed.add(fallback);
+        continue;
+      }
+      final map = raw[i] as Map;
+      final rawMode = _enumByName(
+        EditorActiveMode.values,
+        map['penMode'],
+        fallback.penMode,
+      );
+      parsed.add(
+        PenSlotConfig(
+          penMode: rawMode.isPenTool ? rawMode : fallback.penMode,
+          colorArgb: _asInt(map['colorArgb'], fallback.colorArgb),
+          colorFollowsTheme:
+              _asBool(map['colorFollowsTheme'], fallback.colorFollowsTheme),
+          width: _asDouble(map['width'], fallback.width, 0.8, 18.0),
+          lineType: _enumByName(
+            StrokeLineType.values,
+            map['lineType'],
+            fallback.lineType,
+          ),
+          pressureSensitivity: _asDouble(
+            map['pressureSensitivity'],
+            fallback.pressureSensitivity,
+            0.0,
+            1.0,
+          ),
+        ),
+      );
+    }
+    return List<PenSlotConfig>.unmodifiable(parsed);
   }
 
   static T _enumByName<T extends Enum>(

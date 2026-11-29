@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/ink_engine/ink_engine.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
@@ -63,6 +64,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
   PageScrollDirection? _lastScrollDirection;
 
   NotebookEditorController get _notebook => widget.notebookController;
+  ViewportController get viewportController => _viewport;
 
   @override
   void initState() {
@@ -111,6 +113,11 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     _viewport.fitPageToViewport(_notebook.currentPageIndex);
   }
 
+  void animateBackToActivePage() {
+    if (!_notebook.hasPages) return;
+    _viewport.animateToPageIndex(_notebook.currentPageIndex);
+  }
+
   void resetZoomInPlace() {
     _viewport.resetZoomInPlace();
   }
@@ -121,6 +128,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
 
   MouseCursor _cursorFor(EditorToolState state, {required bool isMousePanning}) {
     if (isMousePanning) return SystemMouseCursors.grabbing;
+    if (state.readOnlyMode) return SystemMouseCursors.grab;
     return switch (state.activeMode) {
       EditorActiveMode.strokeEraser => SystemMouseCursors.precise,
       EditorActiveMode.textBox => SystemMouseCursors.text,
@@ -317,6 +325,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
   @override
   Widget build(BuildContext context) {
     final toolState = ref.watch(editorToolProvider);
+    _viewport.setZoomLocked(toolState.lockZoom);
     ref.listen<EditorActiveMode>(
       editorToolProvider.select((s) => s.activeMode),
       (prev, next) {
@@ -325,8 +334,16 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
         }
       },
     );
-    final objectsInteractive =
-        toolState.activeMode.isObjectTool || widget.selectedObjectId != null;
+    ref.listen<bool>(
+      editorToolProvider.select((s) => s.readOnlyMode),
+      (prev, next) {
+        if (next) {
+          _inputRouter.clearHoverCursor();
+        }
+      },
+    );
+    final objectsInteractive = !toolState.readOnlyMode &&
+        (toolState.activeMode.isObjectTool || widget.selectedObjectId != null);
 
     return ExcludeSemantics(
       child: LayoutBuilder(
@@ -344,7 +361,10 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
             _lastScrollDirection = scrollDir;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted && _notebook.hasPages) {
-                _viewport.fitPageToViewport(_notebook.currentPageIndex);
+                _viewport.fitPageToViewport(
+                  _notebook.currentPageIndex,
+                  ignoreLock: true,
+                );
               }
             });
           } else if (_initializedViewport &&
@@ -494,9 +514,132 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                     );
                   },
                 ),
+
+              // 4-edge directional "Back to page" pill when the active page
+              // moves > 40px outside the viewport (up / down / left / right).
+              // Listens solely to `_viewport.offscreenDirection` so panning
+              // and the 280ms easeOutCubic re-centering incur zero canvas rebuilds.
+              ValueListenableBuilder<OffscreenDirection?>(
+                valueListenable: _viewport.offscreenDirection,
+                builder: (context, dir, _) {
+                  if (dir == null) return const SizedBox.shrink();
+                  return _BackToPagePillOverlay(
+                    direction: dir,
+                    onTap: animateBackToActivePage,
+                  );
+                },
+              ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Anchored directional pill prompting the user to smoothly glide back to the
+/// active page (`↑` / `↓` / `←` / `→`).
+class _BackToPagePillOverlay extends StatelessWidget {
+  const _BackToPagePillOverlay({
+    required this.direction,
+    required this.onTap,
+  });
+
+  final OffscreenDirection direction;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark
+        ? const Color(0xFF1E293B).withValues(alpha: 0.96)
+        : Colors.white.withValues(alpha: 0.96);
+    final border =
+        isDark ? const Color(0xFF3B82F6) : const Color(0xFF93C5FD);
+    final fg = isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8);
+
+    final (IconData icon, Key iconKey, Alignment alignment, EdgeInsets margin) =
+        switch (direction) {
+      OffscreenDirection.up => (
+          Icons.arrow_upward_rounded,
+          const Key('back_to_page_arrow_up'),
+          Alignment.topCenter,
+          const EdgeInsets.only(top: 76),
+        ),
+      OffscreenDirection.down => (
+          Icons.arrow_downward_rounded,
+          const Key('back_to_page_arrow_down'),
+          Alignment.bottomCenter,
+          const EdgeInsets.only(bottom: 20),
+        ),
+      OffscreenDirection.left => (
+          Icons.arrow_back_rounded,
+          const Key('back_to_page_arrow_left'),
+          Alignment.centerLeft,
+          const EdgeInsets.only(left: 16),
+        ),
+      OffscreenDirection.right => (
+          Icons.arrow_forward_rounded,
+          const Key('back_to_page_arrow_right'),
+          Alignment.centerRight,
+          const EdgeInsets.only(right: 16),
+        ),
+    };
+
+    final arrowWidget = Icon(icon, key: iconKey, size: 16, color: fg);
+    final labelWidget = Text(
+      l10n.backToPageLabel,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        color: fg,
+      ),
+    );
+
+    return Positioned.fill(
+      child: Align(
+        alignment: alignment,
+        child: Padding(
+          padding: margin,
+          child: Tooltip(
+            message: l10n.backToPageTooltip,
+            child: Material(
+              key: const Key('back_to_page_pill'),
+              color: bg,
+              elevation: 6,
+              shadowColor: Colors.black.withValues(alpha: isDark ? 0.4 : 0.14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(color: border, width: 1.2),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: direction == OffscreenDirection.right
+                        ? <Widget>[
+                            labelWidget,
+                            const SizedBox(width: 6),
+                            arrowWidget,
+                          ]
+                        : <Widget>[
+                            arrowWidget,
+                            const SizedBox(width: 6),
+                            labelWidget,
+                          ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -174,6 +174,30 @@ final class InputRouter {
     final toolState = readToolState();
     final kind = event.kind;
 
+    // 0b. Read-Only Mode: route ALL pointer inputs (mouse, touch, stylus)
+    //     strictly to safe viewport pan/scroll/zoom — zero writing, erasing,
+    //     lasso selection, or object creation.
+    if (toolState.readOnlyMode) {
+      _cancelPendingSpawn();
+      clearHoverCursor();
+      if (kind == PointerDeviceKind.touch) {
+        _registerTouchPointer(event);
+        return;
+      }
+      if (kind == PointerDeviceKind.mouse &&
+          (event.buttons &
+                  (kPrimaryMouseButton |
+                      kMiddleMouseButton |
+                      kSecondaryMouseButton)) ==
+              0) {
+        return;
+      }
+      _mousePanPointerId = event.pointer;
+      _lastMousePanPos = event.localPosition;
+      isMousePanning.value = true;
+      return;
+    }
+
     // 1. Desktop mouse panning: middle button, right button, or Space + left click.
     if (kind == PointerDeviceKind.mouse) {
       final isMiddleOrRight = (event.buttons & kMiddleMouseButton) != 0 ||
@@ -547,6 +571,10 @@ final class InputRouter {
       return;
     }
     final toolState = readToolState();
+    if (toolState.readOnlyMode) {
+      clearHoverCursor();
+      return;
+    }
     final showEraserHover =
         toolState.activeMode == EditorActiveMode.strokeEraser ||
             event.kind == PointerDeviceKind.invertedStylus;
@@ -591,7 +619,7 @@ final class InputRouter {
   void handlePointerSignal(PointerSignalEvent event) {
     viewport.stopFling();
     if (event is PointerScrollEvent) {
-      if (_isCtrlPressed()) {
+      if (_isCtrlPressed() && !viewport.isZoomLocked) {
         final zoomFactor = math.exp(-event.scrollDelta.dy * 0.0022);
         viewport.zoomAround(event.localPosition, zoomFactor);
       } else {

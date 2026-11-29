@@ -137,17 +137,32 @@ class ToolTuningPanel extends StatelessWidget {
                     fgMuted: fgMuted,
                     onChanged: notifier.setSmoothing,
                   ),
-                  SwitchListTile.adaptive(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      l10n.tuningSimulatePressure,
-                      style: TextStyle(fontSize: 13, color: fgPrimary),
+                    SwitchListTile.adaptive(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        l10n.tuningSimulatePressure,
+                        style: TextStyle(fontSize: 13, color: fgPrimary),
+                      ),
+                      value: state.simulatePressure,
+                      onChanged: notifier.setSimulatePressure,
                     ),
-                    value: state.simulatePressure,
-                    onChanged: notifier.setSimulatePressure,
-                  ),
                 ],
+                SwitchListTile.adaptive(
+                  key: const Key('tuning_keep_screen_on_switch'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    l10n.toolbarKeepScreenOnTitle,
+                    style: TextStyle(fontSize: 13, color: fgPrimary),
+                  ),
+                  subtitle: Text(
+                    l10n.toolbarKeepScreenOnTooltip,
+                    style: TextStyle(fontSize: 11, color: fgMuted),
+                  ),
+                  value: state.keepScreenOn,
+                  onChanged: notifier.setKeepScreenOn,
+                ),
                 Divider(height: 16, color: barBorder),
                 if (!activePage.hasPdf) ...[
                   Row(

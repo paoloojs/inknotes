@@ -8,6 +8,7 @@ import 'package:ink_notes/features/editor/domain/editor_tool_state.dart';
 import 'package:ink_notes/features/editor/domain/page_objects.dart';
 import 'package:ink_notes/features/editor/presentation/editor_screen.dart';
 import 'package:ink_notes/features/editor/presentation/widgets/page_objects_layer.dart';
+import 'package:ink_notes/features/editor/presentation/widgets/page_thumbnails_drawer.dart';
 import 'package:ink_notes/features/editor/state/canvas_controller.dart';
 import 'package:ink_notes/features/editor/state/notebook_editor_controller.dart';
 import 'package:ink_notes/l10n/app_localizations.dart';
@@ -743,7 +744,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l10n.thumbnailsPageCount(2)), findsOneWidget);
 
-    await tester.tap(find.text('1').first);
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(PageThumbnailsDrawer),
+            matching: find.text('1'),
+          )
+          .first,
+    );
     await tester.pumpAndSettle();
     expect(find.text('1/2'), findsOneWidget);
     expect(find.text(l10n.diagStrokes(1)), findsOneWidget);

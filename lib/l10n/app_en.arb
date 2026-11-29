@@ -534,6 +534,25 @@
   "zoomResetInPlaceTooltip": "Reset zoom to 100% in place",
   "zoomInTooltip": "Zoom in",
   "zoomFitPageTooltip": "Fit and center page",
+  "zoomLockTooltip": "Lock zoom scale (2-finger drag pans without zooming)",
+  "zoomUnlockTooltip": "Zoom locked — tap to unlock",
+
+  "toolbarPenSlotTooltip": "Pen slot {slot}: {pen} (key {slot})",
+  "@toolbarPenSlotTooltip": {
+    "placeholders": {
+      "slot": {"type": "int"},
+      "pen": {"type": "String"}
+    }
+  },
+  "toolbarReadOnlyLabel": "Read-Only",
+  "toolbarReadOnlyOnTooltip": "Read-Only mode active — tap to resume editing",
+  "toolbarReadOnlyOffTooltip": "Read-Only mode (safe scroll & zoom without accidental marks)",
+  "toolbarKeepScreenOnTitle": "Keep screen on",
+  "toolbarKeepScreenOnTooltip": "Prevent screen sleep while studying",
+  "saveStatusSaving": "Saving…",
+  "saveStatusSaved": "Saved",
+  "backToPageLabel": "Back to page",
+  "backToPageTooltip": "Re-center the active page",
 
   "diagPage": "Page {current}/{total}",
   "@diagPage": {

@@ -80,8 +80,9 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
   Future<void> _hydrateFromStore(EditorPreferencesStore store) async {
     final loaded = await store.load();
     if (!ref.mounted || _hasUserMutated) return;
-    _latestState = loaded;
-    state = loaded;
+    final merged = loaded.copyWith(readOnlyMode: state.readOnlyMode);
+    _latestState = merged;
+    state = merged;
   }
 
   void _update(EditorToolState next) {
@@ -99,6 +100,43 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     });
   }
 
+  List<PenSlotConfig> _withUpdatedActiveSlot(
+    PenSlotConfig Function(PenSlotConfig slot) transform,
+  ) {
+    final source = state.penSlots.length == EditorToolState.penSlotCount
+        ? state.penSlots
+        : EditorToolState.defaultPenSlots;
+    final idx = state.activePenSlotIndex.clamp(0, source.length - 1);
+    final updated = List<PenSlotConfig>.of(source);
+    updated[idx] = transform(updated[idx]);
+    return List<PenSlotConfig>.unmodifiable(updated);
+  }
+
+  /// Switches to one of the 3 persisted quick pen slots (`0`, `1`, or `2`),
+  /// applying its pen type, color, thickness, line style, and pressure profile.
+  void selectPenSlot(int index) {
+    final source = state.penSlots.length == EditorToolState.penSlotCount
+        ? state.penSlots
+        : EditorToolState.defaultPenSlots;
+    final idx = index.clamp(0, source.length - 1);
+    final slot = source[idx];
+    final penMode =
+        slot.penMode.isPenTool ? slot.penMode : EditorActiveMode.fountainPen;
+    _update(
+      state.copyWith(
+        activeMode: penMode,
+        lastPenMode: penMode,
+        lastWritingMode: penMode,
+        activePenSlotIndex: idx,
+        penColorArgb: slot.colorArgb,
+        penColorFollowsTheme: slot.colorFollowsTheme,
+        penWidth: slot.width,
+        penLineType: slot.lineType,
+        pressureSensitivity: slot.pressureSensitivity,
+      ),
+    );
+  }
+
   void selectMode(EditorActiveMode mode) {
     final isWriting =
         mode.isPenTool || mode == EditorActiveMode.highlighter;
@@ -107,15 +145,27 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
         activeMode: mode,
         lastPenMode: mode.isPenTool ? mode : state.lastPenMode,
         lastWritingMode: isWriting ? mode : state.lastWritingMode,
+        penSlots: mode.isPenTool
+            ? _withUpdatedActiveSlot((s) => s.copyWith(penMode: mode))
+            : state.penSlots,
       ),
     );
   }
 
   void activatePen() {
+    final slot = state.activePenSlot;
+    final penMode =
+        slot.penMode.isPenTool ? slot.penMode : state.lastPenMode;
     _update(
       state.copyWith(
-        activeMode: state.lastPenMode,
-        lastWritingMode: state.lastPenMode,
+        activeMode: penMode,
+        lastPenMode: penMode,
+        lastWritingMode: penMode,
+        penColorArgb: slot.colorArgb,
+        penColorFollowsTheme: slot.colorFollowsTheme,
+        penWidth: slot.width,
+        penLineType: slot.lineType,
+        pressureSensitivity: slot.pressureSensitivity,
       ),
     );
   }
@@ -127,6 +177,7 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
         activeMode: penMode,
         lastPenMode: penMode,
         lastWritingMode: penMode,
+        penSlots: _withUpdatedActiveSlot((s) => s.copyWith(penMode: penMode)),
       ),
     );
   }
@@ -157,6 +208,9 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
         state.copyWith(
           penColorArgb: argb,
           penColorFollowsTheme: false,
+          penSlots: _withUpdatedActiveSlot(
+            (s) => s.copyWith(colorArgb: argb, colorFollowsTheme: false),
+          ),
         ),
       );
     }
@@ -167,12 +221,20 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
       state.copyWith(
         penColorArgb: 0xFF1A1D24,
         penColorFollowsTheme: true,
+        penSlots: _withUpdatedActiveSlot(
+          (s) => s.copyWith(colorArgb: 0xFF1A1D24, colorFollowsTheme: true),
+        ),
       ),
     );
   }
 
   void setPenLineType(StrokeLineType lineType) {
-    _update(state.copyWith(penLineType: lineType));
+    _update(
+      state.copyWith(
+        penLineType: lineType,
+        penSlots: _withUpdatedActiveSlot((s) => s.copyWith(lineType: lineType)),
+      ),
+    );
   }
 
   void setStrokeWidth(double width) {
@@ -181,7 +243,13 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     } else if (state.activeMode == EditorActiveMode.shape) {
       _update(state.copyWith(shapeStrokeWidth: width.clamp(1.0, 14.0)));
     } else {
-      _update(state.copyWith(penWidth: width.clamp(0.8, 18.0)));
+      final clamped = width.clamp(0.8, 18.0);
+      _update(
+        state.copyWith(
+          penWidth: clamped,
+          penSlots: _withUpdatedActiveSlot((s) => s.copyWith(width: clamped)),
+        ),
+      );
     }
   }
 
@@ -238,7 +306,15 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
   }
 
   void setPressureSensitivity(double value) {
-    _update(state.copyWith(pressureSensitivity: value.clamp(0.0, 1.0)));
+    final clamped = value.clamp(0.0, 1.0);
+    _update(
+      state.copyWith(
+        pressureSensitivity: clamped,
+        penSlots: _withUpdatedActiveSlot(
+          (s) => s.copyWith(pressureSensitivity: clamped),
+        ),
+      ),
+    );
   }
 
   void setSimulatePressure(bool value) {
@@ -300,6 +376,35 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     _update(
       state.copyWith(rejectTouchForDrawing: !state.rejectTouchForDrawing),
     );
+  }
+
+  void toggleReadOnlyMode() {
+    state = state.copyWith(readOnlyMode: !state.readOnlyMode);
+    _latestState = state;
+  }
+
+  void setReadOnlyMode(bool value) {
+    if (state.readOnlyMode == value) return;
+    state = state.copyWith(readOnlyMode: value);
+    _latestState = state;
+  }
+
+  void toggleLockZoom() {
+    _update(state.copyWith(lockZoom: !state.lockZoom));
+  }
+
+  void setLockZoom(bool value) {
+    if (state.lockZoom == value) return;
+    _update(state.copyWith(lockZoom: value));
+  }
+
+  void toggleKeepScreenOn() {
+    _update(state.copyWith(keepScreenOn: !state.keepScreenOn));
+  }
+
+  void setKeepScreenOn(bool value) {
+    if (state.keepScreenOn == value) return;
+    _update(state.copyWith(keepScreenOn: value));
   }
 
   void setPaperTemplate(PaperTemplate template) {

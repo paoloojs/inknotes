@@ -8,6 +8,15 @@ import '../../../core/ink_engine/ink_engine.dart';
 import '../domain/editor_tool_state.dart';
 import '../domain/page_model.dart';
 
+/// Direction pointing back toward the active page when it has moved off-screen
+/// beyond [ViewportController.backToPageThresholdPx].
+enum OffscreenDirection {
+  up,
+  down,
+  left,
+  right,
+}
+
 /// Positioned page slot inside the continuous multi-page strip.
 final class PageSlot {
   const PageSlot({
@@ -109,6 +118,9 @@ final class ViewportController extends ChangeNotifier {
   static const double defaultPageGap = 28.0;
   static const double cullingMarginPt = 400.0;
   static const double cullingBucketPt = 160.0;
+  static const double backToPageThresholdPx = 40.0;
+  static const Duration backToPageAnimationDuration =
+      Duration(milliseconds: 280);
 
   /// Touch fling tuning constants.
   static const double minFlingVelocity = 120.0;
@@ -129,11 +141,18 @@ final class ViewportController extends ChangeNotifier {
   /// avoiding unnecessary rebuilds of the visible page [Stack] on every frame.
   final ValueNotifier<int> cullingRevision = ValueNotifier<int>(0);
 
+  /// Fires ONLY when the active page crosses the [backToPageThresholdPx] edge
+  /// threshold (e.g. `null -> OffscreenDirection.left`), so the directional
+  /// "Back to page" pill incurs zero rebuilds during normal 60/120Hz panning.
+  final ValueNotifier<OffscreenDirection?> offscreenDirection =
+      ValueNotifier<OffscreenDirection?>(null);
+
   StripLayout _layout = StripLayout.empty;
   PageScrollDirection _scrollDirection = PageScrollDirection.vertical;
   Size _viewportSize = Size.zero;
   double _scale = 1.0;
   Offset _panOffset = Offset.zero;
+  bool _isZoomLocked = false;
   int _layoutComputationCount = 0;
 
   // Lightweight layout cache key so StripLayout is never recomputed on pointer events.
@@ -151,6 +170,15 @@ final class ViewportController extends ChangeNotifier {
   FrictionSimulation? _flingSim;
   Offset _flingStartOffset = Offset.zero;
   Offset _flingDirection = Offset.zero;
+
+  // Active "Back to page" smooth camera re-centering animation state.
+  Ticker? _recenterTicker;
+  bool _isAnimatingToPage = false;
+  Offset _recenterStartOffset = Offset.zero;
+  Offset _recenterTargetOffset = Offset.zero;
+  Duration _recenterDuration = backToPageAnimationDuration;
+  Curve _recenterCurve = Curves.easeOutCubic;
+
   bool _isDisposed = false;
 
   double get scale => _scale;
@@ -158,8 +186,16 @@ final class ViewportController extends ChangeNotifier {
   Size get viewportSize => _viewportSize;
   StripLayout get layout => _layout;
   PageScrollDirection get scrollDirection => _scrollDirection;
+  bool get isZoomLocked => _isZoomLocked;
   bool get isFlinging => _flingSim != null;
+  bool get isAnimatingToPage => _isAnimatingToPage;
   int get layoutComputationCount => _layoutComputationCount;
+
+  /// Locks or unlocks viewport zoom scaling (when locked, 2-finger drags and
+  /// Ctrl+wheel behave as pure pan/scroll without altering [scale]).
+  void setZoomLocked(bool locked) {
+    _isZoomLocked = locked;
+  }
 
   /// Current 2D camera transform matrix (translate then scale around topLeft).
   Matrix4 get transformMatrix => Matrix4.identity()
@@ -306,7 +342,7 @@ final class ViewportController extends ChangeNotifier {
   }
 
   /// Clamps a raw pan offset so the strip stays comfortably reachable inside
-  /// the viewport while allowing generous overscroll padding.
+  /// the viewport while allowing generous overscroll padding past all 4 edges.
   static Offset clampPanOffset({
     required Offset raw,
     required Size stripSize,
@@ -316,8 +352,8 @@ final class ViewportController extends ChangeNotifier {
     if (viewport == Size.zero || stripSize == Size.zero) return raw;
     final scaledW = stripSize.width * scale;
     final scaledH = stripSize.height * scale;
-    final padX = math.max(120.0, viewport.width * 0.45);
-    final padY = math.max(120.0, viewport.height * 0.45);
+    final padX = math.max(120.0, viewport.width + 64.0);
+    final padY = math.max(120.0, viewport.height + 64.0);
 
     final minX = viewport.width - scaledW - padX;
     final maxX = padX;
@@ -330,10 +366,82 @@ final class ViewportController extends ChangeNotifier {
     );
   }
 
+  /// Returns the dominant direction pointing back toward [pageIndex] when that
+  /// page lies more than [thresholdPx] (`40px`) outside the viewport on any of
+  /// the 4 edges (`up`, `down`, `left`, `right`), or `null` otherwise.
+  OffscreenDirection? computeOffscreenDirection(
+    int pageIndex, {
+    double thresholdPx = backToPageThresholdPx,
+  }) {
+    if (_viewportSize.width <= 0 ||
+        _viewportSize.height <= 0 ||
+        _layout.slots.isEmpty) {
+      return null;
+    }
+
+    final idx = pageIndex.clamp(0, _layout.slots.length - 1);
+    final rect = _layout.slots[idx].rect;
+    final pageLeft = rect.left * _scale + _panOffset.dx;
+    final pageRight = rect.right * _scale + _panOffset.dx;
+    final pageTop = rect.top * _scale + _panOffset.dy;
+    final pageBottom = rect.bottom * _scale + _panOffset.dy;
+
+    final aboveDist = -pageBottom;
+    final belowDist = pageTop - _viewportSize.height;
+    final leftDist = -pageRight;
+    final rightDist = pageLeft - _viewportSize.width;
+
+    OffscreenDirection? best;
+    var bestExcess = thresholdPx;
+
+    if (aboveDist > bestExcess) {
+      bestExcess = aboveDist;
+      best = OffscreenDirection.up;
+    }
+    if (belowDist > bestExcess) {
+      bestExcess = belowDist;
+      best = OffscreenDirection.down;
+    }
+    if (leftDist > bestExcess) {
+      bestExcess = leftDist;
+      best = OffscreenDirection.left;
+    }
+    if (rightDist > bestExcess) {
+      best = OffscreenDirection.right;
+    }
+    return best;
+  }
+
+  /// Computes the centered pan offset for [pageIndex] at the current [_scale].
+  Offset _centeredPanOffsetForPage(int pageIndex) {
+    final idx = pageIndex.clamp(0, _layout.slots.length - 1);
+    final slot = _layout.slots[idx];
+
+    const topSafeMargin = 82.0;
+    const bottomSafeMargin = 62.0;
+    final availH =
+        math.max(120.0, _viewportSize.height - topSafeMargin - bottomSafeMargin);
+
+    final targetX = (_viewportSize.width - slot.rect.width * _scale) * 0.5 -
+        slot.rect.left * _scale;
+    final targetY = topSafeMargin +
+        math.max(0.0, (availH - slot.rect.height * _scale) * 0.5) -
+        slot.rect.top * _scale;
+    return Offset(targetX, targetY);
+  }
+
   /// Fits [pageIndex] cleanly inside the current viewport.
-  void fitPageToViewport(int pageIndex) {
+  ///
+  /// When [isZoomLocked] is true and [ignoreLock] is false, preserves the
+  /// locked zoom scale and centers the page instead.
+  void fitPageToViewport(int pageIndex, {bool ignoreLock = false}) {
     stopFling();
     if (_viewportSize == Size.zero || _layout.slots.isEmpty) return;
+
+    if (_isZoomLocked && !ignoreLock) {
+      scrollToPageIndex(pageIndex);
+      return;
+    }
 
     final idx = pageIndex.clamp(0, _layout.slots.length - 1);
     final slot = _layout.slots[idx];
@@ -361,6 +469,7 @@ final class ViewportController extends ChangeNotifier {
     _syncZoomNotifier();
     notifyListeners();
     _updateCullingBucketIfCrossed(force: true);
+    _syncOffscreenDirection();
   }
 
   /// Centers [pageIndex] in the viewport while preserving current zoom [scale].
@@ -368,23 +477,82 @@ final class ViewportController extends ChangeNotifier {
     stopFling();
     if (_viewportSize == Size.zero || _layout.slots.isEmpty) return;
 
-    final idx = pageIndex.clamp(0, _layout.slots.length - 1);
-    final slot = _layout.slots[idx];
-
-    const topSafeMargin = 82.0;
-    const bottomSafeMargin = 62.0;
-    final availH =
-        math.max(120.0, _viewportSize.height - topSafeMargin - bottomSafeMargin);
-
-    final targetX = (_viewportSize.width - slot.rect.width * _scale) * 0.5 -
-        slot.rect.left * _scale;
-    final targetY = topSafeMargin +
-        math.max(0.0, (availH - slot.rect.height * _scale) * 0.5) -
-        slot.rect.top * _scale;
-
-    _panOffset = Offset(targetX, targetY);
+    _panOffset = _centeredPanOffsetForPage(pageIndex);
     notifyListeners();
     _updateCullingBucketIfCrossed(force: true);
+    _syncOffscreenDirection();
+  }
+
+  /// Smoothly animates the camera back to center [pageIndex] over [duration]
+  /// (`280ms` default) with [curve] (`Curves.easeOutCubic` default), preserving
+  /// the current zoom [scale] and updating ONLY the transform matrix (zero
+  /// canvas widget rebuilds).
+  ///
+  /// When created without a [TickerProvider] (e.g. unit tests), callers can
+  /// advance frames deterministically via [stepRecenterAt].
+  bool animateToPageIndex(
+    int pageIndex, {
+    Duration duration = backToPageAnimationDuration,
+    Curve curve = Curves.easeOutCubic,
+  }) {
+    stopFling();
+    if (_viewportSize == Size.zero || _layout.slots.isEmpty) return false;
+
+    final target = _centeredPanOffsetForPage(pageIndex);
+    if ((target - _panOffset).distanceSquared < 0.25) {
+      _panOffset = target;
+      notifyListeners();
+      _syncOffscreenDirection();
+      return false;
+    }
+
+    _recenterStartOffset = _panOffset;
+    _recenterTargetOffset = target;
+    _recenterDuration = duration;
+    _recenterCurve = curve;
+    _isAnimatingToPage = true;
+
+    final vsync = _vsync;
+    if (vsync != null) {
+      _recenterTicker ??= vsync.createTicker(_onRecenterTick);
+      _recenterTicker!.start();
+    }
+    return true;
+  }
+
+  /// Advances an active [animateToPageIndex] animation to [elapsed].
+  /// Returns true while still animating, false once finished.
+  bool stepRecenterAt(Duration elapsed) {
+    if (!_isAnimatingToPage) return false;
+    final totalUs = _recenterDuration.inMicroseconds;
+    final rawT = totalUs <= 0
+        ? 1.0
+        : (elapsed.inMicroseconds / totalUs).clamp(0.0, 1.0);
+    final curvedT = _recenterCurve.transform(rawT);
+    final next = Offset.lerp(_recenterStartOffset, _recenterTargetOffset, curvedT)!;
+
+    if ((next - _panOffset).distanceSquared > 1e-6) {
+      _panOffset = next;
+      notifyListeners();
+      _updateCullingBucketIfCrossed();
+      _syncOffscreenDirection();
+    }
+
+    if (rawT >= 1.0) {
+      stopRecenterAnimation();
+      _updateCullingBucketIfCrossed(force: true);
+      _syncOffscreenDirection();
+      return false;
+    }
+    return true;
+  }
+
+  /// Immediately halts any active "Back to page" camera animation.
+  void stopRecenterAnimation() {
+    _isAnimatingToPage = false;
+    if (_recenterTicker?.isActive ?? false) {
+      _recenterTicker!.stop();
+    }
   }
 
   /// Translates the viewport by [delta] viewport pixels, clamped to strip bounds.
@@ -408,20 +576,21 @@ final class ViewportController extends ChangeNotifier {
 
   /// Zooms around the center of the viewport by [factor].
   void zoomBy(double factor) {
-    if (_viewportSize == Size.zero) return;
+    if (_isZoomLocked || _viewportSize == Size.zero) return;
     zoomAround(_viewportSize.center(Offset.zero), factor);
   }
 
   /// Resets zoom to 100% (`scale = 1.0`) anchored at the current viewport
   /// center without jumping pages or losing the current reading position.
   void resetZoomInPlace() {
-    if (_viewportSize == Size.zero) return;
+    if (_isZoomLocked || _viewportSize == Size.zero) return;
     if ((_scale - 1.0).abs() < 1e-4) return;
     zoomAround(_viewportSize.center(Offset.zero), 1.0 / _scale);
   }
 
   /// Zooms by [factor] keeping [focalViewportPos] anchored under the cursor.
   void zoomAround(Offset focalViewportPos, double factor) {
+    if (_isZoomLocked) return;
     stopFling();
     final nextScale = (_scale * factor).clamp(minScale, maxScale);
     if ((nextScale - _scale).abs() < 1e-4) return;
@@ -438,9 +607,13 @@ final class ViewportController extends ChangeNotifier {
     notifyListeners();
     _updateCullingBucketIfCrossed();
     _syncActivePage();
+    _syncOffscreenDirection();
   }
 
   /// Simultaneously pans and zooms during a 2-finger pinch gesture.
+  ///
+  /// When [isZoomLocked] is true, keeps [scale] strictly frozen and treats the
+  /// 2-finger gesture as pure panning (`nextCenter - prevCenter`).
   ///
   /// Freezes focal drift when actively pinching past [minScale] or [maxScale]
   /// so the page never slides away unexpectedly at zoom limits, while still
@@ -451,6 +624,11 @@ final class ViewportController extends ChangeNotifier {
     required double scaleDelta,
   }) {
     stopFling();
+    if (_isZoomLocked) {
+      _applyPanOffset(_panOffset + (nextCenter - prevCenter));
+      return;
+    }
+
     final rawNextScale = _scale * scaleDelta;
     final nextScale = rawNextScale.clamp(minScale, maxScale);
 
@@ -485,6 +663,7 @@ final class ViewportController extends ChangeNotifier {
     notifyListeners();
     _updateCullingBucketIfCrossed();
     _syncActivePage();
+    _syncOffscreenDirection();
   }
 
   /// Starts a smooth natural-inertia fling using [FrictionSimulation].
@@ -540,6 +719,7 @@ final class ViewportController extends ChangeNotifier {
       notifyListeners();
       _updateCullingBucketIfCrossed();
       _syncActivePage();
+      _syncOffscreenDirection();
     }
 
     if (sim.isDone(elapsedSeconds) || hitBounds) {
@@ -549,12 +729,13 @@ final class ViewportController extends ChangeNotifier {
     return true;
   }
 
-  /// Immediately halts any active fling animation.
+  /// Immediately halts any active fling or "Back to page" camera animation.
   void stopFling() {
     _flingSim = null;
     if (_flingTicker?.isActive ?? false) {
       _flingTicker!.stop();
     }
+    stopRecenterAnimation();
   }
 
   /// Computes the page index with the largest visible intersection area
@@ -598,6 +779,14 @@ final class ViewportController extends ChangeNotifier {
     stepFlingAt(elapsed.inMicroseconds / Duration.microsecondsPerSecond);
   }
 
+  void _onRecenterTick(Duration elapsed) {
+    if (_isDisposed) {
+      stopRecenterAnimation();
+      return;
+    }
+    stepRecenterAt(elapsed);
+  }
+
   void _applyPanOffset(Offset rawNext) {
     final clamped = clampPanOffset(
       raw: rawNext,
@@ -610,6 +799,16 @@ final class ViewportController extends ChangeNotifier {
     notifyListeners();
     _updateCullingBucketIfCrossed();
     _syncActivePage();
+    _syncOffscreenDirection();
+  }
+
+  void _syncOffscreenDirection() {
+    if (_isDisposed) return;
+    final activeIdx = currentPageIndexProvider?.call() ?? 0;
+    final next = computeOffscreenDirection(activeIdx);
+    if (offscreenDirection.value != next) {
+      offscreenDirection.value = next;
+    }
   }
 
   void _syncZoomNotifier() {
@@ -667,7 +866,10 @@ final class ViewportController extends ChangeNotifier {
     stopFling();
     _flingTicker?.dispose();
     _flingTicker = null;
+    _recenterTicker?.dispose();
+    _recenterTicker = null;
     cullingRevision.dispose();
+    offscreenDirection.dispose();
     super.dispose();
   }
 }

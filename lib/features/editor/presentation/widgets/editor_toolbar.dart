@@ -57,6 +57,43 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
   bool _showShapePopover = false;
   bool _showTuningPanel = false;
 
+  void _closeAllPopovers() {
+    if (_showPenPopover ||
+        _showEraserPopover ||
+        _showLassoPopover ||
+        _showShapePopover ||
+        _showTuningPanel) {
+      setState(() {
+        _showPenPopover = false;
+        _showEraserPopover = false;
+        _showLassoPopover = false;
+        _showShapePopover = false;
+        _showTuningPanel = false;
+      });
+    }
+  }
+
+  void _handlePenSlotTap(
+    int slotIndex,
+    EditorToolState state,
+    EditorToolNotifier notifier,
+  ) {
+    if (state.isPenActive && state.activePenSlotIndex == slotIndex) {
+      setState(() {
+        _showPenPopover = !_showPenPopover;
+        if (_showPenPopover) {
+          _showTuningPanel = false;
+          _showEraserPopover = false;
+          _showLassoPopover = false;
+          _showShapePopover = false;
+        }
+      });
+    } else {
+      notifier.selectPenSlot(slotIndex);
+      _closeAllPopovers();
+    }
+  }
+
   void _handlePenButtonTap(EditorToolState state, EditorToolNotifier notifier) {
     if (!state.isPenActive) {
       notifier.activatePen();
@@ -286,6 +323,12 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                       onTap: () => notebook.addBlankPage(),
                     ),
 
+                    ToolbarSaveStatusBadge(
+                      key: const Key('editor_save_status_indicator'),
+                      saveStatus: notebook.saveStatus,
+                      isDark: isDark,
+                    ),
+
                     ActivePageMenuButton(
                       notebook: notebook,
                       activePage: activePage,
@@ -395,12 +438,25 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                       ),
                       icon: penModeIcon(activePenMode),
                       label: localizedPenLabel(l10n, activePenMode),
-                      selected: state.isPenActive,
-                      isPopoverOpen: _showPenPopover,
+                      selected: state.isPenActive && !state.readOnlyMode,
+                      isPopoverOpen: _showPenPopover && !state.readOnlyMode,
                       fgPrimary: fgPrimary,
                       fgMuted: fgMuted,
                       onTap: () => _handlePenButtonTap(state, notifier),
                     ),
+
+                    // 3 Quick Pen Slots (persisted + 1/2/3 keyboard shortcuts)
+                    for (var i = 0; i < state.penSlots.length; i++)
+                      ToolbarPenSlotButton(
+                        key: Key('toolbar_pen_slot_${i + 1}'),
+                        slotNumber: i + 1,
+                        slot: state.penSlots[i],
+                        selected: state.isPenActive &&
+                            !state.readOnlyMode &&
+                            state.activePenSlotIndex == i,
+                        isDark: isDark,
+                        onTap: () => _handlePenSlotTap(i, state, notifier),
+                      ),
 
                     ToolbarToolButton(
                       icon: Icons.border_color_rounded,
@@ -603,6 +659,24 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                       ToolbarDivider(isDark: isDark),
                     ],
 
+                    ToolbarReadOnlyPill(
+                      key: const Key('toolbar_read_only_button'),
+                      readOnlyMode: state.readOnlyMode,
+                      isDark: isDark,
+                      chipBg: chipBg,
+                      barBorder: barBorder,
+                      fgMuted: fgMuted,
+                      onTap: () {
+                        final willEnable = !state.readOnlyMode;
+                        notifier.toggleReadOnlyMode();
+                        if (willEnable) {
+                          _closeAllPopovers();
+                        }
+                      },
+                    ),
+
+                    const SizedBox(width: 4),
+
                     ToolbarPalmRejectionPill(
                       rejectTouchForDrawing: state.rejectTouchForDrawing,
                       isDark: isDark,
@@ -613,6 +687,17 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                     ),
 
                     const SizedBox(width: 4),
+
+                    ToolbarIconAction(
+                      key: const Key('toolbar_keep_screen_on_button'),
+                      icon: state.keepScreenOn
+                          ? Icons.wb_sunny_rounded
+                          : Icons.wb_sunny_outlined,
+                      tooltip: l10n.toolbarKeepScreenOnTooltip,
+                      active: state.keepScreenOn,
+                      isDark: isDark,
+                      onTap: notifier.toggleKeepScreenOn,
+                    ),
 
                     ToolbarIconAction(
                       icon: Icons.tune_rounded,

@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Compact eraser settings popover with quick size presets, mode switch, and filters.
 - **Milestone 7 — Advanced Lasso & Object Lock:**
   - Freehand and rectangular lasso selection modes, proportional resize and rotation handles, floating action toolbar, region screenshot export, and per-object lock support.
+- **Milestone 8 — Editor Ergonomics & Focus Controls:**
+  - **3 Quick Pen Slots** persisted in `preferences.json` with context-aware `1` / `2` / `3` keyboard shortcuts automatically disabled inside any `EditableText`.
+  - **Read-Only Mode** toggle in the editor toolbar routing all pointer inputs (mouse, touch, stylus) strictly to safe viewport scrolling and zooming.
+  - **Lock Zoom** toggle in the floating zoom pill (persisted in preferences) freezing the zoom scale so 2-finger drags and `Ctrl+wheel` act as pure pan/scroll.
+  - **Keep Screen On** toggle backed by `wakelock_plus` behind a testable `ScreenWakeLockService` abstraction with automatic release on editor exit (`dispose`) and persisted preference.
+  - Discreet zero-canvas-rebuild autosave status indicator (*Saving…* / *Saved*) driven by a dedicated `NotebookSaveStatus` notifier.
+  - 4-edge directional **"Back to page"** pill (`↑` / `↓` / `←` / `→` when the active page moves `> 40px` off-screen) with smooth `280ms` `Curves.easeOutCubic` camera re-centering in `ViewportController`.
 - **Ink Engine Regression & Resilience Suite:**
   - Added pure-Dart invariant tests (`test/core/ink_engine_invariants_test.dart`) guarding `committed == live` stroke parity, `INK1` codec round-trip and malformed-input safety, and a 500-point pipeline micro-benchmark.
 

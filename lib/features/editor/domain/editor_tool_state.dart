@@ -155,12 +155,70 @@ final class PageStyle {
   int get hashCode => Object.hash(template, background);
 }
 
+/// Configuration for one of the 3 quick-access pen slots in the editor toolbar.
+final class PenSlotConfig {
+  const PenSlotConfig({
+    required this.penMode,
+    required this.colorArgb,
+    required this.colorFollowsTheme,
+    required this.width,
+    this.lineType = StrokeLineType.solid,
+    this.pressureSensitivity = 0.72,
+  });
+
+  final EditorActiveMode penMode;
+  final int colorArgb;
+  final bool colorFollowsTheme;
+  final double width;
+  final StrokeLineType lineType;
+  final double pressureSensitivity;
+
+  PenSlotConfig copyWith({
+    EditorActiveMode? penMode,
+    int? colorArgb,
+    bool? colorFollowsTheme,
+    double? width,
+    StrokeLineType? lineType,
+    double? pressureSensitivity,
+  }) =>
+      PenSlotConfig(
+        penMode: penMode ?? this.penMode,
+        colorArgb: colorArgb ?? this.colorArgb,
+        colorFollowsTheme: colorFollowsTheme ?? this.colorFollowsTheme,
+        width: width ?? this.width,
+        lineType: lineType ?? this.lineType,
+        pressureSensitivity: pressureSensitivity ?? this.pressureSensitivity,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is PenSlotConfig &&
+      penMode == other.penMode &&
+      colorArgb == other.colorArgb &&
+      colorFollowsTheme == other.colorFollowsTheme &&
+      width == other.width &&
+      lineType == other.lineType &&
+      pressureSensitivity == other.pressureSensitivity;
+
+  @override
+  int get hashCode => Object.hash(
+        penMode,
+        colorArgb,
+        colorFollowsTheme,
+        width,
+        lineType,
+        pressureSensitivity,
+      );
+}
+
 /// Immutable state for the editor toolbar and drawing preferences.
 final class EditorToolState {
   const EditorToolState({
     this.activeMode = EditorActiveMode.fountainPen,
     this.lastPenMode = EditorActiveMode.fountainPen,
     this.lastWritingMode = EditorActiveMode.fountainPen,
+    this.penSlots = defaultPenSlots,
+    this.activePenSlotIndex = 0,
     this.penColorArgb = 0xFF1A1D24,
     this.penColorFollowsTheme = true,
     this.penLineType = StrokeLineType.solid,
@@ -192,11 +250,43 @@ final class EditorToolState {
     this.selectedStickyColor = StickyNoteColor.yellow,
     this.scrollDirection = PageScrollDirection.vertical,
     this.rejectTouchForDrawing = true,
+    this.readOnlyMode = false,
+    this.lockZoom = false,
+    this.keepScreenOn = false,
     this.paperTemplate = PaperTemplate.dotted,
     this.pageBackground = PageBackground.white,
     this.showDiagnostics = false,
     this.language = AppLanguage.system,
   });
+
+  static const int penSlotCount = 3;
+
+  static const List<PenSlotConfig> defaultPenSlots = <PenSlotConfig>[
+    PenSlotConfig(
+      penMode: EditorActiveMode.fountainPen,
+      colorArgb: 0xFF1A1D24,
+      colorFollowsTheme: true,
+      width: 2.6,
+      lineType: StrokeLineType.solid,
+      pressureSensitivity: 0.72,
+    ),
+    PenSlotConfig(
+      penMode: EditorActiveMode.ballpoint,
+      colorArgb: 0xFF1D4ED8,
+      colorFollowsTheme: false,
+      width: 2.2,
+      lineType: StrokeLineType.solid,
+      pressureSensitivity: 0.72,
+    ),
+    PenSlotConfig(
+      penMode: EditorActiveMode.fountainPen,
+      colorArgb: 0xFFDC2626,
+      colorFollowsTheme: false,
+      width: 2.2,
+      lineType: StrokeLineType.solid,
+      pressureSensitivity: 0.72,
+    ),
+  ];
 
   final EditorActiveMode activeMode;
   final EditorActiveMode lastPenMode;
@@ -204,6 +294,12 @@ final class EditorToolState {
   /// Most recent writing tool (pen or highlighter) used before switching to
   /// eraser, restored when [eraserAutoDeselect] is enabled.
   final EditorActiveMode lastWritingMode;
+
+  /// 3 independent persisted quick-access pen slots (`1` / `2` / `3`).
+  final List<PenSlotConfig> penSlots;
+
+  /// Currently selected quick pen slot index (`0..2`).
+  final int activePenSlotIndex;
   final int penColorArgb;
   final bool penColorFollowsTheme;
   final StrokeLineType penLineType;
@@ -258,12 +354,29 @@ final class EditorToolState {
   /// continue to draw.
   final bool rejectTouchForDrawing;
 
+  /// When true, all pointer input (mouse, touch, stylus) is routed strictly to
+  /// safe viewport pan/scroll/zoom with zero drawing, erasing, lasso, or object
+  /// mutations.
+  final bool readOnlyMode;
+
+  /// When true, freezes the viewport zoom scale so pinch/wheel zoom behave as
+  /// pure pan/scroll without accidental zoom shifts.
+  final bool lockZoom;
+
+  /// When true, prevents the display from sleeping while the editor is open.
+  final bool keepScreenOn;
+
   final PaperTemplate paperTemplate;
   final PageBackground pageBackground;
   final bool showDiagnostics;
   final AppLanguage language;
 
   bool get isPenActive => activeMode.isPenTool;
+
+  PenSlotConfig get activePenSlot {
+    final slots = penSlots.isEmpty ? defaultPenSlots : penSlots;
+    return slots[activePenSlotIndex.clamp(0, slots.length - 1)];
+  }
 
   EditorActiveMode get selectedPenMode =>
       activeMode.isPenTool ? activeMode : lastPenMode;
@@ -349,6 +462,8 @@ final class EditorToolState {
     EditorActiveMode? activeMode,
     EditorActiveMode? lastPenMode,
     EditorActiveMode? lastWritingMode,
+    List<PenSlotConfig>? penSlots,
+    int? activePenSlotIndex,
     int? penColorArgb,
     bool? penColorFollowsTheme,
     StrokeLineType? penLineType,
@@ -380,6 +495,9 @@ final class EditorToolState {
     StickyNoteColor? selectedStickyColor,
     PageScrollDirection? scrollDirection,
     bool? rejectTouchForDrawing,
+    bool? readOnlyMode,
+    bool? lockZoom,
+    bool? keepScreenOn,
     PaperTemplate? paperTemplate,
     PageBackground? pageBackground,
     bool? showDiagnostics,
@@ -389,6 +507,8 @@ final class EditorToolState {
         activeMode: activeMode ?? this.activeMode,
         lastPenMode: lastPenMode ?? this.lastPenMode,
         lastWritingMode: lastWritingMode ?? this.lastWritingMode,
+        penSlots: penSlots ?? this.penSlots,
+        activePenSlotIndex: activePenSlotIndex ?? this.activePenSlotIndex,
         penColorArgb: penColorArgb ?? this.penColorArgb,
         penColorFollowsTheme: penColorFollowsTheme ?? this.penColorFollowsTheme,
         penLineType: penLineType ?? this.penLineType,
@@ -428,6 +548,9 @@ final class EditorToolState {
         scrollDirection: scrollDirection ?? this.scrollDirection,
         rejectTouchForDrawing:
             rejectTouchForDrawing ?? this.rejectTouchForDrawing,
+        readOnlyMode: readOnlyMode ?? this.readOnlyMode,
+        lockZoom: lockZoom ?? this.lockZoom,
+        keepScreenOn: keepScreenOn ?? this.keepScreenOn,
         paperTemplate: paperTemplate ?? this.paperTemplate,
         pageBackground: pageBackground ?? this.pageBackground,
         showDiagnostics: showDiagnostics ?? this.showDiagnostics,

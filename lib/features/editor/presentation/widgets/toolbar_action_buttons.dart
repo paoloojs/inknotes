@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../../l10n/l10n_helpers.dart';
 import '../../domain/editor_tool_state.dart';
+import '../../state/notebook_editor_controller.dart';
 
 /// Material icon representing a [PaperTemplate].
 IconData paperTemplateIcon(PaperTemplate t) => switch (t) {
@@ -424,6 +427,255 @@ class ToolbarMenuRow extends StatelessWidget {
           style: TextStyle(fontSize: 13, color: color),
         ),
       ],
+    );
+  }
+}
+
+/// Compact quick-access pen slot button (`1` / `2` / `3`) showing the slot's
+/// color swatch (or adaptive split ink dot), shortcut badge, and active ring.
+class ToolbarPenSlotButton extends StatelessWidget {
+  const ToolbarPenSlotButton({
+    super.key,
+    required this.slotNumber,
+    required this.slot,
+    required this.selected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  final int slotNumber;
+  final PenSlotConfig slot;
+  final bool selected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final fg = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+    final activeBg = isDark
+        ? const Color(0xFF1E3A5F)
+        : const Color(0xFFEFF6FF);
+    final borderColor = selected
+        ? const Color(0xFF2563EB)
+        : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1));
+
+    final dotDecoration = slot.colorFollowsTheme
+        ? BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              stops: [0.5, 0.5],
+              colors: [Color(0xFF1A1D24), Color(0xFFF8FAFC)],
+            ),
+            border: Border.all(
+              color: isDark ? Colors.white38 : Colors.black26,
+              width: 0.8,
+            ),
+          )
+        : BoxDecoration(
+            shape: BoxShape.circle,
+            color: Color(slot.colorArgb),
+            border: Border.all(
+              color: isDark ? Colors.white30 : Colors.black12,
+              width: 0.8,
+            ),
+          );
+
+    return Tooltip(
+      message: l10n.toolbarPenSlotTooltip(
+        slotNumber,
+        localizedPenLabel(l10n, slot.penMode),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(9),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            decoration: BoxDecoration(
+              color: selected ? activeBg : Colors.transparent,
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(
+                color: borderColor,
+                width: selected ? 1.6 : 1.0,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: dotDecoration,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '$slotNumber',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    color: selected
+                        ? (isDark
+                            ? const Color(0xFF93C5FD)
+                            : const Color(0xFF1D4ED8))
+                        : fg,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Clear toggle pill for Read-Only Mode (safe scroll & zoom without accidental
+/// writing, erasing, lasso, or object edits).
+class ToolbarReadOnlyPill extends StatelessWidget {
+  const ToolbarReadOnlyPill({
+    super.key,
+    required this.readOnlyMode,
+    required this.isDark,
+    required this.chipBg,
+    required this.barBorder,
+    required this.fgMuted,
+    required this.onTap,
+  });
+
+  final bool readOnlyMode;
+  final bool isDark;
+  final Color chipBg;
+  final Color barBorder;
+  final Color fgMuted;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final activeBg =
+        isDark ? const Color(0xFF422006) : const Color(0xFFFEF3C7);
+    final activeBorder =
+        isDark ? const Color(0xFFF59E0B) : const Color(0xFFFCD34D);
+    final activeFg =
+        isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+
+    return Tooltip(
+      message: readOnlyMode
+          ? l10n.toolbarReadOnlyOnTooltip
+          : l10n.toolbarReadOnlyOffTooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: EdgeInsets.symmetric(
+            horizontal: readOnlyMode ? 9 : 7,
+            vertical: 6,
+          ),
+          decoration: BoxDecoration(
+            color: readOnlyMode ? activeBg : chipBg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: readOnlyMode ? activeBorder : barBorder,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                readOnlyMode
+                    ? Icons.menu_book_rounded
+                    : Icons.menu_book_outlined,
+                size: 16,
+                color: readOnlyMode ? activeFg : fgMuted,
+              ),
+              if (readOnlyMode) ...[
+                const SizedBox(width: 5),
+                Text(
+                  l10n.toolbarReadOnlyLabel,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: activeFg,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Discreet micro-indicator showing live debounced autosave status
+/// (`Saving…` / `Saved`) driven by its own [ValueListenable] so it never
+/// rebuilds the canvas.
+class ToolbarSaveStatusBadge extends StatelessWidget {
+  const ToolbarSaveStatusBadge({
+    super.key,
+    required this.saveStatus,
+    required this.isDark,
+  });
+
+  final ValueListenable<NotebookSaveStatus> saveStatus;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final savingColor =
+        isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB);
+    final savedColor =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+
+    return ValueListenableBuilder<NotebookSaveStatus>(
+      valueListenable: saveStatus,
+      builder: (context, status, _) {
+        if (status == NotebookSaveStatus.idle) {
+          return const SizedBox.shrink();
+        }
+        final isSaving = status == NotebookSaveStatus.saving;
+        final color = isSaving ? savingColor : savedColor;
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isSaving)
+                SizedBox(
+                  width: 11,
+                  height: 11,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.8,
+                    color: color,
+                  ),
+                )
+              else
+                Icon(
+                  Icons.cloud_done_outlined,
+                  size: 14,
+                  color: color,
+                ),
+              const SizedBox(width: 4),
+              Text(
+                isSaving ? l10n.saveStatusSaving : l10n.saveStatusSaved,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

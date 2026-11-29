@@ -17,6 +17,18 @@ import '../domain/page_objects.dart';
 import '../rendering/page_cache_budget.dart';
 import '../rendering/page_ink_cache.dart';
 
+/// Discrete background autosave status exposed without rebuilding the canvas.
+enum NotebookSaveStatus {
+  /// No save has occurred yet in this session (or notebook is in-memory only).
+  idle,
+
+  /// Edits are queued in the debounce window or actively writing to disk.
+  saving,
+
+  /// All pending ink and sidecar edits have been flushed safely to disk.
+  saved,
+}
+
 /// Manages all pages of the currently open notebook, active page navigation,
 /// per-page [PageStyle], page objects (shapes/text/images/sticky notes),
 /// rotation, bookmarks, PDF document lifecycle (`pdfrx`), and silent
@@ -84,6 +96,11 @@ final class NotebookEditorController extends ChangeNotifier {
   int _navigationRevision = 0;
   LassoClipboardData? _lassoClipboard;
   String? _lassoClipboardSourcePageId;
+
+  /// Dedicated save-state notifier so the toolbar's discreet save indicator
+  /// updates during debounce & disk flush with zero canvas widget rebuilds.
+  final ValueNotifier<NotebookSaveStatus> saveStatus =
+      ValueNotifier<NotebookSaveStatus>(NotebookSaveStatus.idle);
 
   bool get isPersistent => notebookId != null && _repository != null;
   List<EditorPageSession> get pages =>
@@ -368,6 +385,7 @@ final class NotebookEditorController extends ChangeNotifier {
       return;
     }
     _dirtyInkPageIds.add(pageId);
+    _setSaveStatus(NotebookSaveStatus.saving);
     _restartAutosaveTimer();
   }
 
@@ -376,7 +394,14 @@ final class NotebookEditorController extends ChangeNotifier {
       return;
     }
     _dirtySidecarPageIds.add(pageId);
+    _setSaveStatus(NotebookSaveStatus.saving);
     _restartAutosaveTimer();
+  }
+
+  void _setSaveStatus(NotebookSaveStatus next) {
+    if (!_isDisposed && saveStatus.value != next) {
+      saveStatus.value = next;
+    }
   }
 
   void _restartAutosaveTimer() {
@@ -439,7 +464,7 @@ final class NotebookEditorController extends ChangeNotifier {
 
     _saveChain = _saveChain.then((_) async {
       _isSaving = true;
-      if (!_isDisposed) notifyListeners();
+      _setSaveStatus(NotebookSaveStatus.saving);
       try {
         for (final id in unhydratedDirtyIds) {
           final idx = _pages.indexWhere((pg) => pg.id == id);
@@ -477,7 +502,12 @@ final class NotebookEditorController extends ChangeNotifier {
         debugPrint('Silent autosave warning: $e');
       } finally {
         _isSaving = false;
-        if (!_isDisposed) notifyListeners();
+        if (!_isDisposed &&
+            _dirtyInkPageIds.isEmpty &&
+            _dirtySidecarPageIds.isEmpty &&
+            _autosaveTimer == null) {
+          _setSaveStatus(NotebookSaveStatus.saved);
+        }
       }
     });
 
@@ -1009,6 +1039,7 @@ final class NotebookEditorController extends ChangeNotifier {
       pdfDoc.dispose();
     }
     _ownedPdfDocuments.clear();
+    saveStatus.dispose();
 
     super.dispose();
   }

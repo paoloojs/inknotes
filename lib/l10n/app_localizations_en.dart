@@ -1015,6 +1015,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get zoomFitPageTooltip => 'Fit and center page';
 
   @override
+  String get zoomLockTooltip =>
+      'Lock zoom scale (2-finger drag pans without zooming)';
+
+  @override
+  String get zoomUnlockTooltip => 'Zoom locked — tap to unlock';
+
+  @override
+  String toolbarPenSlotTooltip(int slot, String pen) {
+    return 'Pen slot $slot: $pen (key $slot)';
+  }
+
+  @override
+  String get toolbarReadOnlyLabel => 'Read-Only';
+
+  @override
+  String get toolbarReadOnlyOnTooltip =>
+      'Read-Only mode active — tap to resume editing';
+
+  @override
+  String get toolbarReadOnlyOffTooltip =>
+      'Read-Only mode (safe scroll & zoom without accidental marks)';
+
+  @override
+  String get toolbarKeepScreenOnTitle => 'Keep screen on';
+
+  @override
+  String get toolbarKeepScreenOnTooltip =>
+      'Prevent screen sleep while studying';
+
+  @override
+  String get saveStatusSaving => 'Saving…';
+
+  @override
+  String get saveStatusSaved => 'Saved';
+
+  @override
+  String get backToPageLabel => 'Back to page';
+
+  @override
+  String get backToPageTooltip => 'Re-center the active page';
+
+  @override
   String diagPage(int current, int total) {
     return 'Page $current/$total';
   }

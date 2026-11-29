@@ -1838,6 +1838,78 @@ abstract class AppLocalizations {
   /// **'Fit and center page'**
   String get zoomFitPageTooltip;
 
+  /// No description provided for @zoomLockTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock zoom scale (2-finger drag pans without zooming)'**
+  String get zoomLockTooltip;
+
+  /// No description provided for @zoomUnlockTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom locked — tap to unlock'**
+  String get zoomUnlockTooltip;
+
+  /// No description provided for @toolbarPenSlotTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen slot {slot}: {pen} (key {slot})'**
+  String toolbarPenSlotTooltip(int slot, String pen);
+
+  /// No description provided for @toolbarReadOnlyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-Only'**
+  String get toolbarReadOnlyLabel;
+
+  /// No description provided for @toolbarReadOnlyOnTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-Only mode active — tap to resume editing'**
+  String get toolbarReadOnlyOnTooltip;
+
+  /// No description provided for @toolbarReadOnlyOffTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-Only mode (safe scroll & zoom without accidental marks)'**
+  String get toolbarReadOnlyOffTooltip;
+
+  /// No description provided for @toolbarKeepScreenOnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep screen on'**
+  String get toolbarKeepScreenOnTitle;
+
+  /// No description provided for @toolbarKeepScreenOnTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Prevent screen sleep while studying'**
+  String get toolbarKeepScreenOnTooltip;
+
+  /// No description provided for @saveStatusSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get saveStatusSaving;
+
+  /// No description provided for @saveStatusSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get saveStatusSaved;
+
+  /// No description provided for @backToPageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to page'**
+  String get backToPageLabel;
+
+  /// No description provided for @backToPageTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-center the active page'**
+  String get backToPageTooltip;
+
   /// No description provided for @diagPage.
   ///
   /// In en, this message translates to:

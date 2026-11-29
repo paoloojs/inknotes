@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../l10n/l10n_helpers.dart';
+import '../../../shared/platform/screen_wakelock_service.dart';
 import '../../library/data/pdf_export_service.dart';
 import '../../library/presentation/widgets/export_pdf_dialog.dart';
 import '../../library/state/library_providers.dart';
@@ -43,6 +44,7 @@ class EditorScreen extends ConsumerStatefulWidget {
 
 class _EditorScreenState extends ConsumerState<EditorScreen> {
   late final NotebookEditorController _notebookController;
+  late final ScreenWakeLockService _wakeLockService;
   final GlobalKey<PageCanvasViewState> _canvasKey =
       GlobalKey<PageCanvasViewState>();
   final ValueNotifier<double> _zoomNotifier = ValueNotifier<double>(1.0);
@@ -55,6 +57,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   @override
   void initState() {
     super.initState();
+    _wakeLockService = ref.read(screenWakeLockServiceProvider);
+    final keepOn = ref.read(editorToolProvider).keepScreenOn;
+    if (keepOn) {
+      unawaited(_wakeLockService.setEnabled(true));
+    }
     final nbId = widget.notebookId;
     if (nbId != null) {
       _notebookController = NotebookEditorController(
@@ -81,6 +88,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   @override
   void dispose() {
+    unawaited(_wakeLockService.setEnabled(false));
     _notebookController.removeListener(_onNotebookChanged);
     _notebookController.dispose();
     _zoomNotifier.dispose();
@@ -88,13 +96,50 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   bool _isTypingInTextField() {
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return true;
     final focusContext = FocusManager.instance.primaryFocus?.context;
     if (focusContext == null) return false;
-    return focusContext.widget is EditableText;
+    if (focusContext.widget is EditableText) return true;
+    return focusContext.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (_isTypingInTextField()) return KeyEventResult.ignored;
+
+    final hw = HardwareKeyboard.instance;
+    if (hw.isControlPressed || hw.isMetaPressed || hw.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+
+    final key = event.logicalKey;
+    final int? slotIndex;
+    if (key == LogicalKeyboardKey.digit1 || key == LogicalKeyboardKey.numpad1) {
+      slotIndex = 0;
+    } else if (key == LogicalKeyboardKey.digit2 ||
+        key == LogicalKeyboardKey.numpad2) {
+      slotIndex = 1;
+    } else if (key == LogicalKeyboardKey.digit3 ||
+        key == LogicalKeyboardKey.numpad3) {
+      slotIndex = 2;
+    } else {
+      slotIndex = null;
+    }
+
+    if (slotIndex != null) {
+      ref.read(editorToolProvider.notifier).selectPenSlot(slotIndex);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  bool get _isReadOnly => ref.read(editorToolProvider).readOnlyMode;
+
   void _handleDeleteShortcut() {
-    if (_isTypingInTextField() || !_notebookController.hasPages) return;
+    if (_isReadOnly || _isTypingInTextField() || !_notebookController.hasPages) {
+      return;
+    }
     final activePage = _notebookController.currentPage;
     if (activePage.canvasController.hasLassoSelection) {
       activePage.canvasController.deleteLassoSelection();
@@ -118,7 +163,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   void _handleCutShortcut() {
-    if (_isTypingInTextField() || !_notebookController.hasPages) return;
+    if (_isReadOnly || _isTypingInTextField() || !_notebookController.hasPages) {
+      return;
+    }
     if (_notebookController.cutCurrentPageLasso()) {
       final l10n = AppLocalizations.of(context);
       if (l10n != null) _showMessage(l10n.lassoCutMessage);
@@ -126,7 +173,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   void _handlePasteShortcut() {
-    if (_isTypingInTextField() || !_notebookController.hasPages) return;
+    if (_isReadOnly || _isTypingInTextField() || !_notebookController.hasPages) {
+      return;
+    }
     _notebookController.pasteLassoToCurrentPage();
   }
 
@@ -172,13 +221,17 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   void _handleUndoShortcut() {
-    if (_isTypingInTextField() || !_notebookController.hasPages) return;
+    if (_isReadOnly || _isTypingInTextField() || !_notebookController.hasPages) {
+      return;
+    }
     _notebookController.currentPage.canvasController.undo();
     _syncSelectionAfterHistoryChange();
   }
 
   void _handleRedoShortcut() {
-    if (_isTypingInTextField() || !_notebookController.hasPages) return;
+    if (_isReadOnly || _isTypingInTextField() || !_notebookController.hasPages) {
+      return;
+    }
     _notebookController.currentPage.canvasController.redo();
     _syncSelectionAfterHistoryChange();
   }
@@ -490,11 +543,33 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   Widget build(BuildContext context) {
     final showDiagnostics =
         ref.watch(editorToolProvider.select((s) => s.showDiagnostics));
+    final lockZoom = ref.watch(editorToolProvider.select((s) => s.lockZoom));
     ref.listen<EditorActiveMode>(
       editorToolProvider.select((s) => s.activeMode),
       (prev, next) {
         if (!next.isObjectTool && _selectedObjectId != null) {
           setState(() => _selectedObjectId = null);
+        }
+      },
+    );
+    ref.listen<bool>(
+      editorToolProvider.select((s) => s.keepScreenOn),
+      (prev, next) {
+        unawaited(_wakeLockService.setEnabled(next));
+      },
+    );
+    ref.listen<bool>(
+      editorToolProvider.select((s) => s.readOnlyMode),
+      (prev, next) {
+        if (next) {
+          FocusManager.instance.primaryFocus?.unfocus();
+          if (_notebookController.hasPages) {
+            _notebookController.currentPage.canvasController
+                .clearLassoSelection();
+          }
+          if (_selectedObjectId != null && mounted) {
+            setState(() => _selectedObjectId = null);
+          }
         }
       },
     );
@@ -537,6 +612,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         },
         child: Focus(
           autofocus: true,
+          onKeyEvent: _handleKeyEvent,
           child: Scaffold(
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             body: SafeArea(
@@ -643,6 +719,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                         bottom: 14,
                         child: _FloatingZoomPill(
                           zoomNotifier: _zoomNotifier,
+                          isZoomLocked: lockZoom,
+                          onToggleLockZoom: () => ref
+                              .read(editorToolProvider.notifier)
+                              .toggleLockZoom(),
                           onZoomOut: () =>
                               _canvasKey.currentState?.zoomBy(0.85),
                           onZoomIn: () =>
@@ -717,6 +797,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 class _FloatingZoomPill extends StatelessWidget {
   const _FloatingZoomPill({
     required this.zoomNotifier,
+    required this.isZoomLocked,
+    required this.onToggleLockZoom,
     required this.onZoomOut,
     required this.onZoomIn,
     required this.onResetZoomInPlace,
@@ -724,6 +806,8 @@ class _FloatingZoomPill extends StatelessWidget {
   });
 
   final ValueNotifier<double> zoomNotifier;
+  final bool isZoomLocked;
+  final VoidCallback onToggleLockZoom;
   final VoidCallback onZoomOut;
   final VoidCallback onZoomIn;
   final VoidCallback onResetZoomInPlace;
@@ -741,13 +825,17 @@ class _FloatingZoomPill extends StatelessWidget {
     final fg = isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B);
     final fgDisabled =
         isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1);
+    final lockActiveColor =
+        isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
 
     return ValueListenableBuilder<double>(
       valueListenable: zoomNotifier,
       builder: (context, zoom, _) {
         final percent = (zoom * 100).round();
-        final canZoomOut = zoom > ViewportController.minScale + 0.01;
-        final canZoomIn = zoom < ViewportController.maxScale - 0.01;
+        final canZoomOut =
+            !isZoomLocked && zoom > ViewportController.minScale + 0.01;
+        final canZoomIn =
+            !isZoomLocked && zoom < ViewportController.maxScale - 0.01;
 
         return Material(
           key: const Key('floating_zoom_pill'),
@@ -770,10 +858,12 @@ class _FloatingZoomPill extends StatelessWidget {
                 onTap: canZoomOut ? onZoomOut : null,
               ),
               Tooltip(
-                message: l10n.zoomResetInPlaceTooltip,
+                message: isZoomLocked
+                    ? l10n.zoomUnlockTooltip
+                    : l10n.zoomResetInPlaceTooltip,
                 child: InkWell(
                   key: const Key('zoom_percentage_button'),
-                  onTap: onResetZoomInPlace,
+                  onTap: isZoomLocked ? null : onResetZoomInPlace,
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -785,7 +875,7 @@ class _FloatingZoomPill extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: fg,
+                        color: isZoomLocked ? lockActiveColor : fg,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -803,6 +893,17 @@ class _FloatingZoomPill extends StatelessWidget {
                 width: 1,
                 height: 16,
                 color: border,
+              ),
+              _ZoomPillIconButton(
+                key: const Key('zoom_lock_button'),
+                icon: isZoomLocked
+                    ? Icons.lock_rounded
+                    : Icons.lock_open_rounded,
+                tooltip: isZoomLocked
+                    ? l10n.zoomUnlockTooltip
+                    : l10n.zoomLockTooltip,
+                color: isZoomLocked ? lockActiveColor : fg,
+                onTap: onToggleLockZoom,
               ),
               _ZoomPillIconButton(
                 key: const Key('zoom_fit_button'),

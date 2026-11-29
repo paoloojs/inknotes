@@ -1023,6 +1023,48 @@ class AppLocalizationsIt extends AppLocalizations {
   String get zoomFitPageTooltip => 'Adatta e centra pagina';
 
   @override
+  String get zoomLockTooltip =>
+      'Blocca scala zoom (il gesto a 2 dita scorre senza cambiare zoom)';
+
+  @override
+  String get zoomUnlockTooltip => 'Zoom bloccato — tocca per sbloccare';
+
+  @override
+  String toolbarPenSlotTooltip(int slot, String pen) {
+    return 'Slot penna $slot: $pen (tasto $slot)';
+  }
+
+  @override
+  String get toolbarReadOnlyLabel => 'Solo lettura';
+
+  @override
+  String get toolbarReadOnlyOnTooltip =>
+      'Modalità solo lettura attiva — tocca per tornare a scrivere';
+
+  @override
+  String get toolbarReadOnlyOffTooltip =>
+      'Modalità solo lettura (scorri e ingrandisci senza segni accidentali)';
+
+  @override
+  String get toolbarKeepScreenOnTitle => 'Mantieni schermo acceso';
+
+  @override
+  String get toolbarKeepScreenOnTooltip =>
+      'Impedisci lo spegnimento dello schermo durante lo studio';
+
+  @override
+  String get saveStatusSaving => 'Salvataggio…';
+
+  @override
+  String get saveStatusSaved => 'Salvato';
+
+  @override
+  String get backToPageLabel => 'Torna alla pagina';
+
+  @override
+  String get backToPageTooltip => 'Ri-centra la pagina attiva';
+
+  @override
   String diagPage(int current, int total) {
     return 'Pag. $current/$total';
   }
