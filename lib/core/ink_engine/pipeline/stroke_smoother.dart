@@ -3,6 +3,226 @@ import 'dart:math' as math;
 import '../models/geometry.dart';
 import '../models/stroke_point.dart';
 
+/// Stateful, causal Centripetal Catmull-Rom curve smoother for digital ink.
+///
+/// Applies the single zero-lag spatial pass (`[0.2, 0.6, 0.2]`) on interior
+/// `(x, y)` coordinates only (endpoints and pressure untouched) followed by
+/// curvature-adaptive Centripetal Catmull-Rom ($\alpha = 0.5$) subdivision.
+///
+/// Lookahead guarantees prefix-stability:
+/// - `control[i]` (interior) is final once `clean[i + 1]` arrives.
+/// - Segment `i` (and its curvature-adaptive `steps`) is final once
+///   `control[i + 2]` is final, i.e., once `clean[i + 3]` arrives.
+/// - [computeProvisionalTail] evaluates only the remaining provisional tail
+///   segments (at most 2 segments, O(1)) treating the latest raw point as an
+///   unfiltered endpoint with mirrored phantom tangent, matching
+///   [StrokeSmoother.smooth] bit-for-bit.
+final class IncrementalStrokeSmoother {
+  IncrementalStrokeSmoother({
+    double smoothing = 0.35,
+    double stepLength = 0.9,
+    int minSubdivisionsPerSegment = 5,
+    bool extraFluid = false,
+  })  : _s = smoothing.clamp(0.0, 1.0),
+        _clampedStep = stepLength.clamp(0.35, 3.0),
+        _minSubdivisionsPerSegment = minSubdivisionsPerSegment,
+        _effectiveMin = extraFluid
+            ? math.max(minSubdivisionsPerSegment, 6)
+            : minSubdivisionsPerSegment;
+
+  final double _s;
+  final double _clampedStep;
+  final int _minSubdivisionsPerSegment;
+  final int _effectiveMin;
+
+  final List<StrokePoint> _clean = <StrokePoint>[];
+  final List<StrokePoint> _control = <StrokePoint>[];
+  final List<Vec2> _segDirs = <Vec2>[];
+  final List<StrokePoint> _finalized = <StrokePoint>[];
+
+  int _nextSegIdx = 0;
+  int _drainCursor = 0;
+
+  /// Number of deduplicated raw input points accepted so far.
+  int get cleanPointCount => _clean.length;
+
+  /// All permanently finalized smoothed samples emitted so far (prefix-stable).
+  List<StrokePoint> get finalizedPoints => _finalized;
+
+  /// Appends a raw [point], discarding true coincident duplicates (`<= 1e-4`
+  /// squared distance), and advances any newly finalized Catmull-Rom segments.
+  ///
+  /// Returns `true` if the point was accepted (non-duplicate).
+  bool add(StrokePoint point) {
+    if (_clean.isNotEmpty &&
+        point.position.distanceSquaredTo(_clean.last.position) <= 1e-4) {
+      return false;
+    }
+
+    _clean.add(point);
+    final count = _clean.length;
+
+    if (count == 1) {
+      _control.add(point);
+      _finalized.add(point);
+      return true;
+    }
+
+    if (count >= 3) {
+      // Index `j = count - 2` now has both neighbors and is permanently interior.
+      final j = count - 2;
+      final prev = _clean[j - 1];
+      final curr = _clean[j];
+      final next = _clean[j + 1];
+      final ctrl = _s > 0.01
+          ? curr.copyWith(
+              x: 0.2 * prev.x + 0.6 * curr.x + 0.2 * next.x,
+              y: 0.2 * prev.y + 0.6 * curr.y + 0.2 * next.y,
+            )
+          : curr;
+      _control.add(ctrl);
+      _segDirs.add(
+        (ctrl.position - _control[_control.length - 2].position).normalized(),
+      );
+
+      // Segment `i` needs `control[i + 2]` (and `segDirs[i + 1]`) finalized.
+      while (_nextSegIdx + 2 < _control.length) {
+        final i = _nextSegIdx;
+        final p1 = _control[i];
+        final p2 = _control[i + 1];
+        final p0 = i > 0 ? _control[i - 1] : StrokeSmoother._mirrorPhantom(p1, p2);
+        final p3 = _control[i + 2];
+        _emitSegment(
+          out: _finalized,
+          i: i,
+          p0: p0,
+          p1: p1,
+          p2: p2,
+          p3: p3,
+          prevDir: i > 0 ? _segDirs[i - 1] : null,
+          currDir: _segDirs[i],
+          nextDir: _segDirs[i + 1],
+        );
+        _nextSegIdx++;
+      }
+    }
+
+    return true;
+  }
+
+  /// Returns only the newly finalized smoothed samples emitted since the
+  /// previous call to [takeFinalizedPoints].
+  List<StrokePoint> takeFinalizedPoints() {
+    if (_drainCursor >= _finalized.length) return const <StrokePoint>[];
+    final slice = _finalized.sublist(_drainCursor);
+    _drainCursor = _finalized.length;
+    return slice;
+  }
+
+  /// Computes the provisional smoothed samples AFTER [finalizedPoints],
+  /// treating the latest raw point as the stroke's final unfiltered endpoint.
+  ///
+  /// Does not mutate internal state; concatenation of
+  /// `[...finalizedPoints, ...computeProvisionalTail()]` matches
+  /// [StrokeSmoother.smooth] bit-for-bit.
+  List<StrokePoint> computeProvisionalTail() {
+    final count = _clean.length;
+    if (count <= 1) return const <StrokePoint>[];
+
+    if (count == 2) {
+      final a = _clean[0];
+      final b = _clean[1];
+      final steps = math.max(
+        _minSubdivisionsPerSegment,
+        (a.position.distanceTo(b.position) / _clampedStep).ceil(),
+      );
+      final s = math.max(1, steps);
+      return <StrokePoint>[
+        for (var k = 1; k <= s; k++) StrokePoint.lerp(a, b, k / s),
+      ];
+    }
+
+    // `count >= 3`: `_control` has indices `0 .. count - 2`; the last raw point
+    // acts provisionally as unfiltered `control[count - 1]`.
+    final n = count;
+    final lastCtrl = _clean.last;
+    final lastDir = (lastCtrl.position - _control.last.position).normalized();
+
+    StrokePoint controlAt(int idx) => idx < _control.length ? _control[idx] : lastCtrl;
+    Vec2 dirAt(int idx) => idx < _segDirs.length ? _segDirs[idx] : lastDir;
+
+    final tail = <StrokePoint>[];
+    for (var i = _nextSegIdx; i < n - 1; i++) {
+      final p1 = controlAt(i);
+      final p2 = controlAt(i + 1);
+      final p0 = i > 0 ? controlAt(i - 1) : StrokeSmoother._mirrorPhantom(p1, p2);
+      final p3 = i + 2 < n ? controlAt(i + 2) : StrokeSmoother._mirrorPhantom(p2, p1);
+      _emitSegment(
+        out: tail,
+        i: i,
+        p0: p0,
+        p1: p1,
+        p2: p2,
+        p3: p3,
+        prevDir: i > 0 ? dirAt(i - 1) : null,
+        currDir: dirAt(i),
+        nextDir: i + 1 < n - 1 ? dirAt(i + 1) : null,
+      );
+    }
+    return tail;
+  }
+
+  /// Returns the complete smoothed stroke (finalized + provisional tail).
+  List<StrokePoint> finish() {
+    final tail = computeProvisionalTail();
+    if (tail.isEmpty) return List<StrokePoint>.of(_finalized);
+    return <StrokePoint>[..._finalized, ...tail];
+  }
+
+  void _emitSegment({
+    required List<StrokePoint> out,
+    required int i,
+    required StrokePoint p0,
+    required StrokePoint p1,
+    required StrokePoint p2,
+    required StrokePoint p3,
+    required Vec2? prevDir,
+    required Vec2 currDir,
+    required Vec2? nextDir,
+  }) {
+    final segLen = p1.position.distanceTo(p2.position);
+    if (segLen <= 1e-5) return;
+
+    var maxTurnAngle = 0.0;
+    if (prevDir != null) {
+      final dot = prevDir.dot(currDir).clamp(-1.0, 1.0);
+      maxTurnAngle = math.max(maxTurnAngle, math.acos(dot));
+    }
+    if (nextDir != null) {
+      final dot = currDir.dot(nextDir).clamp(-1.0, 1.0);
+      maxTurnAngle = math.max(maxTurnAngle, math.acos(dot));
+    }
+
+    final lengthSteps = (segLen / _clampedStep).ceil();
+    // Tight loops & small circles always receive high subdivision density.
+    final curvatureSteps = maxTurnAngle > 0.10
+        ? 6 + (maxTurnAngle / 0.20).ceil()
+        : _effectiveMin;
+    final baseMin = _s <= 0.01 ? 1 : math.max(_effectiveMin, curvatureSteps);
+    final steps = math.max(baseMin, lengthSteps).clamp(1, 18);
+
+    StrokeSmoother._appendCentripetalCatmullRom(
+      result: out,
+      p0: p0,
+      p1: p1,
+      p2: p2,
+      p3: p3,
+      steps: steps,
+      enableCurve: _s > 0.01,
+    );
+  }
+}
+
 /// Pure Dart curve smoother for digital ink strokes.
 ///
 /// Applies a single zero-lag spatial pass (`[0.2, 0.6, 0.2]`) on interior
@@ -20,104 +240,19 @@ abstract final class StrokeSmoother {
     int minSubdivisionsPerSegment = 5,
     bool extraFluid = false,
   }) {
-    final rawCount = points.length;
-    if (rawCount <= 1) {
+    if (points.length <= 1) {
       return List<StrokePoint>.of(points);
     }
-
-    // Deduplicate only true coincident points so knot spacing is strictly > 0.
-    final clean = <StrokePoint>[points.first];
-    for (var i = 1; i < rawCount; i++) {
-      if (points[i].position.distanceSquaredTo(clean.last.position) > 1e-4) {
-        clean.add(points[i]);
-      }
-    }
-    if (clean.length <= 1) return clean;
-
-    final clampedStep = stepLength.clamp(0.35, 3.0);
-    final s = smoothing.clamp(0.0, 1.0);
-
-    if (clean.length == 2) {
-      return _subdivideLine(
-        clean[0],
-        clean[1],
-        math.max(
-          minSubdivisionsPerSegment,
-          (clean[0].position.distanceTo(clean[1].position) / clampedStep).ceil(),
-        ),
-      );
-    }
-
-    // Single lightweight spatial smoothing pass [0.2, 0.6, 0.2] on interior
-    // (x, y) coordinates only (first point, last point, and pressure remain
-    // strictly untouched) to remove micro-jitter at 0ms temporal lag without
-    // squishing tight curves like 'C' or small circles.
-    final control = (s > 0.01 && clean.length >= 3)
-        ? <StrokePoint>[
-            clean.first,
-            for (var i = 1; i < clean.length - 1; i++)
-              clean[i].copyWith(
-                x: 0.2 * clean[i - 1].x +
-                    0.6 * clean[i].x +
-                    0.2 * clean[i + 1].x,
-                y: 0.2 * clean[i - 1].y +
-                    0.6 * clean[i].y +
-                    0.2 * clean[i + 1].y,
-              ),
-            clean.last,
-          ]
-        : clean;
-
-    final n = control.length;
-    final segDirs = List<Vec2>.generate(
-      n - 1,
-      (i) => (control[i + 1].position - control[i].position).normalized(),
+    final smoother = IncrementalStrokeSmoother(
+      smoothing: smoothing,
+      stepLength: stepLength,
+      minSubdivisionsPerSegment: minSubdivisionsPerSegment,
+      extraFluid: extraFluid,
     );
-
-    final result = <StrokePoint>[control.first];
-    final effectiveMin = extraFluid
-        ? math.max(minSubdivisionsPerSegment, 6)
-        : minSubdivisionsPerSegment;
-
-    for (var i = 0; i < n - 1; i++) {
-      final p1 = control[i];
-      final p2 = control[i + 1];
-      final p0 = i > 0 ? control[i - 1] : _mirrorPhantom(p1, p2);
-      final p3 = i + 2 < n ? control[i + 2] : _mirrorPhantom(p2, p1);
-
-      final segLen = p1.position.distanceTo(p2.position);
-      if (segLen <= 1e-5) continue;
-
-      var maxTurnAngle = 0.0;
-      if (i > 0) {
-        final dot = segDirs[i - 1].dot(segDirs[i]).clamp(-1.0, 1.0);
-        maxTurnAngle = math.max(maxTurnAngle, math.acos(dot));
-      }
-      if (i + 1 < segDirs.length) {
-        final dot = segDirs[i].dot(segDirs[i + 1]).clamp(-1.0, 1.0);
-        maxTurnAngle = math.max(maxTurnAngle, math.acos(dot));
-      }
-
-      final lengthSteps = (segLen / clampedStep).ceil();
-      // Tight loops & small circles always receive high subdivision density.
-      final curvatureSteps = maxTurnAngle > 0.10
-          ? 6 + (maxTurnAngle / 0.20).ceil()
-          : effectiveMin;
-      final baseMin = s <= 0.01 ? 1 : math.max(effectiveMin, curvatureSteps);
-      final steps = math.max(baseMin, lengthSteps).clamp(1, 18);
-
-      _appendCentripetalCatmullRom(
-        result: result,
-        p0: p0,
-        p1: p1,
-        p2: p2,
-        p3: p3,
-        steps: steps,
-        enableCurve: s > 0.01,
-      );
+    for (final p in points) {
+      smoother.add(p);
     }
-
-    return result;
+    return smoother.finish();
   }
 
   static StrokePoint _mirrorPhantom(StrokePoint anchor, StrokePoint neighbor) =>
@@ -129,18 +264,6 @@ abstract final class StrokeSmoother {
         tiltY: anchor.tiltY,
         timestampMicros: anchor.timestampMicros,
       );
-
-  static List<StrokePoint> _subdivideLine(
-    StrokePoint a,
-    StrokePoint b,
-    int steps,
-  ) {
-    final s = math.max(1, steps);
-    return <StrokePoint>[
-      a,
-      for (var k = 1; k <= s; k++) StrokePoint.lerp(a, b, k / s),
-    ];
-  }
 
   /// Evaluates exact Centripetal Catmull-Rom ($\alpha = 0.5$) between [p1] and
   /// [p2] using Barry & Goldman's algorithm without flattening arcs toward chords.
@@ -197,8 +320,8 @@ abstract final class StrokeSmoother {
           pressure: p1.pressure + (p2.pressure - p1.pressure) * smoothU,
           tiltX: p1.tiltX + (p2.tiltX - p1.tiltX) * u,
           tiltY: p1.tiltY + (p2.tiltY - p1.tiltY) * u,
-          timestampMicros:
-              p1.timestampMicros + ((p2.timestampMicros - p1.timestampMicros) * u).round(),
+          timestampMicros: p1.timestampMicros +
+              ((p2.timestampMicros - p1.timestampMicros) * u).round(),
         ),
       );
     }
