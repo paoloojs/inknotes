@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:ui' as ui;
 import 'dart:ui' show PointerDeviceKind;
 
@@ -11,7 +10,6 @@ import '../domain/editor_tool_state.dart';
 import '../domain/page_objects.dart';
 import '../rendering/page_cache_budget.dart';
 import '../rendering/page_ink_cache.dart';
-import '../rendering/stroke_renderer.dart';
 import 'canvas_host.dart';
 import 'input_diagnostics.dart';
 import 'page_objects_bridge.dart';
@@ -20,6 +18,7 @@ import 'sessions/gesture_session.dart';
 import 'sessions/laser_session.dart';
 import 'sessions/lasso_gesture_session.dart';
 import 'sessions/shape_create_session.dart';
+import 'sessions/stroke_session.dart';
 import 'tools/eraser_hover.dart';
 import 'tools/laser_trail.dart';
 import 'tools/lasso_selection_controller.dart';
@@ -29,8 +28,6 @@ export 'tools/laser_trail.dart' show LaserSample;
 
 enum _GestureSessionKind {
   none,
-  drawing,
-  shapeAdjust,
 }
 
 /// High-frequency (120Hz) controller for a single page canvas.
@@ -58,7 +55,7 @@ final class CanvasController implements CanvasHost {
   }
 
   static const Uuid _uuid = Uuid();
-  static const Duration holdToShapeDuration = Duration(milliseconds: 450);
+  static const Duration holdToShapeDuration = StrokeSession.holdToShapeDuration;
   static const int laserLifetimeMs = LaserTrail.lifetimeMs;
   static const int maxLaserSamples = LaserTrail.maxSamples;
 
@@ -168,108 +165,40 @@ final class CanvasController implements CanvasHost {
       _pageObjects.onRemoveObjectsForLasso = value;
 
   // --- Active gesture state ---
-  _GestureSessionKind _session = _GestureSessionKind.none;
+  final _GestureSessionKind _session = _GestureSessionKind.none;
   GestureSession? _activeSession;
   int? _activePointerId;
-
-  // Drawing + pen gesture state
-  StrokeInputFilter? _inputFilter;
-  IncrementalStrokeOutlineBuilder? _outlineBuilder;
-  StrokeStyle? _activeStyle;
-  final List<StrokePoint> _activePoints = <StrokePoint>[];
-  StrokeOutline _activeOutline = StrokeOutline.empty;
-  bool _activeOutlineDirty = false;
-  ui.Picture? _liveBakedPicture;
-  int _liveBakedPictureVersion = -1;
-  bool _liveBakedPictureDark = false;
-  int _rawSamplesInStroke = 0;
-  bool _activeScribbleEnabled = false;
-  bool _activeScribbleEraseShapesAndHighlighters = true;
-  bool _activeHoldToShapeEnabled = false;
-  Timer? _holdToShapeTimer;
-  Vec2? _holdAnchorPos;
-  RecognizedShape? _recognizedShape;
 
   // --- Read-only getters for painters & UI ---
   bool get isSessionActive =>
       _activeSession != null || _session != _GestureSessionKind.none;
   int? get activePointerId => _activePointerId;
 
-  StrokeStyle? get activeStyle => _activeStyle;
-  List<StrokePoint> get activePoints => _activePoints;
-  StrokeOutline get activeOutline {
-    if (_activeOutlineDirty) {
-      _activeOutlineDirty = false;
-      final style = _activeStyle;
-      final builder = _outlineBuilder;
-      if (style == null || _activePoints.isEmpty) {
-        _activeOutline = StrokeOutline.empty;
-      } else if (builder != null) {
-        _activeOutline = builder.tail();
-      } else {
-        _activeOutline = StrokeOutlineBuilder.build(_activePoints, style);
-      }
-    }
-    return _activeOutline;
-  }
+  StrokeSession? get _activeStrokeSession =>
+      _activeSession is StrokeSession ? _activeSession! as StrokeSession : null;
 
-  bool get hasLiveBakedChunks => _outlineBuilder?.hasFinalizedChunks ?? false;
-  int get liveBakedChunkCount => _outlineBuilder?.settledVersion ?? 0;
-  int get liveTailPointCount {
-    final builder = _outlineBuilder;
-    if (builder != null && builder.hasFinalizedChunks) {
-      return builder.liveTailSampleCount;
-    }
-    return _activePoints.length;
-  }
-
-  List<StrokePoint> get activeTailPoints => _activePoints;
-  RecognizedShape? get recognizedShape => _recognizedShape;
-  bool get isAdjustingHoldShape => _session == _GestureSessionKind.shapeAdjust;
+  StrokeStyle? get activeStyle => _activeStrokeSession?.activeStyle;
+  List<StrokePoint> get activePoints =>
+      _activeStrokeSession?.activePoints ?? const <StrokePoint>[];
+  StrokeOutline get activeOutline =>
+      _activeStrokeSession?.activeOutline ?? StrokeOutline.empty;
+  bool get hasLiveBakedChunks =>
+      _activeStrokeSession?.hasLiveBakedChunks ?? false;
+  int get liveBakedChunkCount => _activeStrokeSession?.liveBakedChunkCount ?? 0;
+  int get liveTailPointCount => _activeStrokeSession?.liveTailPointCount ?? 0;
+  List<StrokePoint> get activeTailPoints =>
+      _activeStrokeSession?.activeTailPoints ?? const <StrokePoint>[];
+  RecognizedShape? get recognizedShape => _activeStrokeSession?.recognizedShape;
+  bool get isAdjustingHoldShape =>
+      _activeStrokeSession?.isAdjustingHoldShape ?? false;
 
   /// Returns a cached [ui.Picture] of all settled live stroke chunks drawn in
   /// a single `nonZero` path (re-recorded ONLY when `builder.settledVersion`
   /// advances or [isDarkBackground] changes — O(1) per frame).
-  ui.Picture? obtainLiveBakedPicture({required bool isDarkBackground}) {
-    final style = _activeStyle;
-    final builder = _outlineBuilder;
-    if (style == null || builder == null || !builder.hasFinalizedChunks) {
-      return null;
-    }
-    final version = builder.settledVersion;
-    if (_liveBakedPicture != null &&
-        _liveBakedPictureVersion == version &&
-        _liveBakedPictureDark == isDarkBackground) {
-      return _liveBakedPicture;
-    }
-
-    _liveBakedPicture?.dispose();
-    final cullRect = ui.Rect.fromLTRB(
-      -32.0,
-      -32.0,
-      document.pageWidth + 32.0,
-      document.pageHeight + 32.0,
-    );
-    final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(recorder, cullRect);
-    StrokeRenderer.drawFinalizedChunks(
-      canvas,
-      builder.finalizedChunks,
-      style,
-      isDarkBackground: isDarkBackground,
-    );
-    _liveBakedPicture = recorder.endRecording();
-    _liveBakedPictureVersion = version;
-    _liveBakedPictureDark = isDarkBackground;
-    return _liveBakedPicture;
-  }
-
-  void _clearLiveBake() {
-    _outlineBuilder = null;
-    _liveBakedPicture?.dispose();
-    _liveBakedPicture = null;
-    _liveBakedPictureVersion = -1;
-  }
+  ui.Picture? obtainLiveBakedPicture({required bool isDarkBackground}) =>
+      _activeStrokeSession?.obtainLiveBakedPicture(
+        isDarkBackground: isDarkBackground,
+      );
 
   EraserSession? get _activeEraserSession =>
       _activeSession is EraserSession ? _activeSession! as EraserSession : null;
@@ -420,8 +349,9 @@ final class CanvasController implements CanvasHost {
     }
 
     clearLassoSelection();
-    _beginStroke(
-      pagePos: pagePos,
+    _activeSession = StrokeSession(
+      host: this,
+      startPos: pagePos,
       pressure: pressure,
       hasHardwarePressure: hasHardwarePressure,
       tiltX: tiltX,
@@ -478,16 +408,6 @@ final class CanvasController implements CanvasHost {
     switch (_session) {
       case _GestureSessionKind.none:
         return;
-      case _GestureSessionKind.drawing:
-        _updateStroke(
-          pagePos: pagePos,
-          pressure: pressure,
-          tiltX: tiltX,
-          tiltY: tiltY,
-          timestampMicros: timestampMicros,
-        );
-      case _GestureSessionKind.shapeAdjust:
-        _updateShapeAdjust(pagePos);
     }
   }
 
@@ -522,19 +442,8 @@ final class CanvasController implements CanvasHost {
     switch (_session) {
       case _GestureSessionKind.none:
         break;
-      case _GestureSessionKind.drawing:
-        _finishStroke(
-          pagePos: pagePos,
-          pressure: pressure,
-          tiltX: tiltX,
-          tiltY: tiltY,
-          timestampMicros: timestampMicros,
-        );
-      case _GestureSessionKind.shapeAdjust:
-        _finishShapeAdjust();
     }
 
-    _session = _GestureSessionKind.none;
     _activePointerId = null;
   }
 
@@ -550,358 +459,12 @@ final class CanvasController implements CanvasHost {
       return;
     }
 
-    _cancelHoldToShapeTimer();
     switch (_session) {
-      case _GestureSessionKind.drawing:
-      case _GestureSessionKind.shapeAdjust:
-        _clearLiveBake();
-        _activePoints.clear();
-        _activeOutline = StrokeOutline.empty;
-        _activeOutlineDirty = false;
-        _activeStyle = null;
-        _inputFilter = null;
-        _recognizedShape = null;
       case _GestureSessionKind.none:
         break;
     }
 
-    _session = _GestureSessionKind.none;
     _activePointerId = null;
-    _activeLayerSignal.notify();
-  }
-
-  // --- Drawing + Pen Gestures implementation ---
-
-  void _beginStroke({
-    required Vec2 pagePos,
-    required double pressure,
-    required bool hasHardwarePressure,
-    required double tiltX,
-    required double tiltY,
-    required int timestampMicros,
-    required StrokeStyle style,
-    required bool scribbleToEraseEnabled,
-    required bool scribbleEraseShapesAndHighlighters,
-    required bool holdToShapeEnabled,
-  }) {
-    _session = _GestureSessionKind.drawing;
-    _clearLiveBake();
-    _activeStyle = style;
-    _activePoints.clear();
-    _rawSamplesInStroke = 1;
-    _activeScribbleEnabled = scribbleToEraseEnabled;
-    _activeScribbleEraseShapesAndHighlighters =
-        scribbleEraseShapesAndHighlighters;
-    _activeHoldToShapeEnabled = holdToShapeEnabled;
-    _recognizedShape = null;
-    _holdAnchorPos = pagePos;
-    _cancelHoldToShapeTimer();
-
-    // Keep calibrated minDistance = 0.5 untouched!
-    _inputFilter = StrokeInputFilter(
-      style: style,
-      hasHardwarePressure: hasHardwarePressure,
-      minDistance: 0.5,
-    );
-    _outlineBuilder = IncrementalStrokeOutlineBuilder.supports(style)
-        ? IncrementalStrokeOutlineBuilder(style)
-        : null;
-
-    final pt = _inputFilter!.push(
-      StrokePoint(
-        x: pagePos.x,
-        y: pagePos.y,
-        pressure: pressure,
-        tiltX: tiltX,
-        tiltY: tiltY,
-        timestampMicros: timestampMicros,
-      ),
-      forceAccept: true,
-    );
-
-    if (pt != null) {
-      _activePoints.add(pt);
-      _outlineBuilder?.add(pt);
-      _activeOutline = _outlineBuilder?.tail() ??
-          StrokeOutlineBuilder.build(_activePoints, style);
-    } else {
-      _activeOutline = StrokeOutline.empty;
-    }
-    _activeOutlineDirty = false;
-    _activeLayerSignal.notify();
-  }
-
-  void _updateStroke({
-    required Vec2 pagePos,
-    required double pressure,
-    required double tiltX,
-    required double tiltY,
-    required int timestampMicros,
-  }) {
-    final filter = _inputFilter;
-    final style = _activeStyle;
-    if (filter == null || style == null) return;
-
-    _rawSamplesInStroke++;
-
-    // Monitor Hold-to-Shape stillness (~450ms within 4.5pt radius).
-    if (_activeHoldToShapeEnabled && _activePoints.length >= 4) {
-      final anchor = _holdAnchorPos;
-      if (anchor == null || anchor.distanceSquaredTo(pagePos) > 20.25) {
-        _holdAnchorPos = pagePos;
-        _restartHoldToShapeTimer();
-      }
-    }
-
-    final accepted = filter.push(
-      StrokePoint(
-        x: pagePos.x,
-        y: pagePos.y,
-        pressure: pressure,
-        tiltX: tiltX,
-        tiltY: tiltY,
-        timestampMicros: timestampMicros,
-      ),
-    );
-    if (accepted == null) return;
-
-    _activePoints.add(accepted);
-    _outlineBuilder?.add(accepted);
-    // Defer tail outline construction until the frame actually paints
-    // (`activeOutline` getter), avoiding redundant builds across batched
-    // high-frequency PointerMove events within a single vsync.
-    _activeOutlineDirty = true;
-    _activeLayerSignal.notify();
-  }
-
-  void _restartHoldToShapeTimer() {
-    _holdToShapeTimer?.cancel();
-    _holdToShapeTimer = Timer(holdToShapeDuration, _tryTriggerHoldToShape);
-  }
-
-  void _cancelHoldToShapeTimer() {
-    _holdToShapeTimer?.cancel();
-    _holdToShapeTimer = null;
-    _holdAnchorPos = null;
-  }
-
-  void _tryTriggerHoldToShape() {
-    if (_session != _GestureSessionKind.drawing ||
-        !_activeHoldToShapeEnabled ||
-        _activeStyle == null ||
-        _activePoints.length < 4) {
-      return;
-    }
-
-    final shape = HoldToShapeRecognizer.recognize(_activePoints);
-    if (shape == null) return;
-
-    final shapePoints = shape.toStrokePoints();
-    if (shapePoints.length < 2) return;
-
-    final currentStyle = _activeStyle!;
-    final uniformWidth = currentStyle.isHighlighter
-        ? currentStyle.baseWidth
-        : (PressureMapper.radiusFor(
-                  pressure: shape.averagePressure,
-                  style: currentStyle,
-                ) *
-                2.0)
-            .clamp(0.8, 36.0);
-
-    _clearLiveBake();
-    _session = _GestureSessionKind.shapeAdjust;
-    _recognizedShape = shape;
-    _activeStyle = currentStyle.copyWith(
-      baseWidth: uniformWidth,
-      isUniformShape: !currentStyle.isHighlighter,
-      simulatePressure: false,
-      pressureSensitivity: 0.0,
-    );
-    _activePoints
-      ..clear()
-      ..addAll(shapePoints);
-    _activeOutline = StrokeOutlineBuilder.build(_activePoints, _activeStyle!);
-    _activeOutlineDirty = false;
-    _activeLayerSignal.notify();
-  }
-
-  void _updateShapeAdjust(Vec2 pagePos) {
-    final shape = _recognizedShape;
-    final style = _activeStyle;
-    if (shape == null || style == null) return;
-
-    final adjusted = shape.adjustedTo(pagePos);
-    _recognizedShape = adjusted;
-    final nextPts = adjusted.toStrokePoints();
-    if (nextPts.length < 2) return;
-
-    _activePoints
-      ..clear()
-      ..addAll(nextPts);
-    _activeOutline = StrokeOutlineBuilder.build(_activePoints, style);
-    _activeOutlineDirty = false;
-    _activeLayerSignal.notify();
-  }
-
-  void _finishShapeAdjust() {
-    _cancelHoldToShapeTimer();
-    final style = _activeStyle;
-    if (style != null && _activePoints.isNotEmpty) {
-      final committedPoints = List<StrokePoint>.of(_activePoints);
-      final stroke = Stroke(
-        id: _uuid.v4(),
-        style: style,
-        points: committedPoints,
-        zIndex: document.allocateZIndex(),
-      );
-      document.addStroke(stroke);
-
-      diagnostics.value = diagnostics.value.copyWith(
-        lastStrokeRawPoints: _rawSamplesInStroke,
-        lastStrokeCommittedPoints: committedPoints.length,
-        strokeCount: document.strokeCount,
-        cacheRebuilds: inkCache.rebuildCount + 1,
-      );
-      _bumpCommittedLayer();
-      _toolbarStateSignal.notify();
-    }
-
-    _clearLiveBake();
-    _activePoints.clear();
-    _activeOutline = StrokeOutline.empty;
-    _activeOutlineDirty = false;
-    _activeStyle = null;
-    _inputFilter = null;
-    _recognizedShape = null;
-    _activeLayerSignal.notify();
-  }
-
-  void _finishStroke({
-    required Vec2 pagePos,
-    required double pressure,
-    required double tiltX,
-    required double tiltY,
-    required int timestampMicros,
-  }) {
-    _cancelHoldToShapeTimer();
-    final filter = _inputFilter;
-    final style = _activeStyle;
-    if (filter != null && style != null && _activePoints.isNotEmpty) {
-      // Avoid pen-up jump/shift: on stylus release, Windows tablets often send
-      // a lift-off PointerUpEvent with 0 pressure or slight drift. Only append
-      // a final filtered sample if the pointer actually traveled further than
-      // 2.0 logical px since the last recorded move, inheriting the previous
-      // pressure so the tail never pinches or snaps on pen release.
-      final lastPt = _activePoints.last;
-      if (lastPt.position.distanceSquaredTo(pagePos) > 4.0) {
-        final tail = filter.push(
-          StrokePoint(
-            x: pagePos.x,
-            y: pagePos.y,
-            pressure: lastPt.pressure,
-            tiltX: tiltX,
-            tiltY: tiltY,
-            timestampMicros: timestampMicros,
-          ),
-          forceAccept: true,
-        );
-        if (tail != null &&
-            tail.position.distanceSquaredTo(lastPt.position) > 1e-4) {
-          _activePoints.add(tail);
-        }
-      }
-
-      // Check "Barrare per cancellare" (Scribble-to-erase) on both strokes and
-      // preset ShapePageObjects in a single atomic Undo/Redo operation.
-      if (_activeScribbleEnabled &&
-          ScribbleDetector.isScribbleGesture(_activePoints)) {
-        final erasedStrokeIds = document.isEmpty
-            ? const <String>[]
-            : ScribbleDetector.detectErasedStrokeIds(
-                points: _activePoints,
-                index: document.spatialIndex,
-                includeHighlighters: _activeScribbleEraseShapesAndHighlighters,
-                alreadyVerifiedScribble: true,
-              );
-
-        final shapeTargets = _activeScribbleEraseShapesAndHighlighters
-            ? (shapeTargetsProvider?.call() ?? const <ScribbleShapeTarget>[])
-            : const <ScribbleShapeTarget>[];
-        final erasedShapeIds = shapeTargets.isEmpty
-            ? const <String>[]
-            : ScribbleDetector.detectErasedShapeIds(
-                points: _activePoints,
-                shapes: shapeTargets,
-                alreadyVerifiedScribble: true,
-              );
-
-        if (erasedStrokeIds.isNotEmpty || erasedShapeIds.isNotEmpty) {
-          if (erasedShapeIds.isNotEmpty) {
-            var removedShapesSnapshot = const <PageObject>[];
-            document.removeStrokesWithCustomAction(
-              strokeIds: erasedStrokeIds,
-              onApply: () {
-                removedShapesSnapshot =
-                    onRemoveShapesForUndo?.call(erasedShapeIds) ??
-                        const <PageObject>[];
-              },
-              onRevert: () {
-                if (removedShapesSnapshot.isNotEmpty) {
-                  onRestoreShapesForUndo?.call(removedShapesSnapshot);
-                }
-              },
-            );
-          } else {
-            document.removeStrokes(erasedStrokeIds);
-          }
-
-          diagnostics.value = diagnostics.value.copyWith(
-            strokeCount: document.strokeCount,
-            cacheRebuilds: inkCache.rebuildCount + 1,
-          );
-          _bumpCommittedLayer();
-          _toolbarStateSignal.notify();
-
-          _clearLiveBake();
-          _activePoints.clear();
-          _activeOutline = StrokeOutline.empty;
-          _activeOutlineDirty = false;
-          _activeStyle = null;
-          _inputFilter = null;
-          _activeLayerSignal.notify();
-          return;
-        }
-      }
-
-      // Commit filtered/raw points losslessly (zero RDP decimation on pen-up)
-      // so the cached stroke is pixel-identical to the live stroke.
-      final committedPoints = List<StrokePoint>.of(_activePoints);
-
-      final stroke = Stroke(
-        id: _uuid.v4(),
-        style: style,
-        points: committedPoints,
-        zIndex: document.allocateZIndex(),
-      );
-      document.addStroke(stroke);
-
-      diagnostics.value = diagnostics.value.copyWith(
-        lastStrokeRawPoints: _rawSamplesInStroke,
-        lastStrokeCommittedPoints: committedPoints.length,
-        strokeCount: document.strokeCount,
-        cacheRebuilds: inkCache.rebuildCount + 1,
-      );
-      _bumpCommittedLayer();
-      _toolbarStateSignal.notify();
-    }
-
-    _clearLiveBake();
-    _activePoints.clear();
-    _activeOutline = StrokeOutline.empty;
-    _activeOutlineDirty = false;
-    _activeStyle = null;
-    _inputFilter = null;
     _activeLayerSignal.notify();
   }
 
@@ -1047,9 +610,7 @@ final class CanvasController implements CanvasHost {
   void dispose() {
     _activeSession?.cancel();
     _activeSession = null;
-    _cancelHoldToShapeTimer();
     _laserTrail.dispose();
-    _clearLiveBake();
     inkCache.dispose();
     committedLayerVersion.dispose();
     _activeLayerSignal.dispose();
