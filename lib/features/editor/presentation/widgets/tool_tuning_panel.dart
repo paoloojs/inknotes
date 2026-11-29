@@ -164,6 +164,53 @@ class ToolTuningPanel extends StatelessWidget {
                   onChanged: notifier.setKeepScreenOn,
                 ),
                 Divider(height: 16, color: barBorder),
+                if (activePage.hasPdf || notebook.hasAnyPdfPages) ...[
+                  Column(
+                    key: const Key('tuning_pdf_filter_section'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            l10n.pdfReadingFilterLabel,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: fgPrimary,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Wrap(
+                            spacing: 6,
+                            children: [
+                              for (final filter in PdfReadingFilter.values)
+                                ChoiceChip(
+                                  key: Key('pdf_filter_${filter.name}'),
+                                  label: Text(
+                                    localizedPdfReadingFilterLabel(
+                                      l10n,
+                                      filter,
+                                    ),
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                  selected: state.pdfReadingFilter == filter,
+                                  onSelected: (_) =>
+                                      notifier.setPdfReadingFilter(filter),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.pdfReadingFilterHint,
+                        style: TextStyle(fontSize: 11, color: fgMuted),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 if (!activePage.hasPdf) ...[
                   Row(
                     children: [

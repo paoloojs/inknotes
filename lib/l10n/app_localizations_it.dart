@@ -1162,4 +1162,128 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get objectDelete => 'Elimina oggetto';
+
+  @override
+  String get sidebarTabThumbnails => 'Pagine';
+
+  @override
+  String get sidebarTabOutline => 'Indice';
+
+  @override
+  String get sidebarTabBookmarks => 'Segnalibri';
+
+  @override
+  String get sidebarReorderTooltip => 'Trascina per riordinare la pagina';
+
+  @override
+  String get outlineSectionManual => 'Indice manuale';
+
+  @override
+  String get outlineSectionPdf => 'Indice del PDF';
+
+  @override
+  String outlineSetCurrentHeadingBtn(int page) {
+    return 'Modifica titolo pag. $page';
+  }
+
+  @override
+  String outlineAddCurrentHeadingBtn(int page) {
+    return 'Aggiungi titolo pag. $page';
+  }
+
+  @override
+  String get outlineEmptyState =>
+      'Nessun titolo o indice PDF disponibile.\nAggiungi un titolo a una pagina per creare un indice rapido.';
+
+  @override
+  String outlineDialogTitle(int page) {
+    return 'Titolo indice — Pagina $page';
+  }
+
+  @override
+  String get outlineDialogHint => 'es. Capitolo 2 — Termodinamica';
+
+  @override
+  String get outlineRemoveBtn => 'Rimuovi';
+
+  @override
+  String get pageMenuEditOutlineTitle => 'Imposta titolo indice…';
+
+  @override
+  String get pageMenuGoToPage => 'Vai alla pagina… (Ctrl+G)';
+
+  @override
+  String get jumpToPageTitle => 'Vai alla pagina';
+
+  @override
+  String jumpToPageLabel(int total) {
+    return 'Numero pagina (1–$total)';
+  }
+
+  @override
+  String jumpToPageInvalidError(int total) {
+    return 'Inserisci un numero tra 1 e $total';
+  }
+
+  @override
+  String get jumpToPageConfirm => 'Vai';
+
+  @override
+  String get toolbarGoToPageTooltip => 'Vai alla pagina… (Ctrl+G)';
+
+  @override
+  String get toolbarSearchTooltip => 'Cerca nel quaderno (Ctrl+F)';
+
+  @override
+  String get searchNotebookHint => 'Cerca titoli, testo, note, PDF…';
+
+  @override
+  String searchResultsCount(int current, int total) {
+    return '$current / $total';
+  }
+
+  @override
+  String get searchNoResults => 'Nessun risultato';
+
+  @override
+  String get searchPreviousTooltip => 'Risultato precedente';
+
+  @override
+  String get searchNextTooltip => 'Risultato successivo';
+
+  @override
+  String get searchCloseTooltip => 'Chiudi ricerca (Esc)';
+
+  @override
+  String get searchMatchKindOutline => 'Indice';
+
+  @override
+  String get searchMatchKindText => 'Testo';
+
+  @override
+  String get searchMatchKindSticky => 'Nota';
+
+  @override
+  String get searchMatchKindPdf => 'PDF';
+
+  @override
+  String searchPageBadge(int page) {
+    return 'p. $page';
+  }
+
+  @override
+  String get pdfReadingFilterLabel => 'Filtro lettura PDF';
+
+  @override
+  String get pdfReadingFilterHint =>
+      'Solo su schermo — l\'esportazione PDF resta originale';
+
+  @override
+  String get pdfFilterOriginal => 'Originale';
+
+  @override
+  String get pdfFilterNight => 'Notte';
+
+  @override
+  String get pdfFilterSepia => 'Seppia';
 }

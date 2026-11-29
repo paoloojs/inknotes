@@ -33,6 +33,16 @@ String localizedPageBackgroundLabel(AppLocalizations l10n, PageBackground bg) =>
       PageBackground.dark => l10n.backgroundDark,
     };
 
+String localizedPdfReadingFilterLabel(
+  AppLocalizations l10n,
+  PdfReadingFilter filter,
+) =>
+    switch (filter) {
+      PdfReadingFilter.original => l10n.pdfFilterOriginal,
+      PdfReadingFilter.night => l10n.pdfFilterNight,
+      PdfReadingFilter.sepia => l10n.pdfFilterSepia,
+    };
+
 String localizedScrollDirectionLabel(
   AppLocalizations l10n,
   PageScrollDirection dir,

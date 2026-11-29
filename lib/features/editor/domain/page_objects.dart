@@ -592,13 +592,14 @@ final class StickyNotePageObject extends PageObject {
 /// Persisted sidecar payload saved alongside `<pageId>.ink` as `<pageId>.json`.
 ///
 /// Stores page objects (shapes, text boxes, images, sticky notes) plus page
-/// metadata (`rotationQuarterTurns`, `isBookmarked`) without breaking SQLite
-/// or `.ink` binary compatibility.
+/// metadata (`rotationQuarterTurns`, `isBookmarked`, `outlineTitle`) without
+/// breaking SQLite or `.ink` binary compatibility.
 final class PageSidecarData {
   const PageSidecarData({
     this.objects = const <PageObject>[],
     this.rotationQuarterTurns = 0,
     this.isBookmarked = false,
+    this.outlineTitle,
   });
 
   static const PageSidecarData empty = PageSidecarData();
@@ -607,21 +608,39 @@ final class PageSidecarData {
   final int rotationQuarterTurns;
   final bool isBookmarked;
 
-  bool get isEmpty =>
-      objects.isEmpty && rotationQuarterTurns == 0 && !isBookmarked;
+  /// Optional user-defined outline / TOC heading for this page.
+  final String? outlineTitle;
 
-  String encodeJson() => jsonEncode(<String, Object?>{
-        'version': 1,
-        'rotationQuarterTurns': rotationQuarterTurns % 4,
-        'isBookmarked': isBookmarked,
-        'objects': [for (final obj in objects) obj.toJson()],
-      });
+  bool get hasOutlineTitle =>
+      outlineTitle != null && outlineTitle!.trim().isNotEmpty;
+
+  bool get isEmpty =>
+      objects.isEmpty &&
+      rotationQuarterTurns == 0 &&
+      !isBookmarked &&
+      !hasOutlineTitle;
+
+  String encodeJson() {
+    final normalizedTitle = outlineTitle?.trim();
+    return jsonEncode(<String, Object?>{
+      'version': 1,
+      'rotationQuarterTurns': rotationQuarterTurns % 4,
+      'isBookmarked': isBookmarked,
+      if (normalizedTitle != null && normalizedTitle.isNotEmpty)
+        'outlineTitle': normalizedTitle,
+      'objects': [for (final obj in objects) obj.toJson()],
+    });
+  }
 
   static PageSidecarData decodeJson(String raw) {
     final decoded = jsonDecode(raw);
     if (decoded is! Map<String, Object?>) return PageSidecarData.empty;
     final rot = ((decoded['rotationQuarterTurns'] as num?)?.toInt() ?? 0) % 4;
     final bookmarked = (decoded['isBookmarked'] as bool?) ?? false;
+    final rawTitle = decoded['outlineTitle'];
+    final parsedTitle = rawTitle is String && rawTitle.trim().isNotEmpty
+        ? rawTitle.trim()
+        : null;
     final rawObjs = decoded['objects'];
     final parsedObjects = <PageObject>[];
     if (rawObjs is List<Object?>) {
@@ -636,6 +655,7 @@ final class PageSidecarData {
       objects: parsedObjects,
       rotationQuarterTurns: rot,
       isBookmarked: bookmarked,
+      outlineTitle: parsedTitle,
     );
   }
 }

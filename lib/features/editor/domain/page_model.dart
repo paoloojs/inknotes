@@ -26,6 +26,7 @@ final class EditorPageSession {
     this.deletedAt,
     this.rotationQuarterTurns = 0,
     this.isBookmarked = false,
+    this.outlineTitle,
     this.isHydrated = true,
     Iterable<Stroke> initialStrokes = const <Stroke>[],
     Iterable<PageObject> initialObjects = const <PageObject>[],
@@ -74,6 +75,12 @@ final class EditorPageSession {
   /// Whether this page is bookmarked in the thumbnails drawer.
   bool isBookmarked;
 
+  /// Optional user-defined manual outline / TOC heading for this page.
+  String? outlineTitle;
+
+  bool get hasOutlineTitle =>
+      outlineTitle != null && outlineTitle!.trim().isNotEmpty;
+
   /// Whether this page's persisted `.ink` strokes and `.json` sidecar have
   /// been loaded from disk. Unvisited pages in large notebooks start with
   /// `isHydrated = false` and hydrate lazily on demand.
@@ -113,18 +120,20 @@ final class EditorPageSession {
       canvasController.document.isEmpty &&
       !canvasController.canUndo &&
       _objects.isEmpty &&
-      !isBookmarked;
+      !isBookmarked &&
+      !hasOutlineTitle;
 
   PageSidecarData toSidecarData() => PageSidecarData(
         objects: List<PageObject>.of(_objects),
         rotationQuarterTurns: rotationQuarterTurns % 4,
         isBookmarked: isBookmarked,
+        outlineTitle: hasOutlineTitle ? outlineTitle!.trim() : null,
       );
 
   /// Hydrates a lazily-loaded page from disk (`.ink` + `.json` sidecar) without
   /// pushing to Undo history or losing any concurrent in-memory edits.
-  /// Returns true if page geometry/metadata (`rotationQuarterTurns` or
-  /// `isBookmarked`) changed.
+  /// Returns true if page geometry/metadata (`rotationQuarterTurns`,
+  /// `isBookmarked`, or `outlineTitle`) changed.
   bool hydrateFromStorage({
     required Iterable<Stroke> strokes,
     required PageSidecarData sidecar,
@@ -146,6 +155,11 @@ final class EditorPageSession {
     }
     if (!isBookmarked && sidecar.isBookmarked) {
       isBookmarked = true;
+      metadataChanged = true;
+      sidecarChanged = true;
+    }
+    if (!hasOutlineTitle && sidecar.hasOutlineTitle) {
+      outlineTitle = sidecar.outlineTitle!.trim();
       metadataChanged = true;
       sidecarChanged = true;
     }

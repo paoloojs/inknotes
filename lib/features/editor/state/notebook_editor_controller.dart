@@ -12,6 +12,7 @@ import '../../library/data/page_storage_service.dart';
 import '../../library/domain/page_record.dart';
 import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
+import '../domain/notebook_navigation.dart';
 import '../domain/page_model.dart';
 import '../domain/page_objects.dart';
 import '../rendering/page_cache_budget.dart';
@@ -72,6 +73,9 @@ final class NotebookEditorController extends ChangeNotifier {
 
   final List<EditorPageSession> _pages = <EditorPageSession>[];
   final List<PdfDocument> _ownedPdfDocuments = <PdfDocument>[];
+  final Map<PdfDocument, List<PdfOutlineEntry>> _pdfOutlines =
+      <PdfDocument, List<PdfOutlineEntry>>{};
+  List<PdfOutlineEntry> _testPdfOutline = const <PdfOutlineEntry>[];
   final Map<String, PageRecord> _pageRecordsById = <String, PageRecord>{};
   final Map<String, Future<void>> _inFlightHydrations =
       <String, Future<void>>{};
@@ -118,6 +122,99 @@ final class NotebookEditorController extends ChangeNotifier {
   int get navigationRevision => _navigationRevision;
   int get bookmarkedCount => _pages.where((pg) => pg.isBookmarked).length;
   int get hydratedPageCount => _pages.where((pg) => pg.isHydrated).length;
+  bool get hasAnyPdfPages => _pages.any((pg) => pg.hasPdf);
+
+  /// Manual outline headings defined by the user on individual pages, in
+  /// current notebook page order.
+  List<NotebookOutlineItem> get manualOutlineItems => <NotebookOutlineItem>[
+        for (var i = 0; i < _pages.length; i++)
+          if (_pages[i].hasOutlineTitle)
+            NotebookOutlineItem(
+              title: _pages[i].outlineTitle!.trim(),
+              pageIndex: i,
+              source: OutlineItemSource.manual,
+              pageId: _pages[i].id,
+            ),
+      ];
+
+  /// Embedded PDF Table of Contents entries resolved dynamically to current
+  /// notebook page indices (survives page reordering and insertions).
+  List<NotebookOutlineItem> get pdfOutlineItems {
+    final items = <NotebookOutlineItem>[];
+
+    for (final entry in _pdfOutlines.entries) {
+      final doc = entry.key;
+      final nodes = entry.value;
+      if (nodes.isEmpty) continue;
+      final pdfPageToIndex = <int, int>{};
+      for (var i = 0; i < _pages.length; i++) {
+        final pg = _pages[i];
+        if (pg.pdfDocument == doc && pg.pdfPageNumber != null) {
+          pdfPageToIndex.putIfAbsent(pg.pdfPageNumber!, () => i);
+        }
+      }
+      for (final node in nodes) {
+        final nbIdx = pdfPageToIndex[node.pdfPageNumber];
+        if (nbIdx != null) {
+          items.add(
+            NotebookOutlineItem(
+              title: node.title,
+              pageIndex: nbIdx,
+              depth: node.depth,
+              source: OutlineItemSource.pdf,
+              pageId: _pages[nbIdx].id,
+            ),
+          );
+        }
+      }
+    }
+
+    if (_testPdfOutline.isNotEmpty) {
+      for (final node in _testPdfOutline) {
+        var nbIdx = _pages.indexWhere(
+          (pg) => pg.pdfPageNumber == node.pdfPageNumber,
+        );
+        if (nbIdx == -1 &&
+            node.pdfPageNumber >= 1 &&
+            node.pdfPageNumber <= _pages.length) {
+          nbIdx = node.pdfPageNumber - 1;
+        }
+        if (nbIdx >= 0 && nbIdx < _pages.length) {
+          items.add(
+            NotebookOutlineItem(
+              title: node.title,
+              pageIndex: nbIdx,
+              depth: node.depth,
+              source: OutlineItemSource.pdf,
+              pageId: _pages[nbIdx].id,
+            ),
+          );
+        }
+      }
+    }
+
+    return items;
+  }
+
+  @visibleForTesting
+  void setPdfOutlineEntriesForTesting(List<PdfOutlineEntry> entries) {
+    _testPdfOutline = List<PdfOutlineEntry>.unmodifiable(entries);
+    notifyListeners();
+  }
+
+  Future<void> _loadPdfOutlineForDocument(PdfDocument pdfDoc) async {
+    try {
+      final nodes = await pdfDoc.loadOutline();
+      if (_isDisposed) return;
+      final flattened = PdfOutlineEntry.flattenNodes(nodes);
+      _pdfOutlines[pdfDoc] = flattened;
+      if (flattened.isNotEmpty) {
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('PDF outline load warning: $e');
+    }
+  }
   LassoClipboardData? get lassoClipboard => _lassoClipboard;
   bool get hasLassoClipboard =>
       _lassoClipboard != null && _lassoClipboard!.isNotEmpty;
@@ -188,6 +285,7 @@ final class NotebookEditorController extends ChangeNotifier {
           await pdfrxFlutterInitialize();
           sourcePdfDoc = await PdfDocument.openFile(pdfFile.path);
           _ownedPdfDocuments.add(sourcePdfDoc);
+          unawaited(_loadPdfOutlineForDocument(sourcePdfDoc));
         }
       }
 
@@ -559,6 +657,16 @@ final class NotebookEditorController extends ChangeNotifier {
     if (canGoPrevious) selectPage(_currentPageIndex - 1);
   }
 
+  /// Jumps to a 1-based page number (`1..pageCount`). Returns `false` if out
+  /// of range without mutating the current page.
+  bool jumpToPageNumber(int oneBasedPageNumber) {
+    if (oneBasedPageNumber < 1 || oneBasedPageNumber > _pages.length) {
+      return false;
+    }
+    selectPage(oneBasedPageNumber - 1);
+    return true;
+  }
+
   /// Inserts a new vector page at an explicit [insertIndex] (or relative to
   /// current page when [insertIndex] is omitted) and activates it.
   EditorPageSession addBlankPage({
@@ -669,6 +777,7 @@ final class NotebookEditorController extends ChangeNotifier {
           : null,
       rotationQuarterTurns: src.rotationQuarterTurns,
       isBookmarked: src.isBookmarked,
+      outlineTitle: src.outlineTitle,
       initialStrokes: copiedStrokes,
       initialObjects: copiedObjects,
       cacheBudget: _cacheBudget,
@@ -701,6 +810,7 @@ final class NotebookEditorController extends ChangeNotifier {
               objects: clonedObjects,
               rotationQuarterTurns: src.rotationQuarterTurns,
               isBookmarked: src.isBookmarked,
+              outlineTitle: src.outlineTitle,
             );
             _hydratingPageIds.add(newId);
             try {
@@ -758,6 +868,19 @@ final class NotebookEditorController extends ChangeNotifier {
     if (index < 0 || index >= _pages.length) return;
     final page = _pages[index];
     page.isBookmarked = !page.isBookmarked;
+    page.sidecarRevision.value++;
+    notifyListeners();
+  }
+
+  /// Sets or clears the manual outline / TOC heading (`PageSidecarData.outlineTitle`)
+  /// on the page at [index] and schedules sidecar autosave.
+  void setPageOutlineTitle(int index, String? title) {
+    if (index < 0 || index >= _pages.length) return;
+    final page = _pages[index];
+    final normalized = title?.trim();
+    final next = (normalized == null || normalized.isEmpty) ? null : normalized;
+    if (page.outlineTitle == next) return;
+    page.outlineTitle = next;
     page.sidecarRevision.value++;
     notifyListeners();
   }
@@ -822,15 +945,21 @@ final class NotebookEditorController extends ChangeNotifier {
     final page = _pages.removeAt(oldIndex);
     _pages.insert(newIndex, page);
     _currentPageIndex = _pages.indexWhere((pg) => pg.id == activeId);
+    _templateRevision++;
+    _persistLastOpenedPageIndexIfChanged();
     notifyListeners();
 
     if (isPersistent) {
-      unawaited(
-        _repository!.updatePageOrder(
-          notebookId!,
-          _pages.map((e) => e.id).toList(growable: false),
-        ),
-      );
+      final repo = _repository!;
+      final nbId = notebookId!;
+      final orderedIds = _pages.map((e) => e.id).toList(growable: false);
+      _saveChain = _saveChain.then((_) async {
+        try {
+          await repo.updatePageOrder(nbId, orderedIds);
+        } catch (e) {
+          debugPrint('Page reorder persist warning: $e');
+        }
+      });
     }
   }
 
@@ -942,6 +1071,7 @@ final class NotebookEditorController extends ChangeNotifier {
       }
 
       _ownedPdfDocuments.add(pdfDoc);
+      unawaited(_loadPdfOutlineForDocument(pdfDoc));
       if (_pages.isNotEmpty) {
         currentPage.canvasController.clearLassoSelection();
       }
@@ -1039,6 +1169,8 @@ final class NotebookEditorController extends ChangeNotifier {
       pdfDoc.dispose();
     }
     _ownedPdfDocuments.clear();
+    _pdfOutlines.clear();
+    _testPdfOutline = const <PdfOutlineEntry>[];
     saveStatus.dispose();
 
     super.dispose();

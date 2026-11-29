@@ -1154,4 +1154,128 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get objectDelete => 'Delete object';
+
+  @override
+  String get sidebarTabThumbnails => 'Pages';
+
+  @override
+  String get sidebarTabOutline => 'Outline';
+
+  @override
+  String get sidebarTabBookmarks => 'Bookmarks';
+
+  @override
+  String get sidebarReorderTooltip => 'Drag to reorder page';
+
+  @override
+  String get outlineSectionManual => 'Manual outline';
+
+  @override
+  String get outlineSectionPdf => 'PDF table of contents';
+
+  @override
+  String outlineSetCurrentHeadingBtn(int page) {
+    return 'Edit page $page heading';
+  }
+
+  @override
+  String outlineAddCurrentHeadingBtn(int page) {
+    return 'Add heading for page $page';
+  }
+
+  @override
+  String get outlineEmptyState =>
+      'No outline headings or PDF bookmarks yet.\nAdd a heading to any page to build a quick table of contents.';
+
+  @override
+  String outlineDialogTitle(int page) {
+    return 'Page $page outline heading';
+  }
+
+  @override
+  String get outlineDialogHint => 'e.g. Chapter 2 — Thermodynamics';
+
+  @override
+  String get outlineRemoveBtn => 'Remove';
+
+  @override
+  String get pageMenuEditOutlineTitle => 'Set outline heading…';
+
+  @override
+  String get pageMenuGoToPage => 'Go to page… (Ctrl+G)';
+
+  @override
+  String get jumpToPageTitle => 'Go to page';
+
+  @override
+  String jumpToPageLabel(int total) {
+    return 'Page number (1–$total)';
+  }
+
+  @override
+  String jumpToPageInvalidError(int total) {
+    return 'Enter a page number between 1 and $total';
+  }
+
+  @override
+  String get jumpToPageConfirm => 'Go';
+
+  @override
+  String get toolbarGoToPageTooltip => 'Go to page… (Ctrl+G)';
+
+  @override
+  String get toolbarSearchTooltip => 'Search in notebook (Ctrl+F)';
+
+  @override
+  String get searchNotebookHint => 'Search titles, text, notes, PDF…';
+
+  @override
+  String searchResultsCount(int current, int total) {
+    return '$current / $total';
+  }
+
+  @override
+  String get searchNoResults => 'No matches found';
+
+  @override
+  String get searchPreviousTooltip => 'Previous match';
+
+  @override
+  String get searchNextTooltip => 'Next match';
+
+  @override
+  String get searchCloseTooltip => 'Close search (Esc)';
+
+  @override
+  String get searchMatchKindOutline => 'Outline';
+
+  @override
+  String get searchMatchKindText => 'Text';
+
+  @override
+  String get searchMatchKindSticky => 'Note';
+
+  @override
+  String get searchMatchKindPdf => 'PDF';
+
+  @override
+  String searchPageBadge(int page) {
+    return 'p. $page';
+  }
+
+  @override
+  String get pdfReadingFilterLabel => 'PDF reading filter';
+
+  @override
+  String get pdfReadingFilterHint =>
+      'Screen-only — PDF exports remain original';
+
+  @override
+  String get pdfFilterOriginal => 'Original';
+
+  @override
+  String get pdfFilterNight => 'Night';
+
+  @override
+  String get pdfFilterSepia => 'Sepia';
 }

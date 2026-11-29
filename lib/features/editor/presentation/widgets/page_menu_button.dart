@@ -24,6 +24,8 @@ class ActivePageMenuButton extends StatelessWidget {
     required this.fgPrimary,
     required this.onEditCurrentPageTemplate,
     required this.onExportCurrentPagePdf,
+    this.onEditCurrentPageOutlineTitle,
+    this.onGoToPage,
   });
 
   final NotebookEditorController notebook;
@@ -33,6 +35,8 @@ class ActivePageMenuButton extends StatelessWidget {
   final Color fgPrimary;
   final VoidCallback onEditCurrentPageTemplate;
   final VoidCallback onExportCurrentPagePdf;
+  final VoidCallback? onEditCurrentPageOutlineTitle;
+  final VoidCallback? onGoToPage;
 
   void _handleAction(PageMenuAction action) {
     final idx = notebook.currentPageIndex;
@@ -47,6 +51,10 @@ class ActivePageMenuButton extends StatelessWidget {
         notebook.rotatePage90(idx);
       case PageMenuAction.toggleBookmark:
         notebook.toggleBookmark(idx);
+      case PageMenuAction.editOutlineTitle:
+        onEditCurrentPageOutlineTitle?.call();
+      case PageMenuAction.goToPage:
+        onGoToPage?.call();
       case PageMenuAction.editTemplate:
         onEditCurrentPageTemplate();
       case PageMenuAction.exportSinglePdf:
@@ -110,6 +118,22 @@ class ActivePageMenuButton extends StatelessWidget {
             color: activePage.isBookmarked ? const Color(0xFFF59E0B) : null,
           ),
         ),
+        if (onEditCurrentPageOutlineTitle != null)
+          PopupMenuItem(
+            value: PageMenuAction.editOutlineTitle,
+            child: ToolbarMenuRow(
+              icon: Icons.label_outline_rounded,
+              label: l10n.pageMenuEditOutlineTitle,
+            ),
+          ),
+        if (onGoToPage != null)
+          PopupMenuItem(
+            value: PageMenuAction.goToPage,
+            child: ToolbarMenuRow(
+              icon: Icons.shortcut_rounded,
+              label: l10n.pageMenuGoToPage,
+            ),
+          ),
         PopupMenuItem(
           value: PageMenuAction.editTemplate,
           child: ToolbarMenuRow(

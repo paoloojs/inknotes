@@ -2083,6 +2083,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete object'**
   String get objectDelete;
+
+  /// No description provided for @sidebarTabThumbnails.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages'**
+  String get sidebarTabThumbnails;
+
+  /// No description provided for @sidebarTabOutline.
+  ///
+  /// In en, this message translates to:
+  /// **'Outline'**
+  String get sidebarTabOutline;
+
+  /// No description provided for @sidebarTabBookmarks.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarks'**
+  String get sidebarTabBookmarks;
+
+  /// No description provided for @sidebarReorderTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder page'**
+  String get sidebarReorderTooltip;
+
+  /// No description provided for @outlineSectionManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual outline'**
+  String get outlineSectionManual;
+
+  /// No description provided for @outlineSectionPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF table of contents'**
+  String get outlineSectionPdf;
+
+  /// No description provided for @outlineSetCurrentHeadingBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit page {page} heading'**
+  String outlineSetCurrentHeadingBtn(int page);
+
+  /// No description provided for @outlineAddCurrentHeadingBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Add heading for page {page}'**
+  String outlineAddCurrentHeadingBtn(int page);
+
+  /// No description provided for @outlineEmptyState.
+  ///
+  /// In en, this message translates to:
+  /// **'No outline headings or PDF bookmarks yet.\nAdd a heading to any page to build a quick table of contents.'**
+  String get outlineEmptyState;
+
+  /// No description provided for @outlineDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} outline heading'**
+  String outlineDialogTitle(int page);
+
+  /// No description provided for @outlineDialogHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Chapter 2 — Thermodynamics'**
+  String get outlineDialogHint;
+
+  /// No description provided for @outlineRemoveBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get outlineRemoveBtn;
+
+  /// No description provided for @pageMenuEditOutlineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set outline heading…'**
+  String get pageMenuEditOutlineTitle;
+
+  /// No description provided for @pageMenuGoToPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to page… (Ctrl+G)'**
+  String get pageMenuGoToPage;
+
+  /// No description provided for @jumpToPageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to page'**
+  String get jumpToPageTitle;
+
+  /// No description provided for @jumpToPageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Page number (1–{total})'**
+  String jumpToPageLabel(int total);
+
+  /// No description provided for @jumpToPageInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a page number between 1 and {total}'**
+  String jumpToPageInvalidError(int total);
+
+  /// No description provided for @jumpToPageConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Go'**
+  String get jumpToPageConfirm;
+
+  /// No description provided for @toolbarGoToPageTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to page… (Ctrl+G)'**
+  String get toolbarGoToPageTooltip;
+
+  /// No description provided for @toolbarSearchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in notebook (Ctrl+F)'**
+  String get toolbarSearchTooltip;
+
+  /// No description provided for @searchNotebookHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search titles, text, notes, PDF…'**
+  String get searchNotebookHint;
+
+  /// No description provided for @searchResultsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {total}'**
+  String searchResultsCount(int current, int total);
+
+  /// No description provided for @searchNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches found'**
+  String get searchNoResults;
+
+  /// No description provided for @searchPreviousTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous match'**
+  String get searchPreviousTooltip;
+
+  /// No description provided for @searchNextTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Next match'**
+  String get searchNextTooltip;
+
+  /// No description provided for @searchCloseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Close search (Esc)'**
+  String get searchCloseTooltip;
+
+  /// No description provided for @searchMatchKindOutline.
+  ///
+  /// In en, this message translates to:
+  /// **'Outline'**
+  String get searchMatchKindOutline;
+
+  /// No description provided for @searchMatchKindText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get searchMatchKindText;
+
+  /// No description provided for @searchMatchKindSticky.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get searchMatchKindSticky;
+
+  /// No description provided for @searchMatchKindPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF'**
+  String get searchMatchKindPdf;
+
+  /// No description provided for @searchPageBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'p. {page}'**
+  String searchPageBadge(int page);
+
+  /// No description provided for @pdfReadingFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF reading filter'**
+  String get pdfReadingFilterLabel;
+
+  /// No description provided for @pdfReadingFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen-only — PDF exports remain original'**
+  String get pdfReadingFilterHint;
+
+  /// No description provided for @pdfFilterOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get pdfFilterOriginal;
+
+  /// No description provided for @pdfFilterNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Night'**
+  String get pdfFilterNight;
+
+  /// No description provided for @pdfFilterSepia.
+  ///
+  /// In en, this message translates to:
+  /// **'Sepia'**
+  String get pdfFilterSepia;
 }
 
 class _AppLocalizationsDelegate

@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../domain/editor_tool_state.dart';
+
 /// Renders a single [PdfDocument] page via PDFium (`pdfrx`) into the exact
 /// logical `(pageWidth x pageHeight)` coordinate box of the editor page so the
 /// vector ink layer stays 1:1 aligned at every zoom and pan level.
@@ -24,6 +26,7 @@ class PdfPageLayer extends StatefulWidget {
     required this.pageHeight,
     this.zoomNotifier,
     this.isThumbnail = false,
+    this.readingFilter = PdfReadingFilter.original,
   });
 
   final PdfDocument document;
@@ -32,6 +35,11 @@ class PdfPageLayer extends StatefulWidget {
   final double pageHeight;
   final ValueListenable<double>? zoomNotifier;
   final bool isThumbnail;
+
+  /// Screen-only reading filter (`Original` / `Night` / `Sepia`) applied via
+  /// `ColorFilter.matrix` without re-rasterizing PDFium bitmaps or altering
+  /// vector PDF exports.
+  final PdfReadingFilter readingFilter;
 
   /// Tracks currently live PDFium display bitmaps across mounted [PdfPageLayer]s.
   static int get activeBitmapCount => _PdfPageLayerState._activeBitmapCount;
@@ -195,12 +203,19 @@ class _PdfPageLayerState extends State<PdfPageLayer> {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
+    final painted = CustomPaint(
       size: Size(widget.pageWidth, widget.pageHeight),
       painter: _PdfBitmapPainter(
         image: _renderedImage,
         hasError: _hasError,
       ),
+    );
+    final matrix = widget.readingFilter.colorMatrix;
+    if (matrix == null) return painted;
+    return ColorFiltered(
+      key: ValueKey('pdf_color_filter_${widget.readingFilter.name}'),
+      colorFilter: ColorFilter.matrix(matrix),
+      child: painted,
     );
   }
 }

@@ -415,6 +415,11 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     _update(state.copyWith(pageBackground: background));
   }
 
+  void setPdfReadingFilter(PdfReadingFilter filter) {
+    if (state.pdfReadingFilter == filter) return;
+    _update(state.copyWith(pdfReadingFilter: filter));
+  }
+
   void toggleDiagnostics() {
     _update(state.copyWith(showDiagnostics: !state.showDiagnostics));
   }

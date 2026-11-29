@@ -14,6 +14,7 @@ import '../../library/data/pdf_export_service.dart';
 import '../../library/presentation/widgets/export_pdf_dialog.dart';
 import '../../library/state/library_providers.dart';
 import '../domain/editor_tool_state.dart';
+import '../domain/notebook_navigation.dart';
 import '../domain/page_model.dart';
 import '../rendering/lasso_screenshot_service.dart';
 import '../state/canvas_controller.dart';
@@ -21,8 +22,11 @@ import '../state/editor_providers.dart';
 import '../state/notebook_editor_controller.dart';
 import '../state/viewport_controller.dart';
 import 'widgets/editor_toolbar.dart';
+import 'widgets/jump_to_page_dialog.dart';
+import 'widgets/notebook_search_bar.dart';
 import 'widgets/page_canvas_view.dart';
 import 'widgets/page_thumbnails_drawer.dart';
+import 'widgets/sidebar_outline_view.dart';
 import 'widgets/toolbar_action_buttons.dart';
 
 /// Multi-page notebook editor screen with vector templates, PDF background
@@ -49,8 +53,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   final GlobalKey<PageCanvasViewState> _canvasKey =
       GlobalKey<PageCanvasViewState>();
   final ValueNotifier<double> _zoomNotifier = ValueNotifier<double>(1.0);
+  final NotebookSearchService _searchService = NotebookSearchService();
 
   bool _isThumbnailsOpen = false;
+  bool _isSearchOpen = false;
   bool _isExportingPdf = false;
   String? _selectedObjectId;
   String? _lastActivePageId;
@@ -94,6 +100,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     unawaited(_wakeLockService.setEnabled(false));
     _notebookController.removeListener(_onNotebookChanged);
     _notebookController.dispose();
+    _searchService.clearCache();
     _zoomNotifier.dispose();
     super.dispose();
   }
@@ -139,6 +146,14 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         return true;
       }
       if (isDown && !isShift) {
+        if (key == LogicalKeyboardKey.keyF) {
+          _openSearchOverlay();
+          return true;
+        }
+        if (key == LogicalKeyboardKey.keyG) {
+          unawaited(_handleGoToPage());
+          return true;
+        }
         if (key == LogicalKeyboardKey.keyC) {
           _handleCopyShortcut();
           return true;
@@ -310,8 +325,47 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     _syncSelectionAfterHistoryChange();
   }
 
+  void _openSearchOverlay() {
+    if (!_notebookController.hasPages) return;
+    if (!_isSearchOpen && mounted) {
+      setState(() => _isSearchOpen = true);
+    }
+  }
+
+  void _toggleSearchOverlay() {
+    if (!_notebookController.hasPages) return;
+    setState(() => _isSearchOpen = !_isSearchOpen);
+  }
+
+  Future<void> _handleGoToPage() async {
+    if (!_notebookController.hasPages) return;
+    await showJumpToPageDialog(
+      context,
+      notebookController: _notebookController,
+    );
+  }
+
+  Future<void> _handleEditCurrentPageOutlineTitle() async {
+    if (!_notebookController.hasPages) return;
+    await showEditOutlineHeadingDialog(
+      context,
+      notebookController: _notebookController,
+      pageIndex: _notebookController.currentPageIndex,
+    );
+  }
+
+  void _handleSearchResultSelected(NotebookSearchResult result) {
+    _notebookController.selectPage(result.pageIndex);
+    if (result.objectId != null && !_isReadOnly && mounted) {
+      setState(() => _selectedObjectId = result.objectId);
+    }
+  }
+
   void _handleEscapeShortcut() {
     FocusManager.instance.primaryFocus?.unfocus();
+    if (_isSearchOpen && mounted) {
+      setState(() => _isSearchOpen = false);
+    }
     if (_notebookController.hasPages) {
       _notebookController.currentPage.canvasController.clearLassoSelection();
     }
@@ -618,6 +672,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final showDiagnostics =
         ref.watch(editorToolProvider.select((s) => s.showDiagnostics));
     final lockZoom = ref.watch(editorToolProvider.select((s) => s.lockZoom));
+    final pdfReadingFilter =
+        ref.watch(editorToolProvider.select((s) => s.pdfReadingFilter));
     ref.listen<EditorActiveMode>(
       editorToolProvider.select((s) => s.activeMode),
       (prev, next) {
@@ -721,6 +777,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                             onToggleThumbnails: () => setState(
                               () => _isThumbnailsOpen = !_isThumbnailsOpen,
                             ),
+                            isSearchOpen: _isSearchOpen,
+                            onToggleSearch: _toggleSearchOverlay,
+                            onGoToPage: () => unawaited(_handleGoToPage()),
+                            onEditCurrentPageOutlineTitle: () =>
+                                unawaited(_handleEditCurrentPageOutlineTitle()),
                             onImportPdf: _handleImportPdf,
                             onInsertImage: _handleInsertImage,
                             onEditCurrentPageTemplate: () =>
@@ -739,6 +800,20 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                           ),
                         ),
                       ),
+
+                      // Floating async in-notebook search bar (Ctrl+F)
+                      if (_isSearchOpen)
+                        Positioned(
+                          top: 68,
+                          right: 16,
+                          child: NotebookSearchBar(
+                            notebookController: _notebookController,
+                            searchService: _searchService,
+                            onSelectResult: _handleSearchResultSelected,
+                            onClose: () =>
+                                setState(() => _isSearchOpen = false),
+                          ),
+                        ),
 
                       // Compact live diagnostics bar at bottom (opt-in, off by default)
                       if (showDiagnostics)
@@ -809,6 +884,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                           left: 0,
                           child: PageThumbnailsDrawer(
                             notebookController: _notebookController,
+                            pdfReadingFilter: pdfReadingFilter,
                             resolveImageFile:
                                 _notebookController.resolveImageFile,
                             onImportPdf: _handleImportPdf,
@@ -828,6 +904,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                       children: [
                         PageThumbnailsDrawer(
                           notebookController: _notebookController,
+                          pdfReadingFilter: pdfReadingFilter,
                           resolveImageFile:
                               _notebookController.resolveImageFile,
                           onImportPdf: _handleImportPdf,

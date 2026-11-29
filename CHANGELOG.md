@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Milestone 9 — Outline/TOC, Jump to Page N, In-Notebook Search & PDF Reading Filters:**
+  - **3-Tab Editor Sidebar (`Pages` | `Outline` | `Bookmarks`):** Added drag-and-drop page reordering (`ReorderableListView.builder` with persisted order), manual page outline headings (`PageSidecarData.outlineTitle`, backwards-compatible sidecar JSON), and automatic hierarchical PDF Table of Contents loaded via `pdfrx` (`PdfDocument.loadOutline`) that stays synchronized across page reorderings.
+  - **"Go to page N" Dialog (`Ctrl+G`):** Accessible from the toolbar page indicator, page menu, and `Ctrl+G` shortcut with `1..N` range validation.
+  - **Async In-Notebook Search (`Ctrl+F`):** Floating search overlay scanning manual outline titles, text boxes, sticky notes, and cached PDF page text (`pdfrx` `loadText`) case-insensitively with context snippets, match navigation, and automatic lazy hydration of unvisited pages.
+  - **Screen-Only PDF Reading Filters (`Original` / `Night` / `Sepia`):** Persisted in `preferences.json` and applied strictly on screen via `ColorFilter.matrix` on `PdfPageLayer` without re-rasterizing PDFium bitmaps or altering vector PDF exports.
+
 ## [0.2.1] - 2026-11-29
 
 ### Fixed

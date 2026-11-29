@@ -31,7 +31,7 @@
 | **Block 2**<br>*UX & Core Parity* | **M6** | Precision Eraser (`PrecisionEraser`), Bi-Color Cursor, Auto-Deselect & Compact Pill | Medium | Completed |
 | | **M7** | Advanced Lasso: Freehand/Rect, Full-Selection, Object Lock, Screenshot & Floating Toolbar | High | Completed |
 | | **M8** | 3 Quick Pen Slots, Read-Only Mode, Lock Zoom, Keep Screen On & "Back to Page" Pill | Low | Completed |
-| | **M9** | Outline/TOC (Manual + PDF TOC), Jump to Page N, In-Notebook Search & PDF Reading Filters | Medium | Planned |
+| | **M9** | Outline/TOC (Manual + PDF TOC), Jump to Page N, In-Notebook Search & PDF Reading Filters | Medium | Completed |
 | | **M10** | Library Polish (Grid/List, Pinned, Folders on Top, Page Presets, Engineering/Isometric/Cornell) & Shortcuts | Medium | Planned |
 | **Block 3**<br>*STEM & Productivity* | **M11** | Vertical Insert Space Tool (`SpaceCut`) for Strokes & Page Objects | Medium | Planned |
 | | **M12** | Virtual Ruler, Set Squares (45°/30°/60°) & Protractor with Geometric Snapping (`cm` / `°`) | Medium | Planned |
@@ -92,7 +92,7 @@
 - **Goal:** 3 independent, persisted quick-access pen slots in the toolbar (`1`/`2`/`3` shortcuts), a **Read-Only** toggle that turns all pointer input into safe scrolling/zooming, **Lock Zoom** (freezes the current zoom scale so 2-finger drags behave as pure pan without accidental zoom shifts), **Keep Screen On** toggle (prevents screen sleep during lectures and study sessions), subtle save-status indicator, and a 4-edge directional **"Back to page"** pill (`↑`/`↓`/`←`/`→` when the active page moves >40px off-screen) with smooth `280ms` `easeOutCubic` camera re-centering.
 - **Complexity:** Low
 
-### M9 — Outline/TOC (Manual + PDF TOC), Jump to Page N, Search & PDF Reading Filters
+### M9 — Outline/TOC (Manual + PDF TOC), Jump to Page N, Search & PDF Reading Filters *(Completed)*
 - **Goal:** 3-tab Editor sidebar (`Thumbnails` | `Outline` | `Bookmarks`) with drag-and-drop page reordering, manual outline headings (`PageSidecarData.outlineTitle`), and automatic PDF Table of Contents via `pdfrx`.
 - **Navigation & Reading:** "Go to page N" dialog, async in-notebook text search (text boxes, sticky notes, outline titles, PDF text), and screen-only PDF color filters (`Original` / `Night` / `Sepia`) via `ColorFilter.matrix`.
 - **Complexity:** Medium

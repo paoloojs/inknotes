@@ -31,6 +31,10 @@ class EditorToolbar extends ConsumerStatefulWidget {
     required this.onEditCurrentPageTemplate,
     required this.onExportCurrentPagePdf,
     required this.onResetZoom,
+    this.isSearchOpen = false,
+    this.onToggleSearch,
+    this.onGoToPage,
+    this.onEditCurrentPageOutlineTitle,
     this.onBackToLibrary,
     this.onExportPdf,
   });
@@ -43,6 +47,10 @@ class EditorToolbar extends ConsumerStatefulWidget {
   final VoidCallback onEditCurrentPageTemplate;
   final VoidCallback onExportCurrentPagePdf;
   final VoidCallback onResetZoom;
+  final bool isSearchOpen;
+  final VoidCallback? onToggleSearch;
+  final VoidCallback? onGoToPage;
+  final VoidCallback? onEditCurrentPageOutlineTitle;
   final VoidCallback? onBackToLibrary;
   final VoidCallback? onExportPdf;
 
@@ -269,12 +277,22 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
 
                     // Thumbnails drawer toggle & multi-page controls
                     ToolbarIconAction(
+                      key: const Key('toolbar_sidebar_button'),
                       icon: Icons.view_sidebar_outlined,
                       tooltip: l10n.toolbarPageThumbnails,
                       active: widget.isThumbnailsOpen,
                       isDark: isDark,
                       onTap: widget.onToggleThumbnails,
                     ),
+                    if (widget.onToggleSearch != null)
+                      ToolbarIconAction(
+                        key: const Key('toolbar_search_button'),
+                        icon: Icons.search_rounded,
+                        tooltip: l10n.toolbarSearchTooltip,
+                        active: widget.isSearchOpen,
+                        isDark: isDark,
+                        onTap: widget.onToggleSearch!,
+                      ),
                     ToolbarIconAction(
                       icon: Icons.chevron_left_rounded,
                       tooltip: l10n.toolbarPreviousPage,
@@ -282,31 +300,42 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                       isDark: isDark,
                       onTap: notebook.previousPage,
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (activePage.isBookmarked) ...[
-                            const Icon(
-                              Icons.bookmark_rounded,
-                              size: 13,
-                              color: Color(0xFFF59E0B),
-                            ),
-                            const SizedBox(width: 2),
-                          ],
-                          Text(
-                            '${notebook.currentPageIndex + 1}/${notebook.pageCount}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: fgPrimary,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
+                    Tooltip(
+                      message: l10n.toolbarGoToPageTooltip,
+                      child: InkWell(
+                        key: const Key('toolbar_page_indicator_button'),
+                        onTap: widget.onGoToPage,
+                        borderRadius: BorderRadius.circular(6),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
                           ),
-                        ],
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (activePage.isBookmarked) ...[
+                                const Icon(
+                                  Icons.bookmark_rounded,
+                                  size: 13,
+                                  color: Color(0xFFF59E0B),
+                                ),
+                                const SizedBox(width: 2),
+                              ],
+                              Text(
+                                '${notebook.currentPageIndex + 1}/${notebook.pageCount}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: fgPrimary,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                     ToolbarIconAction(
@@ -332,6 +361,9 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                       onEditCurrentPageTemplate:
                           widget.onEditCurrentPageTemplate,
                       onExportCurrentPagePdf: widget.onExportCurrentPagePdf,
+                      onEditCurrentPageOutlineTitle:
+                          widget.onEditCurrentPageOutlineTitle,
+                      onGoToPage: widget.onGoToPage,
                     ),
 
                     // Import PDF button

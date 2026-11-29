@@ -616,5 +616,81 @@
   "objectBorderThicker": "Thicker border",
   "objectLock": "Lock object",
   "objectUnlock": "Unlock object",
-  "objectDelete": "Delete object"
+  "objectDelete": "Delete object",
+
+  "sidebarTabThumbnails": "Pages",
+  "sidebarTabOutline": "Outline",
+  "sidebarTabBookmarks": "Bookmarks",
+  "sidebarReorderTooltip": "Drag to reorder page",
+  "outlineSectionManual": "Manual outline",
+  "outlineSectionPdf": "PDF table of contents",
+  "outlineSetCurrentHeadingBtn": "Edit page {page} heading",
+  "@outlineSetCurrentHeadingBtn": {
+    "placeholders": {
+      "page": {"type": "int"}
+    }
+  },
+  "outlineAddCurrentHeadingBtn": "Add heading for page {page}",
+  "@outlineAddCurrentHeadingBtn": {
+    "placeholders": {
+      "page": {"type": "int"}
+    }
+  },
+  "outlineEmptyState": "No outline headings or PDF bookmarks yet.\nAdd a heading to any page to build a quick table of contents.",
+  "outlineDialogTitle": "Page {page} outline heading",
+  "@outlineDialogTitle": {
+    "placeholders": {
+      "page": {"type": "int"}
+    }
+  },
+  "outlineDialogHint": "e.g. Chapter 2 — Thermodynamics",
+  "outlineRemoveBtn": "Remove",
+  "pageMenuEditOutlineTitle": "Set outline heading…",
+  "pageMenuGoToPage": "Go to page… (Ctrl+G)",
+
+  "jumpToPageTitle": "Go to page",
+  "jumpToPageLabel": "Page number (1–{total})",
+  "@jumpToPageLabel": {
+    "placeholders": {
+      "total": {"type": "int"}
+    }
+  },
+  "jumpToPageInvalidError": "Enter a page number between 1 and {total}",
+  "@jumpToPageInvalidError": {
+    "placeholders": {
+      "total": {"type": "int"}
+    }
+  },
+  "jumpToPageConfirm": "Go",
+  "toolbarGoToPageTooltip": "Go to page… (Ctrl+G)",
+
+  "toolbarSearchTooltip": "Search in notebook (Ctrl+F)",
+  "searchNotebookHint": "Search titles, text, notes, PDF…",
+  "searchResultsCount": "{current} / {total}",
+  "@searchResultsCount": {
+    "placeholders": {
+      "current": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "searchNoResults": "No matches found",
+  "searchPreviousTooltip": "Previous match",
+  "searchNextTooltip": "Next match",
+  "searchCloseTooltip": "Close search (Esc)",
+  "searchMatchKindOutline": "Outline",
+  "searchMatchKindText": "Text",
+  "searchMatchKindSticky": "Note",
+  "searchMatchKindPdf": "PDF",
+  "searchPageBadge": "p. {page}",
+  "@searchPageBadge": {
+    "placeholders": {
+      "page": {"type": "int"}
+    }
+  },
+
+  "pdfReadingFilterLabel": "PDF reading filter",
+  "pdfReadingFilterHint": "Screen-only — PDF exports remain original",
+  "pdfFilterOriginal": "Original",
+  "pdfFilterNight": "Night",
+  "pdfFilterSepia": "Sepia"
 }

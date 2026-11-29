@@ -119,6 +119,7 @@ final class EditorPreferencesStore {
         'keepScreenOn': state.keepScreenOn,
         'paperTemplate': state.paperTemplate.name,
         'pageBackground': state.pageBackground.name,
+        'pdfReadingFilter': state.pdfReadingFilter.name,
         'showDiagnostics': state.showDiagnostics,
         'language': state.language.name,
       };
@@ -278,6 +279,9 @@ final class EditorPreferencesStore {
           PaperTemplate.fromStorageName(json['paperTemplate'] as String?),
       pageBackground:
           PageBackground.fromStorageName(json['pageBackground'] as String?),
+      pdfReadingFilter: PdfReadingFilter.fromStorageName(
+        json['pdfReadingFilter'] as String?,
+      ),
       showDiagnostics:
           _asBool(json['showDiagnostics'], defaults.showDiagnostics),
       language: AppLanguage.fromStorageName(json['language'] as String?),

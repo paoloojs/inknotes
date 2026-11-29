@@ -143,6 +143,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     PageSlot slot, {
     required bool isActive,
     required bool objectsInteractive,
+    required PdfReadingFilter pdfReadingFilter,
   }) {
     final page = slot.page;
     if (!page.isHydrated) {
@@ -172,7 +173,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
             child: Stack(
               fit: StackFit.expand,
               children: [
-                // Layer 1a: PDF page background (pdfrx)
+                // Layer 1a: PDF page background (pdfrx) + screen-only reading filter
                 if (page.hasPdf)
                   RepaintBoundary(
                     child: PdfPageLayer(
@@ -182,6 +183,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                       pageWidth: page.width,
                       pageHeight: page.height,
                       zoomNotifier: widget.zoomNotifier,
+                      readingFilter: pdfReadingFilter,
                     ),
                   ),
 
@@ -408,6 +410,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                             slot,
                             isActive: slot.index == activeIndex,
                             objectsInteractive: objectsInteractive,
+                            pdfReadingFilter: toolState.pdfReadingFilter,
                           ),
                         ),
                     ],

@@ -35,6 +35,43 @@ enum AppLanguage {
   }
 }
 
+/// Screen-only color filter applied to rendered PDF background pages
+/// (never alters vector PDF exports).
+enum PdfReadingFilter {
+  original,
+  night,
+  sepia;
+
+  static PdfReadingFilter fromStorageName(String? value) {
+    if (value == null) return PdfReadingFilter.original;
+    for (final f in PdfReadingFilter.values) {
+      if (f.name == value) return f;
+    }
+    return PdfReadingFilter.original;
+  }
+
+  /// Returns the 4x5 RGBA `ColorFilter.matrix` coefficients for screen-only
+  /// PDF reading modes, or `null` for [PdfReadingFilter.original].
+  List<double>? get colorMatrix => switch (this) {
+        PdfReadingFilter.original => null,
+        // Low-glare inverted dark slate: maps white (255) -> ~#1C222D and
+        // black (0) -> ~#E5E7EB so technical diagrams and text stay legible.
+        PdfReadingFilter.night => const <double>[
+            -0.82, 0.0, 0.0, 0.0, 232.0,
+            0.0, -0.80, 0.0, 0.0, 234.0,
+            0.0, 0.0, -0.76, 0.0, 238.0,
+            0.0, 0.0, 0.0, 1.0, 0.0,
+          ],
+        // Warm low-blue-light sepia paper tint preserving black text contrast.
+        PdfReadingFilter.sepia => const <double>[
+            0.96, 0.04, 0.0, 0.0, 6.0,
+            0.02, 0.91, 0.02, 0.0, 0.0,
+            0.0, 0.03, 0.77, 0.0, -4.0,
+            0.0, 0.0, 0.0, 1.0, 0.0,
+          ],
+      };
+}
+
 /// Scroll axis preference for navigating pages inside the editor.
 enum PageScrollDirection {
   vertical('Verticale'),
@@ -255,6 +292,7 @@ final class EditorToolState {
     this.keepScreenOn = false,
     this.paperTemplate = PaperTemplate.dotted,
     this.pageBackground = PageBackground.white,
+    this.pdfReadingFilter = PdfReadingFilter.original,
     this.showDiagnostics = false,
     this.language = AppLanguage.system,
   });
@@ -368,6 +406,9 @@ final class EditorToolState {
 
   final PaperTemplate paperTemplate;
   final PageBackground pageBackground;
+
+  /// Screen-only color filter applied to rendered PDF background pages.
+  final PdfReadingFilter pdfReadingFilter;
   final bool showDiagnostics;
   final AppLanguage language;
 
@@ -500,6 +541,7 @@ final class EditorToolState {
     bool? keepScreenOn,
     PaperTemplate? paperTemplate,
     PageBackground? pageBackground,
+    PdfReadingFilter? pdfReadingFilter,
     bool? showDiagnostics,
     AppLanguage? language,
   }) =>
@@ -553,6 +595,7 @@ final class EditorToolState {
         keepScreenOn: keepScreenOn ?? this.keepScreenOn,
         paperTemplate: paperTemplate ?? this.paperTemplate,
         pageBackground: pageBackground ?? this.pageBackground,
+        pdfReadingFilter: pdfReadingFilter ?? this.pdfReadingFilter,
         showDiagnostics: showDiagnostics ?? this.showDiagnostics,
         language: language ?? this.language,
       );
