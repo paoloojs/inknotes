@@ -1352,4 +1352,87 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get colorPickerApply => 'Applica';
+
+  @override
+  String get shapeLine => 'Linea';
+
+  @override
+  String get shapeParabola => 'Parabola';
+
+  @override
+  String get shapeRoundedRect => 'Rett. arrotondato';
+
+  @override
+  String get shapeRightTriangle => 'Triangolo rett.';
+
+  @override
+  String get shapePentagon => 'Pentagono';
+
+  @override
+  String get shapeHexagon => 'Esagono';
+
+  @override
+  String get shapeCartesianAxes => 'Assi cartesiani';
+
+  @override
+  String get shapeCuboid => 'Parallelepipedo';
+
+  @override
+  String get shapeSquarePyramid => 'Piramide quadrata';
+
+  @override
+  String get shapeTriangularPrism => 'Prisma triangolare';
+
+  @override
+  String get shapeSphere => 'Sfera';
+
+  @override
+  String get shapeCone => 'Cono';
+
+  @override
+  String get shapeCylinder => 'Cilindro';
+
+  @override
+  String get shapeHollowCylinder => 'Cilindro cavo';
+
+  @override
+  String get shapeParaboloid => 'Paraboloide';
+
+  @override
+  String get shapeFrustum => 'Tronco di cono';
+
+  @override
+  String get shapePage2D => 'Forme 2D';
+
+  @override
+  String get shapePage3D => 'Forme 3D STEM';
+
+  @override
+  String get shapePopoverBorderStyle => 'Stile bordo';
+
+  @override
+  String get shapePopoverFillColor => 'Colore riempimento';
+
+  @override
+  String get shapePopoverNoFill => 'Nessun riempimento';
+
+  @override
+  String get shapeBarBorderColor => 'Colore bordo';
+
+  @override
+  String get shapeBarDuplicate => 'Duplica';
+
+  @override
+  String shapeBarBorderStyle(String style) {
+    return 'Stile bordo: $style';
+  }
+
+  @override
+  String get shapeBarBorderWidth => 'Spessore bordo';
+
+  @override
+  String get shapeBarFillColor => 'Colore riempimento';
+
+  @override
+  String get shapeBarRotateTooltip => 'Trascina per ruotare (snap ogni 15°)';
 }

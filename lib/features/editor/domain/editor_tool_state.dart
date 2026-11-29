@@ -296,6 +296,9 @@ final class EditorToolState {
     this.shapeColorArgb = 0xFF1A1D24,
     this.shapeColorFollowsTheme = true,
     this.shapeStrokeWidth = 2.5,
+    this.shapeLineStyle = StrokeLineType.solid,
+    this.shapeFillColorArgb,
+    this.shapeCustomColors = const <int>[],
     this.selectedStickyColor = StickyNoteColor.yellow,
     this.scrollDirection = PageScrollDirection.vertical,
     this.rejectTouchForDrawing = true,
@@ -393,6 +396,9 @@ final class EditorToolState {
   final int shapeColorArgb;
   final bool shapeColorFollowsTheme;
   final double shapeStrokeWidth;
+  final StrokeLineType shapeLineStyle;
+  final int? shapeFillColorArgb;
+  final List<int> shapeCustomColors;
 
   /// Default color for newly created sticky notes.
   final StickyNoteColor selectedStickyColor;
@@ -547,6 +553,10 @@ final class EditorToolState {
     int? shapeColorArgb,
     bool? shapeColorFollowsTheme,
     double? shapeStrokeWidth,
+    StrokeLineType? shapeLineStyle,
+    int? shapeFillColorArgb,
+    bool clearShapeFill = false,
+    List<int>? shapeCustomColors,
     StickyNoteColor? selectedStickyColor,
     PageScrollDirection? scrollDirection,
     bool? rejectTouchForDrawing,
@@ -602,6 +612,11 @@ final class EditorToolState {
         shapeColorFollowsTheme:
             shapeColorFollowsTheme ?? this.shapeColorFollowsTheme,
         shapeStrokeWidth: shapeStrokeWidth ?? this.shapeStrokeWidth,
+        shapeLineStyle: shapeLineStyle ?? this.shapeLineStyle,
+        shapeFillColorArgb: clearShapeFill
+            ? null
+            : (shapeFillColorArgb ?? this.shapeFillColorArgb),
+        shapeCustomColors: shapeCustomColors ?? this.shapeCustomColors,
         selectedStickyColor: selectedStickyColor ?? this.selectedStickyColor,
         scrollDirection: scrollDirection ?? this.scrollDirection,
         rejectTouchForDrawing:

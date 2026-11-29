@@ -2419,6 +2419,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Apply'**
   String get colorPickerApply;
+
+  /// No description provided for @shapeLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Line'**
+  String get shapeLine;
+
+  /// No description provided for @shapeParabola.
+  ///
+  /// In en, this message translates to:
+  /// **'Parabola'**
+  String get shapeParabola;
+
+  /// No description provided for @shapeRoundedRect.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounded Rect'**
+  String get shapeRoundedRect;
+
+  /// No description provided for @shapeRightTriangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Right Triangle'**
+  String get shapeRightTriangle;
+
+  /// No description provided for @shapePentagon.
+  ///
+  /// In en, this message translates to:
+  /// **'Pentagon'**
+  String get shapePentagon;
+
+  /// No description provided for @shapeHexagon.
+  ///
+  /// In en, this message translates to:
+  /// **'Hexagon'**
+  String get shapeHexagon;
+
+  /// No description provided for @shapeCartesianAxes.
+  ///
+  /// In en, this message translates to:
+  /// **'Axes (L)'**
+  String get shapeCartesianAxes;
+
+  /// No description provided for @shapeCuboid.
+  ///
+  /// In en, this message translates to:
+  /// **'Cuboid'**
+  String get shapeCuboid;
+
+  /// No description provided for @shapeSquarePyramid.
+  ///
+  /// In en, this message translates to:
+  /// **'Square Pyramid'**
+  String get shapeSquarePyramid;
+
+  /// No description provided for @shapeTriangularPrism.
+  ///
+  /// In en, this message translates to:
+  /// **'Triangular Prism'**
+  String get shapeTriangularPrism;
+
+  /// No description provided for @shapeSphere.
+  ///
+  /// In en, this message translates to:
+  /// **'Sphere'**
+  String get shapeSphere;
+
+  /// No description provided for @shapeCone.
+  ///
+  /// In en, this message translates to:
+  /// **'Cone'**
+  String get shapeCone;
+
+  /// No description provided for @shapeCylinder.
+  ///
+  /// In en, this message translates to:
+  /// **'Cylinder'**
+  String get shapeCylinder;
+
+  /// No description provided for @shapeHollowCylinder.
+  ///
+  /// In en, this message translates to:
+  /// **'Hollow Cylinder'**
+  String get shapeHollowCylinder;
+
+  /// No description provided for @shapeParaboloid.
+  ///
+  /// In en, this message translates to:
+  /// **'Paraboloid'**
+  String get shapeParaboloid;
+
+  /// No description provided for @shapeFrustum.
+  ///
+  /// In en, this message translates to:
+  /// **'Frustum'**
+  String get shapeFrustum;
+
+  /// No description provided for @shapePage2D.
+  ///
+  /// In en, this message translates to:
+  /// **'2D Shapes'**
+  String get shapePage2D;
+
+  /// No description provided for @shapePage3D.
+  ///
+  /// In en, this message translates to:
+  /// **'3D STEM'**
+  String get shapePage3D;
+
+  /// No description provided for @shapePopoverBorderStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Border style'**
+  String get shapePopoverBorderStyle;
+
+  /// No description provided for @shapePopoverFillColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill color'**
+  String get shapePopoverFillColor;
+
+  /// No description provided for @shapePopoverNoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'No fill'**
+  String get shapePopoverNoFill;
+
+  /// No description provided for @shapeBarBorderColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Border color'**
+  String get shapeBarBorderColor;
+
+  /// No description provided for @shapeBarDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get shapeBarDuplicate;
+
+  /// No description provided for @shapeBarBorderStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Border style: {style}'**
+  String shapeBarBorderStyle(String style);
+
+  /// No description provided for @shapeBarBorderWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Border width'**
+  String get shapeBarBorderWidth;
+
+  /// No description provided for @shapeBarFillColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill color'**
+  String get shapeBarFillColor;
+
+  /// No description provided for @shapeBarRotateTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to rotate (snaps at 15°)'**
+  String get shapeBarRotateTooltip;
 }
 
 class _AppLocalizationsDelegate

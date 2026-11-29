@@ -25,7 +25,9 @@ final class ShapeCreateSession implements GestureSession {
           shapeKind: toolState.selectedShapeKind,
           strokeColorArgb: toolState.shapeColorArgb,
           strokeWidth: toolState.shapeStrokeWidth,
+          fillColorArgb: toolState.shapeFillColorArgb,
           colorFollowsTheme: toolState.shapeColorFollowsTheme,
+          lineStyle: toolState.shapeLineStyle,
         ) {
     host.notifyActiveLayer();
   }

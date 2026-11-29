@@ -82,11 +82,27 @@ String localizedLassoModeLabel(AppLocalizations l10n, LassoMode mode) =>
 
 String localizedShapeKindLabel(AppLocalizations l10n, PresetShapeKind kind) =>
     switch (kind) {
+      PresetShapeKind.line => l10n.shapeLine,
+      PresetShapeKind.arrow => l10n.shapeArrow,
+      PresetShapeKind.parabola => l10n.shapeParabola,
       PresetShapeKind.square => l10n.shapeSquare,
+      PresetShapeKind.roundedRect => l10n.shapeRoundedRect,
       PresetShapeKind.circle => l10n.shapeCircle,
       PresetShapeKind.triangle => l10n.shapeTriangle,
+      PresetShapeKind.rightTriangle => l10n.shapeRightTriangle,
       PresetShapeKind.diamond => l10n.shapeDiamond,
-      PresetShapeKind.arrow => l10n.shapeArrow,
+      PresetShapeKind.pentagon => l10n.shapePentagon,
+      PresetShapeKind.hexagon => l10n.shapeHexagon,
+      PresetShapeKind.cartesianAxes => l10n.shapeCartesianAxes,
+      PresetShapeKind.cuboid => l10n.shapeCuboid,
+      PresetShapeKind.squarePyramid => l10n.shapeSquarePyramid,
+      PresetShapeKind.triangularPrism => l10n.shapeTriangularPrism,
+      PresetShapeKind.sphere => l10n.shapeSphere,
+      PresetShapeKind.cone => l10n.shapeCone,
+      PresetShapeKind.cylinder => l10n.shapeCylinder,
+      PresetShapeKind.hollowCylinder => l10n.shapeHollowCylinder,
+      PresetShapeKind.paraboloid => l10n.shapeParaboloid,
+      PresetShapeKind.frustum => l10n.shapeFrustum,
     };
 
 String localizedStickyNoteColorLabel(

@@ -425,5 +425,35 @@
   "colorPickerTitle": "Colore personalizzato",
   "colorPickerHexLabel": "Hex",
   "colorPickerSaveToPalette": "Salva e applica",
-  "colorPickerApply": "Applica"
+  "colorPickerApply": "Applica",
+
+  "shapeLine": "Linea",
+  "shapeParabola": "Parabola",
+  "shapeRoundedRect": "Rett. arrotondato",
+  "shapeRightTriangle": "Triangolo rett.",
+  "shapePentagon": "Pentagono",
+  "shapeHexagon": "Esagono",
+  "shapeCartesianAxes": "Assi cartesiani",
+  "shapeCuboid": "Parallelepipedo",
+  "shapeSquarePyramid": "Piramide quadrata",
+  "shapeTriangularPrism": "Prisma triangolare",
+  "shapeSphere": "Sfera",
+  "shapeCone": "Cono",
+  "shapeCylinder": "Cilindro",
+  "shapeHollowCylinder": "Cilindro cavo",
+  "shapeParaboloid": "Paraboloide",
+  "shapeFrustum": "Tronco di cono",
+
+  "shapePage2D": "Forme 2D",
+  "shapePage3D": "Forme 3D STEM",
+  "shapePopoverBorderStyle": "Stile bordo",
+  "shapePopoverFillColor": "Colore riempimento",
+  "shapePopoverNoFill": "Nessun riempimento",
+
+  "shapeBarBorderColor": "Colore bordo",
+  "shapeBarDuplicate": "Duplica",
+  "shapeBarBorderStyle": "Stile bordo: {style}",
+  "shapeBarBorderWidth": "Spessore bordo",
+  "shapeBarFillColor": "Colore riempimento",
+  "shapeBarRotateTooltip": "Trascina per ruotare (snap ogni 15°)"
 }

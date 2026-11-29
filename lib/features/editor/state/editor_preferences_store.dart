@@ -116,6 +116,9 @@ final class EditorPreferencesStore {
         'shapeColorArgb': state.shapeColorArgb,
         'shapeColorFollowsTheme': state.shapeColorFollowsTheme,
         'shapeStrokeWidth': state.shapeStrokeWidth,
+        'shapeLineStyle': state.shapeLineStyle.name,
+        'shapeFillColorArgb': state.shapeFillColorArgb,
+        'shapeCustomColors': state.shapeCustomColors,
         'selectedStickyColor': state.selectedStickyColor.name,
         'scrollDirection': state.scrollDirection.name,
         'rejectTouchForDrawing': state.rejectTouchForDrawing,
@@ -269,6 +272,17 @@ final class EditorPreferencesStore {
         1.0,
         14.0,
       ),
+      shapeLineStyle: _enumByName(
+        StrokeLineType.values,
+        json['shapeLineStyle'],
+        defaults.shapeLineStyle,
+      ),
+      shapeFillColorArgb: json['shapeFillColorArgb'] is int
+          ? json['shapeFillColorArgb'] as int
+          : (json['shapeFillColorArgb'] is num
+              ? (json['shapeFillColorArgb'] as num).toInt()
+              : null),
+      shapeCustomColors: _asIntList(json['shapeCustomColors']),
       selectedStickyColor: _enumByName(
         StickyNoteColor.values,
         json['selectedStickyColor'],

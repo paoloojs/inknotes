@@ -2,11 +2,16 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/ink_engine/ink_engine.dart';
 import '../domain/page_objects.dart';
+import 'shape_geometry.dart';
 
-/// Pure Flutter vector painter for [ShapePageObject] (square, circle, triangle,
-/// diamond, arrow), used both for live drag preview and persisted page shapes.
+/// Pure Flutter vector painter for all 21 2D/3D STEM [PresetShapeKind]s,
+/// supporting `lineStyle` (Solid/Dashed/Dotted), translucent fill, dashed
+/// 3D hidden edges, and `rotationRadians`.
 abstract final class ShapeVectorPainter {
+  static const double fillAlpha = 0.28;
+
   static void drawShape(
     Canvas canvas, {
     required Rect bounds,
@@ -14,9 +19,70 @@ abstract final class ShapeVectorPainter {
     required int strokeColorArgb,
     required double strokeWidth,
     int? fillColorArgb,
+    StrokeLineType lineStyle = StrokeLineType.solid,
+    double rotationRadians = 0.0,
   }) {
     if (bounds.width < 1.0 && bounds.height < 1.0) return;
 
+    final inset = (strokeWidth * 0.5).clamp(0.5, 12.0);
+    final left = bounds.left + inset;
+    final top = bounds.top + inset;
+    final right = math.max(left + 1.0, bounds.right - inset);
+    final bottom = math.max(top + 1.0, bounds.bottom - inset);
+
+    final spec = ShapeGeometry.build(
+      kind: kind,
+      left: left,
+      top: top,
+      right: right,
+      bottom: bottom,
+      strokeWidth: strokeWidth,
+    );
+
+    final hasRotation = rotationRadians.abs() > 1e-6;
+    if (hasRotation) {
+      final center = bounds.center;
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate(rotationRadians);
+      canvas.translate(-center.dx, -center.dy);
+    }
+
+    // 1. Optional translucent fill (skipped automatically for open paths).
+    if (fillColorArgb != null && spec.fillPolygons.isNotEmpty) {
+      final fillPaint = Paint()
+        ..color = Color(fillColorArgb).withValues(alpha: fillAlpha)
+        ..style = PaintingStyle.fill
+        ..isAntiAlias = true;
+      for (final poly in spec.fillPolygons) {
+        final path = _buildPath(poly);
+        canvas.drawPath(path, fillPaint);
+      }
+    }
+
+    // 2. Hidden 3D back/interior edges (always rendered dashed at subtle alpha).
+    if (spec.hiddenStrokes.isNotEmpty) {
+      final hiddenPaint = Paint()
+        ..color = Color(strokeColorArgb).withValues(alpha: 0.58)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.8, strokeWidth * 0.85)
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..isAntiAlias = true;
+      final dashLen = math.max(3.5, strokeWidth * 2.2);
+      final gapLen = math.max(3.0, strokeWidth * 1.9);
+      for (final prim in spec.hiddenStrokes) {
+        _drawDashedPolyline(
+          canvas,
+          prim,
+          hiddenPaint,
+          dashLen: dashLen,
+          gapLen: gapLen,
+        );
+      }
+    }
+
+    // 3. Visible primary strokes honoring `lineStyle`.
     final strokePaint = Paint()
       ..color = Color(strokeColorArgb)
       ..style = PaintingStyle.stroke
@@ -25,69 +91,137 @@ abstract final class ShapeVectorPainter {
       ..strokeJoin = StrokeJoin.round
       ..isAntiAlias = true;
 
-    final fillPaint = fillColorArgb != null
-        ? (Paint()
-          ..color = Color(fillColorArgb)
-          ..style = PaintingStyle.fill
-          ..isAntiAlias = true)
-        : null;
+    for (final prim in spec.visibleStrokes) {
+      switch (lineStyle) {
+        case StrokeLineType.solid:
+          canvas.drawPath(_buildPath(prim), strokePaint);
+        case StrokeLineType.dashed:
+          _drawDashedPolyline(
+            canvas,
+            prim,
+            strokePaint,
+            dashLen: math.max(6.0, strokeWidth * 3.4),
+            gapLen: math.max(4.5, strokeWidth * 2.3),
+          );
+        case StrokeLineType.dotted:
+          _drawDottedPolyline(
+            canvas,
+            prim,
+            strokePaint,
+            spacing: math.max(4.5, strokeWidth * 2.4),
+          );
+      }
+    }
 
-    final inset = (strokeWidth * 0.5).clamp(0.5, 12.0);
-    final r = Rect.fromLTRB(
-      bounds.left + inset,
-      bounds.top + inset,
-      math.max(bounds.left + inset + 1.0, bounds.right - inset),
-      math.max(bounds.top + inset + 1.0, bounds.bottom - inset),
-    );
+    if (hasRotation) {
+      canvas.restore();
+    }
+  }
 
-    switch (kind) {
-      case PresetShapeKind.square:
-        final rr = RRect.fromRectAndRadius(r, const Radius.circular(2));
-        if (fillPaint != null) canvas.drawRRect(rr, fillPaint);
-        canvas.drawRRect(rr, strokePaint);
+  static Path _buildPath(ShapePathPrimitive prim) {
+    final path = Path();
+    if (prim.points.isEmpty) return path;
+    path.moveTo(prim.points[0].x, prim.points[0].y);
+    for (var i = 1; i < prim.points.length; i++) {
+      path.lineTo(prim.points[i].x, prim.points[i].y);
+    }
+    if (prim.closed) path.close();
+    return path;
+  }
 
-      case PresetShapeKind.circle:
-        if (fillPaint != null) canvas.drawOval(r, fillPaint);
-        canvas.drawOval(r, strokePaint);
+  static void _drawDashedPolyline(
+    Canvas canvas,
+    ShapePathPrimitive prim,
+    Paint paint, {
+    required double dashLen,
+    required double gapLen,
+  }) {
+    final pts = prim.points;
+    if (pts.length < 2) return;
+    final segCount = prim.closed ? pts.length : pts.length - 1;
+    var drawing = true;
+    var remaining = dashLen;
 
-      case PresetShapeKind.triangle:
-        final path = Path()
-          ..moveTo(r.center.dx, r.top)
-          ..lineTo(r.right, r.bottom)
-          ..lineTo(r.left, r.bottom)
-          ..close();
-        if (fillPaint != null) canvas.drawPath(path, fillPaint);
-        canvas.drawPath(path, strokePaint);
+    for (var i = 0; i < segCount; i++) {
+      final a = pts[i];
+      final b = pts[(i + 1) % pts.length];
+      final dx = b.x - a.x;
+      final dy = b.y - a.y;
+      final len = math.sqrt(dx * dx + dy * dy);
+      if (len < 1e-4) continue;
+      final ux = dx / len;
+      final uy = dy / len;
 
-      case PresetShapeKind.diamond:
-        final path = Path()
-          ..moveTo(r.center.dx, r.top)
-          ..lineTo(r.right, r.center.dy)
-          ..lineTo(r.center.dx, r.bottom)
-          ..lineTo(r.left, r.center.dy)
-          ..close();
-        if (fillPaint != null) canvas.drawPath(path, fillPaint);
-        canvas.drawPath(path, strokePaint);
+      var cursor = 0.0;
+      while (cursor < len) {
+        final step = math.min(remaining, len - cursor);
+        if (drawing) {
+          canvas.drawLine(
+            Offset(a.x + ux * cursor, a.y + uy * cursor),
+            Offset(a.x + ux * (cursor + step), a.y + uy * (cursor + step)),
+            paint,
+          );
+        }
+        cursor += step;
+        remaining -= step;
+        if (remaining <= 1e-4) {
+          drawing = !drawing;
+          remaining = drawing ? dashLen : gapLen;
+        }
+      }
+    }
+  }
 
-      case PresetShapeKind.arrow:
-        final start = Offset(r.left, r.center.dy);
-        final end = Offset(r.right, r.center.dy);
-        final headLen =
-            math.min(math.max(10.0, strokeWidth * 4.5), r.width * 0.42);
-        final headHalf =
-            math.min(math.max(8.0, strokeWidth * 3.4), r.height * 0.45);
-        final path = Path()
-          ..moveTo(start.dx, start.dy)
-          ..lineTo(end.dx, end.dy)
-          ..moveTo(end.dx - headLen, end.dy - headHalf)
-          ..lineTo(end.dx, end.dy)
-          ..lineTo(end.dx - headLen, end.dy + headHalf);
-        canvas.drawPath(path, strokePaint);
+  static void _drawDottedPolyline(
+    Canvas canvas,
+    ShapePathPrimitive prim,
+    Paint strokePaint, {
+    required double spacing,
+  }) {
+    final pts = prim.points;
+    if (pts.length < 2) return;
+    final dotPaint = Paint()
+      ..color = strokePaint.color
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    final radius = math.max(0.75, strokePaint.strokeWidth * 0.54);
+    final segCount = prim.closed ? pts.length : pts.length - 1;
+
+    var distSinceLast = spacing; // draw first dot at start
+    for (var i = 0; i < segCount; i++) {
+      final a = pts[i];
+      final b = pts[(i + 1) % pts.length];
+      final dx = b.x - a.x;
+      final dy = b.y - a.y;
+      final len = math.sqrt(dx * dx + dy * dy);
+      if (len < 1e-4) continue;
+      final ux = dx / len;
+      final uy = dy / len;
+
+      var cursor = 0.0;
+      while (cursor < len) {
+        final need = spacing - distSinceLast;
+        if (need <= len - cursor) {
+          cursor += math.max(0.0, need);
+          canvas.drawCircle(
+            Offset(a.x + ux * cursor, a.y + uy * cursor),
+            radius,
+            dotPaint,
+          );
+          distSinceLast = 0.0;
+        } else {
+          distSinceLast += (len - cursor);
+          break;
+        }
+      }
     }
   }
 }
 
 /// CustomPainter wrapper for a single [ShapePageObject] inside `PageObjectsLayer`.
+///
+/// Note: rotation is applied by `_PageObjectItem` via `Transform.rotate` so
+/// hit-testing, selection border, and content stay perfectly aligned.
 final class SingleShapeObjectPainter extends CustomPainter {
   const SingleShapeObjectPainter({
     required this.shape,
@@ -107,6 +241,7 @@ final class SingleShapeObjectPainter extends CustomPainter {
           shape.resolvedStrokeColorArgb(isDarkBackground: isDarkBackground),
       strokeWidth: shape.strokeWidth,
       fillColorArgb: shape.fillColorArgb,
+      lineStyle: shape.lineStyle,
     );
   }
 

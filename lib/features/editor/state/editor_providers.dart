@@ -467,6 +467,53 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     _update(state.copyWith(shapeStrokeWidth: width.clamp(1.0, 14.0)));
   }
 
+  void setShapeLineStyle(StrokeLineType lineStyle) {
+    _update(state.copyWith(shapeLineStyle: lineStyle));
+  }
+
+  void setShapeFillColor(int? argb) {
+    if (argb == null) {
+      _update(state.copyWith(clearShapeFill: true));
+    } else {
+      _update(state.copyWith(shapeFillColorArgb: 0xFF000000 | (argb & 0x00FFFFFF)));
+    }
+  }
+
+  void addCustomShapeColor(int argb, {bool applyToFill = false}) {
+    final opaque = 0xFF000000 | (argb & 0x00FFFFFF);
+    final nextColors = <int>[
+      for (final c in state.shapeCustomColors)
+        if (c != opaque) c,
+      opaque,
+    ];
+    if (nextColors.length > 12) {
+      nextColors.removeRange(0, nextColors.length - 12);
+    }
+    _update(
+      applyToFill
+          ? state.copyWith(
+              shapeFillColorArgb: opaque,
+              shapeCustomColors: List<int>.unmodifiable(nextColors),
+            )
+          : state.copyWith(
+              shapeColorArgb: opaque,
+              shapeColorFollowsTheme: false,
+              shapeCustomColors: List<int>.unmodifiable(nextColors),
+            ),
+    );
+  }
+
+  void removeCustomShapeColor(int argb) {
+    final opaque = 0xFF000000 | (argb & 0x00FFFFFF);
+    _update(
+      state.copyWith(
+        shapeCustomColors: List<int>.unmodifiable(
+          state.shapeCustomColors.where((c) => c != opaque),
+        ),
+      ),
+    );
+  }
+
   void setSelectedStickyColor(StickyNoteColor color) {
     _update(state.copyWith(selectedStickyColor: color));
   }

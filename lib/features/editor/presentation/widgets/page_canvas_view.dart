@@ -286,6 +286,10 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                         widget.onSelectObject?.call(null);
                       }
                     },
+                    onDuplicateObject: (dup) {
+                      page.addObjectUndoable(dup);
+                      widget.onSelectObject?.call(dup.id);
+                    },
                   ),
                 ),
 

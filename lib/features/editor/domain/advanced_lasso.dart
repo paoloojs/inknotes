@@ -350,6 +350,7 @@ abstract final class AdvancedLassoEngine {
     final newY = newCenter.y - newH * 0.5;
 
     final scaled = (scale - 1.0).abs() > 1e-4;
+    final deltaRot = math.atan2(transform.b, transform.a);
     return switch (obj) {
       ShapePageObject s => s.copyWith(
           x: newX,
@@ -359,6 +360,9 @@ abstract final class AdvancedLassoEngine {
           strokeWidth: scaled
               ? (s.strokeWidth * scale).clamp(0.8, 24.0)
               : s.strokeWidth,
+          rotationRadians: deltaRot.abs() > 1e-6
+              ? s.rotationRadians + deltaRot
+              : s.rotationRadians,
         ),
       TextPageObject t => t.copyWith(
           x: newX,
@@ -435,14 +439,15 @@ abstract final class AdvancedLassoEngine {
 
     for (final obj in objects) {
       if (obj.isLocked || !filter.matchesObject(obj)) continue;
-      if (!obj.bounds.overlaps(polyBounds)) continue;
+      final b = obj is ShapePageObject ? obj.rotatedBounds : obj.bounds;
+      if (!b.overlaps(polyBounds)) continue;
       if (_rectMatchesPolygon(
-        obj.bounds,
+        b,
         polygon,
         fullOnly: filter.fullSelectionOnly,
       )) {
         objectIds.add(obj.id);
-        combined = combined.union(obj.bounds);
+        combined = combined.union(b);
       }
     }
 
@@ -487,7 +492,7 @@ abstract final class AdvancedLassoEngine {
 
     for (final obj in objects) {
       if (obj.isLocked || !filter.matchesObject(obj)) continue;
-      final b = obj.bounds;
+      final b = obj is ShapePageObject ? obj.rotatedBounds : obj.bounds;
       final matches = filter.fullSelectionOnly
           ? (b.left >= rect.left &&
               b.right <= rect.right &&
@@ -524,11 +529,15 @@ abstract final class AdvancedLassoEngine {
       ..sort((a, b) => b.zIndex.compareTo(a.zIndex));
     for (final obj in sorted) {
       if (!filter.matchesObject(obj)) continue;
-      if (obj.bounds.inflate(4.0).contains(point)) {
+      final hit = obj is ShapePageObject && obj.rotationRadians != 0.0
+          ? _rotatedShapeContains(obj, point, inflate: 4.0)
+          : obj.bounds.inflate(4.0).contains(point);
+      if (hit) {
+        final b = obj is ShapePageObject ? obj.rotatedBounds : obj.bounds;
         return AdvancedLassoSelection(
           strokeIds: const <String>[],
           objectIds: <String>[obj.id],
-          bounds: obj.bounds,
+          bounds: b,
           hasLockedObjects: obj.isLocked,
           allObjectsLocked: obj.isLocked,
         );
@@ -732,5 +741,22 @@ abstract final class AdvancedLassoEngine {
       }
     }
     return false;
+  }
+
+  static bool _rotatedShapeContains(
+    ShapePageObject shape,
+    Vec2 point, {
+    double inflate = 0.0,
+  }) {
+    final c = shape.bounds.center;
+    final dx = point.x - c.x;
+    final dy = point.y - c.y;
+    final cosA = math.cos(-shape.rotationRadians);
+    final sinA = math.sin(-shape.rotationRadians);
+    final local = Vec2(
+      c.x + dx * cosA - dy * sinA,
+      c.y + dx * sinA + dy * cosA,
+    );
+    return shape.bounds.inflate(inflate).contains(local);
   }
 }

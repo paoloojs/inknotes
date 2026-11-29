@@ -553,6 +553,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
 
                             // Preset Shapes dropdown
                             ToolbarDropdownToolButton(
+                              key: const Key('toolbar_shape_button'),
                               tooltip: l10n.toolbarShapesTooltip(
                                 localizedShapeKindLabel(
                                   l10n,
@@ -811,6 +812,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
               ShapeSettingsPopover(
                 state: state,
                 notifier: notifier,
+                onClose: _closeAllPopovers,
               ),
 
             if (_showTuningPanel)

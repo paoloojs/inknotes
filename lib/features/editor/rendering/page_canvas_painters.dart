@@ -174,6 +174,8 @@ final class ActiveOverlayPainter extends CustomPainter {
         ),
         strokeWidth: shapePreview.strokeWidth,
         fillColorArgb: shapePreview.fillColorArgb,
+        lineStyle: shapePreview.lineStyle,
+        rotationRadians: shapePreview.rotationRadians,
       );
     }
 

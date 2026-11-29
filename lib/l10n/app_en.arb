@@ -721,5 +721,40 @@
   "colorPickerTitle": "Custom Color",
   "colorPickerHexLabel": "Hex",
   "colorPickerSaveToPalette": "Save & Apply",
-  "colorPickerApply": "Apply"
+  "colorPickerApply": "Apply",
+
+  "shapeLine": "Line",
+  "shapeParabola": "Parabola",
+  "shapeRoundedRect": "Rounded Rect",
+  "shapeRightTriangle": "Right Triangle",
+  "shapePentagon": "Pentagon",
+  "shapeHexagon": "Hexagon",
+  "shapeCartesianAxes": "Axes (L)",
+  "shapeCuboid": "Cuboid",
+  "shapeSquarePyramid": "Square Pyramid",
+  "shapeTriangularPrism": "Triangular Prism",
+  "shapeSphere": "Sphere",
+  "shapeCone": "Cone",
+  "shapeCylinder": "Cylinder",
+  "shapeHollowCylinder": "Hollow Cylinder",
+  "shapeParaboloid": "Paraboloid",
+  "shapeFrustum": "Frustum",
+
+  "shapePage2D": "2D Shapes",
+  "shapePage3D": "3D STEM",
+  "shapePopoverBorderStyle": "Border style",
+  "shapePopoverFillColor": "Fill color",
+  "shapePopoverNoFill": "No fill",
+
+  "shapeBarBorderColor": "Border color",
+  "shapeBarDuplicate": "Duplicate",
+  "shapeBarBorderStyle": "Border style: {style}",
+  "@shapeBarBorderStyle": {
+    "placeholders": {
+      "style": {"type": "String"}
+    }
+  },
+  "shapeBarBorderWidth": "Border width",
+  "shapeBarFillColor": "Fill color",
+  "shapeBarRotateTooltip": "Drag to rotate (snaps at 15°)"
 }

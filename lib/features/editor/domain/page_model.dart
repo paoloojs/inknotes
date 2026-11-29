@@ -228,13 +228,17 @@ final class EditorPageSession {
     canvasController.notifyHistoryChanged();
   }
 
-  /// Commits a single Undo/Redo step for a continuous drag or resize whose
-  /// intermediate frames were applied live via [updateObject].
+  /// Commits a single Undo/Redo step for a continuous drag, resize, or
+  /// rotation whose intermediate frames were applied live via [updateObject].
   void commitObjectUpdateUndoable({
     required PageObject before,
     required PageObject after,
   }) {
-    if (before.x == after.x &&
+    final rotationChanged = before is ShapePageObject &&
+        after is ShapePageObject &&
+        before.rotationRadians != after.rotationRadians;
+    if (!rotationChanged &&
+        before.x == after.x &&
         before.y == after.y &&
         before.width == after.width &&
         before.height == after.height) {

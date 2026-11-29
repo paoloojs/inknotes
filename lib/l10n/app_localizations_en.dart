@@ -1342,4 +1342,87 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get colorPickerApply => 'Apply';
+
+  @override
+  String get shapeLine => 'Line';
+
+  @override
+  String get shapeParabola => 'Parabola';
+
+  @override
+  String get shapeRoundedRect => 'Rounded Rect';
+
+  @override
+  String get shapeRightTriangle => 'Right Triangle';
+
+  @override
+  String get shapePentagon => 'Pentagon';
+
+  @override
+  String get shapeHexagon => 'Hexagon';
+
+  @override
+  String get shapeCartesianAxes => 'Axes (L)';
+
+  @override
+  String get shapeCuboid => 'Cuboid';
+
+  @override
+  String get shapeSquarePyramid => 'Square Pyramid';
+
+  @override
+  String get shapeTriangularPrism => 'Triangular Prism';
+
+  @override
+  String get shapeSphere => 'Sphere';
+
+  @override
+  String get shapeCone => 'Cone';
+
+  @override
+  String get shapeCylinder => 'Cylinder';
+
+  @override
+  String get shapeHollowCylinder => 'Hollow Cylinder';
+
+  @override
+  String get shapeParaboloid => 'Paraboloid';
+
+  @override
+  String get shapeFrustum => 'Frustum';
+
+  @override
+  String get shapePage2D => '2D Shapes';
+
+  @override
+  String get shapePage3D => '3D STEM';
+
+  @override
+  String get shapePopoverBorderStyle => 'Border style';
+
+  @override
+  String get shapePopoverFillColor => 'Fill color';
+
+  @override
+  String get shapePopoverNoFill => 'No fill';
+
+  @override
+  String get shapeBarBorderColor => 'Border color';
+
+  @override
+  String get shapeBarDuplicate => 'Duplicate';
+
+  @override
+  String shapeBarBorderStyle(String style) {
+    return 'Border style: $style';
+  }
+
+  @override
+  String get shapeBarBorderWidth => 'Border width';
+
+  @override
+  String get shapeBarFillColor => 'Fill color';
+
+  @override
+  String get shapeBarRotateTooltip => 'Drag to rotate (snaps at 15°)';
 }

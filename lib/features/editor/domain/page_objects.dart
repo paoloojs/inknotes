@@ -3,13 +3,68 @@ import 'dart:math' as math;
 
 import '../../../core/ink_engine/ink_engine.dart';
 
-/// Preset geometric shapes available in the Shapes tool.
+/// Preset geometric shapes (12 2D + 9 3D STEM) available in the Shapes tool.
 enum PresetShapeKind {
+  // --- Page 1: 12 2D shapes ---
+  line,
+  arrow,
+  parabola,
   square,
+  roundedRect,
   circle,
   triangle,
+  rightTriangle,
   diamond,
-  arrow;
+  pentagon,
+  hexagon,
+  cartesianAxes,
+
+  // --- Page 2: 9 3D STEM solids ---
+  cuboid,
+  squarePyramid,
+  triangularPrism,
+  sphere,
+  cone,
+  cylinder,
+  hollowCylinder,
+  paraboloid,
+  frustum;
+
+  static const List<PresetShapeKind> shapes2D = <PresetShapeKind>[
+    line,
+    arrow,
+    parabola,
+    square,
+    roundedRect,
+    circle,
+    triangle,
+    rightTriangle,
+    diamond,
+    pentagon,
+    hexagon,
+    cartesianAxes,
+  ];
+
+  static const List<PresetShapeKind> shapes3D = <PresetShapeKind>[
+    cuboid,
+    squarePyramid,
+    triangularPrism,
+    sphere,
+    cone,
+    cylinder,
+    hollowCylinder,
+    paraboloid,
+    frustum,
+  ];
+
+  bool get is3D => shapes3D.contains(this);
+
+  /// Open wireframe/path shapes that have no enclosed fill area.
+  bool get isOpenPath =>
+      this == line ||
+      this == arrow ||
+      this == parabola ||
+      this == cartesianAxes;
 
   static PresetShapeKind fromName(String? value) {
     for (final v in values) {
@@ -116,8 +171,13 @@ sealed class PageObject {
           strokeColorArgb:
               (json['strokeColorArgb'] as num?)?.toInt() ?? 0xFF2563EB,
           strokeWidth: (json['strokeWidth'] as num?)?.toDouble() ?? 2.5,
-          fillColorArgb: (json['fillColorArgb'] as num?)?.toInt(),
+          fillColorArgb:
+              ((json['fillColorArgb'] ?? json['fillColorValue']) as num?)
+                  ?.toInt(),
           colorFollowsTheme: (json['colorFollowsTheme'] as bool?) ?? false,
+          lineStyle: _parseLineStyle(json['lineStyle'] as String?),
+          rotationRadians:
+              (json['rotationRadians'] as num?)?.toDouble() ?? 0.0,
         ),
       'text' => TextPageObject(
           id: id,
@@ -161,6 +221,14 @@ sealed class PageObject {
       _ => null,
     };
   }
+
+  static StrokeLineType _parseLineStyle(String? value) {
+    if (value == null) return StrokeLineType.solid;
+    for (final v in StrokeLineType.values) {
+      if (v.name == value) return v;
+    }
+    return StrokeLineType.solid;
+  }
 }
 
 final class ShapePageObject extends PageObject {
@@ -177,6 +245,8 @@ final class ShapePageObject extends PageObject {
     this.strokeWidth = 2.5,
     this.fillColorArgb,
     this.colorFollowsTheme = false,
+    this.lineStyle = StrokeLineType.solid,
+    this.rotationRadians = 0.0,
   });
 
   final PresetShapeKind shapeKind;
@@ -184,6 +254,25 @@ final class ShapePageObject extends PageObject {
   final double strokeWidth;
   final int? fillColorArgb;
   final bool colorFollowsTheme;
+  final StrokeLineType lineStyle;
+  final double rotationRadians;
+
+  /// Alias for [fillColorArgb] (`null` = No fill).
+  int? get fillColorValue => fillColorArgb;
+
+  /// Axis-aligned bounding box of the 4 corners rotated by [rotationRadians]
+  /// around [bounds.center].
+  Rect2D get rotatedBounds {
+    if (rotationRadians == 0.0) return bounds;
+    final c = bounds.center;
+    final hw = width * 0.5;
+    final hh = height * 0.5;
+    final cosA = math.cos(rotationRadians).abs();
+    final sinA = math.sin(rotationRadians).abs();
+    final rx = hw * cosA + hh * sinA;
+    final ry = hw * sinA + hh * cosA;
+    return Rect2D(c.x - rx, c.y - ry, c.x + rx, c.y + ry);
+  }
 
   /// Resolves the effective border color for light/dark paper surfaces.
   int resolvedStrokeColorArgb({required bool isDarkBackground}) {
@@ -191,8 +280,25 @@ final class ShapePageObject extends PageObject {
     return isDarkBackground ? 0xFFF1F5F9 : 0xFF1A1D24;
   }
 
+  Vec2 _rotatePoint(Vec2 p) {
+    if (rotationRadians == 0.0) return p;
+    final c = bounds.center;
+    final dx = p.x - c.x;
+    final dy = p.y - c.y;
+    final cosA = math.cos(rotationRadians);
+    final sinA = math.sin(rotationRadians);
+    return Vec2(c.x + dx * cosA - dy * sinA, c.y + dx * sinA + dy * cosA);
+  }
+
+  List<(Vec2, Vec2)> _rotateSegments(List<(Vec2, Vec2)> segs) {
+    if (rotationRadians == 0.0) return segs;
+    return <(Vec2, Vec2)>[
+      for (final (a, b) in segs) (_rotatePoint(a), _rotatePoint(b)),
+    ];
+  }
+
   /// Builds a pure-Dart geometric target so [ScribbleDetector] can hit-test
-  /// this preset shape during "Barrare per cancellare".
+  /// this preset shape during "Scribble to erase".
   ScribbleShapeTarget toScribbleTarget() {
     final left = x;
     final top = y;
@@ -200,60 +306,18 @@ final class ShapePageObject extends PageObject {
     final bottom = y + height;
     final cx = x + width * 0.5;
     final cy = y + height * 0.5;
-    final bounds = Rect2D(left, top, right, bottom);
+    final hitBounds = rotatedBounds;
 
     switch (shapeKind) {
-      case PresetShapeKind.square:
+      case PresetShapeKind.line:
         return ScribbleShapeTarget(
           id: id,
-          bounds: bounds,
+          bounds: hitBounds,
+          isClosedArea: false,
           strokeWidth: strokeWidth,
-          segments: <(Vec2, Vec2)>[
-            (Vec2(left, top), Vec2(right, top)),
-            (Vec2(right, top), Vec2(right, bottom)),
-            (Vec2(right, bottom), Vec2(left, bottom)),
-            (Vec2(left, bottom), Vec2(left, top)),
-          ],
-        );
-
-      case PresetShapeKind.circle:
-        return ScribbleShapeTarget(
-          id: id,
-          bounds: bounds,
-          isEllipse: true,
-          strokeWidth: strokeWidth,
-        );
-
-      case PresetShapeKind.triangle:
-        final pTop = Vec2(cx, top);
-        final pRight = Vec2(right, bottom);
-        final pLeft = Vec2(left, bottom);
-        return ScribbleShapeTarget(
-          id: id,
-          bounds: bounds,
-          strokeWidth: strokeWidth,
-          segments: <(Vec2, Vec2)>[
-            (pTop, pRight),
-            (pRight, pLeft),
-            (pLeft, pTop),
-          ],
-        );
-
-      case PresetShapeKind.diamond:
-        final pTop = Vec2(cx, top);
-        final pRight = Vec2(right, cy);
-        final pBottom = Vec2(cx, bottom);
-        final pLeft = Vec2(left, cy);
-        return ScribbleShapeTarget(
-          id: id,
-          bounds: bounds,
-          strokeWidth: strokeWidth,
-          segments: <(Vec2, Vec2)>[
-            (pTop, pRight),
-            (pRight, pBottom),
-            (pBottom, pLeft),
-            (pLeft, pTop),
-          ],
+          segments: _rotateSegments(<(Vec2, Vec2)>[
+            (Vec2(left, bottom), Vec2(right, top)),
+          ]),
         );
 
       case PresetShapeKind.arrow:
@@ -264,14 +328,124 @@ final class ShapePageObject extends PageObject {
         final tip = Vec2(right, cy);
         return ScribbleShapeTarget(
           id: id,
-          bounds: bounds,
+          bounds: hitBounds,
           isClosedArea: false,
           strokeWidth: strokeWidth,
-          segments: <(Vec2, Vec2)>[
+          segments: _rotateSegments(<(Vec2, Vec2)>[
             (Vec2(left, cy), tip),
             (Vec2(right - headLen, cy - headHalf), tip),
             (tip, Vec2(right - headLen, cy + headHalf)),
-          ],
+          ]),
+        );
+
+      case PresetShapeKind.cartesianAxes:
+        return ScribbleShapeTarget(
+          id: id,
+          bounds: hitBounds,
+          isClosedArea: false,
+          strokeWidth: strokeWidth,
+          segments: _rotateSegments(<(Vec2, Vec2)>[
+            (Vec2(left + width * 0.12, top), Vec2(left + width * 0.12, bottom - height * 0.12)),
+            (Vec2(left + width * 0.12, bottom - height * 0.12), Vec2(right, bottom - height * 0.12)),
+          ]),
+        );
+
+      case PresetShapeKind.parabola:
+        final segs = <(Vec2, Vec2)>[];
+        const steps = 8;
+        Vec2? prev;
+        for (var i = 0; i <= steps; i++) {
+          final t = -1.0 + 2.0 * (i / steps);
+          final px = cx + t * (width * 0.48);
+          final py = bottom - (1.0 - t * t) * (height * 0.92);
+          final pt = Vec2(px, py);
+          if (prev != null) segs.add((prev, pt));
+          prev = pt;
+        }
+        return ScribbleShapeTarget(
+          id: id,
+          bounds: hitBounds,
+          isClosedArea: false,
+          strokeWidth: strokeWidth,
+          segments: _rotateSegments(segs),
+        );
+
+      case PresetShapeKind.circle:
+      case PresetShapeKind.sphere:
+        return ScribbleShapeTarget(
+          id: id,
+          bounds: hitBounds,
+          isEllipse: rotationRadians == 0.0,
+          strokeWidth: strokeWidth,
+          segments: rotationRadians == 0.0
+              ? const <(Vec2, Vec2)>[]
+              : _rotateSegments(<(Vec2, Vec2)>[
+                  (Vec2(left, top), Vec2(right, top)),
+                  (Vec2(right, top), Vec2(right, bottom)),
+                  (Vec2(right, bottom), Vec2(left, bottom)),
+                  (Vec2(left, bottom), Vec2(left, top)),
+                ]),
+        );
+
+      case PresetShapeKind.triangle:
+        return ScribbleShapeTarget(
+          id: id,
+          bounds: hitBounds,
+          strokeWidth: strokeWidth,
+          segments: _rotateSegments(<(Vec2, Vec2)>[
+            (Vec2(cx, top), Vec2(right, bottom)),
+            (Vec2(right, bottom), Vec2(left, bottom)),
+            (Vec2(left, bottom), Vec2(cx, top)),
+          ]),
+        );
+
+      case PresetShapeKind.rightTriangle:
+        return ScribbleShapeTarget(
+          id: id,
+          bounds: hitBounds,
+          strokeWidth: strokeWidth,
+          segments: _rotateSegments(<(Vec2, Vec2)>[
+            (Vec2(left, top), Vec2(right, bottom)),
+            (Vec2(right, bottom), Vec2(left, bottom)),
+            (Vec2(left, bottom), Vec2(left, top)),
+          ]),
+        );
+
+      case PresetShapeKind.diamond:
+        return ScribbleShapeTarget(
+          id: id,
+          bounds: hitBounds,
+          strokeWidth: strokeWidth,
+          segments: _rotateSegments(<(Vec2, Vec2)>[
+            (Vec2(cx, top), Vec2(right, cy)),
+            (Vec2(right, cy), Vec2(cx, bottom)),
+            (Vec2(cx, bottom), Vec2(left, cy)),
+            (Vec2(left, cy), Vec2(cx, top)),
+          ]),
+        );
+
+      case PresetShapeKind.square:
+      case PresetShapeKind.roundedRect:
+      case PresetShapeKind.pentagon:
+      case PresetShapeKind.hexagon:
+      case PresetShapeKind.cuboid:
+      case PresetShapeKind.squarePyramid:
+      case PresetShapeKind.triangularPrism:
+      case PresetShapeKind.cone:
+      case PresetShapeKind.cylinder:
+      case PresetShapeKind.hollowCylinder:
+      case PresetShapeKind.paraboloid:
+      case PresetShapeKind.frustum:
+        return ScribbleShapeTarget(
+          id: id,
+          bounds: hitBounds,
+          strokeWidth: strokeWidth,
+          segments: _rotateSegments(<(Vec2, Vec2)>[
+            (Vec2(left, top), Vec2(right, top)),
+            (Vec2(right, top), Vec2(right, bottom)),
+            (Vec2(right, bottom), Vec2(left, bottom)),
+            (Vec2(left, bottom), Vec2(left, top)),
+          ]),
         );
     }
   }
@@ -289,6 +463,8 @@ final class ShapePageObject extends PageObject {
     double? strokeWidth,
     int? fillColorArgb,
     bool? colorFollowsTheme,
+    StrokeLineType? lineStyle,
+    double? rotationRadians,
     bool clearFill = false,
   }) =>
       ShapePageObject(
@@ -304,6 +480,8 @@ final class ShapePageObject extends PageObject {
         strokeWidth: strokeWidth ?? this.strokeWidth,
         fillColorArgb: clearFill ? null : (fillColorArgb ?? this.fillColorArgb),
         colorFollowsTheme: colorFollowsTheme ?? this.colorFollowsTheme,
+        lineStyle: lineStyle ?? this.lineStyle,
+        rotationRadians: rotationRadians ?? this.rotationRadians,
       );
 
   @override
@@ -336,6 +514,8 @@ final class ShapePageObject extends PageObject {
         'strokeWidth': strokeWidth,
         'fillColorArgb': fillColorArgb,
         'colorFollowsTheme': colorFollowsTheme,
+        if (lineStyle != StrokeLineType.solid) 'lineStyle': lineStyle.name,
+        if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
       };
 }
 

@@ -11,6 +11,7 @@ import '../../../core/ink_engine/ink_engine.dart';
 import '../../editor/domain/editor_tool_state.dart';
 import '../../editor/domain/page_model.dart';
 import '../../editor/domain/page_objects.dart';
+import '../../editor/rendering/shape_geometry.dart';
 import '../domain/page_record.dart';
 import 'library_repository.dart';
 
@@ -734,64 +735,105 @@ final class PdfExportService {
     required double pageHeight,
     required bool isDarkSurface,
   }) {
-    final inset = obj.strokeWidth * 0.5 + 1.0;
+    final inset = (obj.strokeWidth * 0.5).clamp(0.5, 12.0);
     final left = obj.x + inset;
     final top = obj.y + inset;
-    final w = math.max(2.0, obj.width - inset * 2);
-    final h = math.max(2.0, obj.height - inset * 2);
-    final right = left + w;
-    final bottom = top + h;
+    final right = math.max(left + 2.0, obj.x + obj.width - inset);
+    final bottom = math.max(top + 2.0, obj.y + obj.height - inset);
     double pdfY(double y) => pageHeight - y;
 
-    canvas.saveContext();
-    canvas.setStrokeColor(
-      PdfColor.fromInt(
-        obj.resolvedStrokeColorArgb(isDarkBackground: isDarkSurface),
-      ),
+    final spec = ShapeGeometry.build(
+      kind: obj.shapeKind,
+      left: left,
+      top: top,
+      right: right,
+      bottom: bottom,
+      strokeWidth: obj.strokeWidth,
     );
-    canvas.setLineWidth(obj.strokeWidth);
+
+    final cx = obj.x + obj.width * 0.5;
+    final cy = obj.y + obj.height * 0.5;
+    final rot = obj.rotationRadians;
+    final hasRot = rot.abs() > 1e-6;
+    final cosA = hasRot ? math.cos(rot) : 1.0;
+    final sinA = hasRot ? math.sin(rot) : 0.0;
+
+    (double, double) toPdfPt(Vec2 p) {
+      if (!hasRot) return (p.x, pdfY(p.y));
+      final dx = p.x - cx;
+      final dy = p.y - cy;
+      final rx = cx + dx * cosA - dy * sinA;
+      final ry = cy + dx * sinA + dy * cosA;
+      return (rx, pdfY(ry));
+    }
+
+    void tracePrimitive(ShapePathPrimitive prim) {
+      if (prim.points.isEmpty) return;
+      final (x0, y0) = toPdfPt(prim.points[0]);
+      canvas.moveTo(x0, y0);
+      for (var i = 1; i < prim.points.length; i++) {
+        final (xi, yi) = toPdfPt(prim.points[i]);
+        canvas.lineTo(xi, yi);
+      }
+      if (prim.closed) canvas.closePath();
+    }
+
+    canvas.saveContext();
+
+    // 1. Optional translucent fill.
+    final fillArgb = obj.fillColorArgb;
+    if (fillArgb != null && spec.fillPolygons.isNotEmpty) {
+      canvas.saveContext();
+      canvas.setGraphicState(const PdfGraphicState(fillOpacity: 0.28));
+      canvas.setFillColor(PdfColor.fromInt(fillArgb | 0xFF000000));
+      for (final poly in spec.fillPolygons) {
+        tracePrimitive(poly);
+        canvas.fillPath();
+      }
+      canvas.restoreContext();
+    }
+
+    final strokeArgb =
+        obj.resolvedStrokeColorArgb(isDarkBackground: isDarkSurface);
+    canvas.setStrokeColor(PdfColor.fromInt(strokeArgb));
     canvas.setLineCap(PdfLineCap.round);
     canvas.setLineJoin(PdfLineJoin.round);
 
-    switch (obj.shapeKind) {
-      case PresetShapeKind.square:
-        canvas.drawRect(left, pdfY(bottom), w, h);
+    // 2. Hidden 3D edges (always dashed, subtle opacity).
+    if (spec.hiddenStrokes.isNotEmpty) {
+      canvas.saveContext();
+      canvas.setGraphicState(const PdfGraphicState(strokeOpacity: 0.58));
+      canvas.setLineWidth(math.max(0.8, obj.strokeWidth * 0.85));
+      canvas.setLineDashPattern(<num>[
+        math.max(3.5, obj.strokeWidth * 2.2),
+        math.max(3.0, obj.strokeWidth * 1.9),
+      ]);
+      for (final prim in spec.hiddenStrokes) {
+        tracePrimitive(prim);
         canvas.strokePath();
+      }
+      canvas.restoreContext();
+    }
 
-      case PresetShapeKind.circle:
-        canvas.drawEllipse(
-          left + w * 0.5,
-          pdfY(top + h * 0.5),
-          w * 0.5,
-          h * 0.5,
-        );
-        canvas.strokePath();
-
-      case PresetShapeKind.triangle:
-        canvas.moveTo(left + w * 0.5, pdfY(top));
-        canvas.lineTo(right, pdfY(bottom));
-        canvas.lineTo(left, pdfY(bottom));
-        canvas.closePath();
-        canvas.strokePath();
-
-      case PresetShapeKind.diamond:
-        canvas.moveTo(left + w * 0.5, pdfY(top));
-        canvas.lineTo(right, pdfY(top + h * 0.5));
-        canvas.lineTo(left + w * 0.5, pdfY(bottom));
-        canvas.lineTo(left, pdfY(top + h * 0.5));
-        canvas.closePath();
-        canvas.strokePath();
-
-      case PresetShapeKind.arrow:
-        final cy = top + h * 0.5;
-        final headLen = math.min(w * 0.34, math.max(12.0, h * 0.45));
-        final headHalfH = math.min(h * 0.42, headLen * 0.78);
-        canvas.moveTo(left, pdfY(cy));
-        canvas.lineTo(right, pdfY(cy));
-        canvas.moveTo(right - headLen, pdfY(cy - headHalfH));
-        canvas.lineTo(right, pdfY(cy));
-        canvas.lineTo(right - headLen, pdfY(cy + headHalfH));
-        canvas.strokePath();
+    // 3. Visible edges with configured line style.
+    canvas.setLineWidth(obj.strokeWidth);
+    switch (obj.lineStyle) {
+      case StrokeLineType.solid:
+        canvas.setLineDashPattern(const <num>[]);
+      case StrokeLineType.dashed:
+        canvas.setLineDashPattern(<num>[
+          math.max(6.0, obj.strokeWidth * 3.4),
+          math.max(4.5, obj.strokeWidth * 2.3),
+        ]);
+      case StrokeLineType.dotted:
+        canvas.setLineDashPattern(<num>[
+          math.max(0.4, obj.strokeWidth * 0.2),
+          math.max(4.5, obj.strokeWidth * 2.4),
+        ]);
+    }
+    for (final prim in spec.visibleStrokes) {
+      tracePrimitive(prim);
+      canvas.strokePath();
     }
 
     canvas.restoreContext();

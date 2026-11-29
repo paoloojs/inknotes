@@ -128,6 +128,8 @@ abstract final class LassoScreenshotService {
               ),
               strokeWidth: shape.strokeWidth,
               fillColorArgb: shape.fillColorArgb,
+              lineStyle: shape.lineStyle,
+              rotationRadians: shape.rotationRadians,
             );
           case TextPageObject textObj:
             _paintTextObject(canvas, textObj, page.isDarkBackground);

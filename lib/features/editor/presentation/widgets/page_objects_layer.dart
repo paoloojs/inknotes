@@ -3,14 +3,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
-import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
 import '../../rendering/shape_object_painter.dart';
-import 'shape_settings_popover.dart';
+import 'shape_floating_toolbar.dart';
 
 /// Non-interactive raster layer rendering [ImagePageObject] bitmaps beneath
 /// committed & live ink layers so users can write and highlight directly on top
@@ -141,6 +141,7 @@ class PageObjectsLayer extends StatefulWidget {
     required this.onSelectObject,
     required this.onUpdateObject,
     required this.onDeleteObject,
+    this.onDuplicateObject,
     this.zoomListenable,
     this.onClaimPointer,
     this.onLiveUpdateObject,
@@ -157,6 +158,7 @@ class PageObjectsLayer extends StatefulWidget {
   final ValueChanged<String?> onSelectObject;
   final ValueChanged<PageObject> onUpdateObject;
   final ValueChanged<String> onDeleteObject;
+  final ValueChanged<PageObject>? onDuplicateObject;
 
   /// Optional viewport zoom scale notifier used to keep resize handles a
   /// comfortable, zoom-invariant screen size (e.g. at 50% and 300% zoom).
@@ -215,17 +217,24 @@ class PageObjectsLayer extends StatefulWidget {
     final estWidth = obj.isLocked
         ? 44.0
         : switch (obj) {
-            ShapePageObject _ => 344.0,
+            ShapePageObject _ => 256.0,
             TextPageObject _ => 288.0,
             StickyNotePageObject _ => 204.0,
             ImagePageObject _ => 72.0,
           };
     const estHeight = 36.0;
-    final left = obj.x.clamp(4.0, math.max(4.0, pageWidth - estWidth - 4.0));
-    final aboveTop = obj.y - estHeight - 6.0;
+    final bounds = obj is ShapePageObject ? obj.rotatedBounds : obj.bounds;
+    final preferredLeft = obj is ShapePageObject
+        ? bounds.center.x - estWidth * 0.5
+        : bounds.left;
+    final left = preferredLeft.clamp(
+      4.0,
+      math.max(4.0, pageWidth - estWidth - 4.0),
+    );
+    final aboveTop = bounds.top - estHeight - 10.0;
     final top = aboveTop >= 4.0
         ? aboveTop
-        : (obj.y + obj.height + 6.0)
+        : (bounds.bottom + 10.0)
             .clamp(4.0, math.max(4.0, pageHeight - estHeight - 4.0));
     return Rect.fromLTWH(left.toDouble(), top.toDouble(), estWidth, estHeight);
   }
@@ -237,9 +246,62 @@ class PageObjectsLayer extends StatefulWidget {
     double pageWidth,
     double pageHeight,
   ) {
+    if (obj is ShapePageObject) {
+      return shapeCornerCenterFor(obj, 1.0, 1.0, pageWidth, pageHeight);
+    }
     return Offset(
       (obj.x + obj.width).clamp(10.0, math.max(10.0, pageWidth - 10.0)),
       (obj.y + obj.height).clamp(10.0, math.max(10.0, pageHeight - 10.0)),
+    );
+  }
+
+  /// Rotates a local offset `(lx, ly)` around [shape]'s center by
+  /// `shape.rotationRadians`.
+  static Offset shapeLocalToPage(ShapePageObject shape, double lx, double ly) {
+    final cx = shape.x + shape.width * 0.5;
+    final cy = shape.y + shape.height * 0.5;
+    final a = shape.rotationRadians;
+    if (a == 0.0) return Offset(cx + lx, cy + ly);
+    final cosA = math.cos(a);
+    final sinA = math.sin(a);
+    return Offset(
+      cx + lx * cosA - ly * sinA,
+      cy + lx * sinA + ly * cosA,
+    );
+  }
+
+  /// Computes the page-space center for corner `(sx, sy)` where `sx, sy ∈ {-1, 1}`.
+  static Offset shapeCornerCenterFor(
+    ShapePageObject shape,
+    double sx,
+    double sy,
+    double pageWidth,
+    double pageHeight,
+  ) {
+    final p = shapeLocalToPage(
+      shape,
+      sx * shape.width * 0.5,
+      sy * shape.height * 0.5,
+    );
+    return Offset(
+      p.dx.clamp(10.0, math.max(10.0, pageWidth - 10.0)),
+      p.dy.clamp(10.0, math.max(10.0, pageHeight - 10.0)),
+    );
+  }
+
+  /// Computes the page-space center for the dedicated rotation handle of [shape].
+  static Offset shapeRotateHandleCenterFor(
+    ShapePageObject shape,
+    double zoom,
+    double pageWidth,
+    double pageHeight,
+  ) {
+    final safeZoom = zoom.clamp(0.35, 5.0);
+    final stemOffset = (26.0 / safeZoom).clamp(10.0, 56.0);
+    final p = shapeLocalToPage(shape, 0.0, shape.height * 0.5 + stemOffset);
+    return Offset(
+      p.dx.clamp(10.0, math.max(10.0, pageWidth - 10.0)),
+      p.dy.clamp(10.0, math.max(10.0, pageHeight - 10.0)),
     );
   }
 
@@ -251,8 +313,11 @@ class PageObjectsLayer extends StatefulWidget {
 }
 
 class _PageObjectsLayerState extends State<PageObjectsLayer> {
+  static const Uuid _uuid = Uuid();
   bool _isTransforming = false;
   PageObject? _transformBeforeSnapshot;
+  int? _liveRotationDegrees;
+  Offset? _rotateCenterPagePos;
 
   void _beginTransform(PageObject obj) {
     final latest = widget.page.objectById(obj.id) ?? obj;
@@ -270,8 +335,12 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
   void _endTransform() {
     final before = _transformBeforeSnapshot;
     _transformBeforeSnapshot = null;
-    if (_isTransforming && mounted) {
-      setState(() => _isTransforming = false);
+    _rotateCenterPagePos = null;
+    if ((_isTransforming || _liveRotationDegrees != null) && mounted) {
+      setState(() {
+        _isTransforming = false;
+        _liveRotationDegrees = null;
+      });
     }
     if (before != null) {
       final after = widget.page.objectById(before.id);
@@ -279,6 +348,330 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
         widget.onCommitObjectTransform?.call(before, after);
       }
     }
+  }
+
+  void _duplicateShape(ShapePageObject shape) {
+    final latest = widget.page.objectById(shape.id);
+    final source = latest is ShapePageObject ? latest : shape;
+    final dx = source.x + source.width + 20.0 <= widget.page.width ? 20.0 : -20.0;
+    final dy = source.y + source.height + 20.0 <= widget.page.height ? 20.0 : -20.0;
+    final nextX = (source.x + dx)
+        .clamp(4.0, math.max(4.0, widget.page.width - source.width - 4.0))
+        .toDouble();
+    final nextY = (source.y + dy)
+        .clamp(4.0, math.max(4.0, widget.page.height - source.height - 4.0))
+        .toDouble();
+    final duplicate = ShapePageObject(
+      id: _uuid.v4(),
+      x: nextX,
+      y: nextY,
+      width: source.width,
+      height: source.height,
+      shapeKind: source.shapeKind,
+      strokeColorArgb: source.strokeColorArgb,
+      colorFollowsTheme: source.colorFollowsTheme,
+      strokeWidth: source.strokeWidth,
+      fillColorArgb: source.fillColorArgb,
+      lineStyle: source.lineStyle,
+      rotationRadians: source.rotationRadians,
+      zIndex: widget.page.nextObjectZIndex(),
+    );
+    final handler = widget.onDuplicateObject;
+    if (handler != null) {
+      handler(duplicate);
+    } else {
+      widget.page.addObjectUndoable(duplicate);
+      widget.onSelectObject(duplicate.id);
+    }
+  }
+
+  void _resizeShapeCorner(
+    ShapePageObject selectedObj,
+    double sx,
+    double sy,
+    Offset worldDelta,
+  ) {
+    final latest = widget.page.objectById(selectedObj.id);
+    final shape = latest is ShapePageObject ? latest : selectedObj;
+    final a = shape.rotationRadians;
+    final cosA = math.cos(a);
+    final sinA = math.sin(a);
+
+    // Project page delta onto shape's local axes.
+    final localDx = worldDelta.dx * cosA + worldDelta.dy * sinA;
+    final localDy = -worldDelta.dx * sinA + worldDelta.dy * cosA;
+
+    // Anchor opposite corner in page coordinates so it stays stationary.
+    final anchorWorld = PageObjectsLayer.shapeLocalToPage(
+      shape,
+      -sx * shape.width * 0.5,
+      -sy * shape.height * 0.5,
+    );
+
+    final nextW = (shape.width + sx * localDx)
+        .clamp(32.0, widget.page.width)
+        .toDouble();
+    final nextH = (shape.height + sy * localDy)
+        .clamp(32.0, widget.page.height)
+        .toDouble();
+
+    final halfLocalX = sx * nextW * 0.5;
+    final halfLocalY = sy * nextH * 0.5;
+    final newCenterX =
+        anchorWorld.dx + halfLocalX * cosA - halfLocalY * sinA;
+    final newCenterY =
+        anchorWorld.dy + halfLocalX * sinA + halfLocalY * cosA;
+
+    final nextX = (newCenterX - nextW * 0.5)
+        .clamp(0.0, math.max(0.0, widget.page.width - nextW))
+        .toDouble();
+    final nextY = (newCenterY - nextH * 0.5)
+        .clamp(0.0, math.max(0.0, widget.page.height - nextH))
+        .toDouble();
+
+    _liveUpdate(
+      shape.copyWith(x: nextX, y: nextY, width: nextW, height: nextH),
+    );
+  }
+
+  void _updateShapeRotation(
+    ShapePageObject selectedObj,
+    Offset globalPosition,
+  ) {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final latest = widget.page.objectById(selectedObj.id);
+    final shape = latest is ShapePageObject ? latest : selectedObj;
+    final center = _rotateCenterPagePos ??
+        Offset(shape.x + shape.width * 0.5, shape.y + shape.height * 0.5);
+    final pagePos = box.globalToLocal(globalPosition);
+    final dx = pagePos.dx - center.dx;
+    final dy = pagePos.dy - center.dy;
+    if (dx * dx + dy * dy < 4.0) return;
+
+    var angle = math.atan2(dy, dx) - math.pi * 0.5;
+    // Normalize to (-pi, pi].
+    while (angle <= -math.pi) {
+      angle += math.pi * 2.0;
+    }
+    while (angle > math.pi) {
+      angle -= math.pi * 2.0;
+    }
+
+    // Continuous rotation with subtle magnetic snap within ±4° of 15° steps.
+    const snapStep = math.pi / 12.0;
+    const snapTolerance = 4.0 * math.pi / 180.0;
+    final nearest = (angle / snapStep).round() * snapStep;
+    if ((angle - nearest).abs() <= snapTolerance) {
+      angle = nearest;
+    }
+    if (angle.abs() < 1e-6) angle = 0.0;
+
+    var deg = (angle * 180.0 / math.pi).round();
+    if (deg < 0) deg += 360;
+    if (deg >= 360) deg -= 360;
+    if (_liveRotationDegrees != deg && mounted) {
+      setState(() => _liveRotationDegrees = deg);
+    }
+    _liveUpdate(shape.copyWith(rotationRadians: angle));
+  }
+
+  Widget _buildShapeHandles(ShapePageObject shape) {
+    Widget buildForZoom(double zoom) {
+      final hitSize = PageObjectsLayer.resizeHitSizeForZoom(zoom);
+      final visualSize = PageObjectsLayer.resizeVisualDiameterForZoom(zoom);
+      final borderW = PageObjectsLayer.resizeBorderWidthForZoom(zoom);
+
+      final corners = <(String, double, double, MouseCursor)>[
+        ('resize_handle_tl_${shape.id}', -1.0, -1.0, SystemMouseCursors.resizeUpLeftDownRight),
+        ('resize_handle_tr_${shape.id}', 1.0, -1.0, SystemMouseCursors.resizeUpRightDownLeft),
+        ('resize_handle_bl_${shape.id}', -1.0, 1.0, SystemMouseCursors.resizeUpRightDownLeft),
+        ('resize_handle_${shape.id}', 1.0, 1.0, SystemMouseCursors.resizeUpLeftDownRight),
+      ];
+
+      final bottomCenter = PageObjectsLayer.shapeLocalToPage(
+        shape,
+        0.0,
+        shape.height * 0.5,
+      );
+      final rotateCenter = PageObjectsLayer.shapeRotateHandleCenterFor(
+        shape,
+        zoom,
+        widget.page.width,
+        widget.page.height,
+      );
+      final rotateHit = (hitSize * 1.15).clamp(24.0, 72.0);
+      final rotateVisual = (visualSize * 1.35).clamp(14.0, 42.0);
+
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // Subtle connector line from bottom-center to rotation handle.
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: _RotateStemPainter(
+                  start: bottomCenter,
+                  end: rotateCenter,
+                  strokeWidth: (1.4 / zoom.clamp(0.5, 4.0)).clamp(0.8, 2.5),
+                ),
+              ),
+            ),
+          ),
+          // 4 corner resize handles.
+          for (final (keyName, sx, sy, cursor) in corners)
+            Builder(
+              builder: (_) {
+                final center = PageObjectsLayer.shapeCornerCenterFor(
+                  shape,
+                  sx,
+                  sy,
+                  widget.page.width,
+                  widget.page.height,
+                );
+                return Positioned(
+                  left: center.dx - hitSize * 0.5,
+                  top: center.dy - hitSize * 0.5,
+                  width: hitSize,
+                  height: hitSize,
+                  child: Listener(
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (e) =>
+                        widget.onClaimPointer?.call(e.pointer),
+                    child: MouseRegion(
+                      cursor: cursor,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onPanStart: (_) {
+                          final latest =
+                              widget.page.objectById(shape.id) ?? shape;
+                          _beginTransform(latest);
+                        },
+                        onPanUpdate: (details) =>
+                            _resizeShapeCorner(shape, sx, sy, details.delta),
+                        onPanEnd: (_) => _endTransform(),
+                        onPanCancel: _endTransform,
+                        child: Center(
+                          child: Container(
+                            key: ValueKey(keyName),
+                            width: visualSize,
+                            height: visualSize,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: const Color(0xFF2563EB),
+                                width: borderW,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.24),
+                                  blurRadius: 4 / zoom.clamp(0.5, 4.0),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          // Dedicated rotation handle.
+          Positioned(
+            left: rotateCenter.dx - rotateHit * 0.5,
+            top: rotateCenter.dy - rotateHit * 0.5,
+            width: rotateHit,
+            height: rotateHit,
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onPanStart: (_) {
+                    final latest = widget.page.objectById(shape.id);
+                    final current = latest is ShapePageObject ? latest : shape;
+                    _rotateCenterPagePos = Offset(
+                      current.x + current.width * 0.5,
+                      current.y + current.height * 0.5,
+                    );
+                    _beginTransform(current);
+                  },
+                  onPanUpdate: (details) =>
+                      _updateShapeRotation(shape, details.globalPosition),
+                  onPanEnd: (_) => _endTransform(),
+                  onPanCancel: _endTransform,
+                  child: Center(
+                    child: Container(
+                      key: ValueKey('rotate_handle_${shape.id}'),
+                      width: rotateVisual,
+                      height: rotateVisual,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2563EB),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: borderW),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.28),
+                            blurRadius: 5 / zoom.clamp(0.5, 4.0),
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        Icons.rotate_right_rounded,
+                        size: (rotateVisual * 0.62).clamp(9.0, 24.0),
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // Live angle badge while rotating.
+          if (_liveRotationDegrees != null)
+            Positioned(
+              left: (rotateCenter.dx + rotateVisual * 0.7)
+                  .clamp(4.0, math.max(4.0, widget.page.width - 48.0)),
+              top: (rotateCenter.dy - 12.0)
+                  .clamp(4.0, math.max(4.0, widget.page.height - 24.0)),
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFF334155)),
+                  ),
+                  child: Text(
+                    '$_liveRotationDegrees°',
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    final zoomListenable = widget.zoomListenable;
+    if (zoomListenable == null) {
+      return buildForZoom(1.0);
+    }
+    return ValueListenableBuilder<double>(
+      valueListenable: zoomListenable,
+      builder: (context, zoom, _) => buildForZoom(zoom),
+    );
   }
 
   Widget _buildResizeHandle(PageObject selectedObj, Offset handleCenter) {
@@ -410,16 +803,16 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                   onTextChanged: widget.onTextChanged ?? widget.onUpdateObject,
                 ),
 
-              // Bottom-right zoom-invariant resize handle as direct sibling
-              // in main Stack (always inside Stack hit-test bounds).
-              if (selectedObj != null &&
-                  !selectedObj.isLocked &&
-                  handleCenter != null)
-                _buildResizeHandle(selectedObj, handleCenter),
+              // 4 corner resize handles + dedicated rotation handle for Shapes,
+              // or single bottom-right zoom-invariant handle for other objects.
+              if (selectedObj != null && !selectedObj.isLocked)
+                if (selectedObj is ShapePageObject)
+                  Positioned.fill(child: _buildShapeHandles(selectedObj))
+                else if (handleCenter != null)
+                  _buildResizeHandle(selectedObj, handleCenter),
 
-              // Contextual mini-toolbar hidden while dragging/resizing and
-              // sharing TapRegion + pointer-claim with the selected object so
-              // toolbar clicks never steal TextField focus or deselect.
+              // Contextual mini-toolbar hidden while dragging/resizing/rotating
+              // and sharing TapRegion + pointer-claim with the selected object.
               if (selectedObj != null &&
                   toolbarRect != null &&
                   !_isTransforming)
@@ -436,12 +829,22 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                       child: Focus(
                         canRequestFocus: false,
                         descendantsAreFocusable: false,
-                        child: _ObjectMiniToolbar(
-                          object: selectedObj,
-                          onUpdate: widget.onUpdateObject,
-                          onDelete: () =>
-                              widget.onDeleteObject(selectedObj!.id),
-                        ),
+                        child: selectedObj is ShapePageObject
+                            ? ShapeFloatingToolbar(
+                                shape: selectedObj,
+                                onUpdate: widget.onUpdateObject,
+                                onDuplicate: () => _duplicateShape(
+                                  selectedObj as ShapePageObject,
+                                ),
+                                onDelete: () =>
+                                    widget.onDeleteObject(selectedObj!.id),
+                              )
+                            : _ObjectMiniToolbar(
+                                object: selectedObj,
+                                onUpdate: widget.onUpdateObject,
+                                onDelete: () =>
+                                    widget.onDeleteObject(selectedObj!.id),
+                              ),
                       ),
                     ),
                   ),
@@ -452,6 +855,33 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
       },
     );
   }
+}
+
+class _RotateStemPainter extends CustomPainter {
+  const _RotateStemPainter({
+    required this.start,
+    required this.end,
+    required this.strokeWidth,
+  });
+
+  final Offset start;
+  final Offset end;
+  final double strokeWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFF2563EB).withValues(alpha: 0.72)
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(start, end, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RotateStemPainter oldDelegate) =>
+      oldDelegate.start != start ||
+      oldDelegate.end != end ||
+      oldDelegate.strokeWidth != strokeWidth;
 }
 
 class _PageObjectItem extends StatefulWidget {
@@ -581,10 +1011,19 @@ class _PageObjectItemState extends State<_PageObjectItem> {
 
   void _moveBy(Offset delta) {
     final obj = widget.page.objectById(widget.object.id) ?? widget.object;
-    final nextX = (obj.x + delta.dx)
+    var worldDelta = delta;
+    if (obj is ShapePageObject && obj.rotationRadians != 0.0) {
+      final cosA = math.cos(obj.rotationRadians);
+      final sinA = math.sin(obj.rotationRadians);
+      worldDelta = Offset(
+        delta.dx * cosA - delta.dy * sinA,
+        delta.dx * sinA + delta.dy * cosA,
+      );
+    }
+    final nextX = (obj.x + worldDelta.dx)
         .clamp(0.0, math.max(0.0, widget.page.width - 24.0))
         .toDouble();
-    final nextY = (obj.y + delta.dy)
+    final nextY = (obj.y + worldDelta.dy)
         .clamp(0.0, math.max(0.0, widget.page.height - 24.0))
         .toDouble();
     widget.onLiveUpdate(obj.copyWithRect(x: nextX, y: nextY));
@@ -732,12 +1171,21 @@ class _PageObjectItemState extends State<_PageObjectItem> {
       );
     }
 
+    final Widget positionedChild =
+        obj is ShapePageObject && obj.rotationRadians != 0.0
+            ? Transform.rotate(
+                angle: obj.rotationRadians,
+                alignment: Alignment.center,
+                child: interactiveChild,
+              )
+            : interactiveChild;
+
     return Positioned(
       left: obj.x,
       top: obj.y,
       width: obj.width,
       height: obj.height,
-      child: interactiveChild,
+      child: positionedChild,
     );
   }
 
@@ -1108,97 +1556,6 @@ class _ObjectMiniToolbar extends StatelessWidget {
                 tooltip: l10n.objectFontPlus,
                 onTap: () => onUpdate(
                   obj.copyWith(fontSize: (obj.fontSize + 1).clamp(10.0, 28.0)),
-                ),
-              ),
-            ],
-            if (obj is ShapePageObject) ...[
-              for (final kind in PresetShapeKind.values)
-                _MiniBtn(
-                  icon: ShapeSettingsPopover.iconFor(kind),
-                  tooltip: localizedShapeKindLabel(l10n, kind),
-                  active: obj.shapeKind == kind,
-                  onTap: () => onUpdate(obj.copyWith(shapeKind: kind)),
-                ),
-              // Auto adaptive swatch
-              Tooltip(
-                message: l10n.objectAutoAdaptive,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onUpdate(
-                    obj.copyWith(
-                      strokeColorArgb: 0xFF1A1D24,
-                      colorFollowsTheme: true,
-                    ),
-                  ),
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                    width: 14,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        stops: [0.5, 0.5],
-                        colors: [Color(0xFF1A1D24), Color(0xFFF8FAFC)],
-                      ),
-                      border: Border.all(
-                        color: obj.colorFollowsTheme
-                            ? const Color(0xFF60A5FA)
-                            : const Color(0xFF64748B),
-                        width: obj.colorFollowsTheme ? 2.0 : 1.0,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              for (final argb in EditorToolState.shapePalette.take(5))
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onUpdate(
-                    obj.copyWith(
-                      strokeColorArgb: argb,
-                      colorFollowsTheme: false,
-                    ),
-                  ),
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                    width: 14,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color: Color(argb),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: !obj.colorFollowsTheme &&
-                                obj.strokeColorArgb == argb
-                            ? const Color(0xFF60A5FA)
-                            : (argb == 0xFFFFFFFF
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF475569)),
-                        width: !obj.colorFollowsTheme &&
-                                obj.strokeColorArgb == argb
-                            ? 2.0
-                            : 1.0,
-                      ),
-                    ),
-                  ),
-                ),
-              _MiniBtn(
-                icon: Icons.remove_rounded,
-                tooltip: l10n.objectBorderThinner,
-                onTap: () => onUpdate(
-                  obj.copyWith(
-                    strokeWidth: (obj.strokeWidth - 0.8).clamp(1.0, 12.0),
-                  ),
-                ),
-              ),
-              _MiniBtn(
-                icon: Icons.add_rounded,
-                tooltip: l10n.objectBorderThicker,
-                onTap: () => onUpdate(
-                  obj.copyWith(
-                    strokeWidth: (obj.strokeWidth + 0.8).clamp(1.0, 12.0),
-                  ),
                 ),
               ),
             ],
