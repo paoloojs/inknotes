@@ -27,7 +27,7 @@ lib/
 
 1. **Ink Pipeline Lock (`lib/core/ink_engine/pipeline/`):**
    - **DO NOT** modify `input_filter.dart`, `pressure_mapper.dart`, `stroke_smoother.dart`, or `outline_builder.dart` unless the user explicitly asks to tune the ink pipeline.
-   - Keep the zero-lag default (`streamline = 0.0`, `minDistance = 1.0`, `[0.2, 0.6, 0.2]` interior spatial pass) and gentle One-Euro cutoff ramp for `streamline > 0`.
+   - Keep the zero-lag default (`streamline = 0.0`, calibrated `minDistance = 0.5` promoted to `zeroLagMinDistance = 1.0` when `streamline = 0.0`, `[0.2, 0.6, 0.2]` interior spatial pass) and gentle One-Euro cutoff ramp for `streamline > 0`.
    - Never reintroduce destructive RDP decimation on `PointerUp` in `canvas_controller.dart`; committed ink must remain pixel-identical to live ink.
    - These invariants — along with `INK1` binary round-trip/corruption resilience and the pure-Dart pipeline latency budget — are automatically enforced by `test/core/ink_engine_invariants_test.dart`. Run it whenever touching ink serialization, rendering, or stroke commit paths.
 2. **Storage & Schema Backwards Compatibility:**

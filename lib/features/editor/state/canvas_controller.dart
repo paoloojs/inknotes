@@ -176,6 +176,7 @@ final class CanvasController {
   StrokeStyle? _activeStyle;
   final List<StrokePoint> _activePoints = <StrokePoint>[];
   StrokeOutline _activeOutline = StrokeOutline.empty;
+  bool _activeOutlineDirty = false;
   final List<StrokeOutline> _liveBakedOutlines = <StrokeOutline>[];
   int _liveBakedEndIndex = 0;
   int _liveBakedVersion = 0;
@@ -238,7 +239,22 @@ final class CanvasController {
 
   StrokeStyle? get activeStyle => _activeStyle;
   List<StrokePoint> get activePoints => _activePoints;
-  StrokeOutline get activeOutline => _activeOutline;
+  StrokeOutline get activeOutline {
+    if (_activeOutlineDirty) {
+      _activeOutlineDirty = false;
+      final style = _activeStyle;
+      if (style == null || _activePoints.isEmpty) {
+        _activeOutline = StrokeOutline.empty;
+      } else {
+        final tailStart = _liveTailStartIndex;
+        final tailPts = tailStart == 0
+            ? _activePoints
+            : _activePoints.sublist(tailStart);
+        _activeOutline = StrokeOutlineBuilder.build(tailPts, style);
+      }
+    }
+    return _activeOutline;
+  }
   bool get hasLiveBakedChunks => _liveBakedOutlines.isNotEmpty;
   int get liveBakedChunkCount => _liveBakedOutlines.length;
   int get liveTailPointCount =>
@@ -555,6 +571,7 @@ final class CanvasController {
         _clearLiveBake();
         _activePoints.clear();
         _activeOutline = StrokeOutline.empty;
+        _activeOutlineDirty = false;
         _activeStyle = null;
         _inputFilter = null;
         _recognizedShape = null;
@@ -663,7 +680,10 @@ final class CanvasController {
     if (pt != null) {
       _activePoints.add(pt);
       _activeOutline = StrokeOutlineBuilder.build(_activePoints, style);
+    } else {
+      _activeOutline = StrokeOutline.empty;
     }
+    _activeOutlineDirty = false;
     _activeLayerSignal.notify();
   }
 
@@ -723,14 +743,11 @@ final class CanvasController {
           _liveBakedVersion++;
         }
       }
-      final tailStart = _liveTailStartIndex;
-      final tailPts = tailStart == 0
-          ? _activePoints
-          : _activePoints.sublist(tailStart);
-      _activeOutline = StrokeOutlineBuilder.build(tailPts, style);
-    } else {
-      _activeOutline = StrokeOutlineBuilder.build(_activePoints, style);
     }
+    // Defer tail outline construction until the frame actually paints
+    // (`activeOutline` getter), avoiding redundant builds across batched
+    // high-frequency PointerMove events within a single vsync.
+    _activeOutlineDirty = true;
     _activeLayerSignal.notify();
   }
 
@@ -782,6 +799,7 @@ final class CanvasController {
       ..clear()
       ..addAll(shapePoints);
     _activeOutline = StrokeOutlineBuilder.build(_activePoints, _activeStyle!);
+    _activeOutlineDirty = false;
     _activeLayerSignal.notify();
   }
 
@@ -799,6 +817,7 @@ final class CanvasController {
       ..clear()
       ..addAll(nextPts);
     _activeOutline = StrokeOutlineBuilder.build(_activePoints, style);
+    _activeOutlineDirty = false;
     _activeLayerSignal.notify();
   }
 
@@ -828,6 +847,7 @@ final class CanvasController {
     _clearLiveBake();
     _activePoints.clear();
     _activeOutline = StrokeOutline.empty;
+    _activeOutlineDirty = false;
     _activeStyle = null;
     _inputFilter = null;
     _recognizedShape = null;
@@ -923,6 +943,7 @@ final class CanvasController {
           _clearLiveBake();
           _activePoints.clear();
           _activeOutline = StrokeOutline.empty;
+          _activeOutlineDirty = false;
           _activeStyle = null;
           _inputFilter = null;
           _activeLayerSignal.notify();
@@ -955,6 +976,7 @@ final class CanvasController {
     _clearLiveBake();
     _activePoints.clear();
     _activeOutline = StrokeOutline.empty;
+    _activeOutlineDirty = false;
     _activeStyle = null;
     _inputFilter = null;
     _activeLayerSignal.notify();
