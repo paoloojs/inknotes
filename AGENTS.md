@@ -26,10 +26,10 @@ lib/
 ## 2. Strict Non-Regression Invariants
 
 1. **Ink Pipeline Lock (`lib/core/ink_engine/pipeline/`):**
-   - **DO NOT** modify `input_filter.dart`, `pressure_mapper.dart`, `stroke_smoother.dart`, or `outline_builder.dart` unless the user explicitly asks to tune the ink pipeline.
+   - **DO NOT** modify `input_filter.dart`, `pressure_mapper.dart`, `stroke_smoother.dart`, or `outline_builder.dart` unless the user explicitly asks to tune the ink pipeline. Beyond this policy rule, the lock is automatically guarded by **T0** (`test/core/incremental_outline_equivalence_test.dart`, vertex-by-vertex `1e-9` equivalence against the frozen legacy snapshot under `test/legacy/`) and **T1** (`test/core/incremental_outline_prefix_stability_test.dart`, causal prefix-stability).
    - Keep the zero-lag default (`streamline = 0.0`, calibrated `minDistance = 0.5` promoted to `zeroLagMinDistance = 1.0` when `streamline = 0.0`, `[0.2, 0.6, 0.2]` interior spatial pass) and gentle One-Euro cutoff ramp for `streamline > 0`.
-   - Never reintroduce destructive RDP decimation on `PointerUp` in `canvas_controller.dart`; committed ink must remain pixel-identical to live ink.
-   - These invariants — along with `INK1` binary round-trip/corruption resilience and the pure-Dart pipeline latency budget — are automatically enforced by `test/core/ink_engine_invariants_test.dart`. Run it whenever touching ink serialization, rendering, or stroke commit paths.
+   - Never reintroduce destructive RDP decimation on `PointerUp` in `canvas_controller.dart`. Live-to-committed visual parity is enforced by **prefix-stability (T1)** in `IncrementalStrokeOutlineBuilder` (with causal pressure latch `kPressureLatchPoints = 12`, start-taper gate `totalLen >= max(0.35, 5 * baseWidth * taperStartFactor)`, and end-taper gate `currentTotalLen - cumLen[i] >= baseWidth * taperEndFactor` plus binomial radius/normal lookahead) combined with **T2/T3** pixel-mask parity (`test/features/live_vs_committed_test.dart`: `maskMismatch == 0` and AA-diff `<= 0.1%`).
+   - Run `test/core/ink_engine_invariants_test.dart`, `test/core/incremental_outline_equivalence_test.dart`, `test/core/incremental_outline_prefix_stability_test.dart`, and `test/features/live_vs_committed_test.dart` whenever touching ink serialization, rendering, or stroke commit paths.
 2. **Storage & Schema Backwards Compatibility:**
    - `InkBinaryCodec` (`INK1` v1/v2/v3) must always decode older `.ink` files losslessly; bump `currentVersion` only for additive fields while keeping legacy readers intact.
    - `PageSidecarData` (`.json`) and `LocalDatabase` (`Drift` `schemaVersion`) migrations must be strictly additive and non-destructive.
@@ -93,5 +93,5 @@ flutter build windows --debug
 ```
 
 - Ensure `git diff --name-only` contains zero unintended modifications under `lib/core/ink_engine/`.
-- Run `flutter test test/core/ink_engine_invariants_test.dart` to verify ink pipeline and `INK1` codec regression invariants.
+- Run `flutter test test/core/ink_engine_invariants_test.dart test/core/incremental_outline_equivalence_test.dart test/core/incremental_outline_prefix_stability_test.dart test/features/live_vs_committed_test.dart` to verify ink pipeline, prefix-stability, live-vs-committed parity, and `INK1` codec regression invariants.
 - For milestone details, release history, and pull request conventions, see [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
