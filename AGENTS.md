@@ -16,7 +16,10 @@ lib/
 │   └── serialization/       # InkBinaryCodec (INK1 v1/v2/v3 ZLib binary format)
 ├── features/
 │   ├── editor/              # Multi-page canvas, ViewportController, InputRouter, toolbar, popovers,
-│   │                        # page objects, thumbnails drawer, preferences.json store
+│   │   │                    # page objects, thumbnails drawer, preferences.json store
+│   │   └── state/           # CanvasController (facade + router), CanvasHost, PageObjectsBridge,
+│   │       ├── sessions/    # Ephemeral GestureSession impls (stroke, eraser, lasso, shape, laser)
+│   │       └── tools/       # Persistent page-scoped tool controllers (LaserTrail, EraserHover, LassoSelectionController)
 │   └── library/             # Nested folders, notebooks, Drift SQLite DB, atomic .ink/.json storage,
 │                            # PDF import (pdfrx), vector PDF export (pdf), Trash, rotating backups
 ├── l10n/                    # app_en.arb (template), app_it.arb, generated app_localizations*.dart
@@ -28,7 +31,7 @@ lib/
 1. **Ink Pipeline Lock (`lib/core/ink_engine/pipeline/`):**
    - **DO NOT** modify `input_filter.dart`, `pressure_mapper.dart`, `stroke_smoother.dart`, or `outline_builder.dart` unless the user explicitly asks to tune the ink pipeline. Beyond this policy rule, the lock is automatically guarded by **T0** (`test/core/incremental_outline_equivalence_test.dart`, vertex-by-vertex `1e-9` equivalence against the frozen legacy snapshot under `test/legacy/`) and **T1** (`test/core/incremental_outline_prefix_stability_test.dart`, causal prefix-stability).
    - Keep the zero-lag default (`streamline = 0.0`, calibrated `minDistance = 0.5` promoted to `zeroLagMinDistance = 1.0` when `streamline = 0.0`, `[0.2, 0.6, 0.2]` interior spatial pass) and gentle One-Euro cutoff ramp for `streamline > 0`.
-   - Never reintroduce destructive RDP decimation on `PointerUp` in `canvas_controller.dart`. Live-to-committed visual parity is enforced by **prefix-stability (T1)** in `IncrementalStrokeOutlineBuilder` (with causal pressure latch `kPressureLatchPoints = 12`, start-taper gate `totalLen >= max(0.35, 5 * baseWidth * taperStartFactor)`, and end-taper gate `currentTotalLen - cumLen[i] >= baseWidth * taperEndFactor` plus binomial radius/normal lookahead) combined with **T2/T3** pixel-mask parity (`test/features/live_vs_committed_test.dart`: `maskMismatch == 0` and AA-diff `<= 0.1%`).
+   - Never reintroduce destructive RDP decimation on `PointerUp` in `stroke_session.dart`. Live-to-committed visual parity is enforced by **prefix-stability (T1)** in `IncrementalStrokeOutlineBuilder` (with causal pressure latch `kPressureLatchPoints = 12`, start-taper gate `totalLen >= max(0.35, 5 * baseWidth * taperStartFactor)`, and end-taper gate `currentTotalLen - cumLen[i] >= baseWidth * taperEndFactor` plus binomial radius/normal lookahead) combined with **T2/T3** pixel-mask parity (`test/features/live_vs_committed_test.dart`: `maskMismatch == 0` and AA-diff `<= 0.1%`).
    - Run `test/core/ink_engine_invariants_test.dart`, `test/core/incremental_outline_equivalence_test.dart`, `test/core/incremental_outline_prefix_stability_test.dart`, and `test/features/live_vs_committed_test.dart` whenever touching ink serialization, rendering, or stroke commit paths.
 2. **Storage & Schema Backwards Compatibility:**
    - `InkBinaryCodec` (`INK1` v1/v2/v3) must always decode older `.ink` files losslessly; bump `currentVersion` only for additive fields while keeping legacy readers intact.
@@ -66,6 +69,10 @@ lib/
 ## 5. Testing & State Conventions
 
 - **State Boundaries:** Keep Riverpod (`editorToolProvider`, `libraryRepositoryProvider`, `themeModeProvider`) for low-frequency UI and repository state; keep high-frequency canvas state (active strokes, viewport matrix, live baking) in dedicated `ChangeNotifier` / `ValueNotifier` controllers (`CanvasController`, `ViewportController`).
+- **CanvasController Facade & Session Rule (`lib/features/editor/state/`):**
+  - **One new gesture = one `GestureSession`:** Ephemeral pointer-gesture state (active points, timers, live transforms, transient erase maps) belongs in a dedicated `GestureSession` under `state/sessions/` communicating with the page exclusively via `CanvasHost`, and cancelling all owned timers/resources in `cancel()`.
+  - **Persistent tool state in `state/tools/`:** Page-scoped tool state (`LaserTrail`, `EraserHover`, `LassoSelectionController`) lives in dedicated controllers, never on `CanvasController`.
+  - **Thin facade & file-size limits:** `CanvasController` must remain a pure facade/router with zero tool state (target `<= ~300–400` lines; new session/tool files should stay under `~400` lines, with motivated exceptions only for cohesive command suites). Preserve exact listenable notification counts guarded by `test/features/canvas_controller_characterization_test.dart`.
 - **Deterministic Widget Tests:** Override `appDirectoriesProvider` with a temporary directory, override `autoBackupTriggerProvider` when mounting `LibraryScreen`, and flush disk I/O inside `tester.runAsync(...)` so tests never lock temp files on Windows or race with `FakeAsync`.
 - **Platform Parity:** **Windows** is the locally verified primary target. **Linux**, **macOS**, and **Android** portability is safeguarded by keeping core logic pure-Dart and persisting all relative asset/page paths with POSIX `/` separators (`path.posix.join`, with `\` normalization on read in `AppDirectories.resolveRelativeFile`). Avoid Windows-only path or shell assumptions in shared Dart code.
 
