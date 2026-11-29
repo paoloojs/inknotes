@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
 ### Added
 
 - **Milestone 6 — Precision Eraser:**
@@ -53,5 +55,6 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/paoloojs/inknotes/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/paoloojs/inknotes/releases/tag/v0.1.0
