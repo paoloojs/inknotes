@@ -22,6 +22,7 @@ import 'sessions/laser_session.dart';
 import 'sessions/shape_create_session.dart';
 import 'tools/eraser_hover.dart';
 import 'tools/laser_trail.dart';
+import 'tools/lasso_selection_controller.dart';
 
 export 'input_diagnostics.dart';
 export 'tools/laser_trail.dart' show LaserSample;
@@ -82,6 +83,10 @@ final class CanvasController implements CanvasHost {
 
   /// Persistent page-scoped eraser hover cursor state.
   final EraserHover _eraserHover = EraserHover();
+
+  /// Persistent page-scoped lasso selection, commands, and clipboard controller.
+  late final LassoSelectionController _lassoSelection =
+      LassoSelectionController(this);
 
   /// Fires ONLY for the dedicated Laser Pointer `RepaintBoundary`.
   Listenable get laserLayerListenable => _laserTrail.layerListenable;
@@ -189,14 +194,12 @@ final class CanvasController implements CanvasHost {
   Vec2? _holdAnchorPos;
   RecognizedShape? _recognizedShape;
 
-  // Advanced Lasso state (Freehand / Rectangular / Tap-to-select + transforms)
+  // Advanced Lasso gesture state (extracted to LassoGestureSession in next step)
   final List<Vec2> _lassoTrail = <Vec2>[];
-  LassoMode _activeLassoDrawMode = LassoMode.freehand;
   LassoFilterConfig _activeLassoFilter = const LassoFilterConfig();
   Vec2? _lassoDrawStartPos;
   double _lassoMaxDragDistSq = 0.0;
   Rect2D? _lassoRectPreview;
-  AdvancedLassoSelection _advancedLassoSelection = AdvancedLassoSelection.empty;
   final Set<String> _hiddenForLassoDrag = <String>{};
   List<Stroke> _lassoTransformOriginalStrokes = const <Stroke>[];
   List<PageObject> _lassoTransformOriginalObjects = const <PageObject>[];
@@ -206,7 +209,6 @@ final class CanvasController implements CanvasHost {
   Transform2D _lassoLiveTransform = Transform2D.identity;
   Vec2 _lassoDragDelta = Vec2.zero;
   double? _lassoLiveRotationDegrees;
-  double _lassoZoomHint = 1.0;
 
   // --- Read-only getters for painters & UI ---
   bool get isSessionActive =>
@@ -323,32 +325,25 @@ final class CanvasController implements CanvasHost {
       );
 
   List<Vec2> get lassoTrail => _lassoTrail;
-  LassoMode get activeLassoDrawMode => _activeLassoDrawMode;
+  LassoMode get activeLassoDrawMode => _lassoSelection.lastDrawMode;
   Rect2D? get lassoRectPreview => _lassoRectPreview;
-  LassoSelection get lassoSelection =>
-      _advancedLassoSelection.toCoreSelection();
-  AdvancedLassoSelection get advancedLassoSelection => _advancedLassoSelection;
-  bool get hasLassoSelection => _advancedLassoSelection.isNotEmpty;
+  LassoSelection get lassoSelection => _lassoSelection.coreSelection;
+  AdvancedLassoSelection get advancedLassoSelection =>
+      _lassoSelection.selection;
+  bool get hasLassoSelection => _lassoSelection.hasSelection;
   Set<String> get hiddenStrokeIds => _hiddenForLassoDrag;
   List<Stroke> get lassoDraggedStrokes => _lassoTransformOriginalStrokes;
   Vec2 get lassoDragDelta => _lassoDragDelta;
   Transform2D get lassoLiveTransform => _lassoLiveTransform;
   double? get lassoLiveRotationDegrees => _lassoLiveRotationDegrees;
-  double get lassoZoomHint => _lassoZoomHint;
+  double get lassoZoomHint => _lassoSelection.zoomHint;
   bool get isLassoTransforming =>
       _session == _GestureSessionKind.lassoDrag ||
       _session == _GestureSessionKind.lassoResize ||
       _session == _GestureSessionKind.lassoRotate;
 
   /// Updates zoom hint used by Layer 3 to keep lasso handles zoom-invariant.
-  void setLassoZoomHint(double zoom) {
-    final clamped = zoom.clamp(0.4, 5.0);
-    if ((_lassoZoomHint - clamped).abs() < 1e-3) return;
-    _lassoZoomHint = clamped;
-    if (_advancedLassoSelection.isNotEmpty) {
-      _activeLayerSignal.notify();
-    }
-  }
+  void setLassoZoomHint(double zoom) => _lassoSelection.setZoomHint(zoom);
 
   List<LaserSample> get laserSamples => _laserTrail.samples;
 
@@ -387,7 +382,7 @@ final class CanvasController implements CanvasHost {
   }) {
     if (isSessionActive) return;
     _activePointerId = pointerId;
-    _lassoZoomHint = zoom.clamp(0.4, 5.0);
+    _lassoSelection.setZoomHintSilently(zoom);
 
     _lastDiagnosticsUpdateMicros = timestampMicros;
     diagnostics.value = diagnostics.value.copyWith(
@@ -954,26 +949,16 @@ final class CanvasController implements CanvasHost {
 
   // --- Advanced Lasso (Freehand / Rectangular / Tap + Resize / 15° Rotate) ---
 
-  List<PageObject> get _currentPageObjects =>
-      pageObjectsProvider?.call() ?? const <PageObject>[];
-
-  PageObject? _lookupPageObject(String id) {
-    for (final o in _currentPageObjects) {
-      if (o.id == id) return o;
-    }
-    return null;
-  }
-
   void _beginLasso(
     Vec2 pagePos,
     EditorToolState toolState, {
     double zoom = 1.0,
   }) {
-    if (_advancedLassoSelection.isNotEmpty &&
-        _advancedLassoSelection.hasUnlockedContent) {
+    final currentSel = _lassoSelection.selection;
+    if (currentSel.isNotEmpty && currentSel.hasUnlockedContent) {
       final hitHandle = AdvancedLassoEngine.hitTestHandle(
         pagePos: pagePos,
-        bounds: _advancedLassoSelection.bounds,
+        bounds: currentSel.bounds,
         zoom: zoom,
       );
       if (hitHandle != null) {
@@ -987,7 +972,7 @@ final class CanvasController implements CanvasHost {
         return;
       }
 
-      if (_advancedLassoSelection.bounds.inflate(8.0).contains(pagePos)) {
+      if (currentSel.bounds.inflate(8.0).contains(pagePos)) {
         _beginLassoTransformSession(
           kind: _GestureSessionKind.lassoDrag,
           pagePos: pagePos,
@@ -998,7 +983,7 @@ final class CanvasController implements CanvasHost {
 
     clearLassoSelection();
     _session = _GestureSessionKind.lassoDraw;
-    _activeLassoDrawMode = toolState.lassoMode;
+    _lassoSelection.lastDrawMode = toolState.lassoMode;
     _activeLassoFilter = toolState.toLassoFilterConfig();
     _lassoDrawStartPos = pagePos;
     _lassoMaxDragDistSq = 0.0;
@@ -1014,10 +999,11 @@ final class CanvasController implements CanvasHost {
     required Vec2 pagePos,
     LassoHandleKind? handle,
   }) {
+    final currentSel = _lassoSelection.selection;
     _session = kind;
     _lassoTransformStartPos = pagePos;
     _lassoActiveHandle = handle;
-    _lassoTransformInitialBounds = _advancedLassoSelection.bounds;
+    _lassoTransformInitialBounds = currentSel.bounds;
     _lassoLiveTransform = Transform2D.identity;
     _lassoDragDelta = Vec2.zero;
     _lassoLiveRotationDegrees =
@@ -1025,13 +1011,14 @@ final class CanvasController implements CanvasHost {
 
     _hiddenForLassoDrag
       ..clear()
-      ..addAll(_advancedLassoSelection.strokeIds);
+      ..addAll(currentSel.strokeIds);
     _lassoTransformOriginalStrokes = <Stroke>[
-      for (final id in _advancedLassoSelection.strokeIds) ?document.strokeById(id),
+      for (final id in currentSel.strokeIds) ?document.strokeById(id),
     ];
     _lassoTransformOriginalObjects = <PageObject>[
-      for (final id in _advancedLassoSelection.objectIds)
-        if (_lookupPageObject(id) case final obj? when !obj.isLocked) obj,
+      for (final id in currentSel.objectIds)
+        if (_pageObjects.lookupPageObject(id) case final obj? when !obj.isLocked)
+          obj,
     ];
 
     _bumpCommittedLayer();
@@ -1046,7 +1033,7 @@ final class CanvasController implements CanvasHost {
       if (dSq > _lassoMaxDragDistSq) _lassoMaxDragDistSq = dSq;
     }
 
-    if (_activeLassoDrawMode == LassoMode.rectangular) {
+    if (_lassoSelection.lastDrawMode == LassoMode.rectangular) {
       if (start != null) {
         _lassoRectPreview = Rect2D.fromPoints(start, pagePos);
         _activeLayerSignal.notify();
@@ -1067,26 +1054,32 @@ final class CanvasController implements CanvasHost {
         AdvancedLassoEngine.tapSlopPt * AdvancedLassoEngine.tapSlopPt;
 
     if (wasTap && start != null) {
-      _advancedLassoSelection = AdvancedLassoEngine.selectByTap(
-        point: start,
-        index: document.spatialIndex,
-        objects: _currentPageObjects,
-        filter: _activeLassoFilter,
+      _lassoSelection.replaceSelection(
+        AdvancedLassoEngine.selectByTap(
+          point: start,
+          index: document.spatialIndex,
+          objects: _pageObjects.currentPageObjects,
+          filter: _activeLassoFilter,
+        ),
       );
-    } else if (_activeLassoDrawMode == LassoMode.rectangular &&
+    } else if (_lassoSelection.lastDrawMode == LassoMode.rectangular &&
         _lassoRectPreview != null) {
-      _advancedLassoSelection = AdvancedLassoEngine.selectRectangular(
-        rect: _lassoRectPreview!,
-        index: document.spatialIndex,
-        objects: _currentPageObjects,
-        filter: _activeLassoFilter,
+      _lassoSelection.replaceSelection(
+        AdvancedLassoEngine.selectRectangular(
+          rect: _lassoRectPreview!,
+          index: document.spatialIndex,
+          objects: _pageObjects.currentPageObjects,
+          filter: _activeLassoFilter,
+        ),
       );
     } else if (_lassoTrail.length >= 3) {
-      _advancedLassoSelection = AdvancedLassoEngine.selectFreehand(
-        polygon: _lassoTrail,
-        index: document.spatialIndex,
-        objects: _currentPageObjects,
-        filter: _activeLassoFilter,
+      _lassoSelection.replaceSelection(
+        AdvancedLassoEngine.selectFreehand(
+          polygon: _lassoTrail,
+          index: document.spatialIndex,
+          objects: _pageObjects.currentPageObjects,
+          filter: _activeLassoFilter,
+        ),
       );
     }
 
@@ -1204,7 +1197,7 @@ final class CanvasController implements CanvasHost {
         );
       }
 
-      _refreshLassoSelection();
+      _lassoSelection.refreshSelection();
     } else if (origObjects.isNotEmpty) {
       // Snap objects back cleanly if transform ended at identity (e.g. 0° snap).
       onUpdateObjectsForLasso?.call(origObjects);
@@ -1215,380 +1208,79 @@ final class CanvasController implements CanvasHost {
     _toolbarStateSignal.notify();
   }
 
-  void _refreshLassoSelection() {
-    _advancedLassoSelection = AdvancedLassoEngine.rebuildSelection(
-      strokeIds: _advancedLassoSelection.strokeIds,
-      objectIds: _advancedLassoSelection.objectIds,
-      lookupStroke: document.strokeById,
-      lookupObject: _lookupPageObject,
-    );
-  }
-
   /// Programmatically selects a specific set of strokes/objects (useful for
   /// paste, duplicate, and deterministic unit tests).
   void setLassoSelection({
     Iterable<String> strokeIds = const <String>[],
     Iterable<String> objectIds = const <String>[],
-  }) {
-    _advancedLassoSelection = AdvancedLassoEngine.rebuildSelection(
-      strokeIds: strokeIds,
-      objectIds: objectIds,
-      lookupStroke: document.strokeById,
-      lookupObject: _lookupPageObject,
-    );
-    _activeLayerSignal.notify();
-    _toolbarStateSignal.notify();
-  }
+  }) =>
+      _lassoSelection.setSelection(
+        strokeIds: strokeIds,
+        objectIds: objectIds,
+      );
 
   void clearLassoSelection() {
-    if (_advancedLassoSelection.isEmpty &&
-        _lassoTrail.isEmpty &&
-        _lassoRectPreview == null) {
-      return;
-    }
-    _advancedLassoSelection = AdvancedLassoSelection.empty;
-    _lassoTrail.clear();
-    _lassoRectPreview = null;
-    _lassoDrawStartPos = null;
-    _hiddenForLassoDrag.clear();
-    _lassoTransformOriginalStrokes = const <Stroke>[];
-    _lassoTransformOriginalObjects = const <PageObject>[];
-    _lassoLiveTransform = Transform2D.identity;
-    _lassoDragDelta = Vec2.zero;
-    _lassoLiveRotationDegrees = null;
-    _activeLayerSignal.notify();
-    _toolbarStateSignal.notify();
+    _lassoSelection.clear(
+      hasActivePreview: _lassoTrail.isNotEmpty || _lassoRectPreview != null,
+      onClearPreview: () {
+        _lassoTrail.clear();
+        _lassoRectPreview = null;
+        _lassoDrawStartPos = null;
+        _hiddenForLassoDrag.clear();
+        _lassoTransformOriginalStrokes = const <Stroke>[];
+        _lassoTransformOriginalObjects = const <PageObject>[];
+        _lassoLiveTransform = Transform2D.identity;
+        _lassoDragDelta = Vec2.zero;
+        _lassoLiveRotationDegrees = null;
+      },
+    );
   }
 
   /// Deletes all selected strokes and unlocked [PageObject]s in ONE atomic
   /// Undo/Redo step (locked objects remain protected).
-  void deleteLassoSelection() {
-    if (_advancedLassoSelection.isEmpty) return;
-    final strokeIds = List<String>.of(_advancedLassoSelection.strokeIds);
-    final unlockedObjIds = <String>[
-      for (final id in _advancedLassoSelection.objectIds)
-        if (_lookupPageObject(id) case final obj? when !obj.isLocked) id,
-    ];
-    if (strokeIds.isEmpty && unlockedObjIds.isEmpty) return;
-
-    clearLassoSelection();
-
-    if (unlockedObjIds.isEmpty) {
-      document.removeStrokes(strokeIds);
-    } else {
-      var removedObjects = const <PageObject>[];
-      document.removeStrokesWithCustomAction(
-        strokeIds: strokeIds,
-        onApply: () {
-          removedObjects =
-              onRemoveObjectsForLasso?.call(unlockedObjIds) ??
-                  const <PageObject>[];
-        },
-        onRevert: () {
-          if (removedObjects.isNotEmpty) {
-            onAddObjectsForLasso?.call(removedObjects);
-          }
-        },
+  void deleteLassoSelection() => _lassoSelection.deleteSelection(
+        onClearSelection: clearLassoSelection,
       );
-    }
-
-    diagnostics.value = diagnostics.value.copyWith(
-      strokeCount: document.strokeCount,
-      cacheRebuilds: inkCache.rebuildCount + 1,
-    );
-    _bumpCommittedLayer();
-    _toolbarStateSignal.notify();
-  }
 
   /// Duplicates all selected strokes & unlocked [PageObject]s with a smart
   /// visible offset in ONE atomic Undo/Redo step and selects the duplicates.
-  bool duplicateLassoSelection() {
-    if (_advancedLassoSelection.isEmpty) return false;
-    final offset = AdvancedLassoEngine.smartDuplicateOffset(
-      bounds: _advancedLassoSelection.bounds,
-      pageWidth: document.pageWidth,
-      pageHeight: document.pageHeight,
-    );
-    final matrix = Transform2D.translation(offset.x, offset.y);
-
-    final newStrokes = <Stroke>[];
-    for (final id in _advancedLassoSelection.strokeIds) {
-      final s = document.strokeById(id);
-      if (s == null) continue;
-      newStrokes.add(
-        s.transformed(matrix).copyWith(
-              id: _uuid.v4(),
-              zIndex: document.allocateZIndex(),
-            ),
-      );
-    }
-
-    final newObjects = <PageObject>[];
-    for (final id in _advancedLassoSelection.objectIds) {
-      final o = _lookupPageObject(id);
-      if (o == null || o.isLocked) continue;
-      newObjects.add(
-        AdvancedLassoEngine.transformPageObject(o, matrix)
-            .copyWithId(_uuid.v4()),
-      );
-    }
-
-    if (newStrokes.isEmpty && newObjects.isEmpty) return false;
-
-    final newStrokeIds = <String>[for (final s in newStrokes) s.id];
-    final newObjectIds = <String>[for (final o in newObjects) o.id];
-
-    document.executeCustomAction(
-      onApply: () {
-        if (newStrokes.isNotEmpty) {
-          document.insertStrokesInternal(newStrokes);
-        }
-        if (newObjects.isNotEmpty) {
-          onAddObjectsForLasso?.call(newObjects);
-        }
-      },
-      onRevert: () {
-        if (newStrokeIds.isNotEmpty) {
-          document.removeStrokeIdsInternal(newStrokeIds);
-        }
-        if (newObjectIds.isNotEmpty) {
-          onRemoveObjectsForLasso?.call(newObjectIds);
-        }
-      },
-    );
-
-    setLassoSelection(strokeIds: newStrokeIds, objectIds: newObjectIds);
-    diagnostics.value = diagnostics.value.copyWith(
-      strokeCount: document.strokeCount,
-      cacheRebuilds: inkCache.rebuildCount + 1,
-    );
-    _bumpCommittedLayer();
-    _toolbarStateSignal.notify();
-    return true;
-  }
+  bool duplicateLassoSelection() => _lassoSelection.duplicateSelection();
 
   /// Recolors all selected strokes and unlocked shapes/text boxes in ONE
   /// atomic Undo/Redo step.
   bool recolorLassoSelection(
     int colorArgb, {
     bool colorFollowsTheme = false,
-  }) {
-    if (_advancedLassoSelection.isEmpty) return false;
-
-    final beforeStrokes = <Stroke>[];
-    final afterStrokes = <Stroke>[];
-    for (final id in _advancedLassoSelection.strokeIds) {
-      final s = document.strokeById(id);
-      if (s == null) continue;
-      beforeStrokes.add(s);
-      afterStrokes.add(
-        s.copyWith(
-          style: s.style.copyWith(
-            colorArgb: colorArgb,
-            colorFollowsTheme: s.style.isHighlighter ? false : colorFollowsTheme,
-          ),
-        ),
+  }) =>
+      _lassoSelection.recolorSelection(
+        colorArgb,
+        colorFollowsTheme: colorFollowsTheme,
       );
-    }
-
-    final beforeObjects = <PageObject>[];
-    final afterObjects = <PageObject>[];
-    for (final id in _advancedLassoSelection.objectIds) {
-      final o = _lookupPageObject(id);
-      if (o == null || o.isLocked) continue;
-      if (o is ShapePageObject) {
-        beforeObjects.add(o);
-        afterObjects.add(
-          o.copyWith(
-            strokeColorArgb: colorArgb,
-            colorFollowsTheme: colorFollowsTheme,
-          ),
-        );
-      } else if (o is TextPageObject) {
-        beforeObjects.add(o);
-        afterObjects.add(
-          o.copyWith(
-            colorArgb: colorArgb,
-            colorFollowsTheme: colorFollowsTheme,
-          ),
-        );
-      }
-    }
-
-    if (afterStrokes.isEmpty && afterObjects.isEmpty) return false;
-
-    document.executeCustomAction(
-      onApply: () {
-        if (afterStrokes.isNotEmpty) {
-          document.replaceStrokesInternal(afterStrokes);
-        }
-        if (afterObjects.isNotEmpty) {
-          onUpdateObjectsForLasso?.call(afterObjects);
-        }
-      },
-      onRevert: () {
-        if (beforeStrokes.isNotEmpty) {
-          document.replaceStrokesInternal(beforeStrokes);
-        }
-        if (beforeObjects.isNotEmpty) {
-          onUpdateObjectsForLasso?.call(beforeObjects);
-        }
-      },
-    );
-
-    _bumpCommittedLayer();
-    _toolbarStateSignal.notify();
-    return true;
-  }
 
   /// Locks or unlocks all [PageObject]s in the active Lasso selection in ONE
   /// atomic Undo/Redo step.
-  bool setLassoObjectsLocked(bool locked) {
-    if (!_advancedLassoSelection.hasObjects) return false;
-    final before = <PageObject>[];
-    final after = <PageObject>[];
-    for (final id in _advancedLassoSelection.objectIds) {
-      final o = _lookupPageObject(id);
-      if (o == null || o.isLocked == locked) continue;
-      before.add(o);
-      after.add(o.copyWithLocked(locked));
-    }
-    if (after.isEmpty) return false;
-
-    document.executeCustomAction(
-      onApply: () => onUpdateObjectsForLasso?.call(after),
-      onRevert: () => onUpdateObjectsForLasso?.call(before),
-    );
-    _refreshLassoSelection();
-    _activeLayerSignal.notify();
-    _toolbarStateSignal.notify();
-    return true;
-  }
+  bool setLassoObjectsLocked(bool locked) =>
+      _lassoSelection.setObjectsLocked(locked);
 
   /// Copies all selected strokes & objects into an immutable clipboard snapshot.
-  LassoClipboardData? copyLassoSelection() {
-    if (_advancedLassoSelection.isEmpty) return null;
-    final strokes = <Stroke>[
-      for (final id in _advancedLassoSelection.strokeIds)
-        ?document.strokeById(id),
-    ];
-    final objects = <PageObject>[
-      for (final id in _advancedLassoSelection.objectIds)
-        ?_lookupPageObject(id),
-    ];
-    if (strokes.isEmpty && objects.isEmpty) return null;
-    return LassoClipboardData(
-      strokes: strokes,
-      objects: objects,
-      bounds: _advancedLassoSelection.bounds,
-    );
-  }
+  LassoClipboardData? copyLassoSelection() => _lassoSelection.copySelection();
 
   /// Copies selected strokes & unlocked objects and deletes them in ONE atomic
   /// Undo/Redo step.
-  LassoClipboardData? cutLassoSelection() {
-    if (_advancedLassoSelection.isEmpty) return null;
-    final strokes = <Stroke>[
-      for (final id in _advancedLassoSelection.strokeIds)
-        ?document.strokeById(id),
-    ];
-    final unlockedObjects = <PageObject>[
-      for (final id in _advancedLassoSelection.objectIds)
-        if (_lookupPageObject(id) case final obj? when !obj.isLocked) obj,
-    ];
-    if (strokes.isEmpty && unlockedObjects.isEmpty) return null;
-    final clip = LassoClipboardData(
-      strokes: strokes,
-      objects: unlockedObjects,
-      bounds: _advancedLassoSelection.bounds,
-    );
-    deleteLassoSelection();
-    return clip;
-  }
+  LassoClipboardData? cutLassoSelection() => _lassoSelection.cutSelection(
+        onClearSelection: clearLassoSelection,
+      );
 
   /// Pastes [clipboard] onto this page in ONE atomic Undo/Redo step, assigning
   /// fresh UUIDs and selecting the pasted elements immediately.
   bool pasteLassoClipboard(
     LassoClipboardData clipboard, {
     bool applySamePageOffset = true,
-  }) {
-    if (clipboard.isEmpty) return false;
-
-    Vec2 offset = Vec2.zero;
-    if (applySamePageOffset) {
-      offset = AdvancedLassoEngine.smartDuplicateOffset(
-        bounds: clipboard.bounds,
-        pageWidth: document.pageWidth,
-        pageHeight: document.pageHeight,
+  }) =>
+      _lassoSelection.pasteClipboard(
+        clipboard,
+        applySamePageOffset: applySamePageOffset,
       );
-    } else {
-      // Keep pasted selection comfortably inside target page dimensions.
-      var dx = 0.0;
-      var dy = 0.0;
-      if (clipboard.bounds.right > document.pageWidth - 8.0) {
-        dx = (document.pageWidth - 8.0) - clipboard.bounds.right;
-      }
-      if (clipboard.bounds.left + dx < 8.0) {
-        dx = 8.0 - clipboard.bounds.left;
-      }
-      if (clipboard.bounds.bottom > document.pageHeight - 8.0) {
-        dy = (document.pageHeight - 8.0) - clipboard.bounds.bottom;
-      }
-      if (clipboard.bounds.top + dy < 8.0) {
-        dy = 8.0 - clipboard.bounds.top;
-      }
-      offset = Vec2(dx, dy);
-    }
-
-    final matrix = Transform2D.translation(offset.x, offset.y);
-    final pastedStrokes = <Stroke>[
-      for (final s in clipboard.strokes)
-        s.transformed(matrix).copyWith(
-              id: _uuid.v4(),
-              zIndex: document.allocateZIndex(),
-            ),
-    ];
-    final pastedObjects = <PageObject>[
-      for (final o in clipboard.objects)
-        AdvancedLassoEngine.transformPageObject(
-          o.copyWithLocked(false),
-          matrix,
-        ).copyWithId(_uuid.v4()),
-    ];
-
-    if (pastedStrokes.isEmpty && pastedObjects.isEmpty) return false;
-
-    final pastedStrokeIds = <String>[for (final s in pastedStrokes) s.id];
-    final pastedObjectIds = <String>[for (final o in pastedObjects) o.id];
-
-    document.executeCustomAction(
-      onApply: () {
-        if (pastedStrokes.isNotEmpty) {
-          document.insertStrokesInternal(pastedStrokes);
-        }
-        if (pastedObjects.isNotEmpty) {
-          onAddObjectsForLasso?.call(pastedObjects);
-        }
-      },
-      onRevert: () {
-        if (pastedStrokeIds.isNotEmpty) {
-          document.removeStrokeIdsInternal(pastedStrokeIds);
-        }
-        if (pastedObjectIds.isNotEmpty) {
-          onRemoveObjectsForLasso?.call(pastedObjectIds);
-        }
-      },
-    );
-
-    setLassoSelection(strokeIds: pastedStrokeIds, objectIds: pastedObjectIds);
-    diagnostics.value = diagnostics.value.copyWith(
-      strokeCount: document.strokeCount,
-      cacheRebuilds: inkCache.rebuildCount + 1,
-    );
-    _bumpCommittedLayer();
-    _toolbarStateSignal.notify();
-    return true;
-  }
 
   // --- History & page operations ---
 
