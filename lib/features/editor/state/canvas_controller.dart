@@ -16,21 +16,12 @@ import '../rendering/stroke_renderer.dart';
 import 'canvas_host.dart';
 import 'input_diagnostics.dart';
 import 'page_objects_bridge.dart';
+import 'sessions/gesture_session.dart';
+import 'sessions/laser_session.dart';
+import 'tools/laser_trail.dart';
 
 export 'input_diagnostics.dart';
-
-/// Ephemeral laser trail sample (never persisted to the page document).
-final class LaserSample {
-  const LaserSample({
-    required this.position,
-    required this.createdAtMs,
-    this.isBreak = false,
-  });
-
-  final Vec2 position;
-  final int createdAtMs;
-  final bool isBreak;
-}
+export 'tools/laser_trail.dart' show LaserSample;
 
 enum _GestureSessionKind {
   none,
@@ -41,7 +32,6 @@ enum _GestureSessionKind {
   lassoDrag,
   lassoResize,
   lassoRotate,
-  laser,
   shapeCreate,
 }
 
@@ -71,8 +61,8 @@ final class CanvasController implements CanvasHost {
 
   static const Uuid _uuid = Uuid();
   static const Duration holdToShapeDuration = Duration(milliseconds: 450);
-  static const int laserLifetimeMs = 1500;
-  static const int maxLaserSamples = 72;
+  static const int laserLifetimeMs = LaserTrail.lifetimeMs;
+  static const int maxLaserSamples = LaserTrail.maxSamples;
 
   @override
   final PageInkDocument document;
@@ -86,9 +76,11 @@ final class CanvasController implements CanvasHost {
   final _SignalNotifier _activeLayerSignal = _SignalNotifier();
   Listenable get activeLayerListenable => _activeLayerSignal;
 
+  /// Persistent page-scoped laser trail state & listenable.
+  final LaserTrail _laserTrail = LaserTrail();
+
   /// Fires ONLY for the dedicated Laser Pointer `RepaintBoundary`.
-  final _SignalNotifier _laserLayerSignal = _SignalNotifier();
-  Listenable get laserLayerListenable => _laserLayerSignal;
+  Listenable get laserLayerListenable => _laserTrail.layerListenable;
 
   /// Fires when toolbar-relevant status changes (undo/redo availability,
   /// lasso selection presence, diagnostics).
@@ -172,6 +164,7 @@ final class CanvasController implements CanvasHost {
 
   // --- Active gesture state ---
   _GestureSessionKind _session = _GestureSessionKind.none;
+  GestureSession? _activeSession;
   int? _activePointerId;
 
   // Drawing + pen gesture state
@@ -226,16 +219,13 @@ final class CanvasController implements CanvasHost {
   double? _lassoLiveRotationDegrees;
   double _lassoZoomHint = 1.0;
 
-  // Laser pointer ephemeral trail state (~1.5s fade, never persisted)
-  final List<LaserSample> _laserSamples = <LaserSample>[];
-  Timer? _laserFadeTimer;
-
   // Preset shape drag creation preview
   Vec2? _shapeCreateStart;
   ShapePageObject? _activeShapePreview;
 
   // --- Read-only getters for painters & UI ---
-  bool get isSessionActive => _session != _GestureSessionKind.none;
+  bool get isSessionActive =>
+      _activeSession != null || _session != _GestureSessionKind.none;
   int? get activePointerId => _activePointerId;
 
   StrokeStyle? get activeStyle => _activeStyle;
@@ -371,7 +361,12 @@ final class CanvasController implements CanvasHost {
     }
   }
 
-  List<LaserSample> get laserSamples => _laserSamples;
+  List<LaserSample> get laserSamples => _laserTrail.samples;
+
+  /// Drops laser samples older than [laserLifetimeMs] immediately. Safe to call
+  /// right before painting.
+  void pruneExpiredLaserSamples([int? nowMs]) => _laserTrail.pruneExpired(nowMs);
+
   ShapePageObject? get activeShapePreview => _activeShapePreview;
 
   bool get canUndo => document.canUndo;
@@ -399,7 +394,7 @@ final class CanvasController implements CanvasHost {
     bool forceEraser = false,
     double zoom = 1.0,
   }) {
-    if (_session != _GestureSessionKind.none) return;
+    if (isSessionActive) return;
     _activePointerId = pointerId;
     _lassoZoomHint = zoom.clamp(0.4, 5.0);
 
@@ -428,7 +423,7 @@ final class CanvasController implements CanvasHost {
 
     if (toolState.activeMode == EditorActiveMode.laser) {
       clearLassoSelection();
-      _beginLaser(pagePos);
+      _activeSession = LaserSession(_laserTrail, pagePos);
       return;
     }
 
@@ -478,6 +473,22 @@ final class CanvasController implements CanvasHost {
       );
     }
 
+    final activeSession = _activeSession;
+    if (activeSession != null) {
+      activeSession.update(
+        PointerSample(
+          pointerId: pointerId,
+          pagePos: pagePos,
+          pressure: pressure,
+          tiltX: tiltX,
+          tiltY: tiltY,
+          timestampMicros: timestampMicros,
+          kind: kind,
+        ),
+      );
+      return;
+    }
+
     switch (_session) {
       case _GestureSessionKind.none:
         return;
@@ -501,8 +512,6 @@ final class CanvasController implements CanvasHost {
         _updateLassoResize(pagePos);
       case _GestureSessionKind.lassoRotate:
         _updateLassoRotate(pagePos);
-      case _GestureSessionKind.laser:
-        _updateLaser(pagePos);
       case _GestureSessionKind.shapeCreate:
         _updateShapeCreate(pagePos);
     }
@@ -517,6 +526,24 @@ final class CanvasController implements CanvasHost {
     required int timestampMicros,
   }) {
     if (_activePointerId != pointerId) return;
+
+    final activeSession = _activeSession;
+    if (activeSession != null) {
+      activeSession.end(
+        PointerSample(
+          pointerId: pointerId,
+          pagePos: pagePos,
+          pressure: pressure,
+          tiltX: tiltX,
+          tiltY: tiltY,
+          timestampMicros: timestampMicros,
+          kind: diagnostics.value.lastPointerKind ?? PointerDeviceKind.unknown,
+        ),
+      );
+      _activeSession = null;
+      _activePointerId = null;
+      return;
+    }
 
     switch (_session) {
       case _GestureSessionKind.none:
@@ -539,8 +566,6 @@ final class CanvasController implements CanvasHost {
       case _GestureSessionKind.lassoResize:
       case _GestureSessionKind.lassoRotate:
         _finishLassoTransform();
-      case _GestureSessionKind.laser:
-        _finishLaser();
       case _GestureSessionKind.shapeCreate:
         _finishShapeCreate();
     }
@@ -551,6 +576,15 @@ final class CanvasController implements CanvasHost {
 
   void cancelPointer(int pointerId) {
     if (_activePointerId != pointerId) return;
+
+    final activeSession = _activeSession;
+    if (activeSession != null) {
+      activeSession.cancel();
+      _activeSession = null;
+      _activePointerId = null;
+      _activeLayerSignal.notify();
+      return;
+    }
 
     _cancelHoldToShapeTimer();
     switch (_session) {
@@ -605,8 +639,6 @@ final class CanvasController implements CanvasHost {
         _lassoLiveRotationDegrees = null;
         _bumpCommittedLayer();
         _toolbarStateSignal.notify();
-      case _GestureSessionKind.laser:
-        break;
       case _GestureSessionKind.shapeCreate:
         _shapeCreateStart = null;
         _activeShapePreview = null;
@@ -952,78 +984,6 @@ final class CanvasController implements CanvasHost {
     _activeStyle = null;
     _inputFilter = null;
     _activeLayerSignal.notify();
-  }
-
-  // --- Ephemeral Laser Pointer (~1.5s fade, capped buffer, never persisted) ---
-
-  void _beginLaser(Vec2 pagePos) {
-    _session = _GestureSessionKind.laser;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    pruneExpiredLaserSamples(now);
-    _laserSamples.add(
-      LaserSample(position: pagePos, createdAtMs: now, isBreak: true),
-    );
-    _enforceLaserCap();
-    _ensureLaserFadeTimer();
-    _laserLayerSignal.notify();
-  }
-
-  void _updateLaser(Vec2 pagePos) {
-    if (_laserSamples.isNotEmpty &&
-        _laserSamples.last.position.distanceSquaredTo(pagePos) < 9.0) {
-      return;
-    }
-    final now = DateTime.now().millisecondsSinceEpoch;
-    pruneExpiredLaserSamples(now);
-    _laserSamples.add(LaserSample(position: pagePos, createdAtMs: now));
-    _enforceLaserCap();
-    _ensureLaserFadeTimer();
-    _laserLayerSignal.notify();
-  }
-
-  void _finishLaser() {
-    // Trail continues fading naturally via _laserFadeTimer until empty.
-    _ensureLaserFadeTimer();
-  }
-
-  void _enforceLaserCap() {
-    if (_laserSamples.length > maxLaserSamples) {
-      _laserSamples.removeRange(0, _laserSamples.length - maxLaserSamples);
-    }
-  }
-
-  /// Drops laser samples older than [laserLifetimeMs] immediately. Safe to call
-  /// right before painting.
-  void pruneExpiredLaserSamples([int? nowMs]) {
-    if (_laserSamples.isEmpty) return;
-    final cutoff = (nowMs ?? DateTime.now().millisecondsSinceEpoch) -
-        laserLifetimeMs;
-    var dropCount = 0;
-    while (dropCount < _laserSamples.length &&
-        _laserSamples[dropCount].createdAtMs < cutoff) {
-      dropCount++;
-    }
-    if (dropCount > 0) {
-      _laserSamples.removeRange(0, dropCount);
-    }
-    _enforceLaserCap();
-  }
-
-  void _ensureLaserFadeTimer() {
-    if (_laserFadeTimer != null) return;
-    _laserFadeTimer = Timer.periodic(
-      const Duration(milliseconds: 16),
-      (_) => _pruneLaserTrail(),
-    );
-  }
-
-  void _pruneLaserTrail() {
-    pruneExpiredLaserSamples();
-    if (_laserSamples.isEmpty) {
-      _laserFadeTimer?.cancel();
-      _laserFadeTimer = null;
-    }
-    _laserLayerSignal.notify();
   }
 
   // --- Preset Shape Drag Creation ---
@@ -1902,14 +1862,14 @@ final class CanvasController implements CanvasHost {
   }
 
   void dispose() {
+    _activeSession?.cancel();
+    _activeSession = null;
     _cancelHoldToShapeTimer();
-    _laserFadeTimer?.cancel();
-    _laserFadeTimer = null;
+    _laserTrail.dispose();
     _clearLiveBake();
     inkCache.dispose();
     committedLayerVersion.dispose();
     _activeLayerSignal.dispose();
-    _laserLayerSignal.dispose();
     _toolbarStateSignal.dispose();
     diagnostics.dispose();
   }
