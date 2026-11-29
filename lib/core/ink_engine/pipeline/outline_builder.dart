@@ -77,10 +77,11 @@ final class FinalizedChunk {
   final List<Vec2> startCap;
 }
 
-/// Stateful, causal vector outline builder with per-stage cursors so settled
-/// live geometry is prefix-stable and identical to the committed stroke.
+/// Stateful, causal vector outline builder with a single unified stage pipeline
+/// (`_advance`) shared by causal streaming (`add`), live `tail()`, and committed
+/// `finish()`.
 ///
-/// Causal gates before any sample is marked settled:
+/// Causal gates before any sample is marked settled (`endOfStream: false`):
 /// 1. Pressure mode (`hasConstantPressure`) latches on the first
 ///    [kPressureLatchPoints] (`12`) deduplicated raw points (or all points if
 ///    fewer).
@@ -90,6 +91,10 @@ final class FinalizedChunk {
 ///    samples within `baseWidth * fE` of the current tip unsettled (plus 1 or 2
 ///    samples of binomial radius-smoothing lookahead).
 /// 4. Normals require 2 samples of tangent + blend lookahead.
+///
+/// Both [tail] and [finish] evaluate provisional smoother samples speculatively
+/// through `_advance(endOfStream: true)` and roll back all append-only buffers
+/// and stage scalars in `finally`, guaranteeing zero side effects (T5).
 final class IncrementalStrokeOutlineBuilder {
   IncrementalStrokeOutlineBuilder(
     this.style, {
@@ -273,7 +278,7 @@ final class IncrementalStrokeOutlineBuilder {
     return _buildSpeculativeOutline(tailSlice: false);
   }
 
-  _OutlineCheckpoint _saveCheckpoint() => _OutlineCheckpoint(
+  _OutlineCheckpoint _saveCheckpoint() => (
         ptsLen: _pts.length,
         vel0: _velocities.isNotEmpty ? _velocities[0] : 0.0,
         emaVelocity: _emaVelocity,
@@ -289,7 +294,6 @@ final class IncrementalStrokeOutlineBuilder {
         normalsLen: _normals.length,
         settledLeftLen: _settledLeft.length,
         settledRightLen: _settledRight.length,
-        sampleIdxLen: _sampleLeftIdx.length,
         ribbonCursor: _ribbonCursor,
       );
 
@@ -317,8 +321,8 @@ final class IncrementalStrokeOutlineBuilder {
 
     _settledLeft.length = cp.settledLeftLen;
     _settledRight.length = cp.settledRightLen;
-    _sampleLeftIdx.length = cp.sampleIdxLen;
-    _sampleRightIdx.length = cp.sampleIdxLen;
+    _sampleLeftIdx.length = cp.ribbonCursor;
+    _sampleRightIdx.length = cp.ribbonCursor;
     _ribbonCursor = cp.ribbonCursor;
   }
 
@@ -569,7 +573,7 @@ final class IncrementalStrokeOutlineBuilder {
               ? _settledRight.sublist(0, rEnd + 2)
               : _settledRight.sublist(_chunkFromRightIdx - 1, rEnd + 2);
           final startCap = isFirst
-              ? _computeStartCap(_pts[0].position, _settledRight[0])
+              ? _computeCapArc(_pts[0].position, _settledRight[0])
               : const <Vec2>[];
 
           _chunks.add(
@@ -636,44 +640,20 @@ final class IncrementalStrokeOutlineBuilder {
         // Start tail 1 segment behind the chunk cut (`_chunkFromLeftIdx - 2` /
         // `_chunkFromRightIdx - 2`) so the overlap hides the seam cleanly
         // without leaving a hairline AA crack.
-        final lOverlapStart = math.max(0, _chunkFromLeftIdx - 2);
-        final rOverlapStart = math.max(0, _chunkFromRightIdx - 2);
-        final left = _settledLeft.sublist(lOverlapStart);
-        final right = _settledRight.sublist(rOverlapStart);
-
-        final polygon = <Vec2>[...left];
-        final endCenter = _pts.last.position;
-        final endStartVec = left.last - endCenter;
-        final endRadius = endStartVec.length;
-        if (endRadius > 0.12) {
-          final startAngle = math.atan2(endStartVec.y, endStartVec.x);
-          for (var k = 1; k < _capSteps; k++) {
-            final angle = startAngle - math.pi * (k / _capSteps);
-            polygon.add(
-              Vec2(
-                endCenter.x + math.cos(angle) * endRadius,
-                endCenter.y + math.sin(angle) * endRadius,
-              ),
-            );
-          }
-        }
-        for (var i = right.length - 1; i >= 0; i--) {
-          polygon.add(right[i]);
-        }
-
-        final centerline = <Vec2>[
-          for (var i = math.max(0, _chunkFromSample - 1); i < n; i++)
-            _pts[i].position,
-        ];
-
-        return StrokeOutline(
-          polygon: polygon,
-          centerline: centerline,
-          isDot: false,
+        return _assemblePolygon(
+          left: _settledLeft,
+          right: _settledRight,
+          leftStart: math.max(0, _chunkFromLeftIdx - 2),
+          rightStart: math.max(0, _chunkFromRightIdx - 2),
+          endCenter: _pts.last.position,
+          centerline: <Vec2>[
+            for (var i = math.max(0, _chunkFromSample - 1); i < n; i++)
+              _pts[i].position,
+          ],
         );
       }
 
-      return _assembleFullPolygon(
+      return _assemblePolygon(
         left: _settledLeft,
         right: _settledRight,
         startCenter: _pts.first.position,
@@ -696,37 +676,29 @@ final class IncrementalStrokeOutlineBuilder {
     );
   }
 
-  static StrokeOutline _assembleFullPolygon({
+  /// Assembles a closed outline polygon from `[leftStart .. left.length)`
+  /// forward, a rounded end cap around [endCenter], `[rightStart .. right.length)`
+  /// reversed, and an optional rounded start cap around [startCenter] (omitted
+  /// for chunked tails whose back edge lies inside the last baked chunk).
+  static StrokeOutline _assemblePolygon({
     required List<Vec2> left,
     required List<Vec2> right,
-    required Vec2 startCenter,
     required Vec2 endCenter,
     required List<Vec2> centerline,
+    int leftStart = 0,
+    int rightStart = 0,
+    Vec2? startCenter,
   }) {
-    final polygon = <Vec2>[...left];
-
-    final endStartVec = left.last - endCenter;
-    final endRadius = endStartVec.length;
-    if (endRadius > 0.12) {
-      final startAngle = math.atan2(endStartVec.y, endStartVec.x);
-      for (var k = 1; k < _capSteps; k++) {
-        final angle = startAngle - math.pi * (k / _capSteps);
-        polygon.add(
-          Vec2(
-            endCenter.x + math.cos(angle) * endRadius,
-            endCenter.y + math.sin(angle) * endRadius,
-          ),
-        );
-      }
-    }
-
-    for (var i = right.length - 1; i >= 0; i--) {
+    final polygon = <Vec2>[
+      for (var i = leftStart; i < left.length; i++) left[i],
+    ];
+    polygon.addAll(_computeCapArc(endCenter, left.last));
+    for (var i = right.length - 1; i >= rightStart; i--) {
       polygon.add(right[i]);
     }
-
-    final startCap = _computeStartCap(startCenter, right.first);
-    polygon.addAll(startCap);
-
+    if (startCenter != null) {
+      polygon.addAll(_computeCapArc(startCenter, right[rightStart]));
+    }
     return StrokeOutline(
       polygon: polygon,
       centerline: centerline,
@@ -734,18 +706,18 @@ final class IncrementalStrokeOutlineBuilder {
     );
   }
 
-  static List<Vec2> _computeStartCap(Vec2 startCenter, Vec2 rightFirst) {
-    final startVec = rightFirst - startCenter;
-    final startRadius = startVec.length;
-    if (startRadius <= 0.12) return const <Vec2>[];
+  /// Computes a semicircular rounded cap arc sweeping clockwise (`-pi`) around
+  /// [center] starting from [fromVertex].
+  static List<Vec2> _computeCapArc(Vec2 center, Vec2 fromVertex) {
+    final startVec = fromVertex - center;
+    final radius = startVec.length;
+    if (radius <= 0.12) return const <Vec2>[];
     final startAngle = math.atan2(startVec.y, startVec.x);
     return <Vec2>[
       for (var k = 1; k < _capSteps; k++)
         Vec2(
-          startCenter.x +
-              math.cos(startAngle - math.pi * (k / _capSteps)) * startRadius,
-          startCenter.y +
-              math.sin(startAngle - math.pi * (k / _capSteps)) * startRadius,
+          center.x + math.cos(startAngle - math.pi * (k / _capSteps)) * radius,
+          center.y + math.sin(startAngle - math.pi * (k / _capSteps)) * radius,
         ),
     ];
   }
@@ -754,62 +726,36 @@ final class IncrementalStrokeOutlineBuilder {
     Vec2 center,
     double radius, {
     int segments = 16,
-  }) {
-    final pts = <Vec2>[];
-    for (var i = 0; i < segments; i++) {
-      final angle = (2.0 * math.pi * i) / segments;
-      pts.add(
-        Vec2(
-          center.x + math.cos(angle) * radius,
-          center.y + math.sin(angle) * radius,
-        ),
-      );
-    }
-    return pts;
-  }
+  }) =>
+      <Vec2>[
+        for (var i = 0; i < segments; i++)
+          Vec2(
+            center.x + math.cos((2.0 * math.pi * i) / segments) * radius,
+            center.y + math.sin((2.0 * math.pi * i) / segments) * radius,
+          ),
+      ];
 }
 
-/// Lightweight snapshot of append-only list lengths and mutable stage scalars
-/// taken before speculative `endOfStream` evaluation and restored in `finally`.
-final class _OutlineCheckpoint {
-  const _OutlineCheckpoint({
-    required this.ptsLen,
-    required this.vel0,
-    required this.emaVelocity,
-    required this.pressuresLen,
-    required this.simP,
-    required this.pressureLatched,
-    required this.latchedConstantPressure,
-    required this.rawRadiiLen,
-    required this.smoothRadii1Len,
-    required this.smoothRadii2Len,
-    required this.rawNormalsLen,
-    required this.prevRawNormal,
-    required this.normalsLen,
-    required this.settledLeftLen,
-    required this.settledRightLen,
-    required this.sampleIdxLen,
-    required this.ribbonCursor,
-  });
-
-  final int ptsLen;
-  final double vel0;
-  final double emaVelocity;
-  final int pressuresLen;
-  final double simP;
-  final bool pressureLatched;
-  final bool latchedConstantPressure;
-  final int rawRadiiLen;
-  final int smoothRadii1Len;
-  final int smoothRadii2Len;
-  final int rawNormalsLen;
-  final Vec2 prevRawNormal;
-  final int normalsLen;
-  final int settledLeftLen;
-  final int settledRightLen;
-  final int sampleIdxLen;
-  final int ribbonCursor;
-}
+/// Snapshot of append-only buffer lengths and mutable stage scalars taken
+/// before speculative `endOfStream` evaluation and restored in `finally`.
+typedef _OutlineCheckpoint = ({
+  int ptsLen,
+  double vel0,
+  double emaVelocity,
+  int pressuresLen,
+  double simP,
+  bool pressureLatched,
+  bool latchedConstantPressure,
+  int rawRadiiLen,
+  int smoothRadii1Len,
+  int smoothRadii2Len,
+  int rawNormalsLen,
+  Vec2 prevRawNormal,
+  int normalsLen,
+  int settledLeftLen,
+  int settledRightLen,
+  int ribbonCursor,
+});
 
 /// Builds organic, variable-width outline polygons from raw [StrokePoint]s
 /// via [IncrementalStrokeOutlineBuilder]:
