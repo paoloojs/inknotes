@@ -278,6 +278,57 @@ final class IncrementalStrokeOutlineBuilder {
     return _buildFullOutline();
   }
 
+  // ignore: unused_element
+  _OutlineCheckpoint _saveCheckpoint() => _OutlineCheckpoint(
+        ptsLen: _pts.length,
+        vel0: _velocities.isNotEmpty ? _velocities[0] : 0.0,
+        emaVelocity: _emaVelocity,
+        pressuresLen: _pressures.length,
+        simP: _simP,
+        pressureLatched: _pressureLatched,
+        latchedConstantPressure: _latchedConstantPressure,
+        rawRadiiLen: _rawRadii.length,
+        smoothRadii1Len: _smoothRadii1.length,
+        smoothRadii2Len: _smoothRadii2.length,
+        rawNormalsLen: _rawNormals.length,
+        prevRawNormal: _prevRawNormal,
+        normalsLen: _normals.length,
+        settledLeftLen: _settledLeft.length,
+        settledRightLen: _settledRight.length,
+        sampleIdxLen: _sampleLeftIdx.length,
+        ribbonCursor: _ribbonCursor,
+      );
+
+  // ignore: unused_element
+  void _restoreCheckpoint(_OutlineCheckpoint cp) {
+    _pts.length = cp.ptsLen;
+    _cumLen.length = cp.ptsLen;
+    _velocities.length = cp.ptsLen;
+    if (cp.ptsLen > 0) {
+      _velocities[0] = cp.vel0;
+    }
+    _emaVelocity = cp.emaVelocity;
+
+    _pressures.length = cp.pressuresLen;
+    _simP = cp.simP;
+    _pressureLatched = cp.pressureLatched;
+    _latchedConstantPressure = cp.latchedConstantPressure;
+
+    _rawRadii.length = cp.rawRadiiLen;
+    _smoothRadii1.length = cp.smoothRadii1Len;
+    _smoothRadii2.length = cp.smoothRadii2Len;
+
+    _rawNormals.length = cp.rawNormalsLen;
+    _prevRawNormal = cp.prevRawNormal;
+    _normals.length = cp.normalsLen;
+
+    _settledLeft.length = cp.settledLeftLen;
+    _settledRight.length = cp.settledRightLen;
+    _sampleLeftIdx.length = cp.sampleIdxLen;
+    _sampleRightIdx.length = cp.sampleIdxLen;
+    _ribbonCursor = cp.ribbonCursor;
+  }
+
   void _appendFinalizedPoint(StrokePoint pt) {
     if (_pts.isEmpty) {
       _pts.add(pt);
@@ -1120,6 +1171,49 @@ final class IncrementalStrokeOutlineBuilder {
     }
     return pts;
   }
+}
+
+/// Lightweight snapshot of append-only list lengths and mutable stage scalars
+/// taken before speculative `endOfStream` evaluation and restored in `finally`.
+// ignore: unused_element
+final class _OutlineCheckpoint {
+  const _OutlineCheckpoint({
+    required this.ptsLen,
+    required this.vel0,
+    required this.emaVelocity,
+    required this.pressuresLen,
+    required this.simP,
+    required this.pressureLatched,
+    required this.latchedConstantPressure,
+    required this.rawRadiiLen,
+    required this.smoothRadii1Len,
+    required this.smoothRadii2Len,
+    required this.rawNormalsLen,
+    required this.prevRawNormal,
+    required this.normalsLen,
+    required this.settledLeftLen,
+    required this.settledRightLen,
+    required this.sampleIdxLen,
+    required this.ribbonCursor,
+  });
+
+  final int ptsLen;
+  final double vel0;
+  final double emaVelocity;
+  final int pressuresLen;
+  final double simP;
+  final bool pressureLatched;
+  final bool latchedConstantPressure;
+  final int rawRadiiLen;
+  final int smoothRadii1Len;
+  final int smoothRadii2Len;
+  final int rawNormalsLen;
+  final Vec2 prevRawNormal;
+  final int normalsLen;
+  final int settledLeftLen;
+  final int settledRightLen;
+  final int sampleIdxLen;
+  final int ribbonCursor;
 }
 
 /// Builds organic, variable-width outline polygons from raw [StrokePoint]s
