@@ -614,15 +614,18 @@ class ToolbarReadOnlyPill extends StatelessWidget {
   }
 }
 
-/// Discreet micro-indicator showing live debounced autosave status
+/// Discreet fixed-size micro-indicator showing live debounced autosave status
 /// (`Saving…` / `Saved`) driven by its own [ValueListenable] so it never
-/// rebuilds the canvas.
+/// rebuilds the canvas or triggers any layout reflow when status changes.
 class ToolbarSaveStatusBadge extends StatelessWidget {
   const ToolbarSaveStatusBadge({
     super.key,
     required this.saveStatus,
     required this.isDark,
   });
+
+  static const double fixedWidth = 112.0;
+  static const double fixedHeight = 28.0;
 
   final ValueListenable<NotebookSaveStatus> saveStatus;
   final bool isDark;
@@ -634,48 +637,77 @@ class ToolbarSaveStatusBadge extends StatelessWidget {
         isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB);
     final savedColor =
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final pillBg = isDark
+        ? const Color(0xFF181F2B).withValues(alpha: 0.90)
+        : Colors.white.withValues(alpha: 0.90);
+    final pillBorder =
+        isDark ? const Color(0xFF2B3548) : const Color(0xFFE2E8F0);
 
-    return ValueListenableBuilder<NotebookSaveStatus>(
-      valueListenable: saveStatus,
-      builder: (context, status, _) {
-        if (status == NotebookSaveStatus.idle) {
-          return const SizedBox.shrink();
-        }
-        final isSaving = status == NotebookSaveStatus.saving;
-        final color = isSaving ? savingColor : savedColor;
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (isSaving)
-                SizedBox(
-                  width: 11,
-                  height: 11,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 1.8,
-                    color: color,
+    return SizedBox(
+      width: fixedWidth,
+      height: fixedHeight,
+      child: ValueListenableBuilder<NotebookSaveStatus>(
+        valueListenable: saveStatus,
+        builder: (context, status, _) {
+          final isIdle = status == NotebookSaveStatus.idle;
+          final isSaving = status == NotebookSaveStatus.saving;
+          final color = isSaving ? savingColor : savedColor;
+
+          return AnimatedOpacity(
+            opacity: isIdle ? 0.0 : 1.0,
+            duration: const Duration(milliseconds: 160),
+            child: isIdle
+                ? const SizedBox.shrink()
+                : Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      height: fixedHeight,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: pillBg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: pillBorder),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (isSaving)
+                            SizedBox(
+                              width: 11,
+                              height: 11,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 1.8,
+                                color: color,
+                              ),
+                            )
+                          else
+                            Icon(
+                              Icons.cloud_done_outlined,
+                              size: 14,
+                              color: color,
+                            ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              isSaving
+                                  ? l10n.saveStatusSaving
+                                  : l10n.saveStatusSaved,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: color,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                )
-              else
-                Icon(
-                  Icons.cloud_done_outlined,
-                  size: 14,
-                  color: color,
-                ),
-              const SizedBox(width: 4),
-              Text(
-                isSaving ? l10n.saveStatusSaving : l10n.saveStatusSaved,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: color,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

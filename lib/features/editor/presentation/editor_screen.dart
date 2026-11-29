@@ -23,6 +23,7 @@ import '../state/viewport_controller.dart';
 import 'widgets/editor_toolbar.dart';
 import 'widgets/page_canvas_view.dart';
 import 'widgets/page_thumbnails_drawer.dart';
+import 'widgets/toolbar_action_buttons.dart';
 
 /// Multi-page notebook editor screen with vector templates, PDF background
 /// import (`pdfrx` + `file_picker`), silent background `.ink` autosave,
@@ -73,6 +74,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       _notebookController = NotebookEditorController();
     }
     _notebookController.addListener(_onNotebookChanged);
+    HardwareKeyboard.instance.addHandler(_handleHardwareKeyEvent);
   }
 
   void _onNotebookChanged() {
@@ -88,6 +90,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleHardwareKeyEvent);
     unawaited(_wakeLockService.setEnabled(false));
     _notebookController.removeListener(_onNotebookChanged);
     _notebookController.dispose();
@@ -104,34 +107,105 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     return focusContext.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
-  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    if (_isTypingInTextField()) return KeyEventResult.ignored;
+  bool _handleHardwareKeyEvent(KeyEvent event) {
+    if (!mounted) return false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    if (_isTypingInTextField()) return false;
+
+    final isDown = event is KeyDownEvent;
+    final isRepeat = event is KeyRepeatEvent;
+    if (!isDown && !isRepeat) return false;
 
     final hw = HardwareKeyboard.instance;
-    if (hw.isControlPressed || hw.isMetaPressed || hw.isAltPressed) {
-      return KeyEventResult.ignored;
-    }
-
+    final isCtrlOrMeta = hw.isControlPressed || hw.isMetaPressed;
+    final isShift = hw.isShiftPressed;
+    final isAlt = hw.isAltPressed;
     final key = event.logicalKey;
-    final int? slotIndex;
-    if (key == LogicalKeyboardKey.digit1 || key == LogicalKeyboardKey.numpad1) {
-      slotIndex = 0;
-    } else if (key == LogicalKeyboardKey.digit2 ||
-        key == LogicalKeyboardKey.numpad2) {
-      slotIndex = 1;
-    } else if (key == LogicalKeyboardKey.digit3 ||
-        key == LogicalKeyboardKey.numpad3) {
-      slotIndex = 2;
-    } else {
-      slotIndex = null;
+
+    // Undo / Redo (allow KeyRepeatEvent for smooth multi-step undo/redo).
+    if (isCtrlOrMeta && !isAlt) {
+      if (key == LogicalKeyboardKey.keyZ) {
+        if (_isReadOnly) return false;
+        if (isShift) {
+          _handleRedoShortcut();
+        } else {
+          _handleUndoShortcut();
+        }
+        return true;
+      }
+      if (key == LogicalKeyboardKey.keyY && !isShift) {
+        if (_isReadOnly) return false;
+        _handleRedoShortcut();
+        return true;
+      }
+      if (isDown && !isShift) {
+        if (key == LogicalKeyboardKey.keyC) {
+          _handleCopyShortcut();
+          return true;
+        }
+        if (key == LogicalKeyboardKey.keyX) {
+          if (_isReadOnly) return false;
+          _handleCutShortcut();
+          return true;
+        }
+        if (key == LogicalKeyboardKey.keyV) {
+          if (_isReadOnly) return false;
+          _handlePasteShortcut();
+          return true;
+        }
+      }
+      return false;
     }
 
-    if (slotIndex != null) {
-      ref.read(editorToolProvider.notifier).selectPenSlot(slotIndex);
-      return KeyEventResult.handled;
+    if (isAlt) return false;
+
+    // Page navigation (allow KeyRepeatEvent).
+    if (!isShift && key == LogicalKeyboardKey.pageUp) {
+      _notebookController.previousPage();
+      return true;
     }
-    return KeyEventResult.ignored;
+    if (!isShift && key == LogicalKeyboardKey.pageDown) {
+      _notebookController.nextPage();
+      return true;
+    }
+
+    if (!isDown) return false;
+
+    // Quick Pen Slots 1 / 2 / 3 (top row & numpad), blocked in Read-Only mode.
+    if (!isShift) {
+      final int? slotIndex;
+      if (key == LogicalKeyboardKey.digit1 ||
+          key == LogicalKeyboardKey.numpad1) {
+        slotIndex = 0;
+      } else if (key == LogicalKeyboardKey.digit2 ||
+          key == LogicalKeyboardKey.numpad2) {
+        slotIndex = 1;
+      } else if (key == LogicalKeyboardKey.digit3 ||
+          key == LogicalKeyboardKey.numpad3) {
+        slotIndex = 2;
+      } else {
+        slotIndex = null;
+      }
+
+      if (slotIndex != null) {
+        if (_isReadOnly) return false;
+        ref.read(editorToolProvider.notifier).selectPenSlot(slotIndex);
+        return true;
+      }
+    }
+
+    if (key == LogicalKeyboardKey.escape) {
+      _handleEscapeShortcut();
+      return true;
+    }
+    if (key == LogicalKeyboardKey.delete ||
+        key == LogicalKeyboardKey.backspace) {
+      if (_isReadOnly) return false;
+      _handleDeleteShortcut();
+      return true;
+    }
+
+    return false;
   }
 
   bool get _isReadOnly => ref.read(editorToolProvider).readOnlyMode;
@@ -582,40 +656,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           unawaited(_notebookController.flushPendingSaves());
         }
       },
-      child: CallbackShortcuts(
-        bindings: <ShortcutActivator, VoidCallback>{
-          const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
-              _handleUndoShortcut,
-          const SingleActivator(LogicalKeyboardKey.keyY, control: true):
-              _handleRedoShortcut,
-          const SingleActivator(
-            LogicalKeyboardKey.keyZ,
-            control: true,
-            shift: true,
-          ): _handleRedoShortcut,
-          const SingleActivator(LogicalKeyboardKey.keyC, control: true):
-              _handleCopyShortcut,
-          const SingleActivator(LogicalKeyboardKey.keyX, control: true):
-              _handleCutShortcut,
-          const SingleActivator(LogicalKeyboardKey.keyV, control: true):
-              _handlePasteShortcut,
-          const SingleActivator(LogicalKeyboardKey.escape):
-              _handleEscapeShortcut,
-          const SingleActivator(LogicalKeyboardKey.delete):
-              _handleDeleteShortcut,
-          const SingleActivator(LogicalKeyboardKey.backspace):
-              _handleDeleteShortcut,
-          const SingleActivator(LogicalKeyboardKey.pageUp):
-              _notebookController.previousPage,
-          const SingleActivator(LogicalKeyboardKey.pageDown):
-              _notebookController.nextPage,
-        },
-        child: Focus(
-          autofocus: true,
-          onKeyEvent: _handleKeyEvent,
-          child: Scaffold(
-            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-            body: SafeArea(
+      child: Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: SafeArea(
               child: ListenableBuilder(
                 listenable: _notebookController,
                 builder: (context, _) {
@@ -713,6 +756,21 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                           ),
                         ),
 
+                      // Discreet fixed-width autosave indicator in dedicated
+                      // bottom-left corner (outside toolbar row, zero reflow).
+                      Positioned(
+                        left: 16,
+                        bottom: showDiagnostics ? 54 : 14,
+                        child: IgnorePointer(
+                          child: ToolbarSaveStatusBadge(
+                            key: const Key('editor_save_status_indicator'),
+                            saveStatus: _notebookController.saveStatus,
+                            isDark: Theme.of(context).brightness ==
+                                Brightness.dark,
+                          ),
+                        ),
+                      ),
+
                       // Dedicated floating Zoom mini-pill (bottom-right)
                       Positioned(
                         right: 16,
@@ -787,8 +845,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 },
               ),
             ),
-          ),
-        ),
       ),
     );
   }

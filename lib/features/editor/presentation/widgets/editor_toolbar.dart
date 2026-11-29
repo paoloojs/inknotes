@@ -323,12 +323,6 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                       onTap: () => notebook.addBlankPage(),
                     ),
 
-                    ToolbarSaveStatusBadge(
-                      key: const Key('editor_save_status_indicator'),
-                      saveStatus: notebook.saveStatus,
-                      isDark: isDark,
-                    ),
-
                     ActivePageMenuButton(
                       notebook: notebook,
                       activePage: activePage,

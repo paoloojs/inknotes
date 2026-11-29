@@ -247,6 +247,159 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       },
     );
+
+    testWidgets(
+      'Undo/Redo (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z) and 1/2/3 work after tapping toolbar buttons without canvas focus, but remain blocked in EditableText and Read-Only',
+      (tester) async {
+        final tempDir = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('inknotes_m8_hwkeys_'),
+        );
+        addTearDown(() async {
+          await tester.runAsync(() async {
+            if (tempDir != null && await tempDir.exists()) {
+              await tempDir.delete(recursive: true);
+            }
+          });
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            appDirectoriesProvider.overrideWithValue(
+              AppDirectories(overrideRootDir: tempDir),
+            ),
+            screenWakeLockServiceProvider.overrideWithValue(
+              const NoopScreenWakeLockService(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const InkNotesApp(home: EditorScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final canvasState = tester.state<PageCanvasViewState>(
+          find.byType(PageCanvasView),
+        );
+        final doc = canvasState.widget.notebookController.currentPage
+            .canvasController.document;
+        doc.addStroke(
+          Stroke(
+            id: 'undo-test-stroke',
+            style: const StrokeStyle(
+              toolType: InkToolType.fountainPen,
+              colorArgb: 0xFF1A1D24,
+              baseWidth: 3.0,
+            ),
+            points: const <StrokePoint>[
+              StrokePoint(x: 50, y: 50),
+              StrokePoint(x: 150, y: 80),
+            ],
+          ),
+        );
+        expect(doc.strokeCount, 1);
+
+        // Tap a toolbar button (moves focus away from canvas) and unfocus so
+        // primaryFocus falls back to the outer Navigator FocusScope (the exact
+        // state where widget-local Focus/CallbackShortcuts stopped receiving keys).
+        await tester.tap(find.byKey(const Key('toolbar_eraser_button')));
+        await tester.pump();
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump();
+        expect(FocusManager.instance.primaryFocus, isA<FocusScopeNode>());
+
+        // 1/2/3 (including numpad) still work globally with no focused widget.
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+        await tester.pump();
+        expect(container.read(editorToolProvider).activePenSlotIndex, 1);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.numpad3);
+        await tester.pump();
+        expect(container.read(editorToolProvider).activePenSlotIndex, 2);
+
+        // Ctrl+Z undoes, Ctrl+Y redoes, Ctrl+Shift+Z redoes without canvas focus.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+        expect(doc.strokeCount, 0);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyY);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+        expect(doc.strokeCount, 1);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+        expect(doc.strokeCount, 0);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+        expect(doc.strokeCount, 1);
+
+        // In Read-Only mode, Ctrl+Z and 1/2/3 are blocked.
+        container.read(editorToolProvider.notifier).setReadOnlyMode(true);
+        await tester.pump();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+        await tester.pump();
+        expect(doc.strokeCount, 1);
+        expect(container.read(editorToolProvider).activePenSlotIndex, 2);
+
+        container.read(editorToolProvider.notifier).setReadOnlyMode(false);
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).flushSave(),
+        );
+
+        // Inside an EditableText (modal dialog), Ctrl+Z and 1/2/3 are blocked.
+        final textCtrl = TextEditingController();
+        addTearDown(textCtrl.dispose);
+        final editorCtx = tester.element(find.byType(EditorScreen));
+        showDialog<void>(
+          context: editorCtx,
+          builder: (_) => AlertDialog(
+            content: TextField(
+              key: const Key('m8_hw_guard_field'),
+              controller: textCtrl,
+              autofocus: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+        await tester.pump();
+        expect(doc.strokeCount, 1);
+        expect(container.read(editorToolProvider).activePenSlotIndex, 2);
+
+        Navigator.of(editorCtx).pop();
+        await tester.pumpAndSettle();
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).flushSave(),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
   });
 
   group('M8: Read-Only Mode & Lock Zoom', () {
@@ -677,6 +830,79 @@ void main() {
       await tester.pump();
       expect(find.text(l10n.saveStatusSaved), findsOneWidget);
     });
+
+    testWidgets(
+      'saveStatus transitions (idle -> saving -> saved) never shift toolbar button positions',
+      (tester) async {
+        final tempDir = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('inknotes_m8_reflow_'),
+        );
+        addTearDown(() async {
+          await tester.runAsync(() async {
+            if (tempDir != null && await tempDir.exists()) {
+              await tempDir.delete(recursive: true);
+            }
+          });
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            appDirectoriesProvider.overrideWithValue(
+              AppDirectories(overrideRootDir: tempDir),
+            ),
+            screenWakeLockServiceProvider.overrideWithValue(
+              const NoopScreenWakeLockService(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.binding.setSurfaceSize(const Size(1440, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const InkNotesApp(home: EditorScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final canvasState = tester.state<PageCanvasViewState>(
+          find.byType(PageCanvasView),
+        );
+        final saveStatus = canvasState.widget.notebookController.saveStatus;
+
+        final penSlot1 = find.byKey(const Key('toolbar_pen_slot_1'));
+        final eraserBtn = find.byKey(const Key('toolbar_eraser_button'));
+        final lassoBtn = find.byKey(const Key('toolbar_lasso_button'));
+        final saveBadge = find.byKey(const Key('editor_save_status_indicator'));
+
+        final posPenIdle = tester.getTopLeft(penSlot1);
+        final posEraserIdle = tester.getTopLeft(eraserBtn);
+        final posLassoIdle = tester.getTopLeft(lassoBtn);
+        final sizeBadgeIdle = tester.getSize(saveBadge);
+
+        // Transition idle -> saving.
+        saveStatus.value = NotebookSaveStatus.saving;
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(tester.getTopLeft(penSlot1), equals(posPenIdle));
+        expect(tester.getTopLeft(eraserBtn), equals(posEraserIdle));
+        expect(tester.getTopLeft(lassoBtn), equals(posLassoIdle));
+        expect(tester.getSize(saveBadge), equals(sizeBadgeIdle));
+
+        // Transition saving -> saved.
+        saveStatus.value = NotebookSaveStatus.saved;
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(tester.getTopLeft(penSlot1), equals(posPenIdle));
+        expect(tester.getTopLeft(eraserBtn), equals(posEraserIdle));
+        expect(tester.getTopLeft(lassoBtn), equals(posLassoIdle));
+        expect(tester.getSize(saveBadge), equals(sizeBadgeIdle));
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
   });
 
   group('M8: 4-Edge Directional "Back to Page" Pill & 280ms Animation', () {
