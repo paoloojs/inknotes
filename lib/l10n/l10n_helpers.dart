@@ -24,6 +24,9 @@ String localizedPaperTemplateLabel(AppLocalizations l10n, PaperTemplate t) =>
       PaperTemplate.gridSmall => l10n.templateGridSmall,
       PaperTemplate.dotted => l10n.templateDotted,
       PaperTemplate.hexagonal => l10n.templateHexagonal,
+      PaperTemplate.engineeringGrid => l10n.templateEngineeringGrid,
+      PaperTemplate.isometric => l10n.templateIsometric,
+      PaperTemplate.cornell => l10n.templateCornell,
     };
 
 String localizedPageBackgroundLabel(AppLocalizations l10n, PageBackground bg) =>

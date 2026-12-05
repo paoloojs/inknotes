@@ -31,6 +31,7 @@ final class Notebook {
     this.defaultBackground = PageBackground.white,
     this.sourcePdfRelPath,
     this.isFavorite = false,
+    this.isPinned = false,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -45,6 +46,7 @@ final class Notebook {
   final PageBackground defaultBackground;
   final String? sourcePdfRelPath;
   final bool isFavorite;
+  final bool isPinned;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -55,5 +57,41 @@ final class Notebook {
   PageStyle get defaultPageStyle => PageStyle(
         template: defaultTemplate,
         background: defaultBackground,
+      );
+
+  Notebook copyWith({
+    String? id,
+    String? title,
+    String? folderId,
+    bool clearFolderId = false,
+    NotebookType? notebookType,
+    int? coverColorArgb,
+    PaperTemplate? defaultTemplate,
+    PageBackground? defaultBackground,
+    String? sourcePdfRelPath,
+    bool clearSourcePdfRelPath = false,
+    bool? isFavorite,
+    bool? isPinned,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    DateTime? deletedAt,
+    bool clearDeletedAt = false,
+  }) =>
+      Notebook(
+        id: id ?? this.id,
+        title: title ?? this.title,
+        folderId: clearFolderId ? null : (folderId ?? this.folderId),
+        notebookType: notebookType ?? this.notebookType,
+        coverColorArgb: coverColorArgb ?? this.coverColorArgb,
+        defaultTemplate: defaultTemplate ?? this.defaultTemplate,
+        defaultBackground: defaultBackground ?? this.defaultBackground,
+        sourcePdfRelPath: clearSourcePdfRelPath
+            ? null
+            : (sourcePdfRelPath ?? this.sourcePdfRelPath),
+        isFavorite: isFavorite ?? this.isFavorite,
+        isPinned: isPinned ?? this.isPinned,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+        deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
       );
 }

@@ -92,14 +92,17 @@ final class LibraryRepository {
     switch (sort) {
       case LibrarySortOption.modifiedDesc:
         query.orderBy([
+          (n) => OrderingTerm.desc(n.isPinned),
           (n) => OrderingTerm.desc(n.updatedAt),
         ]);
       case LibrarySortOption.nameAsc:
         query.orderBy([
+          (n) => OrderingTerm.desc(n.isPinned),
           (n) => OrderingTerm.asc(n.title.lower()),
         ]);
       case LibrarySortOption.typeAsc:
         query.orderBy([
+          (n) => OrderingTerm.desc(n.isPinned),
           (n) => OrderingTerm.asc(n.notebookType),
           (n) => OrderingTerm.asc(n.title.lower()),
         ]);
@@ -108,9 +111,12 @@ final class LibraryRepository {
     return query.watch().map((rows) {
       final mapped = rows.map(_mapNotebook).toList();
       if (sort == LibrarySortOption.typeAsc) {
-        // Group by (notebookType, hasPdf) then alphabetical title so PDFs,
-        // notebooks, and future whiteboards cluster cleanly together.
+        // Group pinned notebooks first, then by (notebookType, hasPdf) and
+        // alphabetical title so PDFs, notebooks, and future whiteboards
+        // cluster cleanly together.
         mapped.sort((a, b) {
+          final pinCmp = (b.isPinned ? 1 : 0).compareTo(a.isPinned ? 1 : 0);
+          if (pinCmp != 0) return pinCmp;
           final typeCmp = a.notebookType.index.compareTo(b.notebookType.index);
           if (typeCmp != 0) return typeCmp;
           final pdfCmp = (a.hasPdf ? 1 : 0).compareTo(b.hasPdf ? 1 : 0);
@@ -395,6 +401,8 @@ final class LibraryRepository {
     int coverColorArgb = 0xFF1E293B,
     PaperTemplate defaultTemplate = PaperTemplate.dotted,
     PageBackground defaultBackground = PageBackground.white,
+    double widthPt = 595.0,
+    double heightPt = 842.0,
     bool createStarterPage = true,
   }) async {
     final now = DateTime.now();
@@ -422,6 +430,8 @@ final class LibraryRepository {
                 id: pageId,
                 notebookId: notebookId,
                 pageIndex: 0,
+                widthPt: Value(widthPt),
+                heightPt: Value(heightPt),
                 templateType: Value(defaultTemplate.name),
                 backgroundType: Value(defaultBackground.name),
                 inkFileRelPath:
@@ -464,6 +474,35 @@ final class LibraryRepository {
         updatedAt: Value(DateTime.now()),
       ),
     );
+  }
+
+  Future<void> setNotebookPinned(
+    String notebookId, {
+    required bool isPinned,
+  }) async {
+    await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
+        .write(
+      db.NotebooksCompanion(
+        isPinned: Value(isPinned),
+      ),
+    );
+  }
+
+  Future<bool> toggleNotebookPinned(String notebookId) {
+    return _db.transaction(() async {
+      final row = await (_db.select(_db.notebooks)
+            ..where((n) => n.id.equals(notebookId)))
+          .getSingleOrNull();
+      if (row == null) return false;
+      final nextPinned = !row.isPinned;
+      await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
+          .write(
+        db.NotebooksCompanion(
+          isPinned: Value(nextPinned),
+        ),
+      );
+      return nextPinned;
+    });
   }
 
   Future<void> moveNotebookToFolder(String notebookId, String? folderId) async {
@@ -823,6 +862,7 @@ final class LibraryRepository {
         defaultBackground: PageBackground.fromStorageName(row.defaultBackground),
         sourcePdfRelPath: row.sourcePdfRelPath,
         isFavorite: row.isFavorite,
+        isPinned: row.isPinned,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
         deletedAt: row.deletedAt,

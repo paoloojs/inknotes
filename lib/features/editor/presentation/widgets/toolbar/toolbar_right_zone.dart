@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../toolbar_action_buttons.dart';
 
-/// Fixed right zone of the floating editor toolbar: Read-Only mode toggle and
-/// Tuning/Settings popover trigger.
+/// Fixed right zone of the floating editor toolbar: Read-Only mode toggle,
+/// Tuning/Settings popover trigger, and Keyboard Shortcuts Help trigger.
 class ToolbarRightZone extends StatelessWidget {
   const ToolbarRightZone({
     super.key,
@@ -16,6 +16,7 @@ class ToolbarRightZone extends StatelessWidget {
     required this.fgMuted,
     required this.onToggleReadOnly,
     required this.onToggleTuning,
+    this.onShowShortcuts,
   });
 
   final bool readOnlyMode;
@@ -26,6 +27,7 @@ class ToolbarRightZone extends StatelessWidget {
   final Color fgMuted;
   final VoidCallback onToggleReadOnly;
   final VoidCallback onToggleTuning;
+  final VoidCallback? onShowShortcuts;
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +55,16 @@ class ToolbarRightZone extends StatelessWidget {
           isDark: isDark,
           onTap: onToggleTuning,
         ),
+        if (onShowShortcuts != null) ...[
+          const SizedBox(width: 2),
+          ToolbarIconAction(
+            key: const Key('toolbar_shortcuts_button'),
+            icon: Icons.help_outline_rounded,
+            tooltip: l10n.toolbarShortcutsTooltip,
+            isDark: isDark,
+            onTap: onShowShortcuts!,
+          ),
+        ],
       ],
     );
   }

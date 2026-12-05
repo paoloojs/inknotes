@@ -2581,6 +2581,264 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Drag to rotate (snaps at 15°)'**
   String get shapeBarRotateTooltip;
+
+  /// No description provided for @templateEngineeringGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Engineering 5×5'**
+  String get templateEngineeringGrid;
+
+  /// No description provided for @templateIsometric.
+  ///
+  /// In en, this message translates to:
+  /// **'Isometric'**
+  String get templateIsometric;
+
+  /// No description provided for @templateCornell.
+  ///
+  /// In en, this message translates to:
+  /// **'Cornell Notes'**
+  String get templateCornell;
+
+  /// No description provided for @createNotebookPageSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Page size'**
+  String get createNotebookPageSize;
+
+  /// No description provided for @createNotebookOrientation.
+  ///
+  /// In en, this message translates to:
+  /// **'Orientation'**
+  String get createNotebookOrientation;
+
+  /// No description provided for @pageSizeA4.
+  ///
+  /// In en, this message translates to:
+  /// **'A4'**
+  String get pageSizeA4;
+
+  /// No description provided for @pageSizeA5.
+  ///
+  /// In en, this message translates to:
+  /// **'A5'**
+  String get pageSizeA5;
+
+  /// No description provided for @pageSizeUsLetter.
+  ///
+  /// In en, this message translates to:
+  /// **'US Letter'**
+  String get pageSizeUsLetter;
+
+  /// No description provided for @pageSizeWidescreen.
+  ///
+  /// In en, this message translates to:
+  /// **'16:9'**
+  String get pageSizeWidescreen;
+
+  /// No description provided for @pageOrientationPortrait.
+  ///
+  /// In en, this message translates to:
+  /// **'Portrait'**
+  String get pageOrientationPortrait;
+
+  /// No description provided for @pageOrientationLandscape.
+  ///
+  /// In en, this message translates to:
+  /// **'Landscape'**
+  String get pageOrientationLandscape;
+
+  /// No description provided for @libraryViewGridTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid view'**
+  String get libraryViewGridTooltip;
+
+  /// No description provided for @libraryViewListTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'List view'**
+  String get libraryViewListTooltip;
+
+  /// No description provided for @libraryKeepFoldersOnTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep folders on top'**
+  String get libraryKeepFoldersOnTop;
+
+  /// No description provided for @librarySectionPinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get librarySectionPinned;
+
+  /// No description provided for @librarySectionNotebooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Notebooks'**
+  String get librarySectionNotebooks;
+
+  /// No description provided for @notebookCardPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin to top'**
+  String get notebookCardPin;
+
+  /// No description provided for @notebookCardUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get notebookCardUnpin;
+
+  /// No description provided for @notebookCardPinnedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned notebook'**
+  String get notebookCardPinnedTooltip;
+
+  /// No description provided for @toolbarShortcutsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard shortcuts (?)'**
+  String get toolbarShortcutsTooltip;
+
+  /// No description provided for @shortcutsDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard Shortcuts'**
+  String get shortcutsDialogTitle;
+
+  /// No description provided for @shortcutsDialogSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Single-key shortcuts pause automatically while typing in text boxes or search.'**
+  String get shortcutsDialogSubtitle;
+
+  /// No description provided for @shortcutsSectionTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get shortcutsSectionTools;
+
+  /// No description provided for @shortcutsSectionNavigationZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation & Zoom'**
+  String get shortcutsSectionNavigationZoom;
+
+  /// No description provided for @shortcutsSectionEditingView.
+  ///
+  /// In en, this message translates to:
+  /// **'Editing & View'**
+  String get shortcutsSectionEditingView;
+
+  /// No description provided for @shortcutPenSlots.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Pen Slot 1 / 2 / 3'**
+  String get shortcutPenSlots;
+
+  /// No description provided for @shortcutHighlighter.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlighter'**
+  String get shortcutHighlighter;
+
+  /// No description provided for @shortcutEraser.
+  ///
+  /// In en, this message translates to:
+  /// **'Eraser'**
+  String get shortcutEraser;
+
+  /// No description provided for @shortcutLasso.
+  ///
+  /// In en, this message translates to:
+  /// **'Lasso selection'**
+  String get shortcutLasso;
+
+  /// No description provided for @shortcutShapes.
+  ///
+  /// In en, this message translates to:
+  /// **'Shapes tool'**
+  String get shortcutShapes;
+
+  /// No description provided for @shortcutTextBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Box'**
+  String get shortcutTextBox;
+
+  /// No description provided for @shortcutSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in notebook'**
+  String get shortcutSearch;
+
+  /// No description provided for @shortcutGoToPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to page'**
+  String get shortcutGoToPage;
+
+  /// No description provided for @shortcutZoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get shortcutZoomIn;
+
+  /// No description provided for @shortcutZoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get shortcutZoomOut;
+
+  /// No description provided for @shortcutZoomReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset zoom (100% / fit)'**
+  String get shortcutZoomReset;
+
+  /// No description provided for @shortcutUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get shortcutUndo;
+
+  /// No description provided for @shortcutRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get shortcutRedo;
+
+  /// No description provided for @shortcutCopyCutPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy / Cut / Paste selection'**
+  String get shortcutCopyCutPaste;
+
+  /// No description provided for @shortcutDeleteSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete selection'**
+  String get shortcutDeleteSelection;
+
+  /// No description provided for @shortcutFullscreenZen.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle fullscreen / Zen toolbar'**
+  String get shortcutFullscreenZen;
+
+  /// No description provided for @shortcutHelpDialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Show keyboard shortcuts'**
+  String get shortcutHelpDialog;
+
+  /// No description provided for @editorExitZenTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit Zen mode (F11)'**
+  String get editorExitZenTooltip;
 }
 
 class _AppLocalizationsDelegate

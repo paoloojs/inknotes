@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/platform/app_directories.dart';
 import '../data/database_backup_service.dart';
+import '../data/library_preferences_store.dart';
 import '../data/library_repository.dart';
 import '../data/local_database.dart' show LocalDatabase;
 import '../data/page_storage_service.dart';
@@ -9,6 +12,9 @@ import '../data/pdf_export_service.dart';
 import '../domain/folder.dart';
 import '../domain/notebook.dart';
 import '../domain/page_record.dart';
+
+export '../data/library_preferences_store.dart'
+    show LibraryPreferences, LibraryViewMode;
 
 /// Filter mode in the Library screen.
 enum LibraryFilter {
@@ -53,6 +59,98 @@ final libraryRepositoryProvider = Provider<LibraryRepository>((ref) {
 final pdfExportServiceProvider = Provider<PdfExportService>((ref) {
   return const PdfExportService();
 });
+
+/// Persistent local JSON store for library preferences
+/// (`<root>/library_preferences.json`).
+final libraryPreferencesStoreProvider = Provider<LibraryPreferencesStore>(
+  (ref) => LibraryPreferencesStore(
+    directories: ref.watch(appDirectoriesProvider),
+  ),
+);
+
+/// Manages persistent Library presentation preferences (`viewMode` and
+/// `keepFoldersOnTop`) with safe async hydration.
+final class LibraryPreferencesNotifier extends Notifier<LibraryPreferences> {
+  bool _hasLocalOverride = false;
+  Future<void>? _loadFuture;
+  Future<void>? _activeSaveFuture;
+
+  @override
+  LibraryPreferences build() {
+    _hasLocalOverride = false;
+    _activeSaveFuture = null;
+    final store = ref.watch(libraryPreferencesStoreProvider);
+    final future = _loadPersisted(store);
+    _loadFuture = future;
+    unawaited(future);
+    return const LibraryPreferences();
+  }
+
+  /// Waits for initial preferences hydration from `<root>/library_preferences.json`.
+  Future<void> ensureLoaded() => _loadFuture ?? Future<void>.value();
+
+  Future<void> flushPendingSaves() =>
+      _activeSaveFuture ?? Future<void>.value();
+
+  Future<void> _loadPersisted(LibraryPreferencesStore store) async {
+    final loaded = await store.load();
+    if (!ref.mounted || _hasLocalOverride) return;
+    if (state != loaded) {
+      state = loaded;
+    }
+  }
+
+  Future<void> _enqueueSave(
+    LibraryPreferencesStore store,
+    LibraryPreferences snapshot,
+  ) {
+    final prev = _activeSaveFuture ?? Future<void>.value();
+    final next = prev.catchError((_) {}).then((_) => store.save(snapshot));
+    _activeSaveFuture = next;
+    return next;
+  }
+
+  Future<void> _update(LibraryPreferences next) {
+    final firstLocalOverride = !_hasLocalOverride;
+    _hasLocalOverride = true;
+    if (state == next && !firstLocalOverride) {
+      return _activeSaveFuture ?? Future<void>.value();
+    }
+    state = next;
+    final store = ref.read(libraryPreferencesStoreProvider);
+    return _enqueueSave(store, next);
+  }
+
+  Future<void> setViewMode(LibraryViewMode mode) =>
+      _update(state.copyWith(viewMode: mode));
+
+  Future<void> toggleViewMode() => setViewMode(
+        state.viewMode == LibraryViewMode.grid
+            ? LibraryViewMode.list
+            : LibraryViewMode.grid,
+      );
+
+  Future<void> setKeepFoldersOnTop(bool value) =>
+      _update(state.copyWith(keepFoldersOnTop: value));
+
+  Future<void> toggleKeepFoldersOnTop() =>
+      setKeepFoldersOnTop(!state.keepFoldersOnTop);
+}
+
+final libraryPreferencesProvider =
+    NotifierProvider<LibraryPreferencesNotifier, LibraryPreferences>(
+  LibraryPreferencesNotifier.new,
+);
+
+final libraryViewModeProvider = Provider<LibraryViewMode>(
+  (ref) => ref.watch(libraryPreferencesProvider.select((p) => p.viewMode)),
+);
+
+final keepFoldersOnTopProvider = Provider<bool>(
+  (ref) => ref.watch(
+    libraryPreferencesProvider.select((p) => p.keepFoldersOnTop),
+  ),
+);
 
 /// Currently selected folder ID in the Library screen (`null` = root).
 final class CurrentFolderNotifier extends Notifier<String?> {

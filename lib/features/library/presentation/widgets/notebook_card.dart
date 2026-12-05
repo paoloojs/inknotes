@@ -4,11 +4,140 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
 import '../../domain/notebook.dart';
 
-enum _NotebookCardAction {
+/// Menu actions shared by [NotebookCard] and list-view notebook rows.
+enum NotebookCardAction {
+  togglePinned,
   move,
   exportPdf,
   rename,
   trash,
+}
+
+/// Builds the localized popup/context menu entries for a notebook item.
+List<PopupMenuEntry<NotebookCardAction>> buildNotebookMenuItems(
+  AppLocalizations l10n, {
+  required bool isPinned,
+  required bool includePinAction,
+}) =>
+    [
+      if (includePinAction)
+        PopupMenuItem(
+          value: NotebookCardAction.togglePinned,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isPinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
+                size: 16,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  isPinned ? l10n.notebookCardUnpin : l10n.notebookCardPin,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      PopupMenuItem(
+        value: NotebookCardAction.move,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.drive_file_move_outlined, size: 16),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                l10n.notebookCardMoveTo,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+      PopupMenuItem(
+        value: NotebookCardAction.exportPdf,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.picture_as_pdf_outlined, size: 16),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                l10n.notebookCardExportPdf,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+      PopupMenuItem(
+        value: NotebookCardAction.rename,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.edit_outlined, size: 16),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                l10n.commonRename,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+      const PopupMenuDivider(),
+      PopupMenuItem(
+        value: NotebookCardAction.trash,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.delete_outline_rounded,
+              size: 16,
+              color: Color(0xFFDC2626),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                l10n.commonMoveToTrash,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFFDC2626)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+
+/// Shows the desktop right-click context menu for a notebook item.
+Future<NotebookCardAction?> showNotebookContextMenu(
+  BuildContext context,
+  TapDownDetails details, {
+  required bool isPinned,
+  required bool includePinAction,
+}) async {
+  final l10n = AppLocalizations.of(context)!;
+  final overlay =
+      Overlay.of(context).context.findRenderObject() as RenderBox?;
+  if (overlay == null) return null;
+  final pos = details.globalPosition;
+  return showMenu<NotebookCardAction>(
+    context: context,
+    position: RelativeRect.fromLTRB(
+      pos.dx,
+      pos.dy,
+      overlay.size.width - pos.dx,
+      overlay.size.height - pos.dy,
+    ),
+    items: buildNotebookMenuItems(
+      l10n,
+      isPinned: isPinned,
+      includePinAction: includePinAction,
+    ),
+  );
 }
 
 /// Interactive notebook cover card with both a 3-dot popup menu and desktop
@@ -21,6 +150,7 @@ class NotebookCard extends StatelessWidget {
     required this.updatedLabel,
     required this.onOpen,
     required this.onToggleFavorite,
+    this.onTogglePinned,
     required this.onMove,
     required this.onRename,
     required this.onExportPdf,
@@ -32,96 +162,23 @@ class NotebookCard extends StatelessWidget {
   final String updatedLabel;
   final VoidCallback onOpen;
   final VoidCallback onToggleFavorite;
+  final VoidCallback? onTogglePinned;
   final VoidCallback onMove;
   final VoidCallback onRename;
   final VoidCallback onExportPdf;
   final VoidCallback onMoveToTrash;
 
-  static List<PopupMenuEntry<_NotebookCardAction>> _buildMenuItems(
-    AppLocalizations l10n,
-  ) =>
-      [
-        PopupMenuItem(
-          value: _NotebookCardAction.move,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.drive_file_move_outlined, size: 16),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  l10n.notebookCardMoveTo,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: _NotebookCardAction.exportPdf,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.picture_as_pdf_outlined, size: 16),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  l10n.notebookCardExportPdf,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: _NotebookCardAction.rename,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.edit_outlined, size: 16),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  l10n.commonRename,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-          value: _NotebookCardAction.trash,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.delete_outline_rounded,
-                size: 16,
-                color: Color(0xFFDC2626),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  l10n.commonMoveToTrash,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Color(0xFFDC2626)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ];
-
-  void _handleAction(_NotebookCardAction? action) {
+  void _handleAction(NotebookCardAction? action) {
     switch (action) {
-      case _NotebookCardAction.move:
+      case NotebookCardAction.togglePinned:
+        onTogglePinned?.call();
+      case NotebookCardAction.move:
         onMove();
-      case _NotebookCardAction.exportPdf:
+      case NotebookCardAction.exportPdf:
         onExportPdf();
-      case _NotebookCardAction.rename:
+      case NotebookCardAction.rename:
         onRename();
-      case _NotebookCardAction.trash:
+      case NotebookCardAction.trash:
         onMoveToTrash();
       case null:
         return;
@@ -132,20 +189,11 @@ class NotebookCard extends StatelessWidget {
     BuildContext context,
     TapDownDetails details,
   ) async {
-    final l10n = AppLocalizations.of(context)!;
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox?;
-    if (overlay == null) return;
-    final pos = details.globalPosition;
-    final selected = await showMenu<_NotebookCardAction>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        pos.dx,
-        pos.dy,
-        overlay.size.width - pos.dx,
-        overlay.size.height - pos.dy,
-      ),
-      items: _buildMenuItems(l10n),
+    final selected = await showNotebookContextMenu(
+      context,
+      details,
+      isPinned: notebook.isPinned,
+      includePinAction: onTogglePinned != null,
     );
     _handleAction(selected);
   }
@@ -216,6 +264,31 @@ class NotebookCard extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (notebook.isPinned)
+                          Align(
+                            alignment: Alignment.topLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 10),
+                              child: Tooltip(
+                                message: l10n.notebookCardPinnedTooltip,
+                                child: Container(
+                                  key: Key(
+                                    'notebook_pinned_badge_${notebook.id}',
+                                  ),
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.92),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Icon(
+                                    Icons.push_pin_rounded,
+                                    size: 13,
+                                    color: Color(0xFF1D4ED8),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         Align(
                           alignment: Alignment.topRight,
                           child: Row(
@@ -344,12 +417,16 @@ class NotebookCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      PopupMenuButton<_NotebookCardAction>(
+                      PopupMenuButton<NotebookCardAction>(
                         tooltip: l10n.notebookCardOptionsTooltip,
                         iconSize: 18,
                         iconColor: subtitleColor,
                         onSelected: _handleAction,
-                        itemBuilder: (_) => _buildMenuItems(l10n),
+                        itemBuilder: (_) => buildNotebookMenuItems(
+                          l10n,
+                          isPinned: notebook.isPinned,
+                          includePinAction: onTogglePinned != null,
+                        ),
                       ),
                     ],
                   ),

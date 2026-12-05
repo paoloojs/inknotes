@@ -112,7 +112,10 @@ enum PaperTemplate {
   grid,
   gridSmall,
   hexagonal,
-  blank;
+  blank,
+  engineeringGrid,
+  isometric,
+  cornell;
 
   static PaperTemplate fromStorageName(String? value) {
     if (value == null) return PaperTemplate.dotted;

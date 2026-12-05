@@ -15,6 +15,7 @@ import 'widgets/create_notebook_dialog.dart';
 import 'widgets/export_pdf_dialog.dart';
 import 'widgets/library_app_bar.dart';
 import 'widgets/library_grid_view.dart';
+import 'widgets/library_list_view.dart';
 import 'widgets/move_notebook_dialog.dart';
 import 'widgets/settings_dialog.dart';
 import 'widgets/text_prompt_dialog.dart';
@@ -105,6 +106,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           coverColorArgb: result.coverColorArgb,
           defaultTemplate: result.template,
           defaultBackground: result.background,
+          widthPt: result.widthPt,
+          heightPt: result.heightPt,
         );
     if (!mounted) return;
     await _openNotebook(notebook);
@@ -215,6 +218,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     _showMessage(l10n.libraryNotebookTrashedMessage(notebook.title));
   }
 
+  Future<void> _handleTogglePinnedNotebook(Notebook notebook) async {
+    await ref
+        .read(libraryRepositoryProvider)
+        .toggleNotebookPinned(notebook.id);
+  }
+
   Future<void> _handleExportNotebookPdf(Notebook notebook) async {
     final l10n = AppLocalizations.of(context)!;
     final repo = ref.read(libraryRepositoryProvider);
@@ -302,6 +311,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final l10n = AppLocalizations.of(context)!;
     final trashAsync = ref.watch(trashItemsProvider);
     final trashCount = trashAsync.asData?.value.length ?? 0;
+    final viewMode = ref.watch(libraryViewModeProvider);
+    final keepFoldersOnTop = ref.watch(keepFoldersOnTopProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final scaffoldBg =
         isDark ? const Color(0xFF0F131A) : const Color(0xFFF1F5F9);
@@ -313,6 +324,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         showingTrash: _showingTrash,
         isBusy: _isBusy,
         trashCount: trashCount,
+        viewMode: viewMode,
+        keepFoldersOnTop: keepFoldersOnTop,
+        onToggleViewMode: () =>
+            ref.read(libraryPreferencesProvider.notifier).toggleViewMode(),
+        onToggleKeepFoldersOnTop: () => ref
+            .read(libraryPreferencesProvider.notifier)
+            .toggleKeepFoldersOnTop(),
         onSearchChanged: (value) {
           setState(() {});
           ref.read(librarySearchQueryProvider.notifier).setQuery(value);
@@ -332,21 +350,39 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               formatDateTime: _formatDateTime,
               onShowMessage: _showMessage,
             )
-          : LibraryGridView(
-              isBusy: _isBusy,
-              formatDateTime: _formatDateTime,
-              templateLabel: (t) => localizedPaperTemplateLabel(l10n, t),
-              onCreateFolder: _handleCreateFolder,
-              onCreateNotebook: _handleCreateNotebook,
-              onImportPdf: _handleImportPdfNotebook,
-              onOpenNotebook: _openNotebook,
-              onRenameFolder: _handleRenameFolder,
-              onDeleteFolder: _handleDeleteFolder,
-              onMoveNotebook: _handleMoveNotebook,
-              onRenameNotebook: _handleRenameNotebook,
-              onExportNotebookPdf: _handleExportNotebookPdf,
-              onMoveNotebookToTrash: _handleMoveNotebookToTrash,
-            ),
+          : (viewMode == LibraryViewMode.list
+              ? LibraryListView(
+                  isBusy: _isBusy,
+                  formatDateTime: _formatDateTime,
+                  templateLabel: (t) => localizedPaperTemplateLabel(l10n, t),
+                  onCreateFolder: _handleCreateFolder,
+                  onCreateNotebook: _handleCreateNotebook,
+                  onImportPdf: _handleImportPdfNotebook,
+                  onOpenNotebook: _openNotebook,
+                  onRenameFolder: _handleRenameFolder,
+                  onDeleteFolder: _handleDeleteFolder,
+                  onMoveNotebook: _handleMoveNotebook,
+                  onRenameNotebook: _handleRenameNotebook,
+                  onExportNotebookPdf: _handleExportNotebookPdf,
+                  onMoveNotebookToTrash: _handleMoveNotebookToTrash,
+                  onTogglePinned: _handleTogglePinnedNotebook,
+                )
+              : LibraryGridView(
+                  isBusy: _isBusy,
+                  formatDateTime: _formatDateTime,
+                  templateLabel: (t) => localizedPaperTemplateLabel(l10n, t),
+                  onCreateFolder: _handleCreateFolder,
+                  onCreateNotebook: _handleCreateNotebook,
+                  onImportPdf: _handleImportPdfNotebook,
+                  onOpenNotebook: _openNotebook,
+                  onRenameFolder: _handleRenameFolder,
+                  onDeleteFolder: _handleDeleteFolder,
+                  onMoveNotebook: _handleMoveNotebook,
+                  onRenameNotebook: _handleRenameNotebook,
+                  onExportNotebookPdf: _handleExportNotebookPdf,
+                  onMoveNotebookToTrash: _handleMoveNotebookToTrash,
+                  onTogglePinned: _handleTogglePinnedNotebook,
+                )),
       floatingActionButton: _showingTrash
           ? null
           : FloatingActionButton.extended(

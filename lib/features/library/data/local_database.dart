@@ -36,6 +36,7 @@ class Notebooks extends Table {
       text().withDefault(const Constant('white'))();
   TextColumn get sourcePdfRelPath => text().nullable()();
   BoolColumn get isFavorite => boolean().withDefault(const Constant(false))();
+  BoolColumn get isPinned => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -82,7 +83,7 @@ final class LocalDatabase extends _$LocalDatabase {
   LocalDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -100,6 +101,9 @@ final class LocalDatabase extends _$LocalDatabase {
         onUpgrade: (m, from, to) async {
           if (from < 2) {
             await m.addColumn(notebooks, notebooks.notebookType);
+          }
+          if (from < 3) {
+            await m.addColumn(notebooks, notebooks.isPinned);
           }
         },
         beforeOpen: (details) async {

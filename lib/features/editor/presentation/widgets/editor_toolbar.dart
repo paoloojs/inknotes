@@ -38,6 +38,7 @@ class EditorToolbar extends ConsumerStatefulWidget {
     this.onEditCurrentPageOutlineTitle,
     this.onBackToLibrary,
     this.onExportPdf,
+    this.onShowShortcuts,
   });
 
   final NotebookEditorController notebookController;
@@ -54,6 +55,7 @@ class EditorToolbar extends ConsumerStatefulWidget {
   final VoidCallback? onEditCurrentPageOutlineTitle;
   final VoidCallback? onBackToLibrary;
   final VoidCallback? onExportPdf;
+  final VoidCallback? onShowShortcuts;
 
   @override
   ConsumerState<EditorToolbar> createState() => _EditorToolbarState();
@@ -239,7 +241,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
 
                     ToolbarDivider(isDark: isDark),
 
-                    // === RIGHT ZONE (fixed): Read-Only & Tuning/Settings ===
+                    // === RIGHT ZONE (fixed): Read-Only, Tuning/Settings & Shortcuts ===
                     ToolbarRightZone(
                       readOnlyMode: state.readOnlyMode,
                       isTuningOpen: _activePopover == ToolbarPopoverKind.tuning,
@@ -256,6 +258,12 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                       },
                       onToggleTuning: () =>
                           _togglePopover(ToolbarPopoverKind.tuning),
+                      onShowShortcuts: widget.onShowShortcuts == null
+                          ? null
+                          : () {
+                              _closeAllPopovers();
+                              widget.onShowShortcuts!();
+                            },
                     ),
                   ],
                 ),

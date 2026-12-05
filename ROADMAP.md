@@ -32,7 +32,7 @@
 | | **M7** | Advanced Lasso: Freehand/Rect, Full-Selection, Object Lock, Screenshot & Floating Toolbar | High | Completed |
 | | **M8** | 3 Quick Pen Slots, Read-Only Mode, Lock Zoom, Keep Screen On & "Back to Page" Pill | Low | Completed |
 | | **M9** | Outline/TOC (Manual + PDF TOC), Jump to Page N, In-Notebook Search & PDF Reading Filters | Medium | Completed |
-| | **M10** | Library Polish (Grid/List, Pinned, Folders on Top, Page Presets, Engineering/Isometric/Cornell) & Shortcuts | Medium | Planned |
+| | **M10** | Library Polish (Grid/List, Pinned, Folders on Top, Page Presets, Engineering/Isometric/Cornell) & Shortcuts | Medium | Completed |
 | **Block 3**<br>*STEM & Productivity* | **M11** | Vertical Insert Space Tool (`SpaceCut`) for Strokes & Page Objects | Medium | Planned |
 | | **M12** | Virtual Ruler, Set Squares (45°/30°/60°) & Protractor with Geometric Snapping (`cm` / `°`) | Medium | Planned |
 | | **M13** | Infinite Whiteboard (`whiteboard`) with Unbounded 2D Canvas, Grid & Minimap | High | Planned |
@@ -97,7 +97,7 @@
 - **Navigation & Reading:** "Go to page N" dialog, async in-notebook text search (text boxes, sticky notes, outline titles, PDF text), and screen-only PDF color filters (`Original` / `Night` / `Sepia`) via `ColorFilter.matrix`.
 - **Complexity:** Medium
 
-### M10 — Library Polish, STEM Templates & Context-Aware Shortcuts
+### M10 — Library Polish, STEM Templates & Context-Aware Shortcuts *(Completed)*
 - **Goal:** Grid/List view toggle, **Pinned Notes** for quick top-of-library access, **Keep Folders on Top** sorting toggle, enhanced "New Notebook" dialog with page size presets (`A4`, `A5`, `US Letter`, `16:9`) and orientation (`Portrait`/`Landscape`), plus procedural **Engineering Grid 5x5** (major/minor vector grid lines), **Isometric**, and **Cornell** vector templates (all supported in vector PDF export).
 - **Desktop Ergonomics:** Context-aware keyboard shortcuts (`1/2/3`, `H`, `E`, `L`, `S`, `T`, `Ctrl+F`, `Ctrl+0/+/-`, `F11`) automatically disabled while typing in any `EditableText`, plus a `?` shortcuts help dialog.
 - **Complexity:** Medium

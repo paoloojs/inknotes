@@ -15,6 +15,9 @@ IconData paperTemplateIcon(PaperTemplate t) => switch (t) {
       PaperTemplate.gridSmall => Icons.grid_on_rounded,
       PaperTemplate.dotted => Icons.blur_on_rounded,
       PaperTemplate.hexagonal => Icons.hexagon_outlined,
+      PaperTemplate.engineeringGrid => Icons.grid_3x3_rounded,
+      PaperTemplate.isometric => Icons.change_history_rounded,
+      PaperTemplate.cornell => Icons.view_quilt_outlined,
     };
 
 /// Icon representing a pen writing instrument mode.

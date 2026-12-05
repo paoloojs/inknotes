@@ -1435,4 +1435,135 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get shapeBarRotateTooltip => 'Trascina per ruotare (snap ogni 15°)';
+
+  @override
+  String get templateEngineeringGrid => 'Ingegneria 5×5';
+
+  @override
+  String get templateIsometric => 'Isometrica';
+
+  @override
+  String get templateCornell => 'Cornell';
+
+  @override
+  String get createNotebookPageSize => 'Formato pagina';
+
+  @override
+  String get createNotebookOrientation => 'Orientamento';
+
+  @override
+  String get pageSizeA4 => 'A4';
+
+  @override
+  String get pageSizeA5 => 'A5';
+
+  @override
+  String get pageSizeUsLetter => 'US Letter';
+
+  @override
+  String get pageSizeWidescreen => '16:9';
+
+  @override
+  String get pageOrientationPortrait => 'Verticale';
+
+  @override
+  String get pageOrientationLandscape => 'Orizzontale';
+
+  @override
+  String get libraryViewGridTooltip => 'Vista griglia';
+
+  @override
+  String get libraryViewListTooltip => 'Vista elenco';
+
+  @override
+  String get libraryKeepFoldersOnTop => 'Cartelle sempre in cima';
+
+  @override
+  String get librarySectionPinned => 'Fissati';
+
+  @override
+  String get librarySectionNotebooks => 'Quaderni';
+
+  @override
+  String get notebookCardPin => 'Fissa in cima';
+
+  @override
+  String get notebookCardUnpin => 'Rimuovi dai fissati';
+
+  @override
+  String get notebookCardPinnedTooltip => 'Quaderno fissato';
+
+  @override
+  String get toolbarShortcutsTooltip => 'Scorciatoie da tastiera (?)';
+
+  @override
+  String get shortcutsDialogTitle => 'Scorciatoie da tastiera';
+
+  @override
+  String get shortcutsDialogSubtitle =>
+      'Le scorciatoie a tasto singolo si disattivano automaticamente mentre scrivi in un campo di testo o nella ricerca.';
+
+  @override
+  String get shortcutsSectionTools => 'Strumenti';
+
+  @override
+  String get shortcutsSectionNavigationZoom => 'Navigazione e Zoom';
+
+  @override
+  String get shortcutsSectionEditingView => 'Modifica e Vista';
+
+  @override
+  String get shortcutPenSlots => 'Seleziona Slot Penna 1 / 2 / 3';
+
+  @override
+  String get shortcutHighlighter => 'Evidenziatore';
+
+  @override
+  String get shortcutEraser => 'Gomma';
+
+  @override
+  String get shortcutLasso => 'Selezione Lazo';
+
+  @override
+  String get shortcutShapes => 'Strumento Forme';
+
+  @override
+  String get shortcutTextBox => 'Casella di testo';
+
+  @override
+  String get shortcutSearch => 'Cerca nel quaderno';
+
+  @override
+  String get shortcutGoToPage => 'Vai a pagina';
+
+  @override
+  String get shortcutZoomIn => 'Ingrandisci';
+
+  @override
+  String get shortcutZoomOut => 'Rimpicciolisci';
+
+  @override
+  String get shortcutZoomReset => 'Ripristina zoom (100% / adatta)';
+
+  @override
+  String get shortcutUndo => 'Annulla';
+
+  @override
+  String get shortcutRedo => 'Ripeti';
+
+  @override
+  String get shortcutCopyCutPaste => 'Copia / Taglia / Incolla selezione';
+
+  @override
+  String get shortcutDeleteSelection => 'Elimina selezione';
+
+  @override
+  String get shortcutFullscreenZen =>
+      'Attiva/disattiva schermo intero / modalità Zen';
+
+  @override
+  String get shortcutHelpDialog => 'Mostra scorciatoie da tastiera';
+
+  @override
+  String get editorExitZenTooltip => 'Esci da modalità Zen (F11)';
 }

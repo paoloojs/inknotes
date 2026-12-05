@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../state/library_providers.dart';
 
 /// Top AppBar for [LibraryScreen] with brand mark, live search field,
-/// settings/backup icons, and recoverable Trash switcher pill.
+/// layout/folder ordering toggles, settings/backup icons, and recoverable
+/// Trash switcher pill.
 class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
   const LibraryAppBar({
     super.key,
@@ -16,6 +18,10 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onShowSettings,
     required this.onShowBackups,
     required this.onToggleTrash,
+    this.viewMode = LibraryViewMode.grid,
+    this.keepFoldersOnTop = true,
+    this.onToggleViewMode,
+    this.onToggleKeepFoldersOnTop,
   });
 
   final TextEditingController searchController;
@@ -27,6 +33,10 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onShowSettings;
   final VoidCallback onShowBackups;
   final VoidCallback onToggleTrash;
+  final LibraryViewMode viewMode;
+  final bool keepFoldersOnTop;
+  final VoidCallback? onToggleViewMode;
+  final VoidCallback? onToggleKeepFoldersOnTop;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight + 1);
@@ -89,7 +99,7 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
         ],
       ),
       actions: [
-        if (!showingTrash)
+        if (!showingTrash) ...[
           SizedBox(
             width: MediaQuery.sizeOf(context).width >= 760 ? 240 : 150,
             child: Padding(
@@ -122,7 +132,46 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
           ),
-        const SizedBox(width: 6),
+          const SizedBox(width: 4),
+          Tooltip(
+            message: l10n.libraryKeepFoldersOnTop,
+            child: IconButton(
+              key: const Key('library_keep_folders_on_top_toggle'),
+              onPressed: onToggleKeepFoldersOnTop,
+              visualDensity: VisualDensity.compact,
+              isSelected: keepFoldersOnTop,
+              icon: Icon(
+                keepFoldersOnTop
+                    ? Icons.folder_rounded
+                    : Icons.folder_outlined,
+                size: 20,
+                color: keepFoldersOnTop
+                    ? (isDark
+                        ? const Color(0xFF60A5FA)
+                        : const Color(0xFF2563EB))
+                    : pillFg,
+              ),
+            ),
+          ),
+          Tooltip(
+            message: viewMode == LibraryViewMode.grid
+                ? l10n.libraryViewListTooltip
+                : l10n.libraryViewGridTooltip,
+            child: IconButton(
+              key: const Key('library_view_mode_toggle'),
+              onPressed: onToggleViewMode,
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                viewMode == LibraryViewMode.grid
+                    ? Icons.view_list_rounded
+                    : Icons.grid_view_rounded,
+                size: 20,
+                color: pillFg,
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(width: 4),
         Tooltip(
           message: l10n.librarySettingsTooltip,
           child: IconButton(

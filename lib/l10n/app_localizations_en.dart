@@ -1425,4 +1425,134 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shapeBarRotateTooltip => 'Drag to rotate (snaps at 15°)';
+
+  @override
+  String get templateEngineeringGrid => 'Engineering 5×5';
+
+  @override
+  String get templateIsometric => 'Isometric';
+
+  @override
+  String get templateCornell => 'Cornell Notes';
+
+  @override
+  String get createNotebookPageSize => 'Page size';
+
+  @override
+  String get createNotebookOrientation => 'Orientation';
+
+  @override
+  String get pageSizeA4 => 'A4';
+
+  @override
+  String get pageSizeA5 => 'A5';
+
+  @override
+  String get pageSizeUsLetter => 'US Letter';
+
+  @override
+  String get pageSizeWidescreen => '16:9';
+
+  @override
+  String get pageOrientationPortrait => 'Portrait';
+
+  @override
+  String get pageOrientationLandscape => 'Landscape';
+
+  @override
+  String get libraryViewGridTooltip => 'Grid view';
+
+  @override
+  String get libraryViewListTooltip => 'List view';
+
+  @override
+  String get libraryKeepFoldersOnTop => 'Keep folders on top';
+
+  @override
+  String get librarySectionPinned => 'Pinned';
+
+  @override
+  String get librarySectionNotebooks => 'Notebooks';
+
+  @override
+  String get notebookCardPin => 'Pin to top';
+
+  @override
+  String get notebookCardUnpin => 'Unpin';
+
+  @override
+  String get notebookCardPinnedTooltip => 'Pinned notebook';
+
+  @override
+  String get toolbarShortcutsTooltip => 'Keyboard shortcuts (?)';
+
+  @override
+  String get shortcutsDialogTitle => 'Keyboard Shortcuts';
+
+  @override
+  String get shortcutsDialogSubtitle =>
+      'Single-key shortcuts pause automatically while typing in text boxes or search.';
+
+  @override
+  String get shortcutsSectionTools => 'Tools';
+
+  @override
+  String get shortcutsSectionNavigationZoom => 'Navigation & Zoom';
+
+  @override
+  String get shortcutsSectionEditingView => 'Editing & View';
+
+  @override
+  String get shortcutPenSlots => 'Select Pen Slot 1 / 2 / 3';
+
+  @override
+  String get shortcutHighlighter => 'Highlighter';
+
+  @override
+  String get shortcutEraser => 'Eraser';
+
+  @override
+  String get shortcutLasso => 'Lasso selection';
+
+  @override
+  String get shortcutShapes => 'Shapes tool';
+
+  @override
+  String get shortcutTextBox => 'Text Box';
+
+  @override
+  String get shortcutSearch => 'Search in notebook';
+
+  @override
+  String get shortcutGoToPage => 'Jump to page';
+
+  @override
+  String get shortcutZoomIn => 'Zoom in';
+
+  @override
+  String get shortcutZoomOut => 'Zoom out';
+
+  @override
+  String get shortcutZoomReset => 'Reset zoom (100% / fit)';
+
+  @override
+  String get shortcutUndo => 'Undo';
+
+  @override
+  String get shortcutRedo => 'Redo';
+
+  @override
+  String get shortcutCopyCutPaste => 'Copy / Cut / Paste selection';
+
+  @override
+  String get shortcutDeleteSelection => 'Delete selection';
+
+  @override
+  String get shortcutFullscreenZen => 'Toggle fullscreen / Zen toolbar';
+
+  @override
+  String get shortcutHelpDialog => 'Show keyboard shortcuts';
+
+  @override
+  String get editorExitZenTooltip => 'Exit Zen mode (F11)';
 }

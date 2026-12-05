@@ -18,6 +18,7 @@ import '../rendering/lasso_screenshot_service.dart';
 import '../state/editor_providers.dart';
 import '../state/notebook_editor_controller.dart';
 import 'widgets/diagnostics_bar.dart';
+import 'widgets/editor_keyboard_shortcuts.dart';
 import 'widgets/editor_toolbar.dart';
 import 'widgets/floating_zoom_pill.dart';
 import 'widgets/jump_to_page_dialog.dart';
@@ -25,6 +26,7 @@ import 'widgets/notebook_search_bar.dart';
 import 'widgets/page_canvas_view.dart';
 import 'widgets/page_template_dialog.dart';
 import 'widgets/page_thumbnails_drawer.dart';
+import 'widgets/shortcuts_help_dialog.dart';
 import 'widgets/sidebar_outline_view.dart';
 import 'widgets/toolbar_action_buttons.dart';
 
@@ -49,11 +51,13 @@ class EditorScreen extends ConsumerStatefulWidget {
 class _EditorScreenState extends ConsumerState<EditorScreen> {
   late final NotebookEditorController _notebookController;
   late final ScreenWakeLockService _wakeLockService;
+  late final EditorKeyboardShortcutsHandler _shortcutsHandler;
   final GlobalKey<PageCanvasViewState> _canvasKey =
       GlobalKey<PageCanvasViewState>();
   final ValueNotifier<double> _zoomNotifier = ValueNotifier<double>(1.0);
   final ValueNotifier<bool> _isThumbnailsOpen = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _isSearchOpen = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _isZenMode = ValueNotifier<bool>(false);
   final ValueNotifier<String?> _selectedObjectId = ValueNotifier<String?>(null);
   final NotebookSearchService _searchService = NotebookSearchService();
 
@@ -79,7 +83,32 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       _notebookController = NotebookEditorController();
     }
     _notebookController.addListener(_onNotebookChanged);
-    HardwareKeyboard.instance.addHandler(_handleHardwareKeyEvent);
+    _shortcutsHandler = EditorKeyboardShortcutsHandler(
+      getContext: () => context,
+      isMounted: () => mounted,
+      isReadOnly: () => _isReadOnly,
+      onSelectPenSlot: (slotIndex) =>
+          ref.read(editorToolProvider.notifier).selectPenSlot(slotIndex),
+      onSelectToolMode: (mode) =>
+          ref.read(editorToolProvider.notifier).selectMode(mode),
+      onUndo: _handleUndoShortcut,
+      onRedo: _handleRedoShortcut,
+      onCopy: _handleCopyShortcut,
+      onCut: _handleCutShortcut,
+      onPaste: _handlePasteShortcut,
+      onDelete: _handleDeleteShortcut,
+      onEscape: _handleEscapeShortcut,
+      onPreviousPage: () => _notebookController.previousPage(),
+      onNextPage: () => _notebookController.nextPage(),
+      onToggleSearch: _toggleSearchOverlay,
+      onGoToPage: () => unawaited(_handleGoToPage()),
+      onZoomIn: () => _canvasKey.currentState?.zoomBy(1.18),
+      onZoomOut: () => _canvasKey.currentState?.zoomBy(0.85),
+      onZoomReset: () => _canvasKey.currentState?.resetViewport(),
+      onToggleZenMode: _toggleZenMode,
+      onShowShortcutsHelp: () => unawaited(_handleShowShortcutsHelp()),
+    );
+    HardwareKeyboard.instance.addHandler(_shortcutsHandler.handleKeyEvent);
   }
 
   void _onNotebookChanged() {
@@ -95,7 +124,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_handleHardwareKeyEvent);
+    HardwareKeyboard.instance.removeHandler(_shortcutsHandler.handleKeyEvent);
+    if (_isZenMode.value) {
+      _applySystemUiForZen(false);
+    }
     unawaited(_wakeLockService.setEnabled(false));
     _notebookController.removeListener(_onNotebookChanged);
     _notebookController.dispose();
@@ -103,126 +135,38 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     _zoomNotifier.dispose();
     _isThumbnailsOpen.dispose();
     _isSearchOpen.dispose();
+    _isZenMode.dispose();
     _selectedObjectId.dispose();
     super.dispose();
   }
 
-  bool _isTypingInTextField() {
-    final route = ModalRoute.of(context);
-    if (route != null && !route.isCurrent) return true;
-    final focusContext = FocusManager.instance.primaryFocus?.context;
-    if (focusContext == null) return false;
-    if (focusContext.widget is EditableText) return true;
-    return focusContext.findAncestorWidgetOfExactType<EditableText>() != null;
+  bool _isTypingInTextField() =>
+      EditorKeyboardShortcutsHandler.isEditableTextFocused(context);
+
+  void _setZenMode(bool enabled) {
+    if (_isZenMode.value == enabled) return;
+    _isZenMode.value = enabled;
+    _applySystemUiForZen(enabled);
   }
 
-  bool _handleHardwareKeyEvent(KeyEvent event) {
-    if (!mounted) return false;
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
-    if (_isTypingInTextField()) return false;
+  void _toggleZenMode() => _setZenMode(!_isZenMode.value);
 
-    final isDown = event is KeyDownEvent;
-    final isRepeat = event is KeyRepeatEvent;
-    if (!isDown && !isRepeat) return false;
-
-    final hw = HardwareKeyboard.instance;
-    final isCtrlOrMeta = hw.isControlPressed || hw.isMetaPressed;
-    final isShift = hw.isShiftPressed;
-    final isAlt = hw.isAltPressed;
-    final key = event.logicalKey;
-
-    // Undo / Redo (allow KeyRepeatEvent for smooth multi-step undo/redo).
-    if (isCtrlOrMeta && !isAlt) {
-      if (key == LogicalKeyboardKey.keyZ) {
-        if (_isReadOnly) return false;
-        if (isShift) {
-          _handleRedoShortcut();
-        } else {
-          _handleUndoShortcut();
-        }
-        return true;
-      }
-      if (key == LogicalKeyboardKey.keyY && !isShift) {
-        if (_isReadOnly) return false;
-        _handleRedoShortcut();
-        return true;
-      }
-      if (isDown && !isShift) {
-        if (key == LogicalKeyboardKey.keyF) {
-          _openSearchOverlay();
-          return true;
-        }
-        if (key == LogicalKeyboardKey.keyG) {
-          unawaited(_handleGoToPage());
-          return true;
-        }
-        if (key == LogicalKeyboardKey.keyC) {
-          _handleCopyShortcut();
-          return true;
-        }
-        if (key == LogicalKeyboardKey.keyX) {
-          if (_isReadOnly) return false;
-          _handleCutShortcut();
-          return true;
-        }
-        if (key == LogicalKeyboardKey.keyV) {
-          if (_isReadOnly) return false;
-          _handlePasteShortcut();
-          return true;
-        }
-      }
-      return false;
+  void _applySystemUiForZen(bool enabled) {
+    try {
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(
+          enabled ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+        ).catchError((Object _) {}),
+      );
+    } catch (_) {
+      // Best-effort only: desktop platforms and headless tests may ignore
+      // or reject SystemChrome mode changes.
     }
+  }
 
-    if (isAlt) return false;
-
-    // Page navigation (allow KeyRepeatEvent).
-    if (!isShift && key == LogicalKeyboardKey.pageUp) {
-      _notebookController.previousPage();
-      return true;
-    }
-    if (!isShift && key == LogicalKeyboardKey.pageDown) {
-      _notebookController.nextPage();
-      return true;
-    }
-
-    if (!isDown) return false;
-
-    // Quick Pen Slots 1 / 2 / 3 (top row & numpad), blocked in Read-Only mode.
-    if (!isShift) {
-      final int? slotIndex;
-      if (key == LogicalKeyboardKey.digit1 ||
-          key == LogicalKeyboardKey.numpad1) {
-        slotIndex = 0;
-      } else if (key == LogicalKeyboardKey.digit2 ||
-          key == LogicalKeyboardKey.numpad2) {
-        slotIndex = 1;
-      } else if (key == LogicalKeyboardKey.digit3 ||
-          key == LogicalKeyboardKey.numpad3) {
-        slotIndex = 2;
-      } else {
-        slotIndex = null;
-      }
-
-      if (slotIndex != null) {
-        if (_isReadOnly) return false;
-        ref.read(editorToolProvider.notifier).selectPenSlot(slotIndex);
-        return true;
-      }
-    }
-
-    if (key == LogicalKeyboardKey.escape) {
-      _handleEscapeShortcut();
-      return true;
-    }
-    if (key == LogicalKeyboardKey.delete ||
-        key == LogicalKeyboardKey.backspace) {
-      if (_isReadOnly) return false;
-      _handleDeleteShortcut();
-      return true;
-    }
-
-    return false;
+  Future<void> _handleShowShortcutsHelp() async {
+    if (!mounted) return;
+    await showShortcutsHelpDialog(context);
   }
 
   bool get _isReadOnly => ref.read(editorToolProvider).readOnlyMode;
@@ -327,13 +271,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     _syncSelectionAfterHistoryChange();
   }
 
-  void _openSearchOverlay() {
-    if (!_notebookController.hasPages) return;
-    if (!_isSearchOpen.value) {
-      _isSearchOpen.value = true;
-    }
-  }
-
   void _toggleSearchOverlay() {
     if (!_notebookController.hasPages) return;
     _isSearchOpen.value = !_isSearchOpen.value;
@@ -365,6 +302,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   void _handleEscapeShortcut() {
     FocusManager.instance.primaryFocus?.unfocus();
+    if (_isZenMode.value) {
+      _setZenMode(false);
+    }
     if (_isSearchOpen.value) {
       _isSearchOpen.value = false;
     }
@@ -698,44 +638,104 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                     ),
                   ),
 
-                  // Floating top toolbar
+                  // Floating top toolbar (hidden in Zen / Fullscreen mode)
                   Positioned(
                     top: 12,
                     left: 16,
                     right: 16,
-                    child: Center(
-                      child: ListenableBuilder(
-                        listenable: Listenable.merge(<Listenable>[
-                          _isThumbnailsOpen,
-                          _isSearchOpen,
-                        ]),
-                        builder: (context, _) => EditorToolbar(
-                          notebookController: _notebookController,
-                          isThumbnailsOpen: _isThumbnailsOpen.value,
-                          onToggleThumbnails: () => _isThumbnailsOpen.value =
-                              !_isThumbnailsOpen.value,
-                          isSearchOpen: _isSearchOpen.value,
-                          onToggleSearch: _toggleSearchOverlay,
-                          onGoToPage: () => unawaited(_handleGoToPage()),
-                          onEditCurrentPageOutlineTitle: () =>
-                              unawaited(_handleEditCurrentPageOutlineTitle()),
-                          onImportPdf: _handleImportPdf,
-                          onInsertImage: _handleInsertImage,
-                          onEditCurrentPageTemplate: () =>
-                              _handleEditPageTemplate(
-                            _notebookController.currentPageIndex,
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: _isZenMode,
+                      builder: (context, isZen, _) {
+                        if (isZen) {
+                          final l10n = AppLocalizations.of(context)!;
+                          final isDark =
+                              Theme.of(context).brightness == Brightness.dark;
+                          final bg = (isDark
+                                  ? const Color(0xFF181F2B)
+                                  : Colors.white)
+                              .withValues(alpha: 0.92);
+                          final border = isDark
+                              ? const Color(0xFF2B3548)
+                              : const Color(0xFFE2E8F0);
+                          final fg = isDark
+                              ? const Color(0xFFF1F5F9)
+                              : const Color(0xFF1E293B);
+                          return Align(
+                            alignment: Alignment.topRight,
+                            child: Tooltip(
+                              message: l10n.editorExitZenTooltip,
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  key: const Key('editor_exit_zen_button'),
+                                  onTap: () => _setZenMode(false),
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: bg,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: border),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: isDark ? 0.34 : 0.08,
+                                          ),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Icon(
+                                      Icons.fullscreen_exit_rounded,
+                                      size: 18,
+                                      color: fg,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+                        return Center(
+                          child: ListenableBuilder(
+                            listenable: Listenable.merge(<Listenable>[
+                              _isThumbnailsOpen,
+                              _isSearchOpen,
+                            ]),
+                            builder: (context, _) => EditorToolbar(
+                              notebookController: _notebookController,
+                              isThumbnailsOpen: _isThumbnailsOpen.value,
+                              onToggleThumbnails: () =>
+                                  _isThumbnailsOpen.value =
+                                      !_isThumbnailsOpen.value,
+                              isSearchOpen: _isSearchOpen.value,
+                              onToggleSearch: _toggleSearchOverlay,
+                              onGoToPage: () => unawaited(_handleGoToPage()),
+                              onEditCurrentPageOutlineTitle: () => unawaited(
+                                _handleEditCurrentPageOutlineTitle(),
+                              ),
+                              onImportPdf: _handleImportPdf,
+                              onInsertImage: _handleInsertImage,
+                              onEditCurrentPageTemplate: () =>
+                                  _handleEditPageTemplate(
+                                _notebookController.currentPageIndex,
+                              ),
+                              onExportCurrentPagePdf: () =>
+                                  _handleExportSinglePagePdf(
+                                _notebookController.currentPageIndex,
+                              ),
+                              onExportPdf: _handleExportPdf,
+                              onBackToLibrary:
+                                  canPopToLibrary ? _handleBackToLibrary : null,
+                              onResetZoom: () =>
+                                  _canvasKey.currentState?.resetViewport(),
+                              onShowShortcuts: () =>
+                                  unawaited(_handleShowShortcutsHelp()),
+                            ),
                           ),
-                          onExportCurrentPagePdf: () =>
-                              _handleExportSinglePagePdf(
-                            _notebookController.currentPageIndex,
-                          ),
-                          onExportPdf: _handleExportPdf,
-                          onBackToLibrary:
-                              canPopToLibrary ? _handleBackToLibrary : null,
-                          onResetZoom: () =>
-                              _canvasKey.currentState?.resetViewport(),
-                        ),
-                      ),
+                        );
+                      },
                     ),
                   ),
 

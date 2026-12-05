@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
 import '../../../editor/domain/editor_tool_state.dart';
+import '../../domain/page_size_preset.dart';
 
 /// Result returned by [CreateNotebookDialog].
 final class CreateNotebookResult {
@@ -11,12 +12,19 @@ final class CreateNotebookResult {
     required this.coverColorArgb,
     required this.template,
     required this.background,
+    this.pageSize = PageSizePreset.a4,
+    this.orientation = PageOrientation.portrait,
   });
 
   final String title;
   final int coverColorArgb;
   final PaperTemplate template;
   final PageBackground background;
+  final PageSizePreset pageSize;
+  final PageOrientation orientation;
+
+  double get widthPt => pageSize.dimensionsFor(orientation).widthPt;
+  double get heightPt => pageSize.dimensionsFor(orientation).heightPt;
 }
 
 class CreateNotebookDialog extends StatefulWidget {
@@ -31,6 +39,9 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
   int _coverColorArgb = _coverColors.first;
   PaperTemplate _template = PaperTemplate.dotted;
   PageBackground _background = PageBackground.white;
+  PageSizePreset _pageSize = PageSizePreset.a4;
+  PageOrientation _orientation = PageOrientation.portrait;
+  bool _orientationManuallySet = false;
 
   static const List<int> _coverColors = <int>[
     0xFF1E293B, // Slate
@@ -41,10 +52,34 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
     0xFFD97706, // Amber
   ];
 
+  static String _pageSizeLabel(AppLocalizations l10n, PageSizePreset preset) =>
+      switch (preset) {
+        PageSizePreset.a4 => l10n.pageSizeA4,
+        PageSizePreset.a5 => l10n.pageSizeA5,
+        PageSizePreset.usLetter => l10n.pageSizeUsLetter,
+        PageSizePreset.widescreen => l10n.pageSizeWidescreen,
+      };
+
   @override
   void dispose() {
     _titleController.dispose();
     super.dispose();
+  }
+
+  void _selectPageSize(PageSizePreset preset) {
+    setState(() {
+      _pageSize = preset;
+      if (preset == PageSizePreset.widescreen || !_orientationManuallySet) {
+        _orientation = preset.defaultOrientation;
+      }
+    });
+  }
+
+  void _selectOrientation(PageOrientation orientation) {
+    setState(() {
+      _orientation = orientation;
+      _orientationManuallySet = true;
+    });
   }
 
   void _submit() {
@@ -56,6 +91,8 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
         coverColorArgb: _coverColorArgb,
         template: _template,
         background: _background,
+        pageSize: _pageSize,
+        orientation: _orientation,
       ),
     );
   }
@@ -64,10 +101,17 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dims = _pageSize.dimensionsFor(_orientation);
+    final dimensionsText =
+        '${dims.widthPt.round()} × ${dims.heightPt.round()} pt';
+    final mutedText =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final pillBg = isDark ? const Color(0xFF1E2635) : const Color(0xFFF1F5F9);
+
     return AlertDialog(
       title: Text(l10n.createNotebookTitle),
       content: SizedBox(
-        width: 420,
+        width: 450,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -122,6 +166,94 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
                             : null,
                       ),
                     ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                l10n.createNotebookPageSize,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final preset in PageSizePreset.values)
+                    ChoiceChip(
+                      key: Key('page_size_chip_${preset.name}'),
+                      label: Text(
+                        _pageSizeLabel(l10n, preset),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      selected: _pageSize == preset,
+                      onSelected: (_) => _selectPageSize(preset),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Text(
+                    l10n.createNotebookOrientation,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: pillBg,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      dimensionsText,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: mutedText,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  ChoiceChip(
+                    key: const Key('orientation_chip_portrait'),
+                    avatar: const Icon(Icons.crop_portrait_rounded, size: 16),
+                    label: Text(
+                      l10n.pageOrientationPortrait,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    selected: _orientation == PageOrientation.portrait,
+                    onSelected: (_) =>
+                        _selectOrientation(PageOrientation.portrait),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  ChoiceChip(
+                    key: const Key('orientation_chip_landscape'),
+                    avatar: const Icon(Icons.crop_landscape_rounded, size: 16),
+                    label: Text(
+                      l10n.pageOrientationLandscape,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    selected: _orientation == PageOrientation.landscape,
+                    onSelected: (_) =>
+                        _selectOrientation(PageOrientation.landscape),
+                    visualDensity: VisualDensity.compact,
+                  ),
                 ],
               ),
               const SizedBox(height: 16),
