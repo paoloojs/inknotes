@@ -187,6 +187,19 @@ class ToolbarCenterTools extends StatelessWidget {
           onTap: onShapeTap,
         ),
 
+        Tooltip(
+          message: l10n.toolbarInsertSpaceTooltip,
+          child: ToolbarToolButton(
+            key: const Key('toolbar_insert_space_button'),
+            icon: Icons.expand_rounded,
+            label: l10n.toolbarInsertSpace,
+            selected: state.activeMode == EditorActiveMode.insertSpace &&
+                !state.readOnlyMode,
+            isDark: isDark,
+            onTap: () => onSelectNonPenMode(EditorActiveMode.insertSpace),
+          ),
+        ),
+
         ToolbarToolButton(
           icon: Icons.flare_rounded,
           label: l10n.toolbarLaser,

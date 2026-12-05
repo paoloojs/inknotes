@@ -6,7 +6,7 @@ import '../../domain/editor_tool_state.dart';
 /// Context-aware hardware keyboard shortcut dispatcher for the multi-page editor.
 ///
 /// Enforces a strict [EditableText] / modal-route focus guard so single-key
-/// tool shortcuts (`1`, `2`, `3`, `H`, `E`, `L`, `S`, `T`, `?`, `F11`) and
+/// tool shortcuts (`1`, `2`, `3`, `H`, `E`, `L`, `S`, `I`, `T`, `?`, `F11`) and
 /// canvas editing shortcuts never hijack typing inside text boxes, sticky
 /// notes, the floating search bar, or modal dialogs.
 class EditorKeyboardShortcutsHandler {
@@ -266,6 +266,8 @@ class EditorKeyboardShortcutsHandler {
       mode = EditorActiveMode.lasso;
     } else if (key == LogicalKeyboardKey.keyS) {
       mode = EditorActiveMode.shape;
+    } else if (key == LogicalKeyboardKey.keyI) {
+      mode = EditorActiveMode.insertSpace;
     } else if (key == LogicalKeyboardKey.keyT) {
       mode = EditorActiveMode.textBox;
     } else {

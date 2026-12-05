@@ -2839,6 +2839,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exit Zen mode (F11)'**
   String get editorExitZenTooltip;
+
+  /// No description provided for @toolbarInsertSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Space'**
+  String get toolbarInsertSpace;
+
+  /// No description provided for @toolbarInsertSpaceTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert or compact vertical space (I)'**
+  String get toolbarInsertSpaceTooltip;
+
+  /// No description provided for @shortcutInsertSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert vertical space'**
+  String get shortcutInsertSpace;
+
+  /// No description provided for @spaceCutDeltaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{delta} pt'**
+  String spaceCutDeltaLabel(String delta);
 }
 
 class _AppLocalizationsDelegate

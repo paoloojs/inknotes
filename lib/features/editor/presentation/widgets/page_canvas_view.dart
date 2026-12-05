@@ -15,6 +15,7 @@ import '../../rendering/input_router.dart';
 import '../../rendering/page_canvas_painters.dart';
 import '../../rendering/paper_template_painter.dart';
 import '../../rendering/pdf_page_layer.dart';
+import '../../rendering/space_cut_overlay_painter.dart';
 import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/viewport_controller.dart';
@@ -150,6 +151,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
       EditorActiveMode.textBox => SystemMouseCursors.text,
       EditorActiveMode.stickyNote => SystemMouseCursors.click,
       EditorActiveMode.shape => SystemMouseCursors.precise,
+      EditorActiveMode.insertSpace => SystemMouseCursors.resizeUpDown,
       EditorActiveMode.laser => SystemMouseCursors.precise,
       _ => SystemMouseCursors.precise,
     };
@@ -319,6 +321,23 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                         controller: page.canvasController,
                         isDarkBackground: page.isDarkBackground,
                         includeHighlighter: false,
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Layer 3a: Live SpaceCut drag overlay & shifted strokes preview
+                RepaintBoundary(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      size: pageSize,
+                      painter: SpaceCutOverlayPainter(
+                        controller: page.canvasController,
+                        isDarkBackground: page.isDarkBackground,
+                        readZoom: () => widget.zoomNotifier.value,
+                        formatDeltaLabel:
+                            AppLocalizations.of(context)?.spaceCutDeltaLabel ??
+                                (delta) => '$delta pt',
                       ),
                     ),
                   ),

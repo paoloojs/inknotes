@@ -90,7 +90,8 @@ enum EditorActiveMode {
   shape,
   laser,
   textBox,
-  stickyNote;
+  stickyNote,
+  insertSpace;
 
   bool get isPenTool =>
       this == EditorActiveMode.ballpoint ||
@@ -472,7 +473,8 @@ final class EditorToolState {
       EditorActiveMode.shape ||
       EditorActiveMode.laser ||
       EditorActiveMode.textBox ||
-      EditorActiveMode.stickyNote =>
+      EditorActiveMode.stickyNote ||
+      EditorActiveMode.insertSpace =>
         InkToolType.ballpoint,
     };
 

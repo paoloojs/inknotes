@@ -169,6 +169,34 @@ final class PageInkDocument implements InkDocumentTarget {
     );
   }
 
+  /// Executes and records an atomic [SpaceCutCommand] shifting strokes and
+  /// optional page-level side effects (such as [PageObject]s) in a single
+  /// Undo/Redo step, keeping [SpatialIndex] synchronized and bumping [revision].
+  void executeSpaceCut({
+    Iterable<Stroke> beforeStrokes = const <Stroke>[],
+    Iterable<Stroke> afterStrokes = const <Stroke>[],
+    void Function()? onApplySideEffects,
+    void Function()? onRevertSideEffects,
+  }) {
+    final beforeList = List<Stroke>.unmodifiable(beforeStrokes);
+    final afterList = List<Stroke>.unmodifiable(afterStrokes);
+    if (beforeList.isEmpty &&
+        afterList.isEmpty &&
+        onApplySideEffects == null &&
+        onRevertSideEffects == null) {
+      return;
+    }
+    _history.execute(
+      SpaceCutCommand(
+        beforeStrokes: beforeList,
+        afterStrokes: afterList,
+        onApplySideEffects: onApplySideEffects,
+        onRevertSideEffects: onRevertSideEffects,
+      ),
+      this,
+    );
+  }
+
   void clearPage() {
     if (_orderedStrokes.isEmpty) return;
     _history.execute(ClearPageCommand(_orderedStrokes), this);

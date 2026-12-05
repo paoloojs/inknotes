@@ -33,7 +33,12 @@ final class CommittedInkPainter extends CustomPainter {
     required this.controller,
     this.isDarkBackground = false,
     this.layer = CommittedInkLayer.all,
-  }) : super(repaint: controller.committedLayerVersion);
+  }) : super(
+          repaint: Listenable.merge(<Listenable>[
+            controller.committedLayerVersion,
+            controller.spaceCutActiveListenable,
+          ]),
+        );
 
   final CanvasController controller;
   final bool isDarkBackground;

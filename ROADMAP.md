@@ -33,7 +33,7 @@
 | | **M8** | 3 Quick Pen Slots, Read-Only Mode, Lock Zoom, Keep Screen On & "Back to Page" Pill | Low | Completed |
 | | **M9** | Outline/TOC (Manual + PDF TOC), Jump to Page N, In-Notebook Search & PDF Reading Filters | Medium | Completed |
 | | **M10** | Library Polish (Grid/List, Pinned, Folders on Top, Page Presets, Engineering/Isometric/Cornell) & Shortcuts | Medium | Completed |
-| **Block 3**<br>*STEM & Productivity* | **M11** | Vertical Insert Space Tool (`SpaceCut`) for Strokes & Page Objects | Medium | Planned |
+| **Block 3**<br>*STEM & Productivity* | **M11** | Vertical Insert Space Tool (`SpaceCut`) for Strokes & Page Objects | Medium | Completed |
 | | **M12** | Virtual Ruler, Set Squares (45°/30°/60°) & Protractor with Geometric Snapping (`cm` / `°`) | Medium | Planned |
 | | **M13** | Infinite Whiteboard (`whiteboard`) with Unbounded 2D Canvas, Grid & Minimap | High | Planned |
 | | **M14** | Pure-Dart Offline LaTeX Equations (`EquationPageObject`) & Study Tape (Page Show/Hide All) | Medium | Planned |
@@ -106,7 +106,7 @@
 
 ## Block 3 — STEM & Productivity Features
 
-### M11 — Vertical Insert Space Tool (`SpaceCut`)
+### M11 — Vertical Insert Space Tool (`SpaceCut`) *(Completed)*
 - **Goal:** Drag a horizontal cut line downward or upward to open or compact vertical space, shifting all strokes and `PageObject`s below the cut line together in a single atomic Undo/Redo step (keeping PDF backgrounds intact).
 - **Complexity:** Medium
 

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/page_model.dart';
 import '../../../domain/page_objects.dart';
+import '../../../domain/space_cut.dart';
 
 /// Non-interactive raster layer rendering [ImagePageObject] bitmaps beneath
 /// committed & live ink layers so users can write and highlight directly on top
@@ -41,19 +42,33 @@ class PageImageRasterLayer extends StatelessWidget {
                   top: img.y,
                   width: img.width,
                   height: img.height,
-                  child: img.rotationRadians != 0.0
-                      ? Transform.rotate(
-                          angle: img.rotationRadians,
-                          alignment: Alignment.center,
-                          child: _ImageRasterTile(
+                  child: ValueListenableBuilder<SpaceCutPreviewState?>(
+                    valueListenable: page.canvasController.spaceCutPreview,
+                    child: img.rotationRadians != 0.0
+                        ? Transform.rotate(
+                            angle: img.rotationRadians,
+                            alignment: Alignment.center,
+                            child: _ImageRasterTile(
+                              image: img,
+                              resolveImageFile: resolveImageFile,
+                            ),
+                          )
+                        : _ImageRasterTile(
                             image: img,
                             resolveImageFile: resolveImageFile,
                           ),
-                        )
-                      : _ImageRasterTile(
-                          image: img,
-                          resolveImageFile: resolveImageFile,
-                        ),
+                    builder: (context, preview, child) {
+                      final dy = (preview != null &&
+                              preview.affectedObjectIds.contains(img.id))
+                          ? preview.deltaY
+                          : 0.0;
+                      if (dy == 0.0) return child!;
+                      return Transform.translate(
+                        offset: Offset(0.0, dy),
+                        child: child,
+                      );
+                    },
+                  ),
                 ),
             ],
           ),

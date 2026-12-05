@@ -502,5 +502,10 @@
   "shortcutDeleteSelection": "Elimina selezione",
   "shortcutFullscreenZen": "Attiva/disattiva schermo intero / modalità Zen",
   "shortcutHelpDialog": "Mostra scorciatoie da tastiera",
-  "editorExitZenTooltip": "Esci da modalità Zen (F11)"
+  "editorExitZenTooltip": "Esci da modalità Zen (F11)",
+
+  "toolbarInsertSpace": "Spazio",
+  "toolbarInsertSpaceTooltip": "Inserisci o compatta spazio verticale (I)",
+  "shortcutInsertSpace": "Inserisci spazio verticale",
+  "spaceCutDeltaLabel": "{delta} pt"
 }

@@ -803,5 +803,15 @@
   "shortcutDeleteSelection": "Delete selection",
   "shortcutFullscreenZen": "Toggle fullscreen / Zen toolbar",
   "shortcutHelpDialog": "Show keyboard shortcuts",
-  "editorExitZenTooltip": "Exit Zen mode (F11)"
+  "editorExitZenTooltip": "Exit Zen mode (F11)",
+
+  "toolbarInsertSpace": "Space",
+  "toolbarInsertSpaceTooltip": "Insert or compact vertical space (I)",
+  "shortcutInsertSpace": "Insert vertical space",
+  "spaceCutDeltaLabel": "{delta} pt",
+  "@spaceCutDeltaLabel": {
+    "placeholders": {
+      "delta": {"type": "String"}
+    }
+  }
 }

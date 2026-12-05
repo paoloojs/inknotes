@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../../domain/advanced_lasso.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
+import '../../domain/space_cut.dart';
 import 'page_objects/object_mini_toolbar.dart';
 import 'page_objects/page_object_item.dart';
 import 'page_objects/rotate_stem_painter.dart';
@@ -632,99 +633,116 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
         final objects = widget.page.objects;
         if (objects.isEmpty) return const SizedBox.shrink();
 
-        PageObject? selectedObj;
-        if (!widget.isThumbnail && widget.selectedObjectId != null) {
-          for (final o in objects) {
-            if (o.id == widget.selectedObjectId) {
-              selectedObj = o;
-              break;
+        Widget buildObjectsStack(SpaceCutPreviewState? spaceCutPreview) {
+          PageObject? selectedObj;
+          if (!widget.isThumbnail && widget.selectedObjectId != null) {
+            for (final o in objects) {
+              if (o.id == widget.selectedObjectId) {
+                selectedObj = o;
+                break;
+              }
             }
           }
+
+          final isSpaceCutActive = spaceCutPreview != null;
+          final toolbarRect = selectedObj == null || isSpaceCutActive
+              ? null
+              : PageObjectsLayer.toolbarRectFor(
+                  selectedObj,
+                  widget.page.width,
+                  widget.page.height,
+                );
+
+          return IgnorePointer(
+            ignoring: widget.isThumbnail || !widget.interactive,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                for (final obj in objects)
+                  PageObjectItem(
+                    key: ValueKey('obj_${obj.id}'),
+                    object: (isSpaceCutActive &&
+                            spaceCutPreview.affectedObjectIds.contains(obj.id))
+                        ? obj.copyWithRect(y: obj.y + spaceCutPreview.deltaY)
+                        : obj,
+                    page: widget.page,
+                    isSelected:
+                        !widget.isThumbnail && obj.id == widget.selectedObjectId,
+                    isThumbnail: widget.isThumbnail,
+                    renderImageRaster: widget.renderImageRasters,
+                    resolveImageFile: widget.resolveImageFile,
+                    tapRegionGroupId:
+                        PageObjectsLayer.tapRegionGroupIdFor(obj.id),
+                    onClaimPointer: widget.onClaimPointer,
+                    onSelect: () => widget.onSelectObject(obj.id),
+                    onDragStart: () => _beginTransform(obj),
+                    onLiveUpdate: _liveUpdate,
+                    onDragEnd: _endTransform,
+                    onTextChanged: widget.onTextChanged ?? widget.onUpdateObject,
+                  ),
+
+                // Resize handle(s) + dedicated universal rotation handle for
+                // every unlocked selected PageObject (shapes, text, sticky, image).
+                if (selectedObj != null &&
+                    !selectedObj.isLocked &&
+                    !isSpaceCutActive)
+                  Positioned.fill(child: _buildObjectHandles(selectedObj)),
+
+                // Contextual mini-toolbar hidden while dragging/resizing/rotating
+                // and sharing TapRegion + pointer-claim with the selected object.
+                if (selectedObj != null && toolbarRect != null)
+                  Positioned(
+                    left: toolbarRect.left,
+                    top: toolbarRect.top,
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: _isTransforming,
+                      builder: (context, isTransforming, _) {
+                        if (isTransforming) return const SizedBox.shrink();
+                        final activeObj = selectedObj!;
+                        return Listener(
+                          behavior: HitTestBehavior.opaque,
+                          onPointerDown: (e) =>
+                              widget.onClaimPointer?.call(e.pointer),
+                          child: TapRegion(
+                            groupId: PageObjectsLayer.tapRegionGroupIdFor(
+                              activeObj.id,
+                            ),
+                            child: Focus(
+                              canRequestFocus: false,
+                              descendantsAreFocusable: false,
+                              child: activeObj is ShapePageObject
+                                  ? ShapeFloatingToolbar(
+                                      shape: activeObj,
+                                      onUpdate: widget.onUpdateObject,
+                                      onDuplicate: () =>
+                                          _duplicateShape(activeObj),
+                                      onDelete: () =>
+                                          widget.onDeleteObject(activeObj.id),
+                                    )
+                                  : ObjectMiniToolbar(
+                                      object: activeObj,
+                                      onUpdate: widget.onUpdateObject,
+                                      onDelete: () =>
+                                          widget.onDeleteObject(activeObj.id),
+                                    ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          );
         }
 
-        final toolbarRect = selectedObj == null
-            ? null
-            : PageObjectsLayer.toolbarRectFor(
-                selectedObj,
-                widget.page.width,
-                widget.page.height,
-              );
+        if (widget.isThumbnail) {
+          return buildObjectsStack(null);
+        }
 
-        return IgnorePointer(
-          ignoring: widget.isThumbnail || !widget.interactive,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              for (final obj in objects)
-                PageObjectItem(
-                  key: ValueKey('obj_${obj.id}'),
-                  object: obj,
-                  page: widget.page,
-                  isSelected:
-                      !widget.isThumbnail && obj.id == widget.selectedObjectId,
-                  isThumbnail: widget.isThumbnail,
-                  renderImageRaster: widget.renderImageRasters,
-                  resolveImageFile: widget.resolveImageFile,
-                  tapRegionGroupId:
-                      PageObjectsLayer.tapRegionGroupIdFor(obj.id),
-                  onClaimPointer: widget.onClaimPointer,
-                  onSelect: () => widget.onSelectObject(obj.id),
-                  onDragStart: () => _beginTransform(obj),
-                  onLiveUpdate: _liveUpdate,
-                  onDragEnd: _endTransform,
-                  onTextChanged: widget.onTextChanged ?? widget.onUpdateObject,
-                ),
-
-              // Resize handle(s) + dedicated universal rotation handle for
-              // every unlocked selected PageObject (shapes, text, sticky, image).
-              if (selectedObj != null && !selectedObj.isLocked)
-                Positioned.fill(child: _buildObjectHandles(selectedObj)),
-
-              // Contextual mini-toolbar hidden while dragging/resizing/rotating
-              // and sharing TapRegion + pointer-claim with the selected object.
-              if (selectedObj != null && toolbarRect != null)
-                Positioned(
-                  left: toolbarRect.left,
-                  top: toolbarRect.top,
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: _isTransforming,
-                    builder: (context, isTransforming, _) {
-                      if (isTransforming) return const SizedBox.shrink();
-                      final activeObj = selectedObj!;
-                      return Listener(
-                        behavior: HitTestBehavior.opaque,
-                        onPointerDown: (e) =>
-                            widget.onClaimPointer?.call(e.pointer),
-                        child: TapRegion(
-                          groupId: PageObjectsLayer.tapRegionGroupIdFor(
-                            activeObj.id,
-                          ),
-                          child: Focus(
-                            canRequestFocus: false,
-                            descendantsAreFocusable: false,
-                            child: activeObj is ShapePageObject
-                                ? ShapeFloatingToolbar(
-                                    shape: activeObj,
-                                    onUpdate: widget.onUpdateObject,
-                                    onDuplicate: () =>
-                                        _duplicateShape(activeObj),
-                                    onDelete: () =>
-                                        widget.onDeleteObject(activeObj.id),
-                                  )
-                                : ObjectMiniToolbar(
-                                    object: activeObj,
-                                    onUpdate: widget.onUpdateObject,
-                                    onDelete: () =>
-                                        widget.onDeleteObject(activeObj.id),
-                                  ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-            ],
-          ),
+        return ValueListenableBuilder<SpaceCutPreviewState?>(
+          valueListenable: widget.page.canvasController.spaceCutPreview,
+          builder: (context, preview, _) => buildObjectsStack(preview),
         );
       },
     );

@@ -7,6 +7,7 @@ import '../../../core/ink_engine/ink_engine.dart';
 import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
 import '../domain/page_objects.dart';
+import '../domain/space_cut.dart';
 import '../rendering/page_cache_budget.dart';
 import '../rendering/page_ink_cache.dart';
 import 'canvas_diagnostics_tracker.dart';
@@ -56,6 +57,9 @@ final class CanvasController implements CanvasHost {
   final PageInkCache inkCache;
 
   final ValueNotifier<int> committedLayerVersion = ValueNotifier<int>(0);
+  final ValueNotifier<SpaceCutPreviewState?> _spaceCutPreview =
+      ValueNotifier<SpaceCutPreviewState?>(null);
+  final ValueNotifier<bool> _spaceCutActive = ValueNotifier<bool>(false);
   final _SignalNotifier _activeLayerSignal = _SignalNotifier();
   final _SignalNotifier _toolbarStateSignal = _SignalNotifier();
   late final CanvasDiagnosticsTracker _diagnosticsTracker;
@@ -72,11 +76,16 @@ final class CanvasController implements CanvasHost {
     laserTrail: _laserTrail,
     lassoSelection: _lassoSelection,
     clearLassoSelection: clearLassoSelection,
+    spaceCutPreview: _spaceCutPreview,
+    spaceCutActive: _spaceCutActive,
   );
 
   Listenable get activeLayerListenable => _activeLayerSignal;
   Listenable get laserLayerListenable => _laserTrail.layerListenable;
   Listenable get toolbarStateListenable => _toolbarStateSignal;
+  ValueListenable<SpaceCutPreviewState?> get spaceCutPreview =>
+      _spaceCutPreview;
+  ValueListenable<bool> get spaceCutActiveListenable => _spaceCutActive;
   @override
   ValueNotifier<InputDiagnostics> get diagnostics =>
       _diagnosticsTracker.notifier;
@@ -141,8 +150,13 @@ final class CanvasController implements CanvasHost {
   AdvancedLassoSelection get advancedLassoSelection =>
       _lassoSelection.selection;
   bool get hasLassoSelection => _lassoSelection.hasSelection;
-  Set<String> get hiddenStrokeIds =>
-      _gestureRouter.lasso?.hiddenStrokeIds ?? const <String>{};
+  Set<String> get hiddenStrokeIds {
+    final lassoHidden = _gestureRouter.lasso?.hiddenStrokeIds;
+    if (lassoHidden != null && lassoHidden.isNotEmpty) return lassoHidden;
+    return _gestureRouter.spaceCut?.hiddenStrokeIds ?? const <String>{};
+  }
+  List<Stroke> get spaceCutAffectedStrokes =>
+      _gestureRouter.spaceCut?.affectedStrokes ?? const <Stroke>[];
   List<Stroke> get lassoDraggedStrokes =>
       _gestureRouter.lasso?.draggedStrokes ?? const <Stroke>[];
   Vec2 get lassoDragDelta => _gestureRouter.lasso?.dragDelta ?? Vec2.zero;
@@ -339,6 +353,8 @@ final class CanvasController implements CanvasHost {
 
   void dispose() {
     _gestureRouter.cancelActiveSilently();
+    _spaceCutPreview.dispose();
+    _spaceCutActive.dispose();
     _laserTrail.dispose();
     inkCache.dispose();
     committedLayerVersion.dispose();

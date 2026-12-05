@@ -35,6 +35,7 @@ class ShortcutsHelpDialog extends StatelessWidget {
       _ShortcutEntry(l10n.shortcutEraser, const [['E']]),
       _ShortcutEntry(l10n.shortcutLasso, const [['L']]),
       _ShortcutEntry(l10n.shortcutShapes, const [['S']]),
+      _ShortcutEntry(l10n.shortcutInsertSpace, const [['I']]),
       _ShortcutEntry(l10n.shortcutTextBox, const [['T']]),
     ];
 

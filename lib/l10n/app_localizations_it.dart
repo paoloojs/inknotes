@@ -1566,4 +1566,19 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get editorExitZenTooltip => 'Esci da modalità Zen (F11)';
+
+  @override
+  String get toolbarInsertSpace => 'Spazio';
+
+  @override
+  String get toolbarInsertSpaceTooltip =>
+      'Inserisci o compatta spazio verticale (I)';
+
+  @override
+  String get shortcutInsertSpace => 'Inserisci spazio verticale';
+
+  @override
+  String spaceCutDeltaLabel(String delta) {
+    return '$delta pt';
+  }
 }

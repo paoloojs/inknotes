@@ -1,7 +1,10 @@
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
+
 import '../../../core/ink_engine/ink_engine.dart';
 import '../domain/editor_tool_state.dart';
+import '../domain/space_cut.dart';
 import 'canvas_diagnostics_tracker.dart';
 import 'canvas_host.dart';
 import 'sessions/eraser_session.dart';
@@ -9,6 +12,7 @@ import 'sessions/gesture_session.dart';
 import 'sessions/laser_session.dart';
 import 'sessions/lasso_gesture_session.dart';
 import 'sessions/shape_create_session.dart';
+import 'sessions/space_cut_session.dart';
 import 'sessions/stroke_session.dart';
 import 'tools/eraser_hover.dart';
 import 'tools/laser_trail.dart';
@@ -24,6 +28,8 @@ final class CanvasGestureRouter {
     required this._laserTrail,
     required this._lassoSelection,
     required this._clearLassoSelection,
+    required this._spaceCutPreview,
+    required this._spaceCutActive,
   });
 
   final CanvasHost _host;
@@ -32,6 +38,8 @@ final class CanvasGestureRouter {
   final LaserTrail _laserTrail;
   final LassoSelectionController _lassoSelection;
   final void Function() _clearLassoSelection;
+  final ValueNotifier<SpaceCutPreviewState?> _spaceCutPreview;
+  final ValueNotifier<bool> _spaceCutActive;
 
   GestureSession? _activeSession;
   int? _activePointerId;
@@ -48,6 +56,9 @@ final class CanvasGestureRouter {
       : null;
   ShapeCreateSession? get shapeCreate => _activeSession is ShapeCreateSession
       ? _activeSession! as ShapeCreateSession
+      : null;
+  SpaceCutSession? get spaceCut => _activeSession is SpaceCutSession
+      ? _activeSession! as SpaceCutSession
       : null;
 
   void startPointer({
@@ -123,6 +134,17 @@ final class CanvasGestureRouter {
         host: _host,
         startPos: pagePos,
         toolState: toolState,
+      );
+      return;
+    }
+
+    if (toolState.activeMode == EditorActiveMode.insertSpace) {
+      recordStart(filteredPressure: pressure);
+      _activeSession = SpaceCutSession(
+        host: _host,
+        startPos: pagePos,
+        previewNotifier: _spaceCutPreview,
+        activeNotifier: _spaceCutActive,
       );
       return;
     }

@@ -115,6 +115,40 @@ final class CustomActionCommand extends InkCommand {
   }
 }
 
+/// Atomic undoable command replacing strokes shifted vertically by SpaceCut
+/// together with optional page-level side effects (such as shifted
+/// [PageObject]s) in a single Undo/Redo step.
+final class SpaceCutCommand extends InkCommand {
+  SpaceCutCommand({
+    Iterable<Stroke> beforeStrokes = const <Stroke>[],
+    Iterable<Stroke> afterStrokes = const <Stroke>[],
+    this.onApplySideEffects,
+    this.onRevertSideEffects,
+  })  : beforeStrokes = List<Stroke>.unmodifiable(beforeStrokes),
+        afterStrokes = List<Stroke>.unmodifiable(afterStrokes);
+
+  final List<Stroke> beforeStrokes;
+  final List<Stroke> afterStrokes;
+  final void Function()? onApplySideEffects;
+  final void Function()? onRevertSideEffects;
+
+  @override
+  void apply(InkDocumentTarget target) {
+    if (afterStrokes.isNotEmpty) {
+      target.replaceStrokesInternal(afterStrokes);
+    }
+    onApplySideEffects?.call();
+  }
+
+  @override
+  void revert(InkDocumentTarget target) {
+    if (beforeStrokes.isNotEmpty) {
+      target.replaceStrokesInternal(beforeStrokes);
+    }
+    onRevertSideEffects?.call();
+  }
+}
+
 /// Bounded undo/redo stack for ink commands.
 final class InkCommandStack {
   InkCommandStack({this.maxHistory = 200});
