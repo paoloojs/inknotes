@@ -4,6 +4,7 @@
 *.pyc
 *.swp
 .DS_Store
+Thumbs.db
 .atom/
 .build/
 .buildlog/
@@ -18,21 +19,22 @@ migrate_working_dir/
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
+# VS Code (ignore personal settings, keep shared workspace configs)
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
 
 # Flutter/Dart/Pub related
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
+.flutter-plugins
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
 /build/
-/coverage/
-/dist/
+coverage/
+dist/
 
 # Symbolication related
 app.*.symbols
@@ -51,6 +53,7 @@ app.*.map.json
 # Local private analysis & research notes
 ANALYSIS_*.md
 RESEARCH_*.md
+docs/TASK_*.md
 
 # Local databases & temporary files
 *.sqlite
