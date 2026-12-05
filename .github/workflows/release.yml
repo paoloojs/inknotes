@@ -7,17 +7,22 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version without leading 'v' (e.g. 0.1.0). Leave empty to read from pubspec.yaml."
+        description: "Release version without leading 'v' (e.g. 0.3.0). Leave empty to read from pubspec.yaml."
         required: false
         type: string
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-windows:
     name: Build & Draft Release (Windows x64)
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,21 +30,44 @@ jobs:
       - name: Resolve release version and tag
         id: meta
         shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          if ("${{ github.ref_type }}" -eq "tag") {
-            $tag = "${{ github.ref_name }}"
-            $version = $tag.TrimStart('v')
-          } elseif ("${{ inputs.version }}".Trim() -ne "") {
-            $version = "${{ inputs.version }}".Trim().TrimStart('v')
+          $pubspecMatch = Select-String -Path "pubspec.yaml" -Pattern '^version:\s*([^\s+#]+)' | Select-Object -First 1
+          $pubspecVersion = if ($pubspecMatch) { $pubspecMatch.Matches[0].Groups[1].Value } else { "" }
+
+          if ($env:REF_TYPE -eq "tag") {
+            $tag = $env:REF_NAME.Trim()
+            $version = $tag -replace '^v', ''
+          } elseif ($env:INPUT_VERSION -and $env:INPUT_VERSION.Trim() -ne "") {
+            $version = $env:INPUT_VERSION.Trim() -replace '^v', ''
             $tag = "v$version"
           } else {
-            $line = Select-String -Path "pubspec.yaml" -Pattern '^version:\s*([^\s+]+)' | Select-Object -First 1
-            $version = $line.Matches[0].Groups[1].Value
+            if (-not $pubspecVersion) {
+              throw "Could not parse version from pubspec.yaml"
+            }
+            $version = $pubspecVersion
             $tag = "v$version"
           }
-          Write-Host "Resolved version=$version tag=$tag"
+
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+            throw "Invalid SemVer release version '$version' (expected X.Y.Z or X.Y.Z-prerelease)."
+          }
+
+          if ($pubspecVersion -and $pubspecVersion -ne $version) {
+            Write-Host "::warning::Release version '$version' differs from pubspec.yaml version '$pubspecVersion'."
+          }
+
+          $numericVersion = ($version -split '-', 2)[0]
+          $isPrerelease = ($version -match '-').ToString().ToLowerInvariant()
+
+          Write-Host "Resolved version=$version numeric_version=$numericVersion tag=$tag is_prerelease=$isPrerelease"
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "numeric_version=$numericVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "is_prerelease=$isPrerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -53,34 +81,66 @@ jobs:
       - name: Generate localizations
         run: flutter gen-l10n
 
+      - name: Verify generated localizations are up to date
+        shell: pwsh
+        run: |
+          git diff --exit-code lib/l10n/
+          if ($LASTEXITCODE -ne 0) {
+            throw "Generated localizations under lib/l10n/ are out of date. Run 'flutter gen-l10n' and commit before releasing."
+          }
+
+      - name: Static analysis
+        run: flutter analyze --no-pub
+
+      - name: Run ink regression tests
+        shell: pwsh
+        run: |
+          flutter test `
+            test/core/ink_engine_invariants_test.dart `
+            test/core/incremental_outline_equivalence_test.dart `
+            test/core/incremental_outline_prefix_stability_test.dart `
+            test/core/incremental_outline_no_side_effects_test.dart `
+            test/features/live_vs_committed_test.dart
+
       - name: Build Windows Release
         run: flutter build windows --release
 
       - name: Package portable ZIP
         shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          $version = "${{ steps.meta.outputs.version }}"
+          $version = $env:RELEASE_VERSION
           $releaseDir = "build\windows\x64\runner\Release"
           $distDir = "dist"
           $stageDir = "build\windows\portable-stage"
 
+          if (Test-Path $distDir) { Remove-Item -Recurse -Force $distDir }
           New-Item -ItemType Directory -Force -Path $distDir | Out-Null
           if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
           New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
 
           Copy-Item -Path "$releaseDir\*" -Destination $stageDir -Recurse -Force
-          Get-ChildItem -Path $stageDir -Recurse -Filter "*.pdb" | Remove-Item -Force
+          Get-ChildItem -Path $stageDir -Recurse -Include "*.pdb", "*.lib", "*.exp" | Remove-Item -Force
+
+          # GPLv3 compliance: accompany binary archive with the verbatim LICENSE file.
+          Copy-Item -Path "LICENSE" -Destination (Join-Path $stageDir "LICENSE") -Force
+
           $zipPath = Join-Path $distDir "InkNotes-$version-windows-x64.zip"
           Compress-Archive -Path "$stageDir\*" -DestinationPath $zipPath -CompressionLevel Optimal -Force
 
-          if (-not (Test-Path $zipPath)) {
-            throw "Expected portable ZIP not found: $zipPath"
+          if (-not (Test-Path $zipPath) -or (Get-Item $zipPath).Length -eq 0) {
+            throw "Expected non-empty portable ZIP not found: $zipPath"
           }
 
       - name: Build Windows installer (Inno Setup)
         shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+          NUMERIC_VERSION: ${{ steps.meta.outputs.numeric_version }}
         run: |
-          $version = "${{ steps.meta.outputs.version }}"
+          $version = $env:RELEASE_VERSION
+          $numericVersion = $env:NUMERIC_VERSION
           $iscc = Get-Command iscc -ErrorAction SilentlyContinue
           if (-not $iscc) {
             $defaultPath = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -88,54 +148,148 @@ jobs:
               $env:Path = "$(Split-Path $defaultPath);$env:Path"
             } else {
               choco install innosetup -y --no-progress
+              if ($LASTEXITCODE -ne 0) {
+                throw "Failed to install Inno Setup via Chocolatey (exit code $LASTEXITCODE)."
+              }
               $env:Path = "${env:ProgramFiles(x86)}\Inno Setup 6;$env:Path"
             }
           }
 
-          iscc "/DMyAppVersion=$version" packaging/windows/inknotes.iss
-          $setupPath = "dist\InkNotes-$version-windows-setup.exe"
-          if (-not (Test-Path $setupPath)) {
-            throw "Expected installer not found: $setupPath"
+          iscc "/DMyAppVersion=$version" "/DMyAppNumericVersion=$numericVersion" packaging/windows/inknotes.iss
+          if ($LASTEXITCODE -ne 0) {
+            throw "ISCC failed with exit code $LASTEXITCODE."
           }
 
-      - name: Generate SHA256SUMS.txt
+          $setupPath = "dist\InkNotes-$version-windows-setup.exe"
+          if (-not (Test-Path $setupPath) -or (Get-Item $setupPath).Length -eq 0) {
+            throw "Expected non-empty installer not found: $setupPath"
+          }
+
+      - name: Generate and verify SHA256SUMS.txt
         shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          $version = "${{ steps.meta.outputs.version }}"
-          $files = @(
+          $version = $env:RELEASE_VERSION
+          $distPath = (Resolve-Path "dist").Path
+
+          $expected = @(
             "InkNotes-$version-windows-setup.exe",
             "InkNotes-$version-windows-x64.zip"
           )
-          $lines = foreach ($name in $files) {
-            $hash = (Get-FileHash -Path (Join-Path "dist" $name) -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $name"
+          foreach ($name in $expected) {
+            if (-not (Test-Path (Join-Path $distPath $name))) {
+              throw "Missing expected release artifact: $name"
+            }
           }
+
+          $artifacts = Get-ChildItem -Path $distPath -File |
+            Where-Object { $_.Name -ne "SHA256SUMS.txt" } |
+            Sort-Object -Property @{ Expression = { $_.Name } }
+
+          $lines = foreach ($file in $artifacts) {
+            $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)"
+          }
+
+          $sumsPath = Join-Path $distPath "SHA256SUMS.txt"
           [System.IO.File]::WriteAllText(
-            (Join-Path (Resolve-Path "dist") "SHA256SUMS.txt"),
+            $sumsPath,
             ($lines -join "`n") + "`n",
-            (New-Object System.Text.UTF8Encoding($false))
+            [System.Text.UTF8Encoding]::new($false)
           )
-          Get-Content "dist\SHA256SUMS.txt"
+
+          # Verify UTF-8 without BOM, LF line endings, and exact format.
+          $rawBytes = [System.IO.File]::ReadAllBytes($sumsPath)
+          if ($rawBytes.Length -ge 3 -and $rawBytes[0] -eq 0xEF -and $rawBytes[1] -eq 0xBB -and $rawBytes[2] -eq 0xBF) {
+            throw "SHA256SUMS.txt unexpectedly contains a UTF-8 BOM."
+          }
+          foreach ($line in (Get-Content -Path $sumsPath)) {
+            if ($line -notmatch '^[0-9a-f]{64}  [^/\\]+$') {
+              throw "Malformed SHA256SUMS.txt line: '$line'"
+            }
+          }
+
+          Get-Content -Path $sumsPath
+
+      - name: Extract release notes from CHANGELOG.md
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          $version = $env:RELEASE_VERSION
+          $tag = $env:RELEASE_TAG
+          $escaped = [regex]::Escape($version)
+          $headingPattern = "^##\s+(?:\[$escaped\]|$escaped)(?:\s+-\s+.+)?\s*$"
+
+          $changelogBody = ""
+          if (Test-Path "CHANGELOG.md") {
+            $allLines = [System.IO.File]::ReadAllLines(
+              (Resolve-Path "CHANGELOG.md").Path,
+              [System.Text.Encoding]::UTF8
+            )
+            $inSection = $false
+            $collected = [System.Collections.Generic.List[string]]::new()
+
+            foreach ($line in $allLines) {
+              if (-not $inSection) {
+                if ($line -match $headingPattern) {
+                  $inSection = $true
+                }
+                continue
+              }
+
+              if ($line -match '^##\s+' -or $line -match '^\[[^\]]+\]:\s+\S+') {
+                break
+              }
+              $collected.Add($line)
+            }
+
+            $changelogBody = ($collected -join "`n").Trim()
+          }
+
+          if ([string]::IsNullOrWhiteSpace($changelogBody)) {
+            Write-Host "::warning::No matching section found in CHANGELOG.md for version '$version'; using fallback release notes."
+            $notesSection = "See [CHANGELOG.md](https://github.com/$env:GITHUB_REPOSITORY/blob/$tag/CHANGELOG.md) for the full list of changes in this release."
+          } else {
+            $notesSection = $changelogBody
+          }
+
+          $body = @"
+          ## InkNotes $tag
+
+          Lightweight, offline-first handwritten note-taking and PDF annotation app for engineering & STEM workflows (GPLv3).
+
+          $notesSection
+
+          ### Windows Downloads (x64)
+          - **Installer (``InkNotes-$version-windows-setup.exe``)** — Recommended. Installs per-user by default (no admin privileges required) with Start Menu shortcut, GPLv3 ``LICENSE``, and optional Desktop icon.
+          - **Portable Archive (``InkNotes-$version-windows-x64.zip``)** — Extract anywhere and run ``ink_notes.exe`` directly (includes GPLv3 ``LICENSE``).
+          - **Checksums (``SHA256SUMS.txt``)** — SHA-256 verification hashes for all release packages.
+
+          > **Windows SmartScreen Notice:** Because this open-source executable is not commercially code-signed, Windows Defender SmartScreen may display a *"Windows protected your PC"* warning on first launch. Click **More info → Run anyway** to proceed, and optionally verify the download against ``SHA256SUMS.txt``.
+          "@
+
+          $notesPath = Join-Path (Resolve-Path "build\windows").Path "release-notes.md"
+          [System.IO.File]::WriteAllText(
+            $notesPath,
+            ($body -replace "`r`n", "`n").TrimEnd() + "`n",
+            [System.Text.UTF8Encoding]::new($false)
+          )
+
+          Get-Content -Path $notesPath
 
       - name: Create Draft GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           draft: true
+          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
           tag_name: ${{ steps.meta.outputs.tag }}
           target_commitish: ${{ github.sha }}
           name: InkNotes ${{ steps.meta.outputs.tag }}
+          body_path: build/windows/release-notes.md
           files: |
             dist/InkNotes-${{ steps.meta.outputs.version }}-windows-setup.exe
             dist/InkNotes-${{ steps.meta.outputs.version }}-windows-x64.zip
             dist/SHA256SUMS.txt
-          body: |
-            ## InkNotes ${{ steps.meta.outputs.tag }}
-
-            Lightweight, offline-first handwritten note-taking and PDF annotation app for engineering & STEM workflows (GPLv3).
-
-            ### Windows Downloads (x64)
-            - **Installer (`InkNotes-${{ steps.meta.outputs.version }}-windows-setup.exe`)** — Recommended. Installs per-user by default (no admin privileges required) with Start Menu shortcut and optional Desktop icon.
-            - **Portable Archive (`InkNotes-${{ steps.meta.outputs.version }}-windows-x64.zip`)** — Extract anywhere and run `ink_notes.exe` directly.
-            - **Checksums (`SHA256SUMS.txt`)** — SHA-256 verification hashes for both packages.
-
-            > **Windows SmartScreen Notice:** Because this open-source executable is not commercially code-signed, Windows Defender SmartScreen may display a *"Windows protected your PC"* warning on first launch. Click **More info → Run anyway** to proceed, and optionally verify the download against `SHA256SUMS.txt`.

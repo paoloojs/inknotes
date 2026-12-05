@@ -5,16 +5,23 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    # Nightly cross-platform verification (03:00 UTC)
+    - cron: '0 3 * * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 jobs:
   analyze-and-test:
     name: Analyze & Test (Ubuntu)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -36,24 +43,148 @@ jobs:
       - name: Generate localizations
         run: flutter gen-l10n
 
-      - name: Static analysis
-        run: flutter analyze
+      - name: Verify generated localizations are up to date
+        run: |
+          git diff --exit-code lib/l10n/
+          untracked=$(git ls-files --others --exclude-standard lib/l10n/)
+          if [ -n "$untracked" ]; then
+            echo "::error::Untracked generated localization files found under lib/l10n/. Run 'flutter gen-l10n' and commit the generated files."
+            printf '%s\n' "$untracked"
+            exit 1
+          fi
 
-      - name: Run unit & widget tests
-        run: flutter test
+      # Advisory until a dedicated formatting pass is approved (126/150 files
+      # currently differ under Dart 3.14 formatting, including locked files
+      # under lib/core/ink_engine/pipeline/). Remove continue-on-error once
+      # the repository is formatted cleanly.
+      - name: Check Dart formatting (advisory)
+        continue-on-error: true
+        run: |
+          if ! output=$(dart format --output=none --set-exit-if-changed lib test 2>&1); then
+            changed=$(printf '%s\n' "$output" | grep -c '^Changed ' || true)
+            echo "::notice::dart format reports ${changed} file(s) needing formatting (advisory — not blocking CI)."
+            printf '%s\n' "$output" | tail -n 20
+            exit 1
+          fi
+
+      - name: Static analysis
+        run: flutter analyze --no-pub
+
+      - name: Run unit & widget tests (with coverage)
+        run: flutter test --coverage
+
+      - name: Publish line-coverage summary
+        if: ${{ !cancelled() }}
+        run: |
+          if [ ! -f coverage/lcov.info ]; then
+            echo "::warning::coverage/lcov.info was not generated; skipping coverage summary."
+            exit 0
+          fi
+
+          awk '
+            function bucket_for(path) {
+              gsub(/\\/, "/", path)
+              if (path ~ /(^|\/)lib\/core\/ink_engine\//) return "core/ink_engine"
+              if (path ~ /(^|\/)lib\/features\/editor\//) return "features/editor"
+              if (path ~ /(^|\/)lib\/features\/library\//) return "features/library"
+              if (path ~ /(^|\/)lib\/shared\//) return "shared"
+              if (path ~ /(^|\/)lib\/app\//) return "app"
+              if (path ~ /(^|\/)lib\/l10n\//) return "l10n"
+              return "other"
+            }
+            /^SF:/ {
+              b = bucket_for(substr($0, 4))
+              files_seen[b]++
+              total_files++
+            }
+            /^DA:/ {
+              split(substr($0, 4), parts, ",")
+              lf[b]++
+              total_lf++
+              if (parts[2] + 0 > 0) {
+                lh[b]++
+                total_lh++
+              }
+            }
+            END {
+              pct = (total_lf > 0) ? (total_lh * 100.0 / total_lf) : 0.0
+              printf "## Test Coverage Summary\n\n"
+              printf "**Overall line coverage:** `%.1f%%` (%d / %d executable lines across %d files)\n\n", pct, total_lh + 0, total_lf + 0, total_files + 0
+              printf "| Area | Files | Covered | Total | Line Coverage |\n"
+              printf "| :--- | ---: | ---: | ---: | ---: |\n"
+              n = split("core/ink_engine,features/editor,features/library,shared,app,l10n,other", order, ",")
+              for (i = 1; i <= n; i++) {
+                k = order[i]
+                if (lf[k] + 0 > 0) {
+                  kpct = (lh[k] * 100.0 / lf[k])
+                  printf "| `%s` | %d | %d | %d | %.1f%% |\n", k, files_seen[k], lh[k] + 0, lf[k], kpct
+                }
+              }
+            }
+          ' coverage/lcov.info >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: lcov-coverage
+          path: coverage/lcov.info
+          retention-days: 14
+          if-no-files-found: warn
+
+  windows-verify:
+    name: Verify & Build (Windows)
+    if: >-
+      github.event_name == 'pull_request' ||
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch'
+    needs: analyze-and-test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate localizations
+        run: flutter gen-l10n
+
+      - name: Static analysis
+        run: flutter analyze --no-pub
+
+      - name: Run ink regression tests
+        shell: pwsh
+        run: |
+          flutter test `
+            test/core/ink_engine_invariants_test.dart `
+            test/core/incremental_outline_equivalence_test.dart `
+            test/core/incremental_outline_prefix_stability_test.dart `
+            test/core/incremental_outline_no_side_effects_test.dart `
+            test/features/live_vs_committed_test.dart
+
+      - name: Build Windows (debug)
+        run: flutter build windows --debug
 
   build-desktop:
     name: Build Desktop (${{ matrix.os }})
     if: github.event_name == 'workflow_dispatch'
     needs: analyze-and-test
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        # Windows debug build is covered by windows-verify on workflow_dispatch.
         include:
           - os: ubuntu-latest
             platform: linux
-          - os: windows-latest
-            platform: windows
           - os: macos-latest
             platform: macos
     runs-on: ${{ matrix.os }}

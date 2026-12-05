@@ -1,9 +1,15 @@
 ; InkNotes Windows Installer Script (Inno Setup 6)
 ; Build from repository root with:
-;   iscc /DMyAppVersion=0.1.0 packaging/windows/inknotes.iss
+;   iscc /DMyAppVersion=0.3.0 packaging/windows/inknotes.iss
+; For prerelease builds (e.g. 0.4.0-rc.1), also pass a numeric VersionInfo version:
+;   iscc /DMyAppVersion=0.4.0-rc.1 /DMyAppNumericVersion=0.4.0 packaging/windows/inknotes.iss
 
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.0"
+  #define MyAppVersion "0.3.0"
+#endif
+
+#ifndef MyAppNumericVersion
+  #define MyAppNumericVersion MyAppVersion
 #endif
 
 #define MyAppName "InkNotes"
@@ -12,6 +18,7 @@
 #define MyAppExeName "ink_notes.exe"
 
 [Setup]
+; Stable GUID — never change across releases so in-place upgrades work cleanly.
 AppId={{7E8B6C41-9B1F-4C6A-8D9E-3E2A1F4B5C6D}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
@@ -20,6 +27,13 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
+VersionInfoVersion={#MyAppNumericVersion}
+VersionInfoProductVersion={#MyAppNumericVersion}
+VersionInfoTextVersion={#MyAppVersion}
+VersionInfoProductTextVersion={#MyAppVersion}
+VersionInfoProductName={#MyAppName}
+VersionInfoCompany={#MyAppPublisher}
+VersionInfoDescription={#MyAppName} Setup
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
@@ -47,8 +61,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 ; Main Flutter runner executable
 Source: "..\..\build\windows\x64\runner\Release\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+; GPLv3 license file (required alongside distributed binaries)
+Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 ; All bundled runtime DLLs (flutter_windows.dll, pdfium.dll, sqlite3.dll, plugins) and data\ assets
-Source: "..\..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Excludes: "*.pdb,{#MyAppExeName}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Excludes: "*.pdb,*.lib,*.exp,{#MyAppExeName}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
