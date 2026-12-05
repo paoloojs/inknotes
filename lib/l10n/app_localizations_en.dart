@@ -1658,4 +1658,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shortcutToggleMinimap => 'Toggle whiteboard minimap';
+
+  @override
+  String get toolbarEquation => 'Equation';
+
+  @override
+  String get toolbarEquationTooltip => 'Insert LaTeX equation (Q)';
+
+  @override
+  String get toolbarStudyTape => 'Tape';
+
+  @override
+  String get toolbarStudyTapeTooltip =>
+      'Study Tape — tap to cover and reveal notes (K)';
+
+  @override
+  String get equationDialogTitle => 'LaTeX Equation';
+
+  @override
+  String get equationDialogEditTitle => 'Edit LaTeX Equation';
+
+  @override
+  String get equationDialogInputLabel => 'LaTeX expression';
+
+  @override
+  String get equationDialogInputHint =>
+      'e.g. \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}';
+
+  @override
+  String get equationDialogPreviewLabel => 'Live preview';
+
+  @override
+  String get equationDialogPreviewEmpty =>
+      'Type a LaTeX formula or tap a symbol chip below';
+
+  @override
+  String get equationDialogQuickSymbols => 'STEM symbols';
+
+  @override
+  String get equationDialogFontSize => 'Size';
+
+  @override
+  String get equationDialogColor => 'Color';
+
+  @override
+  String get equationDialogInsert => 'Insert';
+
+  @override
+  String get objectEditEquation => 'Edit LaTeX';
+
+  @override
+  String get studyTapeShowAll => 'Show all tape';
+
+  @override
+  String get studyTapeHideAll => 'Hide all tape';
+
+  @override
+  String get studyTapeRevealTooltip => 'Tap to reveal';
+
+  @override
+  String get studyTapeHideTooltip => 'Tap to hide';
+
+  @override
+  String get shortcutEquation => 'Insert LaTeX equation';
+
+  @override
+  String get shortcutStudyTape => 'Study Tape tool';
 }

@@ -36,7 +36,7 @@
 | **Block 3**<br>*STEM & Productivity* | **M11** | Vertical Insert Space Tool (`SpaceCut`) for Strokes & Page Objects | Medium | Completed |
 | | **M12** | Virtual Ruler, Set Squares (45°/30°/60°) & Protractor with Geometric Snapping (`cm` / `°`) | Medium | Completed |
 | | **M13** | Infinite Whiteboard (`whiteboard`) with Unbounded 2D Canvas, Grid & Minimap | High | Completed |
-| | **M14** | Pure-Dart Offline LaTeX Equations (`EquationPageObject`) & Study Tape (Page Show/Hide All) | Medium | Planned |
+| | **M14** | Pure-Dart Offline LaTeX Equations (`EquationPageObject`) & Study Tape (Page Show/Hide All) | Medium | Completed |
 | | **M15** | Hold-to-Shape Upgrades, Parametric STEM Shapes Pack & Flexible/Bulk PDF Export | Medium | Planned |
 | **Block 4**<br>*Android & Sync* | **M16** | Android Stylus Optimization (Side Button Latch, Palm Cooldown) & 2/3-Finger Undo/Redo | Medium | Planned |
 | | **M17** | Native Android Packaging (PDF Intents/`SEND_MULTIPLE`, Split View, Protected PDFs & Release APK) | Medium | Planned |
@@ -118,7 +118,7 @@
 - **Goal:** Unbounded 2D canvas supporting arbitrary negative and positive coordinates, viewport-aligned infinite background grid/dots, `15%–500%` zoom, "Fit to content", optional lightweight minimap, and bounding-box PDF export—reusing the existing `INK1` v3 binary format.
 - **Complexity:** High
 
-### M14 — Pure-Dart Offline LaTeX Equations & Study Tape
+### M14 — Pure-Dart Offline LaTeX Equations & Study Tape *(Completed)*
 - **Goal:** Lightweight `EquationPageObject` rendered offline in pure Dart (zero WebView/Python/ONNX dependencies) with quick STEM symbol chips and crisp PDF export, plus `TapePageObject` (**Study Tape**) for tap-to-reveal active recall (working even in Read-Only mode) with a page-level **Show All / Hide All Study Tape** quick toggle.
 - **Complexity:** Medium
 

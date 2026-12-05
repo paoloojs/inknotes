@@ -38,6 +38,8 @@ class ShortcutsHelpDialog extends StatelessWidget {
       _ShortcutEntry(l10n.shortcutGeometryTool, const [['R']]),
       _ShortcutEntry(l10n.shortcutInsertSpace, const [['I']]),
       _ShortcutEntry(l10n.shortcutTextBox, const [['T']]),
+      _ShortcutEntry(l10n.shortcutEquation, const [['Q']]),
+      _ShortcutEntry(l10n.shortcutStudyTape, const [['K']]),
     ];
 
     final navZoomEntries = <_ShortcutEntry>[

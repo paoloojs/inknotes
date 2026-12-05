@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/ink_engine/ink_engine.dart';
 import '../domain/page_model.dart';
 import '../domain/page_objects.dart';
+import 'latex_painter.dart';
 import 'paper_template_painter.dart';
 import 'shape_object_painter.dart';
 import 'stroke_renderer.dart';
@@ -137,6 +138,10 @@ abstract final class LassoScreenshotService {
             _paintTextObject(canvas, textObj, page.isDarkBackground);
           case StickyNotePageObject sticky:
             _paintStickyNote(canvas, sticky);
+          case EquationPageObject eq:
+            _paintEquationObject(canvas, eq, page.isDarkBackground);
+          case TapePageObject tape:
+            _paintTapeObject(canvas, tape);
           case ImagePageObject _:
             break;
         }
@@ -244,6 +249,126 @@ abstract final class LassoScreenshotService {
         )..layout(maxWidth: math.max(8.0, sticky.width - 16.0));
         painter.paint(canvas, Offset(sticky.x + 8.0, sticky.y + 22.0));
       }
+    });
+  }
+
+  static void _paintEquationObject(
+    Canvas canvas,
+    EquationPageObject eq,
+    bool isDarkBackground,
+  ) {
+    if (eq.latex.trim().isEmpty) return;
+    _withObjectRotation(canvas, eq, () {
+      final bounds = Rect.fromLTWH(
+        eq.x + 6.0,
+        eq.y + 6.0,
+        math.max(4.0, eq.width - 12.0),
+        math.max(4.0, eq.height - 12.0),
+      );
+      LatexCanvasRenderer.paint(
+        canvas,
+        bounds,
+        latex: eq.latex,
+        fontSize: eq.fontSizePt,
+        color: Color(eq.resolvedColorArgb(isDarkBackground: isDarkBackground)),
+      );
+    });
+  }
+
+  static void _paintTapeObject(Canvas canvas, TapePageObject tape) {
+    _withObjectRotation(canvas, tape, () {
+      final rect = Rect.fromLTWH(tape.x, tape.y, tape.width, tape.height);
+      final radius = Radius.circular(
+        math.min(6.0, math.min(tape.width, tape.height) * 0.25),
+      );
+      final rrect = RRect.fromRectAndRadius(rect, radius);
+      final baseColor = Color(tape.colorArgb);
+      final isDarkFill =
+          ThemeData.estimateBrightnessForColor(baseColor) == Brightness.dark;
+      final fgColor = isDarkFill ? Colors.white : const Color(0xFF0F172A);
+
+      if (!tape.isRevealed) {
+        canvas.drawRRect(
+          rrect,
+          Paint()..color = baseColor.withValues(alpha: 0.94),
+        );
+        canvas.save();
+        canvas.clipRRect(rrect);
+        final hatchPaint = Paint()
+          ..color = fgColor.withValues(alpha: 0.13)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..isAntiAlias = true;
+        const step = 10.0;
+        for (var dx = -tape.height; dx < tape.width + tape.height; dx += step) {
+          canvas.drawLine(
+            Offset(tape.x + dx, tape.y + tape.height),
+            Offset(tape.x + dx + tape.height, tape.y),
+            hatchPaint,
+          );
+        }
+        canvas.restore();
+
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect.deflate(0.75), radius),
+          Paint()
+            ..color =
+                Color.lerp(baseColor, fgColor, 0.28)!.withValues(alpha: 0.85)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4,
+        );
+
+        final labelText = tape.label?.trim() ?? '';
+        if (labelText.isNotEmpty) {
+          final painter = TextPainter(
+            text: TextSpan(
+              text: labelText,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: fgColor.withValues(alpha: 0.90),
+              ),
+            ),
+            maxLines: 1,
+            ellipsis: '…',
+            textDirection: TextDirection.ltr,
+          )..layout(maxWidth: math.max(8.0, tape.width - 16.0));
+          painter.paint(
+            canvas,
+            Offset(
+              tape.x + 8.0,
+              tape.y + (tape.height - painter.height) * 0.5,
+            ),
+          );
+        }
+        return;
+      }
+
+      canvas.drawRRect(
+        rrect,
+        Paint()..color = baseColor.withValues(alpha: 0.10),
+      );
+      final borderPath = Path()
+        ..addRRect(RRect.fromRectAndRadius(rect.deflate(0.75), radius));
+      final dashedPath = Path();
+      const dashLen = 5.0;
+      const gapLen = 3.5;
+      for (final metric in borderPath.computeMetrics()) {
+        var dist = 0.0;
+        while (dist < metric.length) {
+          final next = math.min(dist + dashLen, metric.length);
+          dashedPath.addPath(metric.extractPath(dist, next), Offset.zero);
+          dist += dashLen + gapLen;
+        }
+      }
+      canvas.drawPath(
+        dashedPath,
+        Paint()
+          ..color = baseColor.withValues(alpha: 0.58)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.3
+          ..strokeCap = StrokeCap.round,
+      );
     });
   }
 }

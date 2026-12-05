@@ -83,6 +83,11 @@ final class InputRouter {
   bool get isStylusDown => _stylusDown;
   bool get hasPendingSpawn => _pendingSpawnPointerId != null;
 
+  static bool _isTapSpawnMode(EditorActiveMode mode) =>
+      mode == EditorActiveMode.textBox ||
+      mode == EditorActiveMode.stickyNote ||
+      mode == EditorActiveMode.studyTape;
+
   static void _defaultUnfocusText() =>
       FocusManager.instance.primaryFocus?.unfocus();
 
@@ -282,10 +287,9 @@ final class InputRouter {
         onSelectObject?.call(null);
       }
 
-      // 3. Deferred TextBox / StickyNote creation (spawns on PointerUp only if
-      //    single pointer moved < spawnTapSlopPx).
-      if (toolState.activeMode == EditorActiveMode.textBox ||
-          toolState.activeMode == EditorActiveMode.stickyNote) {
+      // 3. Deferred TextBox / StickyNote / StudyTape creation (spawns on
+      //    PointerUp only if single pointer moved < spawnTapSlopPx).
+      if (_isTapSpawnMode(toolState.activeMode)) {
         if (kind == PointerDeviceKind.touch) {
           _registerTouchPointer(event);
           if (_stylusDown || _touchPointers.length >= 2) {
@@ -311,9 +315,8 @@ final class InputRouter {
       onSelectObject?.call(null);
     }
 
-    // Touch pan/pinch outside pages when TextBox/StickyNote is active.
-    if (toolState.activeMode == EditorActiveMode.textBox ||
-        toolState.activeMode == EditorActiveMode.stickyNote) {
+    // Touch pan/pinch outside pages when TextBox/StickyNote/StudyTape is active.
+    if (_isTapSpawnMode(toolState.activeMode)) {
       if (kind == PointerDeviceKind.touch && !_stylusDown) {
         _registerTouchPointer(event);
       }
@@ -551,8 +554,7 @@ final class InputRouter {
           slot != null &&
           pagePos != null) {
         final toolState = readToolState();
-        if (toolState.activeMode == EditorActiveMode.textBox ||
-            toolState.activeMode == EditorActiveMode.stickyNote) {
+        if (_isTapSpawnMode(toolState.activeMode)) {
           if (slot.index != notebook.currentPageIndex) {
             notebook.setCurrentPageIndexFromScroll(slot.index);
           }
@@ -765,6 +767,27 @@ final class InputRouter {
         height: noteH,
         zIndex: page.nextObjectZIndex(),
         noteColor: toolState.selectedStickyColor,
+      );
+      page.addObjectUndoable(obj);
+      onSelectObject?.call(obj.id);
+    } else if (toolState.activeMode == EditorActiveMode.studyTape) {
+      const tapeW = 180.0;
+      const tapeH = 48.0;
+      final rawX = pagePos.x - tapeW * 0.5;
+      final rawY = pagePos.y - tapeH * 0.5;
+      final obj = TapePageObject(
+        id: _uuid.v4(),
+        x: page.isWhiteboard
+            ? rawX
+            : rawX.clamp(8.0, math.max(8.0, page.width - tapeW)),
+        y: page.isWhiteboard
+            ? rawY
+            : rawY.clamp(8.0, math.max(8.0, page.height - tapeH)),
+        width: tapeW,
+        height: tapeH,
+        zIndex: page.nextObjectZIndex(),
+        colorArgb: TapePageObject.defaultColorArgb,
+        isRevealed: false,
       );
       page.addObjectUndoable(obj);
       onSelectObject?.call(obj.id);

@@ -1670,4 +1670,70 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get shortcutToggleMinimap => 'Mostra/nascondi minimappa lavagna';
+
+  @override
+  String get toolbarEquation => 'Equazione';
+
+  @override
+  String get toolbarEquationTooltip => 'Inserisci equazione LaTeX (Q)';
+
+  @override
+  String get toolbarStudyTape => 'Nastro';
+
+  @override
+  String get toolbarStudyTapeTooltip =>
+      'Nastro di studio — tocca per coprire e rivelare appunti (K)';
+
+  @override
+  String get equationDialogTitle => 'Equazione LaTeX';
+
+  @override
+  String get equationDialogEditTitle => 'Modifica equazione LaTeX';
+
+  @override
+  String get equationDialogInputLabel => 'Espressione LaTeX';
+
+  @override
+  String get equationDialogInputHint =>
+      'es. \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}';
+
+  @override
+  String get equationDialogPreviewLabel => 'Anteprima live';
+
+  @override
+  String get equationDialogPreviewEmpty =>
+      'Scrivi una formula LaTeX o tocca un simbolo qui sotto';
+
+  @override
+  String get equationDialogQuickSymbols => 'Simboli STEM';
+
+  @override
+  String get equationDialogFontSize => 'Dimensione';
+
+  @override
+  String get equationDialogColor => 'Colore';
+
+  @override
+  String get equationDialogInsert => 'Inserisci';
+
+  @override
+  String get objectEditEquation => 'Modifica LaTeX';
+
+  @override
+  String get studyTapeShowAll => 'Mostra tutti i nastri';
+
+  @override
+  String get studyTapeHideAll => 'Nascondi tutti i nastri';
+
+  @override
+  String get studyTapeRevealTooltip => 'Tocca per rivelare';
+
+  @override
+  String get studyTapeHideTooltip => 'Tocca per nascondere';
+
+  @override
+  String get shortcutEquation => 'Inserisci equazione LaTeX';
+
+  @override
+  String get shortcutStudyTape => 'Strumento Nastro di studio';
 }

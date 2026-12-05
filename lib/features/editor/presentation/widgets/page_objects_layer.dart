@@ -36,6 +36,8 @@ class PageObjectsLayer extends StatefulWidget {
     this.onLiveUpdateObject,
     this.onCommitObjectTransform,
     this.onTextChanged,
+    this.onEditEquation,
+    this.onToggleTape,
     this.isThumbnail = false,
     this.renderImageRasters = true,
   });
@@ -67,6 +69,12 @@ class PageObjectsLayer extends StatefulWidget {
 
   /// Called when text changes inside a [TextPageObject] or [StickyNotePageObject].
   final ValueChanged<PageObject>? onTextChanged;
+
+  /// Called when the user requests editing an [EquationPageObject]'s LaTeX.
+  final ValueChanged<EquationPageObject>? onEditEquation;
+
+  /// Called when the user taps a [TapePageObject] to toggle reveal/hide.
+  final ValueChanged<TapePageObject>? onToggleTape;
 
   final bool isThumbnail;
 
@@ -114,6 +122,8 @@ class PageObjectsLayer extends StatefulWidget {
             TextPageObject _ => 288.0,
             StickyNotePageObject _ => 204.0,
             ImagePageObject _ => 72.0,
+            EquationPageObject _ => 176.0,
+            TapePageObject _ => 210.0,
           };
     const estHeight = 36.0;
     final bounds = obj.rotatedBounds;
@@ -380,7 +390,7 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
     final minW = obj is ShapePageObject ? 32.0 : 48.0;
     final minH = obj is TextPageObject || obj is StickyNotePageObject
         ? 44.0
-        : 32.0;
+        : (obj is TapePageObject ? 24.0 : 32.0);
     final isUnbounded = widget.page.isWhiteboard;
     final nextW = isUnbounded
         ? math.max(minW, obj.width + sx * localDx)
@@ -703,7 +713,9 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
 
         Widget buildObjectsStack(SpaceCutPreviewState? spaceCutPreview) {
           PageObject? selectedObj;
-          if (!widget.isThumbnail && widget.selectedObjectId != null) {
+          if (!widget.isThumbnail &&
+              widget.interactive &&
+              widget.selectedObjectId != null) {
             for (final o in objects) {
               if (o.id == widget.selectedObjectId) {
                 selectedObj = o;
@@ -732,14 +744,25 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                     ? obj.copyWithRect(y: obj.y + spaceCutPreview.deltaY)
                     : obj,
                 page: widget.page,
-                isSelected:
-                    !widget.isThumbnail && obj.id == widget.selectedObjectId,
+                isSelected: !widget.isThumbnail &&
+                    widget.interactive &&
+                    obj.id == widget.selectedObjectId,
                 isThumbnail: widget.isThumbnail,
+                interactive: widget.interactive,
                 renderImageRaster: widget.renderImageRasters,
                 resolveImageFile: widget.resolveImageFile,
                 tapRegionGroupId:
                     PageObjectsLayer.tapRegionGroupIdFor(obj.id),
                 onClaimPointer: widget.onClaimPointer,
+                onEditEquation: widget.onEditEquation,
+                onToggleTape: (tape) {
+                  final handler = widget.onToggleTape;
+                  if (handler != null) {
+                    handler(tape);
+                  } else {
+                    widget.page.toggleStudyTapeRevealed(tape.id);
+                  }
+                },
                 onSelect: () => widget.onSelectObject(obj.id),
                 onDragStart: () => _beginTransform(obj),
                 onLiveUpdate: _liveUpdate,
@@ -748,15 +771,17 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
               ),
 
             // Resize handle(s) + dedicated universal rotation handle for
-            // every unlocked selected PageObject (shapes, text, sticky, image).
-            if (selectedObj != null &&
+            // every unlocked selected PageObject (shapes, text, sticky, image,
+            // equation, study tape).
+            if (widget.interactive &&
+                selectedObj != null &&
                 !selectedObj.isLocked &&
                 !isSpaceCutActive)
               Positioned.fill(child: _buildObjectHandles(selectedObj)),
 
             // Contextual mini-toolbar hidden while dragging/resizing/rotating
             // and sharing TapRegion + pointer-claim with the selected object.
-            if (selectedObj != null && toolbarRect != null)
+            if (widget.interactive && selectedObj != null && toolbarRect != null)
               Positioned(
                 left: toolbarRect.left,
                 top: toolbarRect.top,
@@ -790,6 +815,11 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                                   onUpdate: widget.onUpdateObject,
                                   onDelete: () =>
                                       widget.onDeleteObject(activeObj.id),
+                                  onEditEquation:
+                                      activeObj is EquationPageObject
+                                          ? () => widget.onEditEquation
+                                              ?.call(activeObj)
+                                          : null,
                                 ),
                         ),
                       ),
@@ -809,12 +839,20 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                   children: stackChildren,
                 );
 
-          final ignorePointers = widget.isThumbnail || !widget.interactive;
-          if (isUnbounded && !ignorePointers) {
+          if (widget.isThumbnail) {
+            return IgnorePointer(
+              ignoring: true,
+              child: stack,
+            );
+          }
+
+          final hasStudyTape = objects.any((o) => o is TapePageObject);
+          final ignoreWholeStack = !widget.interactive && !hasStudyTape;
+          if (!ignoreWholeStack) {
             return stack;
           }
           return IgnorePointer(
-            ignoring: ignorePointers,
+            ignoring: true,
             child: stack,
           );
         }

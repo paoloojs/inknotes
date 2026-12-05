@@ -6,9 +6,9 @@ import '../../domain/editor_tool_state.dart';
 /// Context-aware hardware keyboard shortcut dispatcher for the multi-page editor.
 ///
 /// Enforces a strict [EditableText] / modal-route focus guard so single-key
-/// tool shortcuts (`1`, `2`, `3`, `H`, `E`, `L`, `S`, `I`, `T`, `R`, `?`,
-/// `F11`) and canvas editing shortcuts never hijack typing inside text boxes,
-/// sticky notes, the floating search bar, or modal dialogs.
+/// tool shortcuts (`1`, `2`, `3`, `H`, `E`, `L`, `S`, `I`, `T`, `Q`, `K`, `R`,
+/// `?`, `F11`) and canvas editing shortcuts never hijack typing inside text
+/// boxes, sticky notes, the floating search bar, or modal dialogs.
 class EditorKeyboardShortcutsHandler {
   EditorKeyboardShortcutsHandler({
     required this.getContext,
@@ -35,6 +35,7 @@ class EditorKeyboardShortcutsHandler {
     this.onToggleGeometryTool,
     this.onFitToContent,
     this.onToggleMinimap,
+    this.onInsertEquation,
     bool Function()? isControlPressed,
     bool Function()? isMetaPressed,
     bool Function()? isShiftPressed,
@@ -72,6 +73,7 @@ class EditorKeyboardShortcutsHandler {
   final VoidCallback? onToggleGeometryTool;
   final VoidCallback? onFitToContent;
   final VoidCallback? onToggleMinimap;
+  final VoidCallback? onInsertEquation;
 
   final bool Function() _isControlPressed;
   final bool Function() _isMetaPressed;
@@ -280,6 +282,12 @@ class EditorKeyboardShortcutsHandler {
       return true;
     }
 
+    if (key == LogicalKeyboardKey.keyQ) {
+      if (isReadOnly() || onInsertEquation == null) return false;
+      onInsertEquation!();
+      return true;
+    }
+
     // Single-key tool switches (blocked in Read-Only mode).
     final EditorActiveMode? mode;
     if (key == LogicalKeyboardKey.keyH) {
@@ -294,6 +302,8 @@ class EditorKeyboardShortcutsHandler {
       mode = EditorActiveMode.insertSpace;
     } else if (key == LogicalKeyboardKey.keyT) {
       mode = EditorActiveMode.textBox;
+    } else if (key == LogicalKeyboardKey.keyK) {
+      mode = EditorActiveMode.studyTape;
     } else {
       mode = null;
     }

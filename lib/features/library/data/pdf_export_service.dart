@@ -9,6 +9,7 @@ import 'package:pdfrx/pdfrx.dart' as pdfrx;
 
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../editor/domain/editor_tool_state.dart';
+import '../../editor/domain/latex_engine.dart';
 import '../../editor/domain/page_model.dart';
 import '../../editor/domain/page_objects.dart';
 import '../../editor/rendering/shape_geometry.dart';
@@ -291,6 +292,20 @@ final class PdfExportService {
             if (quarterTurns != 0) {
               context.page.rotate = PdfPageRotation.values[quarterTurns];
             }
+            final hasEquations =
+                sortedObjects.any((o) => o is EquationPageObject);
+            final hasTapeLabels = sortedObjects.any(
+              (o) =>
+                  o is TapePageObject &&
+                  !o.isRevealed &&
+                  (o.label?.trim().isNotEmpty ?? false),
+            );
+            final eqRomanFont =
+                hasEquations ? pw.Font.times().getFont(context) : null;
+            final eqItalicFont =
+                hasEquations ? pw.Font.timesItalic().getFont(context) : null;
+            final tapeLabelFont =
+                hasTapeLabels ? pw.Font.helvetica().getFont(context) : null;
             return pw.Stack(
               children: [
                 if (pdfBackdrop != null)
@@ -455,6 +470,49 @@ final class PdfExportService {
                               ),
                             ),
                           ),
+                        ),
+                      ),
+                    )
+                  else if (obj is EquationPageObject &&
+                      obj.latex.trim().isNotEmpty &&
+                      eqRomanFont != null &&
+                      eqItalicFont != null)
+                    pw.Positioned(
+                      left: obj.x,
+                      top: obj.y,
+                      child: _maybeRotateWidget(
+                        obj.rotationRadians,
+                        pw.CustomPaint(
+                          size: PdfPoint(obj.width, obj.height),
+                          painter: (PdfGraphics canvas, PdfPoint size) {
+                            _paintEquationObject(
+                              canvas,
+                              obj,
+                              size: size,
+                              romanFont: eqRomanFont,
+                              italicFont: eqItalicFont,
+                              isDarkSurface: isDarkSurface,
+                            );
+                          },
+                        ),
+                      ),
+                    )
+                  else if (obj is TapePageObject)
+                    pw.Positioned(
+                      left: obj.x,
+                      top: obj.y,
+                      child: _maybeRotateWidget(
+                        obj.rotationRadians,
+                        pw.CustomPaint(
+                          size: PdfPoint(obj.width, obj.height),
+                          painter: (PdfGraphics canvas, PdfPoint size) {
+                            _paintTapeObject(
+                              canvas,
+                              obj,
+                              size: size,
+                              labelFont: tapeLabelFont,
+                            );
+                          },
                         ),
                       ),
                     ),
@@ -1251,6 +1309,1624 @@ final class PdfExportService {
     for (final prim in spec.visibleStrokes) {
       tracePrimitive(prim);
       canvas.strokePath();
+    }
+
+    canvas.restoreContext();
+  }
+
+  static void _paintEquationObject(
+    PdfGraphics canvas,
+    EquationPageObject eq, {
+    required PdfPoint size,
+    required PdfFont romanFont,
+    required PdfFont italicFont,
+    required bool isDarkSurface,
+  }) {
+    final trimmed = eq.latex.trim();
+    if (trimmed.isEmpty || size.x <= 2.0 || size.y <= 2.0) return;
+
+    final root = LatexEngine.parse(trimmed);
+    final argb = eq.resolvedColorArgb(isDarkBackground: isDarkSurface);
+    final color = PdfColor.fromInt(argb | 0xFF000000);
+
+    final pad = math.min(6.0, math.min(size.x, size.y) * 0.15);
+    final availW = math.max(2.0, size.x - pad * 2.0);
+    final availH = math.max(2.0, size.y - pad * 2.0);
+
+    var layout = _PdfLatexRenderer.layout(
+      root,
+      fontSize: eq.fontSizePt,
+      romanFont: romanFont,
+      italicFont: italicFont,
+    );
+    if (layout.width <= 0.0 || layout.height <= 0.0) return;
+
+    final scale = math.min(
+      1.0,
+      math.min(availW / layout.width, availH / layout.height),
+    );
+    if (!scale.isFinite || scale <= 0.0) return;
+    if (scale < 0.999) {
+      layout = _PdfLatexRenderer.layout(
+        root,
+        fontSize: math.max(4.0, eq.fontSizePt * scale),
+        romanFont: romanFont,
+        italicFont: italicFont,
+      );
+    }
+
+    final originX = (size.x - layout.width) * 0.5;
+    final baselineTopDownY = (size.y - layout.height) * 0.5 + layout.ascent;
+
+    canvas.saveContext();
+    canvas.drawRect(0.0, 0.0, size.x, size.y);
+    canvas.clipPath();
+    canvas.setFillColor(color);
+    canvas.setStrokeColor(color);
+    canvas.setLineCap(PdfLineCap.round);
+    canvas.setLineJoin(PdfLineJoin.round);
+    layout.paint(
+      canvas,
+      originX: originX,
+      baselineTopDownY: baselineTopDownY,
+      boxHeight: size.y,
+      color: color,
+    );
+    canvas.restoreContext();
+  }
+
+  static void _paintTapeObject(
+    PdfGraphics canvas,
+    TapePageObject tape, {
+    required PdfPoint size,
+    required PdfFont? labelFont,
+  }) {
+    if (size.x <= 1.0 || size.y <= 1.0) return;
+    final radius = math.min(6.0, math.min(size.x, size.y) * 0.25);
+    final rgb = tape.colorArgb & 0x00FFFFFF;
+    final r = (rgb >> 16) & 0xFF;
+    final g = (rgb >> 8) & 0xFF;
+    final b = rgb & 0xFF;
+    final luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
+    final fgColor = luminance < 0.55
+        ? const PdfColor.fromInt(0xFFFFFFFF)
+        : const PdfColor.fromInt(0xFF0F172A);
+    final baseColor = PdfColor.fromInt(tape.colorArgb | 0xFF000000);
+
+    canvas.saveContext();
+
+    if (!tape.isRevealed) {
+      // 1. Opaque tinted fill covering underlying ink/PDF content.
+      canvas.saveContext();
+      canvas.setGraphicState(const PdfGraphicState(fillOpacity: 0.94));
+      canvas.setFillColor(baseColor);
+      canvas.drawRRect(0.0, 0.0, size.x, size.y, radius, radius);
+      canvas.fillPath();
+      canvas.restoreContext();
+
+      // 2. Clipped subtle 45-degree diagonal stripe lines.
+      canvas.saveContext();
+      canvas.drawRRect(0.0, 0.0, size.x, size.y, radius, radius);
+      canvas.clipPath();
+      canvas.setGraphicState(const PdfGraphicState(strokeOpacity: 0.16));
+      canvas.setStrokeColor(fgColor);
+      canvas.setLineWidth(1.2);
+      const step = 10.0;
+      for (var dx = -size.y; dx < size.x + size.y; dx += step) {
+        canvas.moveTo(dx, 0.0);
+        canvas.lineTo(dx + size.y, size.y);
+      }
+      canvas.strokePath();
+      canvas.restoreContext();
+
+      // 3. Crisp outer border.
+      canvas.saveContext();
+      canvas.setGraphicState(const PdfGraphicState(strokeOpacity: 0.85));
+      canvas.setStrokeColor(fgColor);
+      canvas.setLineWidth(1.1);
+      canvas.drawRRect(
+        0.55,
+        0.55,
+        math.max(0.5, size.x - 1.1),
+        math.max(0.5, size.y - 1.1),
+        radius,
+        radius,
+      );
+      canvas.strokePath();
+      canvas.restoreContext();
+
+      // 4. Optional sanitized label.
+      final cleanLabel =
+          _PdfLatexRenderer.sanitizeWinAnsi(tape.label?.trim() ?? '');
+      if (cleanLabel.isNotEmpty && labelFont != null) {
+        final fontSize = math.min(11.0, math.max(7.0, size.y * 0.42));
+        final metrics = labelFont.stringMetrics(cleanLabel) * fontSize;
+        final textY = (size.y - (metrics.ascent + metrics.descent)) * 0.5;
+        canvas.saveContext();
+        canvas.drawRRect(4.0, 2.0, math.max(1.0, size.x - 8.0),
+            math.max(1.0, size.y - 4.0), 2.0, 2.0);
+        canvas.clipPath();
+        canvas.setFillColor(fgColor);
+        canvas.drawString(labelFont, fontSize, cleanLabel, 8.0, textY);
+        canvas.restoreContext();
+      }
+
+      canvas.restoreContext();
+      return;
+    }
+
+    // Revealed state: light translucent fill + thin dashed border so
+    // underlying handwritten notes remain completely legible.
+    canvas.saveContext();
+    canvas.setGraphicState(const PdfGraphicState(fillOpacity: 0.10));
+    canvas.setFillColor(baseColor);
+    canvas.drawRRect(0.0, 0.0, size.x, size.y, radius, radius);
+    canvas.fillPath();
+    canvas.restoreContext();
+
+    canvas.saveContext();
+    canvas.setGraphicState(const PdfGraphicState(strokeOpacity: 0.55));
+    canvas.setStrokeColor(baseColor);
+    canvas.setLineWidth(1.1);
+    canvas.setLineDashPattern(const <num>[5.0, 3.5]);
+    canvas.drawRRect(
+      0.55,
+      0.55,
+      math.max(0.5, size.x - 1.1),
+      math.max(0.5, size.y - 1.1),
+      radius,
+      radius,
+    );
+    canvas.strokePath();
+    canvas.restoreContext();
+
+    canvas.restoreContext();
+  }
+}
+
+/// Pure-Dart vector PDF layout & renderer for [LatexNode] trees.
+///
+/// Renders mathematical text with Standard 14 Type-1 serif fonts (`Times-Roman`
+/// and `Times-Italic`), draws fraction bars, radical hooks/overbars, scaled
+/// delimiters, and key non-Latin-1 mathematical symbols as crisp PDF vector
+/// paths, and sanitizes all remaining runes to WinAnsi so `package:pdf` never
+/// throws on Unicode characters.
+abstract final class _PdfLatexRenderer {
+  static _PdfMathBox layout(
+    LatexNode node, {
+    required double fontSize,
+    required PdfFont romanFont,
+    required PdfFont italicFont,
+    bool isLeadingInGroup = false,
+  }) {
+    return switch (node) {
+      LatexGroupNode group => _layoutGroup(
+          group,
+          fontSize: fontSize,
+          romanFont: romanFont,
+          italicFont: italicFont,
+        ),
+      LatexTextNode text => _layoutText(
+          text,
+          fontSize: fontSize,
+          romanFont: romanFont,
+          italicFont: italicFont,
+          isLeadingInGroup: isLeadingInGroup,
+        ),
+      LatexFractionNode frac => _layoutFraction(
+          frac,
+          fontSize: fontSize,
+          romanFont: romanFont,
+          italicFont: italicFont,
+        ),
+      LatexSqrtNode sqrtNode => _layoutSqrt(
+          sqrtNode,
+          fontSize: fontSize,
+          romanFont: romanFont,
+          italicFont: italicFont,
+        ),
+      LatexScriptNode script => _layoutScript(
+          script,
+          fontSize: fontSize,
+          romanFont: romanFont,
+          italicFont: italicFont,
+        ),
+      LatexDelimitedNode delim => _layoutDelimited(
+          delim,
+          fontSize: fontSize,
+          romanFont: romanFont,
+          italicFont: italicFont,
+        ),
+      LatexSpaceNode space => _PdfSpaceBox(
+          width: math.max(0.0, space.emWidth * fontSize),
+          ascent: fontSize * 0.72,
+          descent: fontSize * 0.22,
+        ),
+    };
+  }
+
+  static _PdfMathBox _layoutGroup(
+    LatexGroupNode group, {
+    required double fontSize,
+    required PdfFont romanFont,
+    required PdfFont italicFont,
+  }) {
+    if (group.children.isEmpty) {
+      return _PdfSpaceBox(
+        width: 0.0,
+        ascent: fontSize * 0.72,
+        descent: fontSize * 0.22,
+      );
+    }
+
+    final boxes = <_PdfMathBox>[];
+    var totalWidth = 0.0;
+    var maxAscent = fontSize * 0.72;
+    var maxDescent = fontSize * 0.22;
+
+    for (var i = 0; i < group.children.length; i++) {
+      final child = group.children[i];
+      final prevIsOp = i > 0 &&
+          group.children[i - 1] is LatexTextNode &&
+          (group.children[i - 1] as LatexTextNode).isOperator;
+      final childBox = layout(
+        child,
+        fontSize: fontSize,
+        romanFont: romanFont,
+        italicFont: italicFont,
+        isLeadingInGroup: i == 0 || prevIsOp,
+      );
+      boxes.add(childBox);
+      totalWidth += childBox.width;
+      if (childBox.ascent > maxAscent) maxAscent = childBox.ascent;
+      if (childBox.descent > maxDescent) maxDescent = childBox.descent;
+    }
+
+    return _PdfGroupBox(
+      children: boxes,
+      width: totalWidth,
+      ascent: maxAscent,
+      descent: maxDescent,
+    );
+  }
+
+  static _PdfMathBox _layoutText(
+    LatexTextNode node, {
+    required double fontSize,
+    required PdfFont romanFont,
+    required PdfFont italicFont,
+    required bool isLeadingInGroup,
+  }) {
+    if (node.text.isEmpty) {
+      return _PdfSpaceBox(
+        width: 0.0,
+        ascent: fontSize * 0.72,
+        descent: fontSize * 0.22,
+      );
+    }
+
+    final font = node.isMathItalic ? italicFont : romanFont;
+    final parts = <_PdfMathBox>[];
+    final textBuffer = StringBuffer();
+
+    void flushTextRun() {
+      if (textBuffer.isEmpty) return;
+      final raw = textBuffer.toString();
+      textBuffer.clear();
+      final safe = sanitizeWinAnsi(raw);
+      if (safe.isEmpty) return;
+      final metrics = font.stringMetrics(safe);
+      final w = math.max(0.0, metrics.advanceWidth * fontSize);
+      final asc = math.max(fontSize * 0.68, metrics.ascent * fontSize);
+      final desc = math.max(fontSize * 0.20, (-metrics.descent) * fontSize);
+      parts.add(
+        _PdfTextRunBox(
+          text: safe,
+          font: font,
+          fontSize: fontSize,
+          width: w,
+          ascent: asc,
+          descent: desc,
+        ),
+      );
+    }
+
+    for (final rune in node.text.runes) {
+      final ch = String.fromCharCode(rune);
+      if (_PdfVectorGlyphBox.isSupported(ch)) {
+        flushTextRun();
+        parts.add(_PdfVectorGlyphBox.create(ch, fontSize));
+      } else {
+        textBuffer.write(ch);
+      }
+    }
+    flushTextRun();
+
+    if (parts.isEmpty) {
+      return _PdfSpaceBox(
+        width: 0.0,
+        ascent: fontSize * 0.72,
+        descent: fontSize * 0.22,
+      );
+    }
+
+    var leftPad = 0.0;
+    var rightPad = 0.0;
+    if (node.isOperator) {
+      final trimmed = node.text.trim();
+      if (trimmed == ',' || trimmed == ';') {
+        rightPad = fontSize * 0.16;
+      } else if (trimmed == '!' || trimmed == '′') {
+        rightPad = fontSize * 0.06;
+      } else if (isLeadingInGroup &&
+          (trimmed == '-' ||
+              trimmed == '−' ||
+              trimmed == '+' ||
+              trimmed == '±')) {
+        leftPad = fontSize * 0.04;
+        rightPad = fontSize * 0.06;
+      } else {
+        leftPad = fontSize * 0.18;
+        rightPad = fontSize * 0.18;
+      }
+    } else if (node.isFunction) {
+      leftPad = isLeadingInGroup ? 0.0 : fontSize * 0.06;
+      rightPad = fontSize * 0.14;
+    } else if (node.isMathItalic) {
+      rightPad = fontSize * 0.04;
+    }
+
+    final children = <_PdfMathBox>[
+      if (leftPad > 0.0)
+        _PdfSpaceBox(
+          width: leftPad,
+          ascent: fontSize * 0.72,
+          descent: fontSize * 0.22,
+        ),
+      ...parts,
+      if (rightPad > 0.0)
+        _PdfSpaceBox(
+          width: rightPad,
+          ascent: fontSize * 0.72,
+          descent: fontSize * 0.22,
+        ),
+    ];
+
+    if (children.length == 1) return children.first;
+    var w = 0.0;
+    var asc = fontSize * 0.72;
+    var desc = fontSize * 0.22;
+    for (final c in children) {
+      w += c.width;
+      if (c.ascent > asc) asc = c.ascent;
+      if (c.descent > desc) desc = c.descent;
+    }
+    return _PdfGroupBox(children: children, width: w, ascent: asc, descent: desc);
+  }
+
+  static _PdfMathBox _layoutFraction(
+    LatexFractionNode node, {
+    required double fontSize,
+    required PdfFont romanFont,
+    required PdfFont italicFont,
+  }) {
+    final childSize = math.max(5.0, fontSize * 0.82);
+    final numBox = layout(
+      node.numerator,
+      fontSize: childSize,
+      romanFont: romanFont,
+      italicFont: italicFont,
+    );
+    final denBox = layout(
+      node.denominator,
+      fontSize: childSize,
+      romanFont: romanFont,
+      italicFont: italicFont,
+    );
+
+    final mathAxis = fontSize * 0.30;
+    final barThickness = math.max(0.8, fontSize * 0.06);
+    final gap = math.max(1.8, fontSize * 0.14);
+    final innerPad = fontSize * 0.14;
+    final outerPad = fontSize * 0.08;
+
+    final barWidth = math.max(numBox.width, denBox.width) + innerPad * 2.0;
+    final numShiftUp = mathAxis + barThickness * 0.5 + gap + numBox.descent;
+    final denShiftDown = -mathAxis + barThickness * 0.5 + gap + denBox.ascent;
+
+    return _PdfFractionBox(
+      numerator: numBox,
+      denominator: denBox,
+      mathAxis: mathAxis,
+      barThickness: barThickness,
+      barWidth: barWidth,
+      outerPad: outerPad,
+      numShiftUp: numShiftUp,
+      denShiftDown: denShiftDown,
+      width: barWidth + outerPad * 2.0,
+      ascent: numShiftUp + numBox.ascent,
+      descent: math.max(fontSize * 0.22, denShiftDown + denBox.descent),
+    );
+  }
+
+  static _PdfMathBox _layoutSqrt(
+    LatexSqrtNode node, {
+    required double fontSize,
+    required PdfFont romanFont,
+    required PdfFont italicFont,
+  }) {
+    final radBox = layout(
+      node.radicand,
+      fontSize: fontSize,
+      romanFont: romanFont,
+      italicFont: italicFont,
+    );
+    final indexBox = node.index != null
+        ? layout(
+            node.index!,
+            fontSize: math.max(4.5, fontSize * 0.58),
+            romanFont: romanFont,
+            italicFont: italicFont,
+          )
+        : null;
+
+    final strokeW = math.max(0.85, fontSize * 0.065);
+    final topPad = math.max(2.0, fontSize * 0.16) + strokeW;
+    final radTopOffset = radBox.ascent + topPad;
+    final radBottomOffset = math.max(radBox.descent, fontSize * 0.18);
+
+    final hookLead = math.max(3.0, fontSize * 0.20);
+    final hookDrop = math.max(3.0, fontSize * 0.22);
+    final hookRise = math.max(4.8, fontSize * 0.34);
+    final radicalW = hookLead + hookDrop + hookRise;
+    final innerLeftPad = fontSize * 0.06;
+    final rightPad = fontSize * 0.14;
+
+    var indexExtraLeft = 0.0;
+    var indexBaselineAbove = 0.0;
+    var ascent = radTopOffset + strokeW * 0.5;
+    if (indexBox != null) {
+      indexExtraLeft = math.max(
+        0.0,
+        indexBox.width - (hookLead + hookDrop * 0.45) + fontSize * 0.06,
+      );
+      final hookMidAbove =
+          math.max(fontSize * 0.24, (radTopOffset - radBottomOffset) * 0.35);
+      indexBaselineAbove = hookMidAbove + indexBox.descent + fontSize * 0.10;
+      final indexTopAbove = indexBaselineAbove + indexBox.ascent;
+      if (indexTopAbove > ascent) ascent = indexTopAbove;
+    }
+
+    return _PdfSqrtBox(
+      radicand: radBox,
+      index: indexBox,
+      fontSize: fontSize,
+      strokeW: strokeW,
+      radTopOffset: radTopOffset,
+      radBottomOffset: radBottomOffset,
+      hookLead: hookLead,
+      hookDrop: hookDrop,
+      radicalW: radicalW,
+      innerLeftPad: innerLeftPad,
+      rightPad: rightPad,
+      indexExtraLeft: indexExtraLeft,
+      indexBaselineAbove: indexBaselineAbove,
+      width: indexExtraLeft + radicalW + innerLeftPad + radBox.width + rightPad,
+      ascent: ascent,
+      descent: radBottomOffset + strokeW * 0.5,
+    );
+  }
+
+  static _PdfMathBox _layoutScript(
+    LatexScriptNode node, {
+    required double fontSize,
+    required PdfFont romanFont,
+    required PdfFont italicFont,
+  }) {
+    final baseBox = layout(
+      node.base,
+      fontSize: fontSize,
+      romanFont: romanFont,
+      italicFont: italicFont,
+    );
+    final scriptSize = math.max(5.0, fontSize * 0.68);
+    final supBox = node.superscript != null
+        ? layout(
+            node.superscript!,
+            fontSize: scriptSize,
+            romanFont: romanFont,
+            italicFont: italicFont,
+          )
+        : null;
+    final subBox = node.subscript != null
+        ? layout(
+            node.subscript!,
+            fontSize: scriptSize,
+            romanFont: romanFont,
+            italicFont: italicFont,
+          )
+        : null;
+    if (supBox == null && subBox == null) return baseBox;
+
+    final gap = fontSize * 0.05;
+    var supShift = math.max(baseBox.ascent * 0.56, fontSize * 0.42);
+    var subShift =
+        math.max(baseBox.descent * 0.50 + fontSize * 0.22, fontSize * 0.24);
+
+    if (supBox != null && subBox != null) {
+      final minSep = fontSize * 0.10;
+      final supBottom = supShift - supBox.descent;
+      final subTop = -subShift + subBox.ascent;
+      final overlap = (subTop + minSep) - supBottom;
+      if (overlap > 0.0) {
+        supShift += overlap * 0.55;
+        subShift += overlap * 0.45;
+      }
+    }
+
+    final scriptsWidth = math.max(supBox?.width ?? 0.0, subBox?.width ?? 0.0);
+    return _PdfScriptBox(
+      base: baseBox,
+      superscript: supBox,
+      subscript: subBox,
+      gap: gap,
+      supShift: supShift,
+      subShift: subShift,
+      width: baseBox.width + gap + scriptsWidth + fontSize * 0.04,
+      ascent: math.max(
+        baseBox.ascent,
+        supBox != null ? supShift + supBox.ascent : 0.0,
+      ),
+      descent: math.max(
+        baseBox.descent,
+        subBox != null ? subShift + subBox.descent : 0.0,
+      ),
+    );
+  }
+
+  static _PdfMathBox _layoutDelimited(
+    LatexDelimitedNode node, {
+    required double fontSize,
+    required PdfFont romanFont,
+    required PdfFont italicFont,
+  }) {
+    final bodyBox = layout(
+      node.body,
+      fontSize: fontSize,
+      romanFont: romanFont,
+      italicFont: italicFont,
+    );
+    final padY = fontSize * 0.07;
+    final topExtent = math.max(bodyBox.ascent + padY, fontSize * 0.78);
+    final bottomExtent = math.max(bodyBox.descent + padY, fontSize * 0.26);
+    final delimHeight = topExtent + bottomExtent;
+
+    double delimWidth(String sym) {
+      final t = sym.trim();
+      if (t.isEmpty || t == '.') return 0.0;
+      final sf = (delimHeight / (fontSize * 1.1)).clamp(1.0, 1.55);
+      return switch (t) {
+        '|' => math.max(3.0, fontSize * 0.22),
+        '||' || '‖' => math.max(5.5, fontSize * 0.36),
+        '{' || '}' => math.max(5.5, fontSize * 0.38 * sf),
+        _ => math.max(4.5, fontSize * 0.30 * sf),
+      };
+    }
+
+    final leftW = delimWidth(node.left);
+    final rightW = delimWidth(node.right);
+    final innerGap = fontSize * 0.06;
+    final leftGap = leftW > 0.0 ? innerGap : 0.0;
+    final rightGap = rightW > 0.0 ? innerGap : 0.0;
+
+    return _PdfDelimitedBox(
+      left: node.left,
+      right: node.right,
+      body: bodyBox,
+      fontSize: fontSize,
+      leftW: leftW,
+      rightW: rightW,
+      leftGap: leftGap,
+      rightGap: rightGap,
+      topExtent: topExtent,
+      bottomExtent: bottomExtent,
+      width: leftW + leftGap + bodyBox.width + rightGap + rightW,
+      ascent: topExtent,
+      descent: bottomExtent,
+    );
+  }
+
+  /// Maps Unicode Greek/math symbols to clean WinAnsi / Latin-1 characters so
+  /// built-in Type-1 PDF fonts (`Times`, `Helvetica`) never throw on Unicode.
+  static String sanitizeWinAnsi(String input) {
+    final out = StringBuffer();
+    for (final rune in input.runes) {
+      final mapped = _unicodeToWinAnsi[rune];
+      if (mapped != null) {
+        out.write(mapped);
+      } else if (rune >= 0x20 && rune <= 0x7E) {
+        out.writeCharCode(rune);
+      } else if (rune >= 0xA0 && rune <= 0xFF) {
+        out.writeCharCode(rune);
+      } else if (rune == 0x09 || rune == 0x0A || rune == 0x0D) {
+        out.write(' ');
+      } else {
+        out.write('?');
+      }
+    }
+    return out.toString();
+  }
+
+  static const Map<int, String> _unicodeToWinAnsi = <int, String>{
+    // Math punctuation & operators
+    0x2212: '-', // MINUS SIGN
+    0x2013: '-', // EN DASH
+    0x2014: '-', // EM DASH
+    0x22C5: '\u00B7', // DOT OPERATOR -> MIDDLE DOT
+    0x2219: '\u00B7', // BULLET OPERATOR
+    0x2022: '\u00B7', // BULLET
+    0x2032: "'", // PRIME
+    0x2033: "''", // DOUBLE PRIME
+    0x2026: '...', // HORIZONTAL ELLIPSIS
+    0x22EF: '...', // MIDLINE ELLIPSIS
+    0x2213: '-/+', // MINUS-OR-PLUS
+    0x2202: 'd', // PARTIAL DIFFERENTIAL
+    0x221D: '~', // PROPORTIONAL TO
+    0x2227: '^', // LOGICAL AND
+    0x2228: 'v', // LOGICAL OR
+    0x2225: '||', // PARALLEL TO
+    0x2245: '~=', // APPROXIMATELY EQUAL TO
+    0x2261: '===', // IDENTICAL TO
+    0x226A: '<<', // MUCH LESS-THAN
+    0x226B: '>>', // MUCH GREATER-THAN
+    0x27E8: '<', // LEFT ANGLE BRACKET
+    0x27E9: '>', // RIGHT ANGLE BRACKET
+    0x2016: '||', // DOUBLE VERTICAL LINE
+    // Blackboard bold sets
+    0x211D: 'R',
+    0x2115: 'N',
+    0x2124: 'Z',
+    0x211A: 'Q',
+    0x2102: 'C',
+    // Greek lowercase
+    0x03B1: 'alpha',
+    0x03B2: 'beta',
+    0x03B3: 'gamma',
+    0x03B4: 'delta',
+    0x03B5: 'eps',
+    0x03F5: 'eps',
+    0x03B6: 'zeta',
+    0x03B7: 'eta',
+    0x03B8: 'theta',
+    0x03D1: 'theta',
+    0x03B9: 'iota',
+    0x03BA: 'kappa',
+    0x03BB: 'lambda',
+    0x03BC: '\u00B5', // MICRO SIGN (native Latin-1 mu)
+    0x03BD: 'nu',
+    0x03BE: 'xi',
+    0x03BF: 'o',
+    0x03C0: 'pi',
+    0x03C1: 'rho',
+    0x03F1: 'rho',
+    0x03C2: 'sigma',
+    0x03C3: 'sigma',
+    0x03C4: 'tau',
+    0x03C5: 'upsilon',
+    0x03C6: 'phi',
+    0x03D5: 'phi',
+    0x03C7: 'chi',
+    0x03C8: 'psi',
+    0x03C9: 'omega',
+    // Greek uppercase
+    0x0391: 'A',
+    0x0392: 'B',
+    0x0393: 'Gamma',
+    0x0394: 'Delta',
+    0x0395: 'E',
+    0x0396: 'Z',
+    0x0397: 'H',
+    0x0398: 'Theta',
+    0x0399: 'I',
+    0x039A: 'K',
+    0x039B: 'Lambda',
+    0x039C: 'M',
+    0x039D: 'N',
+    0x039E: 'Xi',
+    0x039F: 'O',
+    0x03A0: 'Pi',
+    0x03A1: 'P',
+    0x03A3: 'Sigma',
+    0x03A4: 'T',
+    0x03A5: 'Y',
+    0x03A6: 'Phi',
+    0x03A7: 'X',
+    0x03A8: 'Psi',
+    0x03A9: 'Omega',
+  };
+}
+
+sealed class _PdfMathBox {
+  const _PdfMathBox({
+    required this.width,
+    required this.ascent,
+    required this.descent,
+  });
+
+  final double width;
+  final double ascent;
+  final double descent;
+
+  double get height => ascent + descent;
+
+  void paint(
+    PdfGraphics canvas, {
+    required double originX,
+    required double baselineTopDownY,
+    required double boxHeight,
+    required PdfColor color,
+  });
+}
+
+final class _PdfSpaceBox extends _PdfMathBox {
+  const _PdfSpaceBox({
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  @override
+  void paint(
+    PdfGraphics canvas, {
+    required double originX,
+    required double baselineTopDownY,
+    required double boxHeight,
+    required PdfColor color,
+  }) {}
+}
+
+final class _PdfGroupBox extends _PdfMathBox {
+  const _PdfGroupBox({
+    required this.children,
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  final List<_PdfMathBox> children;
+
+  @override
+  void paint(
+    PdfGraphics canvas, {
+    required double originX,
+    required double baselineTopDownY,
+    required double boxHeight,
+    required PdfColor color,
+  }) {
+    var cursorX = originX;
+    for (final child in children) {
+      child.paint(
+        canvas,
+        originX: cursorX,
+        baselineTopDownY: baselineTopDownY,
+        boxHeight: boxHeight,
+        color: color,
+      );
+      cursorX += child.width;
+    }
+  }
+}
+
+final class _PdfTextRunBox extends _PdfMathBox {
+  const _PdfTextRunBox({
+    required this.text,
+    required this.font,
+    required this.fontSize,
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  final String text;
+  final PdfFont font;
+  final double fontSize;
+
+  @override
+  void paint(
+    PdfGraphics canvas, {
+    required double originX,
+    required double baselineTopDownY,
+    required double boxHeight,
+    required PdfColor color,
+  }) {
+    canvas.setFillColor(color);
+    canvas.drawString(
+      font,
+      fontSize,
+      text,
+      originX,
+      boxHeight - baselineTopDownY,
+    );
+  }
+}
+
+/// Pure-vector PDF stroke glyph for non-WinAnsi mathematical operators &
+/// symbols (`∑`, `∫`, `∞`, `≤`, `≥`, `≠`, `≈`, `→`, `←`, `↔`, `⇒`, `⇔`, `√`,
+/// `Δ`, `∇`, `∏`, `π`, `θ`, `∅`, `⊥`, `∠`, `∈`, `∉`, `∪`, `∩`, `⊂`, `⊆`,
+/// `∀`, `∃`).
+final class _PdfVectorGlyphBox extends _PdfMathBox {
+  const _PdfVectorGlyphBox({
+    required this.symbol,
+    required this.fontSize,
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  final String symbol;
+  final double fontSize;
+
+  static const Set<String> _supported = <String>{
+    '∑',
+    '∏',
+    '∫',
+    '∞',
+    '≤',
+    '≥',
+    '≠',
+    '≈',
+    '→',
+    '←',
+    '↔',
+    '⇒',
+    '⇔',
+    '√',
+    'Δ',
+    '∇',
+    'π',
+    'θ',
+    '∅',
+    '⊥',
+    '∠',
+    '∈',
+    '∉',
+    '∪',
+    '∩',
+    '⊂',
+    '⊆',
+    '∀',
+    '∃',
+  };
+
+  static bool isSupported(String symbol) => _supported.contains(symbol);
+
+  factory _PdfVectorGlyphBox.create(String symbol, double fontSize) {
+    final (wFactor, ascFactor, descFactor) = switch (symbol) {
+      '∑' || '∏' => (0.78, 0.90, 0.28),
+      '∫' => (0.48, 0.96, 0.34),
+      '∞' => (0.90, 0.56, 0.14),
+      '→' || '←' || '↔' || '⇒' || '⇔' => (0.88, 0.62, 0.16),
+      '≤' || '≥' || '≠' || '≈' => (0.64, 0.68, 0.18),
+      '√' => (0.66, 0.80, 0.18),
+      'Δ' || '∇' || '∀' || '∃' => (0.72, 0.76, 0.12),
+      'π' || 'θ' => (0.58, 0.62, 0.14),
+      _ => (0.64, 0.68, 0.16),
+    };
+    return _PdfVectorGlyphBox(
+      symbol: symbol,
+      fontSize: fontSize,
+      width: fontSize * wFactor,
+      ascent: fontSize * ascFactor,
+      descent: fontSize * descFactor,
+    );
+  }
+
+  @override
+  void paint(
+    PdfGraphics canvas, {
+    required double originX,
+    required double baselineTopDownY,
+    required double boxHeight,
+    required PdfColor color,
+  }) {
+    final l = originX + width * 0.08;
+    final r = originX + width * 0.92;
+    final t = baselineTopDownY - ascent * 0.88;
+    final b = baselineTopDownY + descent * 0.55;
+    final mx = (l + r) * 0.5;
+    final my = (t + b) * 0.5;
+    final w = r - l;
+    final h = b - t;
+    double py(double y) => boxHeight - y;
+
+    canvas.saveContext();
+    canvas.setStrokeColor(color);
+    canvas.setLineWidth(math.max(0.8, fontSize * 0.068));
+    canvas.setLineCap(PdfLineCap.round);
+    canvas.setLineJoin(PdfLineJoin.round);
+
+    switch (symbol) {
+      case '∑':
+        canvas.moveTo(r, py(t + h * 0.12));
+        canvas.lineTo(r, py(t));
+        canvas.lineTo(l, py(t));
+        canvas.lineTo(l + w * 0.54, py(my));
+        canvas.lineTo(l, py(b));
+        canvas.lineTo(r, py(b));
+        canvas.lineTo(r, py(b - h * 0.12));
+        canvas.strokePath();
+      case '∏':
+        canvas.moveTo(l, py(t));
+        canvas.lineTo(r, py(t));
+        canvas.moveTo(l + w * 0.22, py(t));
+        canvas.lineTo(l + w * 0.22, py(b));
+        canvas.moveTo(r - w * 0.22, py(t));
+        canvas.lineTo(r - w * 0.22, py(b));
+        canvas.strokePath();
+      case '∫':
+        canvas.moveTo(r, py(t + h * 0.06));
+        canvas.curveTo(
+          mx + w * 0.05,
+          py(t - h * 0.04),
+          mx + w * 0.10,
+          py(t + h * 0.22),
+          mx,
+          py(my),
+        );
+        canvas.curveTo(
+          mx - w * 0.10,
+          py(b - h * 0.22),
+          mx - w * 0.05,
+          py(b + h * 0.04),
+          l,
+          py(b - h * 0.06),
+        );
+        canvas.strokePath();
+      case '∞':
+        final cy = baselineTopDownY - fontSize * 0.26;
+        final rx = w * 0.25;
+        final ry = fontSize * 0.20;
+        canvas.drawEllipse(mx - rx, py(cy), rx, ry);
+        canvas.drawEllipse(mx + rx, py(cy), rx, ry);
+        canvas.strokePath();
+      case '≤':
+        final yTop = baselineTopDownY - fontSize * 0.56;
+        final yMid = baselineTopDownY - fontSize * 0.34;
+        final yBot = baselineTopDownY - fontSize * 0.12;
+        final yBar = baselineTopDownY + fontSize * 0.04;
+        canvas.moveTo(r, py(yTop));
+        canvas.lineTo(l, py(yMid));
+        canvas.lineTo(r, py(yBot));
+        canvas.moveTo(l, py(yBar));
+        canvas.lineTo(r, py(yBar));
+        canvas.strokePath();
+      case '≥':
+        final yTop = baselineTopDownY - fontSize * 0.56;
+        final yMid = baselineTopDownY - fontSize * 0.34;
+        final yBot = baselineTopDownY - fontSize * 0.12;
+        final yBar = baselineTopDownY + fontSize * 0.04;
+        canvas.moveTo(l, py(yTop));
+        canvas.lineTo(r, py(yMid));
+        canvas.lineTo(l, py(yBot));
+        canvas.moveTo(l, py(yBar));
+        canvas.lineTo(r, py(yBar));
+        canvas.strokePath();
+      case '≠':
+        final y1 = baselineTopDownY - fontSize * 0.40;
+        final y2 = baselineTopDownY - fontSize * 0.18;
+        canvas.moveTo(l, py(y1));
+        canvas.lineTo(r, py(y1));
+        canvas.moveTo(l, py(y2));
+        canvas.lineTo(r, py(y2));
+        canvas.moveTo(l + w * 0.20, py(baselineTopDownY + fontSize * 0.02));
+        canvas.lineTo(r - w * 0.20, py(baselineTopDownY - fontSize * 0.58));
+        canvas.strokePath();
+      case '≈':
+        for (final offset in <double>[0.40, 0.18]) {
+          final cy = baselineTopDownY - fontSize * offset;
+          final amp = fontSize * 0.08;
+          canvas.moveTo(l, py(cy));
+          canvas.curveTo(
+            l + w * 0.25,
+            py(cy - amp * 2.0),
+            l + w * 0.35,
+            py(cy - amp * 2.0),
+            mx,
+            py(cy),
+          );
+          canvas.curveTo(
+            r - w * 0.35,
+            py(cy + amp * 2.0),
+            r - w * 0.25,
+            py(cy + amp * 2.0),
+            r,
+            py(cy),
+          );
+        }
+        canvas.strokePath();
+      case '→':
+        final cy = baselineTopDownY - fontSize * 0.28;
+        final head = fontSize * 0.18;
+        canvas.moveTo(l, py(cy));
+        canvas.lineTo(r, py(cy));
+        canvas.moveTo(r - head, py(cy - head * 0.8));
+        canvas.lineTo(r, py(cy));
+        canvas.lineTo(r - head, py(cy + head * 0.8));
+        canvas.strokePath();
+      case '←':
+        final cy = baselineTopDownY - fontSize * 0.28;
+        final head = fontSize * 0.18;
+        canvas.moveTo(r, py(cy));
+        canvas.lineTo(l, py(cy));
+        canvas.moveTo(l + head, py(cy - head * 0.8));
+        canvas.lineTo(l, py(cy));
+        canvas.lineTo(l + head, py(cy + head * 0.8));
+        canvas.strokePath();
+      case '↔':
+        final cy = baselineTopDownY - fontSize * 0.28;
+        final head = fontSize * 0.16;
+        canvas.moveTo(l, py(cy));
+        canvas.lineTo(r, py(cy));
+        canvas.moveTo(l + head, py(cy - head * 0.8));
+        canvas.lineTo(l, py(cy));
+        canvas.lineTo(l + head, py(cy + head * 0.8));
+        canvas.moveTo(r - head, py(cy - head * 0.8));
+        canvas.lineTo(r, py(cy));
+        canvas.lineTo(r - head, py(cy + head * 0.8));
+        canvas.strokePath();
+      case '⇒':
+        final cy = baselineTopDownY - fontSize * 0.28;
+        final sep = fontSize * 0.08;
+        final head = fontSize * 0.20;
+        canvas.moveTo(l, py(cy - sep));
+        canvas.lineTo(r - head * 0.45, py(cy - sep));
+        canvas.moveTo(l, py(cy + sep));
+        canvas.lineTo(r - head * 0.45, py(cy + sep));
+        canvas.moveTo(r - head, py(cy - head * 0.95));
+        canvas.lineTo(r, py(cy));
+        canvas.lineTo(r - head, py(cy + head * 0.95));
+        canvas.strokePath();
+      case '⇔':
+        final cy = baselineTopDownY - fontSize * 0.28;
+        final sep = fontSize * 0.08;
+        final head = fontSize * 0.18;
+        canvas.moveTo(l + head * 0.45, py(cy - sep));
+        canvas.lineTo(r - head * 0.45, py(cy - sep));
+        canvas.moveTo(l + head * 0.45, py(cy + sep));
+        canvas.lineTo(r - head * 0.45, py(cy + sep));
+        canvas.moveTo(l + head, py(cy - head * 0.9));
+        canvas.lineTo(l, py(cy));
+        canvas.lineTo(l + head, py(cy + head * 0.9));
+        canvas.moveTo(r - head, py(cy - head * 0.9));
+        canvas.lineTo(r, py(cy));
+        canvas.lineTo(r - head, py(cy + head * 0.9));
+        canvas.strokePath();
+      case '√':
+        canvas.moveTo(l, py(my));
+        canvas.lineTo(l + w * 0.22, py(my));
+        canvas.lineTo(l + w * 0.46, py(b));
+        canvas.lineTo(r, py(t));
+        canvas.strokePath();
+      case 'Δ':
+        canvas.moveTo(mx, py(t));
+        canvas.lineTo(r, py(baselineTopDownY));
+        canvas.lineTo(l, py(baselineTopDownY));
+        canvas.closePath();
+        canvas.strokePath();
+      case '∇':
+        canvas.moveTo(l, py(t));
+        canvas.lineTo(r, py(t));
+        canvas.lineTo(mx, py(baselineTopDownY));
+        canvas.closePath();
+        canvas.strokePath();
+      case 'π':
+        final yTop = baselineTopDownY - fontSize * 0.48;
+        canvas.moveTo(l, py(yTop));
+        canvas.lineTo(r, py(yTop));
+        canvas.moveTo(l + w * 0.26, py(yTop));
+        canvas.lineTo(l + w * 0.22, py(baselineTopDownY));
+        canvas.moveTo(r - w * 0.26, py(yTop));
+        canvas.lineTo(r - w * 0.24, py(baselineTopDownY));
+        canvas.strokePath();
+      case 'θ':
+        final cy = baselineTopDownY - fontSize * 0.30;
+        final rx = w * 0.40;
+        final ry = fontSize * 0.32;
+        canvas.drawEllipse(mx, py(cy), rx, ry);
+        canvas.moveTo(mx - rx, py(cy));
+        canvas.lineTo(mx + rx, py(cy));
+        canvas.strokePath();
+      case '∅':
+        final cy = baselineTopDownY - fontSize * 0.30;
+        final rad = math.min(w * 0.38, fontSize * 0.28);
+        canvas.drawEllipse(mx, py(cy), rad, rad);
+        canvas.moveTo(mx - rad * 1.1, py(cy + rad * 1.1));
+        canvas.lineTo(mx + rad * 1.1, py(cy - rad * 1.1));
+        canvas.strokePath();
+      case '⊥':
+        canvas.moveTo(l, py(baselineTopDownY));
+        canvas.lineTo(r, py(baselineTopDownY));
+        canvas.moveTo(mx, py(baselineTopDownY));
+        canvas.lineTo(mx, py(t));
+        canvas.strokePath();
+      case '∠':
+        canvas.moveTo(r, py(t));
+        canvas.lineTo(l, py(baselineTopDownY));
+        canvas.lineTo(r, py(baselineTopDownY));
+        canvas.strokePath();
+      case '∈' || '∉':
+        final yTop = baselineTopDownY - fontSize * 0.54;
+        final yBot = baselineTopDownY - fontSize * 0.04;
+        final cy = (yTop + yBot) * 0.5;
+        canvas.moveTo(r, py(yTop));
+        canvas.curveTo(l, py(yTop), l, py(yBot), r, py(yBot));
+        canvas.moveTo(l + w * 0.10, py(cy));
+        canvas.lineTo(r, py(cy));
+        if (symbol == '∉') {
+          canvas.moveTo(l + w * 0.20, py(yBot + fontSize * 0.08));
+          canvas.lineTo(r - w * 0.15, py(yTop - fontSize * 0.08));
+        }
+        canvas.strokePath();
+      case '∪':
+        final yTop = baselineTopDownY - fontSize * 0.54;
+        final yBot = baselineTopDownY - fontSize * 0.04;
+        canvas.moveTo(l, py(yTop));
+        canvas.lineTo(l, py(yBot - fontSize * 0.14));
+        canvas.curveTo(
+          l,
+          py(yBot + fontSize * 0.06),
+          r,
+          py(yBot + fontSize * 0.06),
+          r,
+          py(yBot - fontSize * 0.14),
+        );
+        canvas.lineTo(r, py(yTop));
+        canvas.strokePath();
+      case '∩':
+        final yTop = baselineTopDownY - fontSize * 0.54;
+        final yBot = baselineTopDownY - fontSize * 0.04;
+        canvas.moveTo(l, py(yBot));
+        canvas.lineTo(l, py(yTop + fontSize * 0.14));
+        canvas.curveTo(
+          l,
+          py(yTop - fontSize * 0.06),
+          r,
+          py(yTop - fontSize * 0.06),
+          r,
+          py(yTop + fontSize * 0.14),
+        );
+        canvas.lineTo(r, py(yBot));
+        canvas.strokePath();
+      case '⊂' || '⊆':
+        final yTop = baselineTopDownY - fontSize * 0.54;
+        final yBot = baselineTopDownY - fontSize * 0.12;
+        canvas.moveTo(r, py(yTop));
+        canvas.curveTo(l, py(yTop), l, py(yBot), r, py(yBot));
+        if (symbol == '⊆') {
+          final yBar = baselineTopDownY + fontSize * 0.04;
+          canvas.moveTo(l, py(yBar));
+          canvas.lineTo(r, py(yBar));
+        }
+        canvas.strokePath();
+      case '∀':
+        canvas.moveTo(l, py(t));
+        canvas.lineTo(mx, py(baselineTopDownY));
+        canvas.lineTo(r, py(t));
+        canvas.moveTo(l + w * 0.22, py(my));
+        canvas.lineTo(r - w * 0.22, py(my));
+        canvas.strokePath();
+      case '∃':
+        canvas.moveTo(l, py(t));
+        canvas.lineTo(r, py(t));
+        canvas.lineTo(r, py(baselineTopDownY));
+        canvas.lineTo(l, py(baselineTopDownY));
+        canvas.moveTo(l + w * 0.10, py(my));
+        canvas.lineTo(r, py(my));
+        canvas.strokePath();
+    }
+
+    canvas.restoreContext();
+  }
+}
+
+final class _PdfFractionBox extends _PdfMathBox {
+  const _PdfFractionBox({
+    required this.numerator,
+    required this.denominator,
+    required this.mathAxis,
+    required this.barThickness,
+    required this.barWidth,
+    required this.outerPad,
+    required this.numShiftUp,
+    required this.denShiftDown,
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  final _PdfMathBox numerator;
+  final _PdfMathBox denominator;
+  final double mathAxis;
+  final double barThickness;
+  final double barWidth;
+  final double outerPad;
+  final double numShiftUp;
+  final double denShiftDown;
+
+  @override
+  void paint(
+    PdfGraphics canvas, {
+    required double originX,
+    required double baselineTopDownY,
+    required double boxHeight,
+    required PdfColor color,
+  }) {
+    final barLeft = originX + outerPad;
+    final barPdfY = boxHeight - (baselineTopDownY - mathAxis);
+
+    numerator.paint(
+      canvas,
+      originX: barLeft + (barWidth - numerator.width) * 0.5,
+      baselineTopDownY: baselineTopDownY - numShiftUp,
+      boxHeight: boxHeight,
+      color: color,
+    );
+    denominator.paint(
+      canvas,
+      originX: barLeft + (barWidth - denominator.width) * 0.5,
+      baselineTopDownY: baselineTopDownY + denShiftDown,
+      boxHeight: boxHeight,
+      color: color,
+    );
+
+    canvas.saveContext();
+    canvas.setStrokeColor(color);
+    canvas.setLineWidth(barThickness);
+    canvas.setLineCap(PdfLineCap.round);
+    canvas.moveTo(barLeft, barPdfY);
+    canvas.lineTo(barLeft + barWidth, barPdfY);
+    canvas.strokePath();
+    canvas.restoreContext();
+  }
+}
+
+final class _PdfSqrtBox extends _PdfMathBox {
+  const _PdfSqrtBox({
+    required this.radicand,
+    required this.index,
+    required this.fontSize,
+    required this.strokeW,
+    required this.radTopOffset,
+    required this.radBottomOffset,
+    required this.hookLead,
+    required this.hookDrop,
+    required this.radicalW,
+    required this.innerLeftPad,
+    required this.rightPad,
+    required this.indexExtraLeft,
+    required this.indexBaselineAbove,
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  final _PdfMathBox radicand;
+  final _PdfMathBox? index;
+  final double fontSize;
+  final double strokeW;
+  final double radTopOffset;
+  final double radBottomOffset;
+  final double hookLead;
+  final double hookDrop;
+  final double radicalW;
+  final double innerLeftPad;
+  final double rightPad;
+  final double indexExtraLeft;
+  final double indexBaselineAbove;
+
+  @override
+  void paint(
+    PdfGraphics canvas, {
+    required double originX,
+    required double baselineTopDownY,
+    required double boxHeight,
+    required PdfColor color,
+  }) {
+    final rx = originX + indexExtraLeft;
+    final topY = baselineTopDownY - radTopOffset;
+    final bottomY = baselineTopDownY + radBottomOffset;
+    final midY = baselineTopDownY -
+        math.max(fontSize * 0.24, (radTopOffset - radBottomOffset) * 0.35);
+    double py(double y) => boxHeight - y;
+
+    canvas.saveContext();
+    canvas.setStrokeColor(color);
+    canvas.setLineWidth(strokeW);
+    canvas.setLineCap(PdfLineCap.round);
+    canvas.setLineJoin(PdfLineJoin.miter);
+    canvas.moveTo(rx, py(midY + fontSize * 0.04));
+    canvas.lineTo(rx + hookLead, py(midY - fontSize * 0.03));
+    canvas.lineTo(rx + hookLead + hookDrop, py(bottomY));
+    canvas.lineTo(rx + radicalW, py(topY));
+    canvas.lineTo(
+      rx + radicalW + innerLeftPad + radicand.width + rightPad * 0.85,
+      py(topY),
+    );
+    canvas.strokePath();
+    canvas.restoreContext();
+
+    if (index != null) {
+      final indexX =
+          (rx + hookLead + hookDrop * 0.45 - index!.width - fontSize * 0.04)
+              .clamp(originX, rx + hookLead)
+              .toDouble();
+      index!.paint(
+        canvas,
+        originX: indexX,
+        baselineTopDownY: baselineTopDownY - indexBaselineAbove,
+        boxHeight: boxHeight,
+        color: color,
+      );
+    }
+
+    radicand.paint(
+      canvas,
+      originX: rx + radicalW + innerLeftPad,
+      baselineTopDownY: baselineTopDownY,
+      boxHeight: boxHeight,
+      color: color,
+    );
+  }
+}
+
+final class _PdfScriptBox extends _PdfMathBox {
+  const _PdfScriptBox({
+    required this.base,
+    required this.superscript,
+    required this.subscript,
+    required this.gap,
+    required this.supShift,
+    required this.subShift,
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  final _PdfMathBox base;
+  final _PdfMathBox? superscript;
+  final _PdfMathBox? subscript;
+  final double gap;
+  final double supShift;
+  final double subShift;
+
+  @override
+  void paint(
+    PdfGraphics canvas, {
+    required double originX,
+    required double baselineTopDownY,
+    required double boxHeight,
+    required PdfColor color,
+  }) {
+    base.paint(
+      canvas,
+      originX: originX,
+      baselineTopDownY: baselineTopDownY,
+      boxHeight: boxHeight,
+      color: color,
+    );
+    final scriptX = originX + base.width + gap;
+    superscript?.paint(
+      canvas,
+      originX: scriptX,
+      baselineTopDownY: baselineTopDownY - supShift,
+      boxHeight: boxHeight,
+      color: color,
+    );
+    subscript?.paint(
+      canvas,
+      originX: scriptX,
+      baselineTopDownY: baselineTopDownY + subShift,
+      boxHeight: boxHeight,
+      color: color,
+    );
+  }
+}
+
+final class _PdfDelimitedBox extends _PdfMathBox {
+  const _PdfDelimitedBox({
+    required this.left,
+    required this.right,
+    required this.body,
+    required this.fontSize,
+    required this.leftW,
+    required this.rightW,
+    required this.leftGap,
+    required this.rightGap,
+    required this.topExtent,
+    required this.bottomExtent,
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  final String left;
+  final String right;
+  final _PdfMathBox body;
+  final double fontSize;
+  final double leftW;
+  final double rightW;
+  final double leftGap;
+  final double rightGap;
+  final double topExtent;
+  final double bottomExtent;
+
+  @override
+  void paint(
+    PdfGraphics canvas, {
+    required double originX,
+    required double baselineTopDownY,
+    required double boxHeight,
+    required PdfColor color,
+  }) {
+    final topY = baselineTopDownY - topExtent;
+    final bottomY = baselineTopDownY + bottomExtent;
+
+    if (leftW > 0.0) {
+      _paintDelimiter(
+        canvas,
+        symbol: left.trim(),
+        leftX: originX,
+        rightX: originX + leftW,
+        topY: topY,
+        bottomY: bottomY,
+        boxHeight: boxHeight,
+        fontSize: fontSize,
+        color: color,
+      );
+    }
+
+    final bodyX = originX + leftW + leftGap;
+    body.paint(
+      canvas,
+      originX: bodyX,
+      baselineTopDownY: baselineTopDownY,
+      boxHeight: boxHeight,
+      color: color,
+    );
+
+    if (rightW > 0.0) {
+      final rightStart = bodyX + body.width + rightGap;
+      _paintDelimiter(
+        canvas,
+        symbol: right.trim(),
+        leftX: rightStart,
+        rightX: rightStart + rightW,
+        topY: topY,
+        bottomY: bottomY,
+        boxHeight: boxHeight,
+        fontSize: fontSize,
+        color: color,
+      );
+    }
+  }
+
+  static void _paintDelimiter(
+    PdfGraphics canvas, {
+    required String symbol,
+    required double leftX,
+    required double rightX,
+    required double topY,
+    required double bottomY,
+    required double boxHeight,
+    required double fontSize,
+    required PdfColor color,
+  }) {
+    final strokeW = math.max(0.85, fontSize * 0.065);
+    final l = leftX + strokeW * 0.5;
+    final r = rightX - strokeW * 0.5;
+    final t = topY + strokeW * 0.5;
+    final b = bottomY - strokeW * 0.5;
+    final midX = (l + r) * 0.5;
+    final midY = (t + b) * 0.5;
+    final h = b - t;
+    double py(double y) => boxHeight - y;
+
+    canvas.saveContext();
+    canvas.setStrokeColor(color);
+    canvas.setLineWidth(strokeW);
+    canvas.setLineCap(PdfLineCap.round);
+    canvas.setLineJoin(PdfLineJoin.round);
+
+    switch (symbol) {
+      case '(':
+        canvas.moveTo(r, py(t));
+        canvas.curveTo(l, py(t + h * 0.22), l, py(b - h * 0.22), r, py(b));
+        canvas.strokePath();
+      case ')':
+        canvas.moveTo(l, py(t));
+        canvas.curveTo(r, py(t + h * 0.22), r, py(b - h * 0.22), l, py(b));
+        canvas.strokePath();
+      case '[':
+        final stemX = l + (r - l) * 0.22;
+        canvas.moveTo(r, py(t));
+        canvas.lineTo(stemX, py(t));
+        canvas.lineTo(stemX, py(b));
+        canvas.lineTo(r, py(b));
+        canvas.strokePath();
+      case ']':
+        final stemX = r - (r - l) * 0.22;
+        canvas.moveTo(l, py(t));
+        canvas.lineTo(stemX, py(t));
+        canvas.lineTo(stemX, py(b));
+        canvas.lineTo(l, py(b));
+        canvas.strokePath();
+      case '{':
+        canvas.moveTo(r, py(t));
+        canvas.curveTo(
+          midX,
+          py(t),
+          midX,
+          py(midY - h * 0.08),
+          midX,
+          py(midY - h * 0.05),
+        );
+        canvas.lineTo(l, py(midY));
+        canvas.lineTo(midX, py(midY + h * 0.05));
+        canvas.curveTo(
+          midX,
+          py(midY + h * 0.08),
+          midX,
+          py(b),
+          r,
+          py(b),
+        );
+        canvas.strokePath();
+      case '}':
+        canvas.moveTo(l, py(t));
+        canvas.curveTo(
+          midX,
+          py(t),
+          midX,
+          py(midY - h * 0.08),
+          midX,
+          py(midY - h * 0.05),
+        );
+        canvas.lineTo(r, py(midY));
+        canvas.lineTo(midX, py(midY + h * 0.05));
+        canvas.curveTo(
+          midX,
+          py(midY + h * 0.08),
+          midX,
+          py(b),
+          l,
+          py(b),
+        );
+        canvas.strokePath();
+      case '|':
+        canvas.moveTo(midX, py(t));
+        canvas.lineTo(midX, py(b));
+        canvas.strokePath();
+      case '||' || '‖':
+        final off = math.max(1.4, (r - l) * 0.22);
+        canvas.moveTo(midX - off, py(t));
+        canvas.lineTo(midX - off, py(b));
+        canvas.moveTo(midX + off, py(t));
+        canvas.lineTo(midX + off, py(b));
+        canvas.strokePath();
+      case '⟨' || '<':
+        canvas.moveTo(r, py(t));
+        canvas.lineTo(l, py(midY));
+        canvas.lineTo(r, py(b));
+        canvas.strokePath();
+      case '⟩' || '>':
+        canvas.moveTo(l, py(t));
+        canvas.lineTo(r, py(midY));
+        canvas.lineTo(l, py(b));
+        canvas.strokePath();
+      default:
+        canvas.moveTo(midX, py(t));
+        canvas.lineTo(midX, py(b));
+        canvas.strokePath();
     }
 
     canvas.restoreContext();

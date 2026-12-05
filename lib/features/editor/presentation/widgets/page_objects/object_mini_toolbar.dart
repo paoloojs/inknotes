@@ -5,18 +5,21 @@ import '../../../../../l10n/l10n_helpers.dart';
 import '../../../domain/page_objects.dart';
 
 /// Floating contextual mini-toolbar displayed near a selected [PageObject]
-/// (text boxes, sticky notes, and images) for formatting, lock, and delete actions.
+/// (text boxes, sticky notes, images, equations, and study tapes) for
+/// formatting, lock, and delete actions.
 class ObjectMiniToolbar extends StatelessWidget {
   const ObjectMiniToolbar({
     super.key,
     required this.object,
     required this.onUpdate,
     required this.onDelete,
+    this.onEditEquation,
   });
 
   final PageObject object;
   final ValueChanged<PageObject> onUpdate;
   final VoidCallback onDelete;
+  final VoidCallback? onEditEquation;
 
   @override
   Widget build(BuildContext context) {
@@ -150,6 +153,77 @@ class ObjectMiniToolbar extends StatelessWidget {
                     ),
                   ),
                 ),
+              ],
+              if (obj is EquationPageObject) ...[
+                _MiniBtn(
+                  key: ValueKey('object_edit_equation_btn_${obj.id}'),
+                  icon: Icons.functions_rounded,
+                  tooltip: l10n.objectEditEquation,
+                  onTap: () => onEditEquation?.call(),
+                ),
+                _MiniBtn(
+                  icon: Icons.remove_rounded,
+                  tooltip: l10n.objectFontDecrease,
+                  onTap: () => onUpdate(
+                    obj.copyWith(
+                      fontSizePt: (obj.fontSizePt - 2).clamp(12.0, 64.0),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Text(
+                    '${obj.fontSizePt.round()}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                _MiniBtn(
+                  icon: Icons.add_rounded,
+                  tooltip: l10n.objectFontIncrease,
+                  onTap: () => onUpdate(
+                    obj.copyWith(
+                      fontSizePt: (obj.fontSizePt + 2).clamp(12.0, 64.0),
+                    ),
+                  ),
+                ),
+              ],
+              if (obj is TapePageObject) ...[
+                _MiniBtn(
+                  icon: obj.isRevealed
+                      ? Icons.visibility_off_rounded
+                      : Icons.visibility_rounded,
+                  tooltip: obj.isRevealed
+                      ? l10n.studyTapeHideTooltip
+                      : l10n.studyTapeRevealTooltip,
+                  active: obj.isRevealed,
+                  onTap: () => onUpdate(
+                    obj.copyWith(isRevealed: !obj.isRevealed),
+                  ),
+                ),
+                for (final colorArgb in TapePageObject.palette)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onUpdate(obj.copyWith(colorArgb: colorArgb)),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        color: Color(colorArgb),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: obj.colorArgb == colorArgb
+                              ? Colors.white
+                              : const Color(0xFF64748B),
+                          width: obj.colorArgb == colorArgb ? 2.0 : 1.0,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
               _MiniBtn(
                 key: ValueKey('object_lock_btn_${obj.id}'),

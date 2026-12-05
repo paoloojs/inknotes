@@ -358,6 +358,56 @@ final class EditorPageSession {
     return null;
   }
 
+  /// Whether this page currently contains at least one [TapePageObject].
+  bool get hasStudyTapes => _objects.any((o) => o is TapePageObject);
+
+  /// Total number of [TapePageObject]s on this page.
+  int get studyTapeCount => _objects.whereType<TapePageObject>().length;
+
+  /// Returns `true` iff at least one [TapePageObject] exists on this page and
+  /// all of them are currently revealed.
+  bool get areAllStudyTapesRevealed {
+    var hasTape = false;
+    for (final o in _objects) {
+      if (o is TapePageObject) {
+        hasTape = true;
+        if (!o.isRevealed) return false;
+      }
+    }
+    return hasTape;
+  }
+
+  /// Flips [TapePageObject.isRevealed] on the tape matching [tapeId] and
+  /// notifies listeners via [sidecarRevision].
+  void toggleStudyTapeRevealed(String tapeId) {
+    final idx = _objects.indexWhere((o) => o.id == tapeId);
+    if (idx == -1) return;
+    final obj = _objects[idx];
+    if (obj is! TapePageObject) return;
+    _objects[idx] = obj.copyWith(isRevealed: !obj.isRevealed);
+    sidecarRevision.value++;
+  }
+
+  /// Updates [TapePageObject.isRevealed] on every study tape whose state
+  /// differs from [revealed], bumping [sidecarRevision] once if any changed.
+  void setAllStudyTapesRevealed(bool revealed) {
+    var changed = false;
+    for (var i = 0; i < _objects.length; i++) {
+      final obj = _objects[i];
+      if (obj is TapePageObject && obj.isRevealed != revealed) {
+        _objects[i] = obj.copyWith(isRevealed: revealed);
+        changed = true;
+      }
+    }
+    if (changed) {
+      sidecarRevision.value++;
+    }
+  }
+
+  /// Reveals all study tapes if any are hidden, or hides all if all are revealed.
+  void toggleAllStudyTapes() =>
+      setAllStudyTapesRevealed(!areAllStudyTapesRevealed);
+
   void dispose() {
     canvasController.dispose();
     sidecarRevision.dispose();

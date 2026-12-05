@@ -43,6 +43,7 @@ class EditorToolbar extends ConsumerStatefulWidget {
     this.isMinimapVisible = false,
     this.onFitToContent,
     this.onToggleMinimap,
+    this.onInsertEquation,
   });
 
   final NotebookEditorController notebookController;
@@ -63,6 +64,7 @@ class EditorToolbar extends ConsumerStatefulWidget {
   final bool isMinimapVisible;
   final VoidCallback? onFitToContent;
   final VoidCallback? onToggleMinimap;
+  final VoidCallback? onInsertEquation;
 
   @override
   ConsumerState<EditorToolbar> createState() => _EditorToolbarState();
@@ -258,6 +260,12 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                             _closeAllPopovers();
                             widget.onInsertImage();
                           },
+                          onInsertEquation: widget.onInsertEquation == null
+                              ? null
+                              : () {
+                                  _closeAllPopovers();
+                                  widget.onInsertEquation!();
+                                },
                           onResetZoom: widget.onResetZoom,
                         ),
                       ),
@@ -267,6 +275,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
 
                     // === RIGHT ZONE (fixed): Read-Only, Tuning/Settings & Shortcuts ===
                     ToolbarRightZone(
+                      activePage: activePage,
                       readOnlyMode: state.readOnlyMode,
                       isTuningOpen: _activePopover == ToolbarPopoverKind.tuning,
                       isDark: isDark,

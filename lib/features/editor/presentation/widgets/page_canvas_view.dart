@@ -42,6 +42,7 @@ class PageCanvasView extends ConsumerStatefulWidget {
     this.onLassoScreenshot,
     this.onLassoCopied,
     this.onLassoCut,
+    this.onEditEquation,
   });
 
   final NotebookEditorController notebookController;
@@ -53,6 +54,8 @@ class PageCanvasView extends ConsumerStatefulWidget {
   final void Function(EditorPageSession page, Rect2D bounds)? onLassoScreenshot;
   final VoidCallback? onLassoCopied;
   final VoidCallback? onLassoCut;
+  final void Function(EditorPageSession page, EquationPageObject eq)?
+      onEditEquation;
 
   @override
   ConsumerState<PageCanvasView> createState() => PageCanvasViewState();
@@ -166,6 +169,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
       EditorActiveMode.strokeEraser => SystemMouseCursors.precise,
       EditorActiveMode.textBox => SystemMouseCursors.text,
       EditorActiveMode.stickyNote => SystemMouseCursors.click,
+      EditorActiveMode.studyTape => SystemMouseCursors.click,
       EditorActiveMode.shape => SystemMouseCursors.precise,
       EditorActiveMode.insertSpace => SystemMouseCursors.resizeUpDown,
       EditorActiveMode.laser => SystemMouseCursors.precise,
@@ -325,6 +329,11 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                       page.addObjectUndoable(dup);
                       widget.onSelectObject?.call(dup.id);
                     },
+                    onEditEquation: widget.onEditEquation == null
+                        ? null
+                        : (eq) => widget.onEditEquation!(page, eq),
+                    onToggleTape: (tape) =>
+                        page.toggleStudyTapeRevealed(tape.id),
                   ),
                 ),
 
@@ -566,6 +575,11 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                           activePage.addObjectUndoable(dup);
                           widget.onSelectObject?.call(dup.id);
                         },
+                        onEditEquation: widget.onEditEquation == null
+                            ? null
+                            : (eq) => widget.onEditEquation!(activePage, eq),
+                        onToggleTape: (tape) =>
+                            activePage.toggleStudyTapeRevealed(tape.id),
                       ),
                     ),
                     ValueListenableBuilder<bool>(

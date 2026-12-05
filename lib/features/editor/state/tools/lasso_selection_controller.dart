@@ -239,6 +239,19 @@ final class LassoSelectionController {
             colorFollowsTheme: colorFollowsTheme,
           ),
         );
+      } else if (o is EquationPageObject) {
+        beforeObjects.add(o);
+        afterObjects.add(
+          o.copyWith(
+            colorArgb: colorArgb,
+            colorFollowsTheme: colorFollowsTheme,
+          ),
+        );
+      } else if (o is TapePageObject) {
+        beforeObjects.add(o);
+        afterObjects.add(
+          o.copyWith(colorArgb: colorArgb),
+        );
       }
     }
 

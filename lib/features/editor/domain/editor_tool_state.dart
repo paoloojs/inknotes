@@ -91,7 +91,8 @@ enum EditorActiveMode {
   laser,
   textBox,
   stickyNote,
-  insertSpace;
+  insertSpace,
+  studyTape;
 
   bool get isPenTool =>
       this == EditorActiveMode.ballpoint ||
@@ -102,7 +103,8 @@ enum EditorActiveMode {
   bool get isObjectTool =>
       this == EditorActiveMode.shape ||
       this == EditorActiveMode.textBox ||
-      this == EditorActiveMode.stickyNote;
+      this == EditorActiveMode.stickyNote ||
+      this == EditorActiveMode.studyTape;
 }
 
 /// Built-in vector paper background templates (extended set).
@@ -474,7 +476,8 @@ final class EditorToolState {
       EditorActiveMode.laser ||
       EditorActiveMode.textBox ||
       EditorActiveMode.stickyNote ||
-      EditorActiveMode.insertSpace =>
+      EditorActiveMode.insertSpace ||
+      EditorActiveMode.studyTape =>
         InkToolType.ballpoint,
     };
 

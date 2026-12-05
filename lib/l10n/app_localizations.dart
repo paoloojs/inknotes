@@ -3025,6 +3025,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Toggle whiteboard minimap'**
   String get shortcutToggleMinimap;
+
+  /// No description provided for @toolbarEquation.
+  ///
+  /// In en, this message translates to:
+  /// **'Equation'**
+  String get toolbarEquation;
+
+  /// No description provided for @toolbarEquationTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert LaTeX equation (Q)'**
+  String get toolbarEquationTooltip;
+
+  /// No description provided for @toolbarStudyTape.
+  ///
+  /// In en, this message translates to:
+  /// **'Tape'**
+  String get toolbarStudyTape;
+
+  /// No description provided for @toolbarStudyTapeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Study Tape — tap to cover and reveal notes (K)'**
+  String get toolbarStudyTapeTooltip;
+
+  /// No description provided for @equationDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'LaTeX Equation'**
+  String get equationDialogTitle;
+
+  /// No description provided for @equationDialogEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit LaTeX Equation'**
+  String get equationDialogEditTitle;
+
+  /// No description provided for @equationDialogInputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'LaTeX expression'**
+  String get equationDialogInputLabel;
+
+  /// No description provided for @equationDialogInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}'**
+  String get equationDialogInputHint;
+
+  /// No description provided for @equationDialogPreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Live preview'**
+  String get equationDialogPreviewLabel;
+
+  /// No description provided for @equationDialogPreviewEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a LaTeX formula or tap a symbol chip below'**
+  String get equationDialogPreviewEmpty;
+
+  /// No description provided for @equationDialogQuickSymbols.
+  ///
+  /// In en, this message translates to:
+  /// **'STEM symbols'**
+  String get equationDialogQuickSymbols;
+
+  /// No description provided for @equationDialogFontSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get equationDialogFontSize;
+
+  /// No description provided for @equationDialogColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get equationDialogColor;
+
+  /// No description provided for @equationDialogInsert.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert'**
+  String get equationDialogInsert;
+
+  /// No description provided for @objectEditEquation.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit LaTeX'**
+  String get objectEditEquation;
+
+  /// No description provided for @studyTapeShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all tape'**
+  String get studyTapeShowAll;
+
+  /// No description provided for @studyTapeHideAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide all tape'**
+  String get studyTapeHideAll;
+
+  /// No description provided for @studyTapeRevealTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to reveal'**
+  String get studyTapeRevealTooltip;
+
+  /// No description provided for @studyTapeHideTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to hide'**
+  String get studyTapeHideTooltip;
+
+  /// No description provided for @shortcutEquation.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert LaTeX equation'**
+  String get shortcutEquation;
+
+  /// No description provided for @shortcutStudyTape.
+  ///
+  /// In en, this message translates to:
+  /// **'Study Tape tool'**
+  String get shortcutStudyTape;
 }
 
 class _AppLocalizationsDelegate

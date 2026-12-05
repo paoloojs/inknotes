@@ -398,6 +398,37 @@ final class _WhiteboardMinimapPainter extends CustomPainter {
             r,
             Paint()..color = textColor.withValues(alpha: 0.22),
           );
+        case EquationPageObject eq:
+          final eqColor = Color(
+            eq.resolvedColorArgb(isDarkBackground: isDarkPaper),
+          );
+          canvas.drawRect(
+            r,
+            Paint()..color = eqColor.withValues(alpha: 0.18),
+          );
+          canvas.drawRect(
+            r,
+            Paint()
+              ..color = eqColor.withValues(alpha: 0.65)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 0.75,
+          );
+        case TapePageObject tape:
+          final tapeColor = Color(tape.colorArgb);
+          canvas.drawRect(
+            r,
+            Paint()
+              ..color = tapeColor.withValues(
+                alpha: tape.isRevealed ? 0.18 : 0.85,
+              ),
+          );
+          canvas.drawRect(
+            r,
+            Paint()
+              ..color = tapeColor.withValues(alpha: 0.90)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 0.75,
+          );
       }
     }
 

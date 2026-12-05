@@ -536,5 +536,27 @@
   "whiteboardToggleMinimapTooltip": "Mostra/nascondi minimappa (M)",
   "whiteboardMinimapTitle": "Panoramica",
   "shortcutFitToContent": "Adatta lavagna al contenuto",
-  "shortcutToggleMinimap": "Mostra/nascondi minimappa lavagna"
+  "shortcutToggleMinimap": "Mostra/nascondi minimappa lavagna",
+
+  "toolbarEquation": "Equazione",
+  "toolbarEquationTooltip": "Inserisci equazione LaTeX (Q)",
+  "toolbarStudyTape": "Nastro",
+  "toolbarStudyTapeTooltip": "Nastro di studio — tocca per coprire e rivelare appunti (K)",
+  "equationDialogTitle": "Equazione LaTeX",
+  "equationDialogEditTitle": "Modifica equazione LaTeX",
+  "equationDialogInputLabel": "Espressione LaTeX",
+  "equationDialogInputHint": "es. \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
+  "equationDialogPreviewLabel": "Anteprima live",
+  "equationDialogPreviewEmpty": "Scrivi una formula LaTeX o tocca un simbolo qui sotto",
+  "equationDialogQuickSymbols": "Simboli STEM",
+  "equationDialogFontSize": "Dimensione",
+  "equationDialogColor": "Colore",
+  "equationDialogInsert": "Inserisci",
+  "objectEditEquation": "Modifica LaTeX",
+  "studyTapeShowAll": "Mostra tutti i nastri",
+  "studyTapeHideAll": "Nascondi tutti i nastri",
+  "studyTapeRevealTooltip": "Tocca per rivelare",
+  "studyTapeHideTooltip": "Tocca per nascondere",
+  "shortcutEquation": "Inserisci equazione LaTeX",
+  "shortcutStudyTape": "Strumento Nastro di studio"
 }

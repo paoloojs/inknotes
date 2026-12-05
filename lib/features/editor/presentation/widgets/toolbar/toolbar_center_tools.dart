@@ -38,6 +38,7 @@ class ToolbarCenterTools extends StatelessWidget {
     required this.onSelectNonPenMode,
     required this.onInsertImageTap,
     required this.onResetZoom,
+    this.onInsertEquation,
   });
 
   final NotebookEditorController notebook;
@@ -59,6 +60,7 @@ class ToolbarCenterTools extends StatelessWidget {
   final ValueChanged<EditorActiveMode> onSelectNonPenMode;
   final VoidCallback onInsertImageTap;
   final VoidCallback onResetZoom;
+  final VoidCallback? onInsertEquation;
 
   @override
   Widget build(BuildContext context) {
@@ -252,6 +254,29 @@ class ToolbarCenterTools extends StatelessWidget {
           selected: state.activeMode == EditorActiveMode.stickyNote,
           isDark: isDark,
           onTap: () => onSelectNonPenMode(EditorActiveMode.stickyNote),
+        ),
+        Tooltip(
+          message: l10n.toolbarEquationTooltip,
+          child: ToolbarToolButton(
+            key: const Key('toolbar_equation_button'),
+            icon: Icons.functions_rounded,
+            label: l10n.toolbarEquation,
+            selected: false,
+            isDark: isDark,
+            onTap: onInsertEquation ?? () {},
+          ),
+        ),
+        Tooltip(
+          message: l10n.toolbarStudyTapeTooltip,
+          child: ToolbarToolButton(
+            key: const Key('toolbar_study_tape_button'),
+            icon: Icons.visibility_off_outlined,
+            label: l10n.toolbarStudyTape,
+            selected: state.activeMode == EditorActiveMode.studyTape &&
+                !state.readOnlyMode,
+            isDark: isDark,
+            onTap: () => onSelectNonPenMode(EditorActiveMode.studyTape),
+          ),
         ),
 
         if (notebook.hasLassoClipboard)

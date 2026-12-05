@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../../l10n/app_localizations.dart';
@@ -15,13 +17,16 @@ import '../../library/state/library_providers.dart';
 import '../domain/editor_tool_state.dart';
 import '../domain/notebook_navigation.dart';
 import '../domain/page_model.dart';
+import '../domain/page_objects.dart';
 import '../rendering/lasso_screenshot_service.dart';
+import '../rendering/latex_painter.dart';
 import '../state/editor_providers.dart';
 import '../state/notebook_editor_controller.dart';
 import '../state/viewport_controller.dart';
 import 'widgets/diagnostics_bar.dart';
 import 'widgets/editor_keyboard_shortcuts.dart';
 import 'widgets/editor_toolbar.dart';
+import 'widgets/equation_editor_dialog.dart';
 import 'widgets/floating_zoom_pill.dart';
 import 'widgets/jump_to_page_dialog.dart';
 import 'widgets/notebook_search_bar.dart';
@@ -57,6 +62,8 @@ class EditorScreen extends ConsumerStatefulWidget {
 }
 
 class _EditorScreenState extends ConsumerState<EditorScreen> {
+  static const Uuid _uuid = Uuid();
+
   late final NotebookEditorController _notebookController;
   late final ScreenWakeLockService _wakeLockService;
   late final EditorKeyboardShortcutsHandler _shortcutsHandler;
@@ -127,6 +134,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       },
       onFitToContent: _handleFitToContent,
       onToggleMinimap: _handleToggleMinimap,
+      onInsertEquation: () => unawaited(_handleInsertEquation()),
     );
     HardwareKeyboard.instance.addHandler(_shortcutsHandler.handleKeyEvent);
   }
@@ -353,6 +361,124 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     await _notebookController.flushPendingSaves();
     if (!mounted) return;
     Navigator.of(context).maybePop();
+  }
+
+  Offset _computeVisiblePageCenter(EditorPageSession page) {
+    final viewport = _canvasKey.currentState?.viewportController;
+    if (viewport != null &&
+        viewport.viewportSize.width > 0 &&
+        viewport.viewportSize.height > 0) {
+      final viewportCenter = Offset(
+        viewport.viewportSize.width * 0.5,
+        viewport.viewportSize.height * 0.5,
+      );
+      final stripCenter = viewport.viewportToStrip(viewportCenter);
+      if (page.isWhiteboard) {
+        return stripCenter;
+      }
+      for (final slot in viewport.layout.slots) {
+        if (slot.page.id == page.id) {
+          if (slot.rect.contains(stripCenter)) {
+            final pagePos = ViewportController.stripToPage(stripCenter, slot);
+            return Offset(pagePos.x, pagePos.y);
+          }
+          break;
+        }
+      }
+    }
+    return Offset(page.width * 0.5, page.height * 0.5);
+  }
+
+  Future<void> _handleInsertEquation() async {
+    if (_isReadOnly || !_notebookController.hasPages) return;
+    final page = _notebookController.currentPage;
+    final result = await showEquationEditorDialog(
+      context,
+      isDarkPaper: page.isDarkBackground,
+    );
+    if (!mounted || result == null) return;
+
+    final resolvedColor = Color(
+      result.colorFollowsTheme
+          ? (page.isDarkBackground ? 0xFFF1F5F9 : 0xFF1A1D24)
+          : result.colorArgb,
+    );
+    final measured = LatexCanvasRenderer.measure(
+      result.latex,
+      fontSize: result.fontSizePt,
+      color: resolvedColor,
+    );
+    const padX = 24.0;
+    const padY = 16.0;
+    final boxW = math.max(120.0, measured.width + padX);
+    final boxH = math.max(48.0, measured.height + padY);
+    final center = _computeVisiblePageCenter(page);
+
+    final double x;
+    final double y;
+    if (page.isWhiteboard) {
+      x = center.dx - boxW * 0.5;
+      y = center.dy - boxH * 0.5;
+    } else {
+      final maxX = math.max(16.0, page.width - boxW - 16.0);
+      final maxY = math.max(16.0, page.height - boxH - 16.0);
+      x = (center.dx - boxW * 0.5).clamp(16.0, maxX).toDouble();
+      y = (center.dy - boxH * 0.5).clamp(16.0, maxY).toDouble();
+    }
+
+    final eq = EquationPageObject(
+      id: _uuid.v4(),
+      x: x,
+      y: y,
+      width: boxW,
+      height: boxH,
+      zIndex: page.nextObjectZIndex(),
+      latex: result.latex,
+      colorArgb: result.colorArgb,
+      colorFollowsTheme: result.colorFollowsTheme,
+      fontSizePt: result.fontSizePt,
+    );
+    page.addObjectUndoable(eq);
+    _selectedObjectId.value = eq.id;
+  }
+
+  Future<void> _handleEditEquation(
+    EditorPageSession page,
+    EquationPageObject eq,
+  ) async {
+    if (_isReadOnly || eq.isLocked) return;
+    final result = await showEquationEditorDialog(
+      context,
+      initialEquation: eq,
+      isDarkPaper: page.isDarkBackground,
+    );
+    if (!mounted || result == null) return;
+
+    final resolvedColor = Color(
+      result.colorFollowsTheme
+          ? (page.isDarkBackground ? 0xFFF1F5F9 : 0xFF1A1D24)
+          : result.colorArgb,
+    );
+    final measured = LatexCanvasRenderer.measure(
+      result.latex,
+      fontSize: result.fontSizePt,
+      color: resolvedColor,
+    );
+    const padX = 24.0;
+    const padY = 16.0;
+    final nextW = math.max(eq.width, measured.width + padX);
+    final nextH = math.max(eq.height, measured.height + padY);
+
+    page.updateObjectUndoable(
+      eq.copyWith(
+        latex: result.latex,
+        colorArgb: result.colorArgb,
+        colorFollowsTheme: result.colorFollowsTheme,
+        fontSizePt: result.fontSizePt,
+        width: nextW,
+        height: nextH,
+      ),
+    );
   }
 
   Future<void> _handleInsertImage() async {
@@ -667,6 +793,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                             _showMessage(l10n.lassoCutMessage);
                           }
                         },
+                        onEditEquation: (page, eq) =>
+                            unawaited(_handleEditEquation(page, eq)),
                       ),
                     ),
                   ),
@@ -754,6 +882,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                               ),
                               onImportPdf: _handleImportPdf,
                               onInsertImage: _handleInsertImage,
+                              onInsertEquation: () =>
+                                  unawaited(_handleInsertEquation()),
                               onEditCurrentPageTemplate: () =>
                                   _handleEditPageTemplate(
                                 _notebookController.currentPageIndex,

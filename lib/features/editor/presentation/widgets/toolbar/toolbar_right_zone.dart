@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/app_localizations.dart';
+import '../../../domain/page_model.dart';
 import '../toolbar_action_buttons.dart';
 
 /// Fixed right zone of the floating editor toolbar: optional whiteboard
-/// Fit-to-Content & Minimap toggles, Read-Only mode toggle, Tuning/Settings
-/// popover trigger, and Keyboard Shortcuts Help trigger.
+/// Fit-to-Content & Minimap toggles, per-page Study Tape Show/Hide All pill,
+/// Read-Only mode toggle, Tuning/Settings popover trigger, and Keyboard
+/// Shortcuts Help trigger.
 class ToolbarRightZone extends StatelessWidget {
   const ToolbarRightZone({
     super.key,
@@ -17,6 +19,7 @@ class ToolbarRightZone extends StatelessWidget {
     required this.fgMuted,
     required this.onToggleReadOnly,
     required this.onToggleTuning,
+    this.activePage,
     this.onShowShortcuts,
     this.isWhiteboard = false,
     this.isMinimapVisible = false,
@@ -32,6 +35,7 @@ class ToolbarRightZone extends StatelessWidget {
   final Color fgMuted;
   final VoidCallback onToggleReadOnly;
   final VoidCallback onToggleTuning;
+  final EditorPageSession? activePage;
   final VoidCallback? onShowShortcuts;
   final bool isWhiteboard;
   final bool isMinimapVisible;
@@ -69,6 +73,84 @@ class ToolbarRightZone extends StatelessWidget {
             const SizedBox(width: 3),
           ],
         ],
+        if (activePage != null)
+          ValueListenableBuilder<int>(
+            valueListenable: activePage!.sidecarRevision,
+            builder: (context, _, child) {
+              final page = activePage!;
+              if (!page.hasStudyTapes) return const SizedBox.shrink();
+              final areAllRevealed = page.areAllStudyTapesRevealed;
+              final bg = areAllRevealed
+                  ? (isDark
+                      ? const Color(0xFF1E3A5F)
+                      : const Color(0xFFDBEAFE))
+                  : (isDark
+                      ? const Color(0xFF3B2A14)
+                      : const Color(0xFFFEF3C7));
+              final border = areAllRevealed
+                  ? (isDark
+                      ? const Color(0xFF3B82F6)
+                      : const Color(0xFF93C5FD))
+                  : (isDark
+                      ? const Color(0xFFF59E0B)
+                      : const Color(0xFFFCD34D));
+              final fg = areAllRevealed
+                  ? (isDark
+                      ? const Color(0xFF93C5FD)
+                      : const Color(0xFF1D4ED8))
+                  : (isDark
+                      ? const Color(0xFFFBBF24)
+                      : const Color(0xFFB45309));
+              final label = areAllRevealed
+                  ? l10n.studyTapeHideAll
+                  : l10n.studyTapeShowAll;
+
+              return Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Tooltip(
+                  message: label,
+                  child: InkWell(
+                    key: const Key('page_toggle_all_tape_button'),
+                    onTap: page.toggleAllStudyTapes,
+                    borderRadius: BorderRadius.circular(10),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 120),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: bg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: border),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            areAllRevealed
+                                ? Icons.visibility_off_rounded
+                                : Icons.visibility_rounded,
+                            size: 15,
+                            color: fg,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            label,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: fg,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
         ToolbarReadOnlyPill(
           key: const Key('toolbar_read_only_button'),
           readOnlyMode: readOnlyMode,

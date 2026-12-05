@@ -6,12 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../domain/page_model.dart';
 import '../../../domain/page_objects.dart';
+import '../../../rendering/latex_painter.dart';
 import '../../../rendering/shape_object_painter.dart';
 
 /// Interactive widget representing a single persisted [PageObject] (shape,
-/// keyboard text box, local image, or sticky note) positioned inside the page
-/// stack with selection border, lock badge, rotation, dragging, and inline
-/// text editing.
+/// keyboard text box, local image, sticky note, LaTeX equation, or study tape)
+/// positioned inside the page stack with selection border, lock badge,
+/// rotation, dragging, and inline editing.
 class PageObjectItem extends StatefulWidget {
   const PageObjectItem({
     super.key,
@@ -28,6 +29,9 @@ class PageObjectItem extends StatefulWidget {
     required this.onDragEnd,
     required this.onTextChanged,
     this.onClaimPointer,
+    this.onEditEquation,
+    this.onToggleTape,
+    this.interactive = true,
   });
 
   final PageObject object;
@@ -38,6 +42,9 @@ class PageObjectItem extends StatefulWidget {
   final Future<File?> Function(ImagePageObject img) resolveImageFile;
   final Object tapRegionGroupId;
   final ValueChanged<int>? onClaimPointer;
+  final ValueChanged<EquationPageObject>? onEditEquation;
+  final ValueChanged<TapePageObject>? onToggleTape;
+  final bool interactive;
   final VoidCallback onSelect;
   final VoidCallback onDragStart;
   final ValueChanged<PageObject> onLiveUpdate;
@@ -210,14 +217,18 @@ class _PageObjectItemState extends State<PageObjectItem> {
       TextPageObject textObj => _buildTextBox(textObj),
       ImagePageObject _ => _buildImageBox(),
       StickyNotePageObject sticky => _buildStickyNote(sticky),
+      EquationPageObject eq => _buildEquation(eq),
+      TapePageObject tape => _buildStudyTape(tape),
     };
+
+    final showSelectionChrome = widget.isSelected && widget.interactive;
 
     final decorated = Stack(
       clipBehavior: Clip.none,
       fit: StackFit.expand,
       children: [
         Container(
-          decoration: widget.isSelected
+          decoration: showSelectionChrome
               ? BoxDecoration(
                   border: Border.all(
                     color: obj.isLocked
@@ -230,7 +241,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
               : null,
           child: body,
         ),
-        if (obj.isLocked && !widget.isThumbnail)
+        if (obj.isLocked && !widget.isThumbnail && widget.interactive)
           Positioned(
             right: -6,
             top: -6,
@@ -263,11 +274,76 @@ class _PageObjectItemState extends State<PageObjectItem> {
 
     // Selected TextBox and StickyNote separate their dedicated drag bar from
     // the TextField body so clicks/typing never fight an outer pan recognizer.
-    final useDedicatedDragHandle =
-        _supportsTextEditing && widget.isSelected && !widget.isThumbnail;
+    final useDedicatedDragHandle = _supportsTextEditing &&
+        widget.isSelected &&
+        widget.interactive &&
+        !widget.isThumbnail;
 
     final Widget interactiveChild;
-    if (obj.isLocked) {
+    if (widget.isThumbnail) {
+      interactiveChild = decorated;
+    } else if (!widget.interactive) {
+      if (obj is TapePageObject) {
+        // Study Tape remains tap-to-reveal even in Read-Only mode or when a
+        // drawing tool is active, claiming the pointer so canvas pan/ink never
+        // starts beneath it and exposing zero drag/resize handles.
+        interactiveChild = Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              key: ValueKey('study_tape_tap_${obj.id}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => widget.onToggleTape?.call(obj),
+              child: decorated,
+            ),
+          ),
+        );
+      } else {
+        interactiveChild = IgnorePointer(child: decorated);
+      }
+    } else if (obj is TapePageObject) {
+      if (obj.isLocked) {
+        interactiveChild = Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              key: ValueKey('study_tape_tap_${obj.id}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                widget.onSelect();
+                widget.onToggleTape?.call(obj);
+              },
+              child: decorated,
+            ),
+          ),
+        );
+      } else {
+        interactiveChild = Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.grab,
+            child: GestureDetector(
+              key: ValueKey('study_tape_tap_${obj.id}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                widget.onSelect();
+                widget.onToggleTape?.call(obj);
+              },
+              onPanStart: _handleDragStart,
+              onPanUpdate: _handleDragUpdate,
+              onPanEnd: _handleDragEnd,
+              onPanCancel: _handleDragEnd,
+              child: decorated,
+            ),
+          ),
+        );
+      }
+    } else if (obj.isLocked) {
       interactiveChild = Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
@@ -298,6 +374,9 @@ class _PageObjectItemState extends State<PageObjectItem> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.onSelect,
+            onDoubleTap: obj is EquationPageObject
+                ? () => widget.onEditEquation?.call(obj)
+                : null,
             onPanStart: _handleDragStart,
             onPanUpdate: _handleDragUpdate,
             onPanEnd: _handleDragEnd,
@@ -558,4 +637,177 @@ class _PageObjectItemState extends State<PageObjectItem> {
       ),
     );
   }
+
+  Widget _buildEquation(EquationPageObject eq) {
+    final color = Color(
+      eq.resolvedColorArgb(isDarkBackground: widget.page.isDarkBackground),
+    );
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: CustomPaint(
+        size: Size.infinite,
+        painter: LatexPainter(
+          latex: eq.latex,
+          fontSize: eq.fontSizePt,
+          color: color,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStudyTape(TapePageObject tape) {
+    final baseColor = Color(tape.colorArgb);
+    final isDarkFill =
+        ThemeData.estimateBrightnessForColor(baseColor) == Brightness.dark;
+    final coveredFg = isDarkFill ? Colors.white : const Color(0xFF0F172A);
+    final labelText = tape.label?.trim() ?? '';
+    final hasLabel = labelText.isNotEmpty;
+
+    return CustomPaint(
+      size: Size.infinite,
+      painter: _StudyTapePainter(
+        color: baseColor,
+        isRevealed: tape.isRevealed,
+        hatchColor: coveredFg,
+      ),
+      child: tape.isRevealed
+          ? Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Icon(
+                  Icons.visibility_outlined,
+                  size: 13,
+                  color: baseColor.withValues(alpha: 0.78),
+                ),
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(
+                children: [
+                  if (hasLabel)
+                    Expanded(
+                      child: Text(
+                        labelText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: coveredFg.withValues(alpha: 0.90),
+                        ),
+                      ),
+                    )
+                  else
+                    const Spacer(),
+                  Icon(
+                    Icons.visibility_off_outlined,
+                    size: 14,
+                    color: coveredFg.withValues(alpha: 0.78),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+final class _StudyTapePainter extends CustomPainter {
+  const _StudyTapePainter({
+    required this.color,
+    required this.isRevealed,
+    required this.hatchColor,
+  });
+
+  final Color color;
+  final bool isRevealed;
+  final Color hatchColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final radius = Radius.circular(
+      math.min(6.0, math.min(size.width, size.height) * 0.25),
+    );
+    final rrect = RRect.fromRectAndRadius(rect, radius);
+
+    if (!isRevealed) {
+      // Rich opaque masking band.
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..color = color.withValues(alpha: 0.94)
+          ..style = PaintingStyle.fill,
+      );
+
+      // Subtle diagonal vector hatch pattern clipped cleanly inside the band.
+      canvas.save();
+      canvas.clipRRect(rrect);
+      final hatchPaint = Paint()
+        ..color = hatchColor.withValues(alpha: 0.13)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..isAntiAlias = true;
+      const step = 10.0;
+      for (var x = -size.height; x < size.width + size.height; x += step) {
+        canvas.drawLine(
+          Offset(x, size.height),
+          Offset(x + size.height, 0.0),
+          hatchPaint,
+        );
+      }
+      canvas.restore();
+
+      // Crisp border.
+      final borderRect = RRect.fromRectAndRadius(rect.deflate(0.75), radius);
+      canvas.drawRRect(
+        borderRect,
+        Paint()
+          ..color = Color.lerp(color, hatchColor, 0.28)!.withValues(alpha: 0.85)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..isAntiAlias = true,
+      );
+      return;
+    }
+
+    // Revealed state: translucent tint + dashed border keeping ink readable.
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = color.withValues(alpha: 0.10)
+        ..style = PaintingStyle.fill,
+    );
+
+    final borderPath = Path()
+      ..addRRect(RRect.fromRectAndRadius(rect.deflate(0.75), radius));
+    final dashedPath = Path();
+    const dashLen = 5.0;
+    const gapLen = 3.5;
+    for (final metric in borderPath.computeMetrics()) {
+      var dist = 0.0;
+      while (dist < metric.length) {
+        final next = math.min(dist + dashLen, metric.length);
+        dashedPath.addPath(metric.extractPath(dist, next), Offset.zero);
+        dist += dashLen + gapLen;
+      }
+    }
+    canvas.drawPath(
+      dashedPath,
+      Paint()
+        ..color = color.withValues(alpha: 0.58)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.3
+        ..strokeCap = StrokeCap.round
+        ..isAntiAlias = true,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _StudyTapePainter oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.isRevealed != isRevealed ||
+      oldDelegate.hatchColor != hatchColor;
 }

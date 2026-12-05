@@ -852,5 +852,27 @@
   "whiteboardToggleMinimapTooltip": "Show/hide minimap (M)",
   "whiteboardMinimapTitle": "Overview",
   "shortcutFitToContent": "Fit whiteboard to content",
-  "shortcutToggleMinimap": "Toggle whiteboard minimap"
+  "shortcutToggleMinimap": "Toggle whiteboard minimap",
+
+  "toolbarEquation": "Equation",
+  "toolbarEquationTooltip": "Insert LaTeX equation (Q)",
+  "toolbarStudyTape": "Tape",
+  "toolbarStudyTapeTooltip": "Study Tape — tap to cover and reveal notes (K)",
+  "equationDialogTitle": "LaTeX Equation",
+  "equationDialogEditTitle": "Edit LaTeX Equation",
+  "equationDialogInputLabel": "LaTeX expression",
+  "equationDialogInputHint": "e.g. \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
+  "equationDialogPreviewLabel": "Live preview",
+  "equationDialogPreviewEmpty": "Type a LaTeX formula or tap a symbol chip below",
+  "equationDialogQuickSymbols": "STEM symbols",
+  "equationDialogFontSize": "Size",
+  "equationDialogColor": "Color",
+  "equationDialogInsert": "Insert",
+  "objectEditEquation": "Edit LaTeX",
+  "studyTapeShowAll": "Show all tape",
+  "studyTapeHideAll": "Hide all tape",
+  "studyTapeRevealTooltip": "Tap to reveal",
+  "studyTapeHideTooltip": "Tap to hide",
+  "shortcutEquation": "Insert LaTeX equation",
+  "shortcutStudyTape": "Study Tape tool"
 }
