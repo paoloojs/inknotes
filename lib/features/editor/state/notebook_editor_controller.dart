@@ -3,32 +3,22 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:pdfrx/pdfrx.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../core/ink_engine/ink_engine.dart';
 import '../../library/data/library_repository.dart';
 import '../../library/data/page_storage_service.dart';
-import '../../library/domain/page_record.dart';
 import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
 import '../domain/notebook_navigation.dart';
 import '../domain/page_model.dart';
 import '../domain/page_objects.dart';
 import '../rendering/page_cache_budget.dart';
-import '../rendering/page_ink_cache.dart';
+import 'notebook/notebook_autosave_coordinator.dart';
+import 'notebook/notebook_hydration_coordinator.dart';
+import 'notebook/notebook_page_operations.dart';
+import 'notebook/notebook_pdf_coordinator.dart';
 
-/// Discrete background autosave status exposed without rebuilding the canvas.
-enum NotebookSaveStatus {
-  /// No save has occurred yet in this session (or notebook is in-memory only).
-  idle,
-
-  /// Edits are queued in the debounce window or actively writing to disk.
-  saving,
-
-  /// All pending ink and sidecar edits have been flushed safely to disk.
-  saved,
-}
+export 'notebook/notebook_autosave_coordinator.dart' show NotebookSaveStatus;
 
 /// Manages all pages of the currently open notebook, active page navigation,
 /// per-page [PageStyle], page objects (shapes/text/images/sticky notes),
@@ -43,16 +33,30 @@ final class NotebookEditorController extends ChangeNotifier {
     this._repository,
     this._autosaveDebounce = const Duration(milliseconds: 350),
     PageCacheBudget? cacheBudget,
-  })  : _cacheBudget = cacheBudget ?? PageCacheBudget.shared,
+  })  : _hydration = NotebookHydrationCoordinator(
+          cacheBudget: cacheBudget ?? PageCacheBudget.shared,
+        ),
         _defaultStyle = initialTemplate != null
             ? initialStyle.copyWith(template: initialTemplate)
             : initialStyle {
+    _autosave = NotebookAutosaveCoordinator(
+      notebookId: notebookId,
+      repository: _repository,
+      debounce: _autosaveDebounce,
+      saveStatus: saveStatus,
+      isDisposed: () => _isDisposed,
+      getPages: () => _pages,
+      getCurrentPageIndex: () => _currentPageIndex,
+      isPageHydrating: _hydration.isHydrating,
+      ensurePageLoaded: ensurePageLoaded,
+    );
+
     if (!isPersistent) {
       _attachPage(
         EditorPageSession(
           id: _uuid.v4(),
           style: _defaultStyle,
-          cacheBudget: _cacheBudget,
+          cacheBudget: _hydration.cacheBudget,
         ),
       );
     }
@@ -67,39 +71,22 @@ final class NotebookEditorController extends ChangeNotifier {
   final String? notebookId;
   final LibraryRepository? _repository;
   final Duration _autosaveDebounce;
-  final PageCacheBudget _cacheBudget;
+
+  final NotebookHydrationCoordinator _hydration;
+  final NotebookPdfCoordinator _pdf = NotebookPdfCoordinator();
+  final NotebookLassoClipboard _clipboard = NotebookLassoClipboard();
+  late final NotebookAutosaveCoordinator _autosave;
 
   PageStyle _defaultStyle;
-
   final List<EditorPageSession> _pages = <EditorPageSession>[];
-  final List<PdfDocument> _ownedPdfDocuments = <PdfDocument>[];
-  final Map<PdfDocument, List<PdfOutlineEntry>> _pdfOutlines =
-      <PdfDocument, List<PdfOutlineEntry>>{};
-  List<PdfOutlineEntry> _testPdfOutline = const <PdfOutlineEntry>[];
-  final Map<String, PageRecord> _pageRecordsById = <String, PageRecord>{};
-  final Map<String, Future<void>> _inFlightHydrations =
-      <String, Future<void>>{};
-  final Set<String> _hydratingPageIds = <String>{};
-  final Map<String, VoidCallback> _pageInkListeners = <String, VoidCallback>{};
-  final Map<String, VoidCallback> _pageSidecarListeners =
-      <String, VoidCallback>{};
-  final Set<String> _dirtyInkPageIds = <String>{};
-  final Set<String> _dirtySidecarPageIds = <String>{};
-
-  Timer? _autosaveTimer;
-  Future<void> _saveChain = Future<void>.value();
-  int _lastSavedPageIndex = -1;
 
   String title;
   int _currentPageIndex = 0;
   bool _isLoading = false;
   bool _isImportingPdf = false;
-  bool _isSaving = false;
   bool _isDisposed = false;
   int _templateRevision = 0;
   int _navigationRevision = 0;
-  LassoClipboardData? _lassoClipboard;
-  String? _lassoClipboardSourcePageId;
 
   /// Dedicated save-state notifier so the toolbar's discreet save indicator
   /// updates during debounce & disk flush with zero canvas widget rebuilds.
@@ -117,7 +104,7 @@ final class NotebookEditorController extends ChangeNotifier {
   bool get canGoPrevious => _currentPageIndex > 0;
   bool get canGoNext => _currentPageIndex < _pages.length - 1;
   bool get isImportingPdf => _isImportingPdf;
-  bool get isSaving => _isSaving;
+  bool get isSaving => _autosave.isSaving;
   int get templateRevision => _templateRevision;
   int get navigationRevision => _navigationRevision;
   int get bookmarkedCount => _pages.where((pg) => pg.isBookmarked).length;
@@ -126,107 +113,27 @@ final class NotebookEditorController extends ChangeNotifier {
 
   /// Manual outline headings defined by the user on individual pages, in
   /// current notebook page order.
-  List<NotebookOutlineItem> get manualOutlineItems => <NotebookOutlineItem>[
-        for (var i = 0; i < _pages.length; i++)
-          if (_pages[i].hasOutlineTitle)
-            NotebookOutlineItem(
-              title: _pages[i].outlineTitle!.trim(),
-              pageIndex: i,
-              source: OutlineItemSource.manual,
-              pageId: _pages[i].id,
-            ),
-      ];
+  List<NotebookOutlineItem> get manualOutlineItems =>
+      _pdf.buildManualOutlineItems(_pages);
 
   /// Embedded PDF Table of Contents entries resolved dynamically to current
   /// notebook page indices (survives page reordering and insertions).
-  List<NotebookOutlineItem> get pdfOutlineItems {
-    final items = <NotebookOutlineItem>[];
-
-    for (final entry in _pdfOutlines.entries) {
-      final doc = entry.key;
-      final nodes = entry.value;
-      if (nodes.isEmpty) continue;
-      final pdfPageToIndex = <int, int>{};
-      for (var i = 0; i < _pages.length; i++) {
-        final pg = _pages[i];
-        if (pg.pdfDocument == doc && pg.pdfPageNumber != null) {
-          pdfPageToIndex.putIfAbsent(pg.pdfPageNumber!, () => i);
-        }
-      }
-      for (final node in nodes) {
-        final nbIdx = pdfPageToIndex[node.pdfPageNumber];
-        if (nbIdx != null) {
-          items.add(
-            NotebookOutlineItem(
-              title: node.title,
-              pageIndex: nbIdx,
-              depth: node.depth,
-              source: OutlineItemSource.pdf,
-              pageId: _pages[nbIdx].id,
-            ),
-          );
-        }
-      }
-    }
-
-    if (_testPdfOutline.isNotEmpty) {
-      for (final node in _testPdfOutline) {
-        var nbIdx = _pages.indexWhere(
-          (pg) => pg.pdfPageNumber == node.pdfPageNumber,
-        );
-        if (nbIdx == -1 &&
-            node.pdfPageNumber >= 1 &&
-            node.pdfPageNumber <= _pages.length) {
-          nbIdx = node.pdfPageNumber - 1;
-        }
-        if (nbIdx >= 0 && nbIdx < _pages.length) {
-          items.add(
-            NotebookOutlineItem(
-              title: node.title,
-              pageIndex: nbIdx,
-              depth: node.depth,
-              source: OutlineItemSource.pdf,
-              pageId: _pages[nbIdx].id,
-            ),
-          );
-        }
-      }
-    }
-
-    return items;
-  }
+  List<NotebookOutlineItem> get pdfOutlineItems =>
+      _pdf.buildPdfOutlineItems(_pages);
 
   @visibleForTesting
   void setPdfOutlineEntriesForTesting(List<PdfOutlineEntry> entries) {
-    _testPdfOutline = List<PdfOutlineEntry>.unmodifiable(entries);
+    _pdf.setPdfOutlineEntriesForTesting(entries);
     notifyListeners();
   }
 
-  Future<void> _loadPdfOutlineForDocument(PdfDocument pdfDoc) async {
-    try {
-      final nodes = await pdfDoc.loadOutline();
-      if (_isDisposed) return;
-      final flattened = PdfOutlineEntry.flattenNodes(nodes);
-      _pdfOutlines[pdfDoc] = flattened;
-      if (flattened.isNotEmpty) {
-        notifyListeners();
-      }
-    } catch (e) {
-      debugPrint('PDF outline load warning: $e');
-    }
-  }
-  LassoClipboardData? get lassoClipboard => _lassoClipboard;
-  bool get hasLassoClipboard =>
-      _lassoClipboard != null && _lassoClipboard!.isNotEmpty;
+  LassoClipboardData? get lassoClipboard => _clipboard.data;
+  bool get hasLassoClipboard => _clipboard.hasData;
 
   /// Copies the current page's active Lasso selection into the notebook-wide
   /// clipboard so it can be pasted onto the same page or any other page.
   bool copyCurrentPageLasso() {
-    if (!hasPages) return false;
-    final data = currentPage.canvasController.copyLassoSelection();
-    if (data == null || data.isEmpty) return false;
-    _lassoClipboard = data;
-    _lassoClipboardSourcePageId = currentPage.id;
+    if (!hasPages || !_clipboard.copyFrom(currentPage)) return false;
     notifyListeners();
     return true;
   }
@@ -234,11 +141,7 @@ final class NotebookEditorController extends ChangeNotifier {
   /// Cuts the current page's active Lasso selection (strokes + unlocked
   /// objects) into the notebook-wide clipboard in a single atomic Undo step.
   bool cutCurrentPageLasso() {
-    if (!hasPages) return false;
-    final data = currentPage.canvasController.cutLassoSelection();
-    if (data == null || data.isEmpty) return false;
-    _lassoClipboard = data;
-    _lassoClipboardSourcePageId = currentPage.id;
+    if (!hasPages || !_clipboard.cutFrom(currentPage)) return false;
     notifyListeners();
     return true;
   }
@@ -246,16 +149,9 @@ final class NotebookEditorController extends ChangeNotifier {
   /// Pastes the notebook-wide Lasso clipboard onto the currently active page
   /// as a single atomic Undo/Redo step.
   bool pasteLassoToCurrentPage() {
-    if (!hasPages || !hasLassoClipboard) return false;
-    final samePage = _lassoClipboardSourcePageId == currentPage.id;
-    final pasted = currentPage.canvasController.pasteLassoClipboard(
-      _lassoClipboard!,
-      applySamePageOffset: samePage,
-    );
-    if (pasted) {
-      notifyListeners();
-    }
-    return pasted;
+    if (!hasPages || !_clipboard.pasteTo(currentPage)) return false;
+    notifyListeners();
+    return true;
   }
 
   /// Loads persisted notebook metadata, local `source.pdf`, and lightweight page
@@ -270,55 +166,23 @@ final class NotebookEditorController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final notebook = await repo.getNotebook(nbId);
-      if (notebook != null) {
-        title = notebook.title;
-        _defaultStyle = notebook.defaultPageStyle;
-      }
+      final loaded = await _hydration.loadPersistedStubs(
+        repository: repo,
+        notebookId: nbId,
+        fallbackDefaultStyle: _defaultStyle,
+        pdfCoordinator: _pdf,
+        isDisposed: () => _isDisposed,
+        onOutlineLoaded: notifyListeners,
+      );
+      if (loaded.title != null) title = loaded.title!;
+      if (loaded.defaultStyle != null) _defaultStyle = loaded.defaultStyle!;
 
-      PdfDocument? sourcePdfDoc;
-      if (notebook?.sourcePdfRelPath != null) {
-        final pdfFile = await repo.storage.resolveFile(
-          notebook!.sourcePdfRelPath!,
-        );
-        if (await pdfFile.exists()) {
-          await pdfrxFlutterInitialize();
-          sourcePdfDoc = await PdfDocument.openFile(pdfFile.path);
-          _ownedPdfDocuments.add(sourcePdfDoc);
-          unawaited(_loadPdfOutlineForDocument(sourcePdfDoc));
-        }
-      }
-
-      var records = await repo.getActivePages(nbId);
-      if (records.isEmpty) {
-        final starter = await repo.insertPage(
-          notebookId: nbId,
-          pageIndex: 0,
-          style: _defaultStyle,
-        );
-        records = [starter];
-      }
-
-      _pageRecordsById.clear();
-      for (final record in records) {
-        _pageRecordsById[record.id] = record;
-        final session = EditorPageSession(
-          id: record.id,
-          width: record.widthPt,
-          height: record.heightPt,
-          style: record.style,
-          pdfDocument: record.hasPdfPage ? sourcePdfDoc : null,
-          pdfPageNumber: record.pdfPageNumber,
-          inkFileRelPath: record.inkFileRelPath,
-          isHydrated: false,
-          cacheBudget: _cacheBudget,
-        );
+      for (final session in loaded.sessions) {
         _attachPage(session);
       }
 
-      final savedPageIndex = await repo.storage.loadLastOpenedPageIndex(nbId);
-      _currentPageIndex = savedPageIndex.clamp(0, _pages.length - 1);
-      _lastSavedPageIndex = _currentPageIndex;
+      _currentPageIndex = loaded.savedPageIndex.clamp(0, _pages.length - 1);
+      _autosave.setLastSavedPageIndex(_currentPageIndex);
 
       // Hydrate active page + adjacent ±2 pages before presenting the editor.
       await ensureWindowLoaded(_currentPageIndex);
@@ -329,122 +193,52 @@ final class NotebookEditorController extends ChangeNotifier {
   }
 
   /// Lazily loads `.ink` strokes and `.json` sidecar from disk for the page at
-  /// [index] if not yet hydrated. Safe to call repeatedly (deduplicates in-flight
-  /// loads).
-  Future<void> ensurePageLoaded(int index) {
-    if (!isPersistent || _isDisposed || index < 0 || index >= _pages.length) {
-      return Future<void>.value();
-    }
-    final page = _pages[index];
-    if (page.isHydrated) return Future<void>.value();
-
-    final existing = _inFlightHydrations[page.id];
-    if (existing != null) return existing;
-
-    final repo = _repository!;
-    final nbId = notebookId!;
-    final record = _pageRecordsById[page.id];
-    final inkRelPath = record?.inkFileRelPath ??
-        page.inkFileRelPath ??
-        PageStorageService.relativeInkPath(nbId, page.id);
-
-    final future = () async {
-      try {
-        final strokesFuture = repo.storage.loadPageStrokes(inkRelPath);
-        final sidecarFuture = repo.loadPageSidecar(
-          notebookId: nbId,
-          pageId: page.id,
-        );
-        final strokes = await strokesFuture;
-        final sidecar = await sidecarFuture;
-        if (_isDisposed) return;
-
-        _hydratingPageIds.add(page.id);
-        bool metadataChanged = false;
-        try {
-          metadataChanged = page.hydrateFromStorage(
-            strokes: strokes,
-            sidecar: sidecar,
-          );
-        } finally {
-          _hydratingPageIds.remove(page.id);
-        }
-
-        if (metadataChanged && !_isDisposed) {
-          _templateRevision++;
-          notifyListeners();
-        }
-      } finally {
-        unawaited(_inFlightHydrations.remove(page.id));
-      }
-    }();
-
-    _inFlightHydrations[page.id] = future;
-    return future;
-  }
+  /// [index] if not yet hydrated. Safe to call repeatedly (deduplicates
+  /// in-flight loads).
+  Future<void> ensurePageLoaded(int index) => _hydration.ensurePageLoaded(
+        index: index,
+        pages: _pages,
+        notebookId: notebookId,
+        repository: _repository,
+        isDisposed: () => _isDisposed,
+        onMetadataChanged: _onHydrationMetadataChanged,
+      );
 
   /// Hydrates the active page at [centerIndex] first, followed by adjacent
   /// pages within `[centerIndex - radius, centerIndex + radius]`, and pins the
-  /// active page's ink cache inside [_cacheBudget].
+  /// active page's ink cache inside the shared cache budget.
   Future<void> ensureWindowLoaded(
     int centerIndex, {
     int radius = lazyHydrationRadius,
-  }) async {
-    if (_pages.isEmpty || _isDisposed) return;
-    final clamped = centerIndex.clamp(0, _pages.length - 1);
-    final start = (clamped - radius).clamp(0, _pages.length - 1);
-    final end = (clamped + radius).clamp(0, _pages.length - 1);
-
-    _updatePinnedCaches(clamped);
-
-    await ensurePageLoaded(clamped);
-    final neighborLoads = <Future<void>>[];
-    for (var i = start; i <= end; i++) {
-      if (i == clamped) continue;
-      neighborLoads.add(ensurePageLoaded(i));
-    }
-    if (neighborLoads.isNotEmpty) {
-      await Future.wait(neighborLoads);
-    }
-  }
+  }) =>
+      _hydration.ensureWindowLoaded(
+        centerIndex: centerIndex,
+        radius: radius,
+        pages: _pages,
+        notebookId: notebookId,
+        repository: _repository,
+        isDisposed: () => _isDisposed,
+        onMetadataChanged: _onHydrationMetadataChanged,
+      );
 
   /// Forces hydration of every unhydrated page (required before full-notebook
   /// PDF export so annotations on unvisited pages are always included).
-  Future<void> ensureAllPagesLoaded() async {
-    if (!isPersistent || _isDisposed) return;
-    for (var i = 0; i < _pages.length; i++) {
-      if (!_pages[i].isHydrated) {
-        await ensurePageLoaded(i);
-      }
-    }
-  }
+  Future<void> ensureAllPagesLoaded() => _hydration.ensureAllPagesLoaded(
+        pages: _pages,
+        notebookId: notebookId,
+        repository: _repository,
+        isDisposed: () => _isDisposed,
+        onMetadataChanged: _onHydrationMetadataChanged,
+      );
 
-  void _updatePinnedCaches(int activeIndex) {
-    if (_pages.isEmpty) return;
-    final clamped = activeIndex.clamp(0, _pages.length - 1);
-    final pinned = <PageInkCache>[
-      _pages[clamped].canvasController.inkCache,
-      if (clamped > 0) _pages[clamped - 1].canvasController.inkCache,
-      if (clamped + 1 < _pages.length)
-        _pages[clamped + 1].canvasController.inkCache,
-    ];
-    _cacheBudget.setPinnedCaches(pinned);
-  }
+  /// Flushes all modified pages silently to disk (`.ink` + `.json` sidecar +
+  /// SQLite), ensuring any dirty unhydrated page hydrates before writing so
+  /// existing annotations are never overwritten.
+  Future<void> flushPendingSaves() => _autosave.flushPendingSaves();
 
-  void _persistLastOpenedPageIndexIfChanged() {
-    if (!isPersistent || _isDisposed || _pages.isEmpty) return;
-    if (_currentPageIndex == _lastSavedPageIndex) return;
-    _lastSavedPageIndex = _currentPageIndex;
-    final repo = _repository!;
-    final nbId = notebookId!;
-    final idx = _currentPageIndex;
-    _saveChain = _saveChain.then((_) async {
-      try {
-        await repo.storage.saveLastOpenedPageIndex(nbId, idx);
-      } catch (e) {
-        debugPrint('Session index save warning: $e');
-      }
-    });
+  void _onHydrationMetadataChanged() {
+    _templateRevision++;
+    notifyListeners();
   }
 
   void _attachPage(EditorPageSession page, {int? insertAt}) {
@@ -453,163 +247,7 @@ final class NotebookEditorController extends ChangeNotifier {
     } else {
       _pages.add(page);
     }
-
-    if (isPersistent) {
-      void inkListener() => _scheduleInkAutosave(page.id);
-      _pageInkListeners[page.id] = inkListener;
-      page.canvasController.committedLayerVersion.addListener(inkListener);
-
-      void sidecarListener() => _scheduleSidecarAutosave(page.id);
-      _pageSidecarListeners[page.id] = sidecarListener;
-      page.sidecarRevision.addListener(sidecarListener);
-    }
-  }
-
-  void _detachPageListener(EditorPageSession page) {
-    final inkListener = _pageInkListeners.remove(page.id);
-    if (inkListener != null) {
-      page.canvasController.committedLayerVersion.removeListener(inkListener);
-    }
-    final sidecarListener = _pageSidecarListeners.remove(page.id);
-    if (sidecarListener != null) {
-      page.sidecarRevision.removeListener(sidecarListener);
-    }
-    _dirtyInkPageIds.remove(page.id);
-    _dirtySidecarPageIds.remove(page.id);
-  }
-
-  void _scheduleInkAutosave(String pageId) {
-    if (!isPersistent || _isDisposed || _hydratingPageIds.contains(pageId)) {
-      return;
-    }
-    _dirtyInkPageIds.add(pageId);
-    _setSaveStatus(NotebookSaveStatus.saving);
-    _restartAutosaveTimer();
-  }
-
-  void _scheduleSidecarAutosave(String pageId) {
-    if (!isPersistent || _isDisposed || _hydratingPageIds.contains(pageId)) {
-      return;
-    }
-    _dirtySidecarPageIds.add(pageId);
-    _setSaveStatus(NotebookSaveStatus.saving);
-    _restartAutosaveTimer();
-  }
-
-  void _setSaveStatus(NotebookSaveStatus next) {
-    if (!_isDisposed && saveStatus.value != next) {
-      saveStatus.value = next;
-    }
-  }
-
-  void _restartAutosaveTimer() {
-    _autosaveTimer?.cancel();
-    _autosaveTimer = Timer(_autosaveDebounce, () {
-      unawaited(flushPendingSaves());
-    });
-  }
-
-  /// Flushes all modified pages silently to disk (`.ink` + `.json` sidecar + SQLite),
-  /// ensuring any dirty unhydrated page hydrates before writing so existing
-  /// annotations are never overwritten.
-  Future<void> flushPendingSaves() {
-    if (!isPersistent) return Future<void>.value();
-    _autosaveTimer?.cancel();
-    _autosaveTimer = null;
-
-    if (_dirtyInkPageIds.isEmpty && _dirtySidecarPageIds.isEmpty) {
-      _persistLastOpenedPageIndexIfChanged();
-      return _saveChain;
-    }
-
-    final pendingInkIds = Set<String>.of(_dirtyInkPageIds);
-    final pendingSidecarIds = Set<String>.of(_dirtySidecarPageIds);
-    _dirtyInkPageIds.clear();
-    _dirtySidecarPageIds.clear();
-
-    final repo = _repository!;
-    final nbId = notebookId!;
-
-    // Snapshot already-hydrated pages immediately; record unhydrated dirty
-    // page indices so we hydrate-then-merge before persisting.
-    final inkSnapshots = <String, List<Stroke>>{};
-    final sidecarSnapshots = <String, PageSidecarData>{};
-    final unhydratedDirtyIds = <String>{};
-    for (final page in _pages) {
-      final isDirtyInk = pendingInkIds.contains(page.id);
-      final isDirtySidecar = pendingSidecarIds.contains(page.id);
-      if (!isDirtyInk && !isDirtySidecar) continue;
-      if (!page.isHydrated) {
-        unhydratedDirtyIds.add(page.id);
-        continue;
-      }
-      if (isDirtyInk) {
-        inkSnapshots[page.id] = List<Stroke>.of(
-          page.canvasController.document.strokes,
-        );
-      }
-      if (isDirtySidecar) {
-        sidecarSnapshots[page.id] = page.toSidecarData();
-      }
-    }
-
-    if (inkSnapshots.isEmpty &&
-        sidecarSnapshots.isEmpty &&
-        unhydratedDirtyIds.isEmpty) {
-      _persistLastOpenedPageIndexIfChanged();
-      return _saveChain;
-    }
-
-    _saveChain = _saveChain.then((_) async {
-      _isSaving = true;
-      _setSaveStatus(NotebookSaveStatus.saving);
-      try {
-        for (final id in unhydratedDirtyIds) {
-          final idx = _pages.indexWhere((pg) => pg.id == id);
-          if (idx == -1) continue;
-          await ensurePageLoaded(idx);
-          final page = _pages[idx];
-          if (pendingInkIds.contains(id)) {
-            inkSnapshots[id] = List<Stroke>.of(
-              page.canvasController.document.strokes,
-            );
-          }
-          if (pendingSidecarIds.contains(id)) {
-            sidecarSnapshots[id] = page.toSidecarData();
-          }
-        }
-        for (final entry in inkSnapshots.entries) {
-          await repo.savePageInk(
-            notebookId: nbId,
-            pageId: entry.key,
-            strokes: entry.value,
-          );
-        }
-        for (final entry in sidecarSnapshots.entries) {
-          await repo.savePageSidecar(
-            notebookId: nbId,
-            pageId: entry.key,
-            data: entry.value,
-          );
-        }
-        if (!_isDisposed && _currentPageIndex != _lastSavedPageIndex) {
-          _lastSavedPageIndex = _currentPageIndex;
-          await repo.storage.saveLastOpenedPageIndex(nbId, _currentPageIndex);
-        }
-      } catch (e) {
-        debugPrint('Silent autosave warning: $e');
-      } finally {
-        _isSaving = false;
-        if (!_isDisposed &&
-            _dirtyInkPageIds.isEmpty &&
-            _dirtySidecarPageIds.isEmpty &&
-            _autosaveTimer == null) {
-          _setSaveStatus(NotebookSaveStatus.saved);
-        }
-      }
-    });
-
-    return _saveChain;
+    _autosave.attachPageListeners(page);
   }
 
   void selectPage(int index) {
@@ -620,14 +258,11 @@ final class NotebookEditorController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (isPersistent &&
-        (_dirtyInkPageIds.isNotEmpty || _dirtySidecarPageIds.isNotEmpty)) {
-      unawaited(flushPendingSaves());
-    }
+    _autosave.flushIfDirty();
     currentPage.canvasController.clearLassoSelection();
     _currentPageIndex = index;
     _navigationRevision++;
-    _persistLastOpenedPageIndexIfChanged();
+    _autosave.persistLastOpenedPageIndexIfChanged();
     unawaited(ensureWindowLoaded(index));
     notifyListeners();
   }
@@ -638,13 +273,10 @@ final class NotebookEditorController extends ChangeNotifier {
     if (index < 0 || index >= _pages.length || index == _currentPageIndex) {
       return;
     }
-    if (isPersistent &&
-        (_dirtyInkPageIds.isNotEmpty || _dirtySidecarPageIds.isNotEmpty)) {
-      unawaited(flushPendingSaves());
-    }
+    _autosave.flushIfDirty();
     currentPage.canvasController.clearLassoSelection();
     _currentPageIndex = index;
-    _persistLastOpenedPageIndexIfChanged();
+    _autosave.persistLastOpenedPageIndexIfChanged();
     unawaited(ensureWindowLoaded(index));
     notifyListeners();
   }
@@ -681,37 +313,23 @@ final class NotebookEditorController extends ChangeNotifier {
       currentPage.canvasController.clearLassoSelection();
     }
 
-    final baseStyle = style ??
-        (template != null
-            ? (_pages.isNotEmpty
-                ? currentPage.style.copyWith(template: template)
-                : _defaultStyle.copyWith(template: template))
-            : (_pages.isEmpty
-                ? _defaultStyle
-                : (currentPage.hasPdf ? _defaultStyle : currentPage.style)));
-
-    final pageId = _uuid.v4();
-    final pageW = width ?? 595.0;
-    final pageH = height ?? 842.0;
-    final targetIndex = (insertIndex ??
-            (_pages.isEmpty
-                ? 0
-                : (afterCurrent ? _currentPageIndex + 1 : _pages.length)))
-        .clamp(0, _pages.length);
-
-    final newPage = EditorPageSession(
-      id: pageId,
-      width: pageW,
-      height: pageH,
-      style: baseStyle,
-      inkFileRelPath: notebookId != null
-          ? PageStorageService.relativeInkPath(notebookId!, pageId)
-          : null,
-      cacheBudget: _cacheBudget,
+    final created = NotebookPageOperations.buildBlankPage(
+      pages: _pages,
+      currentPageIndex: _currentPageIndex,
+      defaultStyle: _defaultStyle,
+      notebookId: notebookId,
+      cacheBudget: _hydration.cacheBudget,
+      uuid: _uuid,
+      template: template,
+      style: style,
+      afterCurrent: afterCurrent,
+      insertIndex: insertIndex,
+      width: width,
+      height: height,
     );
 
-    _attachPage(newPage, insertAt: targetIndex);
-    _currentPageIndex = targetIndex;
+    _attachPage(created.session, insertAt: created.targetIndex);
+    _currentPageIndex = created.targetIndex;
     _navigationRevision++;
     notifyListeners();
 
@@ -719,16 +337,16 @@ final class NotebookEditorController extends ChangeNotifier {
       unawaited(
         _repository!.insertPage(
           notebookId: notebookId!,
-          pageId: pageId,
-          pageIndex: targetIndex,
-          widthPt: pageW,
-          heightPt: pageH,
-          style: baseStyle,
+          pageId: created.session.id,
+          pageIndex: created.targetIndex,
+          widthPt: created.width,
+          heightPt: created.height,
+          style: created.style,
         ),
       );
     }
 
-    return newPage;
+    return created.session;
   }
 
   EditorPageSession addPageBefore(int index) =>
@@ -752,105 +370,44 @@ final class NotebookEditorController extends ChangeNotifier {
   EditorPageSession? duplicatePage(int index) {
     if (index < 0 || index >= _pages.length) return null;
     final src = _pages[index];
-    final wasUnhydrated = !src.isHydrated && isPersistent;
     currentPage.canvasController.clearLassoSelection();
 
-    final newId = _uuid.v4();
-    final copiedStrokes = <Stroke>[
-      for (final s in src.canvasController.document.strokes)
-        s.copyWith(id: _uuid.v4()),
-    ];
-    final copiedObjects = <PageObject>[
-      for (final o in src.objects) o.copyWithId(_uuid.v4()),
-    ];
-
-    final insertIndex = index + 1;
-    final copy = EditorPageSession(
-      id: newId,
-      width: src.width,
-      height: src.height,
-      style: src.style,
-      pdfDocument: src.pdfDocument,
-      pdfPageNumber: src.pdfPageNumber,
-      inkFileRelPath: notebookId != null
-          ? PageStorageService.relativeInkPath(notebookId!, newId)
-          : null,
-      rotationQuarterTurns: src.rotationQuarterTurns,
-      isBookmarked: src.isBookmarked,
-      outlineTitle: src.outlineTitle,
-      initialStrokes: copiedStrokes,
-      initialObjects: copiedObjects,
-      cacheBudget: _cacheBudget,
+    final cloned = NotebookPageOperations.clonePageSession(
+      source: src,
+      sourceIndex: index,
+      isPersistent: isPersistent,
+      notebookId: notebookId,
+      cacheBudget: _hydration.cacheBudget,
+      uuid: _uuid,
     );
 
-    _attachPage(copy, insertAt: insertIndex);
-    _currentPageIndex = insertIndex;
+    _attachPage(cloned.copy, insertAt: cloned.insertIndex);
+    _currentPageIndex = cloned.insertIndex;
     _navigationRevision++;
-    _persistLastOpenedPageIndexIfChanged();
+    _autosave.persistLastOpenedPageIndexIfChanged();
     notifyListeners();
 
     if (isPersistent) {
       final repo = _repository!;
       final nbId = notebookId!;
-      _saveChain = _saveChain.then((_) async {
-        var finalStrokes = copiedStrokes;
-        var finalSidecar = copy.toSidecarData();
-        if (wasUnhydrated) {
-          final srcIdx = _pages.indexOf(src);
-          if (srcIdx != -1) {
-            await ensurePageLoaded(srcIdx);
-            finalStrokes = <Stroke>[
-              for (final s in src.canvasController.document.strokes)
-                s.copyWith(id: _uuid.v4()),
-            ];
-            final clonedObjects = <PageObject>[
-              for (final o in src.objects) o.copyWithId(_uuid.v4()),
-            ];
-            finalSidecar = PageSidecarData(
-              objects: clonedObjects,
-              rotationQuarterTurns: src.rotationQuarterTurns,
-              isBookmarked: src.isBookmarked,
-              outlineTitle: src.outlineTitle,
-            );
-            _hydratingPageIds.add(newId);
-            try {
-              copy.isHydrated = false;
-              copy.hydrateFromStorage(
-                strokes: finalStrokes,
-                sidecar: finalSidecar,
-              );
-            } finally {
-              _hydratingPageIds.remove(newId);
-            }
-          }
-        }
-        await repo.insertPage(
+      _autosave.enqueue(
+        () => NotebookPageOperations.persistDuplicatedPage(
+          repository: repo,
           notebookId: nbId,
-          pageId: newId,
-          pageIndex: insertIndex,
-          widthPt: copy.width,
-          heightPt: copy.height,
-          style: copy.style,
-          pdfPageNumber: copy.pdfPageNumber,
-        );
-        if (finalStrokes.isNotEmpty) {
-          await repo.savePageInk(
-            notebookId: nbId,
-            pageId: newId,
-            strokes: finalStrokes,
-          );
-        }
-        if (!finalSidecar.isEmpty) {
-          await repo.savePageSidecar(
-            notebookId: nbId,
-            pageId: newId,
-            data: finalSidecar,
-          );
-        }
-      });
+          source: src,
+          copy: cloned.copy,
+          copiedStrokes: cloned.copiedStrokes,
+          wasUnhydrated: cloned.wasUnhydrated,
+          insertIndex: cloned.insertIndex,
+          getPages: () => _pages,
+          ensurePageLoaded: ensurePageLoaded,
+          hydration: _hydration,
+          uuid: _uuid,
+        ),
+      );
     }
 
-    return copy;
+    return cloned.copy;
   }
 
   /// Rotates the page at [index] clockwise by 90 degrees and persists.
@@ -872,8 +429,9 @@ final class NotebookEditorController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Sets or clears the manual outline / TOC heading (`PageSidecarData.outlineTitle`)
-  /// on the page at [index] and schedules sidecar autosave.
+  /// Sets or clears the manual outline / TOC heading
+  /// (`PageSidecarData.outlineTitle`) on the page at [index] and schedules
+  /// sidecar autosave.
   void setPageOutlineTitle(int index, String? title) {
     if (index < 0 || index >= _pages.length) return;
     final page = _pages[index];
@@ -892,7 +450,7 @@ final class NotebookEditorController extends ChangeNotifier {
 
     final removed = _pages.removeAt(index);
     final fallbackStyle = removed.style;
-    _detachPageListener(removed);
+    _autosave.detachPageListeners(removed);
     removed.dispose();
 
     if (isPersistent) {
@@ -907,7 +465,7 @@ final class NotebookEditorController extends ChangeNotifier {
         inkFileRelPath: notebookId != null
             ? PageStorageService.relativeInkPath(notebookId!, replacementId)
             : null,
-        cacheBudget: _cacheBudget,
+        cacheBudget: _hydration.cacheBudget,
       );
       _attachPage(replacement);
       _currentPageIndex = 0;
@@ -946,14 +504,14 @@ final class NotebookEditorController extends ChangeNotifier {
     _pages.insert(newIndex, page);
     _currentPageIndex = _pages.indexWhere((pg) => pg.id == activeId);
     _templateRevision++;
-    _persistLastOpenedPageIndexIfChanged();
+    _autosave.persistLastOpenedPageIndexIfChanged();
     notifyListeners();
 
     if (isPersistent) {
       final repo = _repository!;
       final nbId = notebookId!;
       final orderedIds = _pages.map((e) => e.id).toList(growable: false);
-      _saveChain = _saveChain.then((_) async {
+      _autosave.enqueue(() async {
         try {
           await repo.updatePageOrder(nbId, orderedIds);
         } catch (e) {
@@ -1001,49 +559,24 @@ final class NotebookEditorController extends ChangeNotifier {
     String sourceImagePath,
   ) async {
     if (!hasPages) return null;
-    final page = currentPage;
-
-    String relPath = '';
-    String? fallbackAbs;
-    if (isPersistent) {
-      relPath = await _repository!.copyImageForNotebook(
-        notebookId: notebookId!,
-        sourceImagePath: sourceImagePath,
-      );
-    } else {
-      fallbackAbs = sourceImagePath;
-    }
-
-    const defaultW = 240.0;
-    const defaultH = 180.0;
-    final obj = ImagePageObject(
-      id: _uuid.v4(),
-      x: ((page.width - defaultW) * 0.5).clamp(16.0, page.width - 60.0),
-      y: ((page.height - defaultH) * 0.35).clamp(16.0, page.height - 60.0),
-      width: defaultW,
-      height: defaultH,
-      zIndex: page.nextObjectZIndex(),
-      imageRelPath: relPath,
-      fallbackAbsPath: fallbackAbs,
+    final obj = await NotebookPageOperations.importImageToPage(
+      page: currentPage,
+      sourceImagePath: sourceImagePath,
+      notebookId: notebookId,
+      repository: _repository,
+      uuid: _uuid,
     );
-    page.addObjectUndoable(obj);
     notifyListeners();
     return obj;
   }
 
   /// Resolves an [ImagePageObject] to a local [File] for display or PDF export.
-  Future<File?> resolveImageFile(ImagePageObject img) async {
-    if (isPersistent && img.imageRelPath.isNotEmpty) {
-      final f = await _repository!.storage.resolveFile(img.imageRelPath);
-      if (await f.exists()) return f;
-    }
-    final abs = img.fallbackAbsPath;
-    if (abs != null && abs.isNotEmpty) {
-      final f = File(abs);
-      if (await f.exists()) return f;
-    }
-    return null;
-  }
+  Future<File?> resolveImageFile(ImagePageObject img) =>
+      NotebookPageOperations.resolveImageFile(
+        image: img,
+        notebookId: notebookId,
+        repository: _repository,
+      );
 
   /// Imports a local PDF file via `pdfrx` (PDFium) and mounts every PDF page
   /// as an aligned background page in this notebook.
@@ -1052,56 +585,25 @@ final class NotebookEditorController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await pdfrxFlutterInitialize();
+      final importedSessions = await _pdf.importPdfAsSessions(
+        filePath: filePath,
+        notebookId: notebookId,
+        repository: _repository,
+        cacheBudget: _hydration.cacheBudget,
+        uuid: _uuid,
+        isDisposed: () => _isDisposed,
+        onOutlineLoaded: notifyListeners,
+      );
+      if (importedSessions.isEmpty) return 0;
 
-      var effectivePdfPath = filePath;
-      if (isPersistent) {
-        final repo = _repository!;
-        final relPath = await repo.copyPdfForNotebook(
-          notebookId: notebookId!,
-          sourcePdfPath: filePath,
-        );
-        effectivePdfPath = (await repo.storage.resolveFile(relPath)).path;
-      }
-
-      final pdfDoc = await PdfDocument.openFile(effectivePdfPath);
-      if (pdfDoc.pages.isEmpty) {
-        await pdfDoc.dispose();
-        return 0;
-      }
-
-      _ownedPdfDocuments.add(pdfDoc);
-      unawaited(_loadPdfOutlineForDocument(pdfDoc));
       if (_pages.isNotEmpty) {
         currentPage.canvasController.clearLassoSelection();
       }
 
-      final importedSessions = <EditorPageSession>[
-        for (var i = 0; i < pdfDoc.pages.length; i++)
-          () {
-            final pageId = _uuid.v4();
-            return EditorPageSession(
-              id: pageId,
-              width: pdfDoc.pages[i].width,
-              height: pdfDoc.pages[i].height,
-              style: const PageStyle(
-                template: PaperTemplate.blank,
-                background: PageBackground.white,
-              ),
-              pdfDocument: pdfDoc,
-              pdfPageNumber: i + 1,
-              inkFileRelPath: notebookId != null
-                  ? PageStorageService.relativeInkPath(notebookId!, pageId)
-                  : null,
-              cacheBudget: _cacheBudget,
-            );
-          }(),
-      ];
-
       final int firstImportedIndex;
       if (_pages.length == 1 && _pages.first.isUntouchedStarter) {
         final starter = _pages.removeAt(0);
-        _detachPageListener(starter);
+        _autosave.detachPageListeners(starter);
         starter.dispose();
         if (isPersistent) {
           await _repository!.purgePage(starter.id);
@@ -1121,19 +623,12 @@ final class NotebookEditorController extends ChangeNotifier {
       }
 
       if (isPersistent) {
-        final repo = _repository!;
-        for (var i = 0; i < importedSessions.length; i++) {
-          final session = importedSessions[i];
-          await repo.insertPage(
-            notebookId: notebookId!,
-            pageId: session.id,
-            pageIndex: firstImportedIndex + i,
-            widthPt: session.width,
-            heightPt: session.height,
-            style: session.style,
-            pdfPageNumber: session.pdfPageNumber,
-          );
-        }
+        await _pdf.persistImportedSessions(
+          repository: _repository!,
+          notebookId: notebookId!,
+          sessions: importedSessions,
+          firstImportedIndex: firstImportedIndex,
+        );
       }
 
       _currentPageIndex = firstImportedIndex;
@@ -1147,30 +642,18 @@ final class NotebookEditorController extends ChangeNotifier {
 
   @override
   void dispose() {
-    if (isPersistent &&
-        (_dirtyInkPageIds.isNotEmpty ||
-            _dirtySidecarPageIds.isNotEmpty ||
-            _currentPageIndex != _lastSavedPageIndex)) {
-      unawaited(flushPendingSaves());
-    }
+    _autosave.flushOnDisposeIfNeeded();
     _isDisposed = true;
-    _autosaveTimer?.cancel();
-    _autosaveTimer = null;
-    _inFlightHydrations.clear();
-    _pageRecordsById.clear();
+    _autosave.cancelTimer();
+    _hydration.dispose();
 
     for (final page in _pages) {
-      _detachPageListener(page);
+      _autosave.detachPageListeners(page);
       page.dispose();
     }
     _pages.clear();
 
-    for (final pdfDoc in _ownedPdfDocuments) {
-      pdfDoc.dispose();
-    }
-    _ownedPdfDocuments.clear();
-    _pdfOutlines.clear();
-    _testPdfOutline = const <PdfOutlineEntry>[];
+    _pdf.dispose();
     saveStatus.dispose();
 
     super.dispose();

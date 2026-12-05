@@ -58,7 +58,8 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     with TickerProviderStateMixin {
   late final ViewportController _viewport;
   late final InputRouter _inputRouter;
-  late final Listenable _cullingListenable;
+  final ValueNotifier<int> _cullingVersion = ValueNotifier<int>(0);
+  Set<String> _lastRenderedSlotIds = const <String>{};
 
   bool _initializedViewport = false;
   int _lastHandledNavRevision = -1;
@@ -86,11 +87,22 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
       onEraseAutoDeselect: () =>
           ref.read(editorToolProvider.notifier).returnToPreviousWritingTool(),
     );
-    _cullingListenable = Listenable.merge(<Listenable>[
-      _viewport.cullingRevision,
-      _inputRouter.activeGesturePageId,
-    ]);
+    _viewport.cullingRevision.addListener(_onViewportCullingChanged);
+    _inputRouter.activeGesturePageId.addListener(_onActiveGesturePageChanged);
     widget.zoomNotifier.addListener(_syncLassoZoomHint);
+  }
+
+  void _onViewportCullingChanged() {
+    _cullingVersion.value++;
+  }
+
+  void _onActiveGesturePageChanged() {
+    final gesturePageId = _inputRouter.activeGesturePageId.value;
+    // Skip rebuilding the page stack on every PointerDown/PointerUp when the
+    // gesture's page is already mounted inside the visible slot set.
+    if (gesturePageId != null && !_lastRenderedSlotIds.contains(gesturePageId)) {
+      _cullingVersion.value++;
+    }
   }
 
   void _syncLassoZoomHint() {
@@ -103,6 +115,9 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
 
   @override
   void dispose() {
+    _viewport.cullingRevision.removeListener(_onViewportCullingChanged);
+    _inputRouter.activeGesturePageId.removeListener(_onActiveGesturePageChanged);
+    _cullingVersion.dispose();
     widget.zoomNotifier.removeListener(_syncLassoZoomHint);
     _inputRouter.dispose();
     _viewport.dispose();
@@ -399,12 +414,15 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
               width: math.max(1.0, layout.stripSize.width),
               height: math.max(1.0, layout.stripSize.height),
               child: ListenableBuilder(
-                listenable: _cullingListenable,
+                listenable: _cullingVersion,
                 builder: (context, _) {
                   final visibleSlots = _viewport.visibleSlots(
                     activeIndex: activeIndex,
                     activeGesturePageId: _inputRouter.activeGesturePageId.value,
                   );
+                  _lastRenderedSlotIds = <String>{
+                    for (final slot in visibleSlots) slot.page.id,
+                  };
                   return Stack(
                     clipBehavior: Clip.none,
                     children: [

@@ -62,13 +62,23 @@ void main() {
         expect(state.penSlots[0].holdToShapeEnabled, isFalse);
         expect(state.penSlots[0].streamline, closeTo(0.25, 1e-6));
         expect(state.penSlots[0].customColors, isEmpty);
-        // Slot 1 preserves its legacy lineType and uses safe defaults for new fields.
+        // Slot 1 preserves its legacy lineType and inherits top-level legacy
+        // holdToShapeEnabled & streamline so migration never re-enables them.
         expect(state.penSlots[1].lineType, StrokeLineType.dashed);
-        expect(state.penSlots[1].holdToShapeEnabled, isTrue);
-        expect(state.penSlots[1].streamline, closeTo(0.0, 1e-6));
+        expect(state.penSlots[1].holdToShapeEnabled, isFalse);
+        expect(state.penSlots[1].streamline, closeTo(0.25, 1e-6));
         expect(state.penSlots[1].customColors, isEmpty);
-        // Missing slot 2 filled cleanly from defaults.
-        expect(state.penSlots[2], equals(EditorToolState.defaultPenSlots[2]));
+        // Missing slot 2 filled cleanly from defaults while propagating global
+        // legacy holdToShapeEnabled & streamline.
+        expect(
+          state.penSlots[2],
+          equals(
+            EditorToolState.defaultPenSlots[2].copyWith(
+              holdToShapeEnabled: false,
+              streamline: 0.25,
+            ),
+          ),
+        );
         expect(state.highlighterCustomColors, isEmpty);
       },
     );

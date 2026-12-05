@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show PointerDeviceKind;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../l10n/l10n_helpers.dart';
 import '../../../shared/platform/screen_wakelock_service.dart';
 import '../../library/data/pdf_export_service.dart';
 import '../../library/presentation/widgets/export_pdf_dialog.dart';
@@ -17,14 +15,15 @@ import '../domain/editor_tool_state.dart';
 import '../domain/notebook_navigation.dart';
 import '../domain/page_model.dart';
 import '../rendering/lasso_screenshot_service.dart';
-import '../state/canvas_controller.dart';
 import '../state/editor_providers.dart';
 import '../state/notebook_editor_controller.dart';
-import '../state/viewport_controller.dart';
+import 'widgets/diagnostics_bar.dart';
 import 'widgets/editor_toolbar.dart';
+import 'widgets/floating_zoom_pill.dart';
 import 'widgets/jump_to_page_dialog.dart';
 import 'widgets/notebook_search_bar.dart';
 import 'widgets/page_canvas_view.dart';
+import 'widgets/page_template_dialog.dart';
 import 'widgets/page_thumbnails_drawer.dart';
 import 'widgets/sidebar_outline_view.dart';
 import 'widgets/toolbar_action_buttons.dart';
@@ -53,12 +52,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   final GlobalKey<PageCanvasViewState> _canvasKey =
       GlobalKey<PageCanvasViewState>();
   final ValueNotifier<double> _zoomNotifier = ValueNotifier<double>(1.0);
+  final ValueNotifier<bool> _isThumbnailsOpen = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _isSearchOpen = ValueNotifier<bool>(false);
+  final ValueNotifier<String?> _selectedObjectId = ValueNotifier<String?>(null);
   final NotebookSearchService _searchService = NotebookSearchService();
 
-  bool _isThumbnailsOpen = false;
-  bool _isSearchOpen = false;
   bool _isExportingPdf = false;
-  String? _selectedObjectId;
   String? _lastActivePageId;
 
   @override
@@ -88,8 +87,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final pageId = _notebookController.currentPage.id;
     if (_lastActivePageId != pageId) {
       _lastActivePageId = pageId;
-      if (_selectedObjectId != null && mounted) {
-        setState(() => _selectedObjectId = null);
+      if (_selectedObjectId.value != null) {
+        _selectedObjectId.value = null;
       }
     }
   }
@@ -102,6 +101,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     _notebookController.dispose();
     _searchService.clearCache();
     _zoomNotifier.dispose();
+    _isThumbnailsOpen.dispose();
+    _isSearchOpen.dispose();
+    _selectedObjectId.dispose();
     super.dispose();
   }
 
@@ -234,12 +236,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       activePage.canvasController.deleteLassoSelection();
       return;
     }
-    final selId = _selectedObjectId;
+    final selId = _selectedObjectId.value;
     if (selId != null) {
       final obj = activePage.objectById(selId);
       if (obj != null && obj.isLocked) return;
       activePage.removeObjectUndoable(selId);
-      setState(() => _selectedObjectId = null);
+      _selectedObjectId.value = null;
     }
   }
 
@@ -302,10 +304,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   void _syncSelectionAfterHistoryChange() {
-    final selId = _selectedObjectId;
+    final selId = _selectedObjectId.value;
     if (selId == null || !_notebookController.hasPages) return;
-    if (_notebookController.currentPage.objectById(selId) == null && mounted) {
-      setState(() => _selectedObjectId = null);
+    if (_notebookController.currentPage.objectById(selId) == null) {
+      _selectedObjectId.value = null;
     }
   }
 
@@ -327,14 +329,14 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   void _openSearchOverlay() {
     if (!_notebookController.hasPages) return;
-    if (!_isSearchOpen && mounted) {
-      setState(() => _isSearchOpen = true);
+    if (!_isSearchOpen.value) {
+      _isSearchOpen.value = true;
     }
   }
 
   void _toggleSearchOverlay() {
     if (!_notebookController.hasPages) return;
-    setState(() => _isSearchOpen = !_isSearchOpen);
+    _isSearchOpen.value = !_isSearchOpen.value;
   }
 
   Future<void> _handleGoToPage() async {
@@ -356,21 +358,21 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   void _handleSearchResultSelected(NotebookSearchResult result) {
     _notebookController.selectPage(result.pageIndex);
-    if (result.objectId != null && !_isReadOnly && mounted) {
-      setState(() => _selectedObjectId = result.objectId);
+    if (result.objectId != null && !_isReadOnly) {
+      _selectedObjectId.value = result.objectId;
     }
   }
 
   void _handleEscapeShortcut() {
     FocusManager.instance.primaryFocus?.unfocus();
-    if (_isSearchOpen && mounted) {
-      setState(() => _isSearchOpen = false);
+    if (_isSearchOpen.value) {
+      _isSearchOpen.value = false;
     }
     if (_notebookController.hasPages) {
       _notebookController.currentPage.canvasController.clearLassoSelection();
     }
-    if (_selectedObjectId != null && mounted) {
-      setState(() => _selectedObjectId = null);
+    if (_selectedObjectId.value != null) {
+      _selectedObjectId.value = null;
     }
   }
 
@@ -397,7 +399,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           await _notebookController.importImageToCurrentPage(filePath);
       if (!mounted) return;
       if (created != null) {
-        setState(() => _selectedObjectId = created.id);
+        _selectedObjectId.value = created.id;
         _showMessage(l10n.editorImageInsertedMessage);
       }
     } catch (e) {
@@ -408,97 +410,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   Future<void> _handleEditPageTemplate(int pageIndex) async {
     if (pageIndex < 0 || pageIndex >= _notebookController.pageCount) return;
-    final l10n = AppLocalizations.of(context)!;
     final page = _notebookController.pages[pageIndex];
-    var selectedBg = page.background;
-    var selectedTemplate = page.template;
-
-    final result = await showDialog<PageStyle>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(l10n.editorEditPageTemplateTitle(pageIndex + 1)),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (!page.hasPdf) ...[
-                  Text(
-                    l10n.editorPageBackgroundLabel,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final bg in PageBackground.values)
-                        ChoiceChip(
-                          label: Text(localizedPageBackgroundLabel(l10n, bg)),
-                          avatar: Container(
-                            width: 12,
-                            height: 12,
-                            decoration: BoxDecoration(
-                              color: Color(bg.colorArgb),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: const Color(0xFF94A3B8),
-                              ),
-                            ),
-                          ),
-                          selected: selectedBg == bg,
-                          onSelected: (_) =>
-                              setDialogState(() => selectedBg = bg),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                Text(
-                  l10n.editorPaperRulingLabel,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final t in PaperTemplate.values)
-                      ChoiceChip(
-                        label: Text(localizedPaperTemplateLabel(l10n, t)),
-                        selected: selectedTemplate == t,
-                        onSelected: (_) =>
-                            setDialogState(() => selectedTemplate = t),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: Text(l10n.commonCancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(
-                PageStyle(template: selectedTemplate, background: selectedBg),
-              ),
-              child: Text(l10n.commonApply),
-            ),
-          ],
-        ),
-      ),
+    final result = await showPageTemplateDialog(
+      context,
+      pageIndex: pageIndex,
+      page: page,
     );
-
     if (!mounted || result == null) return;
     _notebookController.setPageStyleAt(pageIndex, result);
     if (pageIndex == _notebookController.currentPageIndex) {
@@ -543,7 +460,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final safeTitle =
         pageTitle.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_').trim();
 
-    setState(() => _isExportingPdf = true);
+    _isExportingPdf = true;
     try {
       await _notebookController.ensurePageLoaded(pageIndex);
       final exportPage = await _buildExportablePageData(
@@ -569,7 +486,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       if (!mounted) return;
       _showMessage(l10n.editorPageExportError('$e'));
     } finally {
-      if (mounted) setState(() => _isExportingPdf = false);
+      _isExportingPdf = false;
     }
   }
 
@@ -623,7 +540,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         .replaceAll(RegExp(r'[<>:"/\\|?*]'), '_')
         .trim();
 
-    setState(() => _isExportingPdf = true);
+    _isExportingPdf = true;
     try {
       await _notebookController.ensureAllPagesLoaded();
       final exportPages = <ExportablePageData>[];
@@ -651,7 +568,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       if (!mounted) return;
       _showMessage(l10n.editorVectorPdfExportError('$e'));
     } finally {
-      if (mounted) setState(() => _isExportingPdf = false);
+      _isExportingPdf = false;
     }
   }
 
@@ -667,18 +584,32 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     );
   }
 
+  Widget _buildThumbnailsDrawer() {
+    return Consumer(
+      builder: (context, ref, _) {
+        final pdfReadingFilter = ref.watch(
+          editorToolProvider.select((s) => s.pdfReadingFilter),
+        );
+        return PageThumbnailsDrawer(
+          notebookController: _notebookController,
+          pdfReadingFilter: pdfReadingFilter,
+          resolveImageFile: _notebookController.resolveImageFile,
+          onImportPdf: _handleImportPdf,
+          onEditPageTemplate: _handleEditPageTemplate,
+          onExportSinglePagePdf: _handleExportSinglePagePdf,
+          onClose: () => _isThumbnailsOpen.value = false,
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final showDiagnostics =
-        ref.watch(editorToolProvider.select((s) => s.showDiagnostics));
-    final lockZoom = ref.watch(editorToolProvider.select((s) => s.lockZoom));
-    final pdfReadingFilter =
-        ref.watch(editorToolProvider.select((s) => s.pdfReadingFilter));
     ref.listen<EditorActiveMode>(
       editorToolProvider.select((s) => s.activeMode),
       (prev, next) {
-        if (!next.isObjectTool && _selectedObjectId != null) {
-          setState(() => _selectedObjectId = null);
+        if (!next.isObjectTool && _selectedObjectId.value != null) {
+          _selectedObjectId.value = null;
         }
       },
     );
@@ -697,8 +628,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             _notebookController.currentPage.canvasController
                 .clearLassoSelection();
           }
-          if (_selectedObjectId != null && mounted) {
-            setState(() => _selectedObjectId = null);
+          if (_selectedObjectId.value != null) {
+            _selectedObjectId.value = null;
           }
         }
       },
@@ -715,142 +646,178 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: SafeArea(
-              child: ListenableBuilder(
-                listenable: _notebookController,
-                builder: (context, _) {
-                  if (_notebookController.isLoading ||
-                      !_notebookController.hasPages) {
-                    final l10n = AppLocalizations.of(context)!;
-                    return Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const CircularProgressIndicator(),
-                          const SizedBox(height: 12),
-                          Text(
-                            l10n.editorLoadingNotebook,
-                            style: const TextStyle(color: Color(0xFF475569)),
-                          ),
-                        ],
-                      ),
-                    );
-                  }
-
-                  final editorWorkspace = Stack(
+          child: ListenableBuilder(
+            listenable: _notebookController,
+            builder: (context, _) {
+              if (_notebookController.isLoading ||
+                  !_notebookController.hasPages) {
+                final l10n = AppLocalizations.of(context)!;
+                return Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Full-screen continuous multi-page interactive canvas
-                      Positioned.fill(
-                        child: PageCanvasView(
-                          key: _canvasKey,
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 12),
+                      Text(
+                        l10n.editorLoadingNotebook,
+                        style: const TextStyle(color: Color(0xFF475569)),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              final editorWorkspace = Stack(
+                children: [
+                  // Full-screen continuous multi-page interactive canvas
+                  Positioned.fill(
+                    child: ValueListenableBuilder<String?>(
+                      valueListenable: _selectedObjectId,
+                      builder: (context, selectedObjectId, _) => PageCanvasView(
+                        key: _canvasKey,
+                        notebookController: _notebookController,
+                        templateRevision: _notebookController.templateRevision,
+                        zoomNotifier: _zoomNotifier,
+                        resolveImageFile: _notebookController.resolveImageFile,
+                        selectedObjectId: selectedObjectId,
+                        onSelectObject: (id) => _selectedObjectId.value = id,
+                        onLassoScreenshot: _handleLassoScreenshot,
+                        onLassoCopied: () {
+                          final l10n = AppLocalizations.of(context);
+                          if (l10n != null) {
+                            _showMessage(l10n.lassoCopiedMessage);
+                          }
+                        },
+                        onLassoCut: () {
+                          final l10n = AppLocalizations.of(context);
+                          if (l10n != null) {
+                            _showMessage(l10n.lassoCutMessage);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+
+                  // Floating top toolbar
+                  Positioned(
+                    top: 12,
+                    left: 16,
+                    right: 16,
+                    child: Center(
+                      child: ListenableBuilder(
+                        listenable: Listenable.merge(<Listenable>[
+                          _isThumbnailsOpen,
+                          _isSearchOpen,
+                        ]),
+                        builder: (context, _) => EditorToolbar(
                           notebookController: _notebookController,
-                          templateRevision: _notebookController.templateRevision,
-                          zoomNotifier: _zoomNotifier,
-                          resolveImageFile: _notebookController.resolveImageFile,
-                          selectedObjectId: _selectedObjectId,
-                          onSelectObject: (id) =>
-                              setState(() => _selectedObjectId = id),
-                          onLassoScreenshot: _handleLassoScreenshot,
-                          onLassoCopied: () {
-                            final l10n = AppLocalizations.of(context);
-                            if (l10n != null) {
-                              _showMessage(l10n.lassoCopiedMessage);
-                            }
-                          },
-                          onLassoCut: () {
-                            final l10n = AppLocalizations.of(context);
-                            if (l10n != null) {
-                              _showMessage(l10n.lassoCutMessage);
-                            }
-                          },
+                          isThumbnailsOpen: _isThumbnailsOpen.value,
+                          onToggleThumbnails: () => _isThumbnailsOpen.value =
+                              !_isThumbnailsOpen.value,
+                          isSearchOpen: _isSearchOpen.value,
+                          onToggleSearch: _toggleSearchOverlay,
+                          onGoToPage: () => unawaited(_handleGoToPage()),
+                          onEditCurrentPageOutlineTitle: () =>
+                              unawaited(_handleEditCurrentPageOutlineTitle()),
+                          onImportPdf: _handleImportPdf,
+                          onInsertImage: _handleInsertImage,
+                          onEditCurrentPageTemplate: () =>
+                              _handleEditPageTemplate(
+                            _notebookController.currentPageIndex,
+                          ),
+                          onExportCurrentPagePdf: () =>
+                              _handleExportSinglePagePdf(
+                            _notebookController.currentPageIndex,
+                          ),
+                          onExportPdf: _handleExportPdf,
+                          onBackToLibrary:
+                              canPopToLibrary ? _handleBackToLibrary : null,
+                          onResetZoom: () =>
+                              _canvasKey.currentState?.resetViewport(),
                         ),
                       ),
+                    ),
+                  ),
 
-                      // Floating top toolbar
-                      Positioned(
-                        top: 12,
-                        left: 16,
-                        right: 16,
-                        child: Center(
-                          child: EditorToolbar(
+                  // Floating async in-notebook search bar (Ctrl+F)
+                  Positioned(
+                    top: 68,
+                    right: 16,
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: _isSearchOpen,
+                      builder: (context, isOpen, _) {
+                        if (!isOpen) return const SizedBox.shrink();
+                        return NotebookSearchBar(
+                          notebookController: _notebookController,
+                          searchService: _searchService,
+                          onSelectResult: _handleSearchResultSelected,
+                          onClose: () => _isSearchOpen.value = false,
+                        );
+                      },
+                    ),
+                  ),
+
+                  // Compact live diagnostics bar at bottom (opt-in, off by default)
+                  Positioned(
+                    bottom: isWideScreen ? 14 : 62,
+                    left: 16,
+                    right: isWideScreen ? 196 : 16,
+                    child: Consumer(
+                      builder: (context, ref, _) {
+                        final showDiagnostics = ref.watch(
+                          editorToolProvider.select((s) => s.showDiagnostics),
+                        );
+                        if (!showDiagnostics) return const SizedBox.shrink();
+                        return Align(
+                          alignment: isWideScreen
+                              ? Alignment.bottomLeft
+                              : Alignment.bottomCenter,
+                          child: DiagnosticsBar(
                             notebookController: _notebookController,
-                            isThumbnailsOpen: _isThumbnailsOpen,
-                            onToggleThumbnails: () => setState(
-                              () => _isThumbnailsOpen = !_isThumbnailsOpen,
-                            ),
-                            isSearchOpen: _isSearchOpen,
-                            onToggleSearch: _toggleSearchOverlay,
-                            onGoToPage: () => unawaited(_handleGoToPage()),
-                            onEditCurrentPageOutlineTitle: () =>
-                                unawaited(_handleEditCurrentPageOutlineTitle()),
-                            onImportPdf: _handleImportPdf,
-                            onInsertImage: _handleInsertImage,
-                            onEditCurrentPageTemplate: () =>
-                                _handleEditPageTemplate(
-                              _notebookController.currentPageIndex,
-                            ),
-                            onExportCurrentPagePdf: () =>
-                                _handleExportSinglePagePdf(
-                              _notebookController.currentPageIndex,
-                            ),
-                            onExportPdf: _handleExportPdf,
-                            onBackToLibrary:
-                                canPopToLibrary ? _handleBackToLibrary : null,
-                            onResetZoom: () =>
-                                _canvasKey.currentState?.resetViewport(),
                           ),
-                        ),
+                        );
+                      },
+                    ),
+                  ),
+
+                  // Discreet fixed-width autosave indicator in dedicated
+                  // bottom-left corner (outside toolbar row, zero reflow).
+                  Positioned(
+                    left: 16,
+                    bottom: 14,
+                    child: IgnorePointer(
+                      child: Consumer(
+                        builder: (context, ref, _) {
+                          final showDiagnostics = ref.watch(
+                            editorToolProvider
+                                .select((s) => s.showDiagnostics),
+                          );
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              bottom: showDiagnostics ? 40 : 0,
+                            ),
+                            child: ToolbarSaveStatusBadge(
+                              key: const Key('editor_save_status_indicator'),
+                              saveStatus: _notebookController.saveStatus,
+                              isDark: Theme.of(context).brightness ==
+                                  Brightness.dark,
+                            ),
+                          );
+                        },
                       ),
+                    ),
+                  ),
 
-                      // Floating async in-notebook search bar (Ctrl+F)
-                      if (_isSearchOpen)
-                        Positioned(
-                          top: 68,
-                          right: 16,
-                          child: NotebookSearchBar(
-                            notebookController: _notebookController,
-                            searchService: _searchService,
-                            onSelectResult: _handleSearchResultSelected,
-                            onClose: () =>
-                                setState(() => _isSearchOpen = false),
-                          ),
-                        ),
-
-                      // Compact live diagnostics bar at bottom (opt-in, off by default)
-                      if (showDiagnostics)
-                        Positioned(
-                          bottom: isWideScreen ? 14 : 62,
-                          left: 16,
-                          right: isWideScreen ? 196 : 16,
-                          child: Align(
-                            alignment: isWideScreen
-                                ? Alignment.bottomLeft
-                                : Alignment.bottomCenter,
-                            child: _DiagnosticsBar(
-                              notebookController: _notebookController,
-                            ),
-                          ),
-                        ),
-
-                      // Discreet fixed-width autosave indicator in dedicated
-                      // bottom-left corner (outside toolbar row, zero reflow).
-                      Positioned(
-                        left: 16,
-                        bottom: showDiagnostics ? 54 : 14,
-                        child: IgnorePointer(
-                          child: ToolbarSaveStatusBadge(
-                            key: const Key('editor_save_status_indicator'),
-                            saveStatus: _notebookController.saveStatus,
-                            isDark: Theme.of(context).brightness ==
-                                Brightness.dark,
-                          ),
-                        ),
-                      ),
-
-                      // Dedicated floating Zoom mini-pill (bottom-right)
-                      Positioned(
-                        right: 16,
-                        bottom: 14,
-                        child: _FloatingZoomPill(
+                  // Dedicated floating Zoom mini-pill (bottom-right)
+                  Positioned(
+                    right: 16,
+                    bottom: 14,
+                    child: Consumer(
+                      builder: (context, ref, _) {
+                        final lockZoom = ref.watch(
+                          editorToolProvider.select((s) => s.lockZoom),
+                        );
+                        return FloatingZoomPill(
                           zoomNotifier: _zoomNotifier,
                           isZoomLocked: lockZoom,
                           onToggleLockZoom: () => ref
@@ -864,315 +831,66 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                               _canvasKey.currentState?.resetZoomInPlace(),
                           onFitPage: () =>
                               _canvasKey.currentState?.resetViewport(),
-                        ),
-                      ),
-
-                      // Overlay thumbnails drawer on narrower screens
-                      if (_isThumbnailsOpen && !isWideScreen) ...[
-                        Positioned.fill(
-                          child: GestureDetector(
-                            onTap: () =>
-                                setState(() => _isThumbnailsOpen = false),
-                            child: Container(
-                              color: Colors.black.withValues(alpha: 0.25),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: 0,
-                          bottom: 0,
-                          left: 0,
-                          child: PageThumbnailsDrawer(
-                            notebookController: _notebookController,
-                            pdfReadingFilter: pdfReadingFilter,
-                            resolveImageFile:
-                                _notebookController.resolveImageFile,
-                            onImportPdf: _handleImportPdf,
-                            onEditPageTemplate: _handleEditPageTemplate,
-                            onExportSinglePagePdf: _handleExportSinglePagePdf,
-                            onClose: () =>
-                                setState(() => _isThumbnailsOpen = false),
-                          ),
-                        ),
-                      ],
-                    ],
-                  );
-
-                  // Side-by-side persistent drawer on desktop wide screens
-                  if (_isThumbnailsOpen && isWideScreen) {
-                    return Row(
-                      children: [
-                        PageThumbnailsDrawer(
-                          notebookController: _notebookController,
-                          pdfReadingFilter: pdfReadingFilter,
-                          resolveImageFile:
-                              _notebookController.resolveImageFile,
-                          onImportPdf: _handleImportPdf,
-                          onEditPageTemplate: _handleEditPageTemplate,
-                          onExportSinglePagePdf: _handleExportSinglePagePdf,
-                          onClose: () =>
-                              setState(() => _isThumbnailsOpen = false),
-                        ),
-                        Expanded(child: editorWorkspace),
-                      ],
-                    );
-                  }
-
-                  return editorWorkspace;
-                },
-              ),
-            ),
-      ),
-    );
-  }
-}
-
-class _FloatingZoomPill extends StatelessWidget {
-  const _FloatingZoomPill({
-    required this.zoomNotifier,
-    required this.isZoomLocked,
-    required this.onToggleLockZoom,
-    required this.onZoomOut,
-    required this.onZoomIn,
-    required this.onResetZoomInPlace,
-    required this.onFitPage,
-  });
-
-  final ValueNotifier<double> zoomNotifier;
-  final bool isZoomLocked;
-  final VoidCallback onToggleLockZoom;
-  final VoidCallback onZoomOut;
-  final VoidCallback onZoomIn;
-  final VoidCallback onResetZoomInPlace;
-  final VoidCallback onFitPage;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark
-        ? const Color(0xFF181F2B).withValues(alpha: 0.94)
-        : Colors.white.withValues(alpha: 0.94);
-    final border =
-        isDark ? const Color(0xFF2B3548) : const Color(0xFFE2E8F0);
-    final fg = isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B);
-    final fgDisabled =
-        isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1);
-    final lockActiveColor =
-        isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
-
-    return ValueListenableBuilder<double>(
-      valueListenable: zoomNotifier,
-      builder: (context, zoom, _) {
-        final percent = (zoom * 100).round();
-        final canZoomOut =
-            !isZoomLocked && zoom > ViewportController.minScale + 0.01;
-        final canZoomIn =
-            !isZoomLocked && zoom < ViewportController.maxScale - 0.01;
-
-        return Material(
-          key: const Key('floating_zoom_pill'),
-          color: bg,
-          elevation: 6,
-          shadowColor: Colors.black.withValues(alpha: isDark ? 0.36 : 0.12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: border),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _ZoomPillIconButton(
-                key: const Key('zoom_out_button'),
-                icon: Icons.remove_rounded,
-                tooltip: l10n.zoomOutTooltip,
-                color: canZoomOut ? fg : fgDisabled,
-                onTap: canZoomOut ? onZoomOut : null,
-              ),
-              Tooltip(
-                message: isZoomLocked
-                    ? l10n.zoomUnlockTooltip
-                    : l10n.zoomResetInPlaceTooltip,
-                child: InkWell(
-                  key: const Key('zoom_percentage_button'),
-                  onTap: isZoomLocked ? null : onResetZoomInPlace,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 7,
-                    ),
-                    child: Text(
-                      '$percent%',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: isZoomLocked ? lockActiveColor : fg,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                        );
+                      },
                     ),
                   ),
-                ),
-              ),
-              _ZoomPillIconButton(
-                key: const Key('zoom_in_button'),
-                icon: Icons.add_rounded,
-                tooltip: l10n.zoomInTooltip,
-                color: canZoomIn ? fg : fgDisabled,
-                onTap: canZoomIn ? onZoomIn : null,
-              ),
-              Container(
-                width: 1,
-                height: 16,
-                color: border,
-              ),
-              _ZoomPillIconButton(
-                key: const Key('zoom_lock_button'),
-                icon: isZoomLocked
-                    ? Icons.lock_rounded
-                    : Icons.lock_open_rounded,
-                tooltip: isZoomLocked
-                    ? l10n.zoomUnlockTooltip
-                    : l10n.zoomLockTooltip,
-                color: isZoomLocked ? lockActiveColor : fg,
-                onTap: onToggleLockZoom,
-              ),
-              _ZoomPillIconButton(
-                key: const Key('zoom_fit_button'),
-                icon: Icons.fit_screen_rounded,
-                tooltip: l10n.zoomFitPageTooltip,
-                color: fg,
-                onTap: onFitPage,
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
 
-class _ZoomPillIconButton extends StatelessWidget {
-  const _ZoomPillIconButton({
-    super.key,
-    required this.icon,
-    required this.tooltip,
-    required this.color,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final Color color;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-          child: Icon(icon, size: 16, color: color),
-        ),
-      ),
-    );
-  }
-}
-
-class _DiagnosticsBar extends StatelessWidget {
-  const _DiagnosticsBar({
-    required this.notebookController,
-  });
-
-  final NotebookEditorController notebookController;
-
-  static String _kindLabel(AppLocalizations l10n, PointerDeviceKind? kind) =>
-      switch (kind) {
-        PointerDeviceKind.stylus => l10n.diagInputStylus,
-        PointerDeviceKind.invertedStylus => l10n.diagInputStylusEraser,
-        PointerDeviceKind.touch => l10n.diagInputTouch,
-        PointerDeviceKind.mouse => l10n.diagInputMouse,
-        PointerDeviceKind.trackpad => l10n.diagInputTrackpad,
-        _ => '—',
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final activePage = notebookController.currentPage;
-    final controller = activePage.canvasController;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A).withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: DefaultTextStyle(
-        style: const TextStyle(
-          color: Color(0xFFE2E8F0),
-          fontSize: 12,
-          fontFeatures: [FontFeature.tabularFigures()],
-        ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '${l10n.diagPage(notebookController.currentPageIndex + 1, notebookController.pageCount)}'
-                '${activePage.hasPdf ? ' (${l10n.commonPdf})' : ''}',
-              ),
-              const _DotSep(),
-              ValueListenableBuilder<InputDiagnostics>(
-                valueListenable: controller.diagnostics,
-                builder: (context, d, _) {
-                  final pressureTag = d.hasHardwarePressure ? 'HW' : 'Sim';
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(l10n.diagInput(_kindLabel(l10n, d.lastPointerKind))),
-                      const _DotSep(),
-                      Text(
-                        l10n.diagPressure(
-                          pressureTag,
-                          d.lastPressure.toStringAsFixed(2),
+                  // Overlay thumbnails drawer on narrower screens
+                  if (!isWideScreen)
+                    Positioned.fill(
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: _isThumbnailsOpen,
+                        builder: (context, isOpen, _) => IgnorePointer(
+                          ignoring: !isOpen,
+                          child: isOpen
+                              ? Stack(
+                                  children: [
+                                    Positioned.fill(
+                                      child: GestureDetector(
+                                        onTap: () =>
+                                            _isThumbnailsOpen.value = false,
+                                        child: Container(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.25),
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      top: 0,
+                                      bottom: 0,
+                                      left: 0,
+                                      child: _buildThumbnailsDrawer(),
+                                    ),
+                                  ],
+                                )
+                              : const SizedBox.shrink(),
                         ),
                       ),
-                      const _DotSep(),
-                      Text(l10n.diagStrokes(d.strokeCount)),
-                      const _DotSep(),
-                      Text(
-                        l10n.diagPoints(
-                          d.lastStrokeRawPoints,
-                          d.lastStrokeCommittedPoints,
-                        ),
-                      ),
-                      const _DotSep(),
-                      Text(l10n.diagRejectedTouches(d.rejectedTouchEvents)),
-                    ],
-                  );
-                },
-              ),
-            ],
+                    ),
+                ],
+              );
+
+              // Side-by-side persistent drawer on desktop wide screens
+              if (isWideScreen) {
+                return Row(
+                  children: [
+                    ValueListenableBuilder<bool>(
+                      valueListenable: _isThumbnailsOpen,
+                      builder: (context, isOpen, _) => isOpen
+                          ? _buildThumbnailsDrawer()
+                          : const SizedBox.shrink(),
+                    ),
+                    Expanded(child: editorWorkspace),
+                  ],
+                );
+              }
+
+              return editorWorkspace;
+            },
           ),
         ),
       ),
-    );
-  }
-}
-
-class _DotSep extends StatelessWidget {
-  const _DotSep();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 8),
-      child: Text('·', style: TextStyle(color: Color(0xFF64748B))),
     );
   }
 }

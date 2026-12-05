@@ -5,138 +5,15 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../../l10n/app_localizations.dart';
-import '../../../../l10n/l10n_helpers.dart';
 import '../../domain/advanced_lasso.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
-import '../../rendering/shape_object_painter.dart';
+import 'page_objects/object_mini_toolbar.dart';
+import 'page_objects/page_object_item.dart';
+import 'page_objects/rotate_stem_painter.dart';
 import 'shape_floating_toolbar.dart';
 
-/// Non-interactive raster layer rendering [ImagePageObject] bitmaps beneath
-/// committed & live ink layers so users can write and highlight directly on top
-/// of imported screenshots, diagrams, and photos while selection borders and
-/// handles remain interactive in [PageObjectsLayer] above ink.
-class PageImageRasterLayer extends StatelessWidget {
-  const PageImageRasterLayer({
-    super.key,
-    required this.page,
-    required this.resolveImageFile,
-  });
-
-  final EditorPageSession page;
-  final Future<File?> Function(ImagePageObject img) resolveImageFile;
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: page.sidecarRevision,
-      builder: (context, _, _) {
-        final images = <ImagePageObject>[
-          for (final obj in page.objects)
-            if (obj is ImagePageObject) obj,
-        ];
-        if (images.isEmpty) return const SizedBox.shrink();
-
-        return IgnorePointer(
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              for (final img in images)
-                Positioned(
-                  key: ValueKey('img_raster_${img.id}'),
-                  left: img.x,
-                  top: img.y,
-                  width: img.width,
-                  height: img.height,
-                  child: img.rotationRadians != 0.0
-                      ? Transform.rotate(
-                          angle: img.rotationRadians,
-                          alignment: Alignment.center,
-                          child: _ImageRasterTile(
-                            image: img,
-                            resolveImageFile: resolveImageFile,
-                          ),
-                        )
-                      : _ImageRasterTile(
-                          image: img,
-                          resolveImageFile: resolveImageFile,
-                        ),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _ImageRasterTile extends StatefulWidget {
-  const _ImageRasterTile({
-    required this.image,
-    required this.resolveImageFile,
-  });
-
-  final ImagePageObject image;
-  final Future<File?> Function(ImagePageObject img) resolveImageFile;
-
-  @override
-  State<_ImageRasterTile> createState() => _ImageRasterTileState();
-}
-
-class _ImageRasterTileState extends State<_ImageRasterTile> {
-  File? _resolvedFile;
-  String? _resolvedKey;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadIfNeeded();
-  }
-
-  @override
-  void didUpdateWidget(covariant _ImageRasterTile oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _loadIfNeeded();
-  }
-
-  Future<void> _loadIfNeeded() async {
-    final img = widget.image;
-    final key = '${img.imageRelPath}|${img.fallbackAbsPath}';
-    if (_resolvedKey == key && _resolvedFile != null) return;
-    _resolvedKey = key;
-    final file = await widget.resolveImageFile(img);
-    if (!mounted || _resolvedKey != key) return;
-    setState(() => _resolvedFile = file);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final file = _resolvedFile;
-    if (file == null) {
-      return Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFFE2E8F0),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: const Center(
-          child: Icon(Icons.image_outlined, color: Color(0xFF64748B), size: 28),
-        ),
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(3),
-      child: Image.file(
-        file,
-        fit: BoxFit.fill,
-        filterQuality: FilterQuality.medium,
-        errorBuilder: (_, _, _) => const Center(
-          child: Icon(Icons.broken_image_outlined, color: Color(0xFFEF4444)),
-        ),
-      ),
-    );
-  }
-}
+export 'page_objects/page_image_raster_layer.dart';
 
 /// Interactive overlay layer displaying persisted [PageObject]s (preset shapes,
 /// keyboard text boxes, imported local images, and colored sticky notes) in
@@ -192,7 +69,7 @@ class PageObjectsLayer extends StatefulWidget {
   final bool isThumbnail;
 
   /// When false, [ImagePageObject] pixels are rendered below ink by
-  /// [PageImageRasterLayer] while this layer keeps selection borders, drag
+  /// `PageImageRasterLayer` while this layer keeps selection borders, drag
   /// hit-testing, resize handles, and the contextual mini-toolbar above ink.
   final bool renderImageRasters;
 
@@ -352,16 +229,23 @@ class PageObjectsLayer extends StatefulWidget {
 
 class _PageObjectsLayerState extends State<PageObjectsLayer> {
   static const Uuid _uuid = Uuid();
-  bool _isTransforming = false;
+  final ValueNotifier<bool> _isTransforming = ValueNotifier<bool>(false);
+  final ValueNotifier<int?> _liveRotationDegrees = ValueNotifier<int?>(null);
   PageObject? _transformBeforeSnapshot;
-  int? _liveRotationDegrees;
   Offset? _rotateCenterPagePos;
+
+  @override
+  void dispose() {
+    _isTransforming.dispose();
+    _liveRotationDegrees.dispose();
+    super.dispose();
+  }
 
   void _beginTransform(PageObject obj) {
     final latest = widget.page.objectById(obj.id) ?? obj;
     _transformBeforeSnapshot = latest;
-    if (!_isTransforming && mounted) {
-      setState(() => _isTransforming = true);
+    if (!_isTransforming.value) {
+      _isTransforming.value = true;
     }
   }
 
@@ -374,11 +258,11 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
     final before = _transformBeforeSnapshot;
     _transformBeforeSnapshot = null;
     _rotateCenterPagePos = null;
-    if ((_isTransforming || _liveRotationDegrees != null) && mounted) {
-      setState(() {
-        _isTransforming = false;
-        _liveRotationDegrees = null;
-      });
+    if (_isTransforming.value) {
+      _isTransforming.value = false;
+    }
+    if (_liveRotationDegrees.value != null) {
+      _liveRotationDegrees.value = null;
     }
     if (before != null) {
       final after = widget.page.objectById(before.id);
@@ -498,8 +382,8 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
     var deg = (angle * 180.0 / math.pi).round();
     if (deg < 0) deg += 360;
     if (deg >= 360) deg -= 360;
-    if (_liveRotationDegrees != deg && mounted) {
-      setState(() => _liveRotationDegrees = deg);
+    if (_liveRotationDegrees.value != deg) {
+      _liveRotationDegrees.value = deg;
     }
     _liveUpdate(current.copyWithRotation(angle));
   }
@@ -513,13 +397,38 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
 
       final corners = isShape
           ? <(String, double, double, MouseCursor)>[
-              ('resize_handle_tl_${obj.id}', -1.0, -1.0, SystemMouseCursors.resizeUpLeftDownRight),
-              ('resize_handle_tr_${obj.id}', 1.0, -1.0, SystemMouseCursors.resizeUpRightDownLeft),
-              ('resize_handle_bl_${obj.id}', -1.0, 1.0, SystemMouseCursors.resizeUpRightDownLeft),
-              ('resize_handle_${obj.id}', 1.0, 1.0, SystemMouseCursors.resizeUpLeftDownRight),
+              (
+                'resize_handle_tl_${obj.id}',
+                -1.0,
+                -1.0,
+                SystemMouseCursors.resizeUpLeftDownRight,
+              ),
+              (
+                'resize_handle_tr_${obj.id}',
+                1.0,
+                -1.0,
+                SystemMouseCursors.resizeUpRightDownLeft,
+              ),
+              (
+                'resize_handle_bl_${obj.id}',
+                -1.0,
+                1.0,
+                SystemMouseCursors.resizeUpRightDownLeft,
+              ),
+              (
+                'resize_handle_${obj.id}',
+                1.0,
+                1.0,
+                SystemMouseCursors.resizeUpLeftDownRight,
+              ),
             ]
           : <(String, double, double, MouseCursor)>[
-              ('resize_handle_${obj.id}', 1.0, 1.0, SystemMouseCursors.resizeDownRight),
+              (
+                'resize_handle_${obj.id}',
+                1.0,
+                1.0,
+                SystemMouseCursors.resizeDownRight,
+              ),
             ];
 
       final bottomCenter = PageObjectsLayer.objectLocalToPage(
@@ -543,7 +452,7 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
           Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(
-                painter: _RotateStemPainter(
+                painter: RotateStemPainter(
                   start: bottomCenter,
                   end: rotateCenter,
                   strokeWidth: (1.4 / zoom.clamp(0.5, 4.0)).clamp(0.8, 2.5),
@@ -666,36 +575,41 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
               ),
             ),
           ),
-          // Live angle badge while rotating.
-          if (_liveRotationDegrees != null)
-            Positioned(
-              left: (rotateCenter.dx + rotateVisual * 0.7)
-                  .clamp(4.0, math.max(4.0, widget.page.width - 48.0)),
-              top: (rotateCenter.dy - 12.0)
-                  .clamp(4.0, math.max(4.0, widget.page.height - 24.0)),
-              child: IgnorePointer(
-                child: Container(
-                  key: ValueKey('rotate_badge_${obj.id}'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A).withValues(alpha: 0.92),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFF334155)),
-                  ),
-                  child: Text(
-                    '$_liveRotationDegrees°',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+          // Live angle badge while rotating (isolated rebuild via ValueNotifier).
+          Positioned(
+            left: (rotateCenter.dx + rotateVisual * 0.7)
+                .clamp(4.0, math.max(4.0, widget.page.width - 48.0)),
+            top: (rotateCenter.dy - 12.0)
+                .clamp(4.0, math.max(4.0, widget.page.height - 24.0)),
+            child: IgnorePointer(
+              child: ValueListenableBuilder<int?>(
+                valueListenable: _liveRotationDegrees,
+                builder: (context, degrees, _) {
+                  if (degrees == null) return const SizedBox.shrink();
+                  return Container(
+                    key: ValueKey('rotate_badge_${obj.id}'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
                     ),
-                  ),
-                ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFF334155)),
+                    ),
+                    child: Text(
+                      '$degrees°',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
+          ),
         ],
       );
     }
@@ -742,7 +656,7 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
             clipBehavior: Clip.none,
             children: [
               for (final obj in objects)
-                _PageObjectItem(
+                PageObjectItem(
                   key: ValueKey('obj_${obj.id}'),
                   object: obj,
                   page: widget.page,
@@ -751,6 +665,8 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                   isThumbnail: widget.isThumbnail,
                   renderImageRaster: widget.renderImageRasters,
                   resolveImageFile: widget.resolveImageFile,
+                  tapRegionGroupId:
+                      PageObjectsLayer.tapRegionGroupIdFor(obj.id),
                   onClaimPointer: widget.onClaimPointer,
                   onSelect: () => widget.onSelectObject(obj.id),
                   onDragStart: () => _beginTransform(obj),
@@ -766,808 +682,51 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
 
               // Contextual mini-toolbar hidden while dragging/resizing/rotating
               // and sharing TapRegion + pointer-claim with the selected object.
-              if (selectedObj != null &&
-                  toolbarRect != null &&
-                  !_isTransforming)
+              if (selectedObj != null && toolbarRect != null)
                 Positioned(
                   left: toolbarRect.left,
                   top: toolbarRect.top,
-                  child: Listener(
-                    behavior: HitTestBehavior.opaque,
-                    onPointerDown: (e) =>
-                        widget.onClaimPointer?.call(e.pointer),
-                    child: TapRegion(
-                      groupId:
-                          PageObjectsLayer.tapRegionGroupIdFor(selectedObj.id),
-                      child: Focus(
-                        canRequestFocus: false,
-                        descendantsAreFocusable: false,
-                        child: selectedObj is ShapePageObject
-                            ? ShapeFloatingToolbar(
-                                shape: selectedObj,
-                                onUpdate: widget.onUpdateObject,
-                                onDuplicate: () => _duplicateShape(
-                                  selectedObj as ShapePageObject,
-                                ),
-                                onDelete: () =>
-                                    widget.onDeleteObject(selectedObj!.id),
-                              )
-                            : _ObjectMiniToolbar(
-                                object: selectedObj,
-                                onUpdate: widget.onUpdateObject,
-                                onDelete: () =>
-                                    widget.onDeleteObject(selectedObj!.id),
-                              ),
-                      ),
-                    ),
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _isTransforming,
+                    builder: (context, isTransforming, _) {
+                      if (isTransforming) return const SizedBox.shrink();
+                      final activeObj = selectedObj!;
+                      return Listener(
+                        behavior: HitTestBehavior.opaque,
+                        onPointerDown: (e) =>
+                            widget.onClaimPointer?.call(e.pointer),
+                        child: TapRegion(
+                          groupId: PageObjectsLayer.tapRegionGroupIdFor(
+                            activeObj.id,
+                          ),
+                          child: Focus(
+                            canRequestFocus: false,
+                            descendantsAreFocusable: false,
+                            child: activeObj is ShapePageObject
+                                ? ShapeFloatingToolbar(
+                                    shape: activeObj,
+                                    onUpdate: widget.onUpdateObject,
+                                    onDuplicate: () =>
+                                        _duplicateShape(activeObj),
+                                    onDelete: () =>
+                                        widget.onDeleteObject(activeObj.id),
+                                  )
+                                : ObjectMiniToolbar(
+                                    object: activeObj,
+                                    onUpdate: widget.onUpdateObject,
+                                    onDelete: () =>
+                                        widget.onDeleteObject(activeObj.id),
+                                  ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
             ],
           ),
         );
       },
-    );
-  }
-}
-
-class _RotateStemPainter extends CustomPainter {
-  const _RotateStemPainter({
-    required this.start,
-    required this.end,
-    required this.strokeWidth,
-  });
-
-  final Offset start;
-  final Offset end;
-  final double strokeWidth;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFF2563EB).withValues(alpha: 0.72)
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(start, end, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _RotateStemPainter oldDelegate) =>
-      oldDelegate.start != start ||
-      oldDelegate.end != end ||
-      oldDelegate.strokeWidth != strokeWidth;
-}
-
-class _PageObjectItem extends StatefulWidget {
-  const _PageObjectItem({
-    super.key,
-    required this.object,
-    required this.page,
-    required this.isSelected,
-    required this.isThumbnail,
-    required this.renderImageRaster,
-    required this.resolveImageFile,
-    required this.onSelect,
-    required this.onDragStart,
-    required this.onLiveUpdate,
-    required this.onDragEnd,
-    required this.onTextChanged,
-    this.onClaimPointer,
-  });
-
-  final PageObject object;
-  final EditorPageSession page;
-  final bool isSelected;
-  final bool isThumbnail;
-  final bool renderImageRaster;
-  final Future<File?> Function(ImagePageObject img) resolveImageFile;
-  final ValueChanged<int>? onClaimPointer;
-  final VoidCallback onSelect;
-  final VoidCallback onDragStart;
-  final ValueChanged<PageObject> onLiveUpdate;
-  final VoidCallback onDragEnd;
-  final ValueChanged<PageObject> onTextChanged;
-
-  @override
-  State<_PageObjectItem> createState() => _PageObjectItemState();
-}
-
-class _PageObjectItemState extends State<_PageObjectItem> {
-  TextEditingController? _textController;
-  FocusNode? _focusNode;
-  File? _resolvedImageFile;
-  String? _resolvedImageKey;
-
-  bool get _supportsTextEditing =>
-      !widget.object.isLocked &&
-      (widget.object is TextPageObject ||
-          widget.object is StickyNotePageObject);
-
-  @override
-  void initState() {
-    super.initState();
-    _syncTextController();
-    _loadImageIfNeeded();
-    if (widget.isSelected && !widget.isThumbnail && _supportsTextEditing) {
-      _requestTextFocusPostFrame();
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant _PageObjectItem oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _syncTextController();
-    _loadImageIfNeeded();
-    if (!oldWidget.isSelected &&
-        widget.isSelected &&
-        !widget.isThumbnail &&
-        _supportsTextEditing) {
-      _requestTextFocusPostFrame();
-    }
-  }
-
-  void _requestTextFocusPostFrame() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !widget.isSelected || widget.isThumbnail) return;
-      final node = _focusNode;
-      if (node != null && !node.hasFocus) {
-        node.requestFocus();
-      }
-    });
-  }
-
-  void _syncTextController() {
-    final obj = widget.object;
-    String? text;
-    if (obj is TextPageObject) {
-      text = obj.text;
-    } else if (obj is StickyNotePageObject) {
-      text = obj.text;
-    }
-
-    if (text != null) {
-      _focusNode ??= FocusNode(debugLabel: 'page_obj_${obj.id}');
-      if (_textController == null) {
-        _textController = TextEditingController(text: text);
-      } else if (_textController!.text != text) {
-        final sel = _textController!.selection;
-        _textController!.text = text;
-        if (sel.baseOffset >= 0 && sel.baseOffset <= text.length) {
-          _textController!.selection = sel;
-        }
-      }
-    } else {
-      _textController?.dispose();
-      _textController = null;
-      _focusNode?.dispose();
-      _focusNode = null;
-    }
-  }
-
-  Future<void> _loadImageIfNeeded() async {
-    if (!widget.renderImageRaster) return;
-    final obj = widget.object;
-    if (obj is! ImagePageObject) return;
-    final key = '${obj.imageRelPath}|${obj.fallbackAbsPath}';
-    if (_resolvedImageKey == key && _resolvedImageFile != null) return;
-    _resolvedImageKey = key;
-    final file = await widget.resolveImageFile(obj);
-    if (!mounted || _resolvedImageKey != key) return;
-    setState(() => _resolvedImageFile = file);
-  }
-
-  @override
-  void dispose() {
-    _textController?.dispose();
-    _focusNode?.dispose();
-    super.dispose();
-  }
-
-  void _moveBy(Offset delta) {
-    final obj = widget.page.objectById(widget.object.id) ?? widget.object;
-    var worldDelta = delta;
-    if (obj.rotationRadians != 0.0) {
-      final cosA = math.cos(obj.rotationRadians);
-      final sinA = math.sin(obj.rotationRadians);
-      worldDelta = Offset(
-        delta.dx * cosA - delta.dy * sinA,
-        delta.dx * sinA + delta.dy * cosA,
-      );
-    }
-    final nextX = (obj.x + worldDelta.dx)
-        .clamp(0.0, math.max(0.0, widget.page.width - 24.0))
-        .toDouble();
-    final nextY = (obj.y + worldDelta.dy)
-        .clamp(0.0, math.max(0.0, widget.page.height - 24.0))
-        .toDouble();
-    widget.onLiveUpdate(obj.copyWithRect(x: nextX, y: nextY));
-  }
-
-  void _handleDragStart(DragStartDetails _) {
-    widget.onSelect();
-    widget.onDragStart();
-  }
-
-  void _handleDragUpdate(DragUpdateDetails details) => _moveBy(details.delta);
-
-  void _handleDragEnd([DragEndDetails? _]) => widget.onDragEnd();
-
-  static InputDecoration _transparentTextFieldDecoration({
-    required String hintText,
-    required TextStyle hintStyle,
-  }) =>
-      InputDecoration(
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        disabledBorder: InputBorder.none,
-        errorBorder: InputBorder.none,
-        focusedErrorBorder: InputBorder.none,
-        filled: false,
-        fillColor: Colors.transparent,
-        hoverColor: Colors.transparent,
-        isCollapsed: true,
-        contentPadding: EdgeInsets.zero,
-        hintText: hintText,
-        hintStyle: hintStyle,
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final obj = widget.object;
-
-    final body = switch (obj) {
-      ShapePageObject shape => CustomPaint(
-          size: Size(shape.width, shape.height),
-          painter: SingleShapeObjectPainter(
-            shape: shape,
-            isDarkBackground: widget.page.isDarkBackground,
-          ),
-        ),
-      TextPageObject textObj => _buildTextBox(textObj),
-      ImagePageObject _ => _buildImageBox(),
-      StickyNotePageObject sticky => _buildStickyNote(sticky),
-    };
-
-    final decorated = Stack(
-      clipBehavior: Clip.none,
-      fit: StackFit.expand,
-      children: [
-        Container(
-          decoration: widget.isSelected
-              ? BoxDecoration(
-                  border: Border.all(
-                    color: obj.isLocked
-                        ? const Color(0xFFF59E0B)
-                        : const Color(0xFF2563EB),
-                    width: 1.4,
-                  ),
-                  borderRadius: BorderRadius.circular(4),
-                )
-              : null,
-          child: body,
-        ),
-        if (obj.isLocked && !widget.isThumbnail)
-          Positioned(
-            right: -6,
-            top: -6,
-            child: IgnorePointer(
-              child: Container(
-                key: ValueKey('lock_badge_${obj.id}'),
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF59E0B),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 1.4),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.22),
-                      blurRadius: 3,
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.lock_rounded,
-                  size: 10,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-
-    // Selected TextBox and StickyNote separate their dedicated drag bar from
-    // the TextField body so clicks/typing never fight an outer pan recognizer.
-    final useDedicatedDragHandle =
-        _supportsTextEditing && widget.isSelected && !widget.isThumbnail;
-
-    final Widget interactiveChild;
-    if (obj.isLocked) {
-      interactiveChild = Listener(
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onSelect,
-            child: decorated,
-          ),
-        ),
-      );
-    } else if (useDedicatedDragHandle) {
-      interactiveChild = Listener(
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
-        child: TapRegion(
-          groupId: PageObjectsLayer.tapRegionGroupIdFor(obj.id),
-          child: decorated,
-        ),
-      );
-    } else {
-      interactiveChild = Listener(
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
-        child: MouseRegion(
-          cursor: SystemMouseCursors.grab,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onSelect,
-            onPanStart: _handleDragStart,
-            onPanUpdate: _handleDragUpdate,
-            onPanEnd: _handleDragEnd,
-            onPanCancel: _handleDragEnd,
-            child: decorated,
-          ),
-        ),
-      );
-    }
-
-    final Widget positionedChild = obj.rotationRadians != 0.0
-        ? Transform.rotate(
-            angle: obj.rotationRadians,
-            alignment: Alignment.center,
-            child: interactiveChild,
-          )
-        : interactiveChild;
-
-    return Positioned(
-      left: obj.x,
-      top: obj.y,
-      width: obj.width,
-      height: obj.height,
-      child: positionedChild,
-    );
-  }
-
-  Widget _buildTextBox(TextPageObject textObj) {
-    final l10n = AppLocalizations.of(context)!;
-    final textColor = Color(
-      textObj.resolvedColorArgb(isDarkBackground: widget.page.isDarkBackground),
-    );
-    final align = switch (textObj.align) {
-      TextObjectAlign.left => TextAlign.left,
-      TextObjectAlign.center => TextAlign.center,
-      TextObjectAlign.right => TextAlign.right,
-    };
-    final style = TextStyle(
-      fontSize: textObj.fontSize,
-      fontWeight: textObj.isBold ? FontWeight.w700 : FontWeight.w400,
-      fontStyle: textObj.isItalic ? FontStyle.italic : FontStyle.normal,
-      color: textColor,
-      height: 1.3,
-    );
-
-    if (widget.isThumbnail || !widget.isSelected || textObj.isLocked) {
-      return Padding(
-        padding: const EdgeInsets.all(6),
-        child: Text(
-          textObj.text.isEmpty ? l10n.objectTextPlaceholder : textObj.text,
-          textAlign: align,
-          style: textObj.text.isEmpty
-              ? style.copyWith(color: textColor.withValues(alpha: 0.35))
-              : style,
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Dedicated top drag handle so moving a selected TextBox never competes
-        // with TextField focus, caret placement, or text selection.
-        MouseRegion(
-          cursor: SystemMouseCursors.grab,
-          child: GestureDetector(
-            key: ValueKey('drag_handle_${textObj.id}'),
-            behavior: HitTestBehavior.opaque,
-            onPanStart: _handleDragStart,
-            onPanUpdate: _handleDragUpdate,
-            onPanEnd: _handleDragEnd,
-            onPanCancel: _handleDragEnd,
-            child: Container(
-              height: 13,
-              color: const Color(0xFF2563EB).withValues(alpha: 0.08),
-              alignment: Alignment.center,
-              child: Container(
-                width: 26,
-                height: 3,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-          ),
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 3, 6, 4),
-            child: TextField(
-              controller: _textController,
-              focusNode: _focusNode,
-              maxLines: null,
-              expands: true,
-              textAlign: align,
-              style: style,
-              cursorColor: textColor,
-              onTap: () {
-                widget.onSelect();
-                if (_focusNode != null && !_focusNode!.hasFocus) {
-                  _focusNode!.requestFocus();
-                }
-              },
-              onTapOutside: (_) {},
-              decoration: _transparentTextFieldDecoration(
-                hintText: l10n.objectTextHint,
-                hintStyle: style.copyWith(
-                  color: textColor.withValues(alpha: 0.38),
-                ),
-              ),
-              onChanged: (value) {
-                final latest = widget.page.objectById(textObj.id);
-                final current = latest is TextPageObject ? latest : textObj;
-                widget.onTextChanged(current.copyWith(text: value));
-              },
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildImageBox() {
-    if (!widget.renderImageRaster) {
-      return const SizedBox.expand();
-    }
-    final file = _resolvedImageFile;
-    if (file == null) {
-      return Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFFE2E8F0),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: const Center(
-          child: Icon(Icons.image_outlined, color: Color(0xFF64748B), size: 28),
-        ),
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(3),
-      child: Image.file(
-        file,
-        fit: BoxFit.fill,
-        filterQuality: FilterQuality.medium,
-        errorBuilder: (_, _, _) => const Center(
-          child: Icon(Icons.broken_image_outlined, color: Color(0xFFEF4444)),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStickyNote(StickyNotePageObject sticky) {
-    final l10n = AppLocalizations.of(context)!;
-    final fill = Color(sticky.noteColor.fillArgb);
-    final accent = Color(sticky.noteColor.borderArgb);
-    // Always dark, high-contrast ink on light pastel sticky note backgrounds.
-    const stickyInkColor = Color(0xFF0F172A);
-    final textStyle = TextStyle(
-      fontSize: sticky.fontSize,
-      color: stickyInkColor,
-      height: 1.32,
-    );
-
-    final topBar = Container(
-      height: 18,
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.28),
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(5),
-        ),
-      ),
-      alignment: Alignment.center,
-      child: Container(
-        width: 24,
-        height: 3,
-        decoration: BoxDecoration(
-          color: accent.withValues(alpha: 0.65),
-          borderRadius: BorderRadius.circular(2),
-        ),
-      ),
-    );
-
-    return Container(
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: accent.withValues(alpha: 0.45)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.14),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Top sticky strip doubles as dedicated drag bar when selected.
-          if (widget.isSelected && !widget.isThumbnail && !sticky.isLocked)
-            MouseRegion(
-              cursor: SystemMouseCursors.grab,
-              child: GestureDetector(
-                key: ValueKey('drag_handle_${sticky.id}'),
-                behavior: HitTestBehavior.opaque,
-                onPanStart: _handleDragStart,
-                onPanUpdate: _handleDragUpdate,
-                onPanEnd: _handleDragEnd,
-                onPanCancel: _handleDragEnd,
-                child: topBar,
-              ),
-            )
-          else
-            topBar,
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
-              child: widget.isThumbnail || !widget.isSelected || sticky.isLocked
-                  ? Text(
-                      sticky.text.isEmpty ? l10n.objectStickyHint : sticky.text,
-                      style: sticky.text.isEmpty
-                          ? textStyle.copyWith(
-                              color: const Color(0xFF475569),
-                            )
-                          : textStyle,
-                    )
-                  : TextField(
-                      controller: _textController,
-                      focusNode: _focusNode,
-                      maxLines: null,
-                      expands: true,
-                      style: textStyle,
-                      cursorColor: stickyInkColor,
-                      onTap: () {
-                        widget.onSelect();
-                        if (_focusNode != null && !_focusNode!.hasFocus) {
-                          _focusNode!.requestFocus();
-                        }
-                      },
-                      onTapOutside: (_) {},
-                      decoration: _transparentTextFieldDecoration(
-                        hintText: l10n.objectStickyHint,
-                        hintStyle: textStyle.copyWith(
-                          color: const Color(0xFF475569),
-                        ),
-                      ),
-                      onChanged: (value) {
-                        final latest = widget.page.objectById(sticky.id);
-                        final current =
-                            latest is StickyNotePageObject ? latest : sticky;
-                        widget.onTextChanged(current.copyWith(text: value));
-                      },
-                    ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ObjectMiniToolbar extends StatelessWidget {
-  const _ObjectMiniToolbar({
-    required this.object,
-    required this.onUpdate,
-    required this.onDelete,
-  });
-
-  final PageObject object;
-  final ValueChanged<PageObject> onUpdate;
-  final VoidCallback onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final obj = object;
-
-    return Material(
-      color: const Color(0xFF161C27).withValues(alpha: 0.96),
-      elevation: 8,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: Color(0xFF2B3548)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (obj.isLocked) ...[
-              _MiniBtn(
-                key: ValueKey('object_lock_btn_${obj.id}'),
-                icon: Icons.lock_open_rounded,
-                tooltip: l10n.objectUnlock,
-                color: const Color(0xFFF59E0B),
-                onTap: () => onUpdate(obj.copyWithLocked(false)),
-              ),
-            ] else ...[
-              if (obj is TextPageObject) ...[
-              _MiniBtn(
-                icon: Icons.remove_rounded,
-                tooltip: l10n.objectFontDecrease,
-                onTap: () => onUpdate(
-                  obj.copyWith(fontSize: (obj.fontSize - 2).clamp(10.0, 48.0)),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: Text(
-                  '${obj.fontSize.round()}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              _MiniBtn(
-                icon: Icons.add_rounded,
-                tooltip: l10n.objectFontIncrease,
-                onTap: () => onUpdate(
-                  obj.copyWith(fontSize: (obj.fontSize + 2).clamp(10.0, 48.0)),
-                ),
-              ),
-              _MiniBtn(
-                icon: Icons.format_bold_rounded,
-                tooltip: l10n.objectBold,
-                active: obj.isBold,
-                onTap: () => onUpdate(obj.copyWith(isBold: !obj.isBold)),
-              ),
-              _MiniBtn(
-                icon: Icons.format_italic_rounded,
-                tooltip: l10n.objectItalic,
-                active: obj.isItalic,
-                onTap: () => onUpdate(obj.copyWith(isItalic: !obj.isItalic)),
-              ),
-              _MiniBtn(
-                icon: Icons.format_align_left_rounded,
-                tooltip: l10n.objectAlignLeft,
-                active: obj.align == TextObjectAlign.left,
-                onTap: () => onUpdate(obj.copyWith(align: TextObjectAlign.left)),
-              ),
-              _MiniBtn(
-                icon: Icons.format_align_center_rounded,
-                tooltip: l10n.objectAlignCenter,
-                active: obj.align == TextObjectAlign.center,
-                onTap: () =>
-                    onUpdate(obj.copyWith(align: TextObjectAlign.center)),
-              ),
-              _MiniBtn(
-                icon: Icons.format_align_right_rounded,
-                tooltip: l10n.objectAlignRight,
-                active: obj.align == TextObjectAlign.right,
-                onTap: () =>
-                    onUpdate(obj.copyWith(align: TextObjectAlign.right)),
-              ),
-            ],
-            if (obj is StickyNotePageObject) ...[
-              for (final c in StickyNoteColor.values)
-                Tooltip(
-                  message: localizedStickyNoteColorLabel(l10n, c),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onUpdate(obj.copyWith(noteColor: c)),
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      width: 16,
-                      height: 16,
-                      decoration: BoxDecoration(
-                        color: Color(c.fillArgb),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: obj.noteColor == c
-                              ? Colors.white
-                              : const Color(0xFF64748B),
-                          width: obj.noteColor == c ? 2.0 : 1.0,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              _MiniBtn(
-                icon: Icons.remove_rounded,
-                tooltip: l10n.objectFontMinus,
-                onTap: () => onUpdate(
-                  obj.copyWith(fontSize: (obj.fontSize - 1).clamp(10.0, 28.0)),
-                ),
-              ),
-              _MiniBtn(
-                icon: Icons.add_rounded,
-                tooltip: l10n.objectFontPlus,
-                onTap: () => onUpdate(
-                  obj.copyWith(fontSize: (obj.fontSize + 1).clamp(10.0, 28.0)),
-                ),
-              ),
-            ],
-              _MiniBtn(
-                key: ValueKey('object_lock_btn_${obj.id}'),
-                icon: Icons.lock_outline_rounded,
-                tooltip: l10n.objectLock,
-                onTap: () => onUpdate(obj.copyWithLocked(true)),
-              ),
-              _MiniBtn(
-                icon: Icons.delete_outline_rounded,
-                tooltip: l10n.objectDelete,
-                color: const Color(0xFFF87171),
-                onTap: onDelete,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MiniBtn extends StatelessWidget {
-  const _MiniBtn({
-    super.key,
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    this.active = false,
-    this.color,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-  final bool active;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        canRequestFocus: false,
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: active ? const Color(0xFF2563EB) : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Icon(
-            icon,
-            size: 15,
-            color: color ?? (active ? Colors.white : const Color(0xFFCBD5E1)),
-          ),
-        ),
-      ),
     );
   }
 }

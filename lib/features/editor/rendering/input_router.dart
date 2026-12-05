@@ -38,6 +38,11 @@ final class InputRouter {
   static const Uuid _uuid = Uuid();
   static const double spawnTapSlopPx = 10.0;
 
+  /// Post-stylus palm cooldown window so a resting palm touching the screen
+  /// during the brief gap (< 30 ms) between two rapid stylus strokes never
+  /// initiates a spurious viewport pan or fling.
+  static const int postStylusPalmCooldownMicros = 220000;
+
   final ViewportController viewport;
   final NotebookEditorController notebook;
   final EditorToolState Function() readToolState;
@@ -66,6 +71,7 @@ final class InputRouter {
   int? _mousePanPointerId;
   Offset? _lastMousePanPos;
   bool _stylusDown = false;
+  int? _lastStylusUpMicros;
 
   // Deferred TextBox / StickyNote tap-vs-drag state (spawns only on PointerUp
   // if single pointer moved < spawnTapSlopPx, avoiding accidental boxes on pan/pinch).
@@ -319,7 +325,10 @@ final class InputRouter {
         (_stylusDown || toolState.rejectTouchForDrawing)) {
       final activePage = targetSlot?.page ?? notebook.currentPage;
       activePage.canvasController.recordRejectedTouch();
-      if (!_stylusDown) {
+      final inStylusCooldown = _isWithinPostStylusCooldown(
+        event.timeStamp.inMicroseconds,
+      );
+      if (!_stylusDown && !inStylusCooldown) {
         _registerTouchPointer(event);
       }
       return;
@@ -338,6 +347,13 @@ final class InputRouter {
     // 5. Stylus / invertedStylus always has highest priority + palm lock.
     if (kind == PointerDeviceKind.stylus ||
         kind == PointerDeviceKind.invertedStylus) {
+      // Guard against rapid Windows Ink re-contact arriving before a stale
+      // previous pointer finished/cancelled.
+      final prevSlot = _activeGestureSlot;
+      final prevPtrId = prevSlot?.page.canvasController.activePointerId;
+      if (prevSlot != null && prevPtrId != null && prevPtrId != event.pointer) {
+        prevSlot.page.canvasController.cancelPointer(prevPtrId);
+      }
       _stylusDown = true;
       _touchPointers.clear();
       _touchVelocityTracker = null;
@@ -354,6 +370,9 @@ final class InputRouter {
         toolState: toolState,
         forceEraser: kind == PointerDeviceKind.invertedStylus,
         zoom: viewport.scale,
+        rawPressure: event.pressure,
+        pressureMin: event.pressureMin,
+        pressureMax: event.pressureMax,
       );
       return;
     }
@@ -385,6 +404,9 @@ final class InputRouter {
       kind: kind,
       toolState: toolState,
       zoom: viewport.scale,
+      rawPressure: event.pressure,
+      pressureMin: event.pressureMin,
+      pressureMax: event.pressureMax,
     );
   }
 
@@ -480,6 +502,9 @@ final class InputRouter {
         tiltY: event.orientation,
         timestampMicros: event.timeStamp.inMicroseconds,
         kind: event.kind,
+        rawPressure: event.pressure,
+        pressureMin: event.pressureMin,
+        pressureMax: event.pressureMax,
       );
     }
   }
@@ -508,6 +533,7 @@ final class InputRouter {
     if (event.kind == PointerDeviceKind.stylus ||
         event.kind == PointerDeviceKind.invertedStylus) {
       _stylusDown = false;
+      _lastStylusUpMicros = event.timeStamp.inMicroseconds;
     }
 
     if (_pendingSpawnPointerId == event.pointer) {
@@ -588,6 +614,7 @@ final class InputRouter {
     if (event.kind == PointerDeviceKind.stylus ||
         event.kind == PointerDeviceKind.invertedStylus) {
       _stylusDown = false;
+      _lastStylusUpMicros = event.timeStamp.inMicroseconds;
     }
     final activeSlot = _activeGestureSlot;
     if (activeSlot != null) {
@@ -662,6 +689,13 @@ final class InputRouter {
     } else if (event is PointerScaleEvent) {
       viewport.zoomAround(event.localPosition, event.scale);
     }
+  }
+
+  bool _isWithinPostStylusCooldown(int timestampMicros) {
+    final lastUp = _lastStylusUpMicros;
+    if (lastUp == null) return false;
+    final delta = timestampMicros - lastUp;
+    return delta >= 0 && delta < postStylusPalmCooldownMicros;
   }
 
   void _registerTouchPointer(PointerDownEvent event) {

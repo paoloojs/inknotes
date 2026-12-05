@@ -1,0 +1,554 @@
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../l10n/app_localizations.dart';
+import '../../../domain/page_model.dart';
+import '../../../domain/page_objects.dart';
+import '../../../rendering/shape_object_painter.dart';
+
+/// Interactive widget representing a single persisted [PageObject] (shape,
+/// keyboard text box, local image, or sticky note) positioned inside the page
+/// stack with selection border, lock badge, rotation, dragging, and inline
+/// text editing.
+class PageObjectItem extends StatefulWidget {
+  const PageObjectItem({
+    super.key,
+    required this.object,
+    required this.page,
+    required this.isSelected,
+    required this.isThumbnail,
+    required this.renderImageRaster,
+    required this.resolveImageFile,
+    required this.tapRegionGroupId,
+    required this.onSelect,
+    required this.onDragStart,
+    required this.onLiveUpdate,
+    required this.onDragEnd,
+    required this.onTextChanged,
+    this.onClaimPointer,
+  });
+
+  final PageObject object;
+  final EditorPageSession page;
+  final bool isSelected;
+  final bool isThumbnail;
+  final bool renderImageRaster;
+  final Future<File?> Function(ImagePageObject img) resolveImageFile;
+  final Object tapRegionGroupId;
+  final ValueChanged<int>? onClaimPointer;
+  final VoidCallback onSelect;
+  final VoidCallback onDragStart;
+  final ValueChanged<PageObject> onLiveUpdate;
+  final VoidCallback onDragEnd;
+  final ValueChanged<PageObject> onTextChanged;
+
+  @override
+  State<PageObjectItem> createState() => _PageObjectItemState();
+}
+
+class _PageObjectItemState extends State<PageObjectItem> {
+  TextEditingController? _textController;
+  FocusNode? _focusNode;
+  File? _resolvedImageFile;
+  String? _resolvedImageKey;
+
+  bool get _supportsTextEditing =>
+      !widget.object.isLocked &&
+      (widget.object is TextPageObject ||
+          widget.object is StickyNotePageObject);
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTextController();
+    _loadImageIfNeeded();
+    if (widget.isSelected && !widget.isThumbnail && _supportsTextEditing) {
+      _requestTextFocusPostFrame();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant PageObjectItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncTextController();
+    _loadImageIfNeeded();
+    if (!oldWidget.isSelected &&
+        widget.isSelected &&
+        !widget.isThumbnail &&
+        _supportsTextEditing) {
+      _requestTextFocusPostFrame();
+    }
+  }
+
+  void _requestTextFocusPostFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.isSelected || widget.isThumbnail) return;
+      final node = _focusNode;
+      if (node != null && !node.hasFocus) {
+        node.requestFocus();
+      }
+    });
+  }
+
+  void _syncTextController() {
+    final obj = widget.object;
+    String? text;
+    if (obj is TextPageObject) {
+      text = obj.text;
+    } else if (obj is StickyNotePageObject) {
+      text = obj.text;
+    }
+
+    if (text != null) {
+      _focusNode ??= FocusNode(debugLabel: 'page_obj_${obj.id}');
+      if (_textController == null) {
+        _textController = TextEditingController(text: text);
+      } else if (_textController!.text != text) {
+        final sel = _textController!.selection;
+        _textController!.text = text;
+        if (sel.baseOffset >= 0 && sel.baseOffset <= text.length) {
+          _textController!.selection = sel;
+        }
+      }
+    } else {
+      _textController?.dispose();
+      _textController = null;
+      _focusNode?.dispose();
+      _focusNode = null;
+    }
+  }
+
+  Future<void> _loadImageIfNeeded() async {
+    if (!widget.renderImageRaster) return;
+    final obj = widget.object;
+    if (obj is! ImagePageObject) return;
+    final key = '${obj.imageRelPath}|${obj.fallbackAbsPath}';
+    if (_resolvedImageKey == key && _resolvedImageFile != null) return;
+    _resolvedImageKey = key;
+    final file = await widget.resolveImageFile(obj);
+    if (!mounted || _resolvedImageKey != key) return;
+    setState(() => _resolvedImageFile = file);
+  }
+
+  @override
+  void dispose() {
+    _textController?.dispose();
+    _focusNode?.dispose();
+    super.dispose();
+  }
+
+  void _moveBy(Offset delta) {
+    final obj = widget.page.objectById(widget.object.id) ?? widget.object;
+    var worldDelta = delta;
+    if (obj.rotationRadians != 0.0) {
+      final cosA = math.cos(obj.rotationRadians);
+      final sinA = math.sin(obj.rotationRadians);
+      worldDelta = Offset(
+        delta.dx * cosA - delta.dy * sinA,
+        delta.dx * sinA + delta.dy * cosA,
+      );
+    }
+    final nextX = (obj.x + worldDelta.dx)
+        .clamp(0.0, math.max(0.0, widget.page.width - 24.0))
+        .toDouble();
+    final nextY = (obj.y + worldDelta.dy)
+        .clamp(0.0, math.max(0.0, widget.page.height - 24.0))
+        .toDouble();
+    widget.onLiveUpdate(obj.copyWithRect(x: nextX, y: nextY));
+  }
+
+  void _handleDragStart(DragStartDetails _) {
+    widget.onSelect();
+    widget.onDragStart();
+  }
+
+  void _handleDragUpdate(DragUpdateDetails details) => _moveBy(details.delta);
+
+  void _handleDragEnd([DragEndDetails? _]) => widget.onDragEnd();
+
+  static InputDecoration _transparentTextFieldDecoration({
+    required String hintText,
+    required TextStyle hintStyle,
+  }) =>
+      InputDecoration(
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        disabledBorder: InputBorder.none,
+        errorBorder: InputBorder.none,
+        focusedErrorBorder: InputBorder.none,
+        filled: false,
+        fillColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        isCollapsed: true,
+        contentPadding: EdgeInsets.zero,
+        hintText: hintText,
+        hintStyle: hintStyle,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final obj = widget.object;
+
+    final body = switch (obj) {
+      ShapePageObject shape => CustomPaint(
+          size: Size(shape.width, shape.height),
+          painter: SingleShapeObjectPainter(
+            shape: shape,
+            isDarkBackground: widget.page.isDarkBackground,
+          ),
+        ),
+      TextPageObject textObj => _buildTextBox(textObj),
+      ImagePageObject _ => _buildImageBox(),
+      StickyNotePageObject sticky => _buildStickyNote(sticky),
+    };
+
+    final decorated = Stack(
+      clipBehavior: Clip.none,
+      fit: StackFit.expand,
+      children: [
+        Container(
+          decoration: widget.isSelected
+              ? BoxDecoration(
+                  border: Border.all(
+                    color: obj.isLocked
+                        ? const Color(0xFFF59E0B)
+                        : const Color(0xFF2563EB),
+                    width: 1.4,
+                  ),
+                  borderRadius: BorderRadius.circular(4),
+                )
+              : null,
+          child: body,
+        ),
+        if (obj.isLocked && !widget.isThumbnail)
+          Positioned(
+            right: -6,
+            top: -6,
+            child: IgnorePointer(
+              child: Container(
+                key: ValueKey('lock_badge_${obj.id}'),
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF59E0B),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.4),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.22),
+                      blurRadius: 3,
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.lock_rounded,
+                  size: 10,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+
+    // Selected TextBox and StickyNote separate their dedicated drag bar from
+    // the TextField body so clicks/typing never fight an outer pan recognizer.
+    final useDedicatedDragHandle =
+        _supportsTextEditing && widget.isSelected && !widget.isThumbnail;
+
+    final Widget interactiveChild;
+    if (obj.isLocked) {
+      interactiveChild = Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onSelect,
+            child: decorated,
+          ),
+        ),
+      );
+    } else if (useDedicatedDragHandle) {
+      interactiveChild = Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+        child: TapRegion(
+          groupId: widget.tapRegionGroupId,
+          child: decorated,
+        ),
+      );
+    } else {
+      interactiveChild = Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.grab,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onSelect,
+            onPanStart: _handleDragStart,
+            onPanUpdate: _handleDragUpdate,
+            onPanEnd: _handleDragEnd,
+            onPanCancel: _handleDragEnd,
+            child: decorated,
+          ),
+        ),
+      );
+    }
+
+    final Widget positionedChild = obj.rotationRadians != 0.0
+        ? Transform.rotate(
+            angle: obj.rotationRadians,
+            alignment: Alignment.center,
+            child: interactiveChild,
+          )
+        : interactiveChild;
+
+    return Positioned(
+      left: obj.x,
+      top: obj.y,
+      width: obj.width,
+      height: obj.height,
+      child: positionedChild,
+    );
+  }
+
+  Widget _buildTextBox(TextPageObject textObj) {
+    final l10n = AppLocalizations.of(context)!;
+    final textColor = Color(
+      textObj.resolvedColorArgb(isDarkBackground: widget.page.isDarkBackground),
+    );
+    final align = switch (textObj.align) {
+      TextObjectAlign.left => TextAlign.left,
+      TextObjectAlign.center => TextAlign.center,
+      TextObjectAlign.right => TextAlign.right,
+    };
+    final style = TextStyle(
+      fontSize: textObj.fontSize,
+      fontWeight: textObj.isBold ? FontWeight.w700 : FontWeight.w400,
+      fontStyle: textObj.isItalic ? FontStyle.italic : FontStyle.normal,
+      color: textColor,
+      height: 1.3,
+    );
+
+    if (widget.isThumbnail || !widget.isSelected || textObj.isLocked) {
+      return Padding(
+        padding: const EdgeInsets.all(6),
+        child: Text(
+          textObj.text.isEmpty ? l10n.objectTextPlaceholder : textObj.text,
+          textAlign: align,
+          style: textObj.text.isEmpty
+              ? style.copyWith(color: textColor.withValues(alpha: 0.35))
+              : style,
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Dedicated top drag handle so moving a selected TextBox never competes
+        // with TextField focus, caret placement, or text selection.
+        MouseRegion(
+          cursor: SystemMouseCursors.grab,
+          child: GestureDetector(
+            key: ValueKey('drag_handle_${textObj.id}'),
+            behavior: HitTestBehavior.opaque,
+            onPanStart: _handleDragStart,
+            onPanUpdate: _handleDragUpdate,
+            onPanEnd: _handleDragEnd,
+            onPanCancel: _handleDragEnd,
+            child: Container(
+              height: 13,
+              color: const Color(0xFF2563EB).withValues(alpha: 0.08),
+              alignment: Alignment.center,
+              child: Container(
+                width: 26,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2563EB).withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 3, 6, 4),
+            child: TextField(
+              controller: _textController,
+              focusNode: _focusNode,
+              maxLines: null,
+              expands: true,
+              textAlign: align,
+              style: style,
+              cursorColor: textColor,
+              onTap: () {
+                widget.onSelect();
+                if (_focusNode != null && !_focusNode!.hasFocus) {
+                  _focusNode!.requestFocus();
+                }
+              },
+              onTapOutside: (_) {},
+              decoration: _transparentTextFieldDecoration(
+                hintText: l10n.objectTextHint,
+                hintStyle: style.copyWith(
+                  color: textColor.withValues(alpha: 0.38),
+                ),
+              ),
+              onChanged: (value) {
+                final latest = widget.page.objectById(textObj.id);
+                final current = latest is TextPageObject ? latest : textObj;
+                widget.onTextChanged(current.copyWith(text: value));
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildImageBox() {
+    if (!widget.renderImageRaster) {
+      return const SizedBox.expand();
+    }
+    final file = _resolvedImageFile;
+    if (file == null) {
+      return Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFFE2E8F0),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: const Center(
+          child: Icon(Icons.image_outlined, color: Color(0xFF64748B), size: 28),
+        ),
+      );
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(3),
+      child: Image.file(
+        file,
+        fit: BoxFit.fill,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, _, _) => const Center(
+          child: Icon(Icons.broken_image_outlined, color: Color(0xFFEF4444)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStickyNote(StickyNotePageObject sticky) {
+    final l10n = AppLocalizations.of(context)!;
+    final fill = Color(sticky.noteColor.fillArgb);
+    final accent = Color(sticky.noteColor.borderArgb);
+    // Always dark, high-contrast ink on light pastel sticky note backgrounds.
+    const stickyInkColor = Color(0xFF0F172A);
+    final textStyle = TextStyle(
+      fontSize: sticky.fontSize,
+      color: stickyInkColor,
+      height: 1.32,
+    );
+
+    final topBar = Container(
+      height: 18,
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.28),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(5),
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Container(
+        width: 24,
+        height: 3,
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: 0.65),
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: accent.withValues(alpha: 0.45)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.14),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Top sticky strip doubles as dedicated drag bar when selected.
+          if (widget.isSelected && !widget.isThumbnail && !sticky.isLocked)
+            MouseRegion(
+              cursor: SystemMouseCursors.grab,
+              child: GestureDetector(
+                key: ValueKey('drag_handle_${sticky.id}'),
+                behavior: HitTestBehavior.opaque,
+                onPanStart: _handleDragStart,
+                onPanUpdate: _handleDragUpdate,
+                onPanEnd: _handleDragEnd,
+                onPanCancel: _handleDragEnd,
+                child: topBar,
+              ),
+            )
+          else
+            topBar,
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
+              child: widget.isThumbnail || !widget.isSelected || sticky.isLocked
+                  ? Text(
+                      sticky.text.isEmpty ? l10n.objectStickyHint : sticky.text,
+                      style: sticky.text.isEmpty
+                          ? textStyle.copyWith(
+                              color: const Color(0xFF475569),
+                            )
+                          : textStyle,
+                    )
+                  : TextField(
+                      controller: _textController,
+                      focusNode: _focusNode,
+                      maxLines: null,
+                      expands: true,
+                      style: textStyle,
+                      cursorColor: stickyInkColor,
+                      onTap: () {
+                        widget.onSelect();
+                        if (_focusNode != null && !_focusNode!.hasFocus) {
+                          _focusNode!.requestFocus();
+                        }
+                      },
+                      onTapOutside: (_) {},
+                      decoration: _transparentTextFieldDecoration(
+                        hintText: l10n.objectStickyHint,
+                        hintStyle: textStyle.copyWith(
+                          color: const Color(0xFF475569),
+                        ),
+                      ),
+                      onChanged: (value) {
+                        final latest = widget.page.objectById(sticky.id);
+                        final current =
+                            latest is StickyNotePageObject ? latest : sticky;
+                        widget.onTextChanged(current.copyWith(text: value));
+                      },
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

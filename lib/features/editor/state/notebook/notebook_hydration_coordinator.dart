@@ -1,0 +1,263 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+import '../../../library/data/library_repository.dart';
+import '../../../library/data/page_storage_service.dart';
+import '../../../library/domain/page_record.dart';
+import '../../domain/editor_tool_state.dart';
+import '../../domain/page_model.dart';
+import '../../rendering/page_cache_budget.dart';
+import '../../rendering/page_ink_cache.dart';
+import 'notebook_pdf_coordinator.dart';
+
+/// Result of loading persisted notebook metadata and lightweight page stubs.
+final class LoadedNotebookStubs {
+  const LoadedNotebookStubs({
+    required this.title,
+    required this.defaultStyle,
+    required this.sessions,
+    required this.savedPageIndex,
+  });
+
+  final String? title;
+  final PageStyle? defaultStyle;
+  final List<EditorPageSession> sessions;
+  final int savedPageIndex;
+}
+
+/// Manages lazy `.ink` / `.json` sidecar hydration, deduplicated in-flight
+/// loads, and active-window pinning inside [PageCacheBudget].
+final class NotebookHydrationCoordinator {
+  NotebookHydrationCoordinator({required this.cacheBudget});
+
+  final PageCacheBudget cacheBudget;
+  final Map<String, PageRecord> _pageRecordsById = <String, PageRecord>{};
+  final Map<String, Future<void>> _inFlightHydrations =
+      <String, Future<void>>{};
+  final Set<String> _hydratingPageIds = <String>{};
+
+  bool isHydrating(String pageId) => _hydratingPageIds.contains(pageId);
+
+  T runWhileHydrating<T>(String pageId, T Function() action) {
+    _hydratingPageIds.add(pageId);
+    try {
+      return action();
+    } finally {
+      _hydratingPageIds.remove(pageId);
+    }
+  }
+
+  /// Loads notebook metadata, optional `source.pdf`, active page records, and
+  /// `lastOpenedPageIndex`, building lightweight unhydrated [EditorPageSession]
+  /// stubs ready to attach to the controller.
+  Future<LoadedNotebookStubs> loadPersistedStubs({
+    required LibraryRepository repository,
+    required String notebookId,
+    required PageStyle fallbackDefaultStyle,
+    required NotebookPdfCoordinator pdfCoordinator,
+    required bool Function() isDisposed,
+    required VoidCallback onOutlineLoaded,
+  }) async {
+    final notebook = await repository.getNotebook(notebookId);
+    final effectiveDefaultStyle =
+        notebook?.defaultPageStyle ?? fallbackDefaultStyle;
+
+    PdfDocument? sourcePdfDoc;
+    if (notebook?.sourcePdfRelPath != null) {
+      sourcePdfDoc = await pdfCoordinator.openSourcePdfIfExists(
+        repository: repository,
+        sourcePdfRelPath: notebook!.sourcePdfRelPath!,
+        isDisposed: isDisposed,
+        onOutlineLoaded: onOutlineLoaded,
+      );
+    }
+
+    var records = await repository.getActivePages(notebookId);
+    if (records.isEmpty) {
+      final starter = await repository.insertPage(
+        notebookId: notebookId,
+        pageIndex: 0,
+        style: effectiveDefaultStyle,
+      );
+      records = [starter];
+    }
+
+    _pageRecordsById.clear();
+    final sessions = <EditorPageSession>[];
+    for (final record in records) {
+      _pageRecordsById[record.id] = record;
+      sessions.add(
+        EditorPageSession(
+          id: record.id,
+          width: record.widthPt,
+          height: record.heightPt,
+          style: record.style,
+          pdfDocument: record.hasPdfPage ? sourcePdfDoc : null,
+          pdfPageNumber: record.pdfPageNumber,
+          inkFileRelPath: record.inkFileRelPath,
+          isHydrated: false,
+          cacheBudget: cacheBudget,
+        ),
+      );
+    }
+
+    final savedPageIndex =
+        await repository.storage.loadLastOpenedPageIndex(notebookId);
+
+    return LoadedNotebookStubs(
+      title: notebook?.title,
+      defaultStyle: notebook?.defaultPageStyle,
+      sessions: sessions,
+      savedPageIndex: savedPageIndex,
+    );
+  }
+
+  /// Lazily loads `.ink` strokes and `.json` sidecar from disk for the page at
+  /// [index] if not yet hydrated. Safe to call repeatedly (deduplicates
+  /// in-flight loads).
+  Future<void> ensurePageLoaded({
+    required int index,
+    required List<EditorPageSession> pages,
+    required String? notebookId,
+    required LibraryRepository? repository,
+    required bool Function() isDisposed,
+    required VoidCallback onMetadataChanged,
+  }) {
+    if (notebookId == null ||
+        repository == null ||
+        isDisposed() ||
+        index < 0 ||
+        index >= pages.length) {
+      return Future<void>.value();
+    }
+    final page = pages[index];
+    if (page.isHydrated) return Future<void>.value();
+
+    final existing = _inFlightHydrations[page.id];
+    if (existing != null) return existing;
+
+    final record = _pageRecordsById[page.id];
+    final inkRelPath = record?.inkFileRelPath ??
+        page.inkFileRelPath ??
+        PageStorageService.relativeInkPath(notebookId, page.id);
+
+    final future = () async {
+      try {
+        final strokesFuture = repository.storage.loadPageStrokes(inkRelPath);
+        final sidecarFuture = repository.loadPageSidecar(
+          notebookId: notebookId,
+          pageId: page.id,
+        );
+        final strokes = await strokesFuture;
+        final sidecar = await sidecarFuture;
+        if (isDisposed()) return;
+
+        final metadataChanged = runWhileHydrating(
+          page.id,
+          () => page.hydrateFromStorage(
+            strokes: strokes,
+            sidecar: sidecar,
+          ),
+        );
+
+        if (metadataChanged && !isDisposed()) {
+          onMetadataChanged();
+        }
+      } finally {
+        unawaited(_inFlightHydrations.remove(page.id));
+      }
+    }();
+
+    _inFlightHydrations[page.id] = future;
+    return future;
+  }
+
+  /// Hydrates the active page at [centerIndex] first, followed by adjacent
+  /// pages within `[centerIndex - radius, centerIndex + radius]`, and pins the
+  /// active page's ink cache inside [cacheBudget].
+  Future<void> ensureWindowLoaded({
+    required int centerIndex,
+    required int radius,
+    required List<EditorPageSession> pages,
+    required String? notebookId,
+    required LibraryRepository? repository,
+    required bool Function() isDisposed,
+    required VoidCallback onMetadataChanged,
+  }) async {
+    if (pages.isEmpty || isDisposed()) return;
+    final clamped = centerIndex.clamp(0, pages.length - 1);
+    final start = (clamped - radius).clamp(0, pages.length - 1);
+    final end = (clamped + radius).clamp(0, pages.length - 1);
+
+    updatePinnedCaches(pages, clamped);
+
+    await ensurePageLoaded(
+      index: clamped,
+      pages: pages,
+      notebookId: notebookId,
+      repository: repository,
+      isDisposed: isDisposed,
+      onMetadataChanged: onMetadataChanged,
+    );
+    final neighborLoads = <Future<void>>[];
+    for (var i = start; i <= end; i++) {
+      if (i == clamped) continue;
+      neighborLoads.add(
+        ensurePageLoaded(
+          index: i,
+          pages: pages,
+          notebookId: notebookId,
+          repository: repository,
+          isDisposed: isDisposed,
+          onMetadataChanged: onMetadataChanged,
+        ),
+      );
+    }
+    if (neighborLoads.isNotEmpty) {
+      await Future.wait(neighborLoads);
+    }
+  }
+
+  /// Forces hydration of every unhydrated page (required before full-notebook
+  /// PDF export so annotations on unvisited pages are always included).
+  Future<void> ensureAllPagesLoaded({
+    required List<EditorPageSession> pages,
+    required String? notebookId,
+    required LibraryRepository? repository,
+    required bool Function() isDisposed,
+    required VoidCallback onMetadataChanged,
+  }) async {
+    if (notebookId == null || repository == null || isDisposed()) return;
+    for (var i = 0; i < pages.length; i++) {
+      if (!pages[i].isHydrated) {
+        await ensurePageLoaded(
+          index: i,
+          pages: pages,
+          notebookId: notebookId,
+          repository: repository,
+          isDisposed: isDisposed,
+          onMetadataChanged: onMetadataChanged,
+        );
+      }
+    }
+  }
+
+  void updatePinnedCaches(List<EditorPageSession> pages, int activeIndex) {
+    if (pages.isEmpty) return;
+    final clamped = activeIndex.clamp(0, pages.length - 1);
+    final pinned = <PageInkCache>[
+      pages[clamped].canvasController.inkCache,
+      if (clamped > 0) pages[clamped - 1].canvasController.inkCache,
+      if (clamped + 1 < pages.length)
+        pages[clamped + 1].canvasController.inkCache,
+    ];
+    cacheBudget.setPinnedCaches(pinned);
+  }
+
+  void dispose() {
+    _inFlightHydrations.clear();
+    _pageRecordsById.clear();
+  }
+}

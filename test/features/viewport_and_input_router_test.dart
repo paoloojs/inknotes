@@ -446,6 +446,121 @@ void main() {
         isFalse,
       );
     });
+
+    test(
+        'records rawPressure, pressureMin, pressureMax, and filteredPressure faithfully for Windows Ink events',
+        () {
+      final notebook = NotebookEditorController();
+      addTearDown(notebook.dispose);
+      final viewport = ViewportController();
+      addTearDown(viewport.dispose);
+      viewport.updateViewportSize(const Size(1280, 900));
+      viewport.updateLayout(notebook.pages, PageScrollDirection.vertical);
+      viewport.fitPageToViewport(0);
+
+      const penTool = EditorToolState(
+        activeMode: EditorActiveMode.fountainPen,
+        holdToShapeEnabled: false,
+        scribbleToEraseEnabled: false,
+      );
+
+      final router = InputRouter(
+        viewport: viewport,
+        notebook: notebook,
+        readToolState: () => penTool,
+        readSelectedObjectId: () => null,
+        onUnfocusText: () {},
+        isSpacePressed: () => false,
+        isCtrlPressed: () => false,
+        isShiftPressed: () => false,
+      );
+      addTearDown(router.dispose);
+
+      final page = notebook.currentPage;
+      final ctrl = page.canvasController;
+      // Observe diagnostics so throttled PointerMove updates are recorded.
+      void diagListener() {}
+      ctrl.diagnostics.addListener(diagListener);
+      addTearDown(() => ctrl.diagnostics.removeListener(diagListener));
+
+      final slot = viewport.layout.slots.first;
+      final p0 = viewport.stripToViewport(slot.rect.topLeft + const Offset(100, 100));
+      final p1 = viewport.stripToViewport(slot.rect.topLeft + const Offset(150, 100));
+      final p2 = viewport.stripToViewport(slot.rect.topLeft + const Offset(200, 100));
+
+      router.handlePointerDown(
+        PointerDownEvent(
+          pointer: 50,
+          kind: PointerDeviceKind.stylus,
+          position: p0,
+          pressure: 256.0,
+          pressureMin: 0.0,
+          pressureMax: 1024.0,
+          timeStamp: const Duration(milliseconds: 0),
+        ),
+      );
+      expect(ctrl.diagnostics.value.hasHardwarePressure, isTrue);
+      expect(ctrl.diagnostics.value.rawPressure, closeTo(256.0, 1e-6));
+      expect(ctrl.diagnostics.value.pressureMin, closeTo(0.0, 1e-6));
+      expect(ctrl.diagnostics.value.pressureMax, closeTo(1024.0, 1e-6));
+      expect(ctrl.diagnostics.value.lastPressure, closeTo(0.25, 1e-6));
+      expect(ctrl.diagnostics.value.filteredPressure, greaterThan(0.0));
+
+      // Move 1 (> 100ms later): pressure 512 in [0..1024] -> norm 0.5.
+      router.handlePointerMove(
+        PointerMoveEvent(
+          pointer: 50,
+          kind: PointerDeviceKind.stylus,
+          position: p1,
+          pressure: 512.0,
+          pressureMin: 0.0,
+          pressureMax: 1024.0,
+          timeStamp: const Duration(milliseconds: 120),
+        ),
+      );
+      expect(ctrl.diagnostics.value.rawPressure, closeTo(512.0, 1e-6));
+      expect(ctrl.diagnostics.value.pressureMin, closeTo(0.0, 1e-6));
+      expect(ctrl.diagnostics.value.pressureMax, closeTo(1024.0, 1e-6));
+      expect(ctrl.diagnostics.value.lastPressure, closeTo(0.5, 1e-6));
+      expect(
+        ctrl.diagnostics.value.filteredPressure,
+        closeTo(ctrl.activePoints.last.pressure, 1e-6),
+      );
+
+      // Move 2 (> 100ms later): driver reports out-of-range 2048 in [0..1024].
+      // Raw telemetry must preserve 2048 faithfully while normalized clamps to 1.0.
+      router.handlePointerMove(
+        PointerMoveEvent(
+          pointer: 50,
+          kind: PointerDeviceKind.stylus,
+          position: p2,
+          pressure: 2048.0,
+          pressureMin: 0.0,
+          pressureMax: 1024.0,
+          timeStamp: const Duration(milliseconds: 250),
+        ),
+      );
+      expect(ctrl.diagnostics.value.rawPressure, closeTo(2048.0, 1e-6));
+      expect(ctrl.diagnostics.value.pressureMin, closeTo(0.0, 1e-6));
+      expect(ctrl.diagnostics.value.pressureMax, closeTo(1024.0, 1e-6));
+      expect(ctrl.diagnostics.value.lastPressure, closeTo(1.0, 1e-6));
+      expect(
+        ctrl.diagnostics.value.filteredPressure,
+        closeTo(ctrl.activePoints.last.pressure, 1e-6),
+      );
+
+      router.handlePointerUp(
+        PointerUpEvent(
+          pointer: 50,
+          kind: PointerDeviceKind.stylus,
+          position: p2,
+          pressure: 0.0,
+          pressureMin: 0.0,
+          pressureMax: 1024.0,
+          timeStamp: const Duration(milliseconds: 270),
+        ),
+      );
+    });
   });
 
   testWidgets(

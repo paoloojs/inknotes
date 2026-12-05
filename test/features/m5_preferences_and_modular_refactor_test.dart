@@ -46,7 +46,7 @@ void main() {
         streamline: 0.25,
         pressureSensitivity: 0.85,
         simulatePressure: false,
-        scribbleToEraseEnabled: false,
+        scribbleToEraseEnabled: true,
         scribbleEraseShapesAndHighlighters: false,
         holdToShapeEnabled: false,
         selectedShapeKind: PresetShapeKind.arrow,
@@ -81,7 +81,7 @@ void main() {
       expect(reloaded.streamline, closeTo(0.25, 1e-6));
       expect(reloaded.pressureSensitivity, closeTo(0.85, 1e-6));
       expect(reloaded.simulatePressure, isFalse);
-      expect(reloaded.scribbleToEraseEnabled, isFalse);
+      expect(reloaded.scribbleToEraseEnabled, isTrue);
       expect(reloaded.scribbleEraseShapesAndHighlighters, isFalse);
       expect(reloaded.holdToShapeEnabled, isFalse);
       expect(reloaded.selectedShapeKind, equals(PresetShapeKind.arrow));
@@ -163,6 +163,74 @@ void main() {
       expect(restored.streamline, closeTo(0.18, 1e-6));
       expect(restored.scrollDirection, equals(PageScrollDirection.horizontal));
       expect(restored.rejectTouchForDrawing, isFalse);
+    });
+
+    test(
+        'migrates v0.2.0 preferences.json propagating global holdToShapeEnabled and streamline to all 3 pen slots',
+        () {
+      // Case A: v0.2.0 JSON with penSlots lacking per-slot holdToShapeEnabled / streamline.
+      final legacyWithSlots = <String, dynamic>{
+        'version': 1,
+        'activeMode': 'fountainPen',
+        'lastPenMode': 'fountainPen',
+        'holdToShapeEnabled': false,
+        'streamline': 0.25,
+        'penSlots': <Map<String, Object?>>[
+          <String, Object?>{
+            'penMode': 'fountainPen',
+            'colorArgb': 0xFF1A1D24,
+            'colorFollowsTheme': true,
+            'width': 2.6,
+            'lineType': 'solid',
+            'pressureSensitivity': 0.72,
+          },
+          <String, Object?>{
+            'penMode': 'ballpoint',
+            'colorArgb': 0xFF1D4ED8,
+            'colorFollowsTheme': false,
+            'width': 2.2,
+            'lineType': 'solid',
+            'pressureSensitivity': 0.72,
+          },
+          <String, Object?>{
+            'penMode': 'fountainPen',
+            'colorArgb': 0xFFDC2626,
+            'colorFollowsTheme': false,
+            'width': 2.2,
+            'lineType': 'solid',
+            'pressureSensitivity': 0.72,
+          },
+        ],
+      };
+
+      final migrated = EditorPreferencesStore.fromJson(legacyWithSlots);
+      expect(migrated.holdToShapeEnabled, isFalse);
+      expect(migrated.streamline, closeTo(0.25, 1e-6));
+      expect(migrated.penSlots.length, 3);
+      for (var i = 0; i < 3; i++) {
+        expect(
+          migrated.penSlots[i].holdToShapeEnabled,
+          isFalse,
+          reason: 'slot $i must inherit global holdToShapeEnabled=false',
+        );
+        expect(
+          migrated.penSlots[i].streamline,
+          closeTo(0.25, 1e-6),
+          reason: 'slot $i must inherit global streamline=0.25',
+        );
+      }
+
+      // Case B: v0.2.0 JSON without penSlots list at all.
+      final legacyNoSlots = <String, dynamic>{
+        'version': 1,
+        'holdToShapeEnabled': false,
+        'streamline': 0.30,
+      };
+      final migratedNoSlots = EditorPreferencesStore.fromJson(legacyNoSlots);
+      for (var i = 0; i < 3; i++) {
+        expect(migratedNoSlots.penSlots[i].holdToShapeEnabled, isFalse);
+        expect(migratedNoSlots.penSlots[i].streamline, closeTo(0.30, 1e-6));
+      }
     });
   });
 

@@ -313,6 +313,8 @@ void main() {
         Vec2(142, 112),
         Vec2(110, 114),
         Vec2(60, 116),
+        Vec2(100, 118),
+        Vec2(140, 120),
       ];
       ctrl.startPointer(
         pointerId: 10,

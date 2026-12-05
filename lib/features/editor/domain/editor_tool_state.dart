@@ -289,7 +289,7 @@ final class EditorToolState {
     this.streamline = 0.0,
     this.pressureSensitivity = 0.72,
     this.simulatePressure = true,
-    this.scribbleToEraseEnabled = true,
+    this.scribbleToEraseEnabled = false,
     this.scribbleEraseShapesAndHighlighters = true,
     this.holdToShapeEnabled = true,
     this.selectedShapeKind = PresetShapeKind.square,
@@ -388,7 +388,7 @@ final class EditorToolState {
   /// highlighter strokes in the same undoable action.
   final bool scribbleEraseShapesAndHighlighters;
 
-  /// Pen gesture: holding the nib stationary ~450ms snaps to line/shape.
+  /// Pen gesture: holding the nib stationary ~550ms snaps to line/shape.
   final bool holdToShapeEnabled;
 
   /// Preset shape tool configuration.
