@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-05
+
+### Added
+
+- **Milestone 11 — Vertical Insert Space (`SpaceCut`, shortcut `I`):**
+  - Added a dedicated `SpaceCutSession` gesture tool to drag a horizontal cut line downward (opening vertical space) or upward (compacting space), shifting all strokes and `PageObject`s below the cut line together in a single atomic per-page Undo/Redo command while leaving PDF backgrounds untouched.
+  - Added zero-`setState()` live drag preview (cut line, shaded delta band, and live visual shift) plus toolbar entry and context-aware `I` shortcut.
+- **Milestone 12 — Virtual Ruler, Set Squares (`45°/45°`, `30°/60°`) & Protractor (shortcut `R`):**
+  - Added a pure-Dart geometric engine (`ruler_engine.dart`) powering a draggable/rotatable **Ruler** with zoom-calibrated `cm` ticks and magnetic `0°/45°/90°` angle snapping, **45°/45°/90°** and **30°/60°/90° Set Squares** snapping along all 3 edges, and a **0°–180° Protractor** with circular-arc and straight-base snapping.
+  - Added quick-tap `45°`/`90°` incremental rotation, toolbar selector, context-aware `R` shortcut, and O(1) zero-overhead bypass whenever geometry tools are hidden.
+- **Milestone 13 — Infinite Whiteboard (`whiteboard`):**
+  - Added unbounded 2D canvas mode (`notebookType == 'whiteboard'`) supporting arbitrary positive and negative coordinates across strokes, page objects, eraser, lasso, and geometry tools while reusing the existing `INK1` v3 binary format and Drift schema.
+  - Added viewport-aligned procedural infinite backgrounds (Grid, Fine Grid, Dotted, Engineering Grid, Isometric, Hexagonal), extended **`15%–500%`** zoom with unconstrained panning, **Fit to Content** (`F`), toggleable interactive **Minimap** (`M`), and bounding-box vector PDF export.
+- **Milestone 14 — Pure-Dart Offline LaTeX Equations & Study Tape:**
+  - **Offline LaTeX Equations (`EquationPageObject`, shortcut `Q`):** Added a zero-dependency pure-Dart LaTeX parser and layout renderer (`latex_engine.dart` + `latex_painter.dart`) with a live-preview `EquationEditorDialog`, clickable STEM quick-insert chips, unified per-page Undo/Redo, and crisp vector PDF export.
+  - **Study Tape (`TapePageObject`, shortcut `K`):** Added active-recall opaque covering bands with 5-color palette, single-tap **tap-to-reveal** working in both Edit and **Read-Only** modes, and a reactive per-page **Show All / Hide All Study Tape** toolbar toggle.
+
+### Changed
+
+- **Documentation (`README.md`):** Updated positioning to explicitly highlight the Windows-first offline-first target, clarified OS-level vs. `PointerDeviceKind` palm rejection behavior, added real `tool/benchmark_incremental_outline.dart` ink engine benchmarks, and documented current **Known Limitations**.
+
 ## [0.4.0] - 2026-12-05
 
 ### Added
@@ -123,7 +144,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/paoloojs/inknotes/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/paoloojs/inknotes/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/paoloojs/inknotes/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/paoloojs/inknotes/compare/v0.2.0...v0.2.1
