@@ -507,5 +507,21 @@
   "toolbarInsertSpace": "Spazio",
   "toolbarInsertSpaceTooltip": "Inserisci o compatta spazio verticale (I)",
   "shortcutInsertSpace": "Inserisci spazio verticale",
-  "spaceCutDeltaLabel": "{delta} pt"
+  "spaceCutDeltaLabel": "{delta} pt",
+
+  "toolbarGeometryTools": "Righello",
+  "toolbarGeometryToolsTooltip": "Righello virtuale, squadre e goniometro (R)",
+  "geometryToolRuler": "Righello",
+  "geometryToolSetSquare45": "Squadra 45°",
+  "geometryToolSetSquare3060": "Squadra 30°/60°",
+  "geometryToolProtractor": "Goniometro",
+  "geometryToolRotate45": "+45°",
+  "geometryToolRotate90": "+90°",
+  "geometryToolRotate45Tooltip": "Ruota +45°",
+  "geometryToolRotate90Tooltip": "Ruota +90°",
+  "geometryToolRotateHandleTooltip": "Trascina per ruotare (aggancio a 0°/45°/90°)",
+  "geometryToolHideTooltip": "Nascondi strumento geometrico (R)",
+  "shortcutGeometryTool": "Mostra/nascondi righello e strumenti geometrici",
+  "geometryReadoutCm": "{value} cm",
+  "geometryReadoutDeg": "{value}°"
 }

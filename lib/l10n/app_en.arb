@@ -813,5 +813,31 @@
     "placeholders": {
       "delta": {"type": "String"}
     }
+  },
+
+  "toolbarGeometryTools": "Ruler",
+  "toolbarGeometryToolsTooltip": "Virtual ruler, set squares & protractor (R)",
+  "geometryToolRuler": "Ruler",
+  "geometryToolSetSquare45": "45° Square",
+  "geometryToolSetSquare3060": "30°/60° Square",
+  "geometryToolProtractor": "Protractor",
+  "geometryToolRotate45": "+45°",
+  "geometryToolRotate90": "+90°",
+  "geometryToolRotate45Tooltip": "Rotate +45°",
+  "geometryToolRotate90Tooltip": "Rotate +90°",
+  "geometryToolRotateHandleTooltip": "Drag to rotate (snaps to 0°/45°/90°)",
+  "geometryToolHideTooltip": "Hide geometry tool (R)",
+  "shortcutGeometryTool": "Toggle virtual ruler & geometry tools",
+  "geometryReadoutCm": "{value} cm",
+  "@geometryReadoutCm": {
+    "placeholders": {
+      "value": {"type": "String"}
+    }
+  },
+  "geometryReadoutDeg": "{value}°",
+  "@geometryReadoutDeg": {
+    "placeholders": {
+      "value": {"type": "String"}
+    }
   }
 }

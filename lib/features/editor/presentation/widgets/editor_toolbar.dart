@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/editor_tool_state.dart';
+import '../../state/canvas_controller.dart';
 import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
 import 'toolbar/scrollable_toolbar_center.dart';
@@ -111,6 +112,21 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
   void _selectNonPenMode(EditorActiveMode mode, EditorToolNotifier notifier) {
     notifier.selectMode(mode);
     _closeAllPopovers();
+  }
+
+  void _handleGeometryToolTap(
+    CanvasController canvasController,
+    EditorToolState state,
+  ) {
+    if (state.readOnlyMode) return;
+    final geometryTool = canvasController.geometryTool;
+    if (!geometryTool.isVisible) {
+      geometryTool.setVisible(true);
+      setState(() => _activePopover = ToolbarPopoverKind.geometry);
+    } else {
+      geometryTool.setVisible(false);
+      _closeAllPopovers();
+    }
   }
 
   @override
@@ -228,6 +244,8 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                             notifier,
                             openOnSelect: true,
                           ),
+                          onGeometryToolTap: () =>
+                              _handleGeometryToolTap(canvasController, state),
                           onSelectNonPenMode: (mode) =>
                               _selectNonPenMode(mode, notifier),
                           onInsertImageTap: () {

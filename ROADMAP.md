@@ -34,7 +34,7 @@
 | | **M9** | Outline/TOC (Manual + PDF TOC), Jump to Page N, In-Notebook Search & PDF Reading Filters | Medium | Completed |
 | | **M10** | Library Polish (Grid/List, Pinned, Folders on Top, Page Presets, Engineering/Isometric/Cornell) & Shortcuts | Medium | Completed |
 | **Block 3**<br>*STEM & Productivity* | **M11** | Vertical Insert Space Tool (`SpaceCut`) for Strokes & Page Objects | Medium | Completed |
-| | **M12** | Virtual Ruler, Set Squares (45°/30°/60°) & Protractor with Geometric Snapping (`cm` / `°`) | Medium | Planned |
+| | **M12** | Virtual Ruler, Set Squares (45°/30°/60°) & Protractor with Geometric Snapping (`cm` / `°`) | Medium | Completed |
 | | **M13** | Infinite Whiteboard (`whiteboard`) with Unbounded 2D Canvas, Grid & Minimap | High | Planned |
 | | **M14** | Pure-Dart Offline LaTeX Equations (`EquationPageObject`) & Study Tape (Page Show/Hide All) | Medium | Planned |
 | | **M15** | Hold-to-Shape Upgrades, Parametric STEM Shapes Pack & Flexible/Bulk PDF Export | Medium | Planned |
@@ -110,7 +110,7 @@
 - **Goal:** Drag a horizontal cut line downward or upward to open or compact vertical space, shifting all strokes and `PageObject`s below the cut line together in a single atomic Undo/Redo step (keeping PDF backgrounds intact).
 - **Complexity:** Medium
 
-### M12 — Virtual Ruler, Set Squares & Protractor (`Ruler`, `Set Squares` & `Protractor`)
+### M12 — Virtual Ruler, Set Squares & Protractor (`Ruler`, `Set Squares` & `Protractor`) *(Completed)*
 - **Goal:** Pure-Dart geometric snapping engine (`ruler_engine.dart`) with draggable/rotatable straight ruler (cm ticks scaled to zoom, 0°/45°/90° snap), **Set Squares** (`45°/45°` and `30°/60°` technical triangles), and protractor (degree dial and circular arc snapping), with quick tap gestures for 45°/90° incremental rotation and zero overhead when hidden.
 - **Complexity:** Medium
 

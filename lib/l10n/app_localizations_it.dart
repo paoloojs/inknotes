@@ -1581,4 +1581,56 @@ class AppLocalizationsIt extends AppLocalizations {
   String spaceCutDeltaLabel(String delta) {
     return '$delta pt';
   }
+
+  @override
+  String get toolbarGeometryTools => 'Righello';
+
+  @override
+  String get toolbarGeometryToolsTooltip =>
+      'Righello virtuale, squadre e goniometro (R)';
+
+  @override
+  String get geometryToolRuler => 'Righello';
+
+  @override
+  String get geometryToolSetSquare45 => 'Squadra 45°';
+
+  @override
+  String get geometryToolSetSquare3060 => 'Squadra 30°/60°';
+
+  @override
+  String get geometryToolProtractor => 'Goniometro';
+
+  @override
+  String get geometryToolRotate45 => '+45°';
+
+  @override
+  String get geometryToolRotate90 => '+90°';
+
+  @override
+  String get geometryToolRotate45Tooltip => 'Ruota +45°';
+
+  @override
+  String get geometryToolRotate90Tooltip => 'Ruota +90°';
+
+  @override
+  String get geometryToolRotateHandleTooltip =>
+      'Trascina per ruotare (aggancio a 0°/45°/90°)';
+
+  @override
+  String get geometryToolHideTooltip => 'Nascondi strumento geometrico (R)';
+
+  @override
+  String get shortcutGeometryTool =>
+      'Mostra/nascondi righello e strumenti geometrici';
+
+  @override
+  String geometryReadoutCm(String value) {
+    return '$value cm';
+  }
+
+  @override
+  String geometryReadoutDeg(String value) {
+    return '$value°';
+  }
 }

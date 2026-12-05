@@ -2863,6 +2863,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{delta} pt'**
   String spaceCutDeltaLabel(String delta);
+
+  /// No description provided for @toolbarGeometryTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Ruler'**
+  String get toolbarGeometryTools;
+
+  /// No description provided for @toolbarGeometryToolsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual ruler, set squares & protractor (R)'**
+  String get toolbarGeometryToolsTooltip;
+
+  /// No description provided for @geometryToolRuler.
+  ///
+  /// In en, this message translates to:
+  /// **'Ruler'**
+  String get geometryToolRuler;
+
+  /// No description provided for @geometryToolSetSquare45.
+  ///
+  /// In en, this message translates to:
+  /// **'45° Square'**
+  String get geometryToolSetSquare45;
+
+  /// No description provided for @geometryToolSetSquare3060.
+  ///
+  /// In en, this message translates to:
+  /// **'30°/60° Square'**
+  String get geometryToolSetSquare3060;
+
+  /// No description provided for @geometryToolProtractor.
+  ///
+  /// In en, this message translates to:
+  /// **'Protractor'**
+  String get geometryToolProtractor;
+
+  /// No description provided for @geometryToolRotate45.
+  ///
+  /// In en, this message translates to:
+  /// **'+45°'**
+  String get geometryToolRotate45;
+
+  /// No description provided for @geometryToolRotate90.
+  ///
+  /// In en, this message translates to:
+  /// **'+90°'**
+  String get geometryToolRotate90;
+
+  /// No description provided for @geometryToolRotate45Tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate +45°'**
+  String get geometryToolRotate45Tooltip;
+
+  /// No description provided for @geometryToolRotate90Tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate +90°'**
+  String get geometryToolRotate90Tooltip;
+
+  /// No description provided for @geometryToolRotateHandleTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to rotate (snaps to 0°/45°/90°)'**
+  String get geometryToolRotateHandleTooltip;
+
+  /// No description provided for @geometryToolHideTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide geometry tool (R)'**
+  String get geometryToolHideTooltip;
+
+  /// No description provided for @shortcutGeometryTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle virtual ruler & geometry tools'**
+  String get shortcutGeometryTool;
+
+  /// No description provided for @geometryReadoutCm.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} cm'**
+  String geometryReadoutCm(String value);
+
+  /// No description provided for @geometryReadoutDeg.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}°'**
+  String geometryReadoutDeg(String value);
 }
 
 class _AppLocalizationsDelegate

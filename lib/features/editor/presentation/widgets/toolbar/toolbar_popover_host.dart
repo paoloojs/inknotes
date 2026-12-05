@@ -6,6 +6,7 @@ import '../../../state/canvas_controller.dart';
 import '../../../state/editor_providers.dart';
 import '../../../state/notebook_editor_controller.dart';
 import '../eraser_settings_popover.dart';
+import '../geometry_tool_popover.dart';
 import '../highlighter_settings_popover.dart';
 import '../lasso_settings_popover.dart';
 import '../pen_settings_popover.dart';
@@ -19,6 +20,7 @@ enum ToolbarPopoverKind {
   eraser,
   lasso,
   shape,
+  geometry,
   tuning,
 }
 
@@ -93,6 +95,22 @@ class ToolbarPopoverHost extends StatelessWidget {
           state: state,
           notifier: notifier,
           onClose: onClose,
+        ),
+      ToolbarPopoverKind.geometry when !state.readOnlyMode =>
+        ValueListenableBuilder<bool>(
+          valueListenable: canvasController.geometryTool.visibleListenable,
+          builder: (context, isGeometryVisible, _) {
+            if (!isGeometryVisible) return const SizedBox.shrink();
+            return GeometryToolPopover(
+              controller: canvasController.geometryTool,
+              isDark: isDark,
+              barBg: barBg,
+              barBorder: barBorder,
+              fgPrimary: fgPrimary,
+              fgMuted: fgMuted,
+              onClose: onClose,
+            );
+          },
         ),
       ToolbarPopoverKind.tuning => ToolTuningPanel(
           state: state,

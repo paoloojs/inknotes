@@ -34,6 +34,7 @@ class ToolbarCenterTools extends StatelessWidget {
     required this.onEraserTap,
     required this.onLassoTap,
     required this.onShapeTap,
+    required this.onGeometryToolTap,
     required this.onSelectNonPenMode,
     required this.onInsertImageTap,
     required this.onResetZoom,
@@ -54,6 +55,7 @@ class ToolbarCenterTools extends StatelessWidget {
   final VoidCallback onEraserTap;
   final VoidCallback onLassoTap;
   final VoidCallback onShapeTap;
+  final VoidCallback onGeometryToolTap;
   final ValueChanged<EditorActiveMode> onSelectNonPenMode;
   final VoidCallback onInsertImageTap;
   final VoidCallback onResetZoom;
@@ -185,6 +187,26 @@ class ToolbarCenterTools extends StatelessWidget {
           horizontalPadding: 7.5,
           fontWeight: FontWeight.w600,
           onTap: onShapeTap,
+        ),
+
+        // Virtual Ruler / Set Squares / Protractor dropdown
+        ValueListenableBuilder<bool>(
+          valueListenable: canvasController.geometryTool.visibleListenable,
+          builder: (context, isRulerVisible, _) => ToolbarDropdownToolButton(
+            key: const Key('toolbar_ruler_button'),
+            tooltip: l10n.toolbarGeometryToolsTooltip,
+            icon: Icons.straighten_rounded,
+            label: l10n.toolbarGeometryTools,
+            selected: isRulerVisible && !state.readOnlyMode,
+            isPopoverOpen: activePopover == ToolbarPopoverKind.geometry &&
+                isRulerVisible &&
+                !state.readOnlyMode,
+            fgPrimary: fgPrimary,
+            fgMuted: fgMuted,
+            horizontalPadding: 7.5,
+            fontWeight: FontWeight.w600,
+            onTap: onGeometryToolTap,
+          ),
         ),
 
         Tooltip(

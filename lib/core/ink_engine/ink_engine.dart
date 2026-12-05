@@ -17,5 +17,6 @@ export 'spatial/quad_tree.dart';
 export 'spatial/spatial_index.dart';
 export 'tools/eraser_engine.dart';
 export 'tools/lasso_engine.dart';
+export 'tools/ruler_engine.dart';
 export 'tools/scribble_detector.dart';
 export 'tools/shape_recognizer.dart';

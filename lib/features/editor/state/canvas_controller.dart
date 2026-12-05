@@ -17,6 +17,7 @@ import 'input_diagnostics.dart';
 import 'page_objects_bridge.dart';
 import 'sessions/stroke_session.dart';
 import 'tools/eraser_hover.dart';
+import 'tools/geometry_tool_controller.dart';
 import 'tools/laser_trail.dart';
 import 'tools/lasso_selection_controller.dart';
 
@@ -69,6 +70,10 @@ final class CanvasController implements CanvasHost {
   final EraserHover _eraserHover = EraserHover();
   late final LassoSelectionController _lassoSelection =
       LassoSelectionController(this);
+  late final GeometryToolController _geometryTool = GeometryToolController(
+    pageWidth: document.pageWidth,
+    pageHeight: document.pageHeight,
+  );
   late final CanvasGestureRouter _gestureRouter = CanvasGestureRouter(
     host: this,
     diagnosticsTracker: _diagnosticsTracker,
@@ -78,6 +83,7 @@ final class CanvasController implements CanvasHost {
     clearLassoSelection: clearLassoSelection,
     spaceCutPreview: _spaceCutPreview,
     spaceCutActive: _spaceCutActive,
+    geometryTool: _geometryTool,
   );
 
   Listenable get activeLayerListenable => _activeLayerSignal;
@@ -86,6 +92,7 @@ final class CanvasController implements CanvasHost {
   ValueListenable<SpaceCutPreviewState?> get spaceCutPreview =>
       _spaceCutPreview;
   ValueListenable<bool> get spaceCutActiveListenable => _spaceCutActive;
+  GeometryToolController get geometryTool => _geometryTool;
   @override
   ValueNotifier<InputDiagnostics> get diagnostics =>
       _diagnosticsTracker.notifier;
@@ -356,6 +363,7 @@ final class CanvasController implements CanvasHost {
     _spaceCutPreview.dispose();
     _spaceCutActive.dispose();
     _laserTrail.dispose();
+    _geometryTool.dispose();
     inkCache.dispose();
     committedLayerVersion.dispose();
     _activeLayerSignal.dispose();

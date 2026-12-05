@@ -1570,4 +1570,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String spaceCutDeltaLabel(String delta) {
     return '$delta pt';
   }
+
+  @override
+  String get toolbarGeometryTools => 'Ruler';
+
+  @override
+  String get toolbarGeometryToolsTooltip =>
+      'Virtual ruler, set squares & protractor (R)';
+
+  @override
+  String get geometryToolRuler => 'Ruler';
+
+  @override
+  String get geometryToolSetSquare45 => '45° Square';
+
+  @override
+  String get geometryToolSetSquare3060 => '30°/60° Square';
+
+  @override
+  String get geometryToolProtractor => 'Protractor';
+
+  @override
+  String get geometryToolRotate45 => '+45°';
+
+  @override
+  String get geometryToolRotate90 => '+90°';
+
+  @override
+  String get geometryToolRotate45Tooltip => 'Rotate +45°';
+
+  @override
+  String get geometryToolRotate90Tooltip => 'Rotate +90°';
+
+  @override
+  String get geometryToolRotateHandleTooltip =>
+      'Drag to rotate (snaps to 0°/45°/90°)';
+
+  @override
+  String get geometryToolHideTooltip => 'Hide geometry tool (R)';
+
+  @override
+  String get shortcutGeometryTool => 'Toggle virtual ruler & geometry tools';
+
+  @override
+  String geometryReadoutCm(String value) {
+    return '$value cm';
+  }
+
+  @override
+  String geometryReadoutDeg(String value) {
+    return '$value°';
+  }
 }

@@ -19,6 +19,7 @@ import '../../rendering/space_cut_overlay_painter.dart';
 import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/viewport_controller.dart';
+import 'geometry_tool_overlay.dart';
 import 'lasso_floating_toolbar.dart';
 import 'page_objects_layer.dart';
 
@@ -161,6 +162,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     PageSlot slot, {
     required bool isActive,
     required bool objectsInteractive,
+    required bool readOnlyMode,
     required PdfReadingFilter pdfReadingFilter,
   }) {
     final page = slot.page;
@@ -355,6 +357,30 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                     ),
                   ),
                 ),
+
+                // Layer 3c: Interactive Virtual Geometry Tools
+                // (Ruler, 45°/30°60° Set Squares, Protractor). Mounted
+                // conditionally via ValueListenableBuilder (zero idle overhead).
+                ValueListenableBuilder<bool>(
+                  valueListenable:
+                      page.canvasController.geometryTool.visibleListenable,
+                  builder: (context, isGeometryVisible, _) {
+                    if (!isGeometryVisible) return const SizedBox.shrink();
+                    return GeometryToolOverlay(
+                      controller: page.canvasController.geometryTool,
+                      pageWidth: page.width,
+                      pageHeight: page.height,
+                      isDarkBackground: page.isDarkBackground,
+                      interactive: !readOnlyMode,
+                      zoomListenable: widget.zoomNotifier,
+                      onClaimPointer: (pointerId) =>
+                          _inputRouter.claimObjectPointer(
+                        pointerId,
+                        pageIndex: slot.index,
+                      ),
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -452,6 +478,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                             slot,
                             isActive: slot.index == activeIndex,
                             objectsInteractive: objectsInteractive,
+                            readOnlyMode: toolState.readOnlyMode,
                             pdfReadingFilter: toolState.pdfReadingFilter,
                           ),
                         ),

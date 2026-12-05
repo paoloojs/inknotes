@@ -6,9 +6,9 @@ import '../../domain/editor_tool_state.dart';
 /// Context-aware hardware keyboard shortcut dispatcher for the multi-page editor.
 ///
 /// Enforces a strict [EditableText] / modal-route focus guard so single-key
-/// tool shortcuts (`1`, `2`, `3`, `H`, `E`, `L`, `S`, `I`, `T`, `?`, `F11`) and
-/// canvas editing shortcuts never hijack typing inside text boxes, sticky
-/// notes, the floating search bar, or modal dialogs.
+/// tool shortcuts (`1`, `2`, `3`, `H`, `E`, `L`, `S`, `I`, `T`, `R`, `?`,
+/// `F11`) and canvas editing shortcuts never hijack typing inside text boxes,
+/// sticky notes, the floating search bar, or modal dialogs.
 class EditorKeyboardShortcutsHandler {
   EditorKeyboardShortcutsHandler({
     required this.getContext,
@@ -32,6 +32,7 @@ class EditorKeyboardShortcutsHandler {
     required this.onZoomReset,
     required this.onToggleZenMode,
     required this.onShowShortcutsHelp,
+    this.onToggleGeometryTool,
     bool Function()? isControlPressed,
     bool Function()? isMetaPressed,
     bool Function()? isShiftPressed,
@@ -66,6 +67,7 @@ class EditorKeyboardShortcutsHandler {
   final VoidCallback onZoomReset;
   final VoidCallback onToggleZenMode;
   final VoidCallback onShowShortcutsHelp;
+  final VoidCallback? onToggleGeometryTool;
 
   final bool Function() _isControlPressed;
   final bool Function() _isMetaPressed;
@@ -253,6 +255,12 @@ class EditorKeyboardShortcutsHandler {
     if (slotIndex != null) {
       if (isReadOnly()) return false;
       onSelectPenSlot(slotIndex);
+      return true;
+    }
+
+    if (key == LogicalKeyboardKey.keyR) {
+      if (isReadOnly() || onToggleGeometryTool == null) return false;
+      onToggleGeometryTool!();
       return true;
     }
 

@@ -15,6 +15,7 @@ import 'sessions/shape_create_session.dart';
 import 'sessions/space_cut_session.dart';
 import 'sessions/stroke_session.dart';
 import 'tools/eraser_hover.dart';
+import 'tools/geometry_tool_controller.dart';
 import 'tools/laser_trail.dart';
 import 'tools/lasso_selection_controller.dart';
 
@@ -30,6 +31,7 @@ final class CanvasGestureRouter {
     required this._clearLassoSelection,
     required this._spaceCutPreview,
     required this._spaceCutActive,
+    required this._geometryTool,
   });
 
   final CanvasHost _host;
@@ -40,6 +42,7 @@ final class CanvasGestureRouter {
   final void Function() _clearLassoSelection;
   final ValueNotifier<SpaceCutPreviewState?> _spaceCutPreview;
   final ValueNotifier<bool> _spaceCutActive;
+  final GeometryToolController _geometryTool;
 
   GestureSession? _activeSession;
   int? _activePointerId;
@@ -164,6 +167,7 @@ final class CanvasGestureRouter {
           toolState.scribbleEraseShapesAndHighlighters,
       holdToShapeEnabled: toolState.holdToShapeEnabled,
       zoom: zoom,
+      geometryTool: _geometryTool.isVisible ? _geometryTool : null,
     );
     _activeSession = strokeSession;
     recordStart(

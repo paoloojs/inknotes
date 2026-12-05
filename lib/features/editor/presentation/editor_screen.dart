@@ -107,6 +107,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       onZoomReset: () => _canvasKey.currentState?.resetViewport(),
       onToggleZenMode: _toggleZenMode,
       onShowShortcutsHelp: () => unawaited(_handleShowShortcutsHelp()),
+      onToggleGeometryTool: () {
+        if (_notebookController.hasPages) {
+          _notebookController.currentPage.canvasController.geometryTool
+              .toggleVisible();
+        }
+      },
     );
     HardwareKeyboard.instance.addHandler(_shortcutsHandler.handleKeyEvent);
   }

@@ -8,6 +8,7 @@ import '../../../../core/ink_engine/ink_engine.dart';
 import '../../domain/page_objects.dart';
 import '../../rendering/stroke_renderer.dart';
 import '../canvas_host.dart';
+import '../tools/geometry_tool_controller.dart';
 import 'gesture_session.dart';
 
 enum _StrokeSubState { drawing, shapeAdjust }
@@ -29,15 +30,42 @@ final class StrokeSession implements GestureSession {
     required this._scribbleEraseShapesAndHighlighters,
     required this._holdToShapeEnabled,
     double zoom = 1.0,
+    GeometryToolController? geometryTool,
   })  : _activeStyle = (hasHardwarePressure && style.simulatePressure)
             ? style.copyWith(simulatePressure: false)
             : style,
         _scribbleEnabled = scribbleToEraseEnabled,
-        _holdAnchorPos = startPos,
         _holdTimerStartTsMicros = timestampMicros,
         _holdStillnessRadiusSq = _stillnessRadiusSqForZoom(zoom) {
+    var effectiveStartPos = startPos;
+    if (geometryTool != null && geometryTool.isVisible) {
+      final snapThreshold =
+          (RulerEngine.defaultSnapThresholdPt / zoom.clamp(0.75, 2.5))
+              .clamp(10.0, 26.0);
+      final lock = RulerEngine.findSnapTarget(
+        startPos,
+        geometryTool.state,
+        thresholdPt: snapThreshold,
+      );
+      if (lock != null) {
+        _geometryTool = geometryTool;
+        _snapLock = lock;
+        effectiveStartPos = lock.anchorPoint;
+        geometryTool.updateSnapReadout(
+          GeometrySnapReadout(
+            lock: lock,
+            currentPoint: lock.anchorPoint,
+            distanceCm: lock.kind == GeometrySnapKind.segment ? 0.0 : null,
+            angleDeg: lock.anchorAngleDeg,
+            sweepAngleDeg: lock.kind == GeometrySnapKind.arc ? 0.0 : null,
+          ),
+        );
+      }
+    }
+    _holdAnchorPos = effectiveStartPos;
+
     final effectiveStyle = _activeStyle!;
-    _recordMotionSample(startPos, timestampMicros);
+    _recordMotionSample(effectiveStartPos, timestampMicros);
     _inputFilter = StrokeInputFilter(
       style: effectiveStyle,
       hasHardwarePressure: hasHardwarePressure,
@@ -48,8 +76,8 @@ final class StrokeSession implements GestureSession {
         : null;
     final pt = _inputFilter!.push(
       StrokePoint(
-        x: startPos.x,
-        y: startPos.y,
+        x: effectiveStartPos.x,
+        y: effectiveStartPos.y,
         pressure: pressure,
         tiltX: tiltX,
         tiltY: tiltY,
@@ -104,6 +132,8 @@ final class StrokeSession implements GestureSession {
   Vec2? _holdAnchorPos;
   int _holdTimerStartTsMicros;
   RecognizedShape? _recognizedShape;
+  GeometryToolController? _geometryTool;
+  GeometrySnapLock? _snapLock;
 
   StrokeStyle? get activeStyle => _activeStyle;
   List<StrokePoint> get activePoints => _activePoints;
@@ -204,7 +234,14 @@ final class StrokeSession implements GestureSession {
   void cancel() {
     _isClosed = true;
     _cancelHoldToShapeTimer();
+    _clearGeometrySnap();
     _resetVisualState();
+  }
+
+  void _clearGeometrySnap() {
+    _geometryTool?.clearSnapReadout();
+    _geometryTool = null;
+    _snapLock = null;
   }
 
   void _resetVisualState() {
@@ -250,22 +287,42 @@ final class StrokeSession implements GestureSession {
     if (filter == null || style == null) return;
 
     _rawSamplesInStroke++;
-    _recordMotionSample(sample.pagePos, sample.timestampMicros);
+
+    var pos = sample.pagePos;
+    final snapLock = _snapLock;
+    final geometryTool = _geometryTool;
+    if (snapLock != null && geometryTool != null) {
+      final snapped =
+          RulerEngine.projectPoint(sample.pagePos, geometryTool.state, snapLock);
+      pos = snapped.projectedPoint;
+      geometryTool.updateSnapReadout(
+        GeometrySnapReadout(
+          lock: snapLock,
+          currentPoint: pos,
+          distanceCm: snapped.distanceCm,
+          angleDeg: snapped.angleDeg,
+          sweepAngleDeg: snapped.sweepAngleDeg,
+        ),
+      );
+    }
+
+    _recordMotionSample(pos, sample.timestampMicros);
 
     // Monitor Hold-to-Shape stillness (550ms within zoom-aware radius).
-    if (_holdToShapeEnabled && _activePoints.length >= 4) {
+    // Skip while magnetically snapped to a geometry tool edge or arc.
+    if (snapLock == null && _holdToShapeEnabled && _activePoints.length >= 4) {
       final anchor = _holdAnchorPos;
       if (anchor == null ||
-          anchor.distanceSquaredTo(sample.pagePos) > _holdStillnessRadiusSq) {
-        _holdAnchorPos = sample.pagePos;
+          anchor.distanceSquaredTo(pos) > _holdStillnessRadiusSq) {
+        _holdAnchorPos = pos;
         _restartHoldToShapeTimer(sample.timestampMicros);
       }
     }
 
     final accepted = filter.push(
       StrokePoint(
-        x: sample.pagePos.x,
-        y: sample.pagePos.y,
+        x: pos.x,
+        y: pos.y,
         pressure: sample.pressure,
         tiltX: sample.tiltX,
         tiltY: sample.tiltY,
@@ -366,6 +423,7 @@ final class StrokeSession implements GestureSession {
   void _tryTriggerHoldToShape() {
     if (_isClosed ||
         _subState != _StrokeSubState.drawing ||
+        _snapLock != null ||
         !_holdToShapeEnabled ||
         _activeStyle == null ||
         _activePoints.length < 4) {
@@ -441,6 +499,17 @@ final class StrokeSession implements GestureSession {
     _cancelHoldToShapeTimer();
     final filter = _inputFilter;
     final style = _activeStyle;
+    final wasSnapped = _snapLock != null;
+    var endPos = sample.pagePos;
+    if (_snapLock != null && _geometryTool != null) {
+      endPos = RulerEngine.projectPoint(
+        sample.pagePos,
+        _geometryTool!.state,
+        _snapLock!,
+      ).projectedPoint;
+    }
+    _clearGeometrySnap();
+
     if (filter != null && style != null && _activePoints.isNotEmpty) {
       // Avoid pen-up jump/shift: on stylus release, tablets often send a
       // lift-off PointerUpEvent at the same position as the last PointerMove
@@ -449,11 +518,11 @@ final class StrokeSession implements GestureSession {
       // stationary pen-up never re-pushes the same coordinate and snaps forward.
       final lastPt = _activePoints.last;
       final lastRawPos = filter.lastRawPosition ?? lastPt.position;
-      if (lastRawPos.distanceSquaredTo(sample.pagePos) > 4.0) {
+      if (lastRawPos.distanceSquaredTo(endPos) > 4.0) {
         final tail = filter.push(
           StrokePoint(
-            x: sample.pagePos.x,
-            y: sample.pagePos.y,
+            x: endPos.x,
+            y: endPos.y,
             pressure: lastPt.pressure,
             tiltX: sample.tiltX,
             tiltY: sample.tiltY,
@@ -469,7 +538,8 @@ final class StrokeSession implements GestureSession {
 
       // Check "Barrare per cancellare" (Scribble-to-erase) on both strokes and
       // preset ShapePageObjects in a single atomic Undo/Redo operation.
-      if (_scribbleEnabled &&
+      if (!wasSnapped &&
+          _scribbleEnabled &&
           ScribbleDetector.isScribbleGesture(_activePoints)) {
         final erasedStrokeIds = host.document.isEmpty
             ? const <String>[]
