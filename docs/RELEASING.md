@@ -167,3 +167,11 @@ Once verified, click **Publish release** on GitHub.
 - [ ] Confirm `CHANGELOG.md` retains an empty `## [Unreleased]` section at the top and that its `[Unreleased]` link points to `compare/vX.Y.Z...HEAD`.
 - [ ] Update milestone statuses in [`ROADMAP.md`](../ROADMAP.md) if any milestone completed in this release.
 - [ ] Confirm the latest CI run on `main` (and the next nightly `windows-verify` run) is green.
+
+### Post-Release: Winget Update
+
+Once the GitHub Release is published and the installer URL is live, submit the updated manifest to `microsoft/winget-pkgs` using `wingetcreate`:
+
+```powershell
+wingetcreate update paoloojs.InkNotes -v <VERSION> -u <SETUP_EXE_URL> -s
+```

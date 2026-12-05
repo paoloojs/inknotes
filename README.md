@@ -35,7 +35,15 @@ InkNotes is currently developed and verified **Windows-first**:
 
 Pre-built **Windows (x64)** binaries — both the **Installer** (`.exe`, no admin required) and the **Portable Archive** (`.zip`) with `SHA256SUMS.txt` — are available on the [**GitHub Releases**](https://github.com/paoloojs/inknotes/releases) page.
 
-> **Windows SmartScreen:** Because open-source builds are currently unsigned, Windows may show a SmartScreen warning on first run — click **More info → Run anyway** to launch InkNotes.
+<!-- Ready to activate once microsoft/winget-pkgs#498114 is merged:
+### Install via Windows Package Manager (`winget`)
+
+```powershell
+winget install paoloojs.InkNotes
+```
+-->
+
+> **Windows SmartScreen & Integrity:** Because open-source builds are currently unsigned while SignPath Foundation code signing is being onboarded, Windows may show a SmartScreen warning on first run — click **More info → Run anyway** to launch InkNotes. Always verify downloads against `SHA256SUMS.txt`; see [SECURITY.md](SECURITY.md) for our code signing and security policy.
 
 ---
 
@@ -198,7 +206,7 @@ flutter build apk --release --target-platform android-arm64
 - [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M13) and upcoming releases (M14–M20: Offline LaTeX & Study Tape, Parametric STEM Shapes & Bulk Export, Android Stylus & Packaging, Offline-First Sync, Zoombox & Spread View, Vector Elements & Hyperlinks).
 - [**CHANGELOG.md**](CHANGELOG.md) — Release history and notable changes in *Keep a Changelog* format.
 - [**CONTRIBUTING.md**](CONTRIBUTING.md) — Onboarding map, development workflow, benchmarks, code generation, and `.arb` translation guide.
-- [**SECURITY.md**](SECURITY.md) — Vulnerability reporting process and local-first security model.
+- [**SECURITY.md**](SECURITY.md) — Vulnerability reporting process, SignPath code signing policy, and local-first privacy model.
 - [**CODE_OF_CONDUCT.md**](CODE_OF_CONDUCT.md) — Community standards and collaboration guidelines.
 - [**AGENTS.md**](AGENTS.md) — Strict non-regression invariants, verification gates, and rules for contributors and AI coding agents.
 
