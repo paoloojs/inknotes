@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:uuid/uuid.dart';
@@ -27,17 +28,23 @@ final class StrokeSession implements GestureSession {
     required bool scribbleToEraseEnabled,
     required this._scribbleEraseShapesAndHighlighters,
     required this._holdToShapeEnabled,
-  })  : _activeStyle = style,
+    double zoom = 1.0,
+  })  : _activeStyle = (hasHardwarePressure && style.simulatePressure)
+            ? style.copyWith(simulatePressure: false)
+            : style,
         _scribbleEnabled = scribbleToEraseEnabled,
-        _holdAnchorPos = startPos {
-    // Keep calibrated minDistance = 0.5 untouched!
+        _holdAnchorPos = startPos,
+        _holdTimerStartTsMicros = timestampMicros,
+        _holdStillnessRadiusSq = _stillnessRadiusSqForZoom(zoom) {
+    final effectiveStyle = _activeStyle!;
+    _recordMotionSample(startPos, timestampMicros);
     _inputFilter = StrokeInputFilter(
-      style: style,
+      style: effectiveStyle,
       hasHardwarePressure: hasHardwarePressure,
-      minDistance: 0.5,
+      minDistance: StrokeInputFilter.zeroLagMinDistance,
     );
-    _outlineBuilder = IncrementalStrokeOutlineBuilder.supports(style)
-        ? IncrementalStrokeOutlineBuilder(style)
+    _outlineBuilder = IncrementalStrokeOutlineBuilder.supports(effectiveStyle)
+        ? IncrementalStrokeOutlineBuilder(effectiveStyle)
         : null;
     final pt = _inputFilter!.push(
       StrokePoint(
@@ -54,7 +61,7 @@ final class StrokeSession implements GestureSession {
       _activePoints.add(pt);
       _outlineBuilder?.add(pt);
       _activeOutline = _outlineBuilder?.tail() ??
-          StrokeOutlineBuilder.build(_activePoints, style);
+          StrokeOutlineBuilder.build(_activePoints, effectiveStyle);
     } else {
       _activeOutline = StrokeOutline.empty;
     }
@@ -63,12 +70,20 @@ final class StrokeSession implements GestureSession {
   }
 
   static const Uuid _uuid = Uuid();
-  static const Duration holdToShapeDuration = Duration(milliseconds: 450);
+  static const Duration holdToShapeDuration = Duration(milliseconds: 550);
+  static const int _holdVelocityWindowMicros = 250000;
+  static const double _maxHoldTriggerSpeedPtsPerSec = 8.0;
+
+  static double _stillnessRadiusSqForZoom(double zoom) {
+    final radius = 2.5 / zoom.clamp(0.5, 4.0);
+    return radius * radius;
+  }
 
   final CanvasHost host;
   final bool _scribbleEnabled;
   final bool _scribbleEraseShapesAndHighlighters;
   final bool _holdToShapeEnabled;
+  final double _holdStillnessRadiusSq;
 
   _StrokeSubState _subState = _StrokeSubState.drawing;
   bool _isClosed = false;
@@ -77,6 +92,8 @@ final class StrokeSession implements GestureSession {
   IncrementalStrokeOutlineBuilder? _outlineBuilder;
   StrokeStyle? _activeStyle;
   final List<StrokePoint> _activePoints = <StrokePoint>[];
+  final List<({Vec2 pos, int timestampMicros})> _recentMotionSamples =
+      <({Vec2 pos, int timestampMicros})>[];
   StrokeOutline _activeOutline = StrokeOutline.empty;
   bool _activeOutlineDirty = false;
   ui.Picture? _liveBakedPicture;
@@ -85,10 +102,13 @@ final class StrokeSession implements GestureSession {
   int _rawSamplesInStroke = 1;
   Timer? _holdToShapeTimer;
   Vec2? _holdAnchorPos;
+  int _holdTimerStartTsMicros;
   RecognizedShape? _recognizedShape;
 
   StrokeStyle? get activeStyle => _activeStyle;
   List<StrokePoint> get activePoints => _activePoints;
+  double? get lastFilteredPressure =>
+      _activePoints.isNotEmpty ? _activePoints.last.pressure : null;
 
   StrokeOutline get activeOutline {
     if (_activeOutlineDirty) {
@@ -190,6 +210,7 @@ final class StrokeSession implements GestureSession {
   void _resetVisualState() {
     _clearLiveBake();
     _activePoints.clear();
+    _recentMotionSamples.clear();
     _activeOutline = StrokeOutline.empty;
     _activeOutlineDirty = false;
     _activeStyle = null;
@@ -229,13 +250,15 @@ final class StrokeSession implements GestureSession {
     if (filter == null || style == null) return;
 
     _rawSamplesInStroke++;
+    _recordMotionSample(sample.pagePos, sample.timestampMicros);
 
-    // Monitor Hold-to-Shape stillness (~450ms within 4.5pt radius).
+    // Monitor Hold-to-Shape stillness (550ms within zoom-aware radius).
     if (_holdToShapeEnabled && _activePoints.length >= 4) {
       final anchor = _holdAnchorPos;
-      if (anchor == null || anchor.distanceSquaredTo(sample.pagePos) > 20.25) {
+      if (anchor == null ||
+          anchor.distanceSquaredTo(sample.pagePos) > _holdStillnessRadiusSq) {
         _holdAnchorPos = sample.pagePos;
-        _restartHoldToShapeTimer();
+        _restartHoldToShapeTimer(sample.timestampMicros);
       }
     }
 
@@ -260,8 +283,77 @@ final class StrokeSession implements GestureSession {
     host.notifyActiveLayer();
   }
 
-  void _restartHoldToShapeTimer() {
+  void _recordMotionSample(Vec2 pos, int timestampMicros) {
+    _recentMotionSamples.add((pos: pos, timestampMicros: timestampMicros));
+    final cutoff = timestampMicros - 700000;
+    while (_recentMotionSamples.length > 2 &&
+        _recentMotionSamples[1].timestampMicros < cutoff) {
+      _recentMotionSamples.removeAt(0);
+    }
+    if (_recentMotionSamples.length > 128) {
+      _recentMotionSamples.removeRange(0, _recentMotionSamples.length - 128);
+    }
+  }
+
+  double _recentAverageSpeedPtsPerSec() {
+    if (_recentMotionSamples.isEmpty) return 0.0;
+    final latestTs = _recentMotionSamples.last.timestampMicros;
+    final nowMicros = math.max(
+      latestTs,
+      _holdTimerStartTsMicros + holdToShapeDuration.inMicroseconds,
+    );
+    final windowStart = nowMicros - _holdVelocityWindowMicros;
+
+    var firstInWindowIdx = _recentMotionSamples.length;
+    for (var i = 0; i < _recentMotionSamples.length; i++) {
+      if (_recentMotionSamples[i].timestampMicros >= windowStart) {
+        firstInWindowIdx = i;
+        break;
+      }
+    }
+    if (firstInWindowIdx >= _recentMotionSamples.length) {
+      return 0.0;
+    }
+
+    var distance = 0.0;
+    Vec2 anchorPos;
+    if (firstInWindowIdx > 0) {
+      final prev = _recentMotionSamples[firstInWindowIdx - 1];
+      final curr = _recentMotionSamples[firstInWindowIdx];
+      final dt = curr.timestampMicros - prev.timestampMicros;
+      if (dt > 0) {
+        final frac =
+            ((windowStart - prev.timestampMicros) / dt).clamp(0.0, 1.0);
+        anchorPos = Vec2.lerp(prev.pos, curr.pos, frac);
+      } else {
+        anchorPos = curr.pos;
+      }
+      final entryDist = anchorPos.distanceTo(curr.pos);
+      if (entryDist >= 0.2) {
+        distance += entryDist;
+        anchorPos = curr.pos;
+      }
+    } else {
+      anchorPos = _recentMotionSamples[firstInWindowIdx].pos;
+    }
+
+    for (var i = firstInWindowIdx + 1; i < _recentMotionSamples.length; i++) {
+      final p = _recentMotionSamples[i].pos;
+      final d = anchorPos.distanceTo(p);
+      if (d >= 0.2) {
+        distance += d;
+        anchorPos = p;
+      }
+    }
+
+    const windowSec =
+        _holdVelocityWindowMicros / Duration.microsecondsPerSecond;
+    return distance / windowSec;
+  }
+
+  void _restartHoldToShapeTimer(int timestampMicros) {
     _holdToShapeTimer?.cancel();
+    _holdTimerStartTsMicros = timestampMicros;
     _holdToShapeTimer = Timer(holdToShapeDuration, _tryTriggerHoldToShape);
   }
 
@@ -277,6 +369,10 @@ final class StrokeSession implements GestureSession {
         !_holdToShapeEnabled ||
         _activeStyle == null ||
         _activePoints.length < 4) {
+      return;
+    }
+
+    if (_recentAverageSpeedPtsPerSec() >= _maxHoldTriggerSpeedPtsPerSec) {
       return;
     }
 
@@ -346,13 +442,14 @@ final class StrokeSession implements GestureSession {
     final filter = _inputFilter;
     final style = _activeStyle;
     if (filter != null && style != null && _activePoints.isNotEmpty) {
-      // Avoid pen-up jump/shift: on stylus release, Windows tablets often send
-      // a lift-off PointerUpEvent with 0 pressure or slight drift. Only append
-      // a final filtered sample if the pointer actually traveled further than
-      // 2.0 logical px since the last recorded move, inheriting the previous
-      // pressure so the tail never pinches or snaps on pen release.
+      // Avoid pen-up jump/shift: on stylus release, tablets often send a
+      // lift-off PointerUpEvent at the same position as the last PointerMove
+      // (with 0 pressure or slight drift). Compare against the last accepted
+      // RAW coordinate (not the lagged filtered nib when streamline > 0) so a
+      // stationary pen-up never re-pushes the same coordinate and snaps forward.
       final lastPt = _activePoints.last;
-      if (lastPt.position.distanceSquaredTo(sample.pagePos) > 4.0) {
+      final lastRawPos = filter.lastRawPosition ?? lastPt.position;
+      if (lastRawPos.distanceSquaredTo(sample.pagePos) > 4.0) {
         final tail = filter.push(
           StrokePoint(
             x: sample.pagePos.x,

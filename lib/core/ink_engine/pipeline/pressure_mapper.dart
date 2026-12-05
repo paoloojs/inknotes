@@ -57,7 +57,7 @@ abstract final class PressureMapper {
   static ToolPhysicsProfile profileFor(InkToolType toolType) =>
       switch (toolType) {
         InkToolType.ballpoint => const ToolPhysicsProfile(
-            baseThinning: 0.10,
+            baseThinning: 0.12,
             velocityThinning: 0.0,
             taperStartFactor: 0.0,
             taperEndFactor: 0.0,
@@ -67,34 +67,34 @@ abstract final class PressureMapper {
             maxScale: 1.08,
           ),
         InkToolType.fountainPen => const ToolPhysicsProfile(
-            baseThinning: 0.50,
-            velocityThinning: 0.24,
+            baseThinning: 0.72,
+            velocityThinning: 0.20,
             taperStartFactor: 1.6,
             taperEndFactor: 3.4,
             smoothingBoost: 0.0,
             streamlineBoost: 0.0,
-            minScale: 0.36,
-            maxScale: 1.42,
+            minScale: 0.28,
+            maxScale: 1.45,
           ),
         InkToolType.brushPen => const ToolPhysicsProfile(
-            baseThinning: 0.80,
-            velocityThinning: 0.18,
+            baseThinning: 0.88,
+            velocityThinning: 0.16,
             taperStartFactor: 2.2,
             taperEndFactor: 4.6,
             smoothingBoost: 0.05,
             streamlineBoost: 0.0,
-            minScale: 0.20,
-            maxScale: 1.82,
+            minScale: 0.16,
+            maxScale: 1.85,
           ),
         InkToolType.pencil => const ToolPhysicsProfile(
-            baseThinning: 0.22,
+            baseThinning: 0.42,
             velocityThinning: 0.06,
             taperStartFactor: 0.9,
             taperEndFactor: 1.6,
             smoothingBoost: 0.0,
             streamlineBoost: 0.0,
-            minScale: 0.62,
-            maxScale: 1.14,
+            minScale: 0.45,
+            maxScale: 1.20,
           ),
         InkToolType.highlighter => const ToolPhysicsProfile(
             baseThinning: 0.0,
@@ -130,9 +130,9 @@ abstract final class PressureMapper {
     // Non-linear pressure shaping for natural nib feel (perfect_freehand easing).
     final shapedPressure = switch (style.toolType) {
       InkToolType.ballpoint => p,
-      InkToolType.fountainPen => math.pow(p, 0.88).toDouble(),
+      InkToolType.fountainPen => math.pow(p, 1.05).toDouble(),
       InkToolType.brushPen => math.pow(p, 1.08).toDouble(),
-      InkToolType.pencil => math.pow(p, 0.92).toDouble(),
+      InkToolType.pencil => math.pow(p, 0.96).toDouble(),
       InkToolType.highlighter => 0.5,
     };
 

@@ -126,6 +126,10 @@ final class IncrementalStrokeOutlineBuilder {
   /// input device provides varying hardware pressure or constant pressure.
   static const int kPressureLatchPoints = 12;
 
+  /// Smooth causal transition length (in smoothed samples) when hardware
+  /// pressure begins varying after an initially constant attack.
+  static const int _latePressureBlendSteps = 8;
+
   static const double _dupEpsSq = 1e-4;
   static const int _capSteps = 12;
 
@@ -156,8 +160,11 @@ final class IncrementalStrokeOutlineBuilder {
   int _rawCleanCount = 0;
   double _latchMinP = double.infinity;
   double _latchMaxP = double.negativeInfinity;
+  double _latchRefP = 0.5;
   bool _pressureLatched = false;
   bool _latchedConstantPressure = false;
+  bool _hasLateHardwarePressure = false;
+  int _lateBlendStep = 0;
 
   // Stage 1: deduplicated finalized smoothed samples + cumLen + velocities.
   final List<StrokePoint> _pts = <StrokePoint>[];
@@ -236,7 +243,10 @@ final class IncrementalStrokeOutlineBuilder {
         if (p.pressure > _latchMaxP) _latchMaxP = p.pressure;
         if (_rawCleanCount >= kPressureLatchPoints) {
           _pressureLatched = true;
-          _latchedConstantPressure = (_latchMaxP - _latchMinP) < 0.015;
+          final avgP = (_latchMinP + _latchMaxP) * 0.5;
+          _latchRefP = avgP;
+          _latchedConstantPressure =
+              (_latchMaxP - _latchMinP) < 0.015 && (avgP - 0.5).abs() < 0.02;
         }
       }
     }
@@ -284,8 +294,11 @@ final class IncrementalStrokeOutlineBuilder {
         emaVelocity: _emaVelocity,
         pressuresLen: _pressures.length,
         simP: _simP,
+        latchRefP: _latchRefP,
         pressureLatched: _pressureLatched,
         latchedConstantPressure: _latchedConstantPressure,
+        hasLateHardwarePressure: _hasLateHardwarePressure,
+        lateBlendStep: _lateBlendStep,
         rawRadiiLen: _rawRadii.length,
         smoothRadii1Len: _smoothRadii1.length,
         smoothRadii2Len: _smoothRadii2.length,
@@ -308,8 +321,11 @@ final class IncrementalStrokeOutlineBuilder {
 
     _pressures.length = cp.pressuresLen;
     _simP = cp.simP;
+    _latchRefP = cp.latchRefP;
     _pressureLatched = cp.pressureLatched;
     _latchedConstantPressure = cp.latchedConstantPressure;
+    _hasLateHardwarePressure = cp.hasLateHardwarePressure;
+    _lateBlendStep = cp.lateBlendStep;
 
     _rawRadii.length = cp.rawRadiiLen;
     _smoothRadii1.length = cp.smoothRadii1Len;
@@ -398,12 +414,18 @@ final class IncrementalStrokeOutlineBuilder {
       }
       while (_normals.length < _rawNormals.length - 1) {
         final i = _normals.length;
-        final blended = _rawNormals[i - 1] * 0.12 +
-            _rawNormals[i] * 0.76 +
-            _rawNormals[i + 1] * 0.12;
-        _normals.add(
-          blended.lengthSquared > 1e-6 ? blended.normalized() : _rawNormals[i],
-        );
+        // Avoid smearing opposite-facing normals across sharp cusps/reversals
+        // (e.g. top-right cusp of cursive 'a' or tight loop of 'e').
+        if (_rawNormals[i - 1].dot(_rawNormals[i + 1]) <= 0.25) {
+          _normals.add(_rawNormals[i]);
+        } else {
+          final blended = _rawNormals[i - 1] * 0.12 +
+              _rawNormals[i] * 0.76 +
+              _rawNormals[i + 1] * 0.12;
+          _normals.add(
+            blended.lengthSquared > 1e-6 ? blended.normalized() : _rawNormals[i],
+          );
+        }
       }
       if (endOfStream && _normals.length < n) {
         _normals.add(_rawNormals[n - 1]);
@@ -412,17 +434,37 @@ final class IncrementalStrokeOutlineBuilder {
 
     // 3. Pressure stage (gated on causal pressure latch; resolved speculatively
     //    from observed raw points at end-of-stream when fewer than 12 raw points).
+    //    If real hardware pressure begins varying after an initially constant
+    //    attack, transition causally and smoothly from `_simP` to `_pts[i].pressure`
+    //    without retroactively mutating any already-settled prefix (preserving T1).
     if (!_pressureLatched) {
       if (!endOfStream) return;
       _pressureLatched = true;
-      _latchedConstantPressure = (_latchMaxP - _latchMinP) < 0.015;
+      final avgP = (_latchMinP + _latchMaxP) * 0.5;
+      _latchRefP = avgP;
+      _latchedConstantPressure =
+          (_latchMaxP - _latchMinP) < 0.015 && (avgP - 0.5).abs() < 0.02;
     }
     if (_latchedConstantPressure && style.simulatePressure) {
       const rateOfChange = 0.275;
       final sizeRef = math.max(2.0, style.baseWidth * 1.35);
       while (_pressures.length < n) {
         final i = _pressures.length;
-        if (i == 0) {
+        final rawP = _pts[i].pressure;
+        if (!_hasLateHardwarePressure && (rawP - _latchRefP).abs() >= 0.015) {
+          _hasLateHardwarePressure = true;
+          _lateBlendStep = 0;
+        }
+        if (_hasLateHardwarePressure) {
+          if (_lateBlendStep < _latePressureBlendSteps) {
+            _lateBlendStep++;
+            final t = _lateBlendStep / _latePressureBlendSteps;
+            final smoothT = t * t * (3.0 - 2.0 * t);
+            _pressures.add(_simP + (rawP - _simP) * smoothT);
+          } else {
+            _pressures.add(rawP);
+          }
+        } else if (i == 0) {
           _simP = 0.52;
           _pressures.add(_simP);
         } else {
@@ -501,8 +543,9 @@ final class IncrementalStrokeOutlineBuilder {
     final finalRadii = _isBrush ? _smoothRadii2 : _smoothRadii1;
     final settledLimit = math.min(finalRadii.length, _normals.length);
 
-    // 7. Advance ribbon chains (left/right offset + dedupe; start index 0 and
-    //    end-of-stream tip `n - 1` are always kept).
+    // 7. Advance ribbon chains (left/right offset + dedupe + inner-corner
+    //    swallowtail/bowtie guard; start index 0 and end-of-stream tip `n - 1`
+    //    are always kept).
     while (_ribbonCursor < settledLimit) {
       final i = _ribbonCursor;
       final offset = _normals[i] * finalRadii[i];
@@ -510,15 +553,24 @@ final class IncrementalStrokeOutlineBuilder {
       final rPt = _pts[i].position - offset;
       final isTip = endOfStream && i == n - 1;
 
-      if (i == 0 ||
-          isTip ||
-          _settledLeft.last.distanceSquaredTo(lPt) > _dupEpsSq) {
+      if (i == 0 || isTip) {
         _settledLeft.add(lPt);
-      }
-      if (i == 0 ||
-          isTip ||
-          _settledRight.last.distanceSquaredTo(rPt) > _dupEpsSq) {
         _settledRight.add(rPt);
+      } else {
+        // When curvature radius R < stroke half-width r (sharp turns & cusps on
+        // 'a', 'e', 'm', 'n'), the inner offset moves backward opposite to the
+        // centerline segment (`delta · seg < 0`), creating a swallowtail bowtie.
+        // Skipping backward-folding inner vertices keeps the inner corner pinned
+        // cleanly while the outer chain sweeps a smooth rounded arc.
+        final seg = _pts[i].position - _pts[i - 1].position;
+        final dL = lPt - _settledLeft.last;
+        if (dL.lengthSquared > _dupEpsSq && dL.dot(seg) >= 0.0) {
+          _settledLeft.add(lPt);
+        }
+        final dR = rPt - _settledRight.last;
+        if (dR.lengthSquared > _dupEpsSq && dR.dot(seg) >= 0.0) {
+          _settledRight.add(rPt);
+        }
       }
       _sampleLeftIdx.add(_settledLeft.length - 1);
       _sampleRightIdx.add(_settledRight.length - 1);
@@ -744,8 +796,11 @@ typedef _OutlineCheckpoint = ({
   double emaVelocity,
   int pressuresLen,
   double simP,
+  double latchRefP,
   bool pressureLatched,
   bool latchedConstantPressure,
+  bool hasLateHardwarePressure,
+  int lateBlendStep,
   int rawRadiiLen,
   int smoothRadii1Len,
   int smoothRadii2Len,

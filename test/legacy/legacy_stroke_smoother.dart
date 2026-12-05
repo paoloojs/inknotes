@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:ink_notes/core/ink_engine/models/geometry.dart';
 import 'package:ink_notes/core/ink_engine/models/stroke_point.dart';
 
-/// Frozen pre-refactor snapshot of `StrokeSmoother` for T0 equivalence testing.
+/// Batch reference snapshot of `StrokeSmoother` for T0 equivalence testing
+/// (updated for cusp-preserving + coherent-arc-preserving `[0.2, 0.6, 0.2]`
+/// spatial pass).
 abstract final class LegacyStrokeSmoother {
   static List<StrokePoint> smooth(
     List<StrokePoint> points, {
@@ -44,13 +46,12 @@ abstract final class LegacyStrokeSmoother {
         ? <StrokePoint>[
             clean.first,
             for (var i = 1; i < clean.length - 1; i++)
-              clean[i].copyWith(
-                x: 0.2 * clean[i - 1].x +
-                    0.6 * clean[i].x +
-                    0.2 * clean[i + 1].x,
-                y: 0.2 * clean[i - 1].y +
-                    0.6 * clean[i].y +
-                    0.2 * clean[i + 1].y,
+              _cuspPreservingSmooth(
+                clean[i - 1],
+                clean[i],
+                clean[i + 1],
+                prevPrev: i >= 2 ? clean[i - 2] : null,
+                nextNext: i == 1 && clean.length >= 4 ? clean[3] : null,
               ),
             clean.last,
           ]
@@ -105,6 +106,68 @@ abstract final class LegacyStrokeSmoother {
     }
 
     return result;
+  }
+
+  static StrokePoint _cuspPreservingSmooth(
+    StrokePoint prev,
+    StrokePoint curr,
+    StrokePoint next, {
+    StrokePoint? prevPrev,
+    StrokePoint? nextNext,
+  }) {
+    final dIn = curr.position - prev.position;
+    final dOut = next.position - curr.position;
+    final inLenSq = dIn.lengthSquared;
+    final outLenSq = dOut.lengthSquared;
+    if (inLenSq <= 1e-9 || outLenSq <= 1e-9) return curr;
+
+    final cosAngle = (dIn.dot(dOut) / math.sqrt(inLenSq * outLenSq))
+        .clamp(-1.0, 1.0);
+
+    var isCoherentArc = false;
+    final currCross = dIn.x * dOut.y - dIn.y * dOut.x;
+    if (prevPrev != null) {
+      final dPrev = prev.position - prevPrev.position;
+      if (dPrev.lengthSquared > 1e-9) {
+        final prevCross = dPrev.x * dIn.y - dPrev.y * dIn.x;
+        isCoherentArc = prevCross * currCross > 0.0;
+      }
+    } else if (nextNext != null) {
+      final dNext = nextNext.position - next.position;
+      if (dNext.lengthSquared > 1e-9) {
+        final nextCross = dOut.x * dNext.y - dOut.y * dNext.x;
+        isCoherentArc = currCross * nextCross > 0.0;
+      }
+    }
+
+    final double w;
+    if (isCoherentArc) {
+      const cos12 = 0.9781476007338057;
+      const cos24 = 0.9135454576426009;
+      if (cosAngle >= cos12) {
+        w = 0.2;
+      } else if (cosAngle <= cos24) {
+        w = 0.0;
+      } else {
+        w = 0.2 * ((cosAngle - cos24) / (cos12 - cos24));
+      }
+    } else {
+      const cos45 = 0.7071067811865476;
+      if (cosAngle >= cos45) {
+        w = 0.2;
+      } else if (cosAngle <= 0.0) {
+        w = 0.0;
+      } else {
+        w = 0.2 * (cosAngle / cos45);
+      }
+    }
+    if (w <= 0.0) return curr;
+
+    final centerW = 1.0 - 2.0 * w;
+    return curr.copyWith(
+      x: w * prev.x + centerW * curr.x + w * next.x,
+      y: w * prev.y + centerW * curr.y + w * next.y,
+    );
   }
 
   static StrokePoint _mirrorPhantom(StrokePoint anchor, StrokePoint neighbor) =>

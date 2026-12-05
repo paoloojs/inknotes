@@ -63,7 +63,7 @@ void main() {
     });
 
     test(
-        'bypasses One-Euro at 0% with 1.0px micro-jitter gate, ramps cutoff gently at low streamline, and caps at 0.45',
+        'bypasses One-Euro at 0% with 0.45px micro-jitter gate, ramps cutoff gently at low streamline, and caps at 0.45',
         () {
       const rawStyle = StrokeStyle(
         toolType: InkToolType.fountainPen,
@@ -72,27 +72,27 @@ void main() {
         smoothing: 0.35,
         streamline: 0.0,
       );
-      final rawFilter = StrokeInputFilter(style: rawStyle, minDistance: 0.5);
+      final rawFilter = StrokeInputFilter(style: rawStyle, minDistance: 0.45);
       expect(rawFilter.effectiveStreamline, equals(0.0));
 
       final sample1 = rawFilter.push(
         const StrokePoint(x: 10.0, y: 20.0, pressure: 0.5, timestampMicros: 0),
         forceAccept: true,
       )!;
-      // Sub-pixel micro-jitter (< 1.0 px) is discarded on the zero-lag path.
+      // Sub-pixel micro-jitter (< 0.45 px) is discarded on the zero-lag path.
       final microJitter = rawFilter.push(
-        const StrokePoint(x: 10.4, y: 20.3, pressure: 0.5, timestampMicros: 8333),
+        const StrokePoint(x: 10.2, y: 20.2, pressure: 0.5, timestampMicros: 8333),
       );
       expect(microJitter, isNull);
 
-      // Moves >= 1.0 px are accepted with exact untouched raw coordinates.
+      // Moves >= 0.45 px are accepted with exact untouched raw coordinates.
       final sample2 = rawFilter.push(
-        const StrokePoint(x: 11.2, y: 20.4, pressure: 0.5, timestampMicros: 16666),
+        const StrokePoint(x: 10.5, y: 20.2, pressure: 0.5, timestampMicros: 16666),
       )!;
       expect(sample1.x, equals(10.0));
       expect(sample1.y, equals(20.0));
-      expect(sample2.x, equals(11.2));
-      expect(sample2.y, equals(20.4));
+      expect(sample2.x, equals(10.5));
+      expect(sample2.y, equals(20.2));
 
       // Gentle ramp at low stabilization (5%..20%): high minCutoff avoids 'C' squishing.
       final low5Filter = StrokeInputFilter(
@@ -568,6 +568,8 @@ void main() {
         const StrokePoint(x: 142, y: 112, timestampMicros: 72000),
         const StrokePoint(x: 110, y: 114, timestampMicros: 80000),
         const StrokePoint(x: 60, y: 116, timestampMicros: 88000),
+        const StrokePoint(x: 100, y: 118, timestampMicros: 96000),
+        const StrokePoint(x: 140, y: 120, timestampMicros: 104000),
       ];
 
       expect(ScribbleDetector.isScribbleGesture(scribble), isTrue);
@@ -593,6 +595,8 @@ void main() {
         const StrokePoint(x: 142, y: 112, timestampMicros: 72000),
         const StrokePoint(x: 110, y: 114, timestampMicros: 80000),
         const StrokePoint(x: 60, y: 116, timestampMicros: 88000),
+        const StrokePoint(x: 100, y: 118, timestampMicros: 96000),
+        const StrokePoint(x: 140, y: 120, timestampMicros: 104000),
       ];
 
       const targets = <ScribbleShapeTarget>[

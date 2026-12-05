@@ -68,23 +68,49 @@ final class IncrementalStrokeSmoother {
       return true;
     }
 
-    if (count >= 3) {
-      // Index `j = count - 2` now has both neighbors and is permanently interior.
-      final j = count - 2;
-      final prev = _clean[j - 1];
-      final curr = _clean[j];
-      final next = _clean[j + 1];
-      final ctrl = _s > 0.01
-          ? curr.copyWith(
-              x: 0.2 * prev.x + 0.6 * curr.x + 0.2 * next.x,
-              y: 0.2 * prev.y + 0.6 * curr.y + 0.2 * next.y,
+    if (count == 4) {
+      // Finalize index 1 now that `_clean[3]` provides `nextNext` for
+      // coherent-arc detection without adding any segment lookahead (segment 0
+      // still finalizes at `count == 4`).
+      final ctrl1 = _s > 0.01
+          ? StrokeSmoother.cuspPreservingSmoothPoint(
+              _clean[0],
+              _clean[1],
+              _clean[2],
+              nextNext: _clean[3],
             )
-          : curr;
+          : _clean[1];
+      _control.add(ctrl1);
+      _segDirs.add((ctrl1.position - _control[0].position).normalized());
+
+      final ctrl2 = _s > 0.01
+          ? StrokeSmoother.cuspPreservingSmoothPoint(
+              _clean[1],
+              _clean[2],
+              _clean[3],
+              prevPrev: _clean[0],
+            )
+          : _clean[2];
+      _control.add(ctrl2);
+      _segDirs.add((ctrl2.position - _control[1].position).normalized());
+    } else if (count >= 5) {
+      // Index `j = count - 2` now has both neighbors and `prevPrev`.
+      final j = count - 2;
+      final ctrl = _s > 0.01
+          ? StrokeSmoother.cuspPreservingSmoothPoint(
+              _clean[j - 1],
+              _clean[j],
+              _clean[j + 1],
+              prevPrev: _clean[j - 2],
+            )
+          : _clean[j];
       _control.add(ctrl);
       _segDirs.add(
         (ctrl.position - _control[_control.length - 2].position).normalized(),
       );
+    }
 
+    if (count >= 4) {
       // Segment `i` needs `control[i + 2]` (and `segDirs[i + 1]`) finalized.
       while (_nextSegIdx + 2 < _control.length) {
         final i = _nextSegIdx;
@@ -142,7 +168,47 @@ final class IncrementalStrokeSmoother {
       ];
     }
 
-    // `count >= 3`: `_control` has indices `0 .. count - 2`; the last raw point
+    if (count == 3) {
+      // Only 3 raw points so far: `_control` holds `[clean[0]]`; evaluate
+      // provisional `ctrl1` without `nextNext` and emit the 2 provisional segments.
+      final c0 = _clean[0];
+      final c1 = _s > 0.01
+          ? StrokeSmoother.cuspPreservingSmoothPoint(
+              _clean[0],
+              _clean[1],
+              _clean[2],
+            )
+          : _clean[1];
+      final c2 = _clean[2];
+      final dir0 = (c1.position - c0.position).normalized();
+      final dir1 = (c2.position - c1.position).normalized();
+      final tail = <StrokePoint>[];
+      _emitSegment(
+        out: tail,
+        i: 0,
+        p0: StrokeSmoother._mirrorPhantom(c0, c1),
+        p1: c0,
+        p2: c1,
+        p3: c2,
+        prevDir: null,
+        currDir: dir0,
+        nextDir: dir1,
+      );
+      _emitSegment(
+        out: tail,
+        i: 1,
+        p0: c0,
+        p1: c1,
+        p2: c2,
+        p3: StrokeSmoother._mirrorPhantom(c2, c1),
+        prevDir: dir0,
+        currDir: dir1,
+        nextDir: null,
+      );
+      return tail;
+    }
+
+    // `count >= 4`: `_control` has indices `0 .. count - 2`; the last raw point
     // acts provisionally as unfiltered `control[count - 1]`.
     final n = count;
     final lastCtrl = _clean.last;
@@ -253,6 +319,80 @@ abstract final class StrokeSmoother {
       smoother.add(p);
     }
     return smoother.finish();
+  }
+
+  /// Applies the `[0.2, 0.6, 0.2]` interior spatial pass with both cusp
+  /// preservation and coherent-arc protection:
+  /// - On alternating-sign jitter (or initial interior sample without [prevPrev]),
+  ///   keeps full `0.2` neighbor weight for gentle turns (`<= 45°`), tapering
+  ///   linearly down to `0.0` at `>= 90°` so sharp cusps (`a, d, g, m, n`) are
+  ///   never cut or snapped inward.
+  /// - On coherent-sign convex/concave arcs (`prevCross * currCross > 0`, e.g.
+  ///   tight cursive `C, o, e, a`), tapers neighbor weight from `0.2` at `<= 12°`
+  ///   down to `0.0` at `>= 24°` so Centripetal Catmull-Rom interpolates directly
+  ///   through the recorded arc without radial squashing or flattening.
+  static StrokePoint cuspPreservingSmoothPoint(
+    StrokePoint prev,
+    StrokePoint curr,
+    StrokePoint next, {
+    StrokePoint? prevPrev,
+    StrokePoint? nextNext,
+  }) {
+    final dIn = curr.position - prev.position;
+    final dOut = next.position - curr.position;
+    final inLenSq = dIn.lengthSquared;
+    final outLenSq = dOut.lengthSquared;
+    if (inLenSq <= 1e-9 || outLenSq <= 1e-9) return curr;
+
+    final cosAngle = (dIn.dot(dOut) / math.sqrt(inLenSq * outLenSq))
+        .clamp(-1.0, 1.0);
+
+    var isCoherentArc = false;
+    final currCross = dIn.x * dOut.y - dIn.y * dOut.x;
+    if (prevPrev != null) {
+      final dPrev = prev.position - prevPrev.position;
+      if (dPrev.lengthSquared > 1e-9) {
+        final prevCross = dPrev.x * dIn.y - dPrev.y * dIn.x;
+        isCoherentArc = prevCross * currCross > 0.0;
+      }
+    } else if (nextNext != null) {
+      final dNext = nextNext.position - next.position;
+      if (dNext.lengthSquared > 1e-9) {
+        final nextCross = dOut.x * dNext.y - dOut.y * dNext.x;
+        isCoherentArc = currCross * nextCross > 0.0;
+      }
+    }
+
+    final double w;
+    if (isCoherentArc) {
+      // cos(12°) ≈ 0.9781476, cos(24°) ≈ 0.9135455.
+      const cos12 = 0.9781476007338057;
+      const cos24 = 0.9135454576426009;
+      if (cosAngle >= cos12) {
+        w = 0.2;
+      } else if (cosAngle <= cos24) {
+        w = 0.0;
+      } else {
+        w = 0.2 * ((cosAngle - cos24) / (cos12 - cos24));
+      }
+    } else {
+      // cos(45°) ≈ 0.70710678, cos(90°) = 0.0.
+      const cos45 = 0.7071067811865476;
+      if (cosAngle >= cos45) {
+        w = 0.2;
+      } else if (cosAngle <= 0.0) {
+        w = 0.0;
+      } else {
+        w = 0.2 * (cosAngle / cos45);
+      }
+    }
+    if (w <= 0.0) return curr;
+
+    final centerW = 1.0 - 2.0 * w;
+    return curr.copyWith(
+      x: w * prev.x + centerW * curr.x + w * next.x,
+      y: w * prev.y + centerW * curr.y + w * next.y,
+    );
   }
 
   static StrokePoint _mirrorPhantom(StrokePoint anchor, StrokePoint neighbor) =>

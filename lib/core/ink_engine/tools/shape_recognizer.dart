@@ -274,7 +274,7 @@ abstract final class HoldToShapeRecognizer {
     final chordLen = start.distanceTo(end);
     final bbox = Rect2D.fromIterable(positions);
     final diag = math.sqrt(bbox.width * bbox.width + bbox.height * bbox.height);
-    if (diag < 10.0) return null;
+    if (diag < 32.0) return null;
 
     // 1. Check Straight Line first.
     if (chordLen >= 16.0 && pathLen / chordLen <= 1.20) {
@@ -304,7 +304,7 @@ abstract final class HoldToShapeRecognizer {
 
     // 2. Closed shape candidates: start and end must be reasonably close.
     final closeThreshold = math.max(26.0, diag * 0.36);
-    if (chordLen > closeThreshold || pathLen < 42.0) {
+    if (chordLen > closeThreshold || pathLen < 65.0) {
       return null;
     }
 
@@ -360,7 +360,7 @@ abstract final class HoldToShapeRecognizer {
     if (corners.length == 4 || corners.length == 5) {
       final ortho = _fitOrthogonalRect(positions, corners);
       final orthoErr = _polygonFitError(positions, ortho.vertices) / diag;
-      if (orthoErr < 0.085 && orthoErr < avgEllipseErr * 0.92) {
+      if (orthoErr < 0.06 && orthoErr < avgEllipseErr * 0.92) {
         return RecognizedShape(
           kind: RecognizedShapeKind.rectangle,
           anchor: ortho.center,
@@ -376,7 +376,7 @@ abstract final class HoldToShapeRecognizer {
     }
 
     // 2c. Circle vs Ellipse.
-    if (avgEllipseErr < 0.22) {
+    if (avgEllipseErr < 0.12) {
       final aspect = rx / ry;
       final isCircle = aspect >= 0.78 && aspect <= 1.28;
       final avgR = (rx + ry) * 0.5;
@@ -391,22 +391,6 @@ abstract final class HoldToShapeRecognizer {
         radiusY: isCircle ? avgR : ry,
         rotationRadians: 0.0,
         vertices: const <Vec2>[],
-        averagePressure: avgPressure,
-      );
-    }
-
-    // Fallback for loosely drawn boxes: still strictly 90-degree orthogonalized.
-    final fallbackOrtho = _fitOrthogonalRect(positions, corners);
-    if (_polygonFitError(positions, fallbackOrtho.vertices) / diag < 0.11) {
-      return RecognizedShape(
-        kind: RecognizedShapeKind.rectangle,
-        anchor: fallbackOrtho.center,
-        handle: end,
-        center: fallbackOrtho.center,
-        radiusX: fallbackOrtho.halfW,
-        radiusY: fallbackOrtho.halfH,
-        rotationRadians: fallbackOrtho.angleRad,
-        vertices: fallbackOrtho.vertices,
         averagePressure: avgPressure,
       );
     }

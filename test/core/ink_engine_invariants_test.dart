@@ -197,17 +197,18 @@ void main() {
     );
 
     test(
-      'interior [0.2, 0.6, 0.2] spatial filter attenuates jitter without moving endpoints',
+      'cusp-preserving [0.2, 0.6, 0.2] spatial filter attenuates gentle jitter while pinning sharp cusps and endpoints',
       () {
-        final jagged = <StrokePoint>[
+        // Gentle alternating micro-jitter (turn angle ~32° <= 45°): full [0.2, 0.6, 0.2].
+        final gentleJitter = <StrokePoint>[
           const StrokePoint(x: 0.0, y: 100.0, pressure: 0.25, timestampMicros: 0),
-          const StrokePoint(x: 5.0, y: 102.0, pressure: 0.50, timestampMicros: 8000),
-          const StrokePoint(x: 10.0, y: 98.0, pressure: 0.75, timestampMicros: 16000),
-          const StrokePoint(x: 15.0, y: 102.0, pressure: 0.60, timestampMicros: 24000),
+          const StrokePoint(x: 5.0, y: 101.0, pressure: 0.50, timestampMicros: 8000),
+          const StrokePoint(x: 10.0, y: 99.0, pressure: 0.75, timestampMicros: 16000),
+          const StrokePoint(x: 15.0, y: 101.0, pressure: 0.60, timestampMicros: 24000),
           const StrokePoint(x: 20.0, y: 100.0, pressure: 0.35, timestampMicros: 32000),
         ];
 
-        final smoothed = StrokeSmoother.smooth(jagged, smoothing: 0.35);
+        final smoothed = StrokeSmoother.smooth(gentleJitter, smoothing: 0.35);
 
         // Exact endpoints (first & last) and pressures remain pinned.
         expect(smoothed.first.x, equals(0.0));
@@ -217,12 +218,24 @@ void main() {
         expect(smoothed.last.y, closeTo(100.0, 1e-9));
         expect(smoothed.last.pressure, closeTo(0.35, 1e-12));
 
-        // For interior point i=2: 0.2*102 + 0.6*98 + 0.2*102 = 99.6 (dev = 0.4).
-        // Therefore peak deviation from y=100 must be well below the raw +-2.0 jitter.
+        // Peak deviation from y=100 is reduced well below raw +-1.0 jitter.
         final maxDev = smoothed
             .map((p) => (p.y - 100.0).abs())
             .reduce(math.max);
-        expect(maxDev, lessThan(1.1));
+        expect(maxDev, lessThan(0.65));
+
+        // Sharp cusp (>= 90° turn, e.g. top-right reversal of 'a' / 'd'): vertex
+        // is preserved with zero inward clipping.
+        final sharpCusp = <StrokePoint>[
+          const StrokePoint(x: 10.0, y: 20.0, pressure: 0.5, timestampMicros: 0),
+          const StrokePoint(x: 10.0, y: 10.0, pressure: 0.5, timestampMicros: 8000),
+          const StrokePoint(x: 13.0, y: 20.0, pressure: 0.5, timestampMicros: 16000),
+        ];
+        final cuspSmoothed = StrokeSmoother.smooth(sharpCusp, smoothing: 0.35);
+        final minDistToApex = cuspSmoothed
+            .map((p) => p.position.distanceTo(const Vec2(10.0, 10.0)))
+            .reduce(math.min);
+        expect(minDistToApex, lessThan(1e-6));
       },
     );
 

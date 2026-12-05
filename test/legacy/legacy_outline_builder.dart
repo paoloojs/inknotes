@@ -8,8 +8,10 @@ import 'package:ink_notes/core/ink_engine/pipeline/pressure_mapper.dart';
 
 import 'legacy_stroke_smoother.dart';
 
-/// Frozen pre-refactor snapshot of `StrokeOutlineBuilder` for T0 equivalence
-/// testing.
+/// Batch reference snapshot of `StrokeOutlineBuilder` for T0 equivalence
+/// testing (updated for cusp/coherent-arc smoothing, cusp-aware normal
+/// blending, inner-corner swallowtail guard, and non-0.5 hardware pressure
+/// preservation).
 abstract final class LegacyStrokeOutlineBuilder {
   static StrokeOutline build(
     List<StrokePoint> rawPoints,
@@ -114,7 +116,9 @@ abstract final class LegacyStrokeOutlineBuilder {
       );
     }
 
-    final hasConstantPressure = (maxP - minP) < 0.015;
+    final avgP = (minP + maxP) * 0.5;
+    final hasConstantPressure =
+        (maxP - minP) < 0.015 && (avgP - 0.5).abs() < 0.02;
     final pressures = List<double>.filled(n, 0.5);
     if (hasConstantPressure && style.simulatePressure) {
       const rateOfChange = 0.275;
@@ -204,11 +208,15 @@ abstract final class LegacyStrokeOutlineBuilder {
 
     final normals = List<Vec2>.of(rawNormals);
     for (var i = 1; i < n - 1; i++) {
-      final blended = rawNormals[i - 1] * 0.12 +
-          rawNormals[i] * 0.76 +
-          rawNormals[i + 1] * 0.12;
-      if (blended.lengthSquared > 1e-6) {
-        normals[i] = blended.normalized();
+      if (rawNormals[i - 1].dot(rawNormals[i + 1]) <= 0.25) {
+        normals[i] = rawNormals[i];
+      } else {
+        final blended = rawNormals[i - 1] * 0.12 +
+            rawNormals[i] * 0.76 +
+            rawNormals[i + 1] * 0.12;
+        if (blended.lengthSquared > 1e-6) {
+          normals[i] = blended.normalized();
+        }
       }
     }
 
@@ -221,13 +229,19 @@ abstract final class LegacyStrokeOutlineBuilder {
       final lPt = pts[i].position + offset;
       final rPt = pts[i].position - offset;
 
-      if (i == 0 || i == n - 1 || left.last.distanceSquaredTo(lPt) > dupEpsSq) {
+      if (i == 0 || i == n - 1) {
         left.add(lPt);
-      }
-      if (i == 0 ||
-          i == n - 1 ||
-          right.last.distanceSquaredTo(rPt) > dupEpsSq) {
         right.add(rPt);
+      } else {
+        final seg = pts[i].position - pts[i - 1].position;
+        final dL = lPt - left.last;
+        if (dL.lengthSquared > dupEpsSq && dL.dot(seg) >= 0.0) {
+          left.add(lPt);
+        }
+        final dR = rPt - right.last;
+        if (dR.lengthSquared > dupEpsSq && dR.dot(seg) >= 0.0) {
+          right.add(rPt);
+        }
       }
     }
 
