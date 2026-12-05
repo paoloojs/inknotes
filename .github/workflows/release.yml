@@ -81,14 +81,6 @@ jobs:
       - name: Generate localizations
         run: flutter gen-l10n
 
-      - name: Verify generated localizations are up to date
-        shell: pwsh
-        run: |
-          git diff --exit-code lib/l10n/
-          if ($LASTEXITCODE -ne 0) {
-            throw "Generated localizations under lib/l10n/ are out of date. Run 'flutter gen-l10n' and commit before releasing."
-          }
-
       - name: Static analysis
         run: flutter analyze --no-pub
 

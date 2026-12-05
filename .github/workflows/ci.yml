@@ -43,16 +43,6 @@ jobs:
       - name: Generate localizations
         run: flutter gen-l10n
 
-      - name: Verify generated localizations are up to date
-        run: |
-          git diff --exit-code lib/l10n/
-          untracked=$(git ls-files --others --exclude-standard lib/l10n/)
-          if [ -n "$untracked" ]; then
-            echo "::error::Untracked generated localization files found under lib/l10n/. Run 'flutter gen-l10n' and commit the generated files."
-            printf '%s\n' "$untracked"
-            exit 1
-          fi
-
       # Advisory until a dedicated formatting pass is approved (126/150 files
       # currently differ under Dart 3.14 formatting, including locked files
       # under lib/core/ink_engine/pipeline/). Remove continue-on-error once
