@@ -2953,6 +2953,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{value}°'**
   String geometryReadoutDeg(String value);
+
+  /// No description provided for @createNotebookTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Document type'**
+  String get createNotebookTypeLabel;
+
+  /// No description provided for @notebookTypeStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Notebook'**
+  String get notebookTypeStandard;
+
+  /// No description provided for @notebookTypeWhiteboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Infinite Whiteboard'**
+  String get notebookTypeWhiteboard;
+
+  /// No description provided for @whiteboardBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Whiteboard'**
+  String get whiteboardBadge;
+
+  /// No description provided for @whiteboardCanvasHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Unbounded 2D canvas — pan & zoom freely (15%–500%)'**
+  String get whiteboardCanvasHint;
+
+  /// No description provided for @whiteboardFitToContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit to content'**
+  String get whiteboardFitToContent;
+
+  /// No description provided for @whiteboardFitToContentTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit all content in view (F)'**
+  String get whiteboardFitToContentTooltip;
+
+  /// No description provided for @whiteboardToggleMinimap.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimap'**
+  String get whiteboardToggleMinimap;
+
+  /// No description provided for @whiteboardToggleMinimapTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show/hide minimap (M)'**
+  String get whiteboardToggleMinimapTooltip;
+
+  /// No description provided for @whiteboardMinimapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get whiteboardMinimapTitle;
+
+  /// No description provided for @shortcutFitToContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit whiteboard to content'**
+  String get shortcutFitToContent;
+
+  /// No description provided for @shortcutToggleMinimap.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle whiteboard minimap'**
+  String get shortcutToggleMinimap;
 }
 
 class _AppLocalizationsDelegate

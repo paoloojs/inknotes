@@ -523,5 +523,18 @@
   "geometryToolHideTooltip": "Nascondi strumento geometrico (R)",
   "shortcutGeometryTool": "Mostra/nascondi righello e strumenti geometrici",
   "geometryReadoutCm": "{value} cm",
-  "geometryReadoutDeg": "{value}°"
+  "geometryReadoutDeg": "{value}°",
+
+  "createNotebookTypeLabel": "Tipo di documento",
+  "notebookTypeStandard": "Quaderno",
+  "notebookTypeWhiteboard": "Lavagna infinita",
+  "whiteboardBadge": "Lavagna",
+  "whiteboardCanvasHint": "Canvas 2D illimitato — sposta e ingrandisci liberamente (15%–500%)",
+  "whiteboardFitToContent": "Adatta al contenuto",
+  "whiteboardFitToContentTooltip": "Inquadra tutto il contenuto (F)",
+  "whiteboardToggleMinimap": "Minimappa",
+  "whiteboardToggleMinimapTooltip": "Mostra/nascondi minimappa (M)",
+  "whiteboardMinimapTitle": "Panoramica",
+  "shortcutFitToContent": "Adatta lavagna al contenuto",
+  "shortcutToggleMinimap": "Mostra/nascondi minimappa lavagna"
 }

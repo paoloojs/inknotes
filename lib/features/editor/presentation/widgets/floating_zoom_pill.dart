@@ -16,6 +16,7 @@ class FloatingZoomPill extends StatelessWidget {
     required this.onZoomIn,
     required this.onResetZoomInPlace,
     required this.onFitPage,
+    this.minScale = ViewportController.minScale,
   });
 
   final ValueNotifier<double> zoomNotifier;
@@ -25,6 +26,7 @@ class FloatingZoomPill extends StatelessWidget {
   final VoidCallback onZoomIn;
   final VoidCallback onResetZoomInPlace;
   final VoidCallback onFitPage;
+  final double minScale;
 
   @override
   Widget build(BuildContext context) {
@@ -45,8 +47,7 @@ class FloatingZoomPill extends StatelessWidget {
       valueListenable: zoomNotifier,
       builder: (context, zoom, _) {
         final percent = (zoom * 100).round();
-        final canZoomOut =
-            !isZoomLocked && zoom > ViewportController.minScale + 0.01;
+        final canZoomOut = !isZoomLocked && zoom > minScale + 0.01;
         final canZoomIn =
             !isZoomLocked && zoom < ViewportController.maxScale - 0.01;
 

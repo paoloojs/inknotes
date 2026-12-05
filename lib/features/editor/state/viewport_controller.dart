@@ -111,9 +111,11 @@ final class ViewportController extends ChangeNotifier {
     this.onActivePageChanged,
     this.currentPageIndexProvider,
     this.pageGap = defaultPageGap,
+    this._isWhiteboard = false,
   });
 
   static const double minScale = 0.4;
+  static const double whiteboardMinScale = 0.15;
   static const double maxScale = 5.0;
   static const double defaultPageGap = 28.0;
   static const double cullingMarginPt = 400.0;
@@ -153,6 +155,7 @@ final class ViewportController extends ChangeNotifier {
   double _scale = 1.0;
   Offset _panOffset = Offset.zero;
   bool _isZoomLocked = false;
+  bool _isWhiteboard;
   int _layoutComputationCount = 0;
 
   // Lightweight layout cache key so StripLayout is never recomputed on pointer events.
@@ -171,11 +174,13 @@ final class ViewportController extends ChangeNotifier {
   Offset _flingStartOffset = Offset.zero;
   Offset _flingDirection = Offset.zero;
 
-  // Active "Back to page" smooth camera re-centering animation state.
+  // Active "Back to page" / "Fit to content" smooth camera animation state.
   Ticker? _recenterTicker;
   bool _isAnimatingToPage = false;
   Offset _recenterStartOffset = Offset.zero;
   Offset _recenterTargetOffset = Offset.zero;
+  double _recenterStartScale = 1.0;
+  double _recenterTargetScale = 1.0;
   Duration _recenterDuration = backToPageAnimationDuration;
   Curve _recenterCurve = Curves.easeOutCubic;
 
@@ -187,9 +192,20 @@ final class ViewportController extends ChangeNotifier {
   StripLayout get layout => _layout;
   PageScrollDirection get scrollDirection => _scrollDirection;
   bool get isZoomLocked => _isZoomLocked;
+  bool get isWhiteboard => _isWhiteboard;
+  double get effectiveMinScale => _isWhiteboard ? whiteboardMinScale : minScale;
   bool get isFlinging => _flingSim != null;
   bool get isAnimatingToPage => _isAnimatingToPage;
   int get layoutComputationCount => _layoutComputationCount;
+
+  /// Enables or disables unbounded infinite-whiteboard camera behavior
+  /// (`15%–500%` zoom range, unbounded pan/fling, no off-screen page pill).
+  void setWhiteboardMode(bool enabled) {
+    _isWhiteboard = enabled;
+    if (enabled && !_isDisposed) {
+      offscreenDirection.value = null;
+    }
+  }
 
   /// Locks or unlocks viewport zoom scaling (when locked, 2-finger drags and
   /// Ctrl+wheel behave as pure pan/scroll without altering [scale]).
@@ -298,6 +314,9 @@ final class ViewportController extends ChangeNotifier {
   /// Finds the [PageSlot] containing [stripPos], falling back to a slight
   /// [edgeSlop] margin so handles and border strokes near page edges still hit.
   PageSlot? findSlotForStripPos(Offset stripPos, {double edgeSlop = 14.0}) {
+    if (_isWhiteboard && _layout.slots.isNotEmpty) {
+      return _layout.slots.first;
+    }
     for (final slot in _layout.slots) {
       if (slot.rect.contains(stripPos)) return slot;
     }
@@ -308,6 +327,14 @@ final class ViewportController extends ChangeNotifier {
     }
     return null;
   }
+
+  /// Currently visible rectangle in infinite-world (strip) coordinates.
+  Rect get visibleWorldRect => visibleStripRect();
+
+  /// Currently visible rectangle in infinite-world (strip) coordinates,
+  /// expanded by [margin] points on all sides.
+  Rect visibleWorldRectWithMargin(double margin) =>
+      visibleStripRect(margin: margin);
 
   /// Returns the currently visible rectangle in strip logical coordinates,
   /// expanded by [margin] points on all sides.
@@ -373,7 +400,8 @@ final class ViewportController extends ChangeNotifier {
     int pageIndex, {
     double thresholdPx = backToPageThresholdPx,
   }) {
-    if (_viewportSize.width <= 0 ||
+    if (_isWhiteboard ||
+        _viewportSize.width <= 0 ||
         _viewportSize.height <= 0 ||
         _layout.slots.isEmpty) {
       return null;
@@ -508,6 +536,8 @@ final class ViewportController extends ChangeNotifier {
 
     _recenterStartOffset = _panOffset;
     _recenterTargetOffset = target;
+    _recenterStartScale = _scale;
+    _recenterTargetScale = _scale;
     _recenterDuration = duration;
     _recenterCurve = curve;
     _isAnimatingToPage = true;
@@ -520,8 +550,86 @@ final class ViewportController extends ChangeNotifier {
     return true;
   }
 
-  /// Advances an active [animateToPageIndex] animation to [elapsed].
-  /// Returns true while still animating, false once finished.
+  /// Smoothly frames [contentBounds] inside the viewport (or centers world
+  /// `(0, 0)` at `100%` zoom when [contentBounds] is `null`).
+  void fitToContent(
+    Rect? contentBounds, {
+    double paddingPt = 48.0,
+    bool animate = true,
+    Duration duration = backToPageAnimationDuration,
+    Curve curve = Curves.easeOutCubic,
+  }) {
+    stopFling();
+    if (_viewportSize == Size.zero) return;
+
+    final double targetScale;
+    final Offset targetOffset;
+    if (contentBounds == null) {
+      targetScale = _isZoomLocked ? _scale : 1.0;
+      targetOffset = Offset(
+        _viewportSize.width * 0.5,
+        _viewportSize.height * 0.5,
+      );
+    } else {
+      const topSafe = 72.0;
+      const bottomSafe = 56.0;
+      final availW = math.max(80.0, _viewportSize.width - 32.0);
+      final availH = math.max(80.0, _viewportSize.height - topSafe - bottomSafe);
+      final paddedW = math.max(1.0, contentBounds.width + paddingPt * 2);
+      final paddedH = math.max(1.0, contentBounds.height + paddingPt * 2);
+      targetScale = _isZoomLocked
+          ? _scale
+          : math
+              .min(availW / paddedW, availH / paddedH)
+              .clamp(effectiveMinScale, maxScale)
+              .toDouble();
+      final viewCenter = Offset(
+        _viewportSize.width * 0.5,
+        topSafe + availH * 0.5,
+      );
+      targetOffset = viewCenter - contentBounds.center * targetScale;
+    }
+
+    final vsync = _vsync;
+    final needsAnimate = (targetOffset - _panOffset).distanceSquared >= 0.25 ||
+        (targetScale - _scale).abs() >= 1e-4;
+    if (animate && vsync != null && needsAnimate) {
+      _recenterStartOffset = _panOffset;
+      _recenterTargetOffset = targetOffset;
+      _recenterStartScale = _scale;
+      _recenterTargetScale = targetScale;
+      _recenterDuration = duration;
+      _recenterCurve = curve;
+      _isAnimatingToPage = true;
+      _recenterTicker ??= vsync.createTicker(_onRecenterTick);
+      _recenterTicker!.start();
+      return;
+    }
+
+    _scale = targetScale;
+    _panOffset = targetOffset;
+    _syncZoomNotifier();
+    notifyListeners();
+    _updateCullingBucketIfCrossed(force: true);
+    _syncOffscreenDirection();
+  }
+
+  /// Centers [worldPoint] at the middle of the viewport while preserving
+  /// current zoom [scale] (used by `WhiteboardMinimap` tap/drag).
+  void centerWorldPoint(Offset worldPoint) {
+    stopFling();
+    if (_viewportSize == Size.zero) return;
+    _panOffset = _clampIfBounded(
+      Offset(_viewportSize.width * 0.5, _viewportSize.height * 0.5) -
+          worldPoint * _scale,
+    );
+    notifyListeners();
+    _updateCullingBucketIfCrossed(force: true);
+    _syncOffscreenDirection();
+  }
+
+  /// Advances an active [animateToPageIndex] or [fitToContent] animation to
+  /// [elapsed]. Returns true while still animating, false once finished.
   bool stepRecenterAt(Duration elapsed) {
     if (!_isAnimatingToPage) return false;
     final totalUs = _recenterDuration.inMicroseconds;
@@ -529,10 +637,19 @@ final class ViewportController extends ChangeNotifier {
         ? 1.0
         : (elapsed.inMicroseconds / totalUs).clamp(0.0, 1.0);
     final curvedT = _recenterCurve.transform(rawT);
-    final next = Offset.lerp(_recenterStartOffset, _recenterTargetOffset, curvedT)!;
+    final nextOffset =
+        Offset.lerp(_recenterStartOffset, _recenterTargetOffset, curvedT)!;
+    final nextScale = _recenterStartScale +
+        (_recenterTargetScale - _recenterStartScale) * curvedT;
+    final offsetChanged = (nextOffset - _panOffset).distanceSquared > 1e-6;
+    final scaleChanged = (nextScale - _scale).abs() > 1e-6;
 
-    if ((next - _panOffset).distanceSquared > 1e-6) {
-      _panOffset = next;
+    if (offsetChanged || scaleChanged) {
+      _panOffset = nextOffset;
+      _scale = nextScale;
+      if (scaleChanged) {
+        _syncZoomNotifier();
+      }
       notifyListeners();
       _updateCullingBucketIfCrossed();
       _syncOffscreenDirection();
@@ -592,17 +709,12 @@ final class ViewportController extends ChangeNotifier {
   void zoomAround(Offset focalViewportPos, double factor) {
     if (_isZoomLocked) return;
     stopFling();
-    final nextScale = (_scale * factor).clamp(minScale, maxScale);
+    final nextScale = (_scale * factor).clamp(effectiveMinScale, maxScale);
     if ((nextScale - _scale).abs() < 1e-4) return;
 
     final stripPointBefore = (focalViewportPos - _panOffset) / _scale;
     _scale = nextScale;
-    _panOffset = clampPanOffset(
-      raw: focalViewportPos - stripPointBefore * _scale,
-      stripSize: _layout.stripSize,
-      viewport: _viewportSize,
-      scale: _scale,
-    );
+    _panOffset = _clampIfBounded(focalViewportPos - stripPointBefore * _scale);
     _syncZoomNotifier();
     notifyListeners();
     _updateCullingBucketIfCrossed();
@@ -615,9 +727,9 @@ final class ViewportController extends ChangeNotifier {
   /// When [isZoomLocked] is true, keeps [scale] strictly frozen and treats the
   /// 2-finger gesture as pure panning (`nextCenter - prevCenter`).
   ///
-  /// Freezes focal drift when actively pinching past [minScale] or [maxScale]
-  /// so the page never slides away unexpectedly at zoom limits, while still
-  /// allowing pure 2-finger panning (`scaleDelta ≈ 1.0`).
+  /// Freezes focal drift when actively pinching past [effectiveMinScale] or
+  /// [maxScale] so the page never slides away unexpectedly at zoom limits,
+  /// while still allowing pure 2-finger panning (`scaleDelta ≈ 1.0`).
   void pinchZoom({
     required Offset prevCenter,
     required Offset nextCenter,
@@ -629,15 +741,16 @@ final class ViewportController extends ChangeNotifier {
       return;
     }
 
+    final minAllowedScale = effectiveMinScale;
     final rawNextScale = _scale * scaleDelta;
-    final nextScale = rawNextScale.clamp(minScale, maxScale);
+    final nextScale = rawNextScale.clamp(minAllowedScale, maxScale);
 
     Offset effectiveCenter = nextCenter;
-    if (rawNextScale < minScale) {
-      if (_scale <= minScale + 1e-4) {
+    if (rawNextScale < minAllowedScale) {
+      if (_scale <= minAllowedScale + 1e-4) {
         effectiveCenter = scaleDelta < 0.98 ? prevCenter : nextCenter;
       } else {
-        final f = ((minScale - _scale) / (rawNextScale - _scale))
+        final f = ((minAllowedScale - _scale) / (rawNextScale - _scale))
             .clamp(0.0, 1.0);
         effectiveCenter = Offset.lerp(prevCenter, nextCenter, f)!;
       }
@@ -653,12 +766,7 @@ final class ViewportController extends ChangeNotifier {
 
     final stripPointBefore = (prevCenter - _panOffset) / _scale;
     _scale = nextScale;
-    _panOffset = clampPanOffset(
-      raw: effectiveCenter - stripPointBefore * _scale,
-      stripSize: _layout.stripSize,
-      viewport: _viewportSize,
-      scale: _scale,
-    );
+    _panOffset = _clampIfBounded(effectiveCenter - stripPointBefore * _scale);
     _syncZoomNotifier();
     notifyListeners();
     _updateCullingBucketIfCrossed();
@@ -702,12 +810,7 @@ final class ViewportController extends ChangeNotifier {
 
     final distance = sim.x(elapsedSeconds);
     final rawNext = _flingStartOffset + _flingDirection * distance;
-    final clamped = clampPanOffset(
-      raw: rawNext,
-      stripSize: _layout.stripSize,
-      viewport: _viewportSize,
-      scale: _scale,
-    );
+    final clamped = _clampIfBounded(rawNext);
 
     final prevOffset = _panOffset;
     final hitBounds =
@@ -787,13 +890,18 @@ final class ViewportController extends ChangeNotifier {
     stepRecenterAt(elapsed);
   }
 
-  void _applyPanOffset(Offset rawNext) {
-    final clamped = clampPanOffset(
-      raw: rawNext,
+  Offset _clampIfBounded(Offset raw) {
+    if (_isWhiteboard) return raw;
+    return clampPanOffset(
+      raw: raw,
       stripSize: _layout.stripSize,
       viewport: _viewportSize,
       scale: _scale,
     );
+  }
+
+  void _applyPanOffset(Offset rawNext) {
+    final clamped = _clampIfBounded(rawNext);
     if ((clamped - _panOffset).distanceSquared < 1e-6) return;
     _panOffset = clamped;
     notifyListeners();

@@ -294,9 +294,9 @@ class NotebookCard extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (notebook.notebookType ==
-                                  NotebookType.whiteboard)
+                              if (notebook.isWhiteboard)
                                 Container(
+                                  key: Key('whiteboard_badge_${notebook.id}'),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 6,
                                     vertical: 2,
@@ -305,18 +305,28 @@ class NotebookCard extends StatelessWidget {
                                     color: Colors.white.withValues(alpha: 0.9),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: Text(
-                                    l10n.commonWhiteboardBadge,
-                                    style: const TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF1D4ED8),
-                                    ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.all_inclusive_rounded,
+                                        size: 11,
+                                        color: Color(0xFF1D4ED8),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        l10n.whiteboardBadge,
+                                        style: const TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF1D4ED8),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               if (notebook.hasPdf) ...[
-                                if (notebook.notebookType ==
-                                    NotebookType.whiteboard)
+                                if (notebook.isWhiteboard)
                                   const SizedBox(width: 4),
                                 Container(
                                   padding: const EdgeInsets.symmetric(

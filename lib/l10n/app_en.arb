@@ -839,5 +839,18 @@
     "placeholders": {
       "value": {"type": "String"}
     }
-  }
+  },
+
+  "createNotebookTypeLabel": "Document type",
+  "notebookTypeStandard": "Notebook",
+  "notebookTypeWhiteboard": "Infinite Whiteboard",
+  "whiteboardBadge": "Whiteboard",
+  "whiteboardCanvasHint": "Unbounded 2D canvas — pan & zoom freely (15%–500%)",
+  "whiteboardFitToContent": "Fit to content",
+  "whiteboardFitToContentTooltip": "Fit all content in view (F)",
+  "whiteboardToggleMinimap": "Minimap",
+  "whiteboardToggleMinimapTooltip": "Show/hide minimap (M)",
+  "whiteboardMinimapTitle": "Overview",
+  "shortcutFitToContent": "Fit whiteboard to content",
+  "shortcutToggleMinimap": "Toggle whiteboard minimap"
 }

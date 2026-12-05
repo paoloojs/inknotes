@@ -33,6 +33,8 @@ class EditorKeyboardShortcutsHandler {
     required this.onToggleZenMode,
     required this.onShowShortcutsHelp,
     this.onToggleGeometryTool,
+    this.onFitToContent,
+    this.onToggleMinimap,
     bool Function()? isControlPressed,
     bool Function()? isMetaPressed,
     bool Function()? isShiftPressed,
@@ -68,6 +70,8 @@ class EditorKeyboardShortcutsHandler {
   final VoidCallback onToggleZenMode;
   final VoidCallback onShowShortcutsHelp;
   final VoidCallback? onToggleGeometryTool;
+  final VoidCallback? onFitToContent;
+  final VoidCallback? onToggleMinimap;
 
   final bool Function() _isControlPressed;
   final bool Function() _isMetaPressed;
@@ -238,6 +242,18 @@ class EditorKeyboardShortcutsHandler {
   }
 
   bool _handleSingleKeyToolShortcut(LogicalKeyboardKey key) {
+    // Whiteboard navigation shortcuts (work even in Read-Only mode).
+    if (key == LogicalKeyboardKey.keyF) {
+      if (onFitToContent == null) return false;
+      onFitToContent!();
+      return true;
+    }
+    if (key == LogicalKeyboardKey.keyM) {
+      if (onToggleMinimap == null) return false;
+      onToggleMinimap!();
+      return true;
+    }
+
     // Quick Pen Slots 1 / 2 / 3 (top row & numpad).
     final int? slotIndex;
     if (key == LogicalKeyboardKey.digit1 || key == LogicalKeyboardKey.numpad1) {

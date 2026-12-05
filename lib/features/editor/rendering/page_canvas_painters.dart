@@ -8,6 +8,7 @@ import '../../../core/ink_engine/ink_engine.dart';
 import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
 import '../state/canvas_controller.dart';
+import '../state/viewport_controller.dart';
 import 'shape_object_painter.dart';
 import 'stroke_renderer.dart';
 
@@ -33,6 +34,7 @@ final class CommittedInkPainter extends CustomPainter {
     required this.controller,
     this.isDarkBackground = false,
     this.layer = CommittedInkLayer.all,
+    this.unbounded = false,
   }) : super(
           repaint: Listenable.merge(<Listenable>[
             controller.committedLayerVersion,
@@ -43,6 +45,7 @@ final class CommittedInkPainter extends CustomPainter {
   final CanvasController controller;
   final bool isDarkBackground;
   final CommittedInkLayer layer;
+  final bool unbounded;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -50,6 +53,7 @@ final class CommittedInkPainter extends CustomPainter {
       controller.document,
       hiddenStrokeIds: controller.hiddenStrokeIds,
       isDarkBackground: isDarkBackground,
+      unbounded: unbounded,
     );
     switch (layer) {
       case CommittedInkLayer.all:
@@ -66,7 +70,41 @@ final class CommittedInkPainter extends CustomPainter {
   bool shouldRepaint(covariant CommittedInkPainter oldDelegate) =>
       oldDelegate.controller != controller ||
       oldDelegate.isDarkBackground != isDarkBackground ||
-      oldDelegate.layer != layer;
+      oldDelegate.layer != layer ||
+      oldDelegate.unbounded != unbounded;
+}
+
+/// Wraps any world-space [CustomPainter] so it paints inside a viewport-sized
+/// [RepaintBoundary] transformed by [viewport.transformMatrix], ensuring
+/// unbounded whiteboard strokes at arbitrary negative/positive coordinates
+/// are never clipped or culled by fixed page bounds.
+final class ViewportTransformPainter extends CustomPainter {
+  ViewportTransformPainter({
+    required this.viewport,
+    required this.child,
+    Listenable? childRepaint,
+  }) : super(
+          repaint: childRepaint == null
+              ? viewport
+              : Listenable.merge(<Listenable>[viewport, childRepaint]),
+        );
+
+  final ViewportController viewport;
+  final CustomPainter child;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.transform(viewport.transformMatrix.storage);
+    child.paint(canvas, size);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant ViewportTransformPainter oldDelegate) =>
+      oldDelegate.viewport != viewport ||
+      oldDelegate.child.runtimeType != child.runtimeType ||
+      child.shouldRepaint(oldDelegate.child);
 }
 
 /// Layer 2a-live: draws ONLY the active live highlighter stroke between

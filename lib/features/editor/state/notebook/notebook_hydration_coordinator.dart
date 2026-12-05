@@ -5,6 +5,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../../../library/data/library_repository.dart';
 import '../../../library/data/page_storage_service.dart';
+import '../../../library/domain/notebook.dart';
 import '../../../library/domain/page_record.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
@@ -19,12 +20,14 @@ final class LoadedNotebookStubs {
     required this.defaultStyle,
     required this.sessions,
     required this.savedPageIndex,
+    this.notebookType,
   });
 
   final String? title;
   final PageStyle? defaultStyle;
   final List<EditorPageSession> sessions;
   final int savedPageIndex;
+  final NotebookType? notebookType;
 }
 
 /// Manages lazy `.ink` / `.json` sidecar hydration, deduplicated in-flight
@@ -84,6 +87,7 @@ final class NotebookHydrationCoordinator {
       records = [starter];
     }
 
+    final isWhiteboard = notebook?.notebookType == NotebookType.whiteboard;
     _pageRecordsById.clear();
     final sessions = <EditorPageSession>[];
     for (final record in records) {
@@ -98,6 +102,7 @@ final class NotebookHydrationCoordinator {
           pdfPageNumber: record.pdfPageNumber,
           inkFileRelPath: record.inkFileRelPath,
           isHydrated: false,
+          isWhiteboard: isWhiteboard,
           cacheBudget: cacheBudget,
         ),
       );
@@ -111,6 +116,7 @@ final class NotebookHydrationCoordinator {
       defaultStyle: notebook?.defaultPageStyle,
       sessions: sessions,
       savedPageIndex: savedPageIndex,
+      notebookType: notebook?.notebookType,
     );
   }
 

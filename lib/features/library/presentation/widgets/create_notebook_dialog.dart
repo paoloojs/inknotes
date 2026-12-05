@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
 import '../../../editor/domain/editor_tool_state.dart';
+import '../../domain/notebook.dart';
 import '../../domain/page_size_preset.dart';
 
 /// Result returned by [CreateNotebookDialog].
@@ -12,6 +13,7 @@ final class CreateNotebookResult {
     required this.coverColorArgb,
     required this.template,
     required this.background,
+    this.notebookType = NotebookType.notebook,
     this.pageSize = PageSizePreset.a4,
     this.orientation = PageOrientation.portrait,
   });
@@ -20,9 +22,11 @@ final class CreateNotebookResult {
   final int coverColorArgb;
   final PaperTemplate template;
   final PageBackground background;
+  final NotebookType notebookType;
   final PageSizePreset pageSize;
   final PageOrientation orientation;
 
+  bool get isWhiteboard => notebookType == NotebookType.whiteboard;
   double get widthPt => pageSize.dimensionsFor(orientation).widthPt;
   double get heightPt => pageSize.dimensionsFor(orientation).heightPt;
 }
@@ -36,6 +40,7 @@ class CreateNotebookDialog extends StatefulWidget {
 
 class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
   final TextEditingController _titleController = TextEditingController();
+  NotebookType _notebookType = NotebookType.notebook;
   int _coverColorArgb = _coverColors.first;
   PaperTemplate _template = PaperTemplate.dotted;
   PageBackground _background = PageBackground.white;
@@ -52,6 +57,16 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
     0xFFD97706, // Amber
   ];
 
+  static const List<PaperTemplate> _whiteboardTemplates = <PaperTemplate>[
+    PaperTemplate.dotted,
+    PaperTemplate.grid,
+    PaperTemplate.gridSmall,
+    PaperTemplate.hexagonal,
+    PaperTemplate.blank,
+    PaperTemplate.engineeringGrid,
+    PaperTemplate.isometric,
+  ];
+
   static String _pageSizeLabel(AppLocalizations l10n, PageSizePreset preset) =>
       switch (preset) {
         PageSizePreset.a4 => l10n.pageSizeA4,
@@ -64,6 +79,16 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
   void dispose() {
     _titleController.dispose();
     super.dispose();
+  }
+
+  void _selectNotebookType(NotebookType type) {
+    setState(() {
+      _notebookType = type;
+      if (type == NotebookType.whiteboard &&
+          !_whiteboardTemplates.contains(_template)) {
+        _template = PaperTemplate.grid;
+      }
+    });
   }
 
   void _selectPageSize(PageSizePreset preset) {
@@ -91,6 +116,7 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
         coverColorArgb: _coverColorArgb,
         template: _template,
         background: _background,
+        notebookType: _notebookType,
         pageSize: _pageSize,
         orientation: _orientation,
       ),
@@ -101,12 +127,15 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isWhiteboard = _notebookType == NotebookType.whiteboard;
     final dims = _pageSize.dimensionsFor(_orientation);
     final dimensionsText =
         '${dims.widthPt.round()} × ${dims.heightPt.round()} pt';
     final mutedText =
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     final pillBg = isDark ? const Color(0xFF1E2635) : const Color(0xFFF1F5F9);
+    final availableTemplates =
+        isWhiteboard ? _whiteboardTemplates : PaperTemplate.values;
 
     return AlertDialog(
       title: Text(l10n.createNotebookTitle),
@@ -127,7 +156,46 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
                 ),
                 onSubmitted: (_) => _submit(),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              Text(
+                l10n.createNotebookTypeLabel,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  ChoiceChip(
+                    key: const Key('notebook_type_chip_notebook'),
+                    avatar: const Icon(Icons.menu_book_rounded, size: 16),
+                    label: Text(
+                      l10n.notebookTypeStandard,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    selected: !isWhiteboard,
+                    onSelected: (_) =>
+                        _selectNotebookType(NotebookType.notebook),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  ChoiceChip(
+                    key: const Key('notebook_type_chip_whiteboard'),
+                    avatar: const Icon(Icons.all_inclusive_rounded, size: 16),
+                    label: Text(
+                      l10n.notebookTypeWhiteboard,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    selected: isWhiteboard,
+                    onSelected: (_) =>
+                        _selectNotebookType(NotebookType.whiteboard),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               Text(
                 l10n.createNotebookCoverColor,
                 style: const TextStyle(
@@ -135,7 +203,7 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Wrap(
                 spacing: 10,
                 children: [
@@ -168,95 +236,133 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
-              Text(
-                l10n.createNotebookPageSize,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+              const SizedBox(height: 12),
+              if (isWhiteboard)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: pillBg,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.all_inclusive_rounded,
+                        size: 16,
+                        color: isDark
+                            ? const Color(0xFF93C5FD)
+                            : const Color(0xFF1D4ED8),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.whiteboardCanvasHint,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: mutedText,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else ...[
+                Text(
+                  l10n.createNotebookPageSize,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final preset in PageSizePreset.values)
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final preset in PageSizePreset.values)
+                      ChoiceChip(
+                        key: Key('page_size_chip_${preset.name}'),
+                        label: Text(
+                          _pageSizeLabel(l10n, preset),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        selected: _pageSize == preset,
+                        onSelected: (_) => _selectPageSize(preset),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Text(
+                      l10n.createNotebookOrientation,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: pillBg,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        dimensionsText,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: mutedText,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
                     ChoiceChip(
-                      key: Key('page_size_chip_${preset.name}'),
+                      key: const Key('orientation_chip_portrait'),
+                      avatar:
+                          const Icon(Icons.crop_portrait_rounded, size: 16),
                       label: Text(
-                        _pageSizeLabel(l10n, preset),
+                        l10n.pageOrientationPortrait,
                         style: const TextStyle(fontSize: 12),
                       ),
-                      selected: _pageSize == preset,
-                      onSelected: (_) => _selectPageSize(preset),
+                      selected: _orientation == PageOrientation.portrait,
+                      onSelected: (_) =>
+                          _selectOrientation(PageOrientation.portrait),
                       visualDensity: VisualDensity.compact,
                     ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Text(
-                    l10n.createNotebookOrientation,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: pillBg,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      dimensionsText,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: mutedText,
+                    ChoiceChip(
+                      key: const Key('orientation_chip_landscape'),
+                      avatar:
+                          const Icon(Icons.crop_landscape_rounded, size: 16),
+                      label: Text(
+                        l10n.pageOrientationLandscape,
+                        style: const TextStyle(fontSize: 12),
                       ),
+                      selected: _orientation == PageOrientation.landscape,
+                      onSelected: (_) =>
+                          _selectOrientation(PageOrientation.landscape),
+                      visualDensity: VisualDensity.compact,
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  ChoiceChip(
-                    key: const Key('orientation_chip_portrait'),
-                    avatar: const Icon(Icons.crop_portrait_rounded, size: 16),
-                    label: Text(
-                      l10n.pageOrientationPortrait,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    selected: _orientation == PageOrientation.portrait,
-                    onSelected: (_) =>
-                        _selectOrientation(PageOrientation.portrait),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  ChoiceChip(
-                    key: const Key('orientation_chip_landscape'),
-                    avatar: const Icon(Icons.crop_landscape_rounded, size: 16),
-                    label: Text(
-                      l10n.pageOrientationLandscape,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    selected: _orientation == PageOrientation.landscape,
-                    onSelected: (_) =>
-                        _selectOrientation(PageOrientation.landscape),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 14),
               Text(
                 l10n.createNotebookDefaultBackground,
                 style: const TextStyle(
@@ -264,7 +370,7 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
                 children: [
@@ -285,7 +391,7 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Text(
                 l10n.createNotebookDefaultTemplate,
                 style: const TextStyle(
@@ -293,12 +399,12 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  for (final t in PaperTemplate.values)
+                  for (final t in availableTemplates)
                     ChoiceChip(
                       label: Text(
                         localizedPaperTemplateLabel(l10n, t),

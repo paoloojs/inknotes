@@ -52,6 +52,7 @@ final class Notebook {
   final DateTime? deletedAt;
 
   bool get hasPdf => sourcePdfRelPath != null && sourcePdfRelPath!.isNotEmpty;
+  bool get isWhiteboard => notebookType == NotebookType.whiteboard;
   bool get isDeleted => deletedAt != null;
 
   PageStyle get defaultPageStyle => PageStyle(

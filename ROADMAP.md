@@ -35,7 +35,7 @@
 | | **M10** | Library Polish (Grid/List, Pinned, Folders on Top, Page Presets, Engineering/Isometric/Cornell) & Shortcuts | Medium | Completed |
 | **Block 3**<br>*STEM & Productivity* | **M11** | Vertical Insert Space Tool (`SpaceCut`) for Strokes & Page Objects | Medium | Completed |
 | | **M12** | Virtual Ruler, Set Squares (45°/30°/60°) & Protractor with Geometric Snapping (`cm` / `°`) | Medium | Completed |
-| | **M13** | Infinite Whiteboard (`whiteboard`) with Unbounded 2D Canvas, Grid & Minimap | High | Planned |
+| | **M13** | Infinite Whiteboard (`whiteboard`) with Unbounded 2D Canvas, Grid & Minimap | High | Completed |
 | | **M14** | Pure-Dart Offline LaTeX Equations (`EquationPageObject`) & Study Tape (Page Show/Hide All) | Medium | Planned |
 | | **M15** | Hold-to-Shape Upgrades, Parametric STEM Shapes Pack & Flexible/Bulk PDF Export | Medium | Planned |
 | **Block 4**<br>*Android & Sync* | **M16** | Android Stylus Optimization (Side Button Latch, Palm Cooldown) & 2/3-Finger Undo/Redo | Medium | Planned |
@@ -114,7 +114,7 @@
 - **Goal:** Pure-Dart geometric snapping engine (`ruler_engine.dart`) with draggable/rotatable straight ruler (cm ticks scaled to zoom, 0°/45°/90° snap), **Set Squares** (`45°/45°` and `30°/60°` technical triangles), and protractor (degree dial and circular arc snapping), with quick tap gestures for 45°/90° incremental rotation and zero overhead when hidden.
 - **Complexity:** Medium
 
-### M13 — Infinite Whiteboard (`whiteboard`)
+### M13 — Infinite Whiteboard (`whiteboard`) *(Completed)*
 - **Goal:** Unbounded 2D canvas supporting arbitrary negative and positive coordinates, viewport-aligned infinite background grid/dots, `15%–500%` zoom, "Fit to content", optional lightweight minimap, and bounding-box PDF export—reusing the existing `INK1` v3 binary format.
 - **Complexity:** High
 

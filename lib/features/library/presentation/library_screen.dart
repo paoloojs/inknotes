@@ -103,6 +103,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final notebook = await ref.read(libraryRepositoryProvider).createNotebook(
           title: result.title,
           folderId: folderId,
+          notebookType: result.notebookType,
           coverColorArgb: result.coverColorArgb,
           defaultTemplate: result.template,
           defaultBackground: result.background,

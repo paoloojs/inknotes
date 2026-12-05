@@ -150,12 +150,19 @@ class _PageObjectItemState extends State<PageObjectItem> {
         delta.dx * sinA + delta.dy * cosA,
       );
     }
-    final nextX = (obj.x + worldDelta.dx)
-        .clamp(0.0, math.max(0.0, widget.page.width - 24.0))
-        .toDouble();
-    final nextY = (obj.y + worldDelta.dy)
-        .clamp(0.0, math.max(0.0, widget.page.height - 24.0))
-        .toDouble();
+    final double nextX;
+    final double nextY;
+    if (widget.page.isWhiteboard) {
+      nextX = obj.x + worldDelta.dx;
+      nextY = obj.y + worldDelta.dy;
+    } else {
+      nextX = (obj.x + worldDelta.dx)
+          .clamp(0.0, math.max(0.0, widget.page.width - 24.0))
+          .toDouble();
+      nextY = (obj.y + worldDelta.dy)
+          .clamp(0.0, math.max(0.0, widget.page.height - 24.0))
+          .toDouble();
+    }
     widget.onLiveUpdate(obj.copyWithRect(x: nextX, y: nextY));
   }
 

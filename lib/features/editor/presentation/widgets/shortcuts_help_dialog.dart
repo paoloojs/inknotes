@@ -46,6 +46,8 @@ class ShortcutsHelpDialog extends StatelessWidget {
       _ShortcutEntry(l10n.shortcutZoomIn, const [['Ctrl', '+']]),
       _ShortcutEntry(l10n.shortcutZoomOut, const [['Ctrl', '-']]),
       _ShortcutEntry(l10n.shortcutZoomReset, const [['Ctrl', '0']]),
+      _ShortcutEntry(l10n.shortcutFitToContent, const [['F']]),
+      _ShortcutEntry(l10n.shortcutToggleMinimap, const [['M']]),
     ];
 
     final editingViewEntries = <_ShortcutEntry>[

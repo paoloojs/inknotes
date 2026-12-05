@@ -187,12 +187,17 @@ final class StrokeSession implements GestureSession {
     }
 
     _liveBakedPicture?.dispose();
-    final cullRect = ui.Rect.fromLTRB(
-      -32.0,
-      -32.0,
-      host.document.pageWidth + 32.0,
-      host.document.pageHeight + 32.0,
-    );
+    var minX = -32.0;
+    var minY = -32.0;
+    var maxX = host.document.pageWidth + 32.0;
+    var maxY = host.document.pageHeight + 32.0;
+    for (final p in _activePoints) {
+      if (p.x - 64.0 < minX) minX = p.x - 64.0;
+      if (p.y - 64.0 < minY) minY = p.y - 64.0;
+      if (p.x + 64.0 > maxX) maxX = p.x + 64.0;
+      if (p.y + 64.0 > maxY) maxY = p.y + 64.0;
+    }
+    final cullRect = ui.Rect.fromLTRB(minX, minY, maxX, maxY);
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder, cullRect);
     StrokeRenderer.drawFinalizedChunks(

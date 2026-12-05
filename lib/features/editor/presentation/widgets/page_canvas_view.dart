@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,6 +17,7 @@ import '../../rendering/page_canvas_painters.dart';
 import '../../rendering/paper_template_painter.dart';
 import '../../rendering/pdf_page_layer.dart';
 import '../../rendering/space_cut_overlay_painter.dart';
+import '../../rendering/whiteboard_background_painter.dart';
 import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/viewport_controller.dart';
@@ -79,7 +81,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
       vsync: this,
       currentPageIndexProvider: () => _notebook.currentPageIndex,
       onActivePageChanged: _notebook.setCurrentPageIndexFromScroll,
-    );
+    )..setWhiteboardMode(_notebook.isWhiteboard);
     _inputRouter = InputRouter(
       viewport: _viewport,
       notebook: _notebook,
@@ -126,8 +128,21 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     super.dispose();
   }
 
+  void fitToContent({bool animate = true}) {
+    if (!_notebook.hasPages) return;
+    final bounds = _notebook.computeCurrentPageContentBounds();
+    final contentRect = bounds == null
+        ? null
+        : Rect.fromLTRB(bounds.left, bounds.top, bounds.right, bounds.bottom);
+    _viewport.fitToContent(contentRect, animate: animate);
+  }
+
   void resetViewport() {
     if (!_notebook.hasPages) return;
+    if (_notebook.isWhiteboard) {
+      fitToContent();
+      return;
+    }
     _viewport.fitPageToViewport(_notebook.currentPageIndex);
   }
 
@@ -389,10 +404,268 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     );
   }
 
+  Widget _buildWhiteboardSurface({
+    required BuildContext context,
+    required PageSlot activeSlot,
+    required EditorPageSession activePage,
+    required bool objectsInteractive,
+    required bool readOnlyMode,
+  }) {
+    if (!activePage.isHydrated) {
+      unawaited(_notebook.ensurePageLoaded(activeSlot.index));
+    }
+
+    final cc = activePage.canvasController;
+    final committedRepaint = Listenable.merge(<Listenable>[
+      cc.committedLayerVersion,
+      cc.spaceCutActiveListenable,
+    ]);
+
+    return ClipRect(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Layer 1: Infinite procedural vector whiteboard background
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: WhiteboardBackgroundPainter(
+                  viewport: _viewport,
+                  style: activePage.style,
+                ),
+              ),
+            ),
+          ),
+
+          // Layer 1c: Image rasters beneath ink (unbounded world coords)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: ListenableBuilder(
+                  listenable: _viewport,
+                  child: PageImageRasterLayer(
+                    page: activePage,
+                    resolveImageFile: widget.resolveImageFile,
+                  ),
+                  builder: (context, child) => Transform(
+                    transform: _viewport.transformMatrix,
+                    alignment: Alignment.topLeft,
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // Layer 2a: Committed highlighters (unbounded world coords)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: ViewportTransformPainter(
+                    viewport: _viewport,
+                    child: CommittedInkPainter(
+                      controller: cc,
+                      isDarkBackground: activePage.isDarkBackground,
+                      layer: CommittedInkLayer.highlightersOnly,
+                      unbounded: true,
+                    ),
+                    childRepaint: committedRepaint,
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // Layer 2a-live: Active highlighter beneath committed pen strokes
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: ViewportTransformPainter(
+                    viewport: _viewport,
+                    child: ActiveHighlighterPainter(
+                      controller: cc,
+                      isDarkBackground: activePage.isDarkBackground,
+                    ),
+                    childRepaint: cc.activeLayerListenable,
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // Layer 2b: Committed pen & pencil strokes (unbounded world coords)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: ViewportTransformPainter(
+                    viewport: _viewport,
+                    child: CommittedInkPainter(
+                      controller: cc,
+                      isDarkBackground: activePage.isDarkBackground,
+                      layer: CommittedInkLayer.pensOnly,
+                      unbounded: true,
+                    ),
+                    childRepaint: committedRepaint,
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // Layer 2.5 & 3c: Interactive page objects + virtual geometry tools
+          // under a single viewport Transform inside _UnboundedHitTestBox so
+          // objects at negative or distant positive coordinates render and
+          // receive taps/drags cleanly.
+          Positioned.fill(
+            child: ListenableBuilder(
+              listenable: _viewport,
+              child: _UnboundedHitTestBox(
+                child: _UnboundedStack(
+                  clipBehavior: Clip.none,
+                  fit: StackFit.expand,
+                  children: [
+                    _UnboundedHitTestBox(
+                      isRepaintBoundary: true,
+                      child: PageObjectsLayer(
+                        page: activePage,
+                        selectedObjectId: widget.selectedObjectId,
+                        interactive: objectsInteractive,
+                        renderImageRasters: false,
+                        zoomListenable: widget.zoomNotifier,
+                        resolveImageFile: widget.resolveImageFile,
+                        onClaimPointer: (pointerId) =>
+                            _inputRouter.claimObjectPointer(
+                          pointerId,
+                          pageIndex: activeSlot.index,
+                        ),
+                        onSelectObject: (id) => widget.onSelectObject?.call(id),
+                        onUpdateObject: (updated) =>
+                            activePage.updateObjectUndoable(updated),
+                        onLiveUpdateObject: (updated) =>
+                            activePage.updateObject(updated),
+                        onCommitObjectTransform: (before, after) =>
+                            activePage.commitObjectUpdateUndoable(
+                          before: before,
+                          after: after,
+                        ),
+                        onTextChanged: (updated) =>
+                            activePage.updateObjectUndoable(
+                          updated,
+                          coalesceKey: 'text_${updated.id}',
+                        ),
+                        onDeleteObject: (id) {
+                          activePage.removeObjectUndoable(id);
+                          if (widget.selectedObjectId == id) {
+                            widget.onSelectObject?.call(null);
+                          }
+                        },
+                        onDuplicateObject: (dup) {
+                          activePage.addObjectUndoable(dup);
+                          widget.onSelectObject?.call(dup.id);
+                        },
+                      ),
+                    ),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: cc.geometryTool.visibleListenable,
+                      builder: (context, isGeometryVisible, _) {
+                        if (!isGeometryVisible) return const SizedBox.shrink();
+                        return GeometryToolOverlay(
+                          controller: cc.geometryTool,
+                          pageWidth: activePage.width,
+                          pageHeight: activePage.height,
+                          isDarkBackground: activePage.isDarkBackground,
+                          interactive: !readOnlyMode,
+                          zoomListenable: widget.zoomNotifier,
+                          onClaimPointer: (pointerId) =>
+                              _inputRouter.claimObjectPointer(
+                            pointerId,
+                            pageIndex: activeSlot.index,
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              builder: (context, child) => Transform(
+                transform: _viewport.transformMatrix,
+                alignment: Alignment.topLeft,
+                child: child,
+              ),
+            ),
+          ),
+
+          // Layer 3: Active stroke / shape / eraser / lasso overlay
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: ViewportTransformPainter(
+                    viewport: _viewport,
+                    child: ActiveOverlayPainter(
+                      controller: cc,
+                      isDarkBackground: activePage.isDarkBackground,
+                      includeHighlighter: false,
+                    ),
+                    childRepaint: cc.activeLayerListenable,
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // Layer 3a: Live SpaceCut drag overlay
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: ViewportTransformPainter(
+                    viewport: _viewport,
+                    child: SpaceCutOverlayPainter(
+                      controller: cc,
+                      isDarkBackground: activePage.isDarkBackground,
+                      readZoom: () => widget.zoomNotifier.value,
+                      formatDeltaLabel:
+                          AppLocalizations.of(context)?.spaceCutDeltaLabel ??
+                              (delta) => '$delta pt',
+                    ),
+                    childRepaint: cc.spaceCutPreview,
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // Layer 3b: Lightweight fading red Laser Pointer trail
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: ViewportTransformPainter(
+                    viewport: _viewport,
+                    child: LaserOverlayPainter(
+                      controller: cc,
+                    ),
+                    childRepaint: cc.laserLayerListenable,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final toolState = ref.watch(editorToolProvider);
-    _viewport.setZoomLocked(toolState.lockZoom);
+    _viewport
+      ..setWhiteboardMode(_notebook.isWhiteboard)
+      ..setZoomLocked(toolState.lockZoom);
     ref.listen<EditorActiveMode>(
       editorToolProvider.select((s) => s.activeMode),
       (prev, next) {
@@ -428,10 +701,14 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
             _lastScrollDirection = scrollDir;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted && _notebook.hasPages) {
-                _viewport.fitPageToViewport(
-                  _notebook.currentPageIndex,
-                  ignoreLock: true,
-                );
+                if (_notebook.isWhiteboard) {
+                  fitToContent(animate: false);
+                } else {
+                  _viewport.fitPageToViewport(
+                    _notebook.currentPageIndex,
+                    ignoreLock: true,
+                  );
+                }
               }
             });
           } else if (_initializedViewport &&
@@ -439,59 +716,89 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                   _lastScrollDirection != scrollDir)) {
             _lastHandledNavRevision = navRev;
             _lastScrollDirection = scrollDir;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && _notebook.hasPages) {
-                _viewport.scrollToPageIndex(_notebook.currentPageIndex);
-              }
-            });
+            if (!_notebook.isWhiteboard) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && _notebook.hasPages) {
+                  _viewport.scrollToPageIndex(_notebook.currentPageIndex);
+                }
+              });
+            }
           }
 
           final layout = _viewport.layout;
           final activeIndex = _notebook.hasPages && layout.slots.isNotEmpty
               ? _notebook.currentPageIndex.clamp(0, layout.slots.length - 1)
               : 0;
-
-          // Culled page stack rebuilds ONLY when layout changes or pan/zoom
-          // crosses a culling bucket (NOT on every 60/120Hz transform frame).
-          final stripContent = Align(
-            alignment: Alignment.topLeft,
-            child: SizedBox(
-              width: math.max(1.0, layout.stripSize.width),
-              height: math.max(1.0, layout.stripSize.height),
-              child: ListenableBuilder(
-                listenable: _cullingVersion,
-                builder: (context, _) {
-                  final visibleSlots = _viewport.visibleSlots(
-                    activeIndex: activeIndex,
-                    activeGesturePageId: _inputRouter.activeGesturePageId.value,
-                  );
-                  _lastRenderedSlotIds = <String>{
-                    for (final slot in visibleSlots) slot.page.id,
-                  };
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      for (final slot in visibleSlots)
-                        Positioned.fromRect(
-                          rect: slot.rect,
-                          child: _buildPageCard(
-                            slot,
-                            isActive: slot.index == activeIndex,
-                            objectsInteractive: objectsInteractive,
-                            readOnlyMode: toolState.readOnlyMode,
-                            pdfReadingFilter: toolState.pdfReadingFilter,
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          );
-
           final activeSlot =
               layout.slots.isNotEmpty ? layout.slots[activeIndex] : null;
           final activePage = activeSlot?.page;
+
+          final Widget canvasSurface;
+          if (_notebook.isWhiteboard &&
+              activeSlot != null &&
+              activePage != null) {
+            canvasSurface = _buildWhiteboardSurface(
+              context: context,
+              activeSlot: activeSlot,
+              activePage: activePage,
+              objectsInteractive: objectsInteractive,
+              readOnlyMode: toolState.readOnlyMode,
+            );
+          } else {
+            // Culled page stack rebuilds ONLY when layout changes or pan/zoom
+            // crosses a culling bucket (NOT on every 60/120Hz transform frame).
+            final stripContent = Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: math.max(1.0, layout.stripSize.width),
+                height: math.max(1.0, layout.stripSize.height),
+                child: ListenableBuilder(
+                  listenable: _cullingVersion,
+                  builder: (context, _) {
+                    final visibleSlots = _viewport.visibleSlots(
+                      activeIndex: activeIndex,
+                      activeGesturePageId:
+                          _inputRouter.activeGesturePageId.value,
+                    );
+                    _lastRenderedSlotIds = <String>{
+                      for (final slot in visibleSlots) slot.page.id,
+                    };
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        for (final slot in visibleSlots)
+                          Positioned.fromRect(
+                            rect: slot.rect,
+                            child: _buildPageCard(
+                              slot,
+                              isActive: slot.index == activeIndex,
+                              objectsInteractive: objectsInteractive,
+                              readOnlyMode: toolState.readOnlyMode,
+                              pdfReadingFilter: toolState.pdfReadingFilter,
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            );
+
+            canvasSurface = Container(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              child: ClipRect(
+                child: ListenableBuilder(
+                  listenable: _viewport,
+                  child: stripContent,
+                  builder: (context, child) => Transform(
+                    transform: _viewport.transformMatrix,
+                    alignment: Alignment.topLeft,
+                    child: child,
+                  ),
+                ),
+              ),
+            );
+          }
 
           return Stack(
             children: [
@@ -512,20 +819,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                     onPointerUp: _inputRouter.handlePointerUp,
                     onPointerCancel: _inputRouter.handlePointerCancel,
                     onPointerSignal: _inputRouter.handlePointerSignal,
-                    child: Container(
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      child: ClipRect(
-                        child: ListenableBuilder(
-                          listenable: _viewport,
-                          child: stripContent,
-                          builder: (context, child) => Transform(
-                            transform: _viewport.transformMatrix,
-                            alignment: Alignment.topLeft,
-                            child: child,
-                          ),
-                        ),
-                      ),
-                    ),
+                    child: canvasSurface,
                   ),
                 ),
               ),
@@ -604,24 +898,100 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
 
               // 4-edge directional "Back to page" pill when the active page
               // moves > 40px outside the viewport (up / down / left / right).
-              // Listens solely to `_viewport.offscreenDirection` so panning
-              // and the 280ms easeOutCubic re-centering incur zero canvas rebuilds.
-              ValueListenableBuilder<OffscreenDirection?>(
-                valueListenable: _viewport.offscreenDirection,
-                builder: (context, dir, _) {
-                  if (dir == null) return const SizedBox.shrink();
-                  return _BackToPagePillOverlay(
-                    direction: dir,
-                    onTap: animateBackToActivePage,
-                  );
-                },
-              ),
+              // Hidden on infinite whiteboards (where Fit-to-Content / Minimap
+              // provide spatial navigation instead).
+              if (!_notebook.isWhiteboard)
+                ValueListenableBuilder<OffscreenDirection?>(
+                  valueListenable: _viewport.offscreenDirection,
+                  builder: (context, dir, _) {
+                    if (dir == null) return const SizedBox.shrink();
+                    return _BackToPagePillOverlay(
+                      direction: dir,
+                      onTap: animateBackToActivePage,
+                    );
+                  },
+                ),
             ],
           );
         },
       ),
     );
   }
+}
+
+/// Lightweight proxy box that forwards [hitTest] directly to [hitTestChildren]
+/// without rejecting negative or out-of-bounds world coordinates.
+class _UnboundedHitTestBox extends SingleChildRenderObjectWidget {
+  const _UnboundedHitTestBox({
+    required super.child,
+    this.isRepaintBoundary = false,
+  });
+
+  final bool isRepaintBoundary;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderUnboundedHitTestBox(isRepaintBoundary);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderUnboundedHitTestBox renderObject,
+  ) {
+    renderObject.repaintBoundary = isRepaintBoundary;
+  }
+}
+
+class _RenderUnboundedHitTestBox extends RenderProxyBox {
+  _RenderUnboundedHitTestBox(this._isRepaintBoundary);
+
+  bool _isRepaintBoundary;
+
+  set repaintBoundary(bool value) {
+    if (_isRepaintBoundary == value) return;
+    _isRepaintBoundary = value;
+    markNeedsCompositingBitsUpdate();
+  }
+
+  @override
+  bool get isRepaintBoundary => _isRepaintBoundary;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      hitTestChildren(result, position: position);
+}
+
+/// [Stack] whose [RenderStack] delegates [hitTest] straight to children so
+/// positioned children at negative or arbitrarily large whiteboard world
+/// coordinates remain interactive.
+class _UnboundedStack extends Stack {
+  const _UnboundedStack({
+    super.fit,
+    super.clipBehavior,
+    super.children,
+  });
+
+  @override
+  RenderStack createRenderObject(BuildContext context) =>
+      _RenderUnboundedStack(
+        alignment: alignment,
+        textDirection: textDirection ?? Directionality.maybeOf(context),
+        fit: fit,
+        clipBehavior: clipBehavior,
+      );
+}
+
+class _RenderUnboundedStack extends RenderStack {
+  _RenderUnboundedStack({
+    super.alignment,
+    super.textDirection,
+    super.fit,
+    super.clipBehavior,
+  });
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      hitTestChildren(result, position: position);
 }
 
 /// Anchored directional pill prompting the user to smoothly glide back to the

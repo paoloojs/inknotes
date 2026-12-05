@@ -294,10 +294,11 @@ final class InputRouter {
           }
         }
         if (hadSelectedObject) return;
-        if (pagePos.x >= 0 &&
-            pagePos.x <= page.width &&
-            pagePos.y >= 0 &&
-            pagePos.y <= page.height) {
+        if (page.isWhiteboard ||
+            (pagePos.x >= 0 &&
+                pagePos.x <= page.width &&
+                pagePos.y >= 0 &&
+                pagePos.y <= page.height)) {
           _pendingSpawnPointerId = event.pointer;
           _pendingSpawnStartLocalPos = event.localPosition;
           _pendingSpawnSlot = targetSlot;
@@ -733,8 +734,12 @@ final class InputRouter {
       const boxH = 68.0;
       final obj = TextPageObject(
         id: _uuid.v4(),
-        x: pagePos.x.clamp(8.0, math.max(8.0, page.width - boxW)),
-        y: pagePos.y.clamp(8.0, math.max(8.0, page.height - boxH)),
+        x: page.isWhiteboard
+            ? pagePos.x
+            : pagePos.x.clamp(8.0, math.max(8.0, page.width - boxW)),
+        y: page.isWhiteboard
+            ? pagePos.y
+            : pagePos.y.clamp(8.0, math.max(8.0, page.height - boxH)),
         width: boxW,
         height: boxH,
         zIndex: page.nextObjectZIndex(),
@@ -746,11 +751,16 @@ final class InputRouter {
     } else if (toolState.activeMode == EditorActiveMode.stickyNote) {
       const noteW = 165.0;
       const noteH = 145.0;
+      final rawX = pagePos.x - noteW * 0.5;
+      final rawY = pagePos.y - 24.0;
       final obj = StickyNotePageObject(
         id: _uuid.v4(),
-        x: (pagePos.x - noteW * 0.5)
-            .clamp(8.0, math.max(8.0, page.width - noteW)),
-        y: (pagePos.y - 24.0).clamp(8.0, math.max(8.0, page.height - noteH)),
+        x: page.isWhiteboard
+            ? rawX
+            : rawX.clamp(8.0, math.max(8.0, page.width - noteW)),
+        y: page.isWhiteboard
+            ? rawY
+            : rawY.clamp(8.0, math.max(8.0, page.height - noteH)),
         width: noteW,
         height: noteH,
         zIndex: page.nextObjectZIndex(),

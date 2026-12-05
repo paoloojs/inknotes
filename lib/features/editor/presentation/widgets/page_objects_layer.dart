@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
@@ -97,11 +98,15 @@ class PageObjectsLayer extends StatefulWidget {
   /// Computes the bounding rect (in page logical coordinates) where the
   /// floating mini-toolbar for [obj] is positioned as a direct sibling inside
   /// the main [Stack] so hit-testing always succeeds inside page bounds.
+  ///
+  /// When [unbounded] is true (infinite whiteboard), skips clamping to
+  /// `[0, pageWidth] x [0, pageHeight]`.
   static Rect toolbarRectFor(
     PageObject obj,
     double pageWidth,
-    double pageHeight,
-  ) {
+    double pageHeight, {
+    bool unbounded = false,
+  }) {
     final estWidth = obj.isLocked
         ? 44.0
         : switch (obj) {
@@ -115,16 +120,22 @@ class PageObjectsLayer extends StatefulWidget {
     final preferredLeft = obj is ShapePageObject
         ? bounds.center.x - estWidth * 0.5
         : bounds.left;
+    final aboveTop = bounds.top - estHeight - 10.0;
+    final belowTop = bounds.bottom + 10.0;
+    // When rotated upside-down, the local bottom rotation handle points upward,
+    // so prefer placing the toolbar below to avoid overlapping it.
+    final handlePointsUp = !obj.isLocked && math.cos(obj.rotationRadians) < -0.5;
+
+    if (unbounded) {
+      final top = handlePointsUp ? belowTop : aboveTop;
+      return Rect.fromLTWH(preferredLeft, top, estWidth, estHeight);
+    }
+
     final left = preferredLeft.clamp(
       4.0,
       math.max(4.0, pageWidth - estWidth - 4.0),
     );
-    final aboveTop = bounds.top - estHeight - 10.0;
-    final belowTop = bounds.bottom + 10.0;
     final maxTop = math.max(4.0, pageHeight - estHeight - 4.0);
-    // When rotated upside-down, the local bottom rotation handle points upward,
-    // so prefer placing the toolbar below to avoid overlapping it.
-    final handlePointsUp = !obj.isLocked && math.cos(obj.rotationRadians) < -0.5;
     final double top;
     if (handlePointsUp) {
       top = belowTop <= maxTop
@@ -143,9 +154,17 @@ class PageObjectsLayer extends StatefulWidget {
   static Offset resizeHandleCenterFor(
     PageObject obj,
     double pageWidth,
-    double pageHeight,
-  ) =>
-      objectCornerCenterFor(obj, 1.0, 1.0, pageWidth, pageHeight);
+    double pageHeight, {
+    bool unbounded = false,
+  }) =>
+      objectCornerCenterFor(
+        obj,
+        1.0,
+        1.0,
+        pageWidth,
+        pageHeight,
+        unbounded: unbounded,
+      );
 
   /// Rotates a local offset `(lx, ly)` around [obj]'s center by
   /// `obj.rotationRadians`.
@@ -173,13 +192,15 @@ class PageObjectsLayer extends StatefulWidget {
     double sx,
     double sy,
     double pageWidth,
-    double pageHeight,
-  ) {
+    double pageHeight, {
+    bool unbounded = false,
+  }) {
     final p = objectLocalToPage(
       obj,
       sx * obj.width * 0.5,
       sy * obj.height * 0.5,
     );
+    if (unbounded) return p;
     return Offset(
       p.dx.clamp(10.0, math.max(10.0, pageWidth - 10.0)),
       p.dy.clamp(10.0, math.max(10.0, pageHeight - 10.0)),
@@ -192,20 +213,30 @@ class PageObjectsLayer extends StatefulWidget {
     double sx,
     double sy,
     double pageWidth,
-    double pageHeight,
-  ) =>
-      objectCornerCenterFor(shape, sx, sy, pageWidth, pageHeight);
+    double pageHeight, {
+    bool unbounded = false,
+  }) =>
+      objectCornerCenterFor(
+        shape,
+        sx,
+        sy,
+        pageWidth,
+        pageHeight,
+        unbounded: unbounded,
+      );
 
   /// Computes the page-space center for the dedicated rotation handle of [obj].
   static Offset objectRotateHandleCenterFor(
     PageObject obj,
     double zoom,
     double pageWidth,
-    double pageHeight,
-  ) {
+    double pageHeight, {
+    bool unbounded = false,
+  }) {
     final safeZoom = zoom.clamp(0.35, 5.0);
     final stemOffset = (26.0 / safeZoom).clamp(10.0, 56.0);
     final p = objectLocalToPage(obj, 0.0, obj.height * 0.5 + stemOffset);
+    if (unbounded) return p;
     return Offset(
       p.dx.clamp(10.0, math.max(10.0, pageWidth - 10.0)),
       p.dy.clamp(10.0, math.max(10.0, pageHeight - 10.0)),
@@ -217,9 +248,16 @@ class PageObjectsLayer extends StatefulWidget {
     ShapePageObject shape,
     double zoom,
     double pageWidth,
-    double pageHeight,
-  ) =>
-      objectRotateHandleCenterFor(shape, zoom, pageWidth, pageHeight);
+    double pageHeight, {
+    bool unbounded = false,
+  }) =>
+      objectRotateHandleCenterFor(
+        shape,
+        zoom,
+        pageWidth,
+        pageHeight,
+        unbounded: unbounded,
+      );
 
   static Object tapRegionGroupIdFor(String objectId) =>
       'page_object_region_$objectId';
@@ -276,14 +314,23 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
   void _duplicateShape(ShapePageObject shape) {
     final latest = widget.page.objectById(shape.id);
     final source = latest is ShapePageObject ? latest : shape;
-    final dx = source.x + source.width + 20.0 <= widget.page.width ? 20.0 : -20.0;
-    final dy = source.y + source.height + 20.0 <= widget.page.height ? 20.0 : -20.0;
-    final nextX = (source.x + dx)
-        .clamp(4.0, math.max(4.0, widget.page.width - source.width - 4.0))
-        .toDouble();
-    final nextY = (source.y + dy)
-        .clamp(4.0, math.max(4.0, widget.page.height - source.height - 4.0))
-        .toDouble();
+    final double nextX;
+    final double nextY;
+    if (widget.page.isWhiteboard) {
+      nextX = source.x + 20.0;
+      nextY = source.y + 20.0;
+    } else {
+      final dx =
+          source.x + source.width + 20.0 <= widget.page.width ? 20.0 : -20.0;
+      final dy =
+          source.y + source.height + 20.0 <= widget.page.height ? 20.0 : -20.0;
+      nextX = (source.x + dx)
+          .clamp(4.0, math.max(4.0, widget.page.width - source.width - 4.0))
+          .toDouble();
+      nextY = (source.y + dy)
+          .clamp(4.0, math.max(4.0, widget.page.height - source.height - 4.0))
+          .toDouble();
+    }
     final duplicate = ShapePageObject(
       id: _uuid.v4(),
       x: nextX,
@@ -334,12 +381,15 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
     final minH = obj is TextPageObject || obj is StickyNotePageObject
         ? 44.0
         : 32.0;
-    final nextW = (obj.width + sx * localDx)
-        .clamp(minW, widget.page.width)
-        .toDouble();
-    final nextH = (obj.height + sy * localDy)
-        .clamp(minH, widget.page.height)
-        .toDouble();
+    final isUnbounded = widget.page.isWhiteboard;
+    final nextW = isUnbounded
+        ? math.max(minW, obj.width + sx * localDx)
+        : (obj.width + sx * localDx).clamp(minW, widget.page.width).toDouble();
+    final nextH = isUnbounded
+        ? math.max(minH, obj.height + sy * localDy)
+        : (obj.height + sy * localDy)
+            .clamp(minH, widget.page.height)
+            .toDouble();
 
     final halfLocalX = sx * nextW * 0.5;
     final halfLocalY = sy * nextH * 0.5;
@@ -348,12 +398,16 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
     final newCenterY =
         anchorWorld.dy + halfLocalX * sinA + halfLocalY * cosA;
 
-    final nextX = (newCenterX - nextW * 0.5)
-        .clamp(0.0, math.max(0.0, widget.page.width - nextW))
-        .toDouble();
-    final nextY = (newCenterY - nextH * 0.5)
-        .clamp(0.0, math.max(0.0, widget.page.height - nextH))
-        .toDouble();
+    final nextX = isUnbounded
+        ? newCenterX - nextW * 0.5
+        : (newCenterX - nextW * 0.5)
+            .clamp(0.0, math.max(0.0, widget.page.width - nextW))
+            .toDouble();
+    final nextY = isUnbounded
+        ? newCenterY - nextH * 0.5
+        : (newCenterY - nextH * 0.5)
+            .clamp(0.0, math.max(0.0, widget.page.height - nextH))
+            .toDouble();
 
     _liveUpdate(
       obj.copyWithRect(x: nextX, y: nextY, width: nextW, height: nextH),
@@ -432,6 +486,7 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
               ),
             ];
 
+      final isUnbounded = widget.page.isWhiteboard;
       final bottomCenter = PageObjectsLayer.objectLocalToPage(
         obj,
         0.0,
@@ -442,13 +497,12 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
         zoom,
         widget.page.width,
         widget.page.height,
+        unbounded: isUnbounded,
       );
       final rotateHit = (hitSize * 1.15).clamp(24.0, 72.0);
       final rotateVisual = (visualSize * 1.35).clamp(14.0, 42.0);
 
-      return Stack(
-        clipBehavior: Clip.none,
-        children: [
+      final handleChildren = <Widget>[
           // Subtle connector line from bottom-center to rotation handle.
           Positioned.fill(
             child: IgnorePointer(
@@ -471,6 +525,7 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                   sy,
                   widget.page.width,
                   widget.page.height,
+                  unbounded: isUnbounded,
                 );
                 return Positioned(
                   left: center.dx - hitSize * 0.5,
@@ -578,10 +633,14 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
           ),
           // Live angle badge while rotating (isolated rebuild via ValueNotifier).
           Positioned(
-            left: (rotateCenter.dx + rotateVisual * 0.7)
-                .clamp(4.0, math.max(4.0, widget.page.width - 48.0)),
-            top: (rotateCenter.dy - 12.0)
-                .clamp(4.0, math.max(4.0, widget.page.height - 24.0)),
+            left: isUnbounded
+                ? rotateCenter.dx + rotateVisual * 0.7
+                : (rotateCenter.dx + rotateVisual * 0.7)
+                    .clamp(4.0, math.max(4.0, widget.page.width - 48.0)),
+            top: isUnbounded
+                ? rotateCenter.dy - 12.0
+                : (rotateCenter.dy - 12.0)
+                    .clamp(4.0, math.max(4.0, widget.page.height - 24.0)),
             child: IgnorePointer(
               child: ValueListenableBuilder<int?>(
                 valueListenable: _liveRotationDegrees,
@@ -611,8 +670,17 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
               ),
             ),
           ),
-        ],
-      );
+      ];
+
+      return isUnbounded
+          ? _UnboundedObjectsStack(
+              clipBehavior: Clip.none,
+              children: handleChildren,
+            )
+          : Stack(
+              clipBehavior: Clip.none,
+              children: handleChildren,
+            );
     }
 
     final zoomListenable = widget.zoomListenable;
@@ -644,6 +712,7 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
             }
           }
 
+          final isUnbounded = widget.page.isWhiteboard;
           final isSpaceCutActive = spaceCutPreview != null;
           final toolbarRect = selectedObj == null || isSpaceCutActive
               ? null
@@ -651,88 +720,102 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                   selectedObj,
                   widget.page.width,
                   widget.page.height,
+                  unbounded: isUnbounded,
                 );
 
+          final stackChildren = <Widget>[
+            for (final obj in objects)
+              PageObjectItem(
+                key: ValueKey('obj_${obj.id}'),
+                object: (isSpaceCutActive &&
+                        spaceCutPreview.affectedObjectIds.contains(obj.id))
+                    ? obj.copyWithRect(y: obj.y + spaceCutPreview.deltaY)
+                    : obj,
+                page: widget.page,
+                isSelected:
+                    !widget.isThumbnail && obj.id == widget.selectedObjectId,
+                isThumbnail: widget.isThumbnail,
+                renderImageRaster: widget.renderImageRasters,
+                resolveImageFile: widget.resolveImageFile,
+                tapRegionGroupId:
+                    PageObjectsLayer.tapRegionGroupIdFor(obj.id),
+                onClaimPointer: widget.onClaimPointer,
+                onSelect: () => widget.onSelectObject(obj.id),
+                onDragStart: () => _beginTransform(obj),
+                onLiveUpdate: _liveUpdate,
+                onDragEnd: _endTransform,
+                onTextChanged: widget.onTextChanged ?? widget.onUpdateObject,
+              ),
+
+            // Resize handle(s) + dedicated universal rotation handle for
+            // every unlocked selected PageObject (shapes, text, sticky, image).
+            if (selectedObj != null &&
+                !selectedObj.isLocked &&
+                !isSpaceCutActive)
+              Positioned.fill(child: _buildObjectHandles(selectedObj)),
+
+            // Contextual mini-toolbar hidden while dragging/resizing/rotating
+            // and sharing TapRegion + pointer-claim with the selected object.
+            if (selectedObj != null && toolbarRect != null)
+              Positioned(
+                left: toolbarRect.left,
+                top: toolbarRect.top,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _isTransforming,
+                  builder: (context, isTransforming, _) {
+                    if (isTransforming) return const SizedBox.shrink();
+                    final activeObj = selectedObj!;
+                    return Listener(
+                      behavior: HitTestBehavior.opaque,
+                      onPointerDown: (e) =>
+                          widget.onClaimPointer?.call(e.pointer),
+                      child: TapRegion(
+                        groupId: PageObjectsLayer.tapRegionGroupIdFor(
+                          activeObj.id,
+                        ),
+                        child: Focus(
+                          canRequestFocus: false,
+                          descendantsAreFocusable: false,
+                          child: activeObj is ShapePageObject
+                              ? ShapeFloatingToolbar(
+                                  shape: activeObj,
+                                  onUpdate: widget.onUpdateObject,
+                                  onDuplicate: () =>
+                                      _duplicateShape(activeObj),
+                                  onDelete: () =>
+                                      widget.onDeleteObject(activeObj.id),
+                                )
+                              : ObjectMiniToolbar(
+                                  object: activeObj,
+                                  onUpdate: widget.onUpdateObject,
+                                  onDelete: () =>
+                                      widget.onDeleteObject(activeObj.id),
+                                ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ];
+
+          final stack = isUnbounded
+              ? _UnboundedObjectsStack(
+                  clipBehavior: Clip.none,
+                  children: stackChildren,
+                )
+              : Stack(
+                  clipBehavior: Clip.none,
+                  children: stackChildren,
+                );
+
+          final ignorePointers = widget.isThumbnail || !widget.interactive;
+          if (isUnbounded && !ignorePointers) {
+            return stack;
+          }
           return IgnorePointer(
-            ignoring: widget.isThumbnail || !widget.interactive,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                for (final obj in objects)
-                  PageObjectItem(
-                    key: ValueKey('obj_${obj.id}'),
-                    object: (isSpaceCutActive &&
-                            spaceCutPreview.affectedObjectIds.contains(obj.id))
-                        ? obj.copyWithRect(y: obj.y + spaceCutPreview.deltaY)
-                        : obj,
-                    page: widget.page,
-                    isSelected:
-                        !widget.isThumbnail && obj.id == widget.selectedObjectId,
-                    isThumbnail: widget.isThumbnail,
-                    renderImageRaster: widget.renderImageRasters,
-                    resolveImageFile: widget.resolveImageFile,
-                    tapRegionGroupId:
-                        PageObjectsLayer.tapRegionGroupIdFor(obj.id),
-                    onClaimPointer: widget.onClaimPointer,
-                    onSelect: () => widget.onSelectObject(obj.id),
-                    onDragStart: () => _beginTransform(obj),
-                    onLiveUpdate: _liveUpdate,
-                    onDragEnd: _endTransform,
-                    onTextChanged: widget.onTextChanged ?? widget.onUpdateObject,
-                  ),
-
-                // Resize handle(s) + dedicated universal rotation handle for
-                // every unlocked selected PageObject (shapes, text, sticky, image).
-                if (selectedObj != null &&
-                    !selectedObj.isLocked &&
-                    !isSpaceCutActive)
-                  Positioned.fill(child: _buildObjectHandles(selectedObj)),
-
-                // Contextual mini-toolbar hidden while dragging/resizing/rotating
-                // and sharing TapRegion + pointer-claim with the selected object.
-                if (selectedObj != null && toolbarRect != null)
-                  Positioned(
-                    left: toolbarRect.left,
-                    top: toolbarRect.top,
-                    child: ValueListenableBuilder<bool>(
-                      valueListenable: _isTransforming,
-                      builder: (context, isTransforming, _) {
-                        if (isTransforming) return const SizedBox.shrink();
-                        final activeObj = selectedObj!;
-                        return Listener(
-                          behavior: HitTestBehavior.opaque,
-                          onPointerDown: (e) =>
-                              widget.onClaimPointer?.call(e.pointer),
-                          child: TapRegion(
-                            groupId: PageObjectsLayer.tapRegionGroupIdFor(
-                              activeObj.id,
-                            ),
-                            child: Focus(
-                              canRequestFocus: false,
-                              descendantsAreFocusable: false,
-                              child: activeObj is ShapePageObject
-                                  ? ShapeFloatingToolbar(
-                                      shape: activeObj,
-                                      onUpdate: widget.onUpdateObject,
-                                      onDuplicate: () =>
-                                          _duplicateShape(activeObj),
-                                      onDelete: () =>
-                                          widget.onDeleteObject(activeObj.id),
-                                    )
-                                  : ObjectMiniToolbar(
-                                      object: activeObj,
-                                      onUpdate: widget.onUpdateObject,
-                                      onDelete: () =>
-                                          widget.onDeleteObject(activeObj.id),
-                                    ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
+            ignoring: ignorePointers,
+            child: stack,
           );
         }
 
@@ -747,4 +830,36 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
       },
     );
   }
+}
+
+/// [Stack] whose [RenderStack] delegates [hitTest] straight to children without
+/// clipping hits to `[0, size.width] x [0, size.height]`, enabling whiteboard
+/// objects, handles, and mini-toolbars at negative or distant positive coords.
+class _UnboundedObjectsStack extends Stack {
+  const _UnboundedObjectsStack({
+    super.clipBehavior,
+    super.children,
+  });
+
+  @override
+  RenderStack createRenderObject(BuildContext context) =>
+      _RenderUnboundedObjectsStack(
+        alignment: alignment,
+        textDirection: textDirection ?? Directionality.maybeOf(context),
+        fit: fit,
+        clipBehavior: clipBehavior,
+      );
+}
+
+class _RenderUnboundedObjectsStack extends RenderStack {
+  _RenderUnboundedObjectsStack({
+    super.alignment,
+    super.textDirection,
+    super.fit,
+    super.clipBehavior,
+  });
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      hitTestChildren(result, position: position);
 }

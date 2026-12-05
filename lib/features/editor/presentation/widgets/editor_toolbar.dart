@@ -40,6 +40,9 @@ class EditorToolbar extends ConsumerStatefulWidget {
     this.onBackToLibrary,
     this.onExportPdf,
     this.onShowShortcuts,
+    this.isMinimapVisible = false,
+    this.onFitToContent,
+    this.onToggleMinimap,
   });
 
   final NotebookEditorController notebookController;
@@ -57,6 +60,9 @@ class EditorToolbar extends ConsumerStatefulWidget {
   final VoidCallback? onBackToLibrary;
   final VoidCallback? onExportPdf;
   final VoidCallback? onShowShortcuts;
+  final bool isMinimapVisible;
+  final VoidCallback? onFitToContent;
+  final VoidCallback? onToggleMinimap;
 
   @override
   ConsumerState<EditorToolbar> createState() => _EditorToolbarState();
@@ -267,6 +273,10 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                       chipBg: chipBg,
                       barBorder: barBorder,
                       fgMuted: fgMuted,
+                      isWhiteboard: notebook.isWhiteboard,
+                      isMinimapVisible: widget.isMinimapVisible,
+                      onFitToContent: widget.onFitToContent,
+                      onToggleMinimap: widget.onToggleMinimap,
                       onToggleReadOnly: () {
                         final willEnable = !state.readOnlyMode;
                         notifier.toggleReadOnlyMode();

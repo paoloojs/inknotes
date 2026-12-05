@@ -44,6 +44,7 @@ final class ExportablePageData {
     this.rotationQuarterTurns = 0,
     this.pdfDocument,
     this.pdfPageNumber,
+    this.isWhiteboard = false,
   });
 
   factory ExportablePageData.fromSession(
@@ -60,7 +61,40 @@ final class ExportablePageData {
         rotationQuarterTurns: session.rotationQuarterTurns,
         pdfDocument: session.pdfDocument,
         pdfPageNumber: session.pdfPageNumber,
+        isWhiteboard: session.isWhiteboard,
       );
+
+  /// Computes the tight axis-aligned bounding box of all non-empty [strokes]
+  /// and [objects] (supporting arbitrary negative and positive coordinates),
+  /// or `null` if there is no content.
+  static Rect2D? computeContentBounds({
+    required Iterable<Stroke> strokes,
+    required Iterable<PageObject> objects,
+  }) {
+    var minX = double.infinity;
+    var minY = double.infinity;
+    var maxX = double.negativeInfinity;
+    var maxY = double.negativeInfinity;
+    var hasAny = false;
+
+    void include(Rect2D r) {
+      hasAny = true;
+      if (r.left < minX) minX = r.left;
+      if (r.top < minY) minY = r.top;
+      if (r.right > maxX) maxX = r.right;
+      if (r.bottom > maxY) maxY = r.bottom;
+    }
+
+    for (final s in strokes) {
+      if (s.isEmpty) continue;
+      include(s.bounds);
+    }
+    for (final o in objects) {
+      include(o.rotatedBounds);
+    }
+    if (!hasAny) return null;
+    return Rect2D(minX, minY, maxX, maxY);
+  }
 
   /// Loads raw image bytes for every [ImagePageObject] in [objects] using
   /// [resolveImageFile] so vector PDF exports from both the Editor and the
@@ -104,6 +138,7 @@ final class ExportablePageData {
     required PageRecord page,
     required LibraryRepository repository,
     pdfrx.PdfDocument? pdfDocument,
+    bool isWhiteboard = false,
   }) async {
     final strokes = await repository.loadPageInk(page);
     final sidecar = await repository.loadPageSidecar(
@@ -124,6 +159,7 @@ final class ExportablePageData {
       rotationQuarterTurns: sidecar.rotationQuarterTurns,
       pdfDocument: page.hasPdfPage ? pdfDocument : null,
       pdfPageNumber: page.pdfPageNumber,
+      isWhiteboard: isWhiteboard,
     );
   }
 
@@ -136,6 +172,7 @@ final class ExportablePageData {
   final int rotationQuarterTurns;
   final pdfrx.PdfDocument? pdfDocument;
   final int? pdfPageNumber;
+  final bool isWhiteboard;
 
   bool get hasPdf => pdfDocument != null && pdfPageNumber != null;
 }
@@ -145,6 +182,58 @@ final class ExportablePageData {
 /// templates, and annotated PDF background pages.
 final class PdfExportService {
   const PdfExportService();
+
+  /// Margin in PostScript points added around whiteboard content bounds on export.
+  static const double whiteboardExportMarginPt = 36.0;
+
+  /// Normalizes an unbounded whiteboard [page] into a tight bounding-box PDF
+  /// page with [marginPt] padding on each side, translating all strokes and
+  /// objects from arbitrary negative/positive coordinates into positive PDF space.
+  static ExportablePageData prepareWhiteboardPageForExport(
+    ExportablePageData page, {
+    double marginPt = whiteboardExportMarginPt,
+  }) {
+    final bounds = ExportablePageData.computeContentBounds(
+      strokes: page.strokes,
+      objects: page.objects,
+    );
+    if (bounds == null) {
+      return ExportablePageData(
+        widthPt: 595.0,
+        heightPt: 842.0,
+        style: page.style,
+        strokes: const <Stroke>[],
+        objects: const <PageObject>[],
+        imageBytesByObjectId: page.imageBytesByObjectId,
+        rotationQuarterTurns: 0,
+        isWhiteboard: true,
+      );
+    }
+
+    final exportW = math.max(120.0, bounds.width + marginPt * 2);
+    final exportH = math.max(120.0, bounds.height + marginPt * 2);
+    final tx = -bounds.left + marginPt;
+    final ty = -bounds.top + marginPt;
+    final shift = Transform2D.translation(tx, ty);
+
+    final shiftedStrokes = <Stroke>[
+      for (final s in page.strokes) s.transformed(shift),
+    ];
+    final shiftedObjects = <PageObject>[
+      for (final o in page.objects) o.copyWithRect(x: o.x + tx, y: o.y + ty),
+    ];
+
+    return ExportablePageData(
+      widthPt: exportW,
+      heightPt: exportH,
+      style: page.style,
+      strokes: List<Stroke>.unmodifiable(shiftedStrokes),
+      objects: List<PageObject>.unmodifiable(shiftedObjects),
+      imageBytesByObjectId: page.imageBytesByObjectId,
+      rotationQuarterTurns: 0,
+      isWhiteboard: true,
+    );
+  }
 
   /// Generates the exported PDF bytes in memory.
   Future<Uint8List> buildPdfBytes({
@@ -157,7 +246,10 @@ final class PdfExportService {
       creator: 'InkNotes',
     );
 
-    for (final page in pages) {
+    for (final rawPage in pages) {
+      final page = rawPage.isWhiteboard
+          ? prepareWhiteboardPageForExport(rawPage)
+          : rawPage;
       pw.MemoryImage? pdfBackdrop;
       if (page.hasPdf) {
         pdfBackdrop = await _renderPdfBackdrop(

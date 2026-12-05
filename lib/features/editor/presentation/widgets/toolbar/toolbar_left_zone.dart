@@ -58,6 +58,7 @@ class ToolbarLeftZone extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final isWhiteboard = notebook.isWhiteboard;
 
     return Row(
       key: const Key('toolbar_left_zone'),
@@ -72,133 +73,184 @@ class ToolbarLeftZone extends StatelessWidget {
           ),
           ToolbarDivider(isDark: isDark),
         ],
-        ToolbarIconAction(
-          key: const Key('toolbar_sidebar_button'),
-          icon: Icons.view_sidebar_outlined,
-          tooltip: l10n.toolbarPageThumbnails,
-          active: isThumbnailsOpen,
-          isDark: isDark,
-          onTap: onToggleThumbnails,
-        ),
-        if (onToggleSearch != null)
+        if (isWhiteboard) ...[
+          Container(
+            key: const Key('toolbar_whiteboard_badge'),
+            margin: const EdgeInsets.only(right: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF1E3A5F).withValues(alpha: 0.55)
+                  : const Color(0xFFEFF6FF),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: isDark
+                    ? const Color(0xFF3B82F6).withValues(alpha: 0.45)
+                    : const Color(0xFFBFDBFE),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.all_inclusive_rounded,
+                  size: 14,
+                  color: isDark
+                      ? const Color(0xFF93C5FD)
+                      : const Color(0xFF2563EB),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  l10n.whiteboardBadge,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: isDark
+                        ? const Color(0xFF93C5FD)
+                        : const Color(0xFF1D4ED8),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (onToggleSearch != null)
+            ToolbarIconAction(
+              key: const Key('toolbar_search_button'),
+              icon: Icons.search_rounded,
+              tooltip: l10n.toolbarSearchTooltip,
+              active: isSearchOpen,
+              isDark: isDark,
+              onTap: onToggleSearch!,
+            ),
+        ] else ...[
           ToolbarIconAction(
-            key: const Key('toolbar_search_button'),
-            icon: Icons.search_rounded,
-            tooltip: l10n.toolbarSearchTooltip,
-            active: isSearchOpen,
+            key: const Key('toolbar_sidebar_button'),
+            icon: Icons.view_sidebar_outlined,
+            tooltip: l10n.toolbarPageThumbnails,
+            active: isThumbnailsOpen,
             isDark: isDark,
-            onTap: onToggleSearch!,
+            onTap: onToggleThumbnails,
           ),
-        ToolbarIconAction(
-          icon: Icons.chevron_left_rounded,
-          tooltip: l10n.toolbarPreviousPage,
-          enabled: notebook.canGoPrevious,
-          isDark: isDark,
-          onTap: notebook.previousPage,
-        ),
-        Tooltip(
-          message: l10n.toolbarGoToPageTooltip,
-          child: InkWell(
-            key: const Key('toolbar_page_indicator_button'),
-            onTap: onGoToPage,
-            borderRadius: BorderRadius.circular(6),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 3,
-                vertical: 4,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (activePage.isBookmarked) ...[
-                    const Icon(
-                      Icons.bookmark_rounded,
-                      size: 13,
-                      color: Color(0xFFF59E0B),
-                    ),
-                    const SizedBox(width: 2),
-                  ],
-                  Text(
-                    '${notebook.currentPageIndex + 1}/${notebook.pageCount}',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: fgPrimary,
-                      fontFeatures: const [
-                        FontFeature.tabularFigures(),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+          if (onToggleSearch != null)
+            ToolbarIconAction(
+              key: const Key('toolbar_search_button'),
+              icon: Icons.search_rounded,
+              tooltip: l10n.toolbarSearchTooltip,
+              active: isSearchOpen,
+              isDark: isDark,
+              onTap: onToggleSearch!,
             ),
+          ToolbarIconAction(
+            icon: Icons.chevron_left_rounded,
+            tooltip: l10n.toolbarPreviousPage,
+            enabled: notebook.canGoPrevious,
+            isDark: isDark,
+            onTap: notebook.previousPage,
           ),
-        ),
-        ToolbarIconAction(
-          icon: Icons.chevron_right_rounded,
-          tooltip: l10n.toolbarNextPage,
-          enabled: notebook.canGoNext,
-          isDark: isDark,
-          onTap: notebook.nextPage,
-        ),
-        ToolbarIconAction(
-          icon: Icons.note_add_outlined,
-          tooltip: l10n.toolbarNewPage,
-          isDark: isDark,
-          onTap: () => notebook.addBlankPage(),
-        ),
-        ActivePageMenuButton(
-          notebook: notebook,
-          activePage: activePage,
-          state: state,
-          notifier: notifier,
-          fgPrimary: fgPrimary,
-          onEditCurrentPageTemplate: onEditCurrentPageTemplate,
-          onExportCurrentPagePdf: onExportCurrentPagePdf,
-          onEditCurrentPageOutlineTitle: onEditCurrentPageOutlineTitle,
-          onGoToPage: onGoToPage,
-        ),
-        Tooltip(
-          message: l10n.toolbarImportPdfBackground,
-          child: InkWell(
-            onTap: notebook.isImportingPdf ? null : onImportPdf,
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 6,
-                vertical: 5,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (notebook.isImportingPdf)
-                    const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
+          Tooltip(
+            message: l10n.toolbarGoToPageTooltip,
+            child: InkWell(
+              key: const Key('toolbar_page_indicator_button'),
+              onTap: onGoToPage,
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 3,
+                  vertical: 4,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (activePage.isBookmarked) ...[
+                      const Icon(
+                        Icons.bookmark_rounded,
+                        size: 13,
+                        color: Color(0xFFF59E0B),
                       ),
-                    )
-                  else
-                    const Icon(
-                      Icons.picture_as_pdf_rounded,
-                      size: 16,
-                      color: Color(0xFFEF4444),
+                      const SizedBox(width: 2),
+                    ],
+                    Text(
+                      '${notebook.currentPageIndex + 1}/${notebook.pageCount}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: fgPrimary,
+                        fontFeatures: const [
+                          FontFeature.tabularFigures(),
+                        ],
+                      ),
                     ),
-                  const SizedBox(width: 3),
-                  Text(
-                    l10n.commonPdf,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: fgPrimary,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-        ),
+          ToolbarIconAction(
+            icon: Icons.chevron_right_rounded,
+            tooltip: l10n.toolbarNextPage,
+            enabled: notebook.canGoNext,
+            isDark: isDark,
+            onTap: notebook.nextPage,
+          ),
+          ToolbarIconAction(
+            icon: Icons.note_add_outlined,
+            tooltip: l10n.toolbarNewPage,
+            isDark: isDark,
+            onTap: () => notebook.addBlankPage(),
+          ),
+          ActivePageMenuButton(
+            notebook: notebook,
+            activePage: activePage,
+            state: state,
+            notifier: notifier,
+            fgPrimary: fgPrimary,
+            onEditCurrentPageTemplate: onEditCurrentPageTemplate,
+            onExportCurrentPagePdf: onExportCurrentPagePdf,
+            onEditCurrentPageOutlineTitle: onEditCurrentPageOutlineTitle,
+            onGoToPage: onGoToPage,
+          ),
+          Tooltip(
+            message: l10n.toolbarImportPdfBackground,
+            child: InkWell(
+              onTap: notebook.isImportingPdf ? null : onImportPdf,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 5,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (notebook.isImportingPdf)
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                        ),
+                      )
+                    else
+                      const Icon(
+                        Icons.picture_as_pdf_rounded,
+                        size: 16,
+                        color: Color(0xFFEF4444),
+                      ),
+                    const SizedBox(width: 3),
+                    Text(
+                      l10n.commonPdf,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: fgPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
         if (onExportPdf != null)
           ToolbarIconAction(
             icon: Icons.ios_share_rounded,

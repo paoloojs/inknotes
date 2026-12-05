@@ -28,6 +28,7 @@ final class EditorPageSession {
     this.isBookmarked = false,
     this.outlineTitle,
     this.isHydrated = true,
+    this.isWhiteboard = false,
     Iterable<Stroke> initialStrokes = const <Stroke>[],
     Iterable<PageObject> initialObjects = const <PageObject>[],
     PageCacheBudget? cacheBudget,
@@ -87,6 +88,9 @@ final class EditorPageSession {
   /// `isHydrated = false` and hydrate lazily on demand.
   bool isHydrated;
 
+  /// Whether this session represents an unbounded infinite whiteboard canvas.
+  final bool isWhiteboard;
+
   final CanvasController canvasController;
 
   PageStyle style;
@@ -123,6 +127,36 @@ final class EditorPageSession {
       _objects.isEmpty &&
       !isBookmarked &&
       !hasOutlineTitle;
+
+  /// Computes the tight union bounding box of all non-empty strokes and page
+  /// objects in logical page/world coordinates, or `null` when empty.
+  Rect2D? computeContentBounds() {
+    var hasAny = false;
+    var minX = double.infinity;
+    var minY = double.infinity;
+    var maxX = double.negativeInfinity;
+    var maxY = double.negativeInfinity;
+
+    for (final s in canvasController.document.strokes) {
+      if (s.isEmpty) continue;
+      final b = s.bounds;
+      hasAny = true;
+      if (b.left < minX) minX = b.left;
+      if (b.top < minY) minY = b.top;
+      if (b.right > maxX) maxX = b.right;
+      if (b.bottom > maxY) maxY = b.bottom;
+    }
+    for (final o in _objects) {
+      final b = o.rotatedBounds;
+      hasAny = true;
+      if (b.left < minX) minX = b.left;
+      if (b.top < minY) minY = b.top;
+      if (b.right > maxX) maxX = b.right;
+      if (b.bottom > maxY) maxY = b.bottom;
+    }
+    if (!hasAny) return null;
+    return Rect2D(minX, minY, maxX, maxY);
+  }
 
   PageSidecarData toSidecarData() => PageSidecarData(
         objects: List<PageObject>.of(_objects),

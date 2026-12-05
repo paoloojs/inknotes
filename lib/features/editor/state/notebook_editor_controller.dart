@@ -5,8 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import '../../../core/ink_engine/ink_engine.dart';
 import '../../library/data/library_repository.dart';
 import '../../library/data/page_storage_service.dart';
+import '../../library/domain/notebook.dart';
 import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
 import '../domain/notebook_navigation.dart';
@@ -28,6 +30,7 @@ final class NotebookEditorController extends ChangeNotifier {
   NotebookEditorController({
     this.notebookId,
     this.title = 'Quaderno senza titolo',
+    this._notebookType = NotebookType.notebook,
     PageStyle initialStyle = const PageStyle(),
     PaperTemplate? initialTemplate,
     this._repository,
@@ -56,6 +59,7 @@ final class NotebookEditorController extends ChangeNotifier {
         EditorPageSession(
           id: _uuid.v4(),
           style: _defaultStyle,
+          isWhiteboard: isWhiteboard,
           cacheBudget: _hydration.cacheBudget,
         ),
       );
@@ -77,6 +81,7 @@ final class NotebookEditorController extends ChangeNotifier {
   final NotebookLassoClipboard _clipboard = NotebookLassoClipboard();
   late final NotebookAutosaveCoordinator _autosave;
 
+  NotebookType _notebookType;
   PageStyle _defaultStyle;
   final List<EditorPageSession> _pages = <EditorPageSession>[];
 
@@ -94,6 +99,8 @@ final class NotebookEditorController extends ChangeNotifier {
       ValueNotifier<NotebookSaveStatus>(NotebookSaveStatus.idle);
 
   bool get isPersistent => notebookId != null && _repository != null;
+  NotebookType get notebookType => _notebookType;
+  bool get isWhiteboard => _notebookType == NotebookType.whiteboard;
   List<EditorPageSession> get pages =>
       List<EditorPageSession>.unmodifiable(_pages);
   int get pageCount => _pages.length;
@@ -110,6 +117,11 @@ final class NotebookEditorController extends ChangeNotifier {
   int get bookmarkedCount => _pages.where((pg) => pg.isBookmarked).length;
   int get hydratedPageCount => _pages.where((pg) => pg.isHydrated).length;
   bool get hasAnyPdfPages => _pages.any((pg) => pg.hasPdf);
+
+  /// Computes the tight union bounds of all strokes and objects on the active
+  /// page (or `null` when empty or no pages exist).
+  Rect2D? computeCurrentPageContentBounds() =>
+      hasPages ? currentPage.computeContentBounds() : null;
 
   /// Manual outline headings defined by the user on individual pages, in
   /// current notebook page order.
@@ -176,6 +188,7 @@ final class NotebookEditorController extends ChangeNotifier {
       );
       if (loaded.title != null) title = loaded.title!;
       if (loaded.defaultStyle != null) _defaultStyle = loaded.defaultStyle!;
+      if (loaded.notebookType != null) _notebookType = loaded.notebookType!;
 
       for (final session in loaded.sessions) {
         _attachPage(session);
@@ -465,6 +478,7 @@ final class NotebookEditorController extends ChangeNotifier {
         inkFileRelPath: notebookId != null
             ? PageStorageService.relativeInkPath(notebookId!, replacementId)
             : null,
+        isWhiteboard: isWhiteboard,
         cacheBudget: _hydration.cacheBudget,
       );
       _attachPage(replacement);

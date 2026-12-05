@@ -9,6 +9,7 @@ import '../../../core/ink_engine/ink_engine.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/platform/screen_wakelock_service.dart';
 import '../../library/data/pdf_export_service.dart';
+import '../../library/domain/notebook.dart';
 import '../../library/presentation/widgets/export_pdf_dialog.dart';
 import '../../library/state/library_providers.dart';
 import '../domain/editor_tool_state.dart';
@@ -17,6 +18,7 @@ import '../domain/page_model.dart';
 import '../rendering/lasso_screenshot_service.dart';
 import '../state/editor_providers.dart';
 import '../state/notebook_editor_controller.dart';
+import '../state/viewport_controller.dart';
 import 'widgets/diagnostics_bar.dart';
 import 'widgets/editor_keyboard_shortcuts.dart';
 import 'widgets/editor_toolbar.dart';
@@ -29,6 +31,7 @@ import 'widgets/page_thumbnails_drawer.dart';
 import 'widgets/shortcuts_help_dialog.dart';
 import 'widgets/sidebar_outline_view.dart';
 import 'widgets/toolbar_action_buttons.dart';
+import 'widgets/whiteboard_minimap.dart';
 
 /// Multi-page notebook editor screen with vector templates, PDF background
 /// import (`pdfrx` + `file_picker`), silent background `.ink` autosave,
@@ -38,11 +41,16 @@ class EditorScreen extends ConsumerStatefulWidget {
   const EditorScreen({
     super.key,
     this.notebookId,
+    this.initialNotebookType = NotebookType.notebook,
   });
 
   /// When non-null, loads and persists the notebook via [libraryRepositoryProvider].
   /// When null, runs as a standalone in-memory editor session (useful for tests).
   final String? notebookId;
+
+  /// Initial document mode (`notebook` or `whiteboard`) used for standalone
+  /// sessions and before persisted metadata loads from disk.
+  final NotebookType initialNotebookType;
 
   @override
   ConsumerState<EditorScreen> createState() => _EditorScreenState();
@@ -57,6 +65,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   final ValueNotifier<double> _zoomNotifier = ValueNotifier<double>(1.0);
   final ValueNotifier<bool> _isThumbnailsOpen = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _isSearchOpen = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _isMinimapOpen = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _isZenMode = ValueNotifier<bool>(false);
   final ValueNotifier<String?> _selectedObjectId = ValueNotifier<String?>(null);
   final NotebookSearchService _searchService = NotebookSearchService();
@@ -76,11 +85,14 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     if (nbId != null) {
       _notebookController = NotebookEditorController(
         notebookId: nbId,
+        notebookType: widget.initialNotebookType,
         repository: ref.read(libraryRepositoryProvider),
       );
       unawaited(_notebookController.loadPersistedNotebook());
     } else {
-      _notebookController = NotebookEditorController();
+      _notebookController = NotebookEditorController(
+        notebookType: widget.initialNotebookType,
+      );
     }
     _notebookController.addListener(_onNotebookChanged);
     _shortcutsHandler = EditorKeyboardShortcutsHandler(
@@ -113,6 +125,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
               .toggleVisible();
         }
       },
+      onFitToContent: _handleFitToContent,
+      onToggleMinimap: _handleToggleMinimap,
     );
     HardwareKeyboard.instance.addHandler(_shortcutsHandler.handleKeyEvent);
   }
@@ -141,6 +155,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     _zoomNotifier.dispose();
     _isThumbnailsOpen.dispose();
     _isSearchOpen.dispose();
+    _isMinimapOpen.dispose();
     _isZenMode.dispose();
     _selectedObjectId.dispose();
     super.dispose();
@@ -282,8 +297,20 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     _isSearchOpen.value = !_isSearchOpen.value;
   }
 
+  void _handleFitToContent() {
+    if (!_notebookController.isWhiteboard) return;
+    _canvasKey.currentState?.fitToContent();
+  }
+
+  void _handleToggleMinimap() {
+    if (!_notebookController.isWhiteboard) return;
+    _isMinimapOpen.value = !_isMinimapOpen.value;
+  }
+
   Future<void> _handleGoToPage() async {
-    if (!_notebookController.hasPages) return;
+    if (!_notebookController.hasPages || _notebookController.isWhiteboard) {
+      return;
+    }
     await showJumpToPageDialog(
       context,
       notebookController: _notebookController,
@@ -708,13 +735,17 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                             listenable: Listenable.merge(<Listenable>[
                               _isThumbnailsOpen,
                               _isSearchOpen,
+                              _isMinimapOpen,
                             ]),
                             builder: (context, _) => EditorToolbar(
                               notebookController: _notebookController,
-                              isThumbnailsOpen: _isThumbnailsOpen.value,
-                              onToggleThumbnails: () =>
-                                  _isThumbnailsOpen.value =
-                                      !_isThumbnailsOpen.value,
+                              isThumbnailsOpen: !_notebookController.isWhiteboard &&
+                                  _isThumbnailsOpen.value,
+                              onToggleThumbnails: () {
+                                if (_notebookController.isWhiteboard) return;
+                                _isThumbnailsOpen.value =
+                                    !_isThumbnailsOpen.value;
+                              },
                               isSearchOpen: _isSearchOpen.value,
                               onToggleSearch: _toggleSearchOverlay,
                               onGoToPage: () => unawaited(_handleGoToPage()),
@@ -738,6 +769,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                                   _canvasKey.currentState?.resetViewport(),
                               onShowShortcuts: () =>
                                   unawaited(_handleShowShortcutsHelp()),
+                              isMinimapVisible: _isMinimapOpen.value,
+                              onFitToContent: _notebookController.isWhiteboard
+                                  ? _handleFitToContent
+                                  : null,
+                              onToggleMinimap: _notebookController.isWhiteboard
+                                  ? _handleToggleMinimap
+                                  : null,
                             ),
                           ),
                         );
@@ -814,6 +852,28 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                     ),
                   ),
 
+                  // Interactive whiteboard overview minimap (bottom-right above zoom pill)
+                  if (_notebookController.isWhiteboard)
+                    Positioned(
+                      right: 16,
+                      bottom: 62,
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: _isMinimapOpen,
+                        builder: (context, isMinimapOpen, _) {
+                          if (!isMinimapOpen) return const SizedBox.shrink();
+                          final viewport =
+                              _canvasKey.currentState?.viewportController;
+                          if (viewport == null || !_notebookController.hasPages) {
+                            return const SizedBox.shrink();
+                          }
+                          return WhiteboardMinimap(
+                            viewport: viewport,
+                            page: _notebookController.currentPage,
+                          );
+                        },
+                      ),
+                    ),
+
                   // Dedicated floating Zoom mini-pill (bottom-right)
                   Positioned(
                     right: 16,
@@ -826,6 +886,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                         return FloatingZoomPill(
                           zoomNotifier: _zoomNotifier,
                           isZoomLocked: lockZoom,
+                          minScale: _notebookController.isWhiteboard
+                              ? ViewportController.whiteboardMinScale
+                              : ViewportController.minScale,
                           onToggleLockZoom: () => ref
                               .read(editorToolProvider.notifier)
                               .toggleLockZoom(),
@@ -842,8 +905,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                     ),
                   ),
 
-                  // Overlay thumbnails drawer on narrower screens
-                  if (!isWideScreen)
+                  // Overlay thumbnails drawer on narrower screens (paginated notebooks only)
+                  if (!isWideScreen && !_notebookController.isWhiteboard)
                     Positioned.fill(
                       child: ValueListenableBuilder<bool>(
                         valueListenable: _isThumbnailsOpen,
@@ -877,8 +940,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 ],
               );
 
-              // Side-by-side persistent drawer on desktop wide screens
-              if (isWideScreen) {
+              // Side-by-side persistent drawer on desktop wide screens (paginated notebooks only)
+              if (isWideScreen && !_notebookController.isWhiteboard) {
                 return Row(
                   children: [
                     ValueListenableBuilder<bool>(

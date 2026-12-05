@@ -348,11 +348,43 @@ class _NotebookListRow extends StatelessWidget {
                                 : const Color(0xFFF1F5F9),
                             subtitleColor,
                           ),
-                          if (notebook.notebookType == NotebookType.whiteboard)
-                            _badge(
-                              l10n.commonWhiteboardBadge,
-                              const Color(0xFFDBEAFE),
-                              const Color(0xFF1D4ED8),
+                          if (notebook.isWhiteboard)
+                            Container(
+                              key: Key('whiteboard_badge_${notebook.id}'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF1E3A8A)
+                                        .withValues(alpha: 0.45)
+                                    : const Color(0xFFDBEAFE),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.all_inclusive_rounded,
+                                    size: 11,
+                                    color: isDark
+                                        ? const Color(0xFF93C5FD)
+                                        : const Color(0xFF1D4ED8),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    l10n.whiteboardBadge,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      color: isDark
+                                          ? const Color(0xFF93C5FD)
+                                          : const Color(0xFF1D4ED8),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           if (notebook.hasPdf)
                             _badge(

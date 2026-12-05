@@ -44,6 +44,7 @@ abstract final class NotebookExportHelper {
             page: pg,
             repository: repository,
             pdfDocument: pdfDoc,
+            isWhiteboard: notebook.isWhiteboard,
           ),
         );
       }

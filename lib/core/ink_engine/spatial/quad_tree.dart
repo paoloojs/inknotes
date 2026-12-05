@@ -15,14 +15,21 @@ final class QuadTreeSpatialIndex implements SpatialIndex {
   final Map<String, Stroke> _byId = <String, Stroke>{};
   _QuadNode _root;
 
+  static bool _containsRect(Rect2D outer, Rect2D inner) =>
+      inner.left >= outer.left &&
+      inner.top >= outer.top &&
+      inner.right <= outer.right &&
+      inner.bottom <= outer.bottom;
+
   @override
   void insert(Stroke stroke) {
     if (_byId.containsKey(stroke.id)) {
       remove(stroke.id);
     }
     _byId[stroke.id] = stroke;
-    if (!_root.bounds.overlaps(stroke.bounds)) {
-      // Expand root bounds if a stroke lands outside initial area and rebuild.
+    if (!stroke.isEmpty && !_containsRect(_root.bounds, stroke.bounds)) {
+      // Expand root bounds when any part of a stroke extends outside the
+      // current root (supporting arbitrary negative and positive coordinates).
       final expanded = _root.bounds.union(stroke.bounds).inflate(1000);
       _root = _QuadNode(bounds: expanded, depth: 0);
       for (final s in _byId.values) {
@@ -44,12 +51,17 @@ final class QuadTreeSpatialIndex implements SpatialIndex {
   void rebuild(Iterable<Stroke> strokes) {
     _byId.clear();
     var bounds = _root.bounds;
+    var expanded = false;
     final list = strokes.toList(growable: false);
     for (final s in list) {
       _byId[s.id] = s;
-      if (!bounds.overlaps(s.bounds)) {
-        bounds = bounds.union(s.bounds).inflate(500);
+      if (!s.isEmpty && !_containsRect(bounds, s.bounds)) {
+        bounds = bounds.union(s.bounds);
+        expanded = true;
       }
+    }
+    if (expanded) {
+      bounds = bounds.inflate(500);
     }
     _root = _QuadNode(bounds: bounds, depth: 0);
     for (final s in list) {

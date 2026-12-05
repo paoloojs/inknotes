@@ -1621,4 +1621,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String geometryReadoutDeg(String value) {
     return '$value°';
   }
+
+  @override
+  String get createNotebookTypeLabel => 'Document type';
+
+  @override
+  String get notebookTypeStandard => 'Notebook';
+
+  @override
+  String get notebookTypeWhiteboard => 'Infinite Whiteboard';
+
+  @override
+  String get whiteboardBadge => 'Whiteboard';
+
+  @override
+  String get whiteboardCanvasHint =>
+      'Unbounded 2D canvas — pan & zoom freely (15%–500%)';
+
+  @override
+  String get whiteboardFitToContent => 'Fit to content';
+
+  @override
+  String get whiteboardFitToContentTooltip => 'Fit all content in view (F)';
+
+  @override
+  String get whiteboardToggleMinimap => 'Minimap';
+
+  @override
+  String get whiteboardToggleMinimapTooltip => 'Show/hide minimap (M)';
+
+  @override
+  String get whiteboardMinimapTitle => 'Overview';
+
+  @override
+  String get shortcutFitToContent => 'Fit whiteboard to content';
+
+  @override
+  String get shortcutToggleMinimap => 'Toggle whiteboard minimap';
 }
