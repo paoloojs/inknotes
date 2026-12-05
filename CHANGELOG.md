@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-05
+
+### Added
+
+- **Milestone 10 — Library Polish, STEM Templates & Context-Aware Shortcuts:**
+  - **Library Grid & List Views (`LibraryViewMode`):** Added a persistent Grid / List view toggle in `LibraryAppBar` backed by atomic `library_preferences.json` storage (`LibraryPreferencesStore`), with a compact desktop/tablet `LibraryListView` mirroring filters, sorting, breadcrumbs, and context menus.
+  - **Pinned Notes & Keep Folders on Top:** Upgraded Drift SQLite schema additively (`schemaVersion` `2 → 3`) with `notebooks.isPinned` (`default false`), added Pin / Unpin quick & context actions, visible pin badges, pinned-first sorting across all sort criteria, and a persistent **Keep Folders on Top** toggle.
+  - **Page Size Presets & Orientation:** Enhanced `CreateNotebookDialog` and `LibraryRepository.createNotebook` with `A4` (`595 × 842 pt`), `A5` (`420 × 595 pt`), `US Letter` (`612 × 792 pt`), and `16:9` (`960 × 540 pt`, auto-Landscape) presets plus **Portrait** / **Landscape** orientation switching.
+  - **Procedural STEM Vector Templates (Canvas & Vector PDF Export):** Added **Engineering Grid 5×5** (major/minor grid lines + computation-pad frame), **Isometric** (30°/150°/90° triangular mesh), and **Cornell Notes** (header band, 30% cue column, ruled notes, summary band), calibrated across White, Cream, and Dark paper and rendered 1:1 in vector PDF exports and miniature template previews.
+  - **Context-Aware Desktop Shortcuts & `?` Help Dialog:** Added single-key tool shortcuts (`1`/`2`/`3`, `H`, `E`, `L`, `S`, `T`), navigation/zoom shortcuts (`Ctrl+F`, `Ctrl+0`, `Ctrl++`/`=`, `Ctrl+-`), Zen toolbar mode (`F11`), and a grouped `?` Keyboard Shortcuts help dialog — all strictly guarded so shortcuts pause automatically whenever any `EditableText` (text boxes, sticky notes, search bar, dialogs) has focus.
+- **Documentation, Governance & Developer Experience:**
+  - Added architectural and format documentation ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/FILE_FORMAT.md](docs/FILE_FORMAT.md), [docs/RELEASING.md](docs/RELEASING.md)), GitHub community health files (`SECURITY.md`, `CODE_OF_CONDUCT.md`, Issue Forms, `PULL_REQUEST_TEMPLATE.md`, `dependabot.yml`), `.editorconfig`, `.vscode/` launch/extension configs, and unified verification scripts (`tool/verify.ps1` / `tool/verify.sh`).
+  - Added CI coverage reporting, a Windows verification job on pull requests/schedule, and automated changelog release-note extraction.
+
+### Changed
+
+- **Modular Editor UI & Zero Hot-Path `setState()`:** Decomposed `page_objects_layer.dart`, `editor_toolbar.dart`, and `editor_screen.dart` into focused sub-widgets (`page_objects/`, `toolbar/`, `FloatingZoomPill`, `DiagnosticsBar`, `PageTemplateDialog`), reducing `setState()` calls in `editor_screen.dart` from 21 to 0 via `ValueNotifier` and targeted Riverpod `.select(...)` scopes.
+- **State & Facade Hygiene:** Decomposed `NotebookEditorController` into dedicated coordinators (`state/notebook/`) and slimmed `CanvasController` below 400 LOC (`CanvasGestureRouter` + `CanvasDiagnosticsTracker`) while preserving exact notification semantics.
+- **Dependencies & Static Analysis:** Removed redundant EOL direct dependency `sqlite3_flutter_libs` (SQLite native libraries are managed by `sqlite3` 3.x build hooks via `drift_flutter`), tightened safe Dart lints in `analysis_options.yaml`, and replaced silent `catch (_)` blocks with `kDebugMode`-guarded `debugPrint` diagnostics.
+
+### Fixed
+
+- **Cursive Handwriting Fidelity (`"C"` & `"a"`):**
+  - Replaced independent 1D One-Euro filters with an isotropic 2D One-Euro filter with coherent-curvature angular-rate boost and raw-space distance gating (`zeroLagMinDistance = 0.45 px`), plus curvature-sign-aware spatial pre-smoothing — eliminating tight cursive `"C"` vertical/horizontal squashing.
+  - Fixed stationary `PointerUp` coordinate snapping when `streamline > 0`, eliminated pre-latch retroactive hardware-pressure flips on stylus strokes, and prevented cusp normal smearing and inner-corner swallowtail bowties around sharp reversals like cursive `"a"`, guarded by the new `handwriting_cursive_fidelity_test.dart` suite (`maskMismatch = 0`).
+- **Windows Release Packaging & GPLv3 Compliance:** Bundled the verbatim `LICENSE` file in both the Windows Inno Setup installer and portable ZIP archive, stripped debug symbols (`.pdb`/`.lib`/`.exp`), and hardened BOM-free UTF-8 `SHA256SUMS.txt` generation.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added
@@ -96,7 +123,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/paoloojs/inknotes/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/paoloojs/inknotes/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/paoloojs/inknotes/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/paoloojs/inknotes/compare/v0.1.0...v0.2.0
