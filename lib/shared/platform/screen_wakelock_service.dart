@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -25,10 +26,16 @@ final class WakelockPlusService extends ScreenWakeLockService {
       await WakelockPlus.toggle(enable: enabled);
     } on MissingPluginException {
       // Safe no-op in unit/widget tests or platforms without the plugin channel.
-    } on PlatformException {
+    } on PlatformException catch (e, st) {
       // Non-fatal: never interrupt note editing if OS wake lock is unavailable.
-    } catch (_) {
+      if (kDebugMode) {
+        debugPrint('WakelockPlusService.setEnabled($enabled) failed: $e\n$st');
+      }
+    } catch (e, st) {
       // Defensive catch-all for unsupported headless environments.
+      if (kDebugMode) {
+        debugPrint('WakelockPlusService.setEnabled($enabled) failed: $e\n$st');
+      }
     }
   }
 }

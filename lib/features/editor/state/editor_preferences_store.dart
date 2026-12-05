@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../domain/advanced_lasso.dart';
@@ -35,7 +37,10 @@ final class EditorPreferencesStore {
         return const EditorToolState();
       }
       return fromJson(decoded);
-    } catch (_) {
+    } catch (e, st) {
+      if (kDebugMode) {
+        debugPrint('EditorPreferencesStore.load failed: $e\n$st');
+      }
       return const EditorToolState();
     }
   }
@@ -60,8 +65,11 @@ final class EditorPreferencesStore {
           await tmpFile.delete();
         }
       }
-    } catch (_) {
+    } catch (e, st) {
       // Non-fatal: never crash editing if storage is unavailable (e.g. tests).
+      if (kDebugMode) {
+        debugPrint('EditorPreferencesStore.save failed: $e\n$st');
+      }
     }
   }
 
@@ -190,6 +198,8 @@ final class EditorPreferencesStore {
         holdToShapeEnabled: parsedHoldToShape,
         streamline: parsedStreamline,
       ),
+      fallbackHoldToShape: parsedHoldToShape,
+      fallbackStreamline: parsedStreamline,
     );
     final parsedActiveSlotIndex = _asInt(
       json['activePenSlotIndex'],
@@ -315,11 +325,19 @@ final class EditorPreferencesStore {
   static List<PenSlotConfig> _parsePenSlots(
     Object? raw, {
     required PenSlotConfig fallbackSlot0,
+    required bool fallbackHoldToShape,
+    required double fallbackStreamline,
   }) {
     final defaults = <PenSlotConfig>[
       fallbackSlot0,
-      EditorToolState.defaultPenSlots[1],
-      EditorToolState.defaultPenSlots[2],
+      EditorToolState.defaultPenSlots[1].copyWith(
+        holdToShapeEnabled: fallbackHoldToShape,
+        streamline: fallbackStreamline,
+      ),
+      EditorToolState.defaultPenSlots[2].copyWith(
+        holdToShapeEnabled: fallbackHoldToShape,
+        streamline: fallbackStreamline,
+      ),
     ];
     if (raw is! List) return List<PenSlotConfig>.unmodifiable(defaults);
 

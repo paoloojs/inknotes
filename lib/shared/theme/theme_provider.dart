@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -33,8 +34,11 @@ final class ThemeModeNotifier extends Notifier<ThemeMode> {
           state = parsed;
         }
       }
-    } catch (_) {
+    } catch (e, st) {
       // Keep default dark theme if preferences file is unavailable.
+      if (kDebugMode) {
+        debugPrint('ThemeModeNotifier._loadPersisted failed: $e\n$st');
+      }
     }
   }
 
@@ -52,8 +56,11 @@ final class ThemeModeNotifier extends Notifier<ThemeMode> {
         await file.delete();
       }
       await tmp.rename(file.path);
-    } catch (_) {
+    } catch (e, st) {
       // Non-fatal: theme still updates in memory for current session.
+      if (kDebugMode) {
+        debugPrint('ThemeModeNotifier.setThemeMode($mode) failed: $e\n$st');
+      }
     }
   }
 

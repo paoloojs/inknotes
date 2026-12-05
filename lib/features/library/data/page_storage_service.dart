@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
@@ -68,13 +68,18 @@ final class PageStorageService {
         final idx = (decoded['lastOpenedPageIndex'] as num?)?.toInt();
         if (idx != null && idx >= 0) return idx;
       }
-    } catch (_) {
+    } catch (e, st) {
       // Corrupt or unreadable session metadata safely falls back to page 0.
+      if (kDebugMode) {
+        debugPrint(
+          'PageStorageService.loadLastOpenedPageIndex($notebookId) failed: $e\n$st',
+        );
+      }
     }
     return 0;
   }
 
-  /// Encodes [strokes] into `INK1` v2 binary format, compresses with `ZLibCodec`,
+  /// Encodes [strokes] into `INK1` v3 binary format, compresses with `ZLibCodec`,
   /// and writes atomically (`.tmp` + rename) to disk.
   Future<String> savePageStrokes({
     required String notebookId,
@@ -167,7 +172,12 @@ final class PageStorageService {
       final raw = await file.readAsString();
       if (raw.trim().isEmpty) return PageSidecarData.empty;
       return PageSidecarData.decodeJson(raw);
-    } catch (_) {
+    } catch (e, st) {
+      if (kDebugMode) {
+        debugPrint(
+          'PageStorageService.loadPageSidecar($notebookId/$pageId) failed: $e\n$st',
+        );
+      }
       return PageSidecarData.empty;
     }
   }
