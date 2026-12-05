@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: GitHub Discussions
+    url: https://github.com/paoloojs/inknotes/discussions
+    about: Ask general questions, share STEM workflows, or brainstorm ideas before opening a feature request.
+  - name: Roadmap
+    url: https://github.com/paoloojs/inknotes/blob/main/ROADMAP.md
+    about: View completed and upcoming InkNotes development milestones.
+  - name: Changelog
+    url: https://github.com/paoloojs/inknotes/blob/main/CHANGELOG.md
+    about: Review the release history and recent fixes across versions.
+  - name: Security Policy
+    url: https://github.com/paoloojs/inknotes/blob/main/SECURITY.md
+    about: Report a security vulnerability privately instead of opening a public issue.

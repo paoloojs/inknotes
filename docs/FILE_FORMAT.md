@@ -1,0 +1,233 @@
+# InkNotes File Format & Local Storage Specification
+
+InkNotes stores all notebooks, strokes, page objects, preferences, and backups locally in open, documented formats with zero proprietary cloud wrappers. This specification reflects the exact on-disk layout implemented by `InkBinaryCodec`, `PageSidecarData`, `PageStorageService`, `EditorPreferencesStore`, `LocalDatabase`, `DatabaseBackupService`, and `AppDirectories`.
+
+---
+
+## 1. Storage Root & Directory Layout
+
+By default, InkNotes stores data under `<ApplicationSupportDir>/ink_notes/` (resolved via `path_provider`'s `getApplicationSupportDirectory()` in `lib/shared/platform/app_directories.dart`):
+
+```text
+<ApplicationSupportDir>/ink_notes/
+├── library.sqlite                             # Drift SQLite database (schema v2)
+├── preferences.json                           # Editor tool & UI preferences (version 1)
+├── settings.json                              # App theme mode (dark / light / system)
+├── backups/
+│   └── library_backup_<utcEpochMs>.sqlite     # Rotating online SQLite backups (max 5)
+└── notebooks/
+    └── <notebookId>/                          # UUID v4
+        ├── source.pdf                         # Optional local copy of imported PDF
+        ├── session.json                       # Last opened page index
+        ├── assets/
+        │   └── <assetUuid>.<ext>              # Local copies of imported images
+        └── pages/
+            ├── <pageId>.ink                   # ZLib-compressed INK1 binary strokes
+            └── <pageId>.json                  # Optional PageSidecarData JSON
+```
+
+### Cross-Platform Path Policy
+
+- **Canonical POSIX separators:** All relative paths persisted in SQLite (`ink_file_rel_path`, `source_pdf_rel_path`) and sidecar JSON (`imageRelPath`) are written with POSIX `/` separators via `path.posix.join` (for example, `notebooks/<notebookId>/pages/<pageId>.ink`).
+- **Legacy Windows read compatibility:** `AppDirectories.normalizeRelativePath` splits incoming paths on `[/\\]+` and re-joins with `/` before resolving against the host OS path separator, so legacy Windows `\` records open cleanly on Linux, macOS, and Android.
+
+### Atomic Write Strategy
+
+To prevent truncated files on crash or power loss, persistent writes follow a temp-file swap pattern:
+
+1. Write the complete payload to `<target>.tmp` with `flush: true`.
+2. Replace `<target>` via atomic rename (deleting an existing `<target>` first where required on Windows, or falling back to direct write + `.tmp` cleanup in `EditorPreferencesStore` if rename over an existing file fails).
+
+---
+
+## 2. Open `INK1` Binary Stroke Format (`.ink`)
+
+Implemented in `lib/core/ink_engine/serialization/ink_binary_codec.dart` and wrapped with ZLib compression by `lib/features/library/data/page_storage_service.dart`.
+
+### 2.1 Compression & Byte Order
+
+- **On-disk wrapper:** Standard RFC 1950 ZLib stream (`ZLibCodec(level: 6)`).
+- **Empty / missing files:** A missing or 0-byte `.ink` file decodes to an empty stroke list (`[]`).
+- **Endianness:** All multi-byte integers (`uint16`, `uint32`, `int32`) and IEEE-754 floating-point values (`float32`) inside the uncompressed `INK1` payload are **little-endian**.
+
+### 2.2 Payload Header (10 bytes)
+
+| Offset | Size | Type | Field | Description |
+| :---: | :---: | :--- | :--- | :--- |
+| `0` | 4 | `uint8[4]` | `magic` | ASCII `"INK1"` (`0x49 0x4E 0x4B 0x31`) |
+| `4` | 2 | `uint16` | `version` | Schema version: `1`, `2`, or `3` (`currentVersion = 3`) |
+| `6` | 4 | `uint32` | `strokeCount` | Number of stroke records that follow |
+
+### 2.3 Stroke Record (repeated `strokeCount` times)
+
+Each stroke record consists of a variable-length UTF-8 ID, fixed-size style/metadata fields (30 bytes in v1, 31 bytes in v2, 35 bytes in v3), and a packed array of `ptCount` points.
+
+| Order | Size | Type | Field | Version | Description |
+| :---: | :---: | :--- | :--- | :---: | :--- |
+| 1 | 2 | `uint16` | `idLen` | v1+ | Byte length of UTF-8 `id` |
+| 2 | `idLen` | `uint8[]` | `id` | v1+ | UTF-8 stroke ID (UUID v4) |
+| 3 | 1 | `uint8` | `toolType` | v1+ | `InkToolType` enum ordinal (see table below) |
+| 4 | 4 | `uint32` | `colorArgb` | v1+ | 32-bit ARGB color (`0xAARRGGBB`) |
+| 5 | 4 | `float32` | `baseWidth` | v1+ | Base stroke width in logical page points |
+| 6 | 4 | `float32` | `opacity` | v1+ | Stroke opacity (`0.0..1.0`) |
+| 7 | 4 | `float32` | `smoothing` | v1+ | Curve smoothing intensity (`0.0..1.0`) |
+| 8 | 4 | `float32` | `streamline` | v1+ | Input stabilization (`0.0..1.0`) |
+| 9 | 4 | `float32` | `pressureSensitivity` | **v3+** | Pressure/velocity width sensitivity (`0.0..1.0`; defaults to `0.70` when reading v1/v2) |
+| 10 | 1 | `uint8` | `flags` | v1+ | Bitfield (see table below) |
+| 11 | 1 | `uint8` | `lineType` | **v2+** | `StrokeLineType` ordinal (`0 = solid`, `1 = dashed`, `2 = dotted`; defaults to `solid` in v1) |
+| 12 | 4 | `int32` | `zIndex` | v1+ | Signed rendering order index |
+| 13 | 4 | `uint32` | `ptCount` | v1+ | Number of `StrokePoint` entries that follow |
+| 14 | `20 * ptCount` | `Point[]` | `points` | v1+ | Packed point records (20 bytes each) |
+
+#### `toolType` Enum Ordinals (Append-Only)
+
+| Value | Enum Member | Notes |
+| :---: | :--- | :--- |
+| `0` | `ballpoint` | Uniform, crisp width |
+| `1` | `fountainPen` | Pressure + velocity variation with tapered tips |
+| `2` | `brushPen` | Wide dynamic calligraphic range |
+| `3` | `highlighter` | Constant-width translucent marker |
+| `4` | `pencil` | Semi-transparent graphite nib (added in v3) |
+
+Unknown out-of-range ordinals are clamped to `[0, InkToolType.values.length - 1]` on decode. New tool types must always be appended at the end of `InkToolType`.
+
+#### `flags` Bitfield (`uint8`)
+
+| Bit | Mask | Name | Version | Meaning when set |
+| :---: | :---: | :--- | :---: | :--- |
+| 0 | `0x01` | `simulatePressure` | v1+ | Derive pressure from velocity when hardware pressure is absent |
+| 1 | `0x02` | `colorFollowsTheme` | v2+ | Render adaptive dark ink on light paper and light ink on dark paper (`false` in v1) |
+| 2 | `0x04` | `isUniformShape` | v3+ | Hold-to-Shape constant-width primitive with round caps/joins and no tapering (`false` in v1/v2) |
+| 3–7 | `0xF8` | *reserved* | — | Written as `0` |
+
+### 2.4 Point Record (`20` bytes per point)
+
+Points are stored as raw little-endian `float32` 5-tuples without delta encoding (relying on ZLib for stream compression):
+
+| Relative Offset | Size | Type | Field | Description |
+| :---: | :---: | :--- | :--- | :--- |
+| `+0` | 4 | `float32` | `x` | X coordinate in logical page units (PDF points; default A4 = `595.0 × 842.0`) |
+| `+4` | 4 | `float32` | `y` | Y coordinate in logical page units |
+| `+8` | 4 | `float32` | `pressure` | Normalized pressure (`0.0..1.0`) |
+| `+12` | 4 | `float32` | `tiltX` | Stylus tilt component (`PointerEvent.tilt`) |
+| `+16` | 4 | `float32` | `tiltY` | Stylus orientation/tilt component (`PointerEvent.orientation`) |
+
+> **Note on timestamps:** `StrokePoint.timestampMicros` is used only at runtime during active stroke capture (for One-Euro `dt` and velocity estimation) and is **not** persisted in `.ink` files (decoded points have `timestampMicros = 0`).
+
+### 2.5 Decoder Hardening & Backwards-Compatibility Rules
+
+- **Strict validation:** `InkBinaryCodec.decode` validates minimum header size (`>= 10` bytes), exact `"INK1"` magic bytes, supported version (`1..currentVersion`), upper bounds on `strokeCount` and `ptCount` against remaining payload bytes, and per-field byte availability. Malformed or truncated payloads throw `FormatException`.
+- **Additive evolution:** `InkBinaryCodec` always decodes v1, v2, and v3 losslessly. Future schema additions must increment `currentVersion`, guard new fields behind `version >= N` checks with sensible defaults for older files, and preserve all legacy readers intact.
+
+---
+
+## 3. Page Sidecar JSON (`<pageId>.json`)
+
+Implemented by `PageSidecarData` and the `PageObject` sealed hierarchy in `lib/features/editor/domain/page_objects.dart`. Sidecars store non-stroke page metadata and interactive objects without altering SQLite or `.ink` compatibility.
+
+When a page has no objects, `rotationQuarterTurns == 0`, `isBookmarked == false`, and no `outlineTitle` (`PageSidecarData.isEmpty`), `PageStorageService.savePageSidecar` removes any existing `<pageId>.json` file instead of keeping an empty sidecar on disk.
+
+### Top-Level Schema
+
+```json
+{
+  "version": 1,
+  "rotationQuarterTurns": 0,
+  "isBookmarked": false,
+  "outlineTitle": "Chapter 1: Kinematics",
+  "objects": [ ]
+}
+```
+
+| Field | Type | Default / Presence | Description |
+| :--- | :--- | :--- | :--- |
+| `version` | `int` | `1` | Sidecar schema version |
+| `rotationQuarterTurns` | `int` | `0` | Clockwise 90° increments (`0`, `1`, `2`, `3`) |
+| `isBookmarked` | `bool` | `false` | Whether the page appears in the Bookmarks tab |
+| `outlineTitle` | `string` | Omitted if empty | Optional user-defined manual Outline / TOC heading |
+| `objects` | `object[]` | `[]` | Ordered list of serialized `PageObject` records |
+
+### `PageObject` Subtypes
+
+Every entry in `objects` shares common geometry and state keys: `type` (`"shape" | "text" | "image" | "sticky"`), `id` (UUID), `x`, `y`, `width`, `height` (in logical page points), `zIndex` (`int`), and optional `isLocked` (written only when `true`) and `rotationRadians` (clockwise radians around `bounds.center`, written only when `!= 0.0`).
+
+| `type` | Additional Fields | Notes |
+| :--- | :--- | :--- |
+| **`shape`** | `shapeKind` (`string`), `strokeColorArgb` (`int`), `strokeWidth` (`double`), `fillColorArgb` (`int?`), `colorFollowsTheme` (`bool`), optional `lineStyle` (`"solid" \| "dashed" \| "dotted"`, omitted when `solid`) | `shapeKind` supports 12 2D shapes (`line`, `arrow`, `parabola`, `square`, `roundedRect`, `circle`, `triangle`, `rightTriangle`, `diamond`, `pentagon`, `hexagon`, `cartesianAxes`) and 9 3D STEM solids (`cuboid`, `squarePyramid`, `triangularPrism`, `sphere`, `cone`, `cylinder`, `hollowCylinder`, `paraboloid`, `frustum`). Reader also accepts legacy `fillColorValue`. |
+| **`text`** | `text` (`string`), `fontSize` (`double`, default `16.0`), `isBold` (`bool`), `isItalic` (`bool`), `align` (`"left" \| "center" \| "right"`), `colorArgb` (`int`), `colorFollowsTheme` (`bool`, default `true`) | Keyboard text box rendered above committed ink. |
+| **`image`** | `imageRelPath` (`string`, POSIX path under `notebooks/<id>/assets/<uuid>.<ext>`), optional `fallbackAbsPath` (`string`) | Image raster renders beneath ink (Layer 1c); handles and borders render above ink (Layer 2.5). |
+| **`sticky`** | `text` (`string`), `noteColor` (`"yellow" \| "blue" \| "pink"`), `fontSize` (`double`, default `14.0`) | Colored sticky note object. |
+
+Unknown `type` entries are safely skipped during `PageSidecarData.decodeJson`, preserving forward compatibility.
+
+---
+
+## 4. Notebook Session Metadata (`session.json`)
+
+Stored at `notebooks/<notebookId>/session.json` and managed atomically by `PageStorageService`:
+
+```json
+{
+  "lastOpenedPageIndex": 0
+}
+```
+
+Unreadable or corrupt files silently default to page `0`.
+
+---
+
+## 5. Editor Preferences (`preferences.json`) & Theme Settings (`settings.json`)
+
+### 5.1 `preferences.json` (`EditorPreferencesStore`)
+
+Stored at `<root>/preferences.json` (pretty-printed JSON, `version: 1`, 350 ms debounced atomic save). Missing or corrupted files silently fall back to `const EditorToolState()` defaults, and numeric values are clamped to safe ranges on load.
+
+| Group | Keys |
+| :--- | :--- |
+| **Schema & Active Tool** | `version` (`1`), `activeMode`, `lastPenMode`, `lastWritingMode`, `activePenSlotIndex` (`0..2`) |
+| **3 Independent Pen Slots** | `penSlots`: array of 3 objects, each containing `penMode`, `colorArgb`, `colorFollowsTheme`, `width` (`0.8..18.0`), `lineType`, `pressureSensitivity` (`0.0..1.0`), `holdToShapeEnabled`, `streamline` (`0.0..1.0`), `customColors` (up to 12 opaque ARGB ints) |
+| **Active Pen & Highlighter** | `penColorArgb`, `penColorFollowsTheme`, `penLineType`, `penWidth` (`0.8..18.0`), `highlighterColorArgb`, `highlighterCustomColors` (max 12), `highlighterWidth` (`6.0..42.0`) |
+| **Ink Tuning & Gestures** | `smoothing` (`0.0..1.0`), `streamline` (`0.0..1.0`), `pressureSensitivity` (`0.0..1.0`), `simulatePressure`, `scribbleToEraseEnabled`, `scribbleEraseShapesAndHighlighters`, `holdToShapeEnabled` |
+| **Eraser** | `eraserMode` (`precision` / `wholeStroke`), `eraserRadius` (`4.0..40.0`), `eraseHighlightersOnly`, `eraserAutoDeselect` |
+| **Advanced Lasso** | `lassoMode` (`freehand` / `rectangular`), `lassoFullSelectionOnly`, `lassoFilterInk`, `lassoFilterShapes`, `lassoFilterText`, `lassoFilterImages`, `lassoFilterStickyNotes` |
+| **Shapes & Sticky Notes** | `selectedShapeKind`, `shapeColorArgb`, `shapeColorFollowsTheme`, `shapeStrokeWidth` (`1.0..14.0`), `shapeLineStyle`, `shapeFillColorArgb` (`int?`), `shapeCustomColors` (max 12), `selectedStickyColor` |
+| **Canvas, Reading & App** | `scrollDirection` (`vertical` / `horizontal`), `rejectTouchForDrawing`, `lockZoom`, `keepScreenOn`, `paperTemplate`, `pageBackground`, `pdfReadingFilter` (`original` / `night` / `sepia`), `showDiagnostics`, `language` (`system` / `en` / `it`) |
+
+> **Transient session state:** `readOnlyMode` is intentionally **not** persisted to `preferences.json` so notebooks always open ready for editing unless toggled during the session.
+
+### 5.2 `settings.json` (`ThemeModeNotifier`)
+
+Stored at `<root>/settings.json` via atomic `.tmp` + rename:
+
+```json
+{
+  "themeMode": "dark"
+}
+```
+
+Accepted values are `"dark"` (default), `"light"`, and `"system"`.
+
+---
+
+## 6. Local SQLite Database (`library.sqlite`) & Rotating Backups
+
+### 6.1 Drift Schema (`schemaVersion = 2`)
+
+Defined in `lib/features/library/data/local_database.dart` with `PRAGMA foreign_keys = ON;` and two indexes (`idx_pages_notebook_order` on `(notebook_id, page_index)` and `idx_notebooks_folder` on `(folder_id, updated_at)`):
+
+| Table | Primary Key | Key Columns |
+| :--- | :--- | :--- |
+| **`folders`** | `id` (`TEXT`) | `parent_id`, `name`, `color_argb`, `created_at`, `updated_at`, `deleted_at` (nullable soft-delete) |
+| **`notebooks`** | `id` (`TEXT`) | `folder_id`, `title`, `notebook_type` (`'notebook'` / `'whiteboard'`, added in v2), `cover_color_argb`, `default_template`, `default_background`, `source_pdf_rel_path`, `is_favorite`, `created_at`, `updated_at`, `deleted_at` |
+| **`pages`** | `id` (`TEXT`) | `notebook_id`, `page_index`, `width_pt` (default `595.0`), `height_pt` (default `842.0`), `template_type`, `background_type`, `pdf_page_number` (1-based, nullable), `ink_file_rel_path` (POSIX relative path), `created_at`, `updated_at`, `deleted_at` |
+
+All schema upgrades must remain strictly additive and non-destructive.
+
+### 6.2 Automatic Rotating Backups
+
+Managed by `DatabaseBackupService` (`lib/features/library/data/database_backup_service.dart`):
+
+- **Location & naming:** `backups/library_backup_<utcMillisecondsSinceEpoch>.sqlite`.
+- **Consistency:** Uses SQLite's online `VACUUM INTO '<tmpPath>'` (falling back to file copy if unavailable) so WAL transactions fold cleanly into a standalone snapshot without blocking the UI.
+- **Validation:** Verifies the 16-byte SQLite 3 magic header (`"SQLite format 3\0"`) before atomically renaming `.tmp` into place and when listing existing snapshots.
+- **Retention policy:** Runs automatically at most once every **6 hours** (`backupInterval`) and retains the **5** most recent valid snapshots (`maxBackups`).

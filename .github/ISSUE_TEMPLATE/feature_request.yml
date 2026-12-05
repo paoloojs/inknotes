@@ -1,0 +1,56 @@
+name: Feature Request
+description: Suggest an improvement or new capability for InkNotes
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping shape **InkNotes**!
+        Before submitting, please check [ROADMAP.md](https://github.com/paoloojs/inknotes/blob/main/ROADMAP.md) and [existing issues](https://github.com/paoloojs/inknotes/issues) to see if this feature is already planned or discussed.
+
+  - type: textarea
+    id: problem_context
+    attributes:
+      label: Problem / STEM Workflow Context
+      description: Describe the note-taking, PDF annotation, engineering, or STEM workflow problem this feature would solve.
+      placeholder: "When annotating lecture slides or solving derivations, I currently have to..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed_solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the behavior, tool interaction, or UI you envision.
+      placeholder: "Add a toggle / gesture / tool that..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: offline_lightweight
+    attributes:
+      label: Offline-First & Lightweight Considerations
+      description: |
+        InkNotes prioritizes being **100% offline-first, low-latency, lightweight, and GPLv3-compatible** (no cloud lock-in, telemetry, embedded WebViews, or heavyweight ML runtimes).
+        Note any performance, storage, or pure-Dart design considerations.
+      placeholder: "Can be implemented fully offline using..."
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered & Additional Context
+      description: Mention any workarounds, alternative designs, mockups, or references you have considered.
+      placeholder: "An alternative approach would be..."
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-Submission Check
+      options:
+        - label: I checked [ROADMAP.md](https://github.com/paoloojs/inknotes/blob/main/ROADMAP.md) and existing issues to confirm this is not a duplicate.
+          required: true

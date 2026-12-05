@@ -1,0 +1,101 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in InkNotes
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug in **InkNotes**!
+        Please search [existing issues](https://github.com/paoloojs/inknotes/issues) first to avoid duplicates.
+        If you are reporting a **security vulnerability**, please use our [Security Policy](https://github.com/paoloojs/inknotes/blob/main/SECURITY.md) instead of opening a public issue.
+
+  - type: input
+    id: app_version
+    attributes:
+      label: App Version
+      description: Release version (e.g., `0.3.0+4`, Installer vs. Portable `.zip`) or `main` commit hash.
+      placeholder: "e.g. 0.3.0+4 (Windows Installer)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      description: Which platform are you running InkNotes on?
+      options:
+        - Windows
+        - Android
+        - Linux
+        - macOS
+    validations:
+      required: true
+
+  - type: input
+    id: os_version
+    attributes:
+      label: OS Version & Environment Details
+      description: Optional OS build, app language, and theme (e.g., Windows 11 24H2, English, Dark theme).
+      placeholder: "e.g. Windows 11 24H2, English, Dark"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: input_device
+    attributes:
+      label: Input Device
+      description: Primary input method used when the bug occurred.
+      options:
+        - Stylus / Pen
+        - Mouse / Trackpad
+        - Touch
+        - Keyboard
+    validations:
+      required: true
+
+  - type: input
+    id: input_hardware
+    attributes:
+      label: Specific Hardware (Optional)
+      description: Stylus, digitizer, or tablet model if relevant (e.g., Wacom Intuos, Surface Pen, S Pen).
+      placeholder: "e.g. Surface Pen / Wacom One"
+    validations:
+      required: false
+
+  - type: textarea
+    id: summary_and_steps
+    attributes:
+      label: Summary & Steps to Reproduce
+      description: Describe what went wrong and the exact steps to reproduce it.
+      placeholder: |
+        1. Open notebook / import PDF '...'
+        2. Select tool '...' and draw / click '...'
+        3. Observe the issue
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_vs_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: Clearly state what you expected to happen and what actually happened.
+      placeholder: |
+        **Expected:**
+        ...
+
+        **Actual:**
+        ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Screenshots, Logs, or Sample `.ink` File
+      description: |
+        Drag and drop screenshots, screen recordings, or console/crash logs below.
+        For rendering or serialization bugs, attaching a minimal `.ink` page file (or `.json` sidecar) helps us reproduce the issue quickly — please avoid uploading files containing personal or sensitive notes.
+      placeholder: "Paste logs or drag & drop screenshots / minimal .ink files here..."
+    validations:
+      required: false

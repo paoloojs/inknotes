@@ -7,9 +7,9 @@
 ## Non-Regression Invariants (All Milestones)
 
 1. **Calibrated Ink Engine (`lib/core/ink_engine/pipeline/`):**
-   - Preserve the zero-lag bypass (`streamline <= 0.001` with `1.0 px` micro-jitter gate and single-pass `[0.2, 0.6, 0.2]` interior spatial cleanup) and gentle One-Euro cutoff ramp in `input_filter.dart` / `stroke_smoother.dart`.
+   - Preserve the zero-lag bypass (`streamline <= 0.001` with `0.45 px` micro-jitter gate and single-pass `[0.2, 0.6, 0.2]` interior spatial cleanup) and gentle One-Euro cutoff ramp in `input_filter.dart` / `stroke_smoother.dart`.
    - Do not alter the 5 calibrated pen profiles (`ballpoint`, `fountainPen`, `brushPen`, `pencil`, `highlighter`) in `pressure_mapper.dart`, Centripetal Catmull-Rom interpolation in `stroke_smoother.dart`, or `StrokeOutlineBuilder` without explicit review.
-   - Do not reintroduce destructive RDP decimation on `PointerUp` in `canvas_controller.dart` (committed ink must remain visually identical to live ink).
+   - Do not reintroduce destructive RDP decimation on `PointerUp` in `stroke_session.dart` (committed ink must remain visually identical to live ink).
 2. **Data Backwards Compatibility:**
    - `InkBinaryCodec` (`INK1` v1/v2/v3) must always decode all previously saved `.ink` files losslessly; new fields bump `currentVersion` while keeping legacy readers intact.
    - `PageSidecarData` (`.json`) and `LocalDatabase` (`Drift` `schemaVersion`) must migrate additively.
