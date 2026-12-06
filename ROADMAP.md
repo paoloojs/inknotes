@@ -40,7 +40,8 @@
 | | **M15** | Hold-to-Shape Upgrades, Parametric STEM Shapes Pack & Flexible/Bulk PDF Export | Medium | Completed |
 | **Block 4**<br>*Android & Sync* | **M16** | Android Stylus Optimization (Side Button Latch, Palm Cooldown) & 2/3-Finger Undo/Redo | Medium | Completed |
 | | **M17** | Native Android Packaging (PDF Intents/`SEND_MULTIPLE`, Split View, Protected PDFs & Release APK) | Medium | Completed |
-| | **M18** | Offline-First Sync Layer (Syncthing-Safe Manifests, `.inkpack` ZIP & WebDAV 3-Way Merge) | High | Planned |
+| | **M18** | Offline-First Sync Layer (`SyncRemoteProvider`, Syncthing-Safe Manifests, `.inkpack` ZIP & WebDAV 3-Way Merge) | High | Planned |
+| | **M18.5** | Optional Google Drive Sync Adapter (`SyncRemoteProvider`) & Manual Update Checker | Medium | Planned |
 | **Block 5**<br>*Power Workflows* | **M19** | Zoombox (Magnified Writing Window) & Two-Page Spread View | Medium | Planned |
 | | **M20** | Reusable Vector Elements Library (`INK1` + Tags) & Internal Hyperlinks | Medium | Planned |
 
@@ -138,12 +139,18 @@
 - **Goal:** Signed `arm64-v8a` Release APK setup (`key.properties` gitignored), Android `VIEW`, `SEND`, and `SEND_MULTIPLE` intent filters for opening/sharing `.pdf` and image files directly into InkNotes, **Password-Protected PDF** prompt & unlock support, Scoped Storage (`content://`) compatibility, **Multi-Instance Split View** support on tablets, `android:hasFragileUserData="true"` to safeguard local notes on uninstall, and `android:largeHeap="true"`.
 - **Complexity:** Medium
 
-### M18 — Offline-First Sync Layer (Syncthing-Safe + `.inkpack` + WebDAV 3-Way Merge)
-- **Goal:** User-owned cross-device sync with zero proprietary cloud accounts:
+### M18 — Offline-First Sync Layer (`SyncRemoteProvider`, Syncthing-Safe, `.inkpack` & WebDAV 3-Way Merge)
+- **Goal:** User-owned cross-device sync with zero proprietary cloud accounts, built around an abstract **`SyncRemoteProvider`** interface powering the deterministic sync engine (`manifest.json` + SHA-256 page hashes + 3-way merge + non-destructive `[Conflict]` page copies):
   1. **Syncthing-safe external notebooks directory** with atomic per-notebook `manifest.json` + SHA-256 page hashes (keeping `library.sqlite` strictly local and self-reconciling).
   2. **Portable `.inkpack` ZIP archive** for lossless single-file notebook backup/sharing.
-  3. **Optional pure-Dart WebDAV client** with deterministic per-page 3-way merge and non-destructive `[Conflict]` page copies whenever the same page is edited offline on two devices.
+  3. **Optional pure-Dart WebDAV adapter (`SyncRemoteProvider`)** with deterministic per-page 3-way merge and non-destructive `[Conflict]` page copies whenever the same page is edited offline on two devices.
 - **Complexity:** High
+
+### M18.5 — Optional Google Drive Sync Adapter & Manual Update Checker
+- **Goal:** Add strictly opt-in convenience integrations without compromising InkNotes' offline-first, zero-telemetry guarantees:
+  1. **Google Drive Sync Adapter (100% opt-in):** Implements the `SyncRemoteProvider` interface using standard OAuth 2.0 (PKCE) and plain HTTPS REST API calls (`drive.appdata` / `drive.file`), disabled by default and built with zero proprietary vendor SDKs or Google Play Services dependencies.
+  2. **Manual / Opt-In Update Checker in Settings:** Adds a *"Check for updates"* action (plus an optional automatic check toggle disabled by default) that anonymously queries the public GitHub Releases endpoint (`releases/latest`) with zero telemetry and links directly to the new release page on the repository.
+- **Complexity:** Medium
 
 ---
 

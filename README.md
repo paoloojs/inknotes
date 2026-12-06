@@ -3,9 +3,9 @@
 [![CI](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml/badge.svg)](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
-[![Platforms](https://img.shields.io/badge/Platform-Windows--first%20%7C%20Linux%2FmacOS%20%28source%29%20%7C%20Android%20%28M16--M17%29-475569)](#platform-support)
+[![Platforms](https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Android%20arm64%20%7C%20Linux%2FmacOS%20%28source%29-475569)](#platform-support)
 
-**InkNotes** is a lightweight, **Windows-first, offline-first** handwritten note-taking, infinite whiteboard, and PDF annotation app built with Flutter. Tailored for engineering, mathematics, and STEM workflows, it pairs a pure-Dart vector ink engine with hardware stylus pressure & tilt support, virtual drafting tools, and local SQLite + compressed `.ink` storage — with zero accounts, zero cloud lock-in, and zero telemetry.
+**InkNotes** is a lightweight, **offline-first** handwritten note-taking, infinite whiteboard, and PDF annotation app built with Flutter for **Windows and Android** (with experimental Linux/macOS source builds). Tailored for engineering, mathematics, and STEM workflows, it pairs a pure-Dart vector ink engine with hardware stylus pressure & tilt support, virtual drafting tools, offline LaTeX equations, and local SQLite + compressed `.ink` storage — with zero accounts, zero cloud lock-in, and zero telemetry.
 
 ---
 
@@ -13,7 +13,7 @@
 
 - **100% Offline-First & Zero Telemetry:** No accounts, no subscriptions, no analytics SDKs, and no cloud lock-in — your notes stay on your device in plain local files.
 - **Open, Documented File Format (`INK1`):** Strokes are stored in a compact, versioned ZLib-compressed binary format (`INK1` v1/v2/v3) alongside human-readable JSON sidecars and a standard SQLite index ([docs/FILE_FORMAT.md](docs/FILE_FORMAT.md)).
-- **Built for Engineering & STEM Workflows:** Calibrated pressure-sensitive pens, Precision Eraser, Hold-to-Shape, a 21-shape 2D/3D STEM library, Virtual Ruler / Set Squares (`45°` & `30°/60°`) / Protractor, Vertical Insert Space (`SpaceCut`), Infinite Whiteboards, high-DPI PDF annotation with vector PDF export, and procedural STEM vector templates.
+- **Built for Engineering & STEM Workflows:** Calibrated pressure-sensitive pens, Precision Eraser, Hold-to-Shape (including Arrows), Parametric 2D/3D STEM Shapes Pack, Virtual Ruler / Set Squares (`45°` & `30°/60°`) / Protractor, Vertical Insert Space (`SpaceCut`), Infinite Whiteboards, pure-Dart Offline LaTeX Equations & Study Tape, password-protected PDF support with flexible/bulk/rasterized PDF export, and procedural STEM vector templates.
 - **Lightweight Pure-Dart Ink Engine:** Zero-lag default input path (`streamline = 0`), optional isotropic 2D One-Euro stabilization, Centripetal Catmull-Rom curves, and O(1) incremental live stroke baking — with zero embedded WebViews or heavyweight ML runtimes.
 - **Free & Open Source (GPLv3):** Clean-room architecture designed for longevity and community ownership.
 
@@ -21,19 +21,19 @@
 
 ## Platform Support
 
-InkNotes is currently developed and verified **Windows-first**:
+InkNotes distributes pre-built releases for **Windows (x64)** and **Android (`arm64-v8a`)**:
 
 | Platform | Status | Notes |
 | :--- | :--- | :--- |
-| **Windows (x64)** | **Primary / Pre-built Releases** | Locally verified primary target. Unsigned Installer (`.exe`) & Portable Archive (`.zip`) in [GitHub Releases](https://github.com/paoloojs/inknotes/releases). |
+| **Windows (x64)** | **Primary / Pre-built Releases** | Locally verified primary target. Installer (`.exe`) & Portable Archive (`.zip`) in [GitHub Releases](https://github.com/paoloojs/inknotes/releases). |
+| **Android (`arm64-v8a`)** | **Supported / Pre-built APK (v0.6.0+)** | Native stylus optimization (side-button latch, post-stylus palm cooldown, 2/3-finger Undo/Redo), Split View with adaptive 2-row toolbar, Scoped Storage (`content://`) intents, and `arm64-v8a` Release APK in [GitHub Releases](https://github.com/paoloojs/inknotes/releases). |
 | **Linux / macOS** | **Buildable from Source (Experimental)** | Core logic is pure-Dart with POSIX relative paths; compiles from source, not yet stylus-tested or distributed as pre-built binaries. |
-| **Android** | **Planned (M16–M17)** | Native Android stylus optimization (side-button latch, post-stylus cooldown, multi-finger Undo/Redo) and signed `arm64-v8a` APK packaging are scheduled for M16–M17. |
 
 ---
 
 ## Download
 
-Pre-built **Windows (x64)** binaries — both the **Installer** (`.exe`, no admin required) and the **Portable Archive** (`.zip`) with `SHA256SUMS.txt` — are available on the [**GitHub Releases**](https://github.com/paoloojs/inknotes/releases) page.
+Pre-built binaries for **Windows (x64)** — **Installer** (`.exe`, no admin required) and **Portable Archive** (`.zip`) — and **Android (`arm64-v8a` APK)** (`InkNotes-<version>-android-arm64.apk`) alongside unified `SHA256SUMS.txt` checksums are available on the [**GitHub Releases**](https://github.com/paoloojs/inknotes/releases) page.
 
 <!-- Ready to activate once microsoft/winget-pkgs#498114 is merged:
 ### Install via Windows Package Manager (`winget`)
@@ -49,19 +49,24 @@ winget install paoloojs.InkNotes
 
 ## Features
 
-Implemented through **Milestone M13** (see [ROADMAP.md](ROADMAP.md) for the full M1–M20 plan):
+Implemented through **Milestone M17 (`v0.6.0`)** (see [ROADMAP.md](ROADMAP.md) for the full M1–M20 plan):
 
 - **Pure-Dart Ink Engine (`core/ink_engine`)**
   - 4 calibrated writing instruments (**Fountain Pen**, **Ballpoint**, **Brush Pen**, **Pencil**) across **3 independent Quick Pen Slots (`1`/`2`/`3`)**, plus translucent **Highlighter** rendered beneath pen ink with zero lift-off jump.
   - Hardware stylus pressure & tilt support (with velocity fallback for mouse/non-pressure devices), one-tap thickness presets, optional stabilization ramp, and solid/dashed/dotted line patterns.
   - **O(1) incremental live stroke baking** for long continuous strokes and lossless commit (`committed == live`, with zero destructive decimation on pen-up).
   - **Precision Eraser (M6)** with pressure-preserving stroke splitting, *Highlighters only* filter, *Auto-deselect*, bi-color cursor, and compact popover — alongside **Whole-Stroke Eraser** and **Scribble-to-erase** (optionally including shapes & highlighters).
-  - **Hold-to-Shape** snapping (lines, circles, polygons), **Advanced Lasso (M7)** (freehand/rectangular/tap selection, per-type filters, full-selection toggle, resize/rotate handles, object lock, cross-page clipboard, PNG screenshot, and screen-space floating toolbar), and ephemeral **Laser Pointer**.
-  - **Pointer-Kind Palm Rejection & Smooth Navigation:** Software routing separates `PointerDeviceKind` (stylus/mouse drawing vs touch pan & pinch-to-zoom) with touch-gesture deferral to avoid accidental erases/spawns during pinch-zoom, smooth touch fling inertia, **Read-Only** mode, **Lock Zoom**, **Keep Screen On**, and a dedicated floating zoom pill. *(See [Palm Rejection Behavior](#palm-rejection-behavior) below for hardware/OS caveats.)*
-- **STEM & Layout Tools (M11–M13)**
+  - **Hold-to-Shape (M15)** snapping (lines, freehand **Arrows**, circles, polygons with single-loop hull anti-false-positive guard and tangent-guided closure), **Advanced Lasso (M7)** (freehand/rectangular/tap selection, per-type filters, full-selection toggle, resize/rotate handles, object lock, cross-page clipboard, PNG screenshot, and screen-space floating toolbar), and ephemeral **Laser Pointer**.
+  - **Stylus Optimization, Palm Cooldown & Multi-Finger Gestures (M16):** Software routing separates `PointerDeviceKind` (stylus/mouse drawing vs touch pan & pinch-to-zoom) with configurable **post-stylus palm rejection cooldown (`0–1500 ms`)**, **stylus side-button latch** (hold-to-erase / hold-to-lasso via `PointerEvent.buttons` and Bluetooth/USI `KeyEvent`s with non-blocking latch badge), configurable **2-finger tap (`Undo`) / 3-finger tap (`Redo`)**, smooth touch fling inertia, **Read-Only** mode, **Lock Zoom**, **Keep Screen On**, and a dedicated floating zoom pill. *(See [Palm Rejection Behavior](#palm-rejection-behavior) below.)*
+- **STEM & Layout Tools (M11–M15)**
   - **Vertical Insert Space (`SpaceCut`, M11):** Drag a horizontal cut line downward to open space or upward to compact space (with safe clamping preventing `y < 0` or overlaps), shifting all strokes and unlocked `PageObject`s together in a single atomic Undo/Redo step with zero-`setState` live preview while leaving PDF backgrounds untouched.
   - **Virtual Ruler, Set Squares & Protractor (M12):** Pure-Dart geometric snapping engine (`ruler_engine.dart`) featuring a draggable/rotatable **Ruler** (`cm`/`mm` zoom-adaptive ticks, magnetic `0°/45°/90°` snapping), **`45°/45°` & `30°/60°` Set Squares** (3-edge snapping), and **Protractor** (`0°–180°` radial dial, arc + base snapping), with quick-tap `+45°`/`+90°` rotation, live `cm`/`°` readout, and O(1) zero-overhead bypass when hidden.
-  - **Infinite Whiteboard (`whiteboard`, M13):** Unbounded 2D canvas supporting arbitrary negative and positive coordinates for strokes, `PageObject`s, eraser, lasso, and geometry tools; viewport-aligned infinite background ruling, extended **`15%–500%` zoom**, **Fit to content** (`F`), optional interactive **Minimap** (`M`), and **bounding-box vector PDF export** reusing the existing `INK1` v3 format losslessly.
+  - **Infinite Whiteboard (`whiteboard`, M13):** Unbounded 2D canvas supporting arbitrary negative and positive coordinates for strokes, `PageObject`s, eraser, lasso, and geometry tools; viewport-aligned infinite background ruling, extended **`15%–500%` zoom**, **Fit to content** (`F`), optional interactive **Minimap** (`M`), and **content-aware multi-page A4 tiled PDF export** reusing the existing `INK1` v3 format losslessly.
+  - **Offline LaTeX Equations & Study Tape (M14):** Pure-Dart offline LaTeX equation renderer (`EquationPageObject`, shortcut `Q`) with live preview, STEM symbol chips, and vector PDF export; active-recall **Study Tape** (`TapePageObject`, shortcut `K`) with tap-to-reveal in Edit & Read-Only modes and per-page Show/Hide All toggle.
+  - **Parametric STEM Shapes Pack & Flexible/Bulk PDF Export (M15):** Vector Cartesian coordinate axes (4-quadrant / 1st-quadrant), directed vectors, curly brackets, and interactive multi-vertex polylines; custom PDF page ranges (`All`, `Current`, `Bookmarked`, custom `1-5`), Study Tape export modes, optional **Rasterized PDF Export**, and **Bulk PDF Export** directly from the Library.
+- **Native Android Tablet Support (M16–M17)**
+  - Native **`arm64-v8a` Release APK** with `VIEW` / `SEND` / `SEND_MULTIPLE` intent filters for `.pdf` and `image/*` files using **Scoped Storage (`content://`)** without legacy storage permissions.
+  - **Password-Protected PDF** unlock dialog with strictly in-memory session password caching, **Multi-Instance Split View** with an adaptive **2-row compact editor toolbar** (`width < 680 px`) and clamped scrollable tool popovers, mobile-clean tooltips (desktop shortcuts hidden on Android/iOS), `hasFragileUserData="true"`, and `largeHeap="true"`.
 - **Multi-Page Notebooks & PDF Annotation (M1–M10)**
   - Continuous vertical or horizontal scrolling across multi-page notebooks with lazy `±2` page hydration, bounded **LRU `ui.Picture` caching**, and a 4-edge directional **"Back to page"** pill.
   - High-resolution local PDF import powered by `pdfrx` (PDFium), screen-only **PDF reading filters** (*Original* / *Night* / *Sepia*), and crisp **vector PDF export** (full notebook or single page, aligned between Library and Editor).
@@ -83,7 +88,7 @@ InkNotes implements **software-level pointer-kind palm rejection**:
 
 - Input routing (`InputRouter`) inspects Flutter's `PointerDeviceKind` to keep `stylus` / `invertedStylus` (and mouse) on the drawing/editing path while routing `touch` input exclusively to viewport pan and pinch-to-zoom when Palm Rejection is enabled.
 - Multi-finger and deferred touch handling prevents accidental marks, object spawns, or erases while starting a pinch-zoom gesture.
-- **Hardware proximity-based palm suppression** (ignoring a resting palm before or right after stylus hover/contact) still depends on the host OS and digitizer driver (e.g., Windows Ink). Dedicated **post-stylus palm cooldown (`~900–1500 ms`)** and tablet stylus tuning are scheduled in [**M16**](ROADMAP.md#m16--android-stylus-optimization--multi-finger-gestures).
+- **Post-stylus palm rejection cooldown (`0–1500 ms`, default `1100 ms`):** Configurable in Settings (*Stylus & Touch Gestures*), suppressing accidental resting-palm touch contacts briefly after stylus contact or hover while never blocking stylus input. Hardware proximity-based rejection prior to first stylus hover still depends on the host OS and digitizer driver.
 
 ---
 
@@ -110,7 +115,7 @@ dart run tool/benchmark_incremental_outline.dart
 ## Known Limitations
 
 - **Unsigned Windows binaries (SmartScreen):** Pre-built Windows releases are not yet Authenticode-signed, so Windows SmartScreen prompts on first execution.
-- **Android & non-Windows stylus maturity:** Pre-built Android APKs and dedicated Android tablet stylus optimizations are planned for **M16–M17**. Linux and macOS builds compile from source but have not yet been stylus-tested.
+- **Linux / macOS stylus maturity:** Linux and macOS desktop builds compile from source but have not yet been stylus-tested or packaged as pre-built releases.
 - **Flutter frame-pacing latency floor:** While the Dart geometry pipeline runs in ~20 µs/frame on desktop, InkNotes does not yet use OS-specific front-buffer rendering or predictive stylus APIs (such as DirectInk / Android `MotionEvent` low-latency front-buffer), so visual latency follows Flutter's standard frame pipeline.
 - **Custom `.ink` storage format:** Page ink is persisted in InkNotes' custom ZLib-compressed `INK1` binary format rather than a generic interchange format (e.g., raw SVG). However, the format is **100% open, versioned (v1/v2/v3), and byte-level documented** in [docs/FILE_FORMAT.md](docs/FILE_FORMAT.md), and every notebook or whiteboard can be exported to standard vector PDF offline.
 
@@ -192,7 +197,7 @@ flutter build linux --release
 # macOS (experimental)
 flutter build macos --release
 
-# Android (in development — M16–M17)
+# Android (arm64-v8a release APK — see docs/RELEASING.md for signing setup)
 flutter build apk --release --target-platform android-arm64
 ```
 
@@ -203,7 +208,7 @@ flutter build apk --release --target-platform android-arm64
 - [**docs/ARCHITECTURE.md**](docs/ARCHITECTURE.md) — Layered architecture, real-time ink pipeline, `RepaintBoundary` canvas stack, state boundaries, and persistence design.
 - [**docs/FILE_FORMAT.md**](docs/FILE_FORMAT.md) — Byte-level specification of the open `INK1` binary stroke format (v1/v2/v3), page sidecar `.json`, `preferences.json`, and SQLite storage.
 - [**docs/RELEASING.md**](docs/RELEASING.md) — Release checklist, versioning, packaging, and artifact verification guide.
-- [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M13) and upcoming releases (M14–M20: Offline LaTeX & Study Tape, Parametric STEM Shapes & Bulk Export, Android Stylus & Packaging, Offline-First Sync, Zoombox & Spread View, Vector Elements & Hyperlinks).
+- [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M17) and upcoming releases (M18–M20: Offline-First Sync via `SyncRemoteProvider`, Optional Google Drive Adapter & Manual Update Checker in M18.5, Zoombox & Spread View, Vector Elements & Hyperlinks).
 - [**CHANGELOG.md**](CHANGELOG.md) — Release history and notable changes in *Keep a Changelog* format.
 - [**CONTRIBUTING.md**](CONTRIBUTING.md) — Onboarding map, development workflow, benchmarks, code generation, and `.arb` translation guide.
 - [**SECURITY.md**](SECURITY.md) — Vulnerability reporting process, SignPath code signing policy, and local-first privacy model.
