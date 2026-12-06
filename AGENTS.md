@@ -7,21 +7,27 @@ This repository contains **InkNotes**, a lightweight, offline-first Flutter note
 ```text
 lib/
 ├── app/                     # MaterialApp root, l10n delegates, theme wiring
-├── core/ink_engine/         # Pure-Dart vector ink engine (zero Flutter UI deps)
-│   ├── pipeline/            # InputFilter, PressureMapper, StrokeSmoother, OutlineBuilder, RDP
-│   ├── models/              # StrokePoint, StrokeStyle, Stroke, PageInkDocument, Geometry
-│   ├── spatial/             # SpatialIndex & QuadTree for O(log N) hit-testing
-│   ├── tools/               # EraserEngine, LassoEngine, ScribbleDetector, HoldToShapeRecognizer
-│   ├── history/             # InkCommandStack (unified per-page Undo/Redo)
-│   └── serialization/       # InkBinaryCodec (INK1 v1/v2/v3 ZLib binary format)
+├── core/
+│   ├── ink_engine/          # Pure-Dart vector ink engine (zero Flutter UI deps)
+│   │   ├── pipeline/        # InputFilter, PressureMapper, StrokeSmoother, OutlineBuilder, RDP
+│   │   ├── models/          # StrokePoint, StrokeStyle, Stroke, PageInkDocument, Geometry
+│   │   ├── spatial/         # SpatialIndex & QuadTree for O(log N) hit-testing
+│   │   ├── tools/           # EraserEngine, LassoEngine, ScribbleDetector, HoldToShapeRecognizer
+│   │   ├── history/         # InkCommandStack (unified per-page Undo/Redo)
+│   │   └── serialization/   # InkBinaryCodec (INK1 v1/v2/v3 ZLib binary format, 128 MB cap)
+│   └── widgets/             # Shared UI primitives (CustomColorPickerDialog)
 ├── features/
-│   ├── editor/              # Multi-page canvas, ViewportController, InputRouter, toolbar, popovers,
-│   │   │                    # page objects, thumbnails drawer, preferences.json store
-│   │   └── state/           # CanvasController (facade + router), CanvasHost, PageObjectsBridge,
-│   │       ├── sessions/    # Ephemeral GestureSession impls (stroke, eraser, lasso, shape, laser)
-│   │       └── tools/       # Persistent page-scoped tool controllers (LaserTrail, EraserHover, LassoSelectionController)
-│   └── library/             # Nested folders, notebooks, Drift SQLite DB, atomic .ink/.json storage,
-│                            # PDF import (pdfrx), vector PDF export (pdf), Trash, rotating backups
+│   ├── editor/              # Multi-page canvas, TwoPageSpreadView, ZoomboxOverlay/Panel, PageStrokeCache,
+│   │   │                    # ViewportController, InputRouter, toolbar, popovers, page objects, preferences.json
+│   │   └── state/           # CanvasController (facade <= 400 LOC), CanvasHost, PageObjectsBridge,
+│   │       │                # ZoomboxController, PageSpreadLayout (page_layout_mode.dart)
+│   │       ├── sessions/    # Ephemeral GestureSession impls (stroke, eraser, lasso, shape, laser, space_cut)
+│   │       └── tools/       # Persistent page-scoped tool controllers (LaserTrail, EraserHover, LassoSelectionController, GeometryTool)
+│   ├── library/             # Nested folders, Speed-Dial FAB, notebooks, Drift SQLite DB, atomic .ink/.json storage,
+│   │                        # PDF import (pdfrx), vector PDF export (pdf), Trash, rotating backups
+│   ├── sync/                # .inkpack ZIP archives, SyncRemoteProvider (Syncthing, WebDAV, Google Drive PKCE),
+│   │                        # ManifestSyncEngine (3-way merge + NotebookTombstoneStore)
+│   └── updates/             # Strictly manual on-demand GitHub Releases UpdateCheckerService
 ├── l10n/                    # app_en.arb (template), app_it.arb, generated app_localizations*.dart
 └── shared/                  # AppDirectories (POSIX path resolution) & Light/Dark AppTheme
 ```
@@ -45,9 +51,11 @@ lib/
   - Keep `RepaintBoundary` around heavy canvas layers (PDF/template, committed ink, page objects, active overlay).
   - Render live highlighter strokes beneath committed pen ink (no lift-off jump) and render `ImagePageObject` rasters beneath ink so users can annotate over diagrams and screenshots.
 - **Zero Hot-Path Rebuilds:**
-  - Never call `setState()` during pan, wheel scroll, or pinch-to-zoom; drive camera transforms solely through `ViewportController`.
+  - Never call `setState()` during pan, wheel scroll, or pinch-to-zoom; drive camera transforms solely through `ViewportController`, `TwoPageSpreadView`'s `ValueNotifier<Matrix4>`, and `ZoomboxController`.
   - Never trigger widget rebuilds on high-frequency `PointerMove` / `updatePointer` events; throttle diagnostics updates (`>= 100ms`) only when actively observed.
-  - Keep `PageInkCache` memory bounded via `PageCacheBudget` LRU eviction and hydrate multi-page notebooks lazily via `ensurePageLoaded`.
+  - Keep `PageInkCache` memory bounded via `PageCacheBudget` LRU eviction, keep `PageStrokeCache` offscreen `ui.Image` dimensions capped at `<= 2048px` with debounced post-zoom sharpening, and hydrate multi-page notebooks lazily via `ensurePageLoaded`.
+- **Zero Background Network Traffic:**
+  - All network features (WebDAV sync, Google Drive OAuth/sync, GitHub Releases manual update check) must remain strictly opt-in and triggered only by explicit user action — never on app startup or background timers. Keep `NotebookTombstoneStore` (`sync_tombstones.json`) and `library.sqlite` strictly local.
 - **UI Packages & Localization:**
   - InkNotes uses `package:material_ui/material_ui.dart` and `package:cupertino_ui/cupertino_ui.dart`. Keep `GlobalMaterialLocalizations.delegate` from `material_ui` and `GlobalCupertinoLocalizations.delegate` from `cupertino_ui` in `MaterialApp`.
   - Never hardcode user-visible strings in widgets. Add keys to **both** `lib/l10n/app_en.arb` (English fallback) and `lib/l10n/app_it.arb` (Italian), then run `flutter gen-l10n`.
@@ -68,11 +76,12 @@ lib/
 
 ## 5. Testing & State Conventions
 
-- **State Boundaries:** Keep Riverpod (`editorToolProvider`, `libraryRepositoryProvider`, `themeModeProvider`) for low-frequency UI and repository state; keep high-frequency canvas state (active strokes, viewport matrix, live baking) in dedicated `ChangeNotifier` / `ValueNotifier` controllers (`CanvasController`, `ViewportController`).
+- **State Boundaries:** Keep Riverpod (`editorToolProvider`, `libraryRepositoryProvider`, `themeModeProvider`, `syncPreferencesProvider`) for low-frequency UI and repository state; keep high-frequency canvas state (active strokes, viewport matrix, live baking, zoombox target frame, spread camera) in dedicated `ChangeNotifier` / `ValueNotifier` controllers (`CanvasController`, `ViewportController`, `ZoomboxController`).
 - **CanvasController Facade & Session Rule (`lib/features/editor/state/`):**
   - **One new gesture = one `GestureSession`:** Ephemeral pointer-gesture state (active points, timers, live transforms, transient erase maps) belongs in a dedicated `GestureSession` under `state/sessions/` communicating with the page exclusively via `CanvasHost`, and cancelling all owned timers/resources in `cancel()`.
-  - **Persistent tool state in `state/tools/`:** Page-scoped tool state (`LaserTrail`, `EraserHover`, `LassoSelectionController`) lives in dedicated controllers, never on `CanvasController`.
-  - **Thin facade & file-size limits:** `CanvasController` must remain a pure facade/router with zero tool state (target `<= ~300–400` lines; new session/tool files should stay under `~400` lines, with motivated exceptions only for cohesive command suites). Preserve exact listenable notification counts guarded by `test/features/canvas_controller_characterization_test.dart`.
+  - **Persistent tool & layout state outside `CanvasController`:** Page-scoped tool state (`LaserTrail`, `EraserHover`, `LassoSelectionController`, `GeometryToolController`) lives in `state/tools/`; editor-level layout & writing-window state (`ZoomboxController`, `PageSpreadLayout` / `TwoPageSpreadView`) lives in dedicated controllers/widgets, never on `CanvasController`.
+  - **Thin facade & file-size limits:** `CanvasController` must remain a pure facade/router with zero tool state (`<= 400` lines — currently **383 LOC** as of `v0.8.0`; new session/tool files should stay under `~400` lines, with motivated exceptions only for cohesive command suites). Preserve exact listenable notification counts guarded by `test/features/canvas_controller_characterization_test.dart`.
+- **Test Baseline (`v0.8.0`):** Maintain the full automated suite (**402 tests** as of `v0.8.0`) green at all times, including `m19_zoombox_and_two_page_test.dart`, `ux_and_tombstone_sync_test.dart`, `zoom_cache_and_library_ux_test.dart`, `m18_offline_sync_test.dart`, `m18_5_drive_and_updates_test.dart`, and `m17_5_hardening_test.dart`.
 - **Deterministic Widget Tests:** Override `appDirectoriesProvider` with a temporary directory, override `autoBackupTriggerProvider` when mounting `LibraryScreen`, and flush disk I/O inside `tester.runAsync(...)` so tests never lock temp files on Windows or race with `FakeAsync`.
 - **Platform Parity:** **Windows** is the locally verified primary target. **Linux**, **macOS**, and **Android** portability is safeguarded by keeping core logic pure-Dart and persisting all relative asset/page paths with POSIX `/` separators (`path.posix.join`, with `\` normalization on read in `AppDirectories.resolveRelativeFile`). Avoid Windows-only path or shell assumptions in shared Dart code.
 

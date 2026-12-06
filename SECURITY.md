@@ -6,8 +6,8 @@ Security fixes are applied to the latest minor release series on `main`:
 
 | Version | Supported |
 | :--- | :--- |
-| `0.6.x` | Yes |
-| `< 0.6.0` | No |
+| `0.8.x` | Yes |
+| `< 0.8.0` | No |
 
 ---
 
@@ -19,7 +19,7 @@ Instead, please report them privately using **GitHub Private Vulnerability Repor
 
 1. Navigate to [**Report a vulnerability**](https://github.com/paoloojs/inknotes/security/advisories/new) on the `paoloojs/inknotes` repository (or open the **Security** tab at <https://github.com/paoloojs/inknotes/security>). If you cannot use GitHub Security Advisories, contact the repository maintainer (`paoloojs`) via the email listed on their GitHub profile.
 2. Provide as much detail as possible to help reproduce and assess the issue:
-   - Affected InkNotes version (e.g., `0.6.0+7`) and platform (Windows, Linux, macOS, Android).
+   - Affected InkNotes version (e.g., `0.8.0+11`) and platform (Windows, Linux, macOS, Android).
    - Clear reproduction steps or a minimal proof-of-concept file (such as a malformed `.ink`, `.json`, or `.pdf` artifact).
    - Potential impact and any suggested remediation if known.
 
@@ -45,13 +45,16 @@ Free code signing provided by [SignPath.io](https://signpath.io/), certificate b
 - Official release binaries (Windows Installer `.exe`, Portable Archive `.zip`, and Android `arm64-v8a` `.apk`) are compiled **exclusively from public commits on the `main` branch** through the transparent, reproducible **GitHub Actions** workflow ([`.github/workflows/release.yml`](.github/workflows/release.yml)) — never from local developer machines.
 - Every official release is published together with a self-verified `SHA256SUMS.txt` checksum manifest so users can independently verify binary integrity before execution.
 
-### Privacy Policy
+### Privacy & Opt-In Network Policy
 
-**InkNotes** is designed from the ground up as a **100% offline-first** application:
+**InkNotes** is designed from the ground up as a **100% offline-first** application (see also [PRIVACY.md](PRIVACY.md)):
 
 - **Zero telemetry or analytics:** InkNotes contains no analytics SDKs, crash-reporting beacons, ads, or user tracking mechanisms.
-- **Zero external data transmission:** InkNotes requires no account and sends no user data to external servers; all notebooks, `.ink` stroke files, `.json` sidecars, imported PDFs, and SQLite databases remain strictly on the user's local device.
-- **Strictly opt-in future network features:** Any future network capabilities — such as optional cross-device sync adapters (WebDAV / Google Drive) or manual/opt-in GitHub Releases update checks — are **disabled by default**, require explicit user action, and transmit **zero telemetry or tracking data**.
+- **Zero background network traffic:** InkNotes never initiates automatic or background network requests on startup or during note editing. All notebooks, `.ink` stroke files, `.json` sidecars, imported PDFs, and `library.sqlite` remain strictly on the user's local device by default.
+- **Android `INTERNET` permission scope:** `android.permission.INTERNET` is declared in `AndroidManifest.xml` solely to support three strictly opt-in, user-triggered actions:
+  1. **Manual Update Checker** (*Settings → Check for updates*): a single anonymous HTTPS `GET` to `https://api.github.com/repos/paoloojs/inknotes/releases/latest`.
+  2. **Manual WebDAV Sync** (`WebDavSyncProvider`): connects only to a user-configured HTTPS WebDAV server when *Test Connection* or *Sync Now* is explicitly tapped; passwords stay strictly in session memory.
+  3. **Optional Google Drive Sync** (`GoogleDriveOAuthClient` + `GoogleDriveSyncProvider`): uses standard OAuth 2.0 PKCE with loopback redirect (`127.0.0.1`) limited strictly to `drive.appdata` or `drive.file`, with OAuth access/refresh tokens held strictly in session memory (never persisted to disk and automatically cleared if the user switches Drive scope).
 
 ---
 
@@ -59,7 +62,8 @@ Free code signing provided by [SignPath.io](https://signpath.io/), certificate b
 
 Because InkNotes operates locally without a remote backend, security reports are especially valuable in the following areas:
 
-- **`.ink` Binary Codec Parsing (`INK1` v1/v2/v3 ZLib format):** Out-of-bounds reads, integer overflows, unhandled exceptions, or excessive memory/CPU amplification (e.g., decompression bombs) when decoding untrusted or corrupted `.ink` files.
+- **`.ink` Binary Codec & `.inkpack` Parsing (`INK1` v1/v2/v3 ZLib format):** Out-of-bounds reads, integer overflows, unhandled exceptions, zip-slip path traversal, or decompression bombs (`128 MB` cap on `.ink`, `256 MB` cap on `.inkpack`) when decoding untrusted or corrupted archives.
+- **Sync Providers & OAuth Handling:** Credential leakage, SSRF/unvalidated redirects, or improper handling of remote manifests/tombstones in `ManifestSyncEngine`, `WebDavSyncProvider`, or `GoogleDriveSyncProvider`.
 - **Sidecar & Configuration Parsing:** Malformed `PageSidecarData` (`.json`) or `preferences.json` payloads causing crashes or unsafe state handling.
 - **PDF Import & Vector PDF Export:** Vulnerabilities triggered when loading, rendering, or extracting text/outlines from untrusted PDF documents via `pdfrx` (PDFium), or when exporting notebooks via the `pdf` package.
 - **Local SQLite Storage (`Drift`):** Database corruption vectors, unsafe query construction, or exposure across rotating local backups and Trash recovery.

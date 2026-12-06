@@ -52,25 +52,30 @@ Pre-flight checklist:
 
 ## 2. Version Bump & Changelog Update
 
-### 2.1 Bump `pubspec.yaml`
+### 2.1 Bump Version Files
 
-Update `version:` in [`pubspec.yaml`](../pubspec.yaml) using `MAJOR.MINOR.PATCH+BUILD`, incrementing the integer build number monotonically:
+Update the version consistently across all 3 version-bearing files (incrementing the integer build number monotonically in `pubspec.yaml`):
 
-```yaml
-version: 0.4.0+5
-```
+1. **[`pubspec.yaml`](../pubspec.yaml):**
+   ```yaml
+   version: 0.8.0+11
+   ```
+2. **[`lib/features/updates/data/update_checker_service.dart`](../lib/features/updates/data/update_checker_service.dart):**
+   Update `const String kFallbackAppVersion = '0.8.0';` (fallback version when platform package info is unavailable).
+3. **[`packaging/windows/inknotes.iss`](../packaging/windows/inknotes.iss):**
+   Update `#define MyAppVersion "0.8.0"` (default Inno Setup installer version).
 
-- For pre-releases, append a SemVer pre-release tag (for example `0.4.0-rc.1+5`).
+- For pre-releases, append a SemVer pre-release tag (for example `0.9.0-rc.1+12`).
 - The release workflow validates that the Git tag version matches `pubspec.yaml` and emits a warning if they diverge.
 
 ### 2.2 Update `CHANGELOG.md`
 
-Move the items under `## [Unreleased]` in [`CHANGELOG.md`](../CHANGELOG.md) into a new dated release heading, and update the comparison links at the bottom of the file:
+Move the items under `## [Unreleased]` in [`CHANGELOG.md`](../CHANGELOG.md) into a new dated release heading (`## [X.Y.Z] - YYYY-MM-DD`):
 
 ```markdown
 ## [Unreleased]
 
-## [0.4.0] - YYYY-MM-DD
+## [0.8.0] - YYYY-MM-DD
 
 ### Added
 - ...
@@ -82,18 +87,13 @@ Move the items under `## [Unreleased]` in [`CHANGELOG.md`](../CHANGELOG.md) into
 - ...
 ```
 
-```markdown
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.4.0...HEAD
-[0.4.0]: https://github.com/paoloojs/inknotes/compare/v0.3.0...v0.4.0
-```
-
 > **Automatic release notes:** `.github/workflows/release.yml` automatically extracts the body of the `## [X.Y.Z]` section from `CHANGELOG.md` into the draft GitHub Release description (falling back to a link to `CHANGELOG.md` if no matching section exists).
 
 ### 2.3 Commit the release preparation
 
 ```bash
-git add pubspec.yaml CHANGELOG.md
-git commit -m "Prepare release vX.Y.Z"
+git add pubspec.yaml lib/features/updates/data/update_checker_service.dart packaging/windows/inknotes.iss CHANGELOG.md
+git commit -m "release(vX.Y.Z): ..."
 ```
 
 ---
@@ -132,7 +132,7 @@ Open the newly created **Draft** release on GitHub (**Releases** tab) and downlo
   - `InkNotes-X.Y.Z-windows-x64.zip` (portable archive)
   - `SHA256SUMS.txt` (SHA-256 verification checksums for Windows packages)
 - **Android `arm64-v8a` (automated via `build-android` in `.github/workflows/release.yml`):**
-  - `InkNotes-X.Y.Z-android-arm64.apk` (`arm64-v8a` release APK, signed with release keystore secrets when configured or Gradle's debug fallback otherwise)
+  - `InkNotes-X.Y.Z-android-arm64.apk` (`arm64-v8a` release APK; tagged releases fail fast if signing secrets are missing so debug-signed APKs are never published)
   - `SHA256SUMS-android.txt` (SHA-256 verification checksum for the Android APK)
 - **Linux / macOS (manual CI sanity check):**
   - Linux & macOS desktop debug builds can be sanity-checked anytime via **Actions → CI → Run workflow** (`workflow_dispatch`).
@@ -206,18 +206,21 @@ flutter build apk --release --target-platform android-arm64
 
 The resulting APK is written to `build/app/outputs/flutter-apk/app-release.apk`. If `android/key.properties` is not present locally, Gradle falls back to signing the release build with the Android debug key so local verification builds still succeed.
 
-### 5.4 Optional GitHub Actions signing secrets
+### 5.4 GitHub Actions Release Secrets (Android Signing & Optional Google Drive OAuth)
 
-To have the `build-android` job in [`.github/workflows/release.yml`](../.github/workflows/release.yml) produce a release-signed APK, configure the following optional repository secrets under **Settings → Secrets and variables → Actions**:
+Configure the following repository secrets under **Settings → Secrets and variables → Actions** for [`.github/workflows/release.yml`](../.github/workflows/release.yml):
 
-| Secret | Description |
-| --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | Base64-encoded contents of `upload-keystore.jks` (single line, e.g. `base64 -w 0 upload-keystore.jks` on Linux or `[Convert]::ToBase64String([IO.File]::ReadAllBytes("upload-keystore.jks"))` in PowerShell) |
-| `ANDROID_KEYSTORE_PASSWORD` | Keystore password (`storePassword`) |
-| `ANDROID_KEY_ALIAS` | Key alias inside the keystore (`keyAlias`, e.g. `upload`) |
-| `ANDROID_KEY_PASSWORD` | Key password (`keyPassword`) |
+| Secret | Required on Tagged Release? | Description |
+| :--- | :---: | :--- |
+| `ANDROID_KEYSTORE_BASE64` | **Yes** | Base64-encoded contents of `upload-keystore.jks` (single line, e.g. `base64 -w 0 upload-keystore.jks` on Linux or `[Convert]::ToBase64String([IO.File]::ReadAllBytes("upload-keystore.jks"))` in PowerShell) |
+| `ANDROID_KEYSTORE_PASSWORD` | **Yes** | Keystore password (`storePassword`) |
+| `ANDROID_KEY_ALIAS` | **Yes** | Key alias inside the keystore (`keyAlias`, e.g. `upload`) |
+| `ANDROID_KEY_PASSWORD` | **Yes** | Key password (`keyPassword`) |
+| `INKNOTES_GDRIVE_CLIENT_ID` | Optional | Google OAuth 2.0 Desktop Client ID passed via `--dart-define=INKNOTES_GDRIVE_CLIENT_ID=...` into official Windows & Android release builds |
+| `INKNOTES_GDRIVE_CLIENT_SECRET` | Optional | Google OAuth 2.0 Desktop Client Secret passed via `--dart-define=INKNOTES_GDRIVE_CLIENT_SECRET=...` alongside the Client ID (required by Google for Desktop OAuth clients even with PKCE) |
 
-When all four secrets are configured, `build-android` decodes the keystore to `android/app/upload-keystore.jks`, generates `android/key.properties` for the duration of the Gradle build, and deletes both files in an `if: always()` cleanup step. When any of these secrets are absent, the workflow logs a notice and falls back to Gradle's debug signing configuration so draft releases remain testable without blocking CI.
+- **Android signing fail-fast (M17.5):** On tagged `v*` releases, `build-android` **fails fast** if any of the four Android keystore secrets are missing, guaranteeing debug-signed APKs are never published to official releases. When configured, the workflow decodes the keystore to `android/app/upload-keystore.jks`, writes a temporary `android/key.properties`, and removes both files in an `if: always()` cleanup step.
+- **Google Drive OAuth defines:** If `INKNOTES_GDRIVE_CLIENT_ID` / `INKNOTES_GDRIVE_CLIENT_SECRET` are unset, release builds still succeed cleanly (empty defaults), and users can optionally supply their own OAuth credentials inside *Sync & Portable Backup*.
 
 ---
 

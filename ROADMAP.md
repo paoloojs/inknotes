@@ -45,10 +45,10 @@
 | **Block 4**<br>*Android & Sync* | **M16** | Android Stylus Optimization (Side Button Latch, Palm Cooldown) & 2/3-Finger Undo/Redo | Medium | Completed |
 | | **M17** | Native Android Packaging (PDF Intents/`SEND_MULTIPLE`, Split View, Protected PDFs & Release APK) | Medium | Completed |
 | | **M17.5** | Persistence, Security & Android Hardening (Pre-Sync Gate) | Medium | Completed |
-| | **M18** | Offline-First Sync Layer (`.inkpack` ZIP, `SyncRemoteProvider`, Syncthing-Safe Manifests & WebDAV 3-Way Merge) | High | Completed |
-| | **M18.5** | Optional Google Drive Sync Adapter (`SyncRemoteProvider`) & Manual Update Checker | Medium | Completed |
-| **Block 5**<br>*Power Workflows* | **M19** | Zoombox (Magnified Writing Window) & Two-Page Spread View | Medium | Planned |
-| | **M20** | Reusable Vector Elements Library (`INK1` + Tags) & Internal Hyperlinks | Medium | Planned |
+| | **M18** | Offline-First Sync Layer (`.inkpack` ZIP, `SyncRemoteProvider`, Syncthing-Safe Manifests, WebDAV 3-Way Merge & Tombstone Sync) | High | Completed (`v0.7.0` / `v0.8.0`) |
+| | **M18.5** | Optional Google Drive Sync Adapter (`SyncRemoteProvider`, PKCE + `client_secret` + Scope Auto-Disconnect) & Manual Update Checker | Medium | Completed (`v0.7.0`–`v0.8.0`) |
+| **Block 5**<br>*Power Workflows* | **M19** | Zoombox (Magnified Writing Window), Two-Page Spread View, Zoom Raster Cache (`PageStrokeCache`) & Library UX Polish | Medium | Completed (`v0.8.0`) |
+| | **M20** | Reusable Vector Elements Library (`INK1` + Tags) & Internal Hyperlinks | Medium | Planned (`v0.9.0` / `v1.0.0`) |
 
 ---
 
@@ -161,16 +161,17 @@
     - Safe downscaling of high-resolution imported images (`cacheWidth` / `ResizeImage`).
 - **Complexity:** Medium
 
-### M18 — Offline-First Sync Layer (`.inkpack` ZIP, `SyncRemoteProvider`, Syncthing-Safe & WebDAV 3-Way Merge) *(Completed)*
+### M18 — Offline-First Sync Layer (`.inkpack` ZIP, `SyncRemoteProvider`, Syncthing-Safe, WebDAV & Tombstone Sync) *(Completed — `v0.7.0` / `v0.8.0`)*
 - **Goal:** User-owned cross-device sync with zero proprietary cloud accounts, built around an abstract **`SyncRemoteProvider`** interface powering the deterministic sync engine (`manifest.json` + SHA-256 page hashes + 3-way merge + non-destructive `[Conflict]` page copies):
-  1. **Portable `.inkpack` ZIP export & restore *(First Deliverable)*:** Full lossless backup/restore of strokes, sidecars, PDFs, and images into a user-chosen folder, delivered first before the Syncthing/WebDAV sync layer.
+  1. **Portable `.inkpack` ZIP export & restore *(First Deliverable)*:** Full lossless backup/restore of strokes, sidecars, PDFs, and images into a user-chosen folder (also directly importable from the Library Speed-Dial FAB as of `v0.8.0`).
   2. **Syncthing-safe external notebooks directory** with atomic per-notebook `manifest.json` + SHA-256 page hashes (keeping `library.sqlite` strictly local and self-reconciling).
   3. **Optional pure-Dart WebDAV adapter (`SyncRemoteProvider`)** with deterministic per-page 3-way merge and non-destructive `[Conflict]` page copies whenever the same page is edited offline on two devices.
+  4. **Persistent Tombstone Sync (`v0.8.0`):** Permanent deletions (`purgeNotebook`) write local (`sync_tombstones.json`) and remote (`notebooks/<id>.tombstone.json`) tombstones so deleted notebooks propagate cleanly across all providers without resurrecting, while strictly newer offline edits win and clear the tombstone.
 - **Complexity:** High
 
-### M18.5 — Optional Google Drive Sync Adapter & Manual Update Checker *(Completed)*
+### M18.5 — Optional Google Drive Sync Adapter & Manual Update Checker *(Completed — `v0.7.0`–`v0.8.0`)*
 - **Goal:** Add strictly opt-in convenience integrations without compromising InkNotes' offline-first, zero-telemetry guarantees (Invariant #4):
-  1. **Google Drive Sync Adapter (100% opt-in):** Implements the `SyncRemoteProvider` interface using standard OAuth 2.0 (PKCE) and plain HTTPS REST API calls (`drive.appdata` / `drive.file`), disabled by default and built with zero proprietary vendor SDKs or Google Play Services dependencies.
+  1. **Google Drive Sync Adapter (100% opt-in):** Implements the `SyncRemoteProvider` interface using standard OAuth 2.0 (PKCE + optional Desktop `client_secret`, Android/HyperOS `AppLifecycleState.resumed` foreground wait + transient retry, and automatic session disconnect when switching between `drive.appdata` and `drive.file`) and plain HTTPS REST API calls, disabled by default and built with zero proprietary vendor SDKs or Google Play Services dependencies.
   2. **Manual Update Checker in Settings (100% manual on-demand):** Adds a *"Check for updates"* button in Settings (**no automatic background checks**) that sends a single anonymous `GET` request to `https://api.github.com/repos/paoloojs/inknotes/releases/latest`, compares the version locally, and opens the direct GitHub Release page in the system browser in full compliance with Invariant #4.
 - **Complexity:** Medium
 
@@ -178,13 +179,24 @@
 
 ## Block 5 — Power Workflows & Reusable Knowledge
 
-### M19 — Zoombox & Two-Page Spread View
-- **Goal:** Add a bottom-anchored **Zoombox** (magnified writing window) synchronized with `ViewportController` featuring a visible active-area frame on the page and automatic line advance for comfortable fine handwriting on 10–11" tablets and dense PDFs, plus a **Two-Page Spread** side-by-side layout for landscape tablets and desktop widescreen displays.
+### M19 — Zoombox, Two-Page Spread View, Zoom Raster Cache & Library UX Polish *(Completed — `v0.8.0`)*
+- **Delivered in `v0.8.0` (`0.8.0+11`, 402 tests):**
+  - **Zoombox (Magnified Writing Window):** Bottom-anchored writing panel (`ZoomboxPanel`, `ZoomboxController`, `2.0x–4.0x`) with exact `panelToPage` / `pageToPanel` coordinate mapping, interactive draggable/resizable page frame overlay (`ZoomboxOverlay`), and right-edge Auto-Advance with debounce + automatic carriage return.
+  - **Two-Page Spread View:** Side-by-side layout (`TwoPageSpreadView`, `PageSpreadLayout`, persisted `EditorPageLayoutMode`) with deterministic page pairing (even & odd page counts), pair navigation (`1–2 / 6`, `5 / 5`), full-spread pinch-zoom/pan, and automatic active-page focus on stylus touch (forced to single-page on Infinite Whiteboards).
+  - **Zoom Raster Cache (`PageStrokeCache`):** Resolution-aware offscreen `ui.Image` raster cache (capped at `2048px` with debounced post-zoom sharpening) + active-stroke isolation for lag-free zoom on dense scribbles.
+  - **Library UX Polish:** Animated Speed-Dial FAB (*New notebook*, *New infinite whiteboard*, *Import PDF*, *Import backup .inkpack*), dedicated creation dialogs, file-type sorting, and custom HSV/Hex cover colors with adaptive WCAG contrast.
 - **Complexity:** Medium
 
-### M20 — Reusable Vector Elements Library & Internal Hyperlinks
+---
+
+## Next / Planned (Post-`v0.8.0` → `v0.9.0` / `v1.0.0`)
+
+### M20 — Reusable Vector Elements Library & Internal Hyperlinks *(Planned — `v0.9.0`)*
 - **Goal:** Add a local **Reusable Vector Elements Library** where users can save any Lasso selection (*Save to Elements*) as a tagged, lossless vector asset serialized with the existing `INK1` codec (ideal for circuits, diagrams, axes, and recurring STEM symbols) and stamp it onto any page offline. Add clickable **Internal Hyperlinks** linking text, shapes, or regions to specific pages within the same notebook or across notebooks.
 - **Complexity:** Medium
+
+### `v1.0.0` Stabilization & Distribution Polish *(Planned)*
+- **Goal:** Finalize SignPath Foundation Windows Authenticode signing, complete Google OAuth verification (leveraging [PRIVACY.md](PRIVACY.md)), expand Linux/macOS packaging & tablet stylus validation, and run end-to-end reliability testing across all sync providers and large multi-hundred-page PDFs.
 
 ---
 

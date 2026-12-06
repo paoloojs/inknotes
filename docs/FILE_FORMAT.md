@@ -10,13 +10,17 @@ By default, InkNotes stores data under `<ApplicationSupportDir>/ink_notes/` (res
 
 ```text
 <ApplicationSupportDir>/ink_notes/
-├── library.sqlite                             # Drift SQLite database (schema v2)
+├── library.sqlite                             # Drift SQLite database (strictly local, never synced)
 ├── preferences.json                           # Editor tool & UI preferences (version 1)
 ├── settings.json                              # App theme mode (dark / light / system)
+├── sync_preferences.json                      # Opt-in sync provider config (no passwords/tokens)
+├── sync_state.json                            # Last-synced base manifests for 3-way merge (local)
+├── sync_tombstones.json                       # Local persistent deletion tombstones (local)
 ├── backups/
 │   └── library_backup_<utcEpochMs>.sqlite     # Rotating online SQLite backups (max 5)
 └── notebooks/
     └── <notebookId>/                          # UUID v4
+        ├── manifest.json                      # Atomic per-notebook sync manifest (SHA-256 hashes)
         ├── source.pdf                         # Optional local copy of imported PDF
         ├── session.json                       # Last opened page index
         ├── assets/
@@ -206,7 +210,7 @@ Stored at `<root>/preferences.json` (pretty-printed JSON, `version: 1`, 350 ms d
 | **Eraser** | `eraserMode` (`precision` / `wholeStroke`), `eraserRadius` (`4.0..40.0`), `eraseHighlightersOnly`, `eraserAutoDeselect` |
 | **Advanced Lasso** | `lassoMode` (`freehand` / `rectangular`), `lassoFullSelectionOnly`, `lassoFilterInk`, `lassoFilterShapes`, `lassoFilterText`, `lassoFilterImages`, `lassoFilterStickyNotes` |
 | **Shapes & Sticky Notes** | `selectedShapeKind`, `shapeColorArgb`, `shapeColorFollowsTheme`, `shapeStrokeWidth` (`1.0..14.0`), `shapeLineStyle`, `shapeFillColorArgb` (`int?`), `shapeCustomColors` (max 12), `selectedStickyColor` |
-| **Canvas, Reading & App** | `scrollDirection` (`vertical` / `horizontal`), `rejectTouchForDrawing`, `lockZoom`, `keepScreenOn`, `paperTemplate`, `pageBackground`, `pdfReadingFilter` (`original` / `night` / `sepia`), `showDiagnostics`, `language` (`system` / `en` / `it`) |
+| **Canvas, Reading & App** | `scrollDirection` (`vertical` / `horizontal`), `pageLayoutMode` (`singlePage` / `twoPageSpread`), `rejectTouchForDrawing`, `stylusSideButtonAction`, `palmCooldownMs` (`0..1500`), `multiFingerUndoRedoEnabled`, `lockZoom`, `keepScreenOn`, `paperTemplate`, `pageBackground`, `pdfReadingFilter` (`original` / `night` / `sepia`), `showDiagnostics`, `language` (`system` / `en` / `it`) |
 
 > **Transient session state:** `readOnlyMode` is intentionally **not** persisted to `preferences.json` so notebooks always open ready for editing unless toggled during the session.
 
@@ -246,3 +250,62 @@ Managed by `DatabaseBackupService` (`lib/features/library/data/database_backup_s
 - **Consistency:** Uses SQLite's online `VACUUM INTO '<tmpPath>'` (falling back to file copy if unavailable) so WAL transactions fold cleanly into a standalone snapshot without blocking the UI.
 - **Validation:** Verifies the 16-byte SQLite 3 magic header (`"SQLite format 3\0"`) before atomically renaming `.tmp` into place and when listing existing snapshots.
 - **Retention policy:** Runs automatically at most once every **6 hours** (`backupInterval`) and retains the **5** most recent valid snapshots (`maxBackups`).
+
+---
+
+## 7. Portable `.inkpack` Archives & Sync Tombstones
+
+### 7.1 Portable `.inkpack` ZIP Format (`InkpackService`)
+
+Implemented in `lib/features/sync/data/inkpack_service.dart`. `.inkpack` files are standard ZIP archives storing lossless snapshots of a single notebook or the entire library (excluding `library.sqlite`):
+
+- **Contents:** Root archive manifest (`manifest.json`, `formatVersion: 1`) listing folders, notebooks, pages, assets, and lowercase hex **SHA-256** checksums alongside `notebooks/<notebookId>/pages/<pageId>.ink`, `.json` sidecars, optional `source.pdf`, and `assets/<file>`.
+- **Security & validation before mutation:** `InkpackService.importInkpack` validates ZIP CRCs, rejects path-traversal / zip-slip entries and `.sqlite` files, enforces a `256 MB` decompressed payload cap (`defaultMaxDecompressedBytes`), verifies every SHA-256 digest, and validates every `.ink` stream via `InkBinaryCodec` before writing to local storage or SQLite. On notebook ID collision, imported copies are preserved non-destructively with an `(Imported)` suffix.
+
+### 7.2 Sync Deletion Tombstones (`NotebookTombstone` / `NotebookTombstoneStore`)
+
+Implemented in `lib/features/sync/domain/notebook_tombstone.dart` and reconciled by `ManifestSyncEngine` (`lib/features/sync/data/manifest_sync_engine.dart`).
+
+#### Remote Tombstone File (`notebooks/<notebookId>.tombstone.json`)
+
+Uploaded to any `SyncRemoteProvider` (Syncthing folder, WebDAV, or Google Drive) when a permanently deleted notebook is synced:
+
+```json
+{
+  "schemaVersion": 1,
+  "notebookId": "550e8400-e29b-41d4-a716-446655440000",
+  "deletedAtUtcMs": 1796590800000,
+  "deletedAt": "2026-12-06T21:00:00.000Z",
+  "deviceId": "8f2b1c40-3d9a-4e21-9b0c-123456789abc"
+}
+```
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `schemaVersion` | `int` | Tombstone schema version (`1`) |
+| `notebookId` | `string` | Validated single-segment UUID of the permanently deleted notebook (must match the filename prefix) |
+| `deletedAtUtcMs` | `int` | UTC deletion timestamp in Unix epoch milliseconds (authoritative comparison key) |
+| `deletedAt` | `string` | Human-readable ISO-8601 UTC mirror of `deletedAtUtcMs` |
+| `deviceId` | `string` | Locally generated random UUID v4 identifying the originating device install |
+
+#### Local Tombstone Store (`<root>/sync_tombstones.json`)
+
+Persisted atomically on disk alongside `sync_state.json` (never uploaded directly):
+
+```json
+{
+  "schemaVersion": 1,
+  "deviceId": "8f2b1c40-3d9a-4e21-9b0c-123456789abc",
+  "tombstones": {
+    "550e8400-e29b-41d4-a716-446655440000": {
+      "schemaVersion": 1,
+      "notebookId": "550e8400-e29b-41d4-a716-446655440000",
+      "deletedAtUtcMs": 1796590800000,
+      "deletedAt": "2026-12-06T21:00:00.000Z",
+      "deviceId": "8f2b1c40-3d9a-4e21-9b0c-123456789abc"
+    }
+  }
+}
+```
+
+- **Reconciliation rule:** If `max(manifest.updatedAt, page.updatedAt) <= tombstone.deletedAtUtcMs`, the tombstone wins (remote notebook files are deleted, tombstone is uploaded/persisted, and any older local copy is purged). If either side has a strictly newer modification (`> tombstone.deletedAtUtcMs`), the newer edit wins and clears both the local and remote tombstones.

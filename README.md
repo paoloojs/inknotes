@@ -1,6 +1,7 @@
 # InkNotes
 
 [![CI](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml/badge.svg)](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/badge/Release-v0.8.0-2563EB)](https://github.com/paoloojs/inknotes/releases/tag/v0.8.0)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Platforms](https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Android%20arm64%20%7C%20Linux%2FmacOS%20%28source%29-475569)](#platform-support)
@@ -11,10 +12,10 @@
 
 ## Why InkNotes?
 
-- **100% Offline-First & Zero Telemetry:** No accounts, no subscriptions, no analytics SDKs, and no cloud lock-in — your notes stay on your device in plain local files.
-- **Open, Documented File Format (`INK1`):** Strokes are stored in a compact, versioned ZLib-compressed binary format (`INK1` v1/v2/v3) alongside human-readable JSON sidecars and a standard SQLite index ([docs/FILE_FORMAT.md](docs/FILE_FORMAT.md)).
-- **Built for Engineering & STEM Workflows:** Calibrated pressure-sensitive pens, Precision Eraser, Hold-to-Shape (including Arrows), Parametric 2D/3D STEM Shapes Pack, Virtual Ruler / Set Squares (`45°` & `30°/60°`) / Protractor, Vertical Insert Space (`SpaceCut`), Infinite Whiteboards, pure-Dart Offline LaTeX Equations & Study Tape, password-protected PDF support with flexible/bulk/rasterized PDF export, and procedural STEM vector templates.
-- **Lightweight Pure-Dart Ink Engine:** Zero-lag default input path (`streamline = 0`), optional isotropic 2D One-Euro stabilization, Centripetal Catmull-Rom curves, and O(1) incremental live stroke baking — with zero embedded WebViews or heavyweight ML runtimes.
+- **100% Offline-First & Zero Telemetry:** No accounts, no subscriptions, no analytics SDKs, and no background network traffic — your notes stay on your device in plain local files, with strictly opt-in user-owned sync (`.inkpack`, Syncthing folder, WebDAV, or Google Drive) and a manual on-demand update check ([PRIVACY.md](PRIVACY.md)).
+- **Open, Documented File Format (`INK1`):** Strokes are stored in a compact, versioned ZLib-compressed binary format (`INK1` v1/v2/v3) alongside human-readable JSON sidecars, atomic sync manifests/tombstones, and a strictly local SQLite index ([docs/FILE_FORMAT.md](docs/FILE_FORMAT.md)).
+- **Built for Engineering & STEM Workflows:** Calibrated pressure-sensitive pens, **Zoombox** magnified writing window with auto-advance, **Two-Page Spread View**, Precision Eraser, Hold-to-Shape (including Arrows), Parametric 2D/3D STEM Shapes Pack, Virtual Ruler / Set Squares (`45°` & `30°/60°`) / Protractor, Vertical Insert Space (`SpaceCut`), Infinite Whiteboards, pure-Dart Offline LaTeX Equations & Study Tape, password-protected PDF support with flexible/bulk/rasterized PDF export, and procedural STEM vector templates.
+- **Lightweight Pure-Dart Ink Engine & Zoom Raster Cache:** Zero-lag default input path (`streamline = 0`), optional isotropic 2D One-Euro stabilization, Centripetal Catmull-Rom curves, O(1) incremental live stroke baking, and a resolution-aware `PageStrokeCache` (`ui.Image` offscreen cache capped at `2048px`) for fluid zooming even on dense scribbles — with zero embedded WebViews or heavyweight ML runtimes.
 - **Free & Open Source (GPLv3):** Clean-room architecture designed for longevity and community ownership.
 
 ---
@@ -49,15 +50,23 @@ winget install paoloojs.InkNotes
 
 ## Features
 
-Implemented through **Milestone M17 (`v0.6.0`)** (see [ROADMAP.md](ROADMAP.md) for the full M1–M20 plan):
+Implemented through **Milestone M19 (`v0.8.0`)** (see [ROADMAP.md](ROADMAP.md) for the full M1–M20 plan):
 
-- **Pure-Dart Ink Engine (`core/ink_engine`)**
+- **Pure-Dart Ink Engine & Zoom Performance (`core/ink_engine` + `PageStrokeCache`)**
   - 4 calibrated writing instruments (**Fountain Pen**, **Ballpoint**, **Brush Pen**, **Pencil**) across **3 independent Quick Pen Slots (`1`/`2`/`3`)**, plus translucent **Highlighter** rendered beneath pen ink with zero lift-off jump.
   - Hardware stylus pressure & tilt support (with velocity fallback for mouse/non-pressure devices), one-tap thickness presets, optional stabilization ramp, and solid/dashed/dotted line patterns.
-  - **O(1) incremental live stroke baking** for long continuous strokes and lossless commit (`committed == live`, with zero destructive decimation on pen-up).
+  - **O(1) incremental live stroke baking** for long continuous strokes, lossless commit (`committed == live`, with zero destructive decimation on pen-up), and resolution-aware offscreen **`PageStrokeCache`** (`ui.Image` capped at `2048px` with debounced post-zoom sharpening and active-stroke isolation) eliminating pinch-zoom lag even on dense scribbles.
   - **Precision Eraser (M6)** with pressure-preserving stroke splitting, *Highlighters only* filter, *Auto-deselect*, bi-color cursor, and compact popover — alongside **Whole-Stroke Eraser** and **Scribble-to-erase** (optionally including shapes & highlighters).
   - **Hold-to-Shape (M15)** snapping (lines, freehand **Arrows**, circles, polygons with single-loop hull anti-false-positive guard and tangent-guided closure), **Advanced Lasso (M7)** (freehand/rectangular/tap selection, per-type filters, full-selection toggle, resize/rotate handles, object lock, cross-page clipboard, PNG screenshot, and screen-space floating toolbar), and ephemeral **Laser Pointer**.
   - **Stylus Optimization, Palm Cooldown & Multi-Finger Gestures (M16):** Software routing separates `PointerDeviceKind` (stylus/mouse drawing vs touch pan & pinch-to-zoom) with configurable **post-stylus palm rejection cooldown (`0–1500 ms`)**, **stylus side-button latch** (hold-to-erase / hold-to-lasso via `PointerEvent.buttons` and Bluetooth/USI `KeyEvent`s with non-blocking latch badge), configurable **2-finger tap (`Undo`) / 3-finger tap (`Redo`)**, smooth touch fling inertia, **Read-Only** mode, **Lock Zoom**, **Keep Screen On**, and a dedicated floating zoom pill. *(See [Palm Rejection Behavior](#palm-rejection-behavior) below.)*
+- **Power Writing & Reading Layouts (M19)**
+  - **Zoombox (Magnified Writing Window):** Bottom-anchored magnified writing panel (`2.0x–4.0x`, default `2.5x`) with exact bidirectional `panelToPage` / `pageToPanel` coordinate mapping, a draggable/resizable target frame overlay on the active page, quick controls (`←`, `→`, `↵`, Auto-Advance toggle, `-`/`+` zoom, close), and an optional right-edge **Auto-Advance** zone that smoothly steps forward (keeping 25% context overlap) and automatically performs a **carriage return** at the right margin.
+  - **Two-Page Spread View:** Side-by-side book layout (`(0, 1)`, `(2, 3)`, handling odd last pages cleanly) with persisted layout preference, pair navigation (`1–2 / 6`, `5 / 5`), full-spread pinch-zoom & pan reusing `PageStrokeCache`, and **automatic active-page focus** when touching or writing with a stylus on either the left or right page (automatically forced to single-page on Infinite Whiteboards).
+- **Offline-First Sync, Portable Backups & Manual Update Checker (M18–M18.5)**
+  - **Portable `.inkpack` Archives:** Lossless ZIP backup and non-destructive restore of single notebooks or the full library (`.ink`, sidecars, `source.pdf`, images, and `manifest.json` with SHA-256 verification, anti-zip-slip, and `256 MB` decompression cap), also importable directly from the Library Speed-Dial FAB.
+  - **Cross-Device Sync (`SyncRemoteProvider`):** Deterministic per-notebook manifests with SHA-256 page/asset hashes, 3-way page merge with non-destructive **`[Conflict]`** copies, and persistent **Tombstone Sync** (`notebooks/<id>.tombstone.json`) propagating permanent deletions cleanly while preserving strictly newer offline edits — keeping `library.sqlite` strictly local.
+  - **User-Owned Sync Adapters (100% Opt-In, Pure Dart):** **Syncthing-safe local folder**, manual **WebDAV** (HTTPS + in-memory session password), and optional **Google Drive** (OAuth 2.0 PKCE + REST v3 supporting hidden `drive.appdata` or visible `InkNotes` `drive.file` folder, with automatic session disconnect on scope change and strictly in-memory tokens).
+  - **Manual Update Checker:** Opt-in *"Check for updates"* button in Settings performing a single anonymous HTTPS `GET` to GitHub Releases (`releases/latest`) only when tapped — zero background checks.
 - **STEM & Layout Tools (M11–M15)**
   - **Vertical Insert Space (`SpaceCut`, M11):** Drag a horizontal cut line downward to open space or upward to compact space (with safe clamping preventing `y < 0` or overlaps), shifting all strokes and unlocked `PageObject`s together in a single atomic Undo/Redo step with zero-`setState` live preview while leaving PDF backgrounds untouched.
   - **Virtual Ruler, Set Squares & Protractor (M12):** Pure-Dart geometric snapping engine (`ruler_engine.dart`) featuring a draggable/rotatable **Ruler** (`cm`/`mm` zoom-adaptive ticks, magnetic `0°/45°/90°` snapping), **`45°/45°` & `30°/60°` Set Squares** (3-edge snapping), and **Protractor** (`0°–180°` radial dial, arc + base snapping), with quick-tap `+45°`/`+90°` rotation, live `cm`/`°` readout, and O(1) zero-overhead bypass when hidden.
@@ -76,8 +85,8 @@ Implemented through **Milestone M17 (`v0.6.0`)** (see [ROADMAP.md](ROADMAP.md) f
   - Insert, lock, rotate, and manipulate **21 Preset 2D/3D STEM Shapes**, **Text Boxes**, **Sticky Notes**, and **Images** (image rasters render beneath ink so you can write and highlight directly over diagrams and screenshots).
   - Unified per-page **Undo/Redo** (`Ctrl+Z` / `Ctrl+Y`) across ink strokes, `SpaceCut` shifts, and page objects.
 - **Offline-First Local Library & Versioned Storage**
-  - **Grid / List view** toggle, **Pinned Notes**, **Keep Folders on Top**, nested folders, favorites filter, search, sorting, recoverable **Trash**, and automatic rotating local **SQLite** backups.
-  - Atomic ZLib-compressed **versioned `INK1` binary codec** (v1/v2/v3 backwards-compatible `.ink` page files) with additive `.json` sidecars and POSIX-normalized relative paths.
+  - **Speed-Dial FAB & Dedicated Creation Dialogs:** Animated `+` Speed-Dial FAB (*New notebook*, *New infinite whiteboard*, *Import PDF*, *Import backup (.inkpack)*), dedicated Notebook/Whiteboard creation flows, **custom HSV/Hex cover colors** with WCAG adaptive text/icon contrast, **Grid / List view** toggle, **Pinned Notes**, **Keep Folders on Top**, nested folders, favorites filter, search, **file-type sorting** (*Notebook → Whiteboard → PDF*), recoverable **Trash**, and automatic rotating local **SQLite** backups.
+  - Hardened atomic writes with `.bak` rolling snapshots, `.tmp` startup recovery, `.corrupt.*` quarantine (with `128 MB` `InkPayloadTooLargeException` separation), ZLib-compressed **versioned `INK1` binary codec** (v1/v2/v3 backwards-compatible `.ink` page files), additive `.json` sidecars, and POSIX-normalized relative paths.
   - Persisted editor preferences (`preferences.json`), **Dark / Light / System** themes, **Zen / Fullscreen** mode (`F11`), context-aware keyboard shortcuts + `?` help dialog, and **Multilingual UI (English & Italian)** with instant in-app switching.
 
 ---
@@ -94,7 +103,7 @@ InkNotes implements **software-level pointer-kind palm rejection**:
 
 ## Performance & Engine Benchmarks
 
-InkNotes' pure-Dart ink engine (`lib/core/ink_engine/`) focuses on keeping the Dart-side geometry path fast and allocation-light (zero-lag default filter + O(1) incremental live chunk baking + bounded LRU `ui.Picture` cache). End-to-end glass-to-ink latency still remains subject to Flutter's standard vsync/frame pacing and the host OS compositor.
+InkNotes' pure-Dart ink engine (`lib/core/ink_engine/`) focuses on keeping the Dart-side geometry path fast and allocation-light (zero-lag default filter + O(1) incremental live chunk baking + bounded LRU `ui.Picture` cache + resolution-aware `PageStrokeCache` capped at `2048px` for smooth GPU zoom on dense strokes). End-to-end glass-to-ink latency still remains subject to Flutter's standard vsync/frame pacing and the host OS compositor.
 
 Measured on Windows x64 via the reproducible pure-Dart benchmark harness (`dart run tool/benchmark_incremental_outline.dart`, production default `chunkSamples = 32`):
 
@@ -205,13 +214,14 @@ flutter build apk --release --target-platform android-arm64
 
 ## Project Documentation
 
-- [**docs/ARCHITECTURE.md**](docs/ARCHITECTURE.md) — Layered architecture, real-time ink pipeline, `RepaintBoundary` canvas stack, state boundaries, and persistence design.
-- [**docs/FILE_FORMAT.md**](docs/FILE_FORMAT.md) — Byte-level specification of the open `INK1` binary stroke format (v1/v2/v3), page sidecar `.json`, `preferences.json`, and SQLite storage.
-- [**docs/RELEASING.md**](docs/RELEASING.md) — Release checklist, versioning, packaging, and artifact verification guide.
-- [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M17) and upcoming releases (M18–M20: Offline-First Sync via `SyncRemoteProvider`, Optional Google Drive Adapter & Manual Update Checker in M18.5, Zoombox & Spread View, Vector Elements & Hyperlinks).
+- [**docs/ARCHITECTURE.md**](docs/ARCHITECTURE.md) — Layered architecture, real-time ink pipeline, `PageStrokeCache` & `RepaintBoundary` canvas stack, M19 Zoombox & Two-Page Spread modules, Tombstone Sync & Google Drive OAuth flows, state boundaries, and persistence design.
+- [**docs/FILE_FORMAT.md**](docs/FILE_FORMAT.md) — Byte-level specification of the open `INK1` binary stroke format (v1/v2/v3), page sidecar `.json`, `.inkpack` archives, sync manifests & tombstones, `preferences.json`, and SQLite storage.
+- [**docs/RELEASING.md**](docs/RELEASING.md) — Release checklist, version-bump files, GitHub Actions secrets, packaging, and artifact verification guide.
+- [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M19 through `v0.8.0`) and upcoming work (M20: Reusable Vector Elements Library & Internal Hyperlinks toward `v0.9.0` / `v1.0.0`).
 - [**CHANGELOG.md**](CHANGELOG.md) — Release history and notable changes in *Keep a Changelog* format.
+- [**PRIVACY.md**](PRIVACY.md) — Offline-first, zero-telemetry privacy policy and Google Drive opt-in OAuth scope disclosure.
 - [**CONTRIBUTING.md**](CONTRIBUTING.md) — Onboarding map, development workflow, benchmarks, code generation, and `.arb` translation guide.
-- [**SECURITY.md**](SECURITY.md) — Vulnerability reporting process, SignPath code signing policy, and local-first privacy model.
+- [**SECURITY.md**](SECURITY.md) — Vulnerability reporting process, SignPath code signing policy, and opt-in network/privacy security model.
 - [**CODE_OF_CONDUCT.md**](CODE_OF_CONDUCT.md) — Community standards and collaboration guidelines.
 - [**AGENTS.md**](AGENTS.md) — Strict non-regression invariants, verification gates, and rules for contributors and AI coding agents.
 

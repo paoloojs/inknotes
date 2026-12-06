@@ -15,8 +15,10 @@ flowchart TD
     App["App Shell (lib/app/ + lib/l10n/)"]
 
     subgraph Features["Feature Layer (lib/features/)"]
-        Library["Library Feature (lib/features/library/)\nFolders, Notebooks, Trash, PDF Import/Export, Backups"]
-        Editor["Editor Feature (lib/features/editor/)\nMulti-Page Canvas, Toolbar, Popovers, Page Objects, Search"]
+        Library["Library Feature (lib/features/library/)\nFolders, Speed-Dial FAB, Notebooks, Trash, PDF Import/Export, Backups"]
+        Editor["Editor Feature (lib/features/editor/)\nMulti-Page & Spread Canvas, Zoombox, PageStrokeCache, Toolbar, Objects, Search"]
+        Sync["Sync Feature (lib/features/sync/)\n.inkpack ZIP, SyncRemoteProvider, ManifestSyncEngine, Tombstone Sync, WebDAV & Google Drive"]
+        Updates["Updates Feature (lib/features/updates/)\nManual On-Demand GitHub Releases Checker"]
     end
 
     subgraph Shared["Shared Layer (lib/shared/)"]
@@ -36,22 +38,28 @@ flowchart TD
 
     App --> Library
     App --> Editor
+    App --> Sync
+    App --> Updates
     App --> Shared
     Library --> Shared
     Library --> Core
     Editor --> Library
     Editor --> Shared
     Editor --> Core
+    Sync --> Library
+    Sync --> Shared
+    Sync --> Core
 ```
 
 ### Key Package Boundaries
 
 | Layer | Directory | Responsibility |
 | :--- | :--- | :--- |
-| **Pure-Dart Ink Engine** | `lib/core/ink_engine/` | Vector geometry, 2D input filtering, pressure/width mapping, Centripetal Catmull-Rom smoothing, causal incremental outline generation, quad-tree hit-testing, tool recognizers, unified undo/redo stack, and `INK1` binary serialization. |
-| **Editor Feature** | `lib/features/editor/` | Multi-page continuous viewport, pointer routing & palm rejection, GPU `ui.Picture` ink caching, interactive page objects (`Shape`, `Text`, `StickyNote`, `Image`), responsive 3-zone toolbar, sidebar (Thumbnails / Outline / Bookmarks), and async search. |
-| **Library Feature** | `lib/features/library/` | Nested folders, favorites, search/sort, recoverable Trash, Drift SQLite persistence, atomic `.ink`/`.json` storage, rotating SQLite backups, PDF import (`pdfrx`), and vector PDF export (`pdf` via `NotebookExportHelper`). |
-| **Shared & App Shell** | `lib/shared/`, `lib/app/`, `lib/l10n/` | Platform storage root (`AppDirectories`), screen wake-lock wrapper, Light/Dark themes (`material_ui` / `cupertino_ui`), and `app_en.arb` / `app_it.arb` localization. |
+| **Pure-Dart Ink Engine** | `lib/core/ink_engine/` | Vector geometry, 2D input filtering, pressure/width mapping, Centripetal Catmull-Rom smoothing, causal incremental outline generation, quad-tree hit-testing, tool recognizers, unified undo/redo stack, and `INK1` binary serialization (`128 MB` decompression cap). |
+| **Editor Feature** | `lib/features/editor/` | Multi-page continuous viewport, `TwoPageSpreadView`, `ZoomboxOverlay`/`ZoomboxPanel`, pointer routing & palm rejection, GPU `ui.Picture` + `PageStrokeCache` raster ink caching, interactive page objects (`Shape`, `Text`, `StickyNote`, `Image`, `Equation`, `StudyTape`), responsive toolbar, sidebar (Thumbnails / Outline / Bookmarks), and async search. |
+| **Library Feature** | `lib/features/library/` | Nested folders, Speed-Dial FAB, custom HSV/Hex covers, file-type sort, favorites, recoverable Trash, Drift SQLite persistence, atomic `.ink`/`.json` storage with `.bak` recovery, rotating SQLite backups, PDF import (`pdfrx`), and vector PDF export (`pdf` via `NotebookExportHelper`). |
+| **Sync & Updates Features** | `lib/features/sync/`, `lib/features/updates/` | Offline-first `.inkpack` ZIP backup/restore, `SyncRemoteProvider` adapters (Syncthing folder, WebDAV, optional Google Drive OAuth PKCE), deterministic 3-way `ManifestSyncEngine`, `NotebookTombstoneStore`, and strictly manual GitHub Releases update checks. |
+| **Shared & App Shell** | `lib/shared/`, `lib/app/`, `lib/core/widgets/`, `lib/l10n/` | Platform storage root (`AppDirectories`), screen wake-lock wrapper, Light/Dark themes (`material_ui` / `cupertino_ui`), shared `CustomColorPickerDialog`, and `app_en.arb` / `app_it.arb` localization. |
 
 ---
 
@@ -99,14 +107,33 @@ Inside `PageCanvasView` (`lib/features/editor/presentation/widgets/page_canvas_v
 | **1a** | PDF Background | `PdfPageLayer` (`pdfrx`) | Renders imported PDF pages with optional screen-only `ColorFilter.matrix` reading filters (`Original` / `Night` / `Sepia`). |
 | **1b** | Paper & Template | `PaperTemplatePainter` | Pure-vector paper surface (`White` / `Cream` / `Dark`) and ruling guides (`Blank`, `Dotted`, `Lined`, `Wide Ruled`, `Grid`, `Fine Grid`, `Hexagonal`). |
 | **1c** | Image Rasters | `PageImageRasterLayer` | Renders `ImagePageObject` bitmaps **beneath ink** so users can write and highlight directly over diagrams and screenshots. |
-| **2a** | Committed Highlighters | `CommittedInkPainter` (`highlightersOnly`) | Draws cached `ui.Picture` from `PageInkCache`. |
-| **2a-live** | Live Highlighter | `ActiveHighlighterPainter` | Renders active highlighter strokes **beneath committed pen ink** for zero lift-off jump on `PointerUp`. |
-| **2b** | Committed Pens | `CommittedInkPainter` (`pensOnly`) | Draws cached `ui.Picture` from `PageInkCache` (rebuilt only when `document.revision`, `hiddenStrokeIds`, or `isDarkBackground` changes). |
-| **2.5** | Page Objects & Handles | `PageObjectsLayer` | Renders shapes, text boxes, sticky notes, plus selection borders, zoom-invariant resize/rotation handles, and contextual mini-toolbars (with image rasters suppressed here since Layer 1c already drew them). |
-| **3** | Active Overlay | `ActiveOverlayPainter` | 120 Hz live pen strokes (baked chunks + tail), Hold-to-Shape preview, bi-color eraser cursor, lasso trail/handles, and preset shape creation preview. |
-| **3b** | Laser Trail | `LaserPointerPainter` | Dedicated lightweight boundary for the ephemeral fading laser pointer. |
+| **2a** | Committed Highlighters | `CommittedInkPainter` (`highlightersOnly`) | Draws offscreen `ui.Image` from `PageStrokeCache` (capped at `2048px`) with instant `PageInkCache` `ui.Picture` fallback. |
+| **2a-live** | Live Highlighter | `ActiveHighlighterPainter` | Renders active highlighter strokes **beneath committed pen ink** for zero lift-off jump on `PointerUp`, fully isolated from `PageStrokeCache`. |
+| **2b** | Committed Pens | `CommittedInkPainter` (`pensOnly`) | Draws offscreen `ui.Image` from `PageStrokeCache` (with instant `PageInkCache` fallback; re-baked only on mutation or after debounced post-zoom settle). |
+| **2.5** | Page Objects & Handles | `PageObjectsLayer` | Renders shapes, text boxes, sticky notes, equations, study tape, plus selection borders, zoom-invariant resize/rotation handles, and contextual mini-toolbars (with image rasters suppressed here since Layer 1c already drew them). |
+| **3** | Active Overlay | `ActiveOverlayPainter` | 120 Hz live pen strokes (baked chunks + tail), Hold-to-Shape preview, bi-color eraser cursor, lasso trail/handles, and preset shape creation preview — strictly decoupled from committed raster cache. |
+| **3b** | Laser Trail & Overlays | `LaserOverlayPainter`, `GeometryToolOverlay`, `ZoomboxOverlay` | Dedicated lightweight boundaries for the ephemeral fading laser trail, virtual drafting tools, and the draggable/resizable Zoombox target frame on the active page. |
 
-Memory across large notebooks (50–300 pages) is bounded by `PageCacheBudget` (`lib/features/editor/rendering/page_cache_budget.dart`), which caps simultaneously cached `PageInkCache` picture pairs at **12 pages** (LRU eviction) while pinning the active page and its immediate `±1` neighbors.
+#### Zoom Raster Cache (`PageStrokeCache`) & Memory Bounds
+
+To eliminate pinch-zoom lag on pages containing dense scribbles (thousands of overlapping segments), `PageStrokeCache` (`lib/features/editor/presentation/rendering/page_stroke_cache.dart`) complements `PageInkCache`:
+
+- **O(1) GPU zoom/pan:** On bounded pages, `CommittedInkPainter` draws cached offscreen `ui.Image` textures (separate highlighters and pens textures to preserve optical layering). During active pinch-zoom, pan, or fling (`isViewportInteracting == true`), existing textures are scaled directly on the GPU with zero vector re-tessellation and zero widget rebuilds.
+- **VRAM cap (`<= 2048px`) & debounced sharpening:** Target pixel dimensions are aspect-ratio clamped so `max(widthPx, heightPx) <= 2048px` even at `300%–500%` zoom. Once viewport interaction settles and zoom changed by `>= 20%`, a `150 ms` debounced async `Picture.toImage` bake refreshes textures while keeping the previous image visible (zero flicker).
+- **Active-stroke isolation:** Live ink (`ActiveHighlighterPainter`, `ActiveOverlayPainter`) never touches `PageStrokeCache`; when a stroke commits and increments `document.revision`, stale images release immediately while `PageInkCache` vectors render seamlessly for that single frame.
+- **Notebook-wide LRU budget:** `PageCacheBudget` (`lib/features/editor/rendering/page_cache_budget.dart`) caps simultaneously cached `PageInkCache` picture pairs at **12 pages** (LRU eviction) while pinning the active page and its immediate `±1` neighbors.
+
+### 2.3 M19 Power Writing & Reading Modules (Zoombox & Two-Page Spread)
+
+Both M19 features live in dedicated state and widget modules outside `CanvasController` (keeping the facade at **383 LOC**, `<= 400` LOC):
+
+- **Zoombox (`zoombox_controller.dart`, `zoombox_overlay.dart`, `zoombox_panel.dart`):**
+  - `ZoomboxController` (`ChangeNotifier`) owns `isEnabled`, page-clamped `targetRect`, `magnification` (`2.0x–4.0x`, default `2.5x`), `autoAdvanceEnabled`, `leftMarginX`, deterministic navigation (`advanceRight()` with 25% overlap, `advanceLeft()`, `carriageReturn()`, `advanceOrCarriageReturn()`), and uniform aspect-preserving bidirectional coordinate mapping (`panelToPage` / `pageToPanel`).
+  - `ZoomboxOverlay` renders the translucent target frame with drag/resize handles directly inside the active page's `Stack` (claiming pointers so dragging the frame never draws ink).
+  - `ZoomboxPanel` docks at the bottom of `EditorScreen` (~34% viewport height on paginated/PDF notebooks; hidden on Infinite Whiteboards), reuses `PageStrokeCache` and all page painters, forwards stylus/pen pointer events via `panelToPage` directly to `page.canvasController`, and schedules a cancellable debounced auto-advance (`520 ms`) on pen-up inside the right-side auto-advance strip.
+- **Two-Page Spread View (`page_layout_mode.dart`, `two_page_spread_view.dart`):**
+  - `EditorPageLayoutMode` (`singlePage`, `twoPageSpread`, persisted in `preferences.json`) and `PageSpreadLayout` handle deterministic `(0, 1)`, `(2, 3)` pairing (leaving odd final pages unpaired on the left), pair navigation, range formatting (`1–2 / 6`, `5 / 5`), and automatic `singlePage` enforcement on Infinite Whiteboards.
+  - `TwoPageSpreadView` renders both pages side-by-side with a subtle book-spine divider, reuses `PageStrokeCache` on both pages, drives pinch-zoom/pan via a zero-`setState` `ValueNotifier<Matrix4>`, hydrates both pages lazily via `ensurePageLoaded`, and automatically switches active-page focus (`setCurrentPageIndexFromScroll`) when a stylus touches either page without resetting camera zoom/pan.
 
 ---
 
@@ -205,3 +232,22 @@ flowchart LR
 - **Lazy page hydration:** Opening a notebook reads only SQLite stubs and `session.json`, then hydrates `.ink` and `.json` files lazily for the active page and its `±2` neighbor window (`NotebookHydrationCoordinator`). Full-notebook PDF export and duplication force hydration transparently.
 - **Shared PDF export pipeline:** Both Library and Editor PDF exports use `ExportablePageData` and `NotebookExportHelper` backed by `PdfExportService` (`package:pdf`) for identical vector output across ink, shapes, text boxes, sticky notes, images, templates, and page rotation.
 - **Rotating local backups:** `DatabaseBackupService` triggers once per session (`autoBackupTriggerProvider`) when more than 6 hours have elapsed since the latest verified backup, running SQLite's online `VACUUM INTO`, validating the 16-byte SQLite header, and retaining the newest 5 snapshots.
+
+---
+
+## 5. Offline-First Sync, Tombstones & Opt-In Google Drive OAuth
+
+All sync logic under `lib/features/sync/` is **100% opt-in, pure-Dart, and zero-background-traffic**:
+
+- **Abstract `SyncRemoteProvider` & `ManifestSyncEngine` (`lib/features/sync/data/manifest_sync_engine.dart`):**
+  - Reconciles per-notebook manifests (`notebooks/<id>/manifest.json` with SHA-256 page/asset hashes) against `LocalFolderSyncProvider` (Syncthing-safe), `WebDavSyncProvider`, or `GoogleDriveSyncProvider`, while keeping `library.sqlite`, `sync_state.json`, and `sync_tombstones.json` strictly local.
+  - Concurrent offline edits to the same page produce non-destructive `[Conflict]` page copies rather than silently overwriting user ink.
+- **Tombstone Sync Propagation (`lib/features/sync/domain/notebook_tombstone.dart`):**
+  - Permanent notebook deletions (`LibraryRepository.purgeNotebook`, also invoked by `emptyTrash` and `purgeFolder`) record a local tombstone (`notebookId`, `deletedAtUtcMs`, `deviceId`) atomically in `<root>/sync_tombstones.json`. Restoring or recreating an active notebook with the same ID removes the local tombstone.
+  - During *Sync Now*, `ManifestSyncEngine` discovers both `notebooks/<id>/manifest.json` and `notebooks/<id>.tombstone.json` in a single `listFiles(prefix: 'notebooks')` pass:
+    - **Local deletion → cloud:** Deletes all remote files under `notebooks/<id>/**` and uploads `notebooks/<id>.tombstone.json`.
+    - **Remote tombstone → local:** Skips downloading absent notebooks; purges an older local copy (`latestLocalUpdatedAt <= tombstone.deletedAtUtcMs`) and records the tombstone locally; if local or remote edits are strictly newer (`latestUpdatedAt > tombstone.deletedAtUtcMs`), the newer edit wins, clearing both local and remote tombstones and republishing the notebook.
+- **Google Drive OAuth 2.0 PKCE (`lib/features/sync/data/google_drive_oauth_client.dart`):**
+  - Uses standard Authorization Code + PKCE with a local loopback redirect (`127.0.0.1`), supporting optional Desktop `client_secret` (`INKNOTES_GDRIVE_CLIENT_SECRET` build-time define or override in `SyncSettingsDialog`) required by Google Desktop OAuth clients.
+  - Tokens (`GoogleDriveTokens`) live strictly in volatile session memory (`googleDriveSessionTokensProvider`), are never persisted or logged, and are automatically cleared whenever the user switches storage scope (`drive.appdata` ↔ `drive.file`) to prevent stale-scope `HTTP 403` errors.
+  - **Android/HyperOS background resilience:** After the browser redirects back to `127.0.0.1`, if the app is still transitioning from background (`AppLifecycleState != resumed`), `GoogleDriveOAuthClient` waits up to `30s` for `AppLifecycleState.resumed` and retries transient `SocketException`/`HttpException` failures (up to 4 attempts, `1.5s` backoff) before surfacing sanitized Google `error_description` details.
