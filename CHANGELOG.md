@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-06
+
+### Fixed
+
+- **Google Drive OAuth on Android/HyperOS & Desktop (`GoogleDriveOAuthClient`):**
+  - Added `client_secret` support (`INKNOTES_GDRIVE_CLIENT_SECRET` build-time define with optional override in `SyncPreferencesStore` / `SyncSettingsDialog`) in `exchangeAuthorizationCode` and `refreshAccessToken` as required by Google for Desktop OAuth clients even with PKCE.
+  - Surfaced sanitized Google `error_description` details inside `GoogleDriveOAuthException` while redacting secrets and never logging tokens.
+  - Added foreground-resume wait (`AppLifecycleState.resumed`, up to `30s`) before exchanging the OAuth code after browser redirect plus automatic retry (up to 4 attempts, `1.5s` delay) on transient `SocketException` / `HttpException` network errors caused by Android/HyperOS background network restrictions.
+
+### Changed
+
+- **Release CI (`.github/workflows/release.yml`):** Wired optional `--dart-define=INKNOTES_GDRIVE_CLIENT_SECRET` alongside `INKNOTES_GDRIVE_CLIENT_ID` into Windows and Android release builds.
+
 ## [0.7.1] - 2026-12-06
 
 ### Fixed

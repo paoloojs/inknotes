@@ -40,6 +40,7 @@ final class SyncPreferences {
     this.webdavRemoteRoot = 'InkNotes',
     this.googleDriveScope = GoogleDriveScope.appDataFolder,
     this.googleDriveClientId = '',
+    this.googleDriveClientSecret = '',
     this.lastSyncedAt,
   });
 
@@ -50,6 +51,7 @@ final class SyncPreferences {
   final String webdavRemoteRoot;
   final GoogleDriveScope googleDriveScope;
   final String googleDriveClientId;
+  final String googleDriveClientSecret;
   final DateTime? lastSyncedAt;
 
   SyncPreferences copyWith({
@@ -60,6 +62,7 @@ final class SyncPreferences {
     String? webdavRemoteRoot,
     GoogleDriveScope? googleDriveScope,
     String? googleDriveClientId,
+    String? googleDriveClientSecret,
     DateTime? lastSyncedAt,
     bool clearLastSyncedAt = false,
   }) =>
@@ -71,6 +74,8 @@ final class SyncPreferences {
         webdavRemoteRoot: webdavRemoteRoot ?? this.webdavRemoteRoot,
         googleDriveScope: googleDriveScope ?? this.googleDriveScope,
         googleDriveClientId: googleDriveClientId ?? this.googleDriveClientId,
+        googleDriveClientSecret:
+            googleDriveClientSecret ?? this.googleDriveClientSecret,
         lastSyncedAt:
             clearLastSyncedAt ? null : (lastSyncedAt ?? this.lastSyncedAt),
       );
@@ -83,6 +88,8 @@ final class SyncPreferences {
         'webdavRemoteRoot': webdavRemoteRoot,
         'googleDriveScope': googleDriveScope.name,
         'googleDriveClientId': googleDriveClientId,
+        if (googleDriveClientSecret.isNotEmpty)
+          'googleDriveClientSecret': googleDriveClientSecret,
         if (lastSyncedAt != null)
           'lastSyncedAt': lastSyncedAt!.toUtc().toIso8601String(),
       };
@@ -95,6 +102,7 @@ final class SyncPreferences {
     final rawRemoteRoot = json['webdavRemoteRoot'];
     final rawGDriveScope = json['googleDriveScope'];
     final rawGDriveClientId = json['googleDriveClientId'];
+    final rawGDriveClientSecret = json['googleDriveClientSecret'];
     final rawLastSynced = json['lastSyncedAt'];
 
     return SyncPreferences(
@@ -109,6 +117,8 @@ final class SyncPreferences {
       ),
       googleDriveClientId:
           rawGDriveClientId is String ? rawGDriveClientId : '',
+      googleDriveClientSecret:
+          rawGDriveClientSecret is String ? rawGDriveClientSecret : '',
       lastSyncedAt: rawLastSynced is String
           ? DateTime.tryParse(rawLastSynced)?.toUtc()
           : null,
@@ -127,6 +137,7 @@ final class SyncPreferences {
           webdavRemoteRoot == other.webdavRemoteRoot &&
           googleDriveScope == other.googleDriveScope &&
           googleDriveClientId == other.googleDriveClientId &&
+          googleDriveClientSecret == other.googleDriveClientSecret &&
           lastSyncedAt == other.lastSyncedAt;
 
   @override
@@ -138,6 +149,7 @@ final class SyncPreferences {
         webdavRemoteRoot,
         googleDriveScope,
         googleDriveClientId,
+        googleDriveClientSecret,
         lastSyncedAt,
       );
 }

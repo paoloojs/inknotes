@@ -5,12 +5,19 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Optional build-time Google Drive OAuth 2.0 desktop client ID injected via
 /// `--dart-define=INKNOTES_GDRIVE_CLIENT_ID=...`.
 const String kCompiledGoogleDriveClientId =
     String.fromEnvironment('INKNOTES_GDRIVE_CLIENT_ID');
+
+/// Optional build-time Google Drive OAuth 2.0 desktop client secret injected
+/// via `--dart-define=INKNOTES_GDRIVE_CLIENT_SECRET=...` (required by Google
+/// for "Desktop app" OAuth clients even when PKCE is enabled).
+const String kGoogleDriveClientSecret =
+    String.fromEnvironment('INKNOTES_GDRIVE_CLIENT_SECRET');
 
 /// Google Drive OAuth 2.0 scope choices supported by InkNotes.
 enum GoogleDriveScope {
@@ -104,17 +111,29 @@ final class GoogleDriveOAuthClient {
     Uri? revokeEndpoint,
     this._httpClient,
     Future<bool> Function(Uri url)? launchBrowser,
+    Future<void> Function()? waitForForeground,
+    this._tokenRetryDelay = const Duration(milliseconds: 1500),
+    int maxTokenExchangeAttempts = 4,
   })  : _effectiveClientId = (clientId != null && clientId.trim().isNotEmpty)
             ? clientId.trim()
             : kCompiledGoogleDriveClientId.trim(),
-        _clientSecret = (clientSecret != null && clientSecret.trim().isNotEmpty)
-            ? clientSecret.trim()
-            : null,
+        _clientSecret = _resolveClientSecret(clientSecret),
         _authorizationEndpoint =
             authorizationEndpoint ?? _defaultAuthorizationEndpoint,
         _tokenEndpoint = tokenEndpoint ?? _defaultTokenEndpoint,
         _revokeEndpoint = revokeEndpoint ?? _defaultRevokeEndpoint,
-        _launchBrowser = launchBrowser ?? _defaultLaunchBrowser;
+        _launchBrowser = launchBrowser ?? _defaultLaunchBrowser,
+        _waitForForeground = waitForForeground ?? _defaultWaitForForeground,
+        _maxTokenExchangeAttempts =
+            maxTokenExchangeAttempts < 1 ? 1 : maxTokenExchangeAttempts;
+
+  static String? _resolveClientSecret(String? overrideSecret) {
+    if (overrideSecret != null && overrideSecret.trim().isNotEmpty) {
+      return overrideSecret.trim();
+    }
+    final compiled = kGoogleDriveClientSecret.trim();
+    return compiled.isNotEmpty ? compiled : null;
+  }
 
   static final Uri _defaultAuthorizationEndpoint =
       Uri.parse('https://accounts.google.com/o/oauth2/v2/auth');
@@ -124,9 +143,12 @@ final class GoogleDriveOAuthClient {
       Uri.parse('https://oauth2.googleapis.com/revoke');
 
   static const Duration _connectionTimeout = Duration(seconds: 20);
+  static const Duration _foregroundResumeTimeout = Duration(seconds: 30);
+  static const int _maxSafeDescriptionLength = 200;
   static const String _pkceCharset =
       'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
   static final RegExp _safeOAuthErrorPattern = RegExp(r'^[A-Za-z0-9_.-]{1,64}$');
+  static final RegExp _controlCharsPattern = RegExp(r'[\r\n\t\x00-\x1F\x7F]+');
 
   static const String _callbackSuccessHtml =
       '<!doctype html><html><head><meta charset="utf-8">'
@@ -148,13 +170,52 @@ final class GoogleDriveOAuthClient {
   final Uri _revokeEndpoint;
   final HttpClient? _httpClient;
   final Future<bool> Function(Uri url) _launchBrowser;
+  final Future<void> Function() _waitForForeground;
+  final Duration _tokenRetryDelay;
+  final int _maxTokenExchangeAttempts;
 
   String get effectiveClientId => _effectiveClientId;
 
   bool get hasClientId => _effectiveClientId.isNotEmpty;
 
+  bool get hasClientSecret => _clientSecret != null && _clientSecret.isNotEmpty;
+
   static Future<bool> _defaultLaunchBrowser(Uri url) =>
       launchUrl(url, mode: LaunchMode.externalApplication);
+
+  /// Waits up to [_foregroundResumeTimeout] for the app to return to
+  /// [AppLifecycleState.resumed] after the browser redirect on Android/HyperOS,
+  /// preventing background network restrictions from dropping the token call.
+  static Future<void> _defaultWaitForForeground() async {
+    WidgetsBinding binding;
+    try {
+      binding = WidgetsBinding.instance;
+    } catch (_) {
+      return;
+    }
+    final currentState = binding.lifecycleState;
+    if (currentState == null || currentState == AppLifecycleState.resumed) {
+      return;
+    }
+
+    final resumed = Completer<void>();
+    late final AppLifecycleListener listener;
+    listener = AppLifecycleListener(
+      onResume: () {
+        if (!resumed.isCompleted) {
+          resumed.complete();
+        }
+      },
+    );
+    try {
+      await resumed.future.timeout(
+        _foregroundResumeTimeout,
+        onTimeout: () {},
+      );
+    } finally {
+      listener.dispose();
+    }
+  }
 
   /// Generates a cryptographically random RFC 7636 PKCE `code_verifier` using
   /// unreserved characters (`A-Za-z0-9-._~`).
@@ -312,9 +373,13 @@ final class GoogleDriveOAuthClient {
     final error = callbackQuery['error'];
     if (error != null && error.isNotEmpty) {
       final safeError = _sanitizeErrorCode(error);
+      final safeDesc = _sanitizeErrorDescription(
+        callbackQuery['error_description'],
+      );
+      final details = _formatSafeErrorDetails(safeError, safeDesc);
       throw GoogleDriveOAuthException(
-        safeError != null
-            ? 'Google Drive authorization failed ($safeError).'
+        details != null
+            ? 'Google Drive authorization failed ($details).'
             : 'Google Drive authorization failed.',
       );
     }
@@ -332,6 +397,11 @@ final class GoogleDriveOAuthClient {
         'Authorization callback did not contain an authorization code.',
       );
     }
+
+    // On Android/HyperOS, the app may still be in background when Chrome hits
+    // the 127.0.0.1 loopback redirect; wait for foreground resume before
+    // exchanging the code for tokens.
+    await _waitForForeground();
 
     return exchangeAuthorizationCode(
       code: code,
@@ -443,61 +513,72 @@ final class GoogleDriveOAuthClient {
     Uri endpoint,
     Map<String, String> fields,
   ) async {
-    return _withClient((client) async {
-      final formBody = Uri(queryParameters: fields).query;
-      final bodyBytes = utf8.encode(formBody);
+    final formBody = Uri(queryParameters: fields).query;
+    final bodyBytes = utf8.encode(formBody);
 
-      final HttpClientResponse response;
+    for (var attempt = 1; attempt <= _maxTokenExchangeAttempts; attempt++) {
       try {
-        final request = await client.postUrl(endpoint);
-        request.headers.set(
-          HttpHeaders.contentTypeHeader,
-          'application/x-www-form-urlencoded; charset=utf-8',
-        );
-        request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-        request.contentLength = bodyBytes.length;
-        request.add(bodyBytes);
-        response = await request.close();
+        return await _withClient((client) async {
+          final request = await client.postUrl(endpoint);
+          request.headers.set(
+            HttpHeaders.contentTypeHeader,
+            'application/x-www-form-urlencoded; charset=utf-8',
+          );
+          request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+          request.contentLength = bodyBytes.length;
+          request.add(bodyBytes);
+          final response = await request.close();
+
+          final responseBytes = await _readResponseBytes(response);
+          final responseText = utf8.decode(responseBytes, allowMalformed: true);
+
+          Object? decoded;
+          try {
+            decoded = jsonDecode(responseText);
+          } on FormatException {
+            decoded = null;
+          }
+
+          if (response.statusCode != HttpStatus.ok) {
+            final safeError = _extractSafeOAuthError(decoded);
+            throw GoogleDriveOAuthException(
+              safeError != null
+                  ? 'OAuth token request failed (HTTP ${response.statusCode}: $safeError).'
+                  : 'OAuth token request failed (HTTP ${response.statusCode}).',
+            );
+          }
+
+          if (decoded is! Map<String, Object?>) {
+            throw const GoogleDriveOAuthException(
+              'OAuth token endpoint returned a malformed JSON payload.',
+            );
+          }
+          return decoded;
+        });
       } on SocketException {
-        throw const GoogleDriveOAuthException(
-          'Network error while contacting Google OAuth endpoint.',
-        );
+        if (attempt >= _maxTokenExchangeAttempts) {
+          throw const GoogleDriveOAuthException(
+            'Network error while contacting Google OAuth endpoint.',
+          );
+        }
+        await Future<void>.delayed(_tokenRetryDelay);
       } on HttpException {
-        throw const GoogleDriveOAuthException(
-          'HTTP error while contacting Google OAuth endpoint.',
-        );
+        if (attempt >= _maxTokenExchangeAttempts) {
+          throw const GoogleDriveOAuthException(
+            'HTTP error while contacting Google OAuth endpoint.',
+          );
+        }
+        await Future<void>.delayed(_tokenRetryDelay);
       } on HandshakeException {
         throw const GoogleDriveOAuthException(
           'TLS handshake failed while contacting Google OAuth endpoint.',
         );
       }
+    }
 
-      final responseBytes = await _readResponseBytes(response);
-      final responseText = utf8.decode(responseBytes, allowMalformed: true);
-
-      Object? decoded;
-      try {
-        decoded = jsonDecode(responseText);
-      } on FormatException {
-        decoded = null;
-      }
-
-      if (response.statusCode != HttpStatus.ok) {
-        final safeError = _extractSafeOAuthError(decoded);
-        throw GoogleDriveOAuthException(
-          safeError != null
-              ? 'OAuth token request failed (HTTP ${response.statusCode}: $safeError).'
-              : 'OAuth token request failed (HTTP ${response.statusCode}).',
-        );
-      }
-
-      if (decoded is! Map<String, Object?>) {
-        throw const GoogleDriveOAuthException(
-          'OAuth token endpoint returned a malformed JSON payload.',
-        );
-      }
-      return decoded;
-    });
+    throw const GoogleDriveOAuthException(
+      'Network error while contacting Google OAuth endpoint.',
+    );
   }
 
   GoogleDriveTokens _parseTokenResponse(
@@ -550,11 +631,36 @@ final class GoogleDriveOAuthClient {
     return builder.takeBytes();
   }
 
-  static String? _extractSafeOAuthError(Object? decoded) {
+  String? _extractSafeOAuthError(Object? decoded) {
     if (decoded is! Map<String, Object?>) return null;
-    final error = decoded['error'];
-    if (error is! String) return null;
-    return _sanitizeErrorCode(error);
+    final rawError = decoded['error'];
+    final rawDesc = decoded['error_description'];
+    final safeError = rawError is String ? _sanitizeErrorCode(rawError) : null;
+    final safeDesc =
+        rawDesc is String ? _sanitizeErrorDescription(rawDesc) : null;
+    return _formatSafeErrorDetails(safeError, safeDesc);
+  }
+
+  String? _sanitizeErrorDescription(String? raw) {
+    if (raw == null) return null;
+    var cleaned = raw.replaceAll(_controlCharsPattern, ' ').trim();
+    if (cleaned.isEmpty) return null;
+    if (_clientSecret != null &&
+        _clientSecret.isNotEmpty &&
+        cleaned.contains(_clientSecret)) {
+      cleaned = cleaned.replaceAll(_clientSecret, '[redacted]');
+    }
+    if (cleaned.length > _maxSafeDescriptionLength) {
+      cleaned = '${cleaned.substring(0, _maxSafeDescriptionLength)}…';
+    }
+    return cleaned;
+  }
+
+  static String? _formatSafeErrorDetails(String? code, String? description) {
+    if (code != null && description != null) {
+      return '$code: $description';
+    }
+    return code ?? description;
   }
 
   static String? _sanitizeErrorCode(String raw) {

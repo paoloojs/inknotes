@@ -2134,6 +2134,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Leave empty to use build-time INKNOTES_GDRIVE_CLIENT_ID';
 
   @override
+  String get syncGDriveClientSecretLabel =>
+      'OAuth Client Secret (optional override)';
+
+  @override
+  String get syncGDriveClientSecretHint =>
+      'Leave empty to use build-time INKNOTES_GDRIVE_CLIENT_SECRET';
+
+  @override
   String get syncGDriveMissingClientId =>
       'Google Drive OAuth Client ID is not configured. Provide a Client ID above or build with --dart-define=INKNOTES_GDRIVE_CLIENT_ID=...';
 

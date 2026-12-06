@@ -51,11 +51,13 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
   late final TextEditingController _webdavUsernameController;
   late final TextEditingController _webdavPasswordController;
   late final TextEditingController _gdriveClientIdController;
+  late final TextEditingController _gdriveClientSecretController;
 
   bool _hasEditedSyncthing = false;
   bool _hasEditedWebDavUrl = false;
   bool _hasEditedWebDavUsername = false;
   bool _hasEditedGDriveClientId = false;
+  bool _hasEditedGDriveClientSecret = false;
   bool _isBusy = false;
   String? _statusMessage;
   _SyncStatusTone _statusTone = _SyncStatusTone.info;
@@ -80,6 +82,9 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     _gdriveClientIdController = TextEditingController(
       text: initialPrefs.googleDriveClientId,
     );
+    _gdriveClientSecretController = TextEditingController(
+      text: initialPrefs.googleDriveClientSecret,
+    );
   }
 
   @override
@@ -89,6 +94,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     _webdavUsernameController.dispose();
     _webdavPasswordController.dispose();
     _gdriveClientIdController.dispose();
+    _gdriveClientSecretController.dispose();
     super.dispose();
   }
 
@@ -241,6 +247,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
       webdavUrl: _webdavUrlController.text.trim(),
       webdavUsername: _webdavUsernameController.text.trim(),
       googleDriveClientId: _gdriveClientIdController.text.trim(),
+      googleDriveClientSecret: _gdriveClientSecretController.text.trim(),
     );
   }
 
@@ -250,12 +257,24 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     return kCompiledGoogleDriveClientId.trim();
   }
 
-  GoogleDriveOAuthClient _createGoogleDriveOAuthClient(String clientId) {
+  String _effectiveGoogleDriveClientSecret() {
+    final entered = _gdriveClientSecretController.text.trim();
+    if (entered.isNotEmpty) return entered;
+    return kGoogleDriveClientSecret.trim();
+  }
+
+  GoogleDriveOAuthClient _createGoogleDriveOAuthClient(
+    String clientId, {
+    String? clientSecret,
+  }) {
     final factory = widget.googleDriveOAuthFactory;
     if (factory != null) {
       return factory(clientId);
     }
-    return GoogleDriveOAuthClient(clientId: clientId);
+    return GoogleDriveOAuthClient(
+      clientId: clientId,
+      clientSecret: clientSecret ?? _effectiveGoogleDriveClientSecret(),
+    );
   }
 
   SyncRemoteProvider _createProvider(
@@ -311,10 +330,17 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     final l10n = AppLocalizations.of(context)!;
     final notifier = ref.read(syncPreferencesProvider.notifier);
     final enteredClientId = _gdriveClientIdController.text.trim();
-    await notifier.setGoogleDriveConfig(clientId: enteredClientId);
+    final enteredClientSecret = _gdriveClientSecretController.text.trim();
+    await notifier.setGoogleDriveConfig(
+      clientId: enteredClientId,
+      clientSecret: enteredClientSecret,
+    );
 
     final effectiveClientId = _effectiveGoogleDriveClientId();
-    final oauthClient = _createGoogleDriveOAuthClient(effectiveClientId);
+    final oauthClient = _createGoogleDriveOAuthClient(
+      effectiveClientId,
+      clientSecret: _effectiveGoogleDriveClientSecret(),
+    );
     if (!oauthClient.hasClientId) {
       _setStatus(l10n.syncGDriveMissingClientId, _SyncStatusTone.warning);
       return;
@@ -368,6 +394,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     final notifier = ref.read(syncPreferencesProvider.notifier);
     await notifier.setGoogleDriveConfig(
       clientId: _gdriveClientIdController.text.trim(),
+      clientSecret: _gdriveClientSecretController.text.trim(),
     );
 
     final tokens = ref.read(googleDriveSessionTokensProvider);
@@ -537,6 +564,10 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
       if (!_hasEditedGDriveClientId &&
           _gdriveClientIdController.text != next.googleDriveClientId) {
         _gdriveClientIdController.text = next.googleDriveClientId;
+      }
+      if (!_hasEditedGDriveClientSecret &&
+          _gdriveClientSecretController.text != next.googleDriveClientSecret) {
+        _gdriveClientSecretController.text = next.googleDriveClientSecret;
       }
     });
 
@@ -898,6 +929,25 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                     _hasEditedGDriveClientId = true;
                     unawaited(notifier.setGoogleDriveConfig(clientId: value));
                     setState(() {});
+                  },
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  key: const Key('sync_gdrive_client_secret_field'),
+                  controller: _gdriveClientSecretController,
+                  enabled: !_isBusy,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: l10n.syncGDriveClientSecretLabel,
+                    hintText: l10n.syncGDriveClientSecretHint,
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  onChanged: (value) {
+                    _hasEditedGDriveClientSecret = true;
+                    unawaited(
+                      notifier.setGoogleDriveConfig(clientSecret: value),
+                    );
                   },
                 ),
                 if (effectiveGDriveClientId.isEmpty) ...[

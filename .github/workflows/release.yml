@@ -97,7 +97,8 @@ jobs:
       - name: Build Windows Release
         env:
           INKNOTES_GDRIVE_CLIENT_ID: ${{ secrets.INKNOTES_GDRIVE_CLIENT_ID }}
-        run: flutter build windows --release "--dart-define=INKNOTES_GDRIVE_CLIENT_ID=$env:INKNOTES_GDRIVE_CLIENT_ID"
+          INKNOTES_GDRIVE_CLIENT_SECRET: ${{ secrets.INKNOTES_GDRIVE_CLIENT_SECRET }}
+        run: flutter build windows --release "--dart-define=INKNOTES_GDRIVE_CLIENT_ID=$env:INKNOTES_GDRIVE_CLIENT_ID" "--dart-define=INKNOTES_GDRIVE_CLIENT_SECRET=$env:INKNOTES_GDRIVE_CLIENT_SECRET"
 
       - name: Package portable ZIP
         shell: pwsh
@@ -408,7 +409,8 @@ jobs:
       - name: Build Android arm64-v8a Release APK
         env:
           INKNOTES_GDRIVE_CLIENT_ID: ${{ secrets.INKNOTES_GDRIVE_CLIENT_ID }}
-        run: flutter build apk --release --target-platform android-arm64 "--dart-define=INKNOTES_GDRIVE_CLIENT_ID=${INKNOTES_GDRIVE_CLIENT_ID}"
+          INKNOTES_GDRIVE_CLIENT_SECRET: ${{ secrets.INKNOTES_GDRIVE_CLIENT_SECRET }}
+        run: flutter build apk --release --target-platform android-arm64 "--dart-define=INKNOTES_GDRIVE_CLIENT_ID=${INKNOTES_GDRIVE_CLIENT_ID}" "--dart-define=INKNOTES_GDRIVE_CLIENT_SECRET=${INKNOTES_GDRIVE_CLIENT_SECRET}"
 
       - name: Clean up Android signing material
         if: always()

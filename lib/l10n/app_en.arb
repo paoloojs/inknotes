@@ -1127,6 +1127,8 @@
   "syncGDriveScopeDriveFile": "InkNotes Folder (drive.file)",
   "syncGDriveClientIdLabel": "OAuth Client ID (optional override)",
   "syncGDriveClientIdHint": "Leave empty to use build-time INKNOTES_GDRIVE_CLIENT_ID",
+  "syncGDriveClientSecretLabel": "OAuth Client Secret (optional override)",
+  "syncGDriveClientSecretHint": "Leave empty to use build-time INKNOTES_GDRIVE_CLIENT_SECRET",
   "syncGDriveMissingClientId": "Google Drive OAuth Client ID is not configured. Provide a Client ID above or build with --dart-define=INKNOTES_GDRIVE_CLIENT_ID=...",
   "syncGDriveConnectButton": "Connect Google Drive",
   "syncGDriveDisconnectButton": "Disconnect",

@@ -176,11 +176,14 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
   Future<void> setGoogleDriveConfig({
     GoogleDriveScope? scope,
     String? clientId,
+    String? clientSecret,
   }) =>
       _update(
         state.copyWith(
           googleDriveScope: scope ?? state.googleDriveScope,
           googleDriveClientId: clientId ?? state.googleDriveClientId,
+          googleDriveClientSecret:
+              clientSecret ?? state.googleDriveClientSecret,
         ),
       );
 

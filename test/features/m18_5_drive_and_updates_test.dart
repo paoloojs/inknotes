@@ -179,6 +179,32 @@ final class _MockGitHubReleasesServer {
   }
 }
 
+final class _FlakySocketHttpClient implements HttpClient {
+  _FlakySocketHttpClient({
+    required this._delegate,
+    required this.failuresBeforeSuccess,
+  });
+
+  final HttpClient _delegate;
+  final int failuresBeforeSuccess;
+  int postAttempts = 0;
+
+  @override
+  Future<HttpClientRequest> postUrl(Uri url) async {
+    postAttempts++;
+    if (postAttempts <= failuresBeforeSuccess) {
+      throw const SocketException('Simulated HyperOS background network drop');
+    }
+    return _delegate.postUrl(url);
+  }
+
+  @override
+  void close({bool force = false}) => _delegate.close(force: force);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// Loopback mock Google OAuth 2.0 token & revocation server.
 final class _MockGoogleOAuthServer {
   _MockGoogleOAuthServer._(this.server);
@@ -994,6 +1020,116 @@ void main() {
         );
         expect(oauthServer.tokenRequests.length, 2);
         expect(oauthServer.tokenRequests[1]['grant_type'], 'refresh_token');
+        expect(
+          oauthServer.tokenRequests[0].containsKey('client_secret'),
+          isFalse,
+        );
+        expect(
+          oauthServer.tokenRequests[1].containsKey('client_secret'),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      '5b. GoogleDriveOAuthClient sends client_secret, surfaces error_description safely, and retries transient SocketException',
+      () async {
+        final prevOverrides = HttpOverrides.current;
+        HttpOverrides.global = null;
+        addTearDown(() => HttpOverrides.global = prevOverrides);
+
+        final oauthServer = await _MockGoogleOAuthServer.start();
+        final errorServer = await HttpServer.bind(
+          InternetAddress.loopbackIPv4,
+          0,
+        );
+        const testSecret = 'GOCSPX-test-desktop-secret-999';
+        errorServer.listen((HttpRequest req) async {
+          await req.drain<void>();
+          req.response.statusCode = HttpStatus.badRequest;
+          req.response.headers.contentType = ContentType.json;
+          req.response.write(
+            jsonEncode(<String, Object?>{
+              'error': 'invalid_request',
+              'error_description':
+                  'client_secret is missing or invalid ($testSecret).',
+            }),
+          );
+          await req.response.close();
+        });
+
+        final realClient = HttpClient();
+        addTearDown(() async {
+          realClient.close(force: true);
+          await oauthServer.close();
+          await errorServer.close(force: true);
+        });
+
+        // a. Retry on transient SocketException (2 failures -> succeeds on 3rd) + sends client_secret.
+        final flakyClient = _FlakySocketHttpClient(
+          delegate: realClient,
+          failuresBeforeSuccess: 2,
+        );
+        final oauthWithSecret = GoogleDriveOAuthClient(
+          clientId: 'desktop-client-id',
+          clientSecret: testSecret,
+          tokenEndpoint: oauthServer.tokenEndpoint,
+          revokeEndpoint: oauthServer.revokeEndpoint,
+          httpClient: flakyClient,
+          tokenRetryDelay: const Duration(milliseconds: 10),
+          maxTokenExchangeAttempts: 4,
+        );
+        expect(oauthWithSecret.hasClientSecret, isTrue);
+
+        final verifier = GoogleDriveOAuthClient.generateCodeVerifier();
+        final tokens = await oauthWithSecret.exchangeAuthorizationCode(
+          code: 'auth-code-retry',
+          redirectUri: Uri.parse('http://127.0.0.1:43211/oauth2redirect'),
+          codeVerifier: verifier,
+          scope: GoogleDriveScope.appDataFolder,
+        );
+        expect(flakyClient.postAttempts, 3);
+        expect(tokens.accessToken, oauthServer.issuedAccessToken);
+        expect(oauthServer.tokenRequests.length, 1);
+        expect(oauthServer.tokenRequests[0]['client_secret'], testSecret);
+
+        // Refresh also includes client_secret.
+        await oauthWithSecret.refreshAccessToken(
+          refreshToken: tokens.refreshToken!,
+          scope: GoogleDriveScope.appDataFolder,
+        );
+        expect(oauthServer.tokenRequests.length, 2);
+        expect(oauthServer.tokenRequests[1]['client_secret'], testSecret);
+
+        // b. Google error_description is included in GoogleDriveOAuthException
+        // while redacting any echoed client_secret.
+        final errorClient = GoogleDriveOAuthClient(
+          clientId: 'desktop-client-id',
+          clientSecret: testSecret,
+          tokenEndpoint: Uri.parse(
+            'http://127.0.0.1:${errorServer.port}/token',
+          ),
+          tokenRetryDelay: const Duration(milliseconds: 5),
+        );
+        await expectLater(
+          errorClient.exchangeAuthorizationCode(
+            code: 'bad-code',
+            redirectUri: Uri.parse('http://127.0.0.1:43211/oauth2redirect'),
+            codeVerifier: verifier,
+            scope: GoogleDriveScope.appDataFolder,
+          ),
+          throwsA(
+            isA<GoogleDriveOAuthException>().having(
+              (e) => e.message,
+              'message',
+              allOf(
+                contains('invalid_request'),
+                contains('client_secret is missing'),
+                isNot(contains(testSecret)),
+              ),
+            ),
+          ),
+        );
       },
     );
 

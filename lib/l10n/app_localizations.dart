@@ -3840,6 +3840,18 @@ abstract class AppLocalizations {
   /// **'Leave empty to use build-time INKNOTES_GDRIVE_CLIENT_ID'**
   String get syncGDriveClientIdHint;
 
+  /// No description provided for @syncGDriveClientSecretLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth Client Secret (optional override)'**
+  String get syncGDriveClientSecretLabel;
+
+  /// No description provided for @syncGDriveClientSecretHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to use build-time INKNOTES_GDRIVE_CLIENT_SECRET'**
+  String get syncGDriveClientSecretHint;
+
   /// No description provided for @syncGDriveMissingClientId.
   ///
   /// In en, this message translates to:
