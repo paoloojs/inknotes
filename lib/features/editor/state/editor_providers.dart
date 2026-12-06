@@ -471,6 +471,18 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     _update(state.copyWith(shapeLineStyle: lineStyle));
   }
 
+  void setCartesianAxesMode(CartesianAxesMode mode) {
+    _update(state.copyWith(cartesianAxesMode: mode));
+  }
+
+  void setCurlyBracketOrientation(CurlyBracketOrientation orientation) {
+    _update(state.copyWith(curlyBracketOrientation: orientation));
+  }
+
+  void setPolylineClosed(bool closed) {
+    _update(state.copyWith(polylineClosed: closed));
+  }
+
   void setShapeFillColor(int? argb) {
     if (argb == null) {
       _update(state.copyWith(clearShapeFill: true));

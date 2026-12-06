@@ -117,22 +117,17 @@ abstract final class LassoScreenshotService {
       for (final obj in intersectingObjects) {
         switch (obj) {
           case ShapePageObject shape:
-            ShapeVectorPainter.drawShape(
+            ShapeVectorPainter.drawShapeObject(
               canvas,
+              shape,
               bounds: Rect.fromLTWH(
                 shape.x,
                 shape.y,
                 shape.width,
                 shape.height,
               ),
-              kind: shape.shapeKind,
-              strokeColorArgb: shape.resolvedStrokeColorArgb(
-                isDarkBackground: page.isDarkBackground,
-              ),
-              strokeWidth: shape.strokeWidth,
-              fillColorArgb: shape.fillColorArgb,
-              lineStyle: shape.lineStyle,
-              rotationRadians: shape.rotationRadians,
+              isDarkBackground: page.isDarkBackground,
+              applyRotation: true,
             );
           case TextPageObject textObj:
             _paintTextObject(canvas, textObj, page.isDarkBackground);

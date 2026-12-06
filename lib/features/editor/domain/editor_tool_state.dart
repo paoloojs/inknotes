@@ -305,6 +305,9 @@ final class EditorToolState {
     this.shapeLineStyle = StrokeLineType.solid,
     this.shapeFillColorArgb,
     this.shapeCustomColors = const <int>[],
+    this.cartesianAxesMode = CartesianAxesMode.fourQuadrant,
+    this.curlyBracketOrientation = CurlyBracketOrientation.left,
+    this.polylineClosed = false,
     this.selectedStickyColor = StickyNoteColor.yellow,
     this.scrollDirection = PageScrollDirection.vertical,
     this.rejectTouchForDrawing = true,
@@ -405,6 +408,9 @@ final class EditorToolState {
   final StrokeLineType shapeLineStyle;
   final int? shapeFillColorArgb;
   final List<int> shapeCustomColors;
+  final CartesianAxesMode cartesianAxesMode;
+  final CurlyBracketOrientation curlyBracketOrientation;
+  final bool polylineClosed;
 
   /// Default color for newly created sticky notes.
   final StickyNoteColor selectedStickyColor;
@@ -565,6 +571,9 @@ final class EditorToolState {
     int? shapeFillColorArgb,
     bool clearShapeFill = false,
     List<int>? shapeCustomColors,
+    CartesianAxesMode? cartesianAxesMode,
+    CurlyBracketOrientation? curlyBracketOrientation,
+    bool? polylineClosed,
     StickyNoteColor? selectedStickyColor,
     PageScrollDirection? scrollDirection,
     bool? rejectTouchForDrawing,
@@ -625,6 +634,10 @@ final class EditorToolState {
             ? null
             : (shapeFillColorArgb ?? this.shapeFillColorArgb),
         shapeCustomColors: shapeCustomColors ?? this.shapeCustomColors,
+        cartesianAxesMode: cartesianAxesMode ?? this.cartesianAxesMode,
+        curlyBracketOrientation:
+            curlyBracketOrientation ?? this.curlyBracketOrientation,
+        polylineClosed: polylineClosed ?? this.polylineClosed,
         selectedStickyColor: selectedStickyColor ?? this.selectedStickyColor,
         scrollDirection: scrollDirection ?? this.scrollDirection,
         rejectTouchForDrawing:

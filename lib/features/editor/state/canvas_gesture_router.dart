@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../../../core/ink_engine/ink_engine.dart';
 import '../domain/editor_tool_state.dart';
+import '../domain/page_objects.dart';
 import '../domain/space_cut.dart';
 import 'canvas_diagnostics_tracker.dart';
 import 'canvas_host.dart';
@@ -18,6 +19,7 @@ import 'tools/eraser_hover.dart';
 import 'tools/geometry_tool_controller.dart';
 import 'tools/laser_trail.dart';
 import 'tools/lasso_selection_controller.dart';
+import 'tools/polyline_draft_controller.dart';
 
 /// Routes ephemeral pointer lifecycles (`start` / `update` / `end` / `cancel`)
 /// to the active [GestureSession] and updates [CanvasDiagnosticsTracker].
@@ -32,6 +34,7 @@ final class CanvasGestureRouter {
     required this._spaceCutPreview,
     required this._spaceCutActive,
     required this._geometryTool,
+    required this._polylineDraft,
   });
 
   final CanvasHost _host;
@@ -43,6 +46,7 @@ final class CanvasGestureRouter {
   final ValueNotifier<SpaceCutPreviewState?> _spaceCutPreview;
   final ValueNotifier<bool> _spaceCutActive;
   final GeometryToolController _geometryTool;
+  final PolylineDraftController _polylineDraft;
 
   GestureSession? _activeSession;
   int? _activePointerId;
@@ -132,6 +136,12 @@ final class CanvasGestureRouter {
     }
 
     if (toolState.activeMode == EditorActiveMode.shape) {
+      if (toolState.selectedShapeKind == PresetShapeKind.polyline) {
+        recordStart(filteredPressure: pressure);
+        _polylineDraft.addVertex(pagePos, toolState);
+        _activePointerId = null;
+        return;
+      }
       recordStart(filteredPressure: pressure);
       _activeSession = ShapeCreateSession(
         host: _host,

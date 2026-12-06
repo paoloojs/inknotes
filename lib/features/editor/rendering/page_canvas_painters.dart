@@ -8,6 +8,7 @@ import '../../../core/ink_engine/ink_engine.dart';
 import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
 import '../state/canvas_controller.dart';
+import '../state/tools/polyline_draft_controller.dart';
 import '../state/viewport_controller.dart';
 import 'shape_object_painter.dart';
 import 'stroke_renderer.dart';
@@ -204,23 +205,24 @@ final class ActiveOverlayPainter extends CustomPainter {
     // 2. Preset Shape live drag preview.
     final shapePreview = controller.activeShapePreview;
     if (shapePreview != null) {
-      ShapeVectorPainter.drawShape(
+      ShapeVectorPainter.drawShapeObject(
         canvas,
+        shapePreview,
         bounds: Rect.fromLTWH(
           shapePreview.x,
           shapePreview.y,
           shapePreview.width,
           shapePreview.height,
         ),
-        kind: shapePreview.shapeKind,
-        strokeColorArgb: shapePreview.resolvedStrokeColorArgb(
-          isDarkBackground: isDarkBackground,
-        ),
-        strokeWidth: shapePreview.strokeWidth,
-        fillColorArgb: shapePreview.fillColorArgb,
-        lineStyle: shapePreview.lineStyle,
-        rotationRadians: shapePreview.rotationRadians,
+        isDarkBackground: isDarkBackground,
+        applyRotation: true,
       );
+    }
+
+    // 2b. Live interactive Polyline draft preview (zero setState()).
+    final polylineDraft = controller.polylineDraft;
+    if (polylineDraft.isActive) {
+      _paintPolylineDraft(canvas, polylineDraft);
     }
 
     // 3. Bi-color eraser cursor ring (amber for Precision, red for Standard)
@@ -631,6 +633,125 @@ final class ActiveOverlayPainter extends CustomPainter {
         ..strokeWidth = strokeWidth
         ..isAntiAlias = true,
     );
+  }
+
+  void _paintPolylineDraft(Canvas canvas, PolylineDraftController draft) {
+    final verts = draft.vertices;
+    if (verts.isEmpty) return;
+
+    final ts = draft.toolState;
+    final strokeArgb = (ts?.shapeColorFollowsTheme ?? true)
+        ? (isDarkBackground ? 0xFFF1F5F9 : 0xFF1A1D24)
+        : (ts?.shapeColorArgb ?? 0xFF1A1D24);
+    final strokeWidth = ts?.shapeStrokeWidth ?? 2.5;
+    final lineStyle = ts?.shapeLineStyle ?? StrokeLineType.solid;
+    final strokeColor = Color(strokeArgb);
+
+    if (verts.length >= 2) {
+      final path = ui.Path()..moveTo(verts.first.x, verts.first.y);
+      for (var i = 1; i < verts.length; i++) {
+        path.lineTo(verts[i].x, verts[i].y);
+      }
+      final paint = Paint()
+        ..color = strokeColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..isAntiAlias = true;
+      switch (lineStyle) {
+        case StrokeLineType.solid:
+          canvas.drawPath(path, paint);
+        case StrokeLineType.dashed:
+          _drawDashedPath(canvas, path, paint);
+        case StrokeLineType.dotted:
+          _drawDottedPath(
+            canvas,
+            path,
+            color: strokeColor,
+            strokeWidth: strokeWidth,
+          );
+      }
+    }
+
+    // Subtle dashed rubber-band segment from the last vertex to hover cursor.
+    final hover = draft.hoverPoint;
+    if (hover != null) {
+      final rubberPath = ui.Path()
+        ..moveTo(verts.last.x, verts.last.y)
+        ..lineTo(hover.x, hover.y);
+      _drawDashedPath(
+        canvas,
+        rubberPath,
+        Paint()
+          ..color = strokeColor.withValues(alpha: 0.55)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1.2, strokeWidth * 0.8)
+          ..strokeCap = StrokeCap.round
+          ..isAntiAlias = true,
+      );
+    }
+
+    // Crisp circular vertex handles; highlight vertex 0 when >= 3 vertices
+    // to indicate the close-loop snap target.
+    final canClose = verts.length >= 3;
+    for (var i = 0; i < verts.length; i++) {
+      final center = Offset(verts[i].x, verts[i].y);
+      final isFirstCloseTarget = canClose && i == 0;
+      if (isFirstCloseTarget) {
+        canvas.drawCircle(
+          center,
+          7.5,
+          Paint()
+            ..color = const Color(0xFF10B981).withValues(alpha: 0.22)
+            ..style = PaintingStyle.fill
+            ..isAntiAlias = true,
+        );
+        canvas.drawCircle(
+          center,
+          7.5,
+          Paint()
+            ..color = const Color(0xFF10B981)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4
+            ..isAntiAlias = true,
+        );
+      }
+      _drawHandleDot(
+        canvas,
+        center,
+        radius: isFirstCloseTarget ? 4.2 : 3.6,
+        fill: isFirstCloseTarget
+            ? const Color(0xFF10B981)
+            : const Color(0xFF2563EB),
+        border: Colors.white,
+        strokeWidth: 1.4,
+      );
+    }
+  }
+
+  static void _drawDottedPath(
+    Canvas canvas,
+    ui.Path source, {
+    required Color color,
+    required double strokeWidth,
+  }) {
+    final spacing = math.max(4.5, strokeWidth * 2.4);
+    final radius = math.max(0.75, strokeWidth * 0.54);
+    final dotPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    for (final metric in source.computeMetrics()) {
+      var dist = 0.0;
+      while (dist <= metric.length) {
+        final tangent = metric.getTangentForOffset(dist);
+        if (tangent != null) {
+          canvas.drawCircle(tangent.position, radius, dotPaint);
+        }
+        dist += spacing;
+      }
+    }
   }
 
   static void _drawDashedPath(Canvas canvas, ui.Path source, Paint paint) {

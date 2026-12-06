@@ -37,7 +37,7 @@
 | | **M12** | Virtual Ruler, Set Squares (45°/30°/60°) & Protractor with Geometric Snapping (`cm` / `°`) | Medium | Completed |
 | | **M13** | Infinite Whiteboard (`whiteboard`) with Unbounded 2D Canvas, Grid & Minimap | High | Completed |
 | | **M14** | Pure-Dart Offline LaTeX Equations (`EquationPageObject`) & Study Tape (Page Show/Hide All) | Medium | Completed |
-| | **M15** | Hold-to-Shape Upgrades, Parametric STEM Shapes Pack & Flexible/Bulk PDF Export | Medium | Planned |
+| | **M15** | Hold-to-Shape Upgrades, Parametric STEM Shapes Pack & Flexible/Bulk PDF Export | Medium | Completed |
 | **Block 4**<br>*Android & Sync* | **M16** | Android Stylus Optimization (Side Button Latch, Palm Cooldown) & 2/3-Finger Undo/Redo | Medium | Planned |
 | | **M17** | Native Android Packaging (PDF Intents/`SEND_MULTIPLE`, Split View, Protected PDFs & Release APK) | Medium | Planned |
 | | **M18** | Offline-First Sync Layer (Syncthing-Safe Manifests, `.inkpack` ZIP & WebDAV 3-Way Merge) | High | Planned |
@@ -104,7 +104,7 @@
 
 ---
 
-## Block 3 — STEM & Productivity Features
+## Block 3 — STEM & Productivity Features (Completed)
 
 ### M11 — Vertical Insert Space Tool (`SpaceCut`) *(Completed)*
 - **Goal:** Drag a horizontal cut line downward or upward to open or compact vertical space, shifting all strokes and `PageObject`s below the cut line together in a single atomic Undo/Redo step (keeping PDF backgrounds intact).
@@ -122,7 +122,7 @@
 - **Goal:** Lightweight `EquationPageObject` rendered offline in pure Dart (zero WebView/Python/ONNX dependencies) with quick STEM symbol chips and crisp PDF export, plus `TapePageObject` (**Study Tape**) for tap-to-reveal active recall (working even in Read-Only mode) with a page-level **Show All / Hide All Study Tape** quick toggle.
 - **Complexity:** Medium
 
-### M15 — Hold-to-Shape Upgrades, Parametric STEM Shapes Pack & Flexible/Bulk PDF Export
+### M15 — Hold-to-Shape Upgrades, Parametric STEM Shapes Pack & Flexible/Bulk PDF Export *(Completed)*
 - **Goal:** Add freehand **Arrow** recognition, single-loop anti-false-positive guard (`pathLen / hullPerimeter <= 1.25`), and tangent-guided polygon closure in `shape_recognizer.dart`, alongside a pure-Dart vector **Parametric STEM Shapes Pack** (Cartesian coordinate axes, vectors, curly brackets, and multi-vertex polylines). Extend `ExportPdfDialog` with page ranges (`All`, `Current`, `Bookmarked`, custom `1-5`), Study Tape toggle, content-aware multi-page tiling for large whiteboards, optional **Rasterized PDF Export** for maximum viewer/print compatibility, and **Bulk Export** for multi-notebook export directly from the Library.
 - **Complexity:** Medium
 

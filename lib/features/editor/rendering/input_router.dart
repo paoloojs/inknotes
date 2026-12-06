@@ -65,6 +65,7 @@ final class InputRouter {
 
   PageSlot? _activeGestureSlot;
   EditorPageSession? _hoveredEraserPage;
+  EditorPageSession? _hoveredPolylinePage;
   final Map<int, Offset> _touchPointers = <int, Offset>{};
   final Set<int> _objectClaimedPointers = <int>{};
   _TouchVelocityTracker? _touchVelocityTracker;
@@ -273,7 +274,8 @@ final class InputRouter {
       final pagePos = ViewportController.stripToPage(stripPos, targetSlot);
 
       // 2. Object tool or active object selection hitting an object/toolbar/handle.
-      if ((toolState.activeMode.isObjectTool || hadSelectedObject) &&
+      if (!page.canvasController.polylineDraft.isActive &&
+          (toolState.activeMode.isObjectTool || hadSelectedObject) &&
           hitsAnyObject(page, pagePos)) {
         if (targetSlot.index != notebook.currentPageIndex) {
           notebook.setCurrentPageIndexFromScroll(targetSlot.index);
@@ -378,6 +380,9 @@ final class InputRouter {
         pressureMin: event.pressureMin,
         pressureMax: event.pressureMax,
       );
+      if (page.canvasController.activePointerId == null) {
+        _setActiveGestureSlot(null);
+      }
       return;
     }
 
@@ -412,6 +417,9 @@ final class InputRouter {
       pressureMin: event.pressureMin,
       pressureMax: event.pressureMax,
     );
+    if (page.canvasController.activePointerId == null) {
+      _setActiveGestureSlot(null);
+    }
   }
 
   void handlePointerMove(PointerMoveEvent event) {
@@ -632,15 +640,38 @@ final class InputRouter {
       return;
     }
     final toolState = readToolState();
-    if (toolState.readOnlyMode) {
+    if (toolState.readOnlyMode || isMousePanning.value) {
       clearHoverCursor();
       return;
     }
+
+    final showPolylineHover = toolState.activeMode == EditorActiveMode.shape &&
+        toolState.selectedShapeKind == PresetShapeKind.polyline;
+    if (showPolylineHover) {
+      _clearEraserHoverOnly();
+      final stripPos = viewport.viewportToStrip(event.localPosition);
+      final targetSlot = viewport.findSlotForStripPos(stripPos, edgeSlop: 14.0);
+      if (targetSlot == null) {
+        _clearPolylineHoverOnly();
+        return;
+      }
+      final page = targetSlot.page;
+      if (_hoveredPolylinePage != null && _hoveredPolylinePage != page) {
+        _hoveredPolylinePage!.canvasController.polylineDraft.updateHover(null);
+      }
+      _hoveredPolylinePage = page;
+      final pagePos = ViewportController.stripToPage(stripPos, targetSlot);
+      page.canvasController.polylineDraft.updateHover(pagePos);
+      return;
+    }
+
+    _clearPolylineHoverOnly();
+
     final showEraserHover =
         toolState.activeMode == EditorActiveMode.strokeEraser ||
             event.kind == PointerDeviceKind.invertedStylus;
-    if (!showEraserHover || isMousePanning.value) {
-      clearHoverCursor();
+    if (!showEraserHover) {
+      _clearEraserHoverOnly();
       return;
     }
 
@@ -651,7 +682,7 @@ final class InputRouter {
     final targetSlot =
         viewport.findSlotForStripPos(stripPos, edgeSlop: edgeSlop);
     if (targetSlot == null) {
-      clearHoverCursor();
+      _clearEraserHoverOnly();
       return;
     }
 
@@ -668,13 +699,31 @@ final class InputRouter {
     );
   }
 
-  /// Clears any hover-only eraser cursor (e.g., when pointer exits canvas or
-  /// user switches away from the Eraser tool).
+  /// Clears any hover-only eraser cursor or polyline rubber-band hover (e.g.,
+  /// when pointer exits canvas or user switches tools).
   void clearHoverCursor() {
+    _clearEraserHoverOnly();
+    _clearPolylineHoverOnly();
+  }
+
+  void _clearEraserHoverOnly() {
     final prev = _hoveredEraserPage;
     if (prev == null) return;
     _hoveredEraserPage = null;
     prev.canvasController.clearEraserHover();
+  }
+
+  void _clearPolylineHoverOnly() {
+    final prev = _hoveredPolylinePage;
+    if (prev == null) return;
+    _hoveredPolylinePage = null;
+    prev.canvasController.polylineDraft.updateHover(null);
+  }
+
+  /// Ensures [page]'s shape-creation bridge callback is wired (used before
+  /// committing a polyline from floating UI controls).
+  void ensureShapeCallbackBound(EditorPageSession page) {
+    _bindShapeCallback(page);
   }
 
   void handlePointerSignal(PointerSignalEvent event) {

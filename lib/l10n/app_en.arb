@@ -874,5 +874,101 @@
   "studyTapeRevealTooltip": "Tap to reveal",
   "studyTapeHideTooltip": "Tap to hide",
   "shortcutEquation": "Insert LaTeX equation",
-  "shortcutStudyTape": "Study Tape tool"
+  "shortcutStudyTape": "Study Tape tool",
+
+  "shapeSectionStem": "STEM Shapes",
+  "shapeVector": "Vector",
+  "shapeCurlyBracket": "Curly Bracket",
+  "shapePolyline": "Polyline",
+  "shapeAxesFourQuadrant": "4 Quadrants",
+  "shapeAxesFirstQuadrant": "1st Quadrant",
+  "shapeBracketLeft": "Left",
+  "shapeBracketRight": "Right",
+  "shapeBracketTop": "Top",
+  "shapeBracketBottom": "Bottom",
+  "shapePolylineOpen": "Open",
+  "shapePolylineClosed": "Closed",
+  "polylineHintStatus": "Tap to add vertices ({count}) • Double-tap or Enter to finish",
+  "@polylineHintStatus": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "polylineConfirmAction": "Finish",
+  "polylineCloseLoopAction": "Close shape",
+  "polylineUndoVertexAction": "Undo point",
+
+  "exportPdfPageRangeLabel": "Page range",
+  "exportPdfRangeAll": "All",
+  "exportPdfRangeCurrent": "Current ({page})",
+  "@exportPdfRangeCurrent": {
+    "placeholders": {
+      "page": {"type": "int"}
+    }
+  },
+  "exportPdfRangeBookmarked": "Bookmarked ({count})",
+  "@exportPdfRangeBookmarked": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "exportPdfRangeCustom": "Custom",
+  "exportPdfRangeCustomHint": "e.g. 1-3, 5, 8",
+  "exportPdfRangeCustomInvalid": "Enter valid pages between 1 and {maxPage}",
+  "@exportPdfRangeCustomInvalid": {
+    "placeholders": {
+      "maxPage": {"type": "int"}
+    }
+  },
+  "exportPdfStudyTapeLabel": "Study Tape",
+  "exportPdfStudyTapeCurrent": "Current state",
+  "exportPdfStudyTapeHidden": "All hidden (worksheet)",
+  "exportPdfStudyTapeRevealed": "All revealed",
+  "exportPdfStudyTapeExclude": "Exclude tape",
+  "exportPdfWhiteboardTiling": "Multi-page A4 tiling",
+  "exportPdfWhiteboardTilingSub": "Split large whiteboards across printable A4 tiles, skipping empty areas",
+  "exportPdfRasterize": "Rasterized PDF (compatibility)",
+  "exportPdfRasterizeSub": "Render pages as high-DPI images for legacy printers and PDF viewers",
+
+  "librarySelectModeTooltip": "Select notebooks",
+  "librarySelectModeLabel": "Select",
+  "librarySelectedCount": "{count} selected",
+  "@librarySelectedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "librarySelectAll": "Select all",
+  "libraryClearSelection": "Clear",
+  "libraryBulkExportPdf": "Bulk Export PDF",
+  "libraryBulkExportSummary": "Export {count} selected notebooks to a folder",
+  "@libraryBulkExportSummary": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "libraryBulkExportPickFolder": "Choose folder",
+  "libraryBulkExportProgressTitle": "Exporting notebooks…",
+  "libraryBulkExportProgressDetail": "{completed} of {total}: {title}",
+  "@libraryBulkExportProgressDetail": {
+    "placeholders": {
+      "completed": {"type": "int"},
+      "total": {"type": "int"},
+      "title": {"type": "String"}
+    }
+  },
+  "libraryBulkExportDoneMessage": "Exported {count} PDF files to {folder}",
+  "@libraryBulkExportDoneMessage": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "folder": {"type": "String"}
+    }
+  },
+  "libraryBulkExportPartialMessage": "Exported {succeeded} PDFs ({failed} failed)",
+  "@libraryBulkExportPartialMessage": {
+    "placeholders": {
+      "succeeded": {"type": "int"},
+      "failed": {"type": "int"}
+    }
+  }
 }

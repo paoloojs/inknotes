@@ -22,6 +22,8 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.keepFoldersOnTop = true,
     this.onToggleViewMode,
     this.onToggleKeepFoldersOnTop,
+    this.selectionMode = false,
+    this.onToggleSelectionMode,
   });
 
   final TextEditingController searchController;
@@ -37,6 +39,8 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool keepFoldersOnTop;
   final VoidCallback? onToggleViewMode;
   final VoidCallback? onToggleKeepFoldersOnTop;
+  final bool selectionMode;
+  final VoidCallback? onToggleSelectionMode;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight + 1);
@@ -170,6 +174,25 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
           ),
+          if (onToggleSelectionMode != null)
+            Tooltip(
+              message: l10n.librarySelectModeTooltip,
+              child: IconButton(
+                key: const Key('library_select_mode_button'),
+                onPressed: onToggleSelectionMode,
+                visualDensity: VisualDensity.compact,
+                isSelected: selectionMode,
+                icon: Icon(
+                  Icons.checklist_rounded,
+                  size: 20,
+                  color: selectionMode
+                      ? (isDark
+                          ? const Color(0xFF60A5FA)
+                          : const Color(0xFF2563EB))
+                      : pillFg,
+                ),
+              ),
+            ),
         ],
         const SizedBox(width: 4),
         Tooltip(

@@ -1724,4 +1724,160 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shortcutStudyTape => 'Study Tape tool';
+
+  @override
+  String get shapeSectionStem => 'STEM Shapes';
+
+  @override
+  String get shapeVector => 'Vector';
+
+  @override
+  String get shapeCurlyBracket => 'Curly Bracket';
+
+  @override
+  String get shapePolyline => 'Polyline';
+
+  @override
+  String get shapeAxesFourQuadrant => '4 Quadrants';
+
+  @override
+  String get shapeAxesFirstQuadrant => '1st Quadrant';
+
+  @override
+  String get shapeBracketLeft => 'Left';
+
+  @override
+  String get shapeBracketRight => 'Right';
+
+  @override
+  String get shapeBracketTop => 'Top';
+
+  @override
+  String get shapeBracketBottom => 'Bottom';
+
+  @override
+  String get shapePolylineOpen => 'Open';
+
+  @override
+  String get shapePolylineClosed => 'Closed';
+
+  @override
+  String polylineHintStatus(int count) {
+    return 'Tap to add vertices ($count) • Double-tap or Enter to finish';
+  }
+
+  @override
+  String get polylineConfirmAction => 'Finish';
+
+  @override
+  String get polylineCloseLoopAction => 'Close shape';
+
+  @override
+  String get polylineUndoVertexAction => 'Undo point';
+
+  @override
+  String get exportPdfPageRangeLabel => 'Page range';
+
+  @override
+  String get exportPdfRangeAll => 'All';
+
+  @override
+  String exportPdfRangeCurrent(int page) {
+    return 'Current ($page)';
+  }
+
+  @override
+  String exportPdfRangeBookmarked(int count) {
+    return 'Bookmarked ($count)';
+  }
+
+  @override
+  String get exportPdfRangeCustom => 'Custom';
+
+  @override
+  String get exportPdfRangeCustomHint => 'e.g. 1-3, 5, 8';
+
+  @override
+  String exportPdfRangeCustomInvalid(int maxPage) {
+    return 'Enter valid pages between 1 and $maxPage';
+  }
+
+  @override
+  String get exportPdfStudyTapeLabel => 'Study Tape';
+
+  @override
+  String get exportPdfStudyTapeCurrent => 'Current state';
+
+  @override
+  String get exportPdfStudyTapeHidden => 'All hidden (worksheet)';
+
+  @override
+  String get exportPdfStudyTapeRevealed => 'All revealed';
+
+  @override
+  String get exportPdfStudyTapeExclude => 'Exclude tape';
+
+  @override
+  String get exportPdfWhiteboardTiling => 'Multi-page A4 tiling';
+
+  @override
+  String get exportPdfWhiteboardTilingSub =>
+      'Split large whiteboards across printable A4 tiles, skipping empty areas';
+
+  @override
+  String get exportPdfRasterize => 'Rasterized PDF (compatibility)';
+
+  @override
+  String get exportPdfRasterizeSub =>
+      'Render pages as high-DPI images for legacy printers and PDF viewers';
+
+  @override
+  String get librarySelectModeTooltip => 'Select notebooks';
+
+  @override
+  String get librarySelectModeLabel => 'Select';
+
+  @override
+  String librarySelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get librarySelectAll => 'Select all';
+
+  @override
+  String get libraryClearSelection => 'Clear';
+
+  @override
+  String get libraryBulkExportPdf => 'Bulk Export PDF';
+
+  @override
+  String libraryBulkExportSummary(int count) {
+    return 'Export $count selected notebooks to a folder';
+  }
+
+  @override
+  String get libraryBulkExportPickFolder => 'Choose folder';
+
+  @override
+  String get libraryBulkExportProgressTitle => 'Exporting notebooks…';
+
+  @override
+  String libraryBulkExportProgressDetail(
+    int completed,
+    int total,
+    String title,
+  ) {
+    return '$completed of $total: $title';
+  }
+
+  @override
+  String libraryBulkExportDoneMessage(int count, String folder) {
+    return 'Exported $count PDF files to $folder';
+  }
+
+  @override
+  String libraryBulkExportPartialMessage(int succeeded, int failed) {
+    return 'Exported $succeeded PDFs ($failed failed)';
+  }
 }

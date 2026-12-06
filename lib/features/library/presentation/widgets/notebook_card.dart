@@ -155,6 +155,10 @@ class NotebookCard extends StatelessWidget {
     required this.onRename,
     required this.onExportPdf,
     required this.onMoveToTrash,
+    this.selectionMode = false,
+    this.isSelected = false,
+    this.onToggleSelect,
+    this.onLongPress,
   });
 
   final Notebook notebook;
@@ -167,6 +171,10 @@ class NotebookCard extends StatelessWidget {
   final VoidCallback onRename;
   final VoidCallback onExportPdf;
   final VoidCallback onMoveToTrash;
+  final bool selectionMode;
+  final bool isSelected;
+  final VoidCallback? onToggleSelect;
+  final VoidCallback? onLongPress;
 
   void _handleAction(NotebookCardAction? action) {
     switch (action) {
@@ -211,18 +219,28 @@ class NotebookCard extends StatelessWidget {
     final subtitleColor =
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
+    final selectedBorderColor =
+        isDark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB);
+    final showSelectedHighlight = selectionMode && isSelected;
+
     return GestureDetector(
-      onSecondaryTapDown: (details) => _showContextMenu(context, details),
+      onSecondaryTapDown: selectionMode
+          ? null
+          : (details) => _showContextMenu(context, details),
       child: Material(
         color: cardBg,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
-          onTap: onOpen,
+          onTap: selectionMode ? (onToggleSelect ?? onOpen) : onOpen,
+          onLongPress: onLongPress,
           borderRadius: BorderRadius.circular(16),
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: borderColor),
+              border: Border.all(
+                color: showSelectedHighlight ? selectedBorderColor : borderColor,
+                width: showSelectedHighlight ? 2.0 : 1.0,
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.04),
@@ -264,28 +282,63 @@ class NotebookCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (notebook.isPinned)
+                        if (selectionMode || notebook.isPinned)
                           Align(
                             alignment: Alignment.topLeft,
                             child: Padding(
                               padding: const EdgeInsets.only(left: 10),
-                              child: Tooltip(
-                                message: l10n.notebookCardPinnedTooltip,
-                                child: Container(
-                                  key: Key(
-                                    'notebook_pinned_badge_${notebook.id}',
-                                  ),
-                                  padding: const EdgeInsets.all(4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.92),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: const Icon(
-                                    Icons.push_pin_rounded,
-                                    size: 13,
-                                    color: Color(0xFF1D4ED8),
-                                  ),
-                                ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (selectionMode) ...[
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        color:
+                                            Colors.white.withValues(alpha: 0.94),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: Checkbox(
+                                          key: Key(
+                                            'notebook_select_checkbox_${notebook.id}',
+                                          ),
+                                          value: isSelected,
+                                          onChanged: (_) =>
+                                              onToggleSelect?.call(),
+                                          visualDensity: VisualDensity.compact,
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          activeColor: const Color(0xFF2563EB),
+                                        ),
+                                      ),
+                                    ),
+                                    if (notebook.isPinned)
+                                      const SizedBox(width: 6),
+                                  ],
+                                  if (notebook.isPinned)
+                                    Tooltip(
+                                      message: l10n.notebookCardPinnedTooltip,
+                                      child: Container(
+                                        key: Key(
+                                          'notebook_pinned_badge_${notebook.id}',
+                                        ),
+                                        padding: const EdgeInsets.all(4),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.92),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: const Icon(
+                                          Icons.push_pin_rounded,
+                                          size: 13,
+                                          color: Color(0xFF1D4ED8),
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                           ),

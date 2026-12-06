@@ -20,6 +20,7 @@ import 'tools/eraser_hover.dart';
 import 'tools/geometry_tool_controller.dart';
 import 'tools/laser_trail.dart';
 import 'tools/lasso_selection_controller.dart';
+import 'tools/polyline_draft_controller.dart';
 
 export 'input_diagnostics.dart';
 export 'tools/laser_trail.dart' show LaserSample;
@@ -74,6 +75,8 @@ final class CanvasController implements CanvasHost {
     pageWidth: document.pageWidth,
     pageHeight: document.pageHeight,
   );
+  late final PolylineDraftController _polylineDraft =
+      PolylineDraftController(this);
   late final CanvasGestureRouter _gestureRouter = CanvasGestureRouter(
     host: this,
     diagnosticsTracker: _diagnosticsTracker,
@@ -84,6 +87,7 @@ final class CanvasController implements CanvasHost {
     spaceCutPreview: _spaceCutPreview,
     spaceCutActive: _spaceCutActive,
     geometryTool: _geometryTool,
+    polylineDraft: _polylineDraft,
   );
 
   Listenable get activeLayerListenable => _activeLayerSignal;
@@ -93,6 +97,7 @@ final class CanvasController implements CanvasHost {
       _spaceCutPreview;
   ValueListenable<bool> get spaceCutActiveListenable => _spaceCutActive;
   GeometryToolController get geometryTool => _geometryTool;
+  PolylineDraftController get polylineDraft => _polylineDraft;
   @override
   ValueNotifier<InputDiagnostics> get diagnostics =>
       _diagnosticsTracker.notifier;
@@ -364,6 +369,7 @@ final class CanvasController implements CanvasHost {
     _spaceCutActive.dispose();
     _laserTrail.dispose();
     _geometryTool.dispose();
+    _polylineDraft.dispose();
     inkCache.dispose();
     committedLayerVersion.dispose();
     _activeLayerSignal.dispose();

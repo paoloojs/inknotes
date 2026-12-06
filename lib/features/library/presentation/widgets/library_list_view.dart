@@ -30,6 +30,10 @@ class LibraryListView extends ConsumerWidget {
     required this.onExportNotebookPdf,
     required this.onMoveNotebookToTrash,
     this.onTogglePinned,
+    this.selectionMode = false,
+    this.selectedNotebookIds = const <String>{},
+    this.onToggleSelectNotebook,
+    this.onLongPressNotebook,
   });
 
   final bool isBusy;
@@ -46,6 +50,10 @@ class LibraryListView extends ConsumerWidget {
   final ValueChanged<Notebook> onExportNotebookPdf;
   final Future<void> Function(Notebook notebook) onMoveNotebookToTrash;
   final ValueChanged<Notebook>? onTogglePinned;
+  final bool selectionMode;
+  final Set<String> selectedNotebookIds;
+  final ValueChanged<Notebook>? onToggleSelectNotebook;
+  final ValueChanged<Notebook>? onLongPressNotebook;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -111,6 +119,14 @@ class LibraryListView extends ConsumerWidget {
               onRename: () => onRenameNotebook(nb),
               onExportPdf: () => onExportNotebookPdf(nb),
               onMoveToTrash: () => onMoveNotebookToTrash(nb),
+              selectionMode: selectionMode,
+              isSelected: selectedNotebookIds.contains(nb.id),
+              onToggleSelect: onToggleSelectNotebook == null
+                  ? null
+                  : () => onToggleSelectNotebook!(nb),
+              onLongPress: onLongPressNotebook == null
+                  ? null
+                  : () => onLongPressNotebook!(nb),
             );
           },
         ),
@@ -215,6 +231,10 @@ class _NotebookListRow extends StatelessWidget {
     required this.onRename,
     required this.onExportPdf,
     required this.onMoveToTrash,
+    this.selectionMode = false,
+    this.isSelected = false,
+    this.onToggleSelect,
+    this.onLongPress,
   });
 
   final Notebook notebook;
@@ -227,6 +247,10 @@ class _NotebookListRow extends StatelessWidget {
   final VoidCallback onRename;
   final VoidCallback onExportPdf;
   final VoidCallback onMoveToTrash;
+  final bool selectionMode;
+  final bool isSelected;
+  final VoidCallback? onToggleSelect;
+  final VoidCallback? onLongPress;
 
   void _handleAction(NotebookCardAction? action) {
     switch (action) {
@@ -266,32 +290,53 @@ class _NotebookListRow extends StatelessWidget {
     final pinColor =
         isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
 
+    final showSelectedHighlight = selectionMode && isSelected;
+    final selectedBorderColor =
+        isDark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB);
+
     return GestureDetector(
-      onSecondaryTapDown: (details) async => _handleAction(
-        await showNotebookContextMenu(
-          context,
-          details,
-          isPinned: notebook.isPinned,
-          includePinAction: true,
-        ),
-      ),
+      onSecondaryTapDown: selectionMode
+          ? null
+          : (details) async => _handleAction(
+                await showNotebookContextMenu(
+                  context,
+                  details,
+                  isPinned: notebook.isPinned,
+                  includePinAction: true,
+                ),
+              ),
       child: Material(
         color: isDark ? const Color(0xFF181F2B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
-          onTap: onOpen,
+          onTap: selectionMode ? (onToggleSelect ?? onOpen) : onOpen,
+          onLongPress: onLongPress,
           borderRadius: BorderRadius.circular(12),
           child: Container(
             padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color:
-                    isDark ? const Color(0xFF283347) : const Color(0xFFE2E8F0),
+                color: showSelectedHighlight
+                    ? selectedBorderColor
+                    : (isDark
+                        ? const Color(0xFF283347)
+                        : const Color(0xFFE2E8F0)),
+                width: showSelectedHighlight ? 2.0 : 1.0,
               ),
             ),
             child: Row(
               children: [
+                if (selectionMode) ...[
+                  Checkbox(
+                    key: Key('notebook_select_checkbox_${notebook.id}'),
+                    value: isSelected,
+                    onChanged: (_) => onToggleSelect?.call(),
+                    visualDensity: VisualDensity.compact,
+                    activeColor: const Color(0xFF2563EB),
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 Container(
                   width: 6,
                   height: 40,

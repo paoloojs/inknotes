@@ -36,6 +36,7 @@ class EditorKeyboardShortcutsHandler {
     this.onFitToContent,
     this.onToggleMinimap,
     this.onInsertEquation,
+    this.onConfirmActiveDraft,
     bool Function()? isControlPressed,
     bool Function()? isMetaPressed,
     bool Function()? isShiftPressed,
@@ -74,6 +75,7 @@ class EditorKeyboardShortcutsHandler {
   final VoidCallback? onFitToContent;
   final VoidCallback? onToggleMinimap;
   final VoidCallback? onInsertEquation;
+  final bool Function()? onConfirmActiveDraft;
 
   final bool Function() _isControlPressed;
   final bool Function() _isMetaPressed;
@@ -151,6 +153,13 @@ class EditorKeyboardShortcutsHandler {
     if (key == LogicalKeyboardKey.escape) {
       onEscape();
       return true;
+    }
+
+    if (!isShift &&
+        (key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter)) {
+      if (isReadOnly()) return false;
+      return onConfirmActiveDraft?.call() ?? false;
     }
 
     if (key == LogicalKeyboardKey.delete ||

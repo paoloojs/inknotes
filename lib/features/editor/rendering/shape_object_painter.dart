@@ -6,11 +6,38 @@ import '../../../core/ink_engine/ink_engine.dart';
 import '../domain/page_objects.dart';
 import 'shape_geometry.dart';
 
-/// Pure Flutter vector painter for all 21 2D/3D STEM [PresetShapeKind]s,
-/// supporting `lineStyle` (Solid/Dashed/Dotted), translucent fill, dashed
-/// 3D hidden edges, and `rotationRadians`.
+/// Pure Flutter vector painter for all 2D/3D & parametric STEM
+/// [PresetShapeKind]s, supporting `lineStyle` (Solid/Dashed/Dotted),
+/// translucent fill, dashed 3D hidden edges, and `rotationRadians`.
 abstract final class ShapeVectorPainter {
   static const double fillAlpha = 0.28;
+
+  static void drawShapeObject(
+    Canvas canvas,
+    ShapePageObject shape, {
+    required Rect bounds,
+    required bool isDarkBackground,
+    bool applyRotation = false,
+  }) {
+    drawShape(
+      canvas,
+      bounds: bounds,
+      kind: shape.shapeKind,
+      strokeColorArgb:
+          shape.resolvedStrokeColorArgb(isDarkBackground: isDarkBackground),
+      strokeWidth: shape.strokeWidth,
+      fillColorArgb: shape.fillColorArgb,
+      lineStyle: shape.lineStyle,
+      rotationRadians: applyRotation ? shape.rotationRadians : 0.0,
+      cartesianAxesMode: shape.cartesianAxesMode,
+      cartesianTickCount: shape.cartesianTickCount,
+      vectorStartNorm: shape.vectorStartNorm,
+      vectorEndNorm: shape.vectorEndNorm,
+      bracketOrientation: shape.bracketOrientation,
+      polylinePoints: shape.polylinePoints,
+      polylineClosed: shape.polylineClosed,
+    );
+  }
 
   static void drawShape(
     Canvas canvas, {
@@ -21,6 +48,13 @@ abstract final class ShapeVectorPainter {
     int? fillColorArgb,
     StrokeLineType lineStyle = StrokeLineType.solid,
     double rotationRadians = 0.0,
+    CartesianAxesMode cartesianAxesMode = CartesianAxesMode.fourQuadrant,
+    int cartesianTickCount = 4,
+    Vec2 vectorStartNorm = const Vec2(0.08, 0.85),
+    Vec2 vectorEndNorm = const Vec2(0.92, 0.15),
+    CurlyBracketOrientation bracketOrientation = CurlyBracketOrientation.left,
+    List<Vec2> polylinePoints = const <Vec2>[],
+    bool polylineClosed = false,
   }) {
     if (bounds.width < 1.0 && bounds.height < 1.0) return;
 
@@ -37,6 +71,13 @@ abstract final class ShapeVectorPainter {
       right: right,
       bottom: bottom,
       strokeWidth: strokeWidth,
+      cartesianAxesMode: cartesianAxesMode,
+      cartesianTickCount: cartesianTickCount,
+      vectorStartNorm: vectorStartNorm,
+      vectorEndNorm: vectorEndNorm,
+      bracketOrientation: bracketOrientation,
+      polylinePoints: polylinePoints,
+      polylineClosed: polylineClosed,
     );
 
     final hasRotation = rotationRadians.abs() > 1e-6;
@@ -233,15 +274,11 @@ final class SingleShapeObjectPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    ShapeVectorPainter.drawShape(
+    ShapeVectorPainter.drawShapeObject(
       canvas,
+      shape,
       bounds: Offset.zero & size,
-      kind: shape.shapeKind,
-      strokeColorArgb:
-          shape.resolvedStrokeColorArgb(isDarkBackground: isDarkBackground),
-      strokeWidth: shape.strokeWidth,
-      fillColorArgb: shape.fillColorArgb,
-      lineStyle: shape.lineStyle,
+      isDarkBackground: isDarkBackground,
     );
   }
 

@@ -135,6 +135,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       onFitToContent: _handleFitToContent,
       onToggleMinimap: _handleToggleMinimap,
       onInsertEquation: () => unawaited(_handleInsertEquation()),
+      onConfirmActiveDraft: _handleConfirmActiveDraft,
     );
     HardwareKeyboard.instance.addHandler(_shortcutsHandler.handleKeyEvent);
   }
@@ -341,8 +342,24 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     }
   }
 
+  bool _handleConfirmActiveDraft() {
+    if (!_notebookController.hasPages) return false;
+    final draft = _notebookController.currentPage.canvasController.polylineDraft;
+    if (!draft.isActive) return false;
+    draft.confirm();
+    return true;
+  }
+
   void _handleEscapeShortcut() {
     FocusManager.instance.primaryFocus?.unfocus();
+    if (_notebookController.hasPages) {
+      final draft =
+          _notebookController.currentPage.canvasController.polylineDraft;
+      if (draft.isActive) {
+        draft.cancel();
+        return;
+      }
+    }
     if (_isZenMode.value) {
       _setZenMode(false);
     }
@@ -547,11 +564,14 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       _notebookController.title,
       pageIndex + 1,
     );
+    final targetSession = _notebookController.pages[pageIndex];
     final options = await showDialog<PdfExportOptions>(
       context: context,
       builder: (_) => ExportPdfDialog(
         notebookTitle: pageTitle,
         pageCount: 1,
+        isWhiteboard: targetSession.isWhiteboard,
+        hasStudyTape: targetSession.objects.any((o) => o is TapePageObject),
       ),
     );
     if (!mounted || options == null) return;
@@ -626,14 +646,36 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     await _notebookController.flushPendingSaves();
     if (!mounted) return;
 
+    final bookmarkedIndices = <int>{
+      for (var i = 0; i < _notebookController.pages.length; i++)
+        if (_notebookController.pages[i].isBookmarked) i,
+    };
+    final hasStudyTape = _notebookController.pages.any(
+      (p) => p.objects.any((o) => o is TapePageObject),
+    );
     final options = await showDialog<PdfExportOptions>(
       context: context,
       builder: (_) => ExportPdfDialog(
         notebookTitle: _notebookController.title,
         pageCount: _notebookController.pageCount,
+        currentPageIndex: _notebookController.currentPageIndex,
+        bookmarkedPageIndices: bookmarkedIndices,
+        isWhiteboard: _notebookController.isWhiteboard,
+        hasStudyTape: hasStudyTape,
       ),
     );
     if (!mounted || options == null) return;
+
+    final selectedIndices = PdfPageRangeParser.resolvePageIndices(
+      options: options,
+      pageCount: _notebookController.pageCount,
+      currentPageIndex: _notebookController.currentPageIndex,
+      bookmarkedPageIndices: bookmarkedIndices,
+    );
+    if (selectedIndices.isEmpty) {
+      _showMessage(l10n.libraryNoPagesToExport);
+      return;
+    }
 
     final safeTitle = _notebookController.title
         .replaceAll(RegExp(r'[<>:"/\\|?*]'), '_')
@@ -641,10 +683,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
     _isExportingPdf = true;
     try {
-      await _notebookController.ensureAllPagesLoaded();
       final exportPages = <ExportablePageData>[];
-      for (final p in _notebookController.pages) {
-        exportPages.add(await _buildExportablePageData(p));
+      for (final idx in selectedIndices) {
+        await _notebookController.ensurePageLoaded(idx);
+        exportPages.add(
+          await _buildExportablePageData(_notebookController.pages[idx]),
+        );
       }
 
       final pdfBytes = await ref.read(pdfExportServiceProvider).buildPdfBytes(

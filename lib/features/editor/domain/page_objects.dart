@@ -2,8 +2,11 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import '../../../core/ink_engine/ink_engine.dart';
+import 'stem_shapes.dart';
 
-/// Preset geometric shapes (12 2D + 9 3D STEM) available in the Shapes tool.
+export 'stem_shapes.dart';
+
+/// Preset geometric shapes (12 2D + 9 3D STEM + parametric STEM) available in the Shapes tool.
 enum PresetShapeKind {
   // --- Page 1: 12 2D shapes ---
   line,
@@ -28,7 +31,12 @@ enum PresetShapeKind {
   cylinder,
   hollowCylinder,
   paraboloid,
-  frustum;
+  frustum,
+
+  // --- Parametric STEM shapes ---
+  vector,
+  curlyBracket,
+  polyline;
 
   static const List<PresetShapeKind> shapes2D = <PresetShapeKind>[
     line,
@@ -57,14 +65,25 @@ enum PresetShapeKind {
     frustum,
   ];
 
+  static const List<PresetShapeKind> shapesStem = <PresetShapeKind>[
+    cartesianAxes,
+    vector,
+    curlyBracket,
+    polyline,
+  ];
+
   bool get is3D => shapes3D.contains(this);
+
+  bool get isStem => shapesStem.contains(this);
 
   /// Open wireframe/path shapes that have no enclosed fill area.
   bool get isOpenPath =>
       this == line ||
       this == arrow ||
       this == parabola ||
-      this == cartesianAxes;
+      this == cartesianAxes ||
+      this == vector ||
+      this == curlyBracket;
 
   static PresetShapeKind fromName(String? value) {
     for (final v in values) {
@@ -245,6 +264,23 @@ sealed class PageObject {
                   ?.toInt(),
           colorFollowsTheme: (json['colorFollowsTheme'] as bool?) ?? false,
           lineStyle: _parseLineStyle(json['lineStyle'] as String?),
+          cartesianAxesMode:
+              CartesianAxesMode.fromName(json['axesMode'] as String?),
+          cartesianTickCount:
+              (json['axesTicks'] as num?)?.toInt().clamp(0, 12) ?? 4,
+          vectorStartNorm: _parseNormVec2(
+            json['vectorStart'],
+            const Vec2(0.08, 0.85),
+          ),
+          vectorEndNorm: _parseNormVec2(
+            json['vectorEnd'],
+            const Vec2(0.92, 0.15),
+          ),
+          bracketOrientation: CurlyBracketOrientation.fromName(
+            json['bracketOrientation'] as String?,
+          ),
+          polylinePoints: _parseNormVec2List(json['polylinePoints']),
+          polylineClosed: (json['polylineClosed'] as bool?) ?? false,
         ),
       'text' => TextPageObject(
           id: id,
@@ -327,6 +363,32 @@ sealed class PageObject {
     }
     return StrokeLineType.solid;
   }
+
+  static Vec2 _parseNormVec2(Object? raw, Vec2 fallback) {
+    if (raw is List && raw.length >= 2) {
+      final nx = (raw[0] as num?)?.toDouble();
+      final ny = (raw[1] as num?)?.toDouble();
+      if (nx != null && ny != null && nx.isFinite && ny.isFinite) {
+        return Vec2(nx.clamp(0.0, 1.0), ny.clamp(0.0, 1.0));
+      }
+    }
+    return fallback;
+  }
+
+  static List<Vec2> _parseNormVec2List(Object? raw) {
+    if (raw is! List) return const <Vec2>[];
+    final out = <Vec2>[];
+    for (final item in raw) {
+      if (item is List && item.length >= 2) {
+        final nx = (item[0] as num?)?.toDouble();
+        final ny = (item[1] as num?)?.toDouble();
+        if (nx != null && ny != null && nx.isFinite && ny.isFinite) {
+          out.add(Vec2(nx.clamp(0.0, 1.0), ny.clamp(0.0, 1.0)));
+        }
+      }
+    }
+    return out;
+  }
 }
 
 final class ShapePageObject extends PageObject {
@@ -345,6 +407,13 @@ final class ShapePageObject extends PageObject {
     this.fillColorArgb,
     this.colorFollowsTheme = false,
     this.lineStyle = StrokeLineType.solid,
+    this.cartesianAxesMode = CartesianAxesMode.fourQuadrant,
+    this.cartesianTickCount = 4,
+    this.vectorStartNorm = const Vec2(0.08, 0.85),
+    this.vectorEndNorm = const Vec2(0.92, 0.15),
+    this.bracketOrientation = CurlyBracketOrientation.left,
+    this.polylinePoints = const <Vec2>[],
+    this.polylineClosed = false,
   });
 
   final PresetShapeKind shapeKind;
@@ -353,6 +422,13 @@ final class ShapePageObject extends PageObject {
   final int? fillColorArgb;
   final bool colorFollowsTheme;
   final StrokeLineType lineStyle;
+  final CartesianAxesMode cartesianAxesMode;
+  final int cartesianTickCount;
+  final Vec2 vectorStartNorm;
+  final Vec2 vectorEndNorm;
+  final CurlyBracketOrientation bracketOrientation;
+  final List<Vec2> polylinePoints;
+  final bool polylineClosed;
 
   /// Alias for [fillColorArgb] (`null` = No fill).
   int? get fillColorValue => fillColorArgb;
@@ -378,6 +454,21 @@ final class ShapePageObject extends PageObject {
     return <(Vec2, Vec2)>[
       for (final (a, b) in segs) (_rotatePoint(a), _rotatePoint(b)),
     ];
+  }
+
+  List<(Vec2, Vec2)> _stemDataToSegments(StemShapeVectorData data) {
+    final segs = <(Vec2, Vec2)>[];
+    for (final stroke in data.visibleStrokes) {
+      final pts = stroke.points;
+      if (pts.length < 2) continue;
+      for (var i = 0; i < pts.length - 1; i++) {
+        segs.add((pts[i], pts[i + 1]));
+      }
+      if (stroke.closed && pts.length >= 3) {
+        segs.add((pts.last, pts.first));
+      }
+    }
+    return segs;
   }
 
   /// Builds a pure-Dart geometric target so [ScribbleDetector] can hit-test
@@ -422,15 +513,73 @@ final class ShapePageObject extends PageObject {
         );
 
       case PresetShapeKind.cartesianAxes:
+        final data = StemShapesGeometry.buildCartesianAxes(
+          left: left,
+          top: top,
+          right: right,
+          bottom: bottom,
+          strokeWidth: strokeWidth,
+          mode: cartesianAxesMode,
+          tickCount: cartesianTickCount,
+        );
         return ScribbleShapeTarget(
           id: id,
           bounds: hitBounds,
           isClosedArea: false,
           strokeWidth: strokeWidth,
-          segments: _rotateSegments(<(Vec2, Vec2)>[
-            (Vec2(left + width * 0.12, top), Vec2(left + width * 0.12, bottom - height * 0.12)),
-            (Vec2(left + width * 0.12, bottom - height * 0.12), Vec2(right, bottom - height * 0.12)),
-          ]),
+          segments: _rotateSegments(_stemDataToSegments(data)),
+        );
+
+      case PresetShapeKind.vector:
+        final data = StemShapesGeometry.buildVector(
+          left: left,
+          top: top,
+          right: right,
+          bottom: bottom,
+          strokeWidth: strokeWidth,
+          startNorm: vectorStartNorm,
+          endNorm: vectorEndNorm,
+        );
+        return ScribbleShapeTarget(
+          id: id,
+          bounds: hitBounds,
+          isClosedArea: false,
+          strokeWidth: strokeWidth,
+          segments: _rotateSegments(_stemDataToSegments(data)),
+        );
+
+      case PresetShapeKind.curlyBracket:
+        final data = StemShapesGeometry.buildCurlyBracket(
+          left: left,
+          top: top,
+          right: right,
+          bottom: bottom,
+          orientation: bracketOrientation,
+          stepsPerSegment: 6,
+        );
+        return ScribbleShapeTarget(
+          id: id,
+          bounds: hitBounds,
+          isClosedArea: false,
+          strokeWidth: strokeWidth,
+          segments: _rotateSegments(_stemDataToSegments(data)),
+        );
+
+      case PresetShapeKind.polyline:
+        final data = StemShapesGeometry.buildPolyline(
+          left: left,
+          top: top,
+          right: right,
+          bottom: bottom,
+          normalizedPoints: polylinePoints,
+          closed: polylineClosed,
+        );
+        return ScribbleShapeTarget(
+          id: id,
+          bounds: hitBounds,
+          isClosedArea: polylineClosed && data.fillPolygons.isNotEmpty,
+          strokeWidth: strokeWidth,
+          segments: _rotateSegments(_stemDataToSegments(data)),
         );
 
       case PresetShapeKind.parabola:
@@ -548,6 +697,13 @@ final class ShapePageObject extends PageObject {
     bool? colorFollowsTheme,
     StrokeLineType? lineStyle,
     double? rotationRadians,
+    CartesianAxesMode? cartesianAxesMode,
+    int? cartesianTickCount,
+    Vec2? vectorStartNorm,
+    Vec2? vectorEndNorm,
+    CurlyBracketOrientation? bracketOrientation,
+    List<Vec2>? polylinePoints,
+    bool? polylineClosed,
     bool clearFill = false,
   }) =>
       ShapePageObject(
@@ -565,6 +721,13 @@ final class ShapePageObject extends PageObject {
         colorFollowsTheme: colorFollowsTheme ?? this.colorFollowsTheme,
         lineStyle: lineStyle ?? this.lineStyle,
         rotationRadians: rotationRadians ?? this.rotationRadians,
+        cartesianAxesMode: cartesianAxesMode ?? this.cartesianAxesMode,
+        cartesianTickCount: cartesianTickCount ?? this.cartesianTickCount,
+        vectorStartNorm: vectorStartNorm ?? this.vectorStartNorm,
+        vectorEndNorm: vectorEndNorm ?? this.vectorEndNorm,
+        bracketOrientation: bracketOrientation ?? this.bracketOrientation,
+        polylinePoints: polylinePoints ?? this.polylinePoints,
+        polylineClosed: polylineClosed ?? this.polylineClosed,
       );
 
   @override
@@ -603,6 +766,26 @@ final class ShapePageObject extends PageObject {
         'colorFollowsTheme': colorFollowsTheme,
         if (lineStyle != StrokeLineType.solid) 'lineStyle': lineStyle.name,
         if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
+        if (shapeKind == PresetShapeKind.cartesianAxes ||
+            cartesianAxesMode != CartesianAxesMode.fourQuadrant)
+          'axesMode': cartesianAxesMode.name,
+        if (shapeKind == PresetShapeKind.cartesianAxes ||
+            cartesianTickCount != 4)
+          'axesTicks': cartesianTickCount,
+        if (shapeKind == PresetShapeKind.vector ||
+            vectorStartNorm != const Vec2(0.08, 0.85))
+          'vectorStart': <double>[vectorStartNorm.x, vectorStartNorm.y],
+        if (shapeKind == PresetShapeKind.vector ||
+            vectorEndNorm != const Vec2(0.92, 0.15))
+          'vectorEnd': <double>[vectorEndNorm.x, vectorEndNorm.y],
+        if (shapeKind == PresetShapeKind.curlyBracket ||
+            bracketOrientation != CurlyBracketOrientation.left)
+          'bracketOrientation': bracketOrientation.name,
+        if (polylinePoints.isNotEmpty)
+          'polylinePoints': <List<double>>[
+            for (final p in polylinePoints) <double>[p.x, p.y],
+          ],
+        if (polylineClosed) 'polylineClosed': true,
       };
 }
 

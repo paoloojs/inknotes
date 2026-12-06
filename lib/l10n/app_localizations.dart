@@ -3151,6 +3151,274 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Study Tape tool'**
   String get shortcutStudyTape;
+
+  /// No description provided for @shapeSectionStem.
+  ///
+  /// In en, this message translates to:
+  /// **'STEM Shapes'**
+  String get shapeSectionStem;
+
+  /// No description provided for @shapeVector.
+  ///
+  /// In en, this message translates to:
+  /// **'Vector'**
+  String get shapeVector;
+
+  /// No description provided for @shapeCurlyBracket.
+  ///
+  /// In en, this message translates to:
+  /// **'Curly Bracket'**
+  String get shapeCurlyBracket;
+
+  /// No description provided for @shapePolyline.
+  ///
+  /// In en, this message translates to:
+  /// **'Polyline'**
+  String get shapePolyline;
+
+  /// No description provided for @shapeAxesFourQuadrant.
+  ///
+  /// In en, this message translates to:
+  /// **'4 Quadrants'**
+  String get shapeAxesFourQuadrant;
+
+  /// No description provided for @shapeAxesFirstQuadrant.
+  ///
+  /// In en, this message translates to:
+  /// **'1st Quadrant'**
+  String get shapeAxesFirstQuadrant;
+
+  /// No description provided for @shapeBracketLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get shapeBracketLeft;
+
+  /// No description provided for @shapeBracketRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get shapeBracketRight;
+
+  /// No description provided for @shapeBracketTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Top'**
+  String get shapeBracketTop;
+
+  /// No description provided for @shapeBracketBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom'**
+  String get shapeBracketBottom;
+
+  /// No description provided for @shapePolylineOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get shapePolylineOpen;
+
+  /// No description provided for @shapePolylineClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get shapePolylineClosed;
+
+  /// No description provided for @polylineHintStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to add vertices ({count}) • Double-tap or Enter to finish'**
+  String polylineHintStatus(int count);
+
+  /// No description provided for @polylineConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish'**
+  String get polylineConfirmAction;
+
+  /// No description provided for @polylineCloseLoopAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Close shape'**
+  String get polylineCloseLoopAction;
+
+  /// No description provided for @polylineUndoVertexAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo point'**
+  String get polylineUndoVertexAction;
+
+  /// No description provided for @exportPdfPageRangeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Page range'**
+  String get exportPdfPageRangeLabel;
+
+  /// No description provided for @exportPdfRangeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get exportPdfRangeAll;
+
+  /// No description provided for @exportPdfRangeCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current ({page})'**
+  String exportPdfRangeCurrent(int page);
+
+  /// No description provided for @exportPdfRangeBookmarked.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarked ({count})'**
+  String exportPdfRangeBookmarked(int count);
+
+  /// No description provided for @exportPdfRangeCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get exportPdfRangeCustom;
+
+  /// No description provided for @exportPdfRangeCustomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 1-3, 5, 8'**
+  String get exportPdfRangeCustomHint;
+
+  /// No description provided for @exportPdfRangeCustomInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter valid pages between 1 and {maxPage}'**
+  String exportPdfRangeCustomInvalid(int maxPage);
+
+  /// No description provided for @exportPdfStudyTapeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Study Tape'**
+  String get exportPdfStudyTapeLabel;
+
+  /// No description provided for @exportPdfStudyTapeCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current state'**
+  String get exportPdfStudyTapeCurrent;
+
+  /// No description provided for @exportPdfStudyTapeHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'All hidden (worksheet)'**
+  String get exportPdfStudyTapeHidden;
+
+  /// No description provided for @exportPdfStudyTapeRevealed.
+  ///
+  /// In en, this message translates to:
+  /// **'All revealed'**
+  String get exportPdfStudyTapeRevealed;
+
+  /// No description provided for @exportPdfStudyTapeExclude.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude tape'**
+  String get exportPdfStudyTapeExclude;
+
+  /// No description provided for @exportPdfWhiteboardTiling.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-page A4 tiling'**
+  String get exportPdfWhiteboardTiling;
+
+  /// No description provided for @exportPdfWhiteboardTilingSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Split large whiteboards across printable A4 tiles, skipping empty areas'**
+  String get exportPdfWhiteboardTilingSub;
+
+  /// No description provided for @exportPdfRasterize.
+  ///
+  /// In en, this message translates to:
+  /// **'Rasterized PDF (compatibility)'**
+  String get exportPdfRasterize;
+
+  /// No description provided for @exportPdfRasterizeSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Render pages as high-DPI images for legacy printers and PDF viewers'**
+  String get exportPdfRasterizeSub;
+
+  /// No description provided for @librarySelectModeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Select notebooks'**
+  String get librarySelectModeTooltip;
+
+  /// No description provided for @librarySelectModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get librarySelectModeLabel;
+
+  /// No description provided for @librarySelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String librarySelectedCount(int count);
+
+  /// No description provided for @librarySelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get librarySelectAll;
+
+  /// No description provided for @libraryClearSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get libraryClearSelection;
+
+  /// No description provided for @libraryBulkExportPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Bulk Export PDF'**
+  String get libraryBulkExportPdf;
+
+  /// No description provided for @libraryBulkExportSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Export {count} selected notebooks to a folder'**
+  String libraryBulkExportSummary(int count);
+
+  /// No description provided for @libraryBulkExportPickFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folder'**
+  String get libraryBulkExportPickFolder;
+
+  /// No description provided for @libraryBulkExportProgressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Exporting notebooks…'**
+  String get libraryBulkExportProgressTitle;
+
+  /// No description provided for @libraryBulkExportProgressDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{completed} of {total}: {title}'**
+  String libraryBulkExportProgressDetail(
+    int completed,
+    int total,
+    String title,
+  );
+
+  /// No description provided for @libraryBulkExportDoneMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported {count} PDF files to {folder}'**
+  String libraryBulkExportDoneMessage(int count, String folder);
+
+  /// No description provided for @libraryBulkExportPartialMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported {succeeded} PDFs ({failed} failed)'**
+  String libraryBulkExportPartialMessage(int succeeded, int failed);
 }
 
 class _AppLocalizationsDelegate

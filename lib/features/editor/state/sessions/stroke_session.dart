@@ -425,6 +425,9 @@ final class StrokeSession implements GestureSession {
     _holdAnchorPos = null;
   }
 
+  /// Attempts to snap the in-progress freehand stroke into a clean uniform
+  /// geometric primitive (line, arrow, circle, ellipse, triangle, rectangle)
+  /// once the nib has remained stationary for [holdToShapeDuration].
   void _tryTriggerHoldToShape() {
     if (_isClosed ||
         _subState != _StrokeSubState.drawing ||
@@ -472,6 +475,9 @@ final class StrokeSession implements GestureSession {
     host.notifyActiveLayer();
   }
 
+  /// Interactively updates the snapped Hold-to-Shape primitive (e.g., line or
+  /// arrow tip, circle/ellipse radius, triangle vertex, or rectangle corner) as
+  /// the user continues dragging before pen-up.
   void _updateShapeAdjust(Vec2 pagePos) {
     final shape = _recognizedShape;
     final style = _activeStyle;

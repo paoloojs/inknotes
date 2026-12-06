@@ -28,8 +28,32 @@ final class ShapeGeometrySpec {
   final List<ShapePathPrimitive> hiddenStrokes;
 }
 
-/// Pure-Dart geometric generator for all 12 2D shapes and 9 3D STEM solids.
+/// Pure-Dart geometric generator for all 2D shapes, 3D STEM solids, and
+/// parametric STEM shapes.
 abstract final class ShapeGeometry {
+  static ShapeGeometrySpec buildForShape(
+    ShapePageObject shape, {
+    required double left,
+    required double top,
+    required double right,
+    required double bottom,
+  }) =>
+      build(
+        kind: shape.shapeKind,
+        left: left,
+        top: top,
+        right: right,
+        bottom: bottom,
+        strokeWidth: shape.strokeWidth,
+        cartesianAxesMode: shape.cartesianAxesMode,
+        cartesianTickCount: shape.cartesianTickCount,
+        vectorStartNorm: shape.vectorStartNorm,
+        vectorEndNorm: shape.vectorEndNorm,
+        bracketOrientation: shape.bracketOrientation,
+        polylinePoints: shape.polylinePoints,
+        polylineClosed: shape.polylineClosed,
+      );
+
   static ShapeGeometrySpec build({
     required PresetShapeKind kind,
     required double left,
@@ -37,6 +61,13 @@ abstract final class ShapeGeometry {
     required double right,
     required double bottom,
     required double strokeWidth,
+    CartesianAxesMode cartesianAxesMode = CartesianAxesMode.fourQuadrant,
+    int cartesianTickCount = 4,
+    Vec2 vectorStartNorm = const Vec2(0.08, 0.85),
+    Vec2 vectorEndNorm = const Vec2(0.92, 0.15),
+    CurlyBracketOrientation bracketOrientation = CurlyBracketOrientation.left,
+    List<Vec2> polylinePoints = const <Vec2>[],
+    bool polylineClosed = false,
   }) {
     final w = math.max(2.0, right - left);
     final h = math.max(2.0, bottom - top);
@@ -182,27 +213,52 @@ abstract final class ShapeGeometry {
         );
 
       case PresetShapeKind.cartesianAxes:
-        final ox = left + w * 0.12;
-        final oy = bottom - h * 0.12;
-        final head = math.min(math.min(w, h) * 0.15, math.max(6.0, strokeWidth * 3.0));
-        final headHalf = head * 0.65;
-        return ShapeGeometrySpec(
-          visibleStrokes: <ShapePathPrimitive>[
-            // Y-axis + top arrowhead
-            ShapePathPrimitive(<Vec2>[Vec2(ox, oy), Vec2(ox, top)]),
-            ShapePathPrimitive(<Vec2>[
-              Vec2(ox - headHalf, top + head),
-              Vec2(ox, top),
-              Vec2(ox + headHalf, top + head),
-            ]),
-            // X-axis + right arrowhead
-            ShapePathPrimitive(<Vec2>[Vec2(ox, oy), Vec2(right, oy)]),
-            ShapePathPrimitive(<Vec2>[
-              Vec2(right - head, oy - headHalf),
-              Vec2(right, oy),
-              Vec2(right - head, oy + headHalf),
-            ]),
-          ],
+        return _fromStemData(
+          StemShapesGeometry.buildCartesianAxes(
+            left: left,
+            top: top,
+            right: right,
+            bottom: bottom,
+            strokeWidth: strokeWidth,
+            mode: cartesianAxesMode,
+            tickCount: cartesianTickCount,
+          ),
+        );
+
+      case PresetShapeKind.vector:
+        return _fromStemData(
+          StemShapesGeometry.buildVector(
+            left: left,
+            top: top,
+            right: right,
+            bottom: bottom,
+            strokeWidth: strokeWidth,
+            startNorm: vectorStartNorm,
+            endNorm: vectorEndNorm,
+          ),
+        );
+
+      case PresetShapeKind.curlyBracket:
+        return _fromStemData(
+          StemShapesGeometry.buildCurlyBracket(
+            left: left,
+            top: top,
+            right: right,
+            bottom: bottom,
+            orientation: bracketOrientation,
+          ),
+        );
+
+      case PresetShapeKind.polyline:
+        return _fromStemData(
+          StemShapesGeometry.buildPolyline(
+            left: left,
+            top: top,
+            right: right,
+            bottom: bottom,
+            normalizedPoints: polylinePoints,
+            closed: polylineClosed,
+          ),
         );
 
       // ==================== 9 3D STEM SOLIDS ====================
@@ -473,6 +529,18 @@ abstract final class ShapeGeometry {
         );
     }
   }
+
+  static ShapeGeometrySpec _fromStemData(StemShapeVectorData data) =>
+      ShapeGeometrySpec(
+        fillPolygons: <ShapePathPrimitive>[
+          for (final p in data.fillPolygons)
+            ShapePathPrimitive(p.points, closed: p.closed),
+        ],
+        visibleStrokes: <ShapePathPrimitive>[
+          for (final s in data.visibleStrokes)
+            ShapePathPrimitive(s.points, closed: s.closed),
+        ],
+      );
 
   static List<Vec2> _ellipseArc(
     double cx,

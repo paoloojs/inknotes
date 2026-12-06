@@ -1736,4 +1736,160 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get shortcutStudyTape => 'Strumento Nastro di studio';
+
+  @override
+  String get shapeSectionStem => 'Forme STEM';
+
+  @override
+  String get shapeVector => 'Vettore';
+
+  @override
+  String get shapeCurlyBracket => 'Parentesi graffa';
+
+  @override
+  String get shapePolyline => 'Polilinea';
+
+  @override
+  String get shapeAxesFourQuadrant => '4 Quadranti';
+
+  @override
+  String get shapeAxesFirstQuadrant => '1° Quadrante';
+
+  @override
+  String get shapeBracketLeft => 'Sinistra';
+
+  @override
+  String get shapeBracketRight => 'Destra';
+
+  @override
+  String get shapeBracketTop => 'Alto';
+
+  @override
+  String get shapeBracketBottom => 'Basso';
+
+  @override
+  String get shapePolylineOpen => 'Aperta';
+
+  @override
+  String get shapePolylineClosed => 'Chiusa';
+
+  @override
+  String polylineHintStatus(int count) {
+    return 'Tocca per aggiungere vertici ($count) • Doppio tocco o Invio per terminare';
+  }
+
+  @override
+  String get polylineConfirmAction => 'Conferma';
+
+  @override
+  String get polylineCloseLoopAction => 'Chiudi';
+
+  @override
+  String get polylineUndoVertexAction => 'Annulla punto';
+
+  @override
+  String get exportPdfPageRangeLabel => 'Intervallo pagine';
+
+  @override
+  String get exportPdfRangeAll => 'Tutte';
+
+  @override
+  String exportPdfRangeCurrent(int page) {
+    return 'Corrente ($page)';
+  }
+
+  @override
+  String exportPdfRangeBookmarked(int count) {
+    return 'Segnalibri ($count)';
+  }
+
+  @override
+  String get exportPdfRangeCustom => 'Personalizzato';
+
+  @override
+  String get exportPdfRangeCustomHint => 'es. 1-3, 5, 8';
+
+  @override
+  String exportPdfRangeCustomInvalid(int maxPage) {
+    return 'Inserisci pagine valide tra 1 e $maxPage';
+  }
+
+  @override
+  String get exportPdfStudyTapeLabel => 'Nastro di studio';
+
+  @override
+  String get exportPdfStudyTapeCurrent => 'Stato attuale';
+
+  @override
+  String get exportPdfStudyTapeHidden => 'Tutti nascosti (verifica)';
+
+  @override
+  String get exportPdfStudyTapeRevealed => 'Tutti rivelati';
+
+  @override
+  String get exportPdfStudyTapeExclude => 'Escludi nastro';
+
+  @override
+  String get exportPdfWhiteboardTiling => 'Suddivisione multi-pagina A4';
+
+  @override
+  String get exportPdfWhiteboardTilingSub =>
+      'Suddivide lavagne grandi in pagine A4 stampabili, saltando le aree vuote';
+
+  @override
+  String get exportPdfRasterize => 'PDF rasterizzato (compatibilità)';
+
+  @override
+  String get exportPdfRasterizeSub =>
+      'Renderizza le pagine come immagini ad alta risoluzione per stampanti e viewer legacy';
+
+  @override
+  String get librarySelectModeTooltip => 'Seleziona quaderni';
+
+  @override
+  String get librarySelectModeLabel => 'Seleziona';
+
+  @override
+  String librarySelectedCount(int count) {
+    return '$count selezionati';
+  }
+
+  @override
+  String get librarySelectAll => 'Seleziona tutto';
+
+  @override
+  String get libraryClearSelection => 'Deseleziona';
+
+  @override
+  String get libraryBulkExportPdf => 'Esporta PDF multipli';
+
+  @override
+  String libraryBulkExportSummary(int count) {
+    return 'Esporta $count quaderni selezionati in una cartella';
+  }
+
+  @override
+  String get libraryBulkExportPickFolder => 'Scegli cartella';
+
+  @override
+  String get libraryBulkExportProgressTitle => 'Esportazione quaderni…';
+
+  @override
+  String libraryBulkExportProgressDetail(
+    int completed,
+    int total,
+    String title,
+  ) {
+    return '$completed di $total: $title';
+  }
+
+  @override
+  String libraryBulkExportDoneMessage(int count, String folder) {
+    return 'Esportati $count file PDF in $folder';
+  }
+
+  @override
+  String libraryBulkExportPartialMessage(int succeeded, int failed) {
+    return 'Esportati $succeeded PDF ($failed non riusciti)';
+  }
 }

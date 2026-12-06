@@ -30,6 +30,10 @@ class LibraryGridView extends ConsumerWidget {
     required this.onExportNotebookPdf,
     required this.onMoveNotebookToTrash,
     this.onTogglePinned,
+    this.selectionMode = false,
+    this.selectedNotebookIds = const <String>{},
+    this.onToggleSelectNotebook,
+    this.onLongPressNotebook,
   });
 
   final bool isBusy;
@@ -46,6 +50,10 @@ class LibraryGridView extends ConsumerWidget {
   final ValueChanged<Notebook> onExportNotebookPdf;
   final Future<void> Function(Notebook notebook) onMoveNotebookToTrash;
   final ValueChanged<Notebook>? onTogglePinned;
+  final bool selectionMode;
+  final Set<String> selectedNotebookIds;
+  final ValueChanged<Notebook>? onToggleSelectNotebook;
+  final ValueChanged<Notebook>? onLongPressNotebook;
 
   Widget _buildNotebookGridSliver(
     WidgetRef ref,
@@ -85,6 +93,14 @@ class LibraryGridView extends ConsumerWidget {
               onRename: () => onRenameNotebook(nb),
               onExportPdf: () => onExportNotebookPdf(nb),
               onMoveToTrash: () => onMoveNotebookToTrash(nb),
+              selectionMode: selectionMode,
+              isSelected: selectedNotebookIds.contains(nb.id),
+              onToggleSelect: onToggleSelectNotebook == null
+                  ? null
+                  : () => onToggleSelectNotebook!(nb),
+              onLongPress: onLongPressNotebook == null
+                  ? null
+                  : () => onLongPressNotebook!(nb),
             );
           },
           childCount: items.length,

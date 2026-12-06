@@ -24,10 +24,11 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('Extended 2D + 3D STEM Shapes — Models, Geometry, Lasso & PDF', () {
-    test('PresetShapeKind exposes 12 2D shapes and 9 3D STEM solids', () {
+    test('PresetShapeKind exposes 12 2D shapes, 9 3D solids, and 4 STEM shapes', () {
       expect(PresetShapeKind.shapes2D.length, 12);
       expect(PresetShapeKind.shapes3D.length, 9);
-      expect(PresetShapeKind.values.length, 21);
+      expect(PresetShapeKind.shapesStem.length, 4);
+      expect(PresetShapeKind.values.length, 24);
       for (final kind in PresetShapeKind.shapes2D) {
         expect(kind.is3D, isFalse);
       }

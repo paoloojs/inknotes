@@ -60,6 +60,37 @@ class _ShapeFloatingToolbarState extends State<ShapeFloatingToolbar> {
     widget.onUpdate(widget.shape.copyWith(lineStyle: next));
   }
 
+  void _toggleAxesMode() {
+    final next = widget.shape.cartesianAxesMode == CartesianAxesMode.fourQuadrant
+        ? CartesianAxesMode.firstQuadrant
+        : CartesianAxesMode.fourQuadrant;
+    widget.onUpdate(widget.shape.copyWith(cartesianAxesMode: next));
+  }
+
+  void _cycleBracketOrientation() {
+    final values = CurlyBracketOrientation.values;
+    final next =
+        values[(widget.shape.bracketOrientation.index + 1) % values.length];
+    widget.onUpdate(widget.shape.copyWith(bracketOrientation: next));
+  }
+
+  void _togglePolylineClosed() {
+    widget.onUpdate(
+      widget.shape.copyWith(polylineClosed: !widget.shape.polylineClosed),
+    );
+  }
+
+  String _bracketOrientationTooltip(
+    AppLocalizations l10n,
+    CurlyBracketOrientation orientation,
+  ) =>
+      switch (orientation) {
+        CurlyBracketOrientation.left => l10n.shapeBracketLeft,
+        CurlyBracketOrientation.right => l10n.shapeBracketRight,
+        CurlyBracketOrientation.top => l10n.shapeBracketTop,
+        CurlyBracketOrientation.bottom => l10n.shapeBracketBottom,
+      };
+
   Future<void> _openColorPicker({
     required bool forFill,
     required bool emphasizeSave,
@@ -248,6 +279,45 @@ class _ShapeFloatingToolbarState extends State<ShapeFloatingToolbar> {
                       : null,
                   onTap: () => _toggleSub(_ShapeBarSubPopover.fillColor),
                 ),
+
+                // 6b. Contextual parametric STEM shape controls
+                if (shape.shapeKind == PresetShapeKind.cartesianAxes)
+                  _ShapeBarIconButton(
+                    key: Key('shape_bar_axes_mode_${shape.id}'),
+                    icon: shape.cartesianAxesMode ==
+                            CartesianAxesMode.fourQuadrant
+                        ? Icons.grid_4x4_rounded
+                        : Icons.stacked_line_chart_rounded,
+                    tooltip: shape.cartesianAxesMode ==
+                            CartesianAxesMode.fourQuadrant
+                        ? l10n.shapeAxesFirstQuadrant
+                        : l10n.shapeAxesFourQuadrant,
+                    active: shape.cartesianAxesMode ==
+                        CartesianAxesMode.firstQuadrant,
+                    onTap: _toggleAxesMode,
+                  ),
+                if (shape.shapeKind == PresetShapeKind.curlyBracket)
+                  _ShapeBarIconButton(
+                    key: Key('shape_bar_bracket_orient_${shape.id}'),
+                    icon: Icons.rotate_right_rounded,
+                    tooltip: _bracketOrientationTooltip(
+                      l10n,
+                      shape.bracketOrientation,
+                    ),
+                    onTap: _cycleBracketOrientation,
+                  ),
+                if (shape.shapeKind == PresetShapeKind.polyline)
+                  _ShapeBarIconButton(
+                    key: Key('shape_bar_polyline_closed_${shape.id}'),
+                    icon: shape.polylineClosed
+                        ? Icons.pentagon_outlined
+                        : Icons.polyline_rounded,
+                    tooltip: shape.polylineClosed
+                        ? l10n.shapePolylineOpen
+                        : l10n.shapePolylineClosed,
+                    active: shape.polylineClosed,
+                    onTap: _togglePolylineClosed,
+                  ),
 
                 // 7. Delete
                 _ShapeBarIconButton(

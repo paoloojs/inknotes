@@ -6,6 +6,7 @@ import '../models/stroke_point.dart';
 /// Geometric primitive recognized by "Draw and Hold" (Hold-to-Shape).
 enum RecognizedShapeKind {
   line,
+  arrow,
   circle,
   ellipse,
   triangle,
@@ -49,6 +50,34 @@ final class RecognizedShape {
   /// to the stylus tip that tracks the cursor freely while the other 2 remain locked.
   final int activeVertexIndex;
 
+  /// Convenience alias for [anchor] (line/arrow start point).
+  Vec2 get start => anchor;
+
+  /// Convenience alias for [handle] (line/arrow tip point).
+  Vec2 get end => handle;
+
+  /// Computes symmetric arrowhead wing endpoints for a vector from [start] to [end].
+  static ({Vec2 left, Vec2 right}) arrowHeadWings(Vec2 start, Vec2 end) {
+    final dx = end.x - start.x;
+    final dy = end.y - start.y;
+    final shaftLen = math.sqrt(dx * dx + dy * dy);
+    if (shaftLen <= 1e-6) {
+      return (left: end, right: end);
+    }
+    final headLen = math.min(math.max(12.0, shaftLen * 0.18), 28.0);
+    const wingHalfAngle = 28.0 * math.pi / 180.0; // ~0.49 rad
+    final backAngle = math.atan2(-dy, -dx);
+    final left = Vec2(
+      end.x + math.cos(backAngle + wingHalfAngle) * headLen,
+      end.y + math.sin(backAngle + wingHalfAngle) * headLen,
+    );
+    final right = Vec2(
+      end.x + math.cos(backAngle - wingHalfAngle) * headLen,
+      end.y + math.sin(backAngle - wingHalfAngle) * headLen,
+    );
+    return (left: left, right: right);
+  }
+
   /// Regenerates the shape adjusted to a new live pointer [newHandle] while
   /// the user continues holding & dragging before lifting the pen.
   RecognizedShape adjustedTo(Vec2 newHandle) {
@@ -64,6 +93,21 @@ final class RecognizedShape {
           radiusY: (snapped.y - anchor.y).abs() * 0.5,
           rotationRadians: math.atan2(snapped.y - anchor.y, snapped.x - anchor.x),
           vertices: <Vec2>[anchor, snapped],
+          averagePressure: averagePressure,
+        );
+
+      case RecognizedShapeKind.arrow:
+        final snapped = HoldToShapeRecognizer.snapLineEndpoint(anchor, newHandle);
+        final wings = arrowHeadWings(anchor, snapped);
+        return RecognizedShape(
+          kind: kind,
+          anchor: anchor,
+          handle: snapped,
+          center: Vec2.lerp(anchor, snapped, 0.5),
+          radiusX: (snapped.x - anchor.x).abs() * 0.5,
+          radiusY: (snapped.y - anchor.y).abs() * 0.5,
+          rotationRadians: math.atan2(snapped.y - anchor.y, snapped.x - anchor.x),
+          vertices: <Vec2>[anchor, snapped, wings.left, wings.right],
           averagePressure: averagePressure,
         );
 
@@ -155,6 +199,29 @@ final class RecognizedShape {
       case RecognizedShapeKind.line:
         return _sampleSegment(anchor, handle, p, step: 4.0);
 
+      case RecognizedShapeKind.arrow:
+        final wings = arrowHeadWings(anchor, handle);
+        final segments = <(Vec2, Vec2)>[
+          (anchor, handle),
+          (handle, wings.left),
+          (wings.left, handle),
+          (handle, wings.right),
+        ];
+        final pts = <StrokePoint>[];
+        var ts = 0;
+        for (final (a, b) in segments) {
+          final segPts = _sampleSegment(a, b, p, step: 4.0, startTs: ts);
+          if (pts.isNotEmpty && segPts.isNotEmpty) {
+            pts.addAll(segPts.skip(1));
+          } else {
+            pts.addAll(segPts);
+          }
+          if (pts.isNotEmpty) {
+            ts = pts.last.timestampMicros;
+          }
+        }
+        return pts;
+
       case RecognizedShapeKind.circle:
       case RecognizedShapeKind.ellipse:
         const segments = 72;
@@ -219,6 +286,122 @@ final class RecognizedShape {
 
 /// Pure-Dart geometric classifier for "Disegna e tieni premuto" (Hold-to-Shape).
 abstract final class HoldToShapeRecognizer {
+  /// Maximum ratio between total stroke path length and convex-hull perimeter
+  /// allowed for single-loop closed shapes (rejects multi-loop spirals and
+  /// cursive handwriting).
+  static const double maxClosedPathToHullRatio = 1.25;
+
+  /// Computes the 2D convex hull of [points] in counter-clockwise order using
+  /// Andrew's monotone chain (`O(n log n)`), deduplicating identical vertices
+  /// and filtering collinear edge points.
+  static List<Vec2> computeConvexHull(List<Vec2> points) {
+    if (points.length <= 1) return List<Vec2>.of(points);
+
+    final sorted = List<Vec2>.of(points)
+      ..sort((a, b) {
+        final cmpX = a.x.compareTo(b.x);
+        if (cmpX != 0) return cmpX;
+        return a.y.compareTo(b.y);
+      });
+
+    final unique = <Vec2>[sorted.first];
+    for (var i = 1; i < sorted.length; i++) {
+      if (sorted[i].distanceSquaredTo(unique.last) > 1e-12) {
+        unique.add(sorted[i]);
+      }
+    }
+    if (unique.length <= 2) return unique;
+
+    double cross(Vec2 o, Vec2 a, Vec2 b) =>
+        (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+
+    final lower = <Vec2>[];
+    for (final p in unique) {
+      while (lower.length >= 2 &&
+          cross(lower[lower.length - 2], lower.last, p) <= 1e-9) {
+        lower.removeLast();
+      }
+      lower.add(p);
+    }
+
+    final upper = <Vec2>[];
+    for (var i = unique.length - 1; i >= 0; i--) {
+      final p = unique[i];
+      while (upper.length >= 2 &&
+          cross(upper[upper.length - 2], upper.last, p) <= 1e-9) {
+        upper.removeLast();
+      }
+      upper.add(p);
+    }
+
+    lower.removeLast();
+    upper.removeLast();
+    return <Vec2>[...lower, ...upper];
+  }
+
+  /// Sum of edge lengths around a closed convex [hull].
+  static double hullPerimeter(List<Vec2> hull) {
+    if (hull.length < 2) return 0.0;
+    var perimeter = 0.0;
+    for (var i = 0; i < hull.length; i++) {
+      perimeter += hull[i].distanceTo(hull[(i + 1) % hull.length]);
+    }
+    return perimeter;
+  }
+
+  /// Ratio between polyline path length of [points] and its convex-hull
+  /// perimeter (`double.infinity` if the hull is degenerate).
+  static double pathToHullPerimeterRatio(List<Vec2> points) {
+    if (points.length < 2) return double.infinity;
+    var pathLen = 0.0;
+    for (var i = 1; i < points.length; i++) {
+      pathLen += points[i].distanceTo(points[i - 1]);
+    }
+    final hull = computeConvexHull(points);
+    final perimeter = hullPerimeter(hull);
+    if (perimeter <= 1e-3) return double.infinity;
+    return pathLen / perimeter;
+  }
+
+  /// Closes an open polygon candidate [corners] by intersecting the initial
+  /// and final edge tangents when the endpoint gap is within `(2.0, maxGap]`,
+  /// clamped safely to [maxExtension] from the gap midpoint.
+  static List<Vec2> closePolygonWithTangents(
+    List<Vec2> corners,
+    List<Vec2> strokePoints, {
+    required double maxGap,
+    required double maxExtension,
+  }) {
+    if (corners.length < 4) return corners;
+    final gap = corners.first.distanceTo(corners.last);
+    if (gap <= 2.0 || gap > maxGap) return corners;
+
+    final p0 = corners.first;
+    final p1 = corners.last;
+    final mid = Vec2.lerp(p0, p1, 0.5);
+    final inner = corners.sublist(1, corners.length - 1);
+
+    final tStart = (corners[1] - p0).normalized();
+    final tEnd = (p1 - corners[corners.length - 2]).normalized();
+    if (tStart.lengthSquared <= 1e-9 || tEnd.lengthSquared <= 1e-9) {
+      return <Vec2>[mid, ...inner];
+    }
+
+    final det = tStart.x * tEnd.y - tStart.y * tEnd.x;
+    if (det.abs() >= 0.18) {
+      final dx = p1.x - p0.x;
+      final dy = p1.y - p0.y;
+      final s = (dx * tEnd.y - dy * tEnd.x) / det;
+      final ix = Vec2(p0.x + tStart.x * s, p0.y + tStart.y * s);
+      if (ix.x.isFinite &&
+          ix.y.isFinite &&
+          ix.distanceTo(mid) <= maxExtension) {
+        return <Vec2>[ix, ...inner];
+      }
+    }
+
+    return <Vec2>[mid, ...inner];
+  }
   /// Snaps line angle to multiples of 45 degrees (0, 45, 90, 135, 180...) when
   /// within [toleranceDegrees].
   static Vec2 snapLineEndpoint(
@@ -302,9 +485,24 @@ abstract final class HoldToShapeRecognizer {
       }
     }
 
+    // 1b. Check single-stroke Freehand Arrow (shaft + V/chevron arrowhead).
+    final arrow = _tryRecognizeArrow(positions, pathLen, avgPressure);
+    if (arrow != null) {
+      return arrow;
+    }
+
     // 2. Closed shape candidates: start and end must be reasonably close.
     final closeThreshold = math.max(26.0, diag * 0.36);
     if (chordLen > closeThreshold || pathLen < 65.0) {
+      return null;
+    }
+
+    // Single-loop anti-false-positive guard: reject multi-loop spirals,
+    // cursive words, and overlapping scribbles whose path length significantly
+    // exceeds their convex-hull perimeter.
+    final hull = computeConvexHull(positions);
+    final hullPerim = hullPerimeter(hull);
+    if (hullPerim <= 1e-3 || pathLen / hullPerim > maxClosedPathToHullRatio) {
       return null;
     }
 
@@ -322,8 +520,13 @@ abstract final class HoldToShapeRecognizer {
     }
     final avgEllipseErr = sumRadialErr / positions.length;
 
-    // Simplify closed outline via Douglas-Peucker to detect polygon corners.
-    final corners = _extractClosedCorners(positions, epsilon: math.max(8.0, diag * 0.085));
+    // Simplify closed outline via Douglas-Peucker + tangent-guided closure.
+    final corners = _extractClosedCorners(
+      positions,
+      epsilon: math.max(8.0, diag * 0.085),
+      closeThreshold: closeThreshold,
+      diag: diag,
+    );
 
     // 2a. Triangle (3 corners and worse ellipse fit than triangle fit).
     //     Lock the 2 vertices farthest from the stylus tip and bind the 3rd
@@ -396,6 +599,107 @@ abstract final class HoldToShapeRecognizer {
     }
 
     return null;
+  }
+
+  /// Detects a continuous single-stroke freehand arrow consisting of a straight
+  /// (or gently curved) shaft from `start` to `tip`, followed by a V/chevron
+  /// arrowhead at `tip`.
+  static RecognizedShape? _tryRecognizeArrow(
+    List<Vec2> positions,
+    double pathLen,
+    double avgPressure,
+  ) {
+    final n = positions.length;
+    final minTipIdx = math.max(2, (n * 0.35).floor());
+    final maxTipIdx = n - 3;
+    if (minTipIdx > maxTipIdx) return null;
+
+    final start = positions.first;
+    final end = positions.last;
+
+    var tipIdx = minTipIdx;
+    var maxTipDistSq = -1.0;
+    for (var i = minTipIdx; i <= maxTipIdx; i++) {
+      final dSq = start.distanceSquaredTo(positions[i]);
+      if (dSq > maxTipDistSq) {
+        maxTipDistSq = dSq;
+        tipIdx = i;
+      }
+    }
+
+    final tip = positions[tipIdx];
+    final shaftLen = start.distanceTo(tip);
+    if (shaftLen < 30.0) return null;
+    if (end.distanceTo(start) < shaftLen * 0.35) return null;
+
+    var shaftPathLen = 0.0;
+    var maxDevSq = 0.0;
+    for (var i = 0; i <= tipIdx; i++) {
+      if (i > 0) {
+        shaftPathLen += positions[i].distanceTo(positions[i - 1]);
+      }
+      final dSq =
+          GeometryUtils.pointToSegmentDistanceSquared(positions[i], start, tip);
+      if (dSq > maxDevSq) maxDevSq = dSq;
+    }
+    if (shaftPathLen / shaftLen > 1.25) return null;
+    final maxDev = math.sqrt(maxDevSq);
+    if (maxDev > math.max(12.0, shaftLen * 0.14)) return null;
+
+    final suffixCount = n - 1 - tipIdx;
+    if (suffixCount < 2) return null;
+
+    final shaftDir = (tip - start) / shaftLen;
+    var minAlong = double.infinity;
+    var maxAlong = double.negativeInfinity;
+    var minLat = double.infinity;
+    var maxLat = double.negativeInfinity;
+    var maxSuffixDist = 0.0;
+    Vec2? firstSignificant;
+
+    for (var i = tipIdx + 1; i < n; i++) {
+      final rel = positions[i] - tip;
+      final dist = rel.length;
+      if (dist > maxSuffixDist) maxSuffixDist = dist;
+      if (firstSignificant == null && dist >= 4.0) {
+        firstSignificant = positions[i];
+      }
+
+      final along = rel.dot(shaftDir);
+      final lateral = rel.x * (-shaftDir.y) + rel.y * shaftDir.x;
+      if (along < minAlong) minAlong = along;
+      if (along > maxAlong) maxAlong = along;
+      if (lateral < minLat) minLat = lateral;
+      if (lateral > maxLat) maxLat = lateral;
+    }
+
+    if (minAlong > -math.max(6.0, shaftLen * 0.06)) return null;
+    if (maxAlong > math.max(8.0, shaftLen * 0.14)) return null;
+    if (maxSuffixDist < 7.0 ||
+        maxSuffixDist > math.max(shaftLen * 0.58, 65.0)) {
+      return null;
+    }
+    if (minLat > -3.5 || maxLat < 3.5) return null;
+    if (maxLat - minLat > shaftLen * 0.85) return null;
+    if (firstSignificant == null) return null;
+
+    final turnDir = (firstSignificant - tip).normalized();
+    if (turnDir.dot(shaftDir) >= -0.20) return null;
+
+    final snappedTip = snapLineEndpoint(start, tip);
+    final wings = RecognizedShape.arrowHeadWings(start, snappedTip);
+    return RecognizedShape(
+      kind: RecognizedShapeKind.arrow,
+      anchor: start,
+      handle: snappedTip,
+      center: Vec2.lerp(start, snappedTip, 0.5),
+      radiusX: (snappedTip.x - start.x).abs() * 0.5,
+      radiusY: (snappedTip.y - start.y).abs() * 0.5,
+      rotationRadians:
+          math.atan2(snappedTip.y - start.y, snappedTip.x - start.x),
+      vertices: <Vec2>[start, snappedTip, wings.left, wings.right],
+      averagePressure: avgPressure,
+    );
   }
 
   /// Fits an exact 90-degree rectangle (or square when aspect ratio is close to
@@ -547,14 +851,25 @@ abstract final class HoldToShapeRecognizer {
   static List<Vec2> _extractClosedCorners(
     List<Vec2> pts, {
     required double epsilon,
+    required double closeThreshold,
+    required double diag,
   }) {
     if (pts.length < 4) return pts;
     final simplified = _rdpOpen(pts, epsilon);
     if (simplified.length <= 3) return simplified;
 
-    // Merge last vertex into first if closed loop endpoints coincide.
-    final out = List<Vec2>.of(simplified);
-    if (out.length > 3 && out.first.distanceTo(out.last) < epsilon * 1.5) {
+    // Close an open gap via tangent-guided intersection when present;
+    // otherwise merge coinciding endpoints directly.
+    var out = List<Vec2>.of(simplified);
+    final gap = out.first.distanceTo(out.last);
+    if (out.length >= 4 && gap > 2.0 && gap <= closeThreshold) {
+      out = closePolygonWithTangents(
+        out,
+        pts,
+        maxGap: closeThreshold,
+        maxExtension: math.max(closeThreshold * 0.85, diag * 0.25),
+      );
+    } else if (out.length > 3 && gap < epsilon * 1.5) {
       out.removeLast();
     }
 

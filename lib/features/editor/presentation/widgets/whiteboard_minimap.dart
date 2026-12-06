@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/ink_engine/ink_engine.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
@@ -357,20 +358,99 @@ final class _WhiteboardMinimapPainter extends CustomPainter {
           final strokeColor = Color(
             shape.resolvedStrokeColorArgb(isDarkBackground: isDarkPaper),
           );
-          if (shape.fillColorArgb != null) {
+          if (shape.shapeKind == PresetShapeKind.polyline &&
+              shape.polylinePoints.length >= 2) {
+            final path = Path();
+            for (var i = 0; i < shape.polylinePoints.length; i++) {
+              final pt = _shapeNormToMinimap(
+                shape,
+                shape.polylinePoints[i],
+                transform,
+              );
+              if (i == 0) {
+                path.moveTo(pt.dx, pt.dy);
+              } else {
+                path.lineTo(pt.dx, pt.dy);
+              }
+            }
+            if (shape.polylineClosed) {
+              path.close();
+              if (shape.fillColorArgb != null) {
+                canvas.drawPath(
+                  path,
+                  Paint()
+                    ..color =
+                        Color(shape.fillColorArgb!).withValues(alpha: 0.45),
+                );
+              }
+            }
+            canvas.drawPath(
+              path,
+              Paint()
+                ..color = strokeColor.withValues(alpha: 0.90)
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 1.05
+                ..strokeCap = StrokeCap.round
+                ..strokeJoin = StrokeJoin.round
+                ..isAntiAlias = true,
+            );
+          } else if (shape.shapeKind == PresetShapeKind.vector) {
+            final startPt = _shapeNormToMinimap(
+              shape,
+              shape.vectorStartNorm,
+              transform,
+            );
+            final endPt = _shapeNormToMinimap(
+              shape,
+              shape.vectorEndNorm,
+              transform,
+            );
+            final vecPaint = Paint()
+              ..color = strokeColor.withValues(alpha: 0.92)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.15
+              ..strokeCap = StrokeCap.round
+              ..isAntiAlias = true;
+            canvas.drawLine(startPt, endPt, vecPaint);
+            final dx = endPt.dx - startPt.dx;
+            final dy = endPt.dy - startPt.dy;
+            final len = math.sqrt(dx * dx + dy * dy);
+            if (len >= 3.0) {
+              final angle = math.atan2(dy, dx);
+              final headLen = math.min(3.5, len * 0.45);
+              canvas.drawLine(
+                endPt,
+                Offset(
+                  endPt.dx - headLen * math.cos(angle - 0.55),
+                  endPt.dy - headLen * math.sin(angle - 0.55),
+                ),
+                vecPaint,
+              );
+              canvas.drawLine(
+                endPt,
+                Offset(
+                  endPt.dx - headLen * math.cos(angle + 0.55),
+                  endPt.dy - headLen * math.sin(angle + 0.55),
+                ),
+                vecPaint,
+              );
+            }
+          } else {
+            if (shape.fillColorArgb != null) {
+              canvas.drawRect(
+                r,
+                Paint()
+                  ..color = Color(shape.fillColorArgb!).withValues(alpha: 0.45),
+              );
+            }
             canvas.drawRect(
               r,
               Paint()
-                ..color = Color(shape.fillColorArgb!).withValues(alpha: 0.45),
+                ..color = strokeColor.withValues(alpha: 0.85)
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 0.85,
             );
           }
-          canvas.drawRect(
-            r,
-            Paint()
-              ..color = strokeColor.withValues(alpha: 0.85)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 0.85,
-          );
         case ImagePageObject _:
           canvas.drawRect(
             r,
@@ -521,6 +601,26 @@ final class _WhiteboardMinimapPainter extends CustomPainter {
     }
 
     canvas.restore();
+  }
+
+  static Offset _shapeNormToMinimap(
+    ShapePageObject shape,
+    Vec2 norm,
+    _MinimapTransform transform,
+  ) {
+    var wx = shape.x + norm.x * shape.width;
+    var wy = shape.y + norm.y * shape.height;
+    if (shape.rotationRadians.abs() > 1e-6) {
+      final cx = shape.x + shape.width * 0.5;
+      final cy = shape.y + shape.height * 0.5;
+      final dx = wx - cx;
+      final dy = wy - cy;
+      final cosA = math.cos(shape.rotationRadians);
+      final sinA = math.sin(shape.rotationRadians);
+      wx = cx + dx * cosA - dy * sinA;
+      wy = cy + dx * sinA + dy * cosA;
+    }
+    return transform.worldToLocal(Offset(wx, wy));
   }
 
   @override

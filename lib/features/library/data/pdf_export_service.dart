@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart' as pdfrx;
@@ -12,15 +13,183 @@ import '../../editor/domain/editor_tool_state.dart';
 import '../../editor/domain/latex_engine.dart';
 import '../../editor/domain/page_model.dart';
 import '../../editor/domain/page_objects.dart';
+import '../../editor/rendering/latex_painter.dart';
+import '../../editor/rendering/paper_template_painter.dart';
 import '../../editor/rendering/shape_geometry.dart';
+import '../../editor/rendering/shape_object_painter.dart';
+import '../../editor/rendering/stroke_renderer.dart';
 import '../domain/page_record.dart';
 import 'library_repository.dart';
 
-/// User-configurable options for vector PDF export.
+/// Page subset selector for PDF export.
+enum PdfPageRangeMode {
+  all,
+  current,
+  bookmarked,
+  custom,
+}
+
+/// Export handling mode for active-recall [TapePageObject] strips.
+enum PdfStudyTapeMode {
+  currentState,
+  forceHidden,
+  forceRevealed,
+  exclude,
+}
+
+/// Result of parsing a user-entered 1-based custom page range specification
+/// (e.g. `"1-3, 5, 8-10"`) into sorted, deduplicated 0-based page indices.
+final class PdfPageRangeParseResult {
+  const PdfPageRangeParseResult({
+    required this.pageIndices,
+    this.errorMessage,
+  });
+
+  final List<int> pageIndices;
+  final String? errorMessage;
+
+  bool get isValid => errorMessage == null && pageIndices.isNotEmpty;
+}
+
+/// Deterministic parser & resolver for PDF export page range selections.
+abstract final class PdfPageRangeParser {
+  static final RegExp _digitsOnly = RegExp(r'^\d+$');
+
+  /// Parses a 1-based custom page range string such as `"1-3, 5, 2"` against
+  /// [pageCount] and returns sorted, deduplicated 0-based page indices.
+  static PdfPageRangeParseResult parseCustom(
+    String input, {
+    required int pageCount,
+  }) {
+    if (pageCount <= 0) {
+      return const PdfPageRangeParseResult(
+        pageIndices: <int>[],
+        errorMessage: 'No pages available',
+      );
+    }
+
+    final trimmed = input.trim();
+    if (trimmed.isEmpty) {
+      return const PdfPageRangeParseResult(
+        pageIndices: <int>[],
+        errorMessage: 'Empty page range',
+      );
+    }
+
+    final indices = <int>{};
+    final tokens = trimmed.split(',');
+    for (final rawToken in tokens) {
+      final token = rawToken.trim();
+      if (token.isEmpty) {
+        return const PdfPageRangeParseResult(
+          pageIndices: <int>[],
+          errorMessage: 'Empty range token',
+        );
+      }
+
+      if (token.contains('-')) {
+        final parts = token.split('-');
+        if (parts.length != 2) {
+          return PdfPageRangeParseResult(
+            pageIndices: const <int>[],
+            errorMessage: 'Invalid range: $token',
+          );
+        }
+        final startStr = parts[0].trim();
+        final endStr = parts[1].trim();
+        if (!_digitsOnly.hasMatch(startStr) || !_digitsOnly.hasMatch(endStr)) {
+          return PdfPageRangeParseResult(
+            pageIndices: const <int>[],
+            errorMessage: 'Non-numeric range: $token',
+          );
+        }
+        final start = int.tryParse(startStr);
+        final end = int.tryParse(endStr);
+        if (start == null ||
+            end == null ||
+            start <= 0 ||
+            end <= 0 ||
+            start > end ||
+            end > pageCount) {
+          return PdfPageRangeParseResult(
+            pageIndices: const <int>[],
+            errorMessage: 'Out-of-bounds or reversed range: $token',
+          );
+        }
+        for (var p = start; p <= end; p++) {
+          indices.add(p - 1);
+        }
+      } else {
+        if (!_digitsOnly.hasMatch(token)) {
+          return PdfPageRangeParseResult(
+            pageIndices: const <int>[],
+            errorMessage: 'Invalid page number: $token',
+          );
+        }
+        final pageNum = int.tryParse(token);
+        if (pageNum == null || pageNum <= 0 || pageNum > pageCount) {
+          return PdfPageRangeParseResult(
+            pageIndices: const <int>[],
+            errorMessage: 'Out-of-bounds page number: $token',
+          );
+        }
+        indices.add(pageNum - 1);
+      }
+    }
+
+    if (indices.isEmpty) {
+      return const PdfPageRangeParseResult(
+        pageIndices: <int>[],
+        errorMessage: 'No pages selected',
+      );
+    }
+
+    final sorted = indices.toList()..sort();
+    return PdfPageRangeParseResult(
+      pageIndices: List<int>.unmodifiable(sorted),
+    );
+  }
+
+  /// Resolves the ordered, deduplicated 0-based page indices selected by
+  /// [options] for a document of [pageCount] pages.
+  static List<int> resolvePageIndices({
+    required PdfExportOptions options,
+    required int pageCount,
+    int currentPageIndex = 0,
+    Set<int> bookmarkedPageIndices = const <int>{},
+  }) {
+    if (pageCount <= 0) return const <int>[];
+    switch (options.pageRangeMode) {
+      case PdfPageRangeMode.all:
+        return List<int>.generate(pageCount, (i) => i, growable: false);
+      case PdfPageRangeMode.current:
+        return <int>[currentPageIndex.clamp(0, pageCount - 1)];
+      case PdfPageRangeMode.bookmarked:
+        final valid = <int>[
+          for (final idx in bookmarkedPageIndices)
+            if (idx >= 0 && idx < pageCount) idx,
+        ]..sort();
+        return List<int>.unmodifiable(valid);
+      case PdfPageRangeMode.custom:
+        return parseCustom(options.customPageRange, pageCount: pageCount)
+            .pageIndices;
+    }
+  }
+}
+
+/// User-configurable options for vector & rasterized PDF export.
 final class PdfExportOptions {
   const PdfExportOptions({
     this.includeTemplate = true,
     this.includeBackgroundColor = true,
+    this.pageRangeMode = PdfPageRangeMode.all,
+    this.customPageRange = '',
+    this.studyTapeMode = PdfStudyTapeMode.currentState,
+    this.whiteboardMultiPageTiling = false,
+    this.whiteboardTileFormat = PdfPageFormat.a4,
+    this.whiteboardTileOverlapPt = 18.0,
+    this.rasterizePages = false,
+    this.rasterDpi = 150.0,
   });
 
   /// When true, draws vector ruling (lines, grid, dots, hexagonal) into the
@@ -30,6 +199,35 @@ final class PdfExportOptions {
   /// When true, fills vector pages with their [PageBackground] color (white,
   /// cream, or dark). When false, keeps a clean white printable sheet.
   final bool includeBackgroundColor;
+
+  /// Which pages of the notebook to include in the export.
+  final PdfPageRangeMode pageRangeMode;
+
+  /// User-supplied 1-based page range string when [pageRangeMode] is
+  /// [PdfPageRangeMode.custom].
+  final String customPageRange;
+
+  /// How active-recall [TapePageObject] strips should be rendered on export.
+  final PdfStudyTapeMode studyTapeMode;
+
+  /// When true, large infinite whiteboards are split across multiple printable
+  /// [whiteboardTileFormat] tiles with content-aware empty tile skipping.
+  final bool whiteboardMultiPageTiling;
+
+  /// Target page size for each tile when [whiteboardMultiPageTiling] is true.
+  final PdfPageFormat whiteboardTileFormat;
+
+  /// Overlap in PostScript points between adjacent whiteboard tiles so content
+  /// near a tile edge remains legible when printed.
+  final double whiteboardTileOverlapPt;
+
+  /// When true, flattens each page into a high-resolution PNG raster embedded
+  /// in the PDF for maximum print/viewer compatibility.
+  final bool rasterizePages;
+
+  /// Target resolution in DPI when [rasterizePages] is true (capped to a safe
+  /// 2400px maximum dimension).
+  final double rasterDpi;
 }
 
 /// Snapshot of one page prepared for vector PDF export (usable from either an
@@ -236,6 +434,135 @@ final class PdfExportService {
     );
   }
 
+  /// Splits an unbounded whiteboard [page] into content-aware printable tiles
+  /// of size [tileFormat] with [overlapPt] edge overlap, skipping completely
+  /// empty tiles. If the padded whiteboard fits within a single tile, falls
+  /// back to [prepareWhiteboardPageForExport].
+  static List<ExportablePageData> tileWhiteboardPageForExport(
+    ExportablePageData page, {
+    PdfPageFormat tileFormat = PdfPageFormat.a4,
+    double overlapPt = 18.0,
+    double marginPt = whiteboardExportMarginPt,
+  }) {
+    final bounds = ExportablePageData.computeContentBounds(
+      strokes: page.strokes,
+      objects: page.objects,
+    );
+    if (bounds == null) {
+      return <ExportablePageData>[
+        ExportablePageData(
+          widthPt: tileFormat.width,
+          heightPt: tileFormat.height,
+          style: page.style,
+          strokes: const <Stroke>[],
+          objects: const <PageObject>[],
+          imageBytesByObjectId: page.imageBytesByObjectId,
+          rotationQuarterTurns: 0,
+          isWhiteboard: false,
+        ),
+      ];
+    }
+
+    final originX = bounds.left - marginPt;
+    final originY = bounds.top - marginPt;
+    final paddedW = bounds.width + marginPt * 2.0;
+    final paddedH = bounds.height + marginPt * 2.0;
+
+    if (paddedW <= tileFormat.width && paddedH <= tileFormat.height) {
+      return <ExportablePageData>[
+        prepareWhiteboardPageForExport(page, marginPt: marginPt),
+      ];
+    }
+
+    final clampedOverlap = overlapPt.clamp(
+      0.0,
+      math.min(tileFormat.width, tileFormat.height) * 0.4,
+    );
+    final stepX = math.max(100.0, tileFormat.width - clampedOverlap);
+    final stepY = math.max(100.0, tileFormat.height - clampedOverlap);
+
+    final cols = ((paddedW - clampedOverlap) / stepX).ceil().clamp(1, 50);
+    final rows = ((paddedH - clampedOverlap) / stepY).ceil().clamp(1, 50);
+
+    final tiles = <ExportablePageData>[];
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        final tileLeft = originX + c * stepX;
+        final tileTop = originY + r * stepY;
+        final tileRect = Rect2D(
+          tileLeft,
+          tileTop,
+          tileLeft + tileFormat.width,
+          tileTop + tileFormat.height,
+        );
+
+        final intersectingStrokes = <Stroke>[
+          for (final s in page.strokes)
+            if (!s.isEmpty && s.bounds.overlaps(tileRect)) s,
+        ];
+        final intersectingObjects = <PageObject>[
+          for (final o in page.objects)
+            if (o.rotatedBounds.overlaps(tileRect)) o,
+        ];
+
+        // Content-aware skip: omit tiles with no strokes and no objects.
+        if (intersectingStrokes.isEmpty && intersectingObjects.isEmpty) {
+          continue;
+        }
+
+        final shift = Transform2D.translation(-tileLeft, -tileTop);
+        final shiftedStrokes = <Stroke>[
+          for (final s in intersectingStrokes) s.transformed(shift),
+        ];
+        final shiftedObjects = <PageObject>[
+          for (final o in intersectingObjects)
+            o.copyWithRect(x: o.x - tileLeft, y: o.y - tileTop),
+        ];
+
+        tiles.add(
+          ExportablePageData(
+            widthPt: tileFormat.width,
+            heightPt: tileFormat.height,
+            style: page.style,
+            strokes: List<Stroke>.unmodifiable(shiftedStrokes),
+            objects: List<PageObject>.unmodifiable(shiftedObjects),
+            imageBytesByObjectId: page.imageBytesByObjectId,
+            rotationQuarterTurns: 0,
+            isWhiteboard: false,
+          ),
+        );
+      }
+    }
+
+    if (tiles.isEmpty) {
+      return <ExportablePageData>[
+        prepareWhiteboardPageForExport(page, marginPt: marginPt),
+      ];
+    }
+    return tiles;
+  }
+
+  /// Transforms [objects] according to [mode] for Study Tape export.
+  static List<PageObject> _applyStudyTapeMode(
+    List<PageObject> objects,
+    PdfStudyTapeMode mode,
+  ) {
+    return switch (mode) {
+      PdfStudyTapeMode.currentState => objects,
+      PdfStudyTapeMode.exclude => objects
+          .where((o) => o is! TapePageObject)
+          .toList(growable: false),
+      PdfStudyTapeMode.forceHidden => <PageObject>[
+          for (final o in objects)
+            o is TapePageObject ? o.copyWith(isRevealed: false) : o,
+        ],
+      PdfStudyTapeMode.forceRevealed => <PageObject>[
+          for (final o in objects)
+            o is TapePageObject ? o.copyWith(isRevealed: true) : o,
+        ],
+    };
+  }
+
   /// Generates the exported PDF bytes in memory.
   Future<Uint8List> buildPdfBytes({
     required String title,
@@ -248,279 +575,342 @@ final class PdfExportService {
     );
 
     for (final rawPage in pages) {
-      final page = rawPage.isWhiteboard
-          ? prepareWhiteboardPageForExport(rawPage)
-          : rawPage;
-      pw.MemoryImage? pdfBackdrop;
-      if (page.hasPdf) {
-        pdfBackdrop = await _renderPdfBackdrop(
-          page.pdfDocument!,
-          page.pdfPageNumber!,
+      final expandedPages = rawPage.isWhiteboard
+          ? (options.whiteboardMultiPageTiling
+              ? tileWhiteboardPageForExport(
+                  rawPage,
+                  tileFormat: options.whiteboardTileFormat,
+                  overlapPt: options.whiteboardTileOverlapPt,
+                )
+              : <ExportablePageData>[prepareWhiteboardPageForExport(rawPage)])
+          : <ExportablePageData>[rawPage];
+
+      for (final page in expandedPages) {
+        final pageFormat = PdfPageFormat(
           page.widthPt,
           page.heightPt,
+          marginAll: 0,
         );
-      }
 
-      final pageFormat = PdfPageFormat(
-        page.widthPt,
-        page.heightPt,
-        marginAll: 0,
-      );
-
-      final isDarkSurface =
-          !page.hasPdf && options.includeBackgroundColor && page.style.isDark;
-
-      final sortedObjects = List<PageObject>.of(page.objects)
-        ..sort((a, b) => a.zIndex.compareTo(b.zIndex));
-
-      final pdfImages = <String, pw.MemoryImage>{};
-      for (final obj in sortedObjects) {
-        if (obj is ImagePageObject) {
-          final bytes = page.imageBytesByObjectId[obj.id];
-          if (bytes != null && bytes.isNotEmpty) {
-            pdfImages[obj.id] = pw.MemoryImage(bytes);
+        if (options.rasterizePages) {
+          ui.Image? pdfBackdropImage;
+          try {
+            if (page.hasPdf) {
+              pdfBackdropImage = await _renderPdfBackdropUiImage(
+                page.pdfDocument!,
+                page.pdfPageNumber!,
+                page.widthPt,
+                page.heightPt,
+                options.rasterDpi,
+              );
+            }
+            final pngBytes = await _renderRasterizedPagePng(
+              page,
+              options,
+              pdfBackdropImage,
+            );
+            if (pngBytes != null) {
+              final memImg = pw.MemoryImage(pngBytes);
+              doc.addPage(
+                pw.Page(
+                  pageFormat: pageFormat,
+                  margin: pw.EdgeInsets.zero,
+                  build: (context) {
+                    final quarterTurns =
+                        ((page.rotationQuarterTurns % 4) + 4) % 4;
+                    if (quarterTurns != 0) {
+                      context.page.rotate =
+                          PdfPageRotation.values[quarterTurns];
+                    }
+                    return pw.SizedBox(
+                      width: page.widthPt,
+                      height: page.heightPt,
+                      child: pw.Image(memImg, fit: pw.BoxFit.fill),
+                    );
+                  },
+                ),
+              );
+              continue;
+            }
+          } finally {
+            pdfBackdropImage?.dispose();
           }
         }
-      }
 
-      doc.addPage(
-        pw.Page(
-          pageFormat: pageFormat,
-          margin: pw.EdgeInsets.zero,
-          build: (context) {
-            final quarterTurns = ((page.rotationQuarterTurns % 4) + 4) % 4;
-            if (quarterTurns != 0) {
-              context.page.rotate = PdfPageRotation.values[quarterTurns];
+        pw.MemoryImage? pdfBackdrop;
+        if (page.hasPdf) {
+          pdfBackdrop = await _renderPdfBackdrop(
+            page.pdfDocument!,
+            page.pdfPageNumber!,
+            page.widthPt,
+            page.heightPt,
+          );
+        }
+
+        final isDarkSurface =
+            !page.hasPdf && options.includeBackgroundColor && page.style.isDark;
+
+        final effectiveObjects =
+            _applyStudyTapeMode(page.objects, options.studyTapeMode);
+        final sortedObjects = List<PageObject>.of(effectiveObjects)
+          ..sort((a, b) => a.zIndex.compareTo(b.zIndex));
+
+        final pdfImages = <String, pw.MemoryImage>{};
+        for (final obj in sortedObjects) {
+          if (obj is ImagePageObject) {
+            final bytes = page.imageBytesByObjectId[obj.id];
+            if (bytes != null && bytes.isNotEmpty) {
+              pdfImages[obj.id] = pw.MemoryImage(bytes);
             }
-            final hasEquations =
-                sortedObjects.any((o) => o is EquationPageObject);
-            final hasTapeLabels = sortedObjects.any(
-              (o) =>
-                  o is TapePageObject &&
-                  !o.isRevealed &&
-                  (o.label?.trim().isNotEmpty ?? false),
-            );
-            final eqRomanFont =
-                hasEquations ? pw.Font.times().getFont(context) : null;
-            final eqItalicFont =
-                hasEquations ? pw.Font.timesItalic().getFont(context) : null;
-            final tapeLabelFont =
-                hasTapeLabels ? pw.Font.helvetica().getFont(context) : null;
-            return pw.Stack(
-              children: [
-                if (pdfBackdrop != null)
-                  pw.Positioned.fill(
-                    child: pw.Image(
-                      pdfBackdrop,
-                      fit: pw.BoxFit.fill,
+          }
+        }
+
+        doc.addPage(
+          pw.Page(
+            pageFormat: pageFormat,
+            margin: pw.EdgeInsets.zero,
+            build: (context) {
+              final quarterTurns = ((page.rotationQuarterTurns % 4) + 4) % 4;
+              if (quarterTurns != 0) {
+                context.page.rotate = PdfPageRotation.values[quarterTurns];
+              }
+              final hasEquations =
+                  sortedObjects.any((o) => o is EquationPageObject);
+              final hasTapeLabels = sortedObjects.any(
+                (o) =>
+                    o is TapePageObject &&
+                    !o.isRevealed &&
+                    (o.label?.trim().isNotEmpty ?? false),
+              );
+              final eqRomanFont =
+                  hasEquations ? pw.Font.times().getFont(context) : null;
+              final eqItalicFont =
+                  hasEquations ? pw.Font.timesItalic().getFont(context) : null;
+              final tapeLabelFont =
+                  hasTapeLabels ? pw.Font.helvetica().getFont(context) : null;
+              return pw.Stack(
+                overflow: pw.Overflow.clip,
+                children: [
+                  if (pdfBackdrop != null)
+                    pw.Positioned.fill(
+                      child: pw.Image(
+                        pdfBackdrop,
+                        fit: pw.BoxFit.fill,
+                      ),
                     ),
-                  ),
-                pw.Positioned.fill(
-                  child: pw.CustomPaint(
-                    size: PdfPoint(page.widthPt, page.heightPt),
-                    painter: (PdfGraphics canvas, PdfPoint size) {
-                      final h = size.y;
-
-                      // 1. Optional background color fill (non-PDF pages).
-                      if (!page.hasPdf && options.includeBackgroundColor) {
+                  pw.Positioned.fill(
+                    child: pw.CustomPaint(
+                      size: PdfPoint(page.widthPt, page.heightPt),
+                      painter: (PdfGraphics canvas, PdfPoint size) {
+                        final h = size.y;
                         canvas.saveContext();
-                        canvas.setFillColor(
-                          PdfColor.fromInt(page.style.backgroundColorArgb),
-                        );
                         canvas.drawRect(0, 0, size.x, size.y);
-                        canvas.fillPath();
-                        canvas.restoreContext();
-                      }
+                        canvas.clipPath();
 
-                      // 2. Optional crisp vector paper template.
-                      if (options.includeTemplate &&
-                          page.style.template != PaperTemplate.blank) {
-                        final surfaceBackground = isDarkSurface
-                            ? PageBackground.dark
-                            : (!page.hasPdf &&
-                                    options.includeBackgroundColor &&
-                                    page.style.background ==
-                                        PageBackground.cream
-                                ? PageBackground.cream
-                                : PageBackground.white);
-                        _paintVectorTemplate(
-                          canvas,
-                          width: size.x,
-                          height: h,
-                          style: page.style,
-                          surfaceBackground: surfaceBackground,
-                        );
-                      }
+                        // 1. Optional background color fill (non-PDF pages).
+                        if (!page.hasPdf && options.includeBackgroundColor) {
+                          canvas.saveContext();
+                          canvas.setFillColor(
+                            PdfColor.fromInt(page.style.backgroundColorArgb),
+                          );
+                          canvas.drawRect(0, 0, size.x, size.y);
+                          canvas.fillPath();
+                          canvas.restoreContext();
+                        }
 
-                      // 3. Pass 1: Translucent highlighters underneath pen ink.
-                      for (final stroke in page.strokes) {
-                        if (!stroke.style.isHighlighter) continue;
-                        _paintVectorStroke(
-                          canvas,
-                          stroke,
-                          pageHeight: h,
-                          isDarkBackground: isDarkSurface,
-                        );
-                      }
-
-                      // 4. Pass 2: Crisp vector pen strokes on top.
-                      for (final stroke in page.strokes) {
-                        if (stroke.style.isHighlighter) continue;
-                        _paintVectorStroke(
-                          canvas,
-                          stroke,
-                          pageHeight: h,
-                          isDarkBackground: isDarkSurface,
-                        );
-                      }
-
-                      // 5. Preset vector shapes.
-                      for (final obj in sortedObjects) {
-                        if (obj is ShapePageObject) {
-                          _paintShapeObject(
+                        // 2. Optional crisp vector paper template.
+                        if (options.includeTemplate &&
+                            page.style.template != PaperTemplate.blank) {
+                          final surfaceBackground = isDarkSurface
+                              ? PageBackground.dark
+                              : (!page.hasPdf &&
+                                      options.includeBackgroundColor &&
+                                      page.style.background ==
+                                          PageBackground.cream
+                                  ? PageBackground.cream
+                                  : PageBackground.white);
+                          _paintVectorTemplate(
                             canvas,
-                            obj,
-                            pageHeight: h,
-                            isDarkSurface: isDarkSurface,
+                            width: size.x,
+                            height: h,
+                            style: page.style,
+                            surfaceBackground: surfaceBackground,
                           );
                         }
-                      }
-                    },
-                  ),
-                ),
 
-                // 6. Persisted images, sticky notes, and text boxes (all
-                //    honoring universal [PageObject.rotationRadians]).
-                for (final obj in sortedObjects)
-                  if (obj is ImagePageObject && pdfImages.containsKey(obj.id))
-                    pw.Positioned(
-                      left: obj.x,
-                      top: obj.y,
-                      child: _maybeRotateWidget(
-                        obj.rotationRadians,
-                        pw.SizedBox(
-                          width: obj.width,
-                          height: obj.height,
-                          child: pw.Image(
-                            pdfImages[obj.id]!,
-                            fit: pw.BoxFit.cover,
+                        // 3. Pass 1: Translucent highlighters underneath pen ink.
+                        for (final stroke in page.strokes) {
+                          if (!stroke.style.isHighlighter) continue;
+                          _paintVectorStroke(
+                            canvas,
+                            stroke,
+                            pageHeight: h,
+                            isDarkBackground: isDarkSurface,
+                          );
+                        }
+
+                        // 4. Pass 2: Crisp vector pen strokes on top.
+                        for (final stroke in page.strokes) {
+                          if (stroke.style.isHighlighter) continue;
+                          _paintVectorStroke(
+                            canvas,
+                            stroke,
+                            pageHeight: h,
+                            isDarkBackground: isDarkSurface,
+                          );
+                        }
+
+                        // 5. Preset vector shapes.
+                        for (final obj in sortedObjects) {
+                          if (obj is ShapePageObject) {
+                            _paintShapeObject(
+                              canvas,
+                              obj,
+                              pageHeight: h,
+                              isDarkSurface: isDarkSurface,
+                            );
+                          }
+                        }
+
+                        canvas.restoreContext();
+                      },
+                    ),
+                  ),
+
+                  // 6. Persisted images, sticky notes, and text boxes (all
+                  //    honoring universal [PageObject.rotationRadians]).
+                  for (final obj in sortedObjects)
+                    if (obj is ImagePageObject && pdfImages.containsKey(obj.id))
+                      pw.Positioned(
+                        left: obj.x,
+                        top: obj.y,
+                        child: _maybeRotateWidget(
+                          obj.rotationRadians,
+                          pw.SizedBox(
+                            width: obj.width,
+                            height: obj.height,
+                            child: pw.Image(
+                              pdfImages[obj.id]!,
+                              fit: pw.BoxFit.cover,
+                            ),
                           ),
                         ),
-                      ),
-                    )
-                  else if (obj is StickyNotePageObject)
-                    pw.Positioned(
-                      left: obj.x,
-                      top: obj.y,
-                      child: _maybeRotateWidget(
-                        obj.rotationRadians,
-                        pw.Container(
-                          width: obj.width,
-                          height: obj.height,
-                          padding: const pw.EdgeInsets.all(8),
-                          decoration: pw.BoxDecoration(
-                            color: PdfColor.fromInt(obj.noteColor.fillArgb),
-                            border: pw.Border.all(
-                              color: PdfColor.fromInt(obj.noteColor.borderArgb),
-                              width: 1.0,
+                      )
+                    else if (obj is StickyNotePageObject)
+                      pw.Positioned(
+                        left: obj.x,
+                        top: obj.y,
+                        child: _maybeRotateWidget(
+                          obj.rotationRadians,
+                          pw.Container(
+                            width: obj.width,
+                            height: obj.height,
+                            padding: const pw.EdgeInsets.all(8),
+                            decoration: pw.BoxDecoration(
+                              color: PdfColor.fromInt(obj.noteColor.fillArgb),
+                              border: pw.Border.all(
+                                color:
+                                    PdfColor.fromInt(obj.noteColor.borderArgb),
+                                width: 1.0,
+                              ),
+                              borderRadius: pw.BorderRadius.circular(6),
                             ),
-                            borderRadius: pw.BorderRadius.circular(6),
-                          ),
-                          child: pw.Text(
-                            obj.text,
-                            style: pw.TextStyle(
-                              fontSize: obj.fontSize,
-                              color: const PdfColor.fromInt(0xFF1E293B),
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                  else if (obj is TextPageObject && obj.text.isNotEmpty)
-                    pw.Positioned(
-                      left: obj.x,
-                      top: obj.y,
-                      child: _maybeRotateWidget(
-                        obj.rotationRadians,
-                        pw.SizedBox(
-                          width: obj.width,
-                          height: obj.height,
-                          child: pw.Padding(
-                            padding: const pw.EdgeInsets.all(4),
                             child: pw.Text(
                               obj.text,
-                              textAlign: switch (obj.align) {
-                                TextObjectAlign.left => pw.TextAlign.left,
-                                TextObjectAlign.center => pw.TextAlign.center,
-                                TextObjectAlign.right => pw.TextAlign.right,
-                              },
                               style: pw.TextStyle(
                                 fontSize: obj.fontSize,
-                                fontWeight: obj.isBold
-                                    ? pw.FontWeight.bold
-                                    : pw.FontWeight.normal,
-                                fontStyle: obj.isItalic
-                                    ? pw.FontStyle.italic
-                                    : pw.FontStyle.normal,
-                                color: PdfColor.fromInt(
-                                  obj.resolvedColorArgb(
-                                    isDarkBackground: isDarkSurface,
+                                color: const PdfColor.fromInt(0xFF1E293B),
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    else if (obj is TextPageObject && obj.text.isNotEmpty)
+                      pw.Positioned(
+                        left: obj.x,
+                        top: obj.y,
+                        child: _maybeRotateWidget(
+                          obj.rotationRadians,
+                          pw.SizedBox(
+                            width: obj.width,
+                            height: obj.height,
+                            child: pw.Padding(
+                              padding: const pw.EdgeInsets.all(4),
+                              child: pw.Text(
+                                obj.text,
+                                textAlign: switch (obj.align) {
+                                  TextObjectAlign.left => pw.TextAlign.left,
+                                  TextObjectAlign.center => pw.TextAlign.center,
+                                  TextObjectAlign.right => pw.TextAlign.right,
+                                },
+                                style: pw.TextStyle(
+                                  fontSize: obj.fontSize,
+                                  fontWeight: obj.isBold
+                                      ? pw.FontWeight.bold
+                                      : pw.FontWeight.normal,
+                                  fontStyle: obj.isItalic
+                                      ? pw.FontStyle.italic
+                                      : pw.FontStyle.normal,
+                                  color: PdfColor.fromInt(
+                                    obj.resolvedColorArgb(
+                                      isDarkBackground: isDarkSurface,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    )
-                  else if (obj is EquationPageObject &&
-                      obj.latex.trim().isNotEmpty &&
-                      eqRomanFont != null &&
-                      eqItalicFont != null)
-                    pw.Positioned(
-                      left: obj.x,
-                      top: obj.y,
-                      child: _maybeRotateWidget(
-                        obj.rotationRadians,
-                        pw.CustomPaint(
-                          size: PdfPoint(obj.width, obj.height),
-                          painter: (PdfGraphics canvas, PdfPoint size) {
-                            _paintEquationObject(
-                              canvas,
-                              obj,
-                              size: size,
-                              romanFont: eqRomanFont,
-                              italicFont: eqItalicFont,
-                              isDarkSurface: isDarkSurface,
-                            );
-                          },
+                      )
+                    else if (obj is EquationPageObject &&
+                        obj.latex.trim().isNotEmpty &&
+                        eqRomanFont != null &&
+                        eqItalicFont != null)
+                      pw.Positioned(
+                        left: obj.x,
+                        top: obj.y,
+                        child: _maybeRotateWidget(
+                          obj.rotationRadians,
+                          pw.CustomPaint(
+                            size: PdfPoint(obj.width, obj.height),
+                            painter: (PdfGraphics canvas, PdfPoint size) {
+                              _paintEquationObject(
+                                canvas,
+                                obj,
+                                size: size,
+                                romanFont: eqRomanFont,
+                                italicFont: eqItalicFont,
+                                isDarkSurface: isDarkSurface,
+                              );
+                            },
+                          ),
+                        ),
+                      )
+                    else if (obj is TapePageObject)
+                      pw.Positioned(
+                        left: obj.x,
+                        top: obj.y,
+                        child: _maybeRotateWidget(
+                          obj.rotationRadians,
+                          pw.CustomPaint(
+                            size: PdfPoint(obj.width, obj.height),
+                            painter: (PdfGraphics canvas, PdfPoint size) {
+                              _paintTapeObject(
+                                canvas,
+                                obj,
+                                size: size,
+                                labelFont: tapeLabelFont,
+                              );
+                            },
+                          ),
                         ),
                       ),
-                    )
-                  else if (obj is TapePageObject)
-                    pw.Positioned(
-                      left: obj.x,
-                      top: obj.y,
-                      child: _maybeRotateWidget(
-                        obj.rotationRadians,
-                        pw.CustomPaint(
-                          size: PdfPoint(obj.width, obj.height),
-                          painter: (PdfGraphics canvas, PdfPoint size) {
-                            _paintTapeObject(
-                              canvas,
-                              obj,
-                              size: size,
-                              labelFont: tapeLabelFont,
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-              ],
-            );
-          },
-        ),
-      );
+                ],
+              );
+            },
+          ),
+        );
+      }
     }
 
     return doc.save();
@@ -557,6 +947,407 @@ final class PdfExportService {
       await file.delete();
     }
     return tmp.rename(file.path);
+  }
+
+  Future<ui.Image?> _renderPdfBackdropUiImage(
+    pdfrx.PdfDocument pdfDoc,
+    int pageNumber,
+    double widthPt,
+    double heightPt,
+    double rasterDpi,
+  ) async {
+    final idx = pageNumber - 1;
+    if (idx < 0 || idx >= pdfDoc.pages.length) return null;
+    final pdfPage = pdfDoc.pages[idx];
+    final rawScale = (rasterDpi / 72.0).clamp(1.0, 3.0);
+    final maxDim = math.max(widthPt, heightPt);
+    final scale = (maxDim * rawScale > 2400.0) ? (2400.0 / maxDim) : rawScale;
+    final targetW = math.max(1, (widthPt * scale).round());
+    final targetH = math.max(1, (heightPt * scale).round());
+
+    final rendered = await pdfPage.render(
+      width: targetW,
+      height: targetH,
+      fullWidth: targetW.toDouble(),
+      fullHeight: targetH.toDouble(),
+      backgroundColor: 0xFFFFFFFF,
+    );
+    if (rendered == null) return null;
+    try {
+      return await rendered.createImage();
+    } finally {
+      rendered.dispose();
+    }
+  }
+
+  /// Flattens a single [page] (background, optional PDF backdrop, paper
+  /// template, images, highlighters, pen strokes, vector shapes, text boxes,
+  /// sticky notes, equations, and study tapes) into a PNG byte buffer.
+  Future<Uint8List?> _renderRasterizedPagePng(
+    ExportablePageData page,
+    PdfExportOptions options,
+    ui.Image? pdfBackdropImage,
+  ) async {
+    if (page.widthPt <= 0.0 || page.heightPt <= 0.0) return null;
+    final rawScale = (options.rasterDpi / 72.0).clamp(1.0, 3.0);
+    final maxDim = math.max(page.widthPt, page.heightPt);
+    final scale = (maxDim * rawScale > 2400.0) ? (2400.0 / maxDim) : rawScale;
+    final outW = math.max(1, (page.widthPt * scale).round());
+    final outH = math.max(1, (page.heightPt * scale).round());
+
+    final isDarkSurface =
+        !page.hasPdf && options.includeBackgroundColor && page.style.isDark;
+    final effectiveObjects =
+        _applyStudyTapeMode(page.objects, options.studyTapeMode);
+    final sortedObjects = List<PageObject>.of(effectiveObjects)
+      ..sort((a, b) => a.zIndex.compareTo(b.zIndex));
+
+    final decodedImages = <String, ui.Image>{};
+    try {
+      for (final obj in sortedObjects) {
+        if (obj is! ImagePageObject) continue;
+        final bytes = page.imageBytesByObjectId[obj.id];
+        if (bytes == null || bytes.isEmpty) continue;
+        final codec = await ui.instantiateImageCodec(bytes);
+        try {
+          final frame = await codec.getNextFrame();
+          decodedImages[obj.id] = frame.image;
+        } finally {
+          codec.dispose();
+        }
+      }
+
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(
+        recorder,
+        Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()),
+      );
+      canvas.scale(scale, scale);
+      canvas.clipRect(Rect.fromLTWH(0, 0, page.widthPt, page.heightPt));
+
+      final pageSize = Size(page.widthPt, page.heightPt);
+
+      // 1-3. Paper background fill, optional PDF backdrop, and template.
+      if (page.hasPdf) {
+        canvas.drawRect(
+          Rect.fromLTWH(0, 0, page.widthPt, page.heightPt),
+          Paint()..color = Colors.white,
+        );
+        if (pdfBackdropImage != null) {
+          canvas.drawImageRect(
+            pdfBackdropImage,
+            Rect.fromLTWH(
+              0,
+              0,
+              pdfBackdropImage.width.toDouble(),
+              pdfBackdropImage.height.toDouble(),
+            ),
+            Rect.fromLTWH(0, 0, page.widthPt, page.heightPt),
+            Paint()..filterQuality = FilterQuality.high,
+          );
+        }
+        if (options.includeTemplate &&
+            page.style.template != PaperTemplate.blank) {
+          PaperTemplatePainter(
+            style: PageStyle(
+              template: page.style.template,
+              background: PageBackground.white,
+            ),
+            drawPaperFill: false,
+          ).paint(canvas, pageSize);
+        }
+      } else {
+        final surfaceBackground = options.includeBackgroundColor
+            ? page.style.background
+            : PageBackground.white;
+        PaperTemplatePainter(
+          style: PageStyle(
+            template: options.includeTemplate
+                ? page.style.template
+                : PaperTemplate.blank,
+            background: surfaceBackground,
+          ),
+          drawPaperFill: true,
+        ).paint(canvas, pageSize);
+      }
+
+      // 4. Image rasters rendered beneath ink so annotations stay visible.
+      for (final obj in sortedObjects) {
+        if (obj is! ImagePageObject) continue;
+        final img = decodedImages[obj.id];
+        if (img == null) continue;
+        _withRasterObjectRotation(canvas, obj, () {
+          canvas.drawImageRect(
+            img,
+            Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+            Rect.fromLTWH(obj.x, obj.y, obj.width, obj.height),
+            Paint()..filterQuality = FilterQuality.high,
+          );
+        });
+      }
+
+      // 5. Highlighters then pen strokes.
+      StrokeRenderer.drawStrokes(
+        canvas,
+        page.strokes,
+        isDarkBackground: isDarkSurface,
+      );
+
+      // 6-7. Shapes, text boxes, sticky notes, equations, and study tapes.
+      for (final obj in sortedObjects) {
+        switch (obj) {
+          case ShapePageObject shape:
+            ShapeVectorPainter.drawShapeObject(
+              canvas,
+              shape,
+              bounds: Rect.fromLTWH(
+                shape.x,
+                shape.y,
+                shape.width,
+                shape.height,
+              ),
+              isDarkBackground: isDarkSurface,
+              applyRotation: true,
+            );
+          case TextPageObject textObj:
+            _paintRasterTextObject(canvas, textObj, isDarkSurface);
+          case StickyNotePageObject sticky:
+            _paintRasterStickyNote(canvas, sticky);
+          case EquationPageObject eq:
+            _paintRasterEquationObject(canvas, eq, isDarkSurface);
+          case TapePageObject tape:
+            _paintRasterTapeObject(canvas, tape);
+          case ImagePageObject _:
+            break;
+        }
+      }
+
+      final picture = recorder.endRecording();
+      try {
+        final image = await picture.toImage(outW, outH);
+        try {
+          final byteData =
+              await image.toByteData(format: ui.ImageByteFormat.png);
+          return byteData?.buffer.asUint8List();
+        } finally {
+          image.dispose();
+        }
+      } finally {
+        picture.dispose();
+      }
+    } finally {
+      for (final img in decodedImages.values) {
+        img.dispose();
+      }
+    }
+  }
+
+  static void _withRasterObjectRotation(
+    Canvas canvas,
+    PageObject obj,
+    VoidCallback draw,
+  ) {
+    if (obj.rotationRadians.abs() <= 1e-6) {
+      draw();
+      return;
+    }
+    final cx = obj.x + obj.width * 0.5;
+    final cy = obj.y + obj.height * 0.5;
+    canvas.save();
+    canvas.translate(cx, cy);
+    canvas.rotate(obj.rotationRadians);
+    canvas.translate(-cx, -cy);
+    draw();
+    canvas.restore();
+  }
+
+  static void _paintRasterTextObject(
+    Canvas canvas,
+    TextPageObject textObj,
+    bool isDarkBackground,
+  ) {
+    if (textObj.text.isEmpty) return;
+    final align = switch (textObj.align) {
+      TextObjectAlign.left => TextAlign.left,
+      TextObjectAlign.center => TextAlign.center,
+      TextObjectAlign.right => TextAlign.right,
+    };
+    final painter = TextPainter(
+      text: TextSpan(
+        text: textObj.text,
+        style: TextStyle(
+          fontSize: textObj.fontSize,
+          fontWeight: textObj.isBold ? FontWeight.w700 : FontWeight.w400,
+          fontStyle: textObj.isItalic ? FontStyle.italic : FontStyle.normal,
+          color: Color(
+            textObj.resolvedColorArgb(isDarkBackground: isDarkBackground),
+          ),
+          height: 1.3,
+        ),
+      ),
+      textAlign: align,
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: math.max(8.0, textObj.width - 12.0));
+    _withRasterObjectRotation(canvas, textObj, () {
+      painter.paint(canvas, Offset(textObj.x + 6.0, textObj.y + 6.0));
+    });
+  }
+
+  static void _paintRasterStickyNote(
+    Canvas canvas,
+    StickyNotePageObject sticky,
+  ) {
+    _withRasterObjectRotation(canvas, sticky, () {
+      final rect = Rect.fromLTWH(
+        sticky.x,
+        sticky.y,
+        sticky.width,
+        sticky.height,
+      );
+      final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
+      canvas.drawRRect(rrect, Paint()..color = Color(sticky.noteColor.fillArgb));
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..color = Color(sticky.noteColor.borderArgb).withValues(alpha: 0.5)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2,
+      );
+      if (sticky.text.isNotEmpty) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: sticky.text,
+            style: TextStyle(
+              fontSize: sticky.fontSize,
+              color: const Color(0xFF0F172A),
+              height: 1.32,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: math.max(8.0, sticky.width - 16.0));
+        painter.paint(canvas, Offset(sticky.x + 8.0, sticky.y + 10.0));
+      }
+    });
+  }
+
+  static void _paintRasterEquationObject(
+    Canvas canvas,
+    EquationPageObject eq,
+    bool isDarkBackground,
+  ) {
+    if (eq.latex.trim().isEmpty) return;
+    _withRasterObjectRotation(canvas, eq, () {
+      final bounds = Rect.fromLTWH(
+        eq.x + 6.0,
+        eq.y + 6.0,
+        math.max(4.0, eq.width - 12.0),
+        math.max(4.0, eq.height - 12.0),
+      );
+      LatexCanvasRenderer.paint(
+        canvas,
+        bounds,
+        latex: eq.latex,
+        fontSize: eq.fontSizePt,
+        color: Color(eq.resolvedColorArgb(isDarkBackground: isDarkBackground)),
+      );
+    });
+  }
+
+  static void _paintRasterTapeObject(Canvas canvas, TapePageObject tape) {
+    _withRasterObjectRotation(canvas, tape, () {
+      final rect = Rect.fromLTWH(tape.x, tape.y, tape.width, tape.height);
+      final radius = Radius.circular(
+        math.min(6.0, math.min(tape.width, tape.height) * 0.25),
+      );
+      final rrect = RRect.fromRectAndRadius(rect, radius);
+      final baseColor = Color(tape.colorArgb);
+      final isDarkFill =
+          ThemeData.estimateBrightnessForColor(baseColor) == Brightness.dark;
+      final fgColor = isDarkFill ? Colors.white : const Color(0xFF0F172A);
+
+      if (!tape.isRevealed) {
+        canvas.drawRRect(
+          rrect,
+          Paint()..color = baseColor.withValues(alpha: 0.94),
+        );
+        canvas.save();
+        canvas.clipRRect(rrect);
+        final hatchPaint = Paint()
+          ..color = fgColor.withValues(alpha: 0.13)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..isAntiAlias = true;
+        const step = 10.0;
+        for (var dx = -tape.height; dx < tape.width + tape.height; dx += step) {
+          canvas.drawLine(
+            Offset(tape.x + dx, tape.y + tape.height),
+            Offset(tape.x + dx + tape.height, tape.y),
+            hatchPaint,
+          );
+        }
+        canvas.restore();
+
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect.deflate(0.75), radius),
+          Paint()
+            ..color =
+                Color.lerp(baseColor, fgColor, 0.28)!.withValues(alpha: 0.85)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4,
+        );
+
+        final labelText = tape.label?.trim() ?? '';
+        if (labelText.isNotEmpty) {
+          final painter = TextPainter(
+            text: TextSpan(
+              text: labelText,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: fgColor.withValues(alpha: 0.90),
+              ),
+            ),
+            maxLines: 1,
+            ellipsis: '…',
+            textDirection: TextDirection.ltr,
+          )..layout(maxWidth: math.max(8.0, tape.width - 16.0));
+          painter.paint(
+            canvas,
+            Offset(
+              tape.x + 8.0,
+              tape.y + (tape.height - painter.height) * 0.5,
+            ),
+          );
+        }
+        return;
+      }
+
+      canvas.drawRRect(
+        rrect,
+        Paint()..color = baseColor.withValues(alpha: 0.10),
+      );
+      final borderPath = Path()
+        ..addRRect(RRect.fromRectAndRadius(rect.deflate(0.75), radius));
+      final dashedPath = Path();
+      const dashLen = 5.0;
+      const gapLen = 3.5;
+      for (final metric in borderPath.computeMetrics()) {
+        var dist = 0.0;
+        while (dist < metric.length) {
+          final next = math.min(dist + dashLen, metric.length);
+          dashedPath.addPath(metric.extractPath(dist, next), Offset.zero);
+          dist += dashLen + gapLen;
+        }
+      }
+      canvas.drawPath(
+        dashedPath,
+        Paint()
+          ..color = baseColor.withValues(alpha: 0.58)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.3
+          ..strokeCap = StrokeCap.round,
+      );
+    });
   }
 
   Future<pw.MemoryImage?> _renderPdfBackdrop(
@@ -1217,13 +2008,12 @@ final class PdfExportService {
     final bottom = math.max(top + 2.0, obj.y + obj.height - inset);
     double pdfY(double y) => pageHeight - y;
 
-    final spec = ShapeGeometry.build(
-      kind: obj.shapeKind,
+    final spec = ShapeGeometry.buildForShape(
+      obj,
       left: left,
       top: top,
       right: right,
       bottom: bottom,
-      strokeWidth: obj.strokeWidth,
     );
 
     final cx = obj.x + obj.width * 0.5;

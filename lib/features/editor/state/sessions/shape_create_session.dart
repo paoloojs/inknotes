@@ -28,6 +28,9 @@ final class ShapeCreateSession implements GestureSession {
           fillColorArgb: toolState.shapeFillColorArgb,
           colorFollowsTheme: toolState.shapeColorFollowsTheme,
           lineStyle: toolState.shapeLineStyle,
+          cartesianAxesMode: toolState.cartesianAxesMode,
+          bracketOrientation: toolState.curlyBracketOrientation,
+          polylineClosed: toolState.polylineClosed,
         ) {
     host.notifyActiveLayer();
   }
@@ -47,6 +50,32 @@ final class ShapeCreateSession implements GestureSession {
     if (start == null || preview == null) return;
 
     final pagePos = sample.pagePos;
+    if (preview.shapeKind == PresetShapeKind.vector) {
+      const pad = 12.0;
+      final minX = math.min(start.x, pagePos.x) - pad;
+      final minY = math.min(start.y, pagePos.y) - pad;
+      final maxX = math.max(start.x, pagePos.x) + pad;
+      final maxY = math.max(start.y, pagePos.y) + pad;
+      final w = math.max(24.0, maxX - minX);
+      final h = math.max(24.0, maxY - minY);
+      _preview = preview.copyWith(
+        x: minX,
+        y: minY,
+        width: w,
+        height: h,
+        vectorStartNorm: Vec2(
+          ((start.x - minX) / w).clamp(0.0, 1.0),
+          ((start.y - minY) / h).clamp(0.0, 1.0),
+        ),
+        vectorEndNorm: Vec2(
+          ((pagePos.x - minX) / w).clamp(0.0, 1.0),
+          ((pagePos.y - minY) / h).clamp(0.0, 1.0),
+        ),
+      );
+      host.notifyActiveLayer();
+      return;
+    }
+
     final left = math.min(start.x, pagePos.x);
     final top = math.min(start.y, pagePos.y);
     final w = math.max(8.0, (pagePos.x - start.x).abs());
@@ -62,14 +91,64 @@ final class ShapeCreateSession implements GestureSession {
 
   @override
   void end(PointerSample sample) {
+    final start = _start;
     final created = _preview;
     _start = null;
     _preview = null;
     host.notifyActiveLayer();
 
-    if (created != null && (created.width >= 12.0 || created.height >= 12.0)) {
+    if (created == null) return;
+
+    if (created.shapeKind == PresetShapeKind.vector) {
+      final dragDist = start != null ? start.distanceTo(sample.pagePos) : 0.0;
+      if (dragDist >= 12.0 && start != null) {
+        final endPos = sample.pagePos;
+        const pad = 12.0;
+        final minX = math.min(start.x, endPos.x) - pad;
+        final minY = math.min(start.y, endPos.y) - pad;
+        final maxX = math.max(start.x, endPos.x) + pad;
+        final maxY = math.max(start.y, endPos.y) + pad;
+        final w = math.max(24.0, maxX - minX);
+        final h = math.max(24.0, maxY - minY);
+        host.pageObjects.onShapeCreated?.call(
+          created.copyWith(
+            x: minX,
+            y: minY,
+            width: w,
+            height: h,
+            vectorStartNorm: Vec2(
+              ((start.x - minX) / w).clamp(0.0, 1.0),
+              ((start.y - minY) / h).clamp(0.0, 1.0),
+            ),
+            vectorEndNorm: Vec2(
+              ((endPos.x - minX) / w).clamp(0.0, 1.0),
+              ((endPos.y - minY) / h).clamp(0.0, 1.0),
+            ),
+          ),
+        );
+      } else {
+        // Single-click tap fallback: spawn a clean default diagonal vector.
+        const defaultW = 110.0;
+        const defaultH = 90.0;
+        final tapX = start?.x ?? created.x;
+        final tapY = start?.y ?? created.y;
+        host.pageObjects.onShapeCreated?.call(
+          created.copyWith(
+            x: math.max(8.0, tapX - defaultW * 0.5),
+            y: math.max(8.0, tapY - defaultH * 0.5),
+            width: defaultW,
+            height: defaultH,
+            vectorStartNorm: const Vec2(0.08, 0.85),
+            vectorEndNorm: const Vec2(0.92, 0.15),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (created.width >= 12.0 || created.height >= 12.0) {
       host.pageObjects.onShapeCreated?.call(created);
-    } else if (created != null) {
+    } else {
       // Single click spawns a neat default-sized shape centered at tap.
       const defaultW = 110.0;
       const defaultH = 90.0;

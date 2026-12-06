@@ -674,6 +674,14 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     );
   }
 
+  void _cancelActivePolylineDrafts() {
+    for (final page in _notebook.pages) {
+      if (page.canvasController.polylineDraft.isActive) {
+        page.canvasController.polylineDraft.cancel();
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final toolState = ref.watch(editorToolProvider);
@@ -686,6 +694,18 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
         if (next != EditorActiveMode.strokeEraser) {
           _inputRouter.clearHoverCursor();
         }
+        if (next != EditorActiveMode.shape) {
+          _cancelActivePolylineDrafts();
+        }
+      },
+    );
+    ref.listen<PresetShapeKind>(
+      editorToolProvider.select((s) => s.selectedShapeKind),
+      (prev, next) {
+        if (next != PresetShapeKind.polyline) {
+          _inputRouter.clearHoverCursor();
+          _cancelActivePolylineDrafts();
+        }
       },
     );
     ref.listen<bool>(
@@ -693,6 +713,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
       (prev, next) {
         if (next) {
           _inputRouter.clearHoverCursor();
+          _cancelActivePolylineDrafts();
         }
       },
     );
@@ -910,6 +931,33 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                   },
                 ),
 
+              // Interactive Polyline draft floating action pill (zero setState()).
+              if (activePage != null)
+                ValueListenableBuilder<bool>(
+                  valueListenable:
+                      activePage.canvasController.polylineDraft.activeListenable,
+                  builder: (context, isDraftActive, _) {
+                    if (!isDraftActive) return const SizedBox.shrink();
+                    final draft = activePage.canvasController.polylineDraft;
+                    return ValueListenableBuilder<int>(
+                      valueListenable: draft.vertexCountListenable,
+                      builder: (context, count, _) => _PolylineDraftPillOverlay(
+                        vertexCount: count,
+                        onUndoVertex: draft.undoLastVertex,
+                        onCloseLoop: () {
+                          _inputRouter.ensureShapeCallbackBound(activePage);
+                          draft.confirm(forceClosed: true);
+                        },
+                        onConfirm: () {
+                          _inputRouter.ensureShapeCallbackBound(activePage);
+                          draft.confirm();
+                        },
+                        onCancel: draft.cancel,
+                      ),
+                    );
+                  },
+                ),
+
               // 4-edge directional "Back to page" pill when the active page
               // moves > 40px outside the viewport (up / down / left / right).
               // Hidden on infinite whiteboards (where Fit-to-Content / Minimap
@@ -1108,6 +1156,177 @@ class _BackToPagePillOverlay extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom-center floating action pill for committing, closing, stepping back,
+/// or cancelling an active multi-vertex polyline draft.
+class _PolylineDraftPillOverlay extends StatelessWidget {
+  const _PolylineDraftPillOverlay({
+    required this.vertexCount,
+    required this.onUndoVertex,
+    required this.onCloseLoop,
+    required this.onConfirm,
+    required this.onCancel,
+  });
+
+  final int vertexCount;
+  final VoidCallback onUndoVertex;
+  final VoidCallback onCloseLoop;
+  final VoidCallback onConfirm;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final canConfirm = vertexCount >= 2;
+    final canClose = vertexCount >= 3;
+
+    return Positioned.fill(
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: Material(
+            key: const Key('polyline_draft_pill'),
+            color: const Color(0xFF161C27).withValues(alpha: 0.96),
+            elevation: 8,
+            shadowColor: Colors.black.withValues(alpha: 0.40),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+              side: const BorderSide(color: Color(0xFF2B3548), width: 1.2),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.polyline_rounded,
+                    size: 16,
+                    color: Color(0xFF60A5FA),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    l10n.polylineHintStatus(vertexCount),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFE2E8F0),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  _PolylinePillButton(
+                    key: const Key('polyline_undo_vertex_btn'),
+                    icon: Icons.undo_rounded,
+                    tooltip: l10n.polylineUndoVertexAction,
+                    enabled: true,
+                    onTap: onUndoVertex,
+                  ),
+                  const SizedBox(width: 4),
+                  _PolylinePillButton(
+                    key: const Key('polyline_close_loop_btn'),
+                    icon: Icons.pentagon_outlined,
+                    label: l10n.polylineCloseLoopAction,
+                    tooltip: l10n.polylineCloseLoopAction,
+                    enabled: canClose,
+                    accent: const Color(0xFF10B981),
+                    onTap: onCloseLoop,
+                  ),
+                  const SizedBox(width: 4),
+                  _PolylinePillButton(
+                    key: const Key('polyline_confirm_btn'),
+                    icon: Icons.check_rounded,
+                    label: l10n.polylineConfirmAction,
+                    tooltip: l10n.polylineConfirmAction,
+                    enabled: canConfirm,
+                    accent: const Color(0xFF2563EB),
+                    filled: canConfirm,
+                    onTap: onConfirm,
+                  ),
+                  const SizedBox(width: 4),
+                  _PolylinePillButton(
+                    key: const Key('polyline_cancel_btn'),
+                    icon: Icons.close_rounded,
+                    tooltip: l10n.commonCancel,
+                    enabled: true,
+                    accent: const Color(0xFFF87171),
+                    onTap: onCancel,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PolylinePillButton extends StatelessWidget {
+  const _PolylinePillButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.enabled,
+    required this.onTap,
+    this.label,
+    this.accent,
+    this.filled = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final bool enabled;
+  final VoidCallback onTap;
+  final String? label;
+  final Color? accent;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = !enabled
+        ? const Color(0xFF64748B)
+        : (filled ? Colors.white : (accent ?? const Color(0xFFE2E8F0)));
+    final bg = filled && enabled
+        ? (accent ?? const Color(0xFF2563EB))
+        : const Color(0xFF1F2736);
+
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: label == null ? 7 : 9,
+              vertical: 5,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 15, color: fg),
+                if (label != null) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    label!,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: fg,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),
