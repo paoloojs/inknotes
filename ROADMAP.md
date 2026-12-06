@@ -16,6 +16,10 @@
    - Persisted relative paths always use POSIX `/` separators for cross-platform compatibility.
 3. **Milestone Quality Gate:**
    - Every milestone closes with `flutter gen-l10n`, `flutter analyze` (0 errors/warnings), `flutter test` passing, and manual verification of acceptance criteria.
+4. **Offline-First & Zero-Telemetry Network Policy:**
+   - InkNotes must remain **100% functional offline** with **zero automatic or background network traffic** by default.
+   - Any future network capability (WebDAV/Google Drive sync, version check) must be **strictly opt-in or explicitly triggered by the user**, with zero telemetry, zero device identifiers, zero automatic crash reporting, and zero proprietary vendor SDKs (e.g., Google Play Services).
+   - Update checking must be limited to a single anonymous public HTTPS `GET` against GitHub Releases (`releases/latest`) triggered solely by an explicit user action.
 
 ---
 
@@ -40,7 +44,8 @@
 | | **M15** | Hold-to-Shape Upgrades, Parametric STEM Shapes Pack & Flexible/Bulk PDF Export | Medium | Completed |
 | **Block 4**<br>*Android & Sync* | **M16** | Android Stylus Optimization (Side Button Latch, Palm Cooldown) & 2/3-Finger Undo/Redo | Medium | Completed |
 | | **M17** | Native Android Packaging (PDF Intents/`SEND_MULTIPLE`, Split View, Protected PDFs & Release APK) | Medium | Completed |
-| | **M18** | Offline-First Sync Layer (`SyncRemoteProvider`, Syncthing-Safe Manifests, `.inkpack` ZIP & WebDAV 3-Way Merge) | High | Planned |
+| | **M17.5** | Persistence, Security & Android Hardening (Pre-Sync Gate) | Medium | Planned |
+| | **M18** | Offline-First Sync Layer (`.inkpack` ZIP, `SyncRemoteProvider`, Syncthing-Safe Manifests & WebDAV 3-Way Merge) | High | Planned |
 | | **M18.5** | Optional Google Drive Sync Adapter (`SyncRemoteProvider`) & Manual Update Checker | Medium | Planned |
 | **Block 5**<br>*Power Workflows* | **M19** | Zoombox (Magnified Writing Window) & Two-Page Spread View | Medium | Planned |
 | | **M20** | Reusable Vector Elements Library (`INK1` + Tags) & Internal Hyperlinks | Medium | Planned |
@@ -139,17 +144,34 @@
 - **Goal:** Signed `arm64-v8a` Release APK setup (`key.properties` gitignored), Android `VIEW`, `SEND`, and `SEND_MULTIPLE` intent filters for opening/sharing `.pdf` and image files directly into InkNotes, **Password-Protected PDF** prompt & unlock support, Scoped Storage (`content://`) compatibility, **Multi-Instance Split View** support on tablets, `android:hasFragileUserData="true"` to safeguard local notes on uninstall, and `android:largeHeap="true"`.
 - **Complexity:** Medium
 
-### M18 — Offline-First Sync Layer (`SyncRemoteProvider`, Syncthing-Safe, `.inkpack` & WebDAV 3-Way Merge)
+### M17.5 — Persistence, Security & Android Hardening (Pre-Sync Gate)
+- **Goal:** Harden local persistence, Android release packaging, and untrusted-file security boundaries before introducing cross-device sync in M18:
+  - **P0 — Data Integrity & Lifecycle:**
+    - True atomic file writes (direct `rename` with safe fallback), automatic startup recovery of orphaned `.tmp` files, and rolling `.bak` backup of the last known-good version.
+    - Resilient autosave: restore dirty sets on write failure, isolate `try/catch` per page, and surface a visible `NotebookSaveStatus.error` state in the UI with a *Retry* action (never display "Saved" after a failed write).
+    - Guaranteed save flush on `AppLifecycleState` transitions (`paused` / `inactive` / `detached`) and on desktop window close.
+  - **P0 — Android Release Safety:**
+    - Finalize the canonical `applicationId` (e.g., `io.github.paoloojs.inknotes`) before broader distribution.
+    - Set `android:allowBackup="false"` in `AndroidManifest.xml` to prevent silent, inconsistent OS cloud backups of `library.sqlite`.
+    - Enforce fail-fast in the `build-android` job of `.github/workflows/release.yml` on tagged releases whenever keystore signing secrets are missing (never attach debug-signed APKs to a release).
+  - **P1 — Pre-Sync Security & Runtime Stability:**
+    - Strict relative-path confinement (`p.isWithin(root, ...)`, rejecting `..` traversal and disabling `fallbackAbsPath` for imported files).
+    - Upper bound on `zlib` decompression size and strict `NaN`/`Inf`/bounds validation in the `INK1` codec, plus `.corrupt` quarantine with user notification for damaged `.ink` files.
+    - Move Android intent file copying (`MainActivity.kt`) off the UI thread with file-size limits and automatic cleanup of `cache/incoming_intents/`.
+    - Safe downscaling of high-resolution imported images (`cacheWidth` / `ResizeImage`).
+- **Complexity:** Medium
+
+### M18 — Offline-First Sync Layer (`.inkpack` ZIP, `SyncRemoteProvider`, Syncthing-Safe & WebDAV 3-Way Merge)
 - **Goal:** User-owned cross-device sync with zero proprietary cloud accounts, built around an abstract **`SyncRemoteProvider`** interface powering the deterministic sync engine (`manifest.json` + SHA-256 page hashes + 3-way merge + non-destructive `[Conflict]` page copies):
-  1. **Syncthing-safe external notebooks directory** with atomic per-notebook `manifest.json` + SHA-256 page hashes (keeping `library.sqlite` strictly local and self-reconciling).
-  2. **Portable `.inkpack` ZIP archive** for lossless single-file notebook backup/sharing.
+  1. **Portable `.inkpack` ZIP export & restore *(First Deliverable)*:** Full lossless backup/restore of strokes, sidecars, PDFs, and images into a user-chosen folder, delivered first before the Syncthing/WebDAV sync layer.
+  2. **Syncthing-safe external notebooks directory** with atomic per-notebook `manifest.json` + SHA-256 page hashes (keeping `library.sqlite` strictly local and self-reconciling).
   3. **Optional pure-Dart WebDAV adapter (`SyncRemoteProvider`)** with deterministic per-page 3-way merge and non-destructive `[Conflict]` page copies whenever the same page is edited offline on two devices.
 - **Complexity:** High
 
 ### M18.5 — Optional Google Drive Sync Adapter & Manual Update Checker
-- **Goal:** Add strictly opt-in convenience integrations without compromising InkNotes' offline-first, zero-telemetry guarantees:
+- **Goal:** Add strictly opt-in convenience integrations without compromising InkNotes' offline-first, zero-telemetry guarantees (Invariant #4):
   1. **Google Drive Sync Adapter (100% opt-in):** Implements the `SyncRemoteProvider` interface using standard OAuth 2.0 (PKCE) and plain HTTPS REST API calls (`drive.appdata` / `drive.file`), disabled by default and built with zero proprietary vendor SDKs or Google Play Services dependencies.
-  2. **Manual / Opt-In Update Checker in Settings:** Adds a *"Check for updates"* action (plus an optional automatic check toggle disabled by default) that anonymously queries the public GitHub Releases endpoint (`releases/latest`) with zero telemetry and links directly to the new release page on the repository.
+  2. **Manual Update Checker in Settings (100% manual on-demand):** Adds a *"Check for updates"* button in Settings (**no automatic background checks**) that sends a single anonymous `GET` request to `https://api.github.com/repos/paoloojs/inknotes/releases/latest`, compares the version locally, and opens the direct GitHub Release page in the system browser in full compliance with Invariant #4.
 - **Complexity:** Medium
 
 ---
@@ -163,3 +185,14 @@
 ### M20 — Reusable Vector Elements Library & Internal Hyperlinks
 - **Goal:** Add a local **Reusable Vector Elements Library** where users can save any Lasso selection (*Save to Elements*) as a tagged, lossless vector asset serialized with the existing `INK1` codec (ideal for circuits, diagrams, axes, and recurring STEM symbols) and stamp it onto any page offline. Add clickable **Internal Hyperlinks** linking text, shapes, or regions to specific pages within the same notebook or across notebooks.
 - **Complexity:** Medium
+
+---
+
+## Low-Priority Backlog (Incremental / Post-v1.0)
+
+Non-blocking improvements tracked for incremental delivery without delaying M18–M20:
+
+- **Performance & Isolates:** Move `INK1` encode/`zlib` compression, heavy PDF exports, and full-notebook search onto background `Isolate`s.
+- **Architecture & Hygiene:** Break circular feature dependencies by extracting `PageObject` / `PageSidecarData` into a shared domain module; progressively split files `> 800` LOC and `LibraryRepository`; clean up the 2 remaining hardcoded l10n strings and align minor technical docs (`docs/FILE_FORMAT.md`, `docs/ARCHITECTURE.md`).
+- **CI & Testing:** Add Android build verification on pull requests, run the full test suite in the release workflow, pin GitHub Actions to commit SHAs, and expand error-path and custom painter golden tests.
+- **Future Exploration (Out of Scope for v1.0):** `INK1` v4 format with checksums/quantization, opt-in handwriting search, optional app lock/encryption, and iPadOS target support.
