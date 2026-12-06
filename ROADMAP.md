@@ -38,7 +38,7 @@
 | | **M13** | Infinite Whiteboard (`whiteboard`) with Unbounded 2D Canvas, Grid & Minimap | High | Completed |
 | | **M14** | Pure-Dart Offline LaTeX Equations (`EquationPageObject`) & Study Tape (Page Show/Hide All) | Medium | Completed |
 | | **M15** | Hold-to-Shape Upgrades, Parametric STEM Shapes Pack & Flexible/Bulk PDF Export | Medium | Completed |
-| **Block 4**<br>*Android & Sync* | **M16** | Android Stylus Optimization (Side Button Latch, Palm Cooldown) & 2/3-Finger Undo/Redo | Medium | Planned |
+| **Block 4**<br>*Android & Sync* | **M16** | Android Stylus Optimization (Side Button Latch, Palm Cooldown) & 2/3-Finger Undo/Redo | Medium | Completed |
 | | **M17** | Native Android Packaging (PDF Intents/`SEND_MULTIPLE`, Split View, Protected PDFs & Release APK) | Medium | Planned |
 | | **M18** | Offline-First Sync Layer (Syncthing-Safe Manifests, `.inkpack` ZIP & WebDAV 3-Way Merge) | High | Planned |
 | **Block 5**<br>*Power Workflows* | **M19** | Zoombox (Magnified Writing Window) & Two-Page Spread View | Medium | Planned |
@@ -130,7 +130,7 @@
 
 ## Block 4 — Android Packaging & Offline-First Sync
 
-### M16 — Android Stylus Optimization & Multi-Finger Gestures
+### M16 — Android Stylus Optimization & Multi-Finger Gestures *(Completed)*
 - **Goal:** Native-grade tablet stylus support: side button hold-to-erase/lasso latch (via `PointerEvent.buttons` and Bluetooth/USI `KeyEvent`), post-stylus palm rejection cooldown (`~900–1500ms`), and configurable 2-finger tap (`Undo`) / 3-finger tap (`Redo`) that never conflict with pinch-zoom.
 - **Complexity:** Medium
 

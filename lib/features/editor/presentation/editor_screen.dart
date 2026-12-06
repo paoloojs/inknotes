@@ -22,6 +22,7 @@ import '../rendering/lasso_screenshot_service.dart';
 import '../rendering/latex_painter.dart';
 import '../state/editor_providers.dart';
 import '../state/notebook_editor_controller.dart';
+import '../state/tools/stylus_side_button_controller.dart';
 import '../state/viewport_controller.dart';
 import 'widgets/diagnostics_bar.dart';
 import 'widgets/editor_keyboard_shortcuts.dart';
@@ -35,6 +36,7 @@ import 'widgets/page_template_dialog.dart';
 import 'widgets/page_thumbnails_drawer.dart';
 import 'widgets/shortcuts_help_dialog.dart';
 import 'widgets/sidebar_outline_view.dart';
+import 'widgets/stylus_latch_badge.dart';
 import 'widgets/toolbar_action_buttons.dart';
 import 'widgets/whiteboard_minimap.dart';
 
@@ -75,6 +77,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   final ValueNotifier<bool> _isMinimapOpen = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _isZenMode = ValueNotifier<bool>(false);
   final ValueNotifier<String?> _selectedObjectId = ValueNotifier<String?>(null);
+  final StylusSideButtonController _stylusSideButtonController =
+      StylusSideButtonController();
   final NotebookSearchService _searchService = NotebookSearchService();
 
   bool _isExportingPdf = false;
@@ -136,6 +140,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       onToggleMinimap: _handleToggleMinimap,
       onInsertEquation: () => unawaited(_handleInsertEquation()),
       onConfirmActiveDraft: _handleConfirmActiveDraft,
+      onStylusSideButtonKeyEvent: (event) =>
+          _stylusSideButtonController.handleKeyEvent(
+        event,
+        configuredAction: ref.read(editorToolProvider).stylusSideButtonAction,
+        readOnly: _isReadOnly,
+      ),
     );
     HardwareKeyboard.instance.addHandler(_shortcutsHandler.handleKeyEvent);
   }
@@ -167,6 +177,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     _isMinimapOpen.dispose();
     _isZenMode.dispose();
     _selectedObjectId.dispose();
+    _stylusSideButtonController.dispose();
     super.dispose();
   }
 
@@ -297,6 +308,18 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     if (_isReadOnly || _isTypingInTextField() || !_notebookController.hasPages) {
       return;
     }
+    _notebookController.currentPage.canvasController.redo();
+    _syncSelectionAfterHistoryChange();
+  }
+
+  void _handleMultiFingerUndo() {
+    if (_isReadOnly || !_notebookController.hasPages) return;
+    _notebookController.currentPage.canvasController.undo();
+    _syncSelectionAfterHistoryChange();
+  }
+
+  void _handleMultiFingerRedo() {
+    if (_isReadOnly || !_notebookController.hasPages) return;
     _notebookController.currentPage.canvasController.redo();
     _syncSelectionAfterHistoryChange();
   }
@@ -766,6 +789,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       editorToolProvider.select((s) => s.readOnlyMode),
       (prev, next) {
         if (next) {
+          _stylusSideButtonController.clear();
           FocusManager.instance.primaryFocus?.unfocus();
           if (_notebookController.hasPages) {
             _notebookController.currentPage.canvasController
@@ -774,6 +798,14 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           if (_selectedObjectId.value != null) {
             _selectedObjectId.value = null;
           }
+        }
+      },
+    );
+    ref.listen<StylusSideButtonAction>(
+      editorToolProvider.select((s) => s.stylusSideButtonAction),
+      (prev, next) {
+        if (next == StylusSideButtonAction.none) {
+          _stylusSideButtonController.clear();
         }
       },
     );
@@ -839,6 +871,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                         },
                         onEditEquation: (page, eq) =>
                             unawaited(_handleEditEquation(page, eq)),
+                        stylusSideButtonController: _stylusSideButtonController,
+                        onMultiFingerUndo: _handleMultiFingerUndo,
+                        onMultiFingerRedo: _handleMultiFingerRedo,
                       ),
                     ),
                   ),
@@ -954,6 +989,20 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                           ),
                         );
                       },
+                    ),
+                  ),
+
+                  // Transient stylus side-button latch indicator (zero setState)
+                  Positioned(
+                    top: 72,
+                    left: 16,
+                    right: 16,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: StylusLatchBadge(
+                          activeLatch: _stylusSideButtonController.activeLatch,
+                        ),
+                      ),
                     ),
                   ),
 

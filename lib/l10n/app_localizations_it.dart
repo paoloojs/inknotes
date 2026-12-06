@@ -1892,4 +1892,52 @@ class AppLocalizationsIt extends AppLocalizations {
   String libraryBulkExportPartialMessage(int succeeded, int failed) {
     return 'Esportati $succeeded PDF ($failed non riusciti)';
   }
+
+  @override
+  String get settingsStylusGesturesSection => 'Stilo e gesti touch';
+
+  @override
+  String get settingsStylusGesturesHint =>
+      'Ottimizza il tasto laterale dello stilo, il palm rejection e i gesti rapidi';
+
+  @override
+  String get settingsStylusSideButtonLabel => 'Tasto laterale stilo';
+
+  @override
+  String get settingsStylusSideButtonNone => 'Disattivato';
+
+  @override
+  String get settingsStylusSideButtonEraser => 'Tieni per Gomma';
+
+  @override
+  String get settingsStylusSideButtonLasso => 'Tieni per Lazo';
+
+  @override
+  String get settingsPalmCooldownLabel => 'Cooldown palm rejection';
+
+  @override
+  String get settingsPalmCooldownHint =>
+      'Ignora tocchi accidentali per un breve intervallo dopo stilo o hover';
+
+  @override
+  String get settingsPalmCooldownOff => 'Off';
+
+  @override
+  String settingsPalmCooldownMsValue(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get settingsMultiFingerUndoRedoTitle =>
+      'Tap 2 dita Annulla / Tap 3 dita Ripristina';
+
+  @override
+  String get settingsMultiFingerUndoRedoSub =>
+      'Tocca con 2 o 3 dita per annullare o ripristinare senza interferire con pinch-zoom (disattivo in Solo lettura)';
+
+  @override
+  String get stylusLatchEraserBadge => 'Gomma (tasto laterale)';
+
+  @override
+  String get stylusLatchLassoBadge => 'Lazo (tasto laterale)';
 }

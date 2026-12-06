@@ -9,8 +9,10 @@ import '../../../core/ink_engine/ink_engine.dart';
 import '../domain/editor_tool_state.dart';
 import '../domain/page_model.dart';
 import '../domain/page_objects.dart';
+import '../domain/stylus_gesture_policy.dart';
 import '../presentation/widgets/page_objects_layer.dart';
 import '../state/notebook_editor_controller.dart';
+import '../state/tools/stylus_side_button_controller.dart';
 import '../state/viewport_controller.dart';
 
 /// Routes raw pointer and scroll/scale events across the continuous multi-page
@@ -26,11 +28,24 @@ final class InputRouter {
     required this.readSelectedObjectId,
     this.onSelectObject,
     this.onEraseAutoDeselect,
+    this.onMultiFingerUndo,
+    this.onMultiFingerRedo,
+    StylusSideButtonController? stylusSideButtonController,
+    StylusPalmCooldownTracker? palmCooldownTracker,
+    MultiFingerTapRecognizer? multiFingerTapRecognizer,
+    this.nowMicros,
     VoidCallback? onUnfocusText,
     bool Function()? isSpacePressed,
     bool Function()? isCtrlPressed,
     bool Function()? isShiftPressed,
-  })  : _onUnfocusText = onUnfocusText ?? _defaultUnfocusText,
+  })  : _ownsStylusSideButtonController = stylusSideButtonController == null,
+        _stylusSideButtonController =
+            stylusSideButtonController ?? StylusSideButtonController(),
+        _palmCooldownTracker =
+            palmCooldownTracker ?? StylusPalmCooldownTracker(),
+        _multiFingerTapRecognizer =
+            multiFingerTapRecognizer ?? MultiFingerTapRecognizer(),
+        _onUnfocusText = onUnfocusText ?? _defaultUnfocusText,
         _isSpacePressed = isSpacePressed ?? _defaultIsSpacePressed,
         _isCtrlPressed = isCtrlPressed ?? _defaultIsCtrlPressed,
         _isShiftPressed = isShiftPressed ?? _defaultIsShiftPressed;
@@ -38,10 +53,9 @@ final class InputRouter {
   static const Uuid _uuid = Uuid();
   static const double spawnTapSlopPx = 10.0;
 
-  /// Post-stylus palm cooldown window so a resting palm touching the screen
-  /// during the brief gap (< 30 ms) between two rapid stylus strokes never
-  /// initiates a spurious viewport pan or fling.
-  static const int postStylusPalmCooldownMicros = 220000;
+  /// Default post-stylus palm cooldown window in microseconds.
+  static const int postStylusPalmCooldownMicros =
+      kDefaultPalmCooldownMs * 1000;
 
   final ViewportController viewport;
   final NotebookEditorController notebook;
@@ -49,6 +63,14 @@ final class InputRouter {
   final String? Function() readSelectedObjectId;
   final ValueChanged<String?>? onSelectObject;
   final VoidCallback? onEraseAutoDeselect;
+  final VoidCallback? onMultiFingerUndo;
+  final VoidCallback? onMultiFingerRedo;
+
+  final bool _ownsStylusSideButtonController;
+  final StylusSideButtonController _stylusSideButtonController;
+  final StylusPalmCooldownTracker _palmCooldownTracker;
+  final MultiFingerTapRecognizer _multiFingerTapRecognizer;
+  final int Function()? nowMicros;
 
   final VoidCallback _onUnfocusText;
   final bool Function() _isSpacePressed;
@@ -72,7 +94,6 @@ final class InputRouter {
   int? _mousePanPointerId;
   Offset? _lastMousePanPos;
   bool _stylusDown = false;
-  int? _lastStylusUpMicros;
 
   // Deferred TextBox / StickyNote tap-vs-drag state (spawns only on PointerUp
   // if single pointer moved < spawnTapSlopPx, avoiding accidental boxes on pan/pinch).
@@ -83,6 +104,20 @@ final class InputRouter {
 
   bool get isStylusDown => _stylusDown;
   bool get hasPendingSpawn => _pendingSpawnPointerId != null;
+  StylusSideButtonController get stylusSideButtonController =>
+      _stylusSideButtonController;
+  StylusPalmCooldownTracker get palmCooldownTracker => _palmCooldownTracker;
+  MultiFingerTapRecognizer get multiFingerTapRecognizer =>
+      _multiFingerTapRecognizer;
+
+  void resetStylusPalmCooldown() => _palmCooldownTracker.reset();
+
+  static bool _isStylusKind(PointerDeviceKind kind) =>
+      kind == PointerDeviceKind.stylus ||
+      kind == PointerDeviceKind.invertedStylus;
+
+  int _resolveNowMicros(PointerEvent event) =>
+      nowMicros?.call() ?? event.timeStamp.inMicroseconds;
 
   static bool _isTapSpawnMode(EditorActiveMode mode) =>
       mode == EditorActiveMode.textBox ||
@@ -202,6 +237,15 @@ final class InputRouter {
 
     if (!notebook.hasPages) return;
 
+    final nowMicros = _resolveNowMicros(event);
+    final kind = event.kind;
+    final isStylus = _isStylusKind(kind);
+
+    if (isStylus) {
+      _palmCooldownTracker.recordStylusActivity(nowMicros);
+      _multiFingerTapRecognizer.invalidate();
+    }
+
     // 0. Child in PageObjectsLayer already claimed this pointer.
     if (_objectClaimedPointers.contains(event.pointer)) {
       _cancelPendingSpawn();
@@ -214,15 +258,22 @@ final class InputRouter {
       _cancelPendingSpawn();
     }
 
-    final toolState = readToolState();
-    final kind = event.kind;
+    final rawToolState = readToolState();
 
     // 0b. Read-Only Mode: route ALL pointer inputs (mouse, touch, stylus)
     //     strictly to safe viewport pan/scroll/zoom — zero writing, erasing,
     //     lasso selection, or object creation.
-    if (toolState.readOnlyMode) {
+    if (rawToolState.readOnlyMode) {
       _cancelPendingSpawn();
       clearHoverCursor();
+      _multiFingerTapRecognizer.reset();
+      if (isStylus) {
+        _stylusSideButtonController.updateFromPointerButtons(
+          buttons: event.buttons,
+          configuredAction: rawToolState.stylusSideButtonAction,
+          readOnly: true,
+        );
+      }
       if (kind == PointerDeviceKind.touch) {
         _registerTouchPointer(event);
         return;
@@ -241,6 +292,45 @@ final class InputRouter {
       return;
     }
 
+    // 0c. Post-stylus palm cooldown & active stylus lock on touch:
+    //     Checked BEFORE object deselection, tap-spawn, drawing, or pan so
+    //     accidental palms during the cooldown window never draw, select,
+    //     deselect, spawn, pan, or trigger multi-finger undo/redo.
+    if (kind == PointerDeviceKind.touch) {
+      if (_stylusDown ||
+          _palmCooldownTracker.shouldSuppressTouch(
+            nowMicros,
+            cooldownMs: rawToolState.palmCooldownMs,
+          )) {
+        notebook.currentPage.canvasController.recordRejectedTouch();
+        return;
+      }
+      if (rawToolState.multiFingerUndoRedoEnabled) {
+        _multiFingerTapRecognizer.onTouchDown(
+          event.pointer,
+          event.localPosition.dx,
+          event.localPosition.dy,
+          nowMicros,
+        );
+      } else {
+        _multiFingerTapRecognizer.reset();
+      }
+    }
+
+    // Resolve stylus barrel/side-button hold latch before mode-dependent logic.
+    final EditorToolState effectiveToolState;
+    if (isStylus) {
+      _stylusSideButtonController.updateFromPointerButtons(
+        buttons: event.buttons,
+        configuredAction: rawToolState.stylusSideButtonAction,
+        readOnly: rawToolState.readOnlyMode,
+      );
+      effectiveToolState =
+          _stylusSideButtonController.effectiveToolState(rawToolState);
+    } else {
+      effectiveToolState = rawToolState;
+    }
+
     // 1. Desktop mouse panning: middle button, right button, or Space + left click.
     if (kind == PointerDeviceKind.mouse) {
       final isMiddleOrRight = (event.buttons & kMiddleMouseButton) != 0 ||
@@ -256,7 +346,7 @@ final class InputRouter {
     }
 
     final stripPos = viewport.viewportToStrip(event.localPosition);
-    final edgeSlop = toolState.activeMode == EditorActiveMode.lasso
+    final edgeSlop = effectiveToolState.activeMode == EditorActiveMode.lasso
         ? (44.0 / viewport.scale.clamp(0.5, 3.0))
         : 14.0;
     final targetSlot =
@@ -275,7 +365,7 @@ final class InputRouter {
 
       // 2. Object tool or active object selection hitting an object/toolbar/handle.
       if (!page.canvasController.polylineDraft.isActive &&
-          (toolState.activeMode.isObjectTool || hadSelectedObject) &&
+          (effectiveToolState.activeMode.isObjectTool || hadSelectedObject) &&
           hitsAnyObject(page, pagePos)) {
         if (targetSlot.index != notebook.currentPageIndex) {
           notebook.setCurrentPageIndexFromScroll(targetSlot.index);
@@ -291,7 +381,7 @@ final class InputRouter {
 
       // 3. Deferred TextBox / StickyNote / StudyTape creation (spawns on
       //    PointerUp only if single pointer moved < spawnTapSlopPx).
-      if (_isTapSpawnMode(toolState.activeMode)) {
+      if (_isTapSpawnMode(effectiveToolState.activeMode)) {
         if (kind == PointerDeviceKind.touch) {
           _registerTouchPointer(event);
           if (_stylusDown || _touchPointers.length >= 2) {
@@ -318,25 +408,20 @@ final class InputRouter {
     }
 
     // Touch pan/pinch outside pages when TextBox/StickyNote/StudyTape is active.
-    if (_isTapSpawnMode(toolState.activeMode)) {
+    if (_isTapSpawnMode(effectiveToolState.activeMode)) {
       if (kind == PointerDeviceKind.touch && !_stylusDown) {
         _registerTouchPointer(event);
       }
       return;
     }
 
-    // 4. Touch panning (with palm rejection ON or while stylus is down) works
-    //    anywhere on the strip including page gaps.
+    // 4. Touch panning (with palm rejection ON) works anywhere on the strip
+    //    including page gaps (stylus/cooldown suppression handled in 0c).
     if (kind == PointerDeviceKind.touch &&
-        (_stylusDown || toolState.rejectTouchForDrawing)) {
+        effectiveToolState.rejectTouchForDrawing) {
       final activePage = targetSlot?.page ?? notebook.currentPage;
       activePage.canvasController.recordRejectedTouch();
-      final inStylusCooldown = _isWithinPostStylusCooldown(
-        event.timeStamp.inMicroseconds,
-      );
-      if (!_stylusDown && !inStylusCooldown) {
-        _registerTouchPointer(event);
-      }
+      _registerTouchPointer(event);
       return;
     }
 
@@ -351,8 +436,7 @@ final class InputRouter {
     _bindShapeCallback(page);
 
     // 5. Stylus / invertedStylus always has highest priority + palm lock.
-    if (kind == PointerDeviceKind.stylus ||
-        kind == PointerDeviceKind.invertedStylus) {
+    if (isStylus) {
       // Guard against rapid Windows Ink re-contact arriving before a stale
       // previous pointer finished/cancelled.
       final prevSlot = _activeGestureSlot;
@@ -364,6 +448,9 @@ final class InputRouter {
       _touchPointers.clear();
       _touchVelocityTracker = null;
       _setActiveGestureSlot(targetSlot);
+      final forceEraser = kind == PointerDeviceKind.invertedStylus ||
+          _stylusSideButtonController.currentLatch ==
+              StylusSideButtonAction.eraser;
       page.canvasController.startPointer(
         pointerId: event.pointer,
         pagePos: pagePos,
@@ -373,8 +460,8 @@ final class InputRouter {
         tiltY: event.orientation,
         timestampMicros: event.timeStamp.inMicroseconds,
         kind: kind,
-        toolState: toolState,
-        forceEraser: kind == PointerDeviceKind.invertedStylus,
+        toolState: effectiveToolState,
+        forceEraser: forceEraser,
         zoom: viewport.scale,
         rawPressure: event.pressure,
         pressureMin: event.pressureMin,
@@ -411,7 +498,7 @@ final class InputRouter {
       tiltY: event.orientation,
       timestampMicros: event.timeStamp.inMicroseconds,
       kind: kind,
-      toolState: toolState,
+      toolState: effectiveToolState,
       zoom: viewport.scale,
       rawPressure: event.pressure,
       pressureMin: event.pressureMin,
@@ -423,8 +510,35 @@ final class InputRouter {
   }
 
   void handlePointerMove(PointerMoveEvent event) {
+    final nowMicros = _resolveNowMicros(event);
+    final isStylus = _isStylusKind(event.kind);
+    if (isStylus) {
+      _palmCooldownTracker.recordStylusActivity(nowMicros);
+      final rawToolState = readToolState();
+      _stylusSideButtonController.updateFromPointerButtons(
+        buttons: event.buttons,
+        configuredAction: rawToolState.stylusSideButtonAction,
+        readOnly: rawToolState.readOnlyMode,
+      );
+    }
+
     if (_objectClaimedPointers.contains(event.pointer)) {
       return;
+    }
+
+    if (event.kind == PointerDeviceKind.touch) {
+      final rawToolState = readToolState();
+      if (rawToolState.readOnlyMode ||
+          !rawToolState.multiFingerUndoRedoEnabled) {
+        _multiFingerTapRecognizer.reset();
+      } else {
+        _multiFingerTapRecognizer.onTouchMove(
+          event.pointer,
+          event.localPosition.dx,
+          event.localPosition.dy,
+          nowMicros,
+        );
+      }
     }
 
     // Cancel pending TextBox/StickyNote tap spawn if dragged past slop or if
@@ -522,7 +636,21 @@ final class InputRouter {
   }
 
   void handlePointerUp(PointerUpEvent event) {
+    final nowMicros = _resolveNowMicros(event);
+    final isStylus = _isStylusKind(event.kind);
+    if (isStylus) {
+      _palmCooldownTracker.recordStylusActivity(nowMicros);
+      final rawToolState = readToolState();
+      _stylusSideButtonController.releasePointerLatch(
+        configuredAction: rawToolState.stylusSideButtonAction,
+        readOnly: rawToolState.readOnlyMode,
+      );
+    }
+
     if (_objectClaimedPointers.remove(event.pointer)) {
+      if (isStylus) {
+        _stylusDown = false;
+      }
       return;
     }
 
@@ -542,10 +670,30 @@ final class InputRouter {
 
     _touchPointers.remove(event.pointer);
 
-    if (event.kind == PointerDeviceKind.stylus ||
-        event.kind == PointerDeviceKind.invertedStylus) {
+    if (isStylus) {
       _stylusDown = false;
-      _lastStylusUpMicros = event.timeStamp.inMicroseconds;
+    }
+
+    if (event.kind == PointerDeviceKind.touch) {
+      final rawToolState = readToolState();
+      if (rawToolState.readOnlyMode ||
+          !rawToolState.multiFingerUndoRedoEnabled) {
+        _multiFingerTapRecognizer.reset();
+      } else {
+        final tapResult = _multiFingerTapRecognizer.onTouchUp(
+          event.pointer,
+          event.localPosition.dx,
+          event.localPosition.dy,
+          nowMicros,
+        );
+        if (tapResult != null && notebook.hasPages) {
+          if (tapResult == MultiFingerTapResult.undo) {
+            (onMultiFingerUndo ?? notebook.currentPage.canvasController.undo)();
+          } else if (tapResult == MultiFingerTapResult.redo) {
+            (onMultiFingerRedo ?? notebook.currentPage.canvasController.redo)();
+          }
+        }
+      }
     }
 
     if (_pendingSpawnPointerId == event.pointer) {
@@ -609,6 +757,17 @@ final class InputRouter {
   }
 
   void handlePointerCancel(PointerCancelEvent event) {
+    final nowMicros = _resolveNowMicros(event);
+    final isStylus = _isStylusKind(event.kind);
+    if (isStylus) {
+      _palmCooldownTracker.recordStylusActivity(nowMicros);
+      final rawToolState = readToolState();
+      _stylusSideButtonController.releasePointerLatch(
+        configuredAction: rawToolState.stylusSideButtonAction,
+        readOnly: rawToolState.readOnlyMode,
+      );
+    }
+
     _objectClaimedPointers.remove(event.pointer);
     if (_pendingSpawnPointerId == event.pointer) {
       _cancelPendingSpawn();
@@ -622,10 +781,11 @@ final class InputRouter {
     if (_touchPointers.isEmpty) {
       _touchVelocityTracker = null;
     }
-    if (event.kind == PointerDeviceKind.stylus ||
-        event.kind == PointerDeviceKind.invertedStylus) {
+    if (event.kind == PointerDeviceKind.touch) {
+      _multiFingerTapRecognizer.onTouchCancel(event.pointer);
+    }
+    if (isStylus) {
       _stylusDown = false;
-      _lastStylusUpMicros = event.timeStamp.inMicroseconds;
     }
     final activeSlot = _activeGestureSlot;
     if (activeSlot != null) {
@@ -639,14 +799,29 @@ final class InputRouter {
       clearHoverCursor();
       return;
     }
+    final isStylus = _isStylusKind(event.kind);
+    if (isStylus) {
+      _palmCooldownTracker.recordStylusActivity(_resolveNowMicros(event));
+    }
     final toolState = readToolState();
+    if (isStylus) {
+      _stylusSideButtonController.updateFromPointerButtons(
+        buttons: event.buttons,
+        configuredAction: toolState.stylusSideButtonAction,
+        readOnly: toolState.readOnlyMode,
+      );
+    }
     if (toolState.readOnlyMode || isMousePanning.value) {
       clearHoverCursor();
       return;
     }
+    final effectiveToolState = isStylus
+        ? _stylusSideButtonController.effectiveToolState(toolState)
+        : toolState;
 
-    final showPolylineHover = toolState.activeMode == EditorActiveMode.shape &&
-        toolState.selectedShapeKind == PresetShapeKind.polyline;
+    final showPolylineHover =
+        effectiveToolState.activeMode == EditorActiveMode.shape &&
+            effectiveToolState.selectedShapeKind == PresetShapeKind.polyline;
     if (showPolylineHover) {
       _clearEraserHoverOnly();
       final stripPos = viewport.viewportToStrip(event.localPosition);
@@ -668,7 +843,7 @@ final class InputRouter {
     _clearPolylineHoverOnly();
 
     final showEraserHover =
-        toolState.activeMode == EditorActiveMode.strokeEraser ||
+        effectiveToolState.activeMode == EditorActiveMode.strokeEraser ||
             event.kind == PointerDeviceKind.invertedStylus;
     if (!showEraserHover) {
       _clearEraserHoverOnly();
@@ -676,7 +851,7 @@ final class InputRouter {
     }
 
     final stripPos = viewport.viewportToStrip(event.localPosition);
-    final edgeSlop = toolState.activeMode == EditorActiveMode.lasso
+    final edgeSlop = effectiveToolState.activeMode == EditorActiveMode.lasso
         ? (44.0 / viewport.scale.clamp(0.5, 3.0))
         : 14.0;
     final targetSlot =
@@ -694,8 +869,8 @@ final class InputRouter {
     final pagePos = ViewportController.stripToPage(stripPos, targetSlot);
     page.canvasController.updateEraserHover(
       pagePos,
-      radius: toolState.eraserRadius,
-      mode: toolState.eraserMode,
+      radius: effectiveToolState.eraserRadius,
+      mode: effectiveToolState.eraserMode,
     );
   }
 
@@ -741,13 +916,6 @@ final class InputRouter {
     } else if (event is PointerScaleEvent) {
       viewport.zoomAround(event.localPosition, event.scale);
     }
-  }
-
-  bool _isWithinPostStylusCooldown(int timestampMicros) {
-    final lastUp = _lastStylusUpMicros;
-    if (lastUp == null) return false;
-    final delta = timestampMicros - lastUp;
-    return delta >= 0 && delta < postStylusPalmCooldownMicros;
   }
 
   void _registerTouchPointer(PointerDownEvent event) {
@@ -873,6 +1041,11 @@ final class InputRouter {
     }
     _activeGestureSlot = null;
     _touchVelocityTracker = null;
+    _palmCooldownTracker.reset();
+    _multiFingerTapRecognizer.reset();
+    if (_ownsStylusSideButtonController) {
+      _stylusSideButtonController.dispose();
+    }
     isMousePanning.dispose();
     activeGesturePageId.dispose();
   }

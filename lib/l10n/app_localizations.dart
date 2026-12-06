@@ -3419,6 +3419,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exported {succeeded} PDFs ({failed} failed)'**
   String libraryBulkExportPartialMessage(int succeeded, int failed);
+
+  /// No description provided for @settingsStylusGesturesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Stylus & Touch Gestures'**
+  String get settingsStylusGesturesSection;
+
+  /// No description provided for @settingsStylusGesturesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optimize stylus barrel buttons, palm rejection, and quick touch gestures'**
+  String get settingsStylusGesturesHint;
+
+  /// No description provided for @settingsStylusSideButtonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Stylus side button'**
+  String get settingsStylusSideButtonLabel;
+
+  /// No description provided for @settingsStylusSideButtonNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get settingsStylusSideButtonNone;
+
+  /// No description provided for @settingsStylusSideButtonEraser.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to Erase'**
+  String get settingsStylusSideButtonEraser;
+
+  /// No description provided for @settingsStylusSideButtonLasso.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to Lasso'**
+  String get settingsStylusSideButtonLasso;
+
+  /// No description provided for @settingsPalmCooldownLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Palm rejection cooldown'**
+  String get settingsPalmCooldownLabel;
+
+  /// No description provided for @settingsPalmCooldownHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore accidental touch input briefly after lifting or hovering the stylus'**
+  String get settingsPalmCooldownHint;
+
+  /// No description provided for @settingsPalmCooldownOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get settingsPalmCooldownOff;
+
+  /// No description provided for @settingsPalmCooldownMsValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms'**
+  String settingsPalmCooldownMsValue(int ms);
+
+  /// No description provided for @settingsMultiFingerUndoRedoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'2-finger tap Undo / 3-finger tap Redo'**
+  String get settingsMultiFingerUndoRedoTitle;
+
+  /// No description provided for @settingsMultiFingerUndoRedoSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap with 2 or 3 fingers to undo or redo without affecting pinch-zoom (paused in Read-Only)'**
+  String get settingsMultiFingerUndoRedoSub;
+
+  /// No description provided for @stylusLatchEraserBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Eraser (side button)'**
+  String get stylusLatchEraserBadge;
+
+  /// No description provided for @stylusLatchLassoBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Lasso (side button)'**
+  String get stylusLatchLassoBadge;
 }
 
 class _AppLocalizationsDelegate

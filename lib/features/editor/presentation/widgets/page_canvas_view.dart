@@ -20,6 +20,7 @@ import '../../rendering/space_cut_overlay_painter.dart';
 import '../../rendering/whiteboard_background_painter.dart';
 import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
+import '../../state/tools/stylus_side_button_controller.dart';
 import '../../state/viewport_controller.dart';
 import 'geometry_tool_overlay.dart';
 import 'lasso_floating_toolbar.dart';
@@ -43,6 +44,9 @@ class PageCanvasView extends ConsumerStatefulWidget {
     this.onLassoCopied,
     this.onLassoCut,
     this.onEditEquation,
+    this.stylusSideButtonController,
+    this.onMultiFingerUndo,
+    this.onMultiFingerRedo,
   });
 
   final NotebookEditorController notebookController;
@@ -56,6 +60,9 @@ class PageCanvasView extends ConsumerStatefulWidget {
   final VoidCallback? onLassoCut;
   final void Function(EditorPageSession page, EquationPageObject eq)?
       onEditEquation;
+  final StylusSideButtonController? stylusSideButtonController;
+  final VoidCallback? onMultiFingerUndo;
+  final VoidCallback? onMultiFingerRedo;
 
   @override
   ConsumerState<PageCanvasView> createState() => PageCanvasViewState();
@@ -74,6 +81,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
 
   NotebookEditorController get _notebook => widget.notebookController;
   ViewportController get viewportController => _viewport;
+  InputRouter get inputRouter => _inputRouter;
 
   @override
   void initState() {
@@ -93,6 +101,9 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
       onSelectObject: widget.onSelectObject,
       onEraseAutoDeselect: () =>
           ref.read(editorToolProvider.notifier).returnToPreviousWritingTool(),
+      stylusSideButtonController: widget.stylusSideButtonController,
+      onMultiFingerUndo: widget.onMultiFingerUndo,
+      onMultiFingerRedo: widget.onMultiFingerRedo,
     );
     _viewport.cullingRevision.addListener(_onViewportCullingChanged);
     _inputRouter.activeGesturePageId.addListener(_onActiveGesturePageChanged);

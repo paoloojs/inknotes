@@ -2,6 +2,9 @@ import '../../../core/ink_engine/ink_engine.dart';
 import 'advanced_lasso.dart';
 import 'page_objects.dart';
 import 'precision_eraser.dart';
+import 'stylus_gesture_policy.dart';
+
+export 'stylus_gesture_policy.dart' show StylusSideButtonAction;
 
 /// Eraser cutting behavior: partial-stroke splitting vs whole-stroke removal.
 enum EraserMode {
@@ -311,6 +314,9 @@ final class EditorToolState {
     this.selectedStickyColor = StickyNoteColor.yellow,
     this.scrollDirection = PageScrollDirection.vertical,
     this.rejectTouchForDrawing = true,
+    this.stylusSideButtonAction = StylusSideButtonAction.eraser,
+    this.palmCooldownMs = kDefaultPalmCooldownMs,
+    this.multiFingerUndoRedoEnabled = true,
     this.readOnlyMode = false,
     this.lockZoom = false,
     this.keepScreenOn = false,
@@ -422,6 +428,15 @@ final class EditorToolState {
   /// drawing and routed only to viewport pan/zoom, while `stylus` and `mouse`
   /// continue to draw.
   final bool rejectTouchForDrawing;
+
+  /// Action triggered while holding a stylus side/barrel button.
+  final StylusSideButtonAction stylusSideButtonAction;
+
+  /// Post-stylus touch suppression cooldown window in milliseconds (`0..1500`).
+  final int palmCooldownMs;
+
+  /// When true, quick 2-finger / 3-finger taps trigger Undo / Redo.
+  final bool multiFingerUndoRedoEnabled;
 
   /// When true, all pointer input (mouse, touch, stylus) is routed strictly to
   /// safe viewport pan/scroll/zoom with zero drawing, erasing, lasso, or object
@@ -577,6 +592,9 @@ final class EditorToolState {
     StickyNoteColor? selectedStickyColor,
     PageScrollDirection? scrollDirection,
     bool? rejectTouchForDrawing,
+    StylusSideButtonAction? stylusSideButtonAction,
+    int? palmCooldownMs,
+    bool? multiFingerUndoRedoEnabled,
     bool? readOnlyMode,
     bool? lockZoom,
     bool? keepScreenOn,
@@ -642,6 +660,11 @@ final class EditorToolState {
         scrollDirection: scrollDirection ?? this.scrollDirection,
         rejectTouchForDrawing:
             rejectTouchForDrawing ?? this.rejectTouchForDrawing,
+        stylusSideButtonAction:
+            stylusSideButtonAction ?? this.stylusSideButtonAction,
+        palmCooldownMs: palmCooldownMs ?? this.palmCooldownMs,
+        multiFingerUndoRedoEnabled:
+            multiFingerUndoRedoEnabled ?? this.multiFingerUndoRedoEnabled,
         readOnlyMode: readOnlyMode ?? this.readOnlyMode,
         lockZoom: lockZoom ?? this.lockZoom,
         keepScreenOn: keepScreenOn ?? this.keepScreenOn,

@@ -1880,4 +1880,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String libraryBulkExportPartialMessage(int succeeded, int failed) {
     return 'Exported $succeeded PDFs ($failed failed)';
   }
+
+  @override
+  String get settingsStylusGesturesSection => 'Stylus & Touch Gestures';
+
+  @override
+  String get settingsStylusGesturesHint =>
+      'Optimize stylus barrel buttons, palm rejection, and quick touch gestures';
+
+  @override
+  String get settingsStylusSideButtonLabel => 'Stylus side button';
+
+  @override
+  String get settingsStylusSideButtonNone => 'Disabled';
+
+  @override
+  String get settingsStylusSideButtonEraser => 'Hold to Erase';
+
+  @override
+  String get settingsStylusSideButtonLasso => 'Hold to Lasso';
+
+  @override
+  String get settingsPalmCooldownLabel => 'Palm rejection cooldown';
+
+  @override
+  String get settingsPalmCooldownHint =>
+      'Ignore accidental touch input briefly after lifting or hovering the stylus';
+
+  @override
+  String get settingsPalmCooldownOff => 'Off';
+
+  @override
+  String settingsPalmCooldownMsValue(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get settingsMultiFingerUndoRedoTitle =>
+      '2-finger tap Undo / 3-finger tap Redo';
+
+  @override
+  String get settingsMultiFingerUndoRedoSub =>
+      'Tap with 2 or 3 fingers to undo or redo without affecting pinch-zoom (paused in Read-Only)';
+
+  @override
+  String get stylusLatchEraserBadge => 'Eraser (side button)';
+
+  @override
+  String get stylusLatchLassoBadge => 'Lasso (side button)';
 }

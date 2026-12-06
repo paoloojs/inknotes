@@ -605,5 +605,20 @@
   "libraryBulkExportProgressTitle": "Esportazione quaderni…",
   "libraryBulkExportProgressDetail": "{completed} di {total}: {title}",
   "libraryBulkExportDoneMessage": "Esportati {count} file PDF in {folder}",
-  "libraryBulkExportPartialMessage": "Esportati {succeeded} PDF ({failed} non riusciti)"
+  "libraryBulkExportPartialMessage": "Esportati {succeeded} PDF ({failed} non riusciti)",
+
+  "settingsStylusGesturesSection": "Stilo e gesti touch",
+  "settingsStylusGesturesHint": "Ottimizza il tasto laterale dello stilo, il palm rejection e i gesti rapidi",
+  "settingsStylusSideButtonLabel": "Tasto laterale stilo",
+  "settingsStylusSideButtonNone": "Disattivato",
+  "settingsStylusSideButtonEraser": "Tieni per Gomma",
+  "settingsStylusSideButtonLasso": "Tieni per Lazo",
+  "settingsPalmCooldownLabel": "Cooldown palm rejection",
+  "settingsPalmCooldownHint": "Ignora tocchi accidentali per un breve intervallo dopo stilo o hover",
+  "settingsPalmCooldownOff": "Off",
+  "settingsPalmCooldownMsValue": "{ms} ms",
+  "settingsMultiFingerUndoRedoTitle": "Tap 2 dita Annulla / Tap 3 dita Ripristina",
+  "settingsMultiFingerUndoRedoSub": "Tocca con 2 o 3 dita per annullare o ripristinare senza interferire con pinch-zoom (disattivo in Solo lettura)",
+  "stylusLatchEraserBadge": "Gomma (tasto laterale)",
+  "stylusLatchLassoBadge": "Lazo (tasto laterale)"
 }

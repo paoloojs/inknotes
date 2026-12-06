@@ -970,5 +970,25 @@
       "succeeded": {"type": "int"},
       "failed": {"type": "int"}
     }
-  }
+  },
+
+  "settingsStylusGesturesSection": "Stylus & Touch Gestures",
+  "settingsStylusGesturesHint": "Optimize stylus barrel buttons, palm rejection, and quick touch gestures",
+  "settingsStylusSideButtonLabel": "Stylus side button",
+  "settingsStylusSideButtonNone": "Disabled",
+  "settingsStylusSideButtonEraser": "Hold to Erase",
+  "settingsStylusSideButtonLasso": "Hold to Lasso",
+  "settingsPalmCooldownLabel": "Palm rejection cooldown",
+  "settingsPalmCooldownHint": "Ignore accidental touch input briefly after lifting or hovering the stylus",
+  "settingsPalmCooldownOff": "Off",
+  "settingsPalmCooldownMsValue": "{ms} ms",
+  "@settingsPalmCooldownMsValue": {
+    "placeholders": {
+      "ms": {"type": "int"}
+    }
+  },
+  "settingsMultiFingerUndoRedoTitle": "2-finger tap Undo / 3-finger tap Redo",
+  "settingsMultiFingerUndoRedoSub": "Tap with 2 or 3 fingers to undo or redo without affecting pinch-zoom (paused in Read-Only)",
+  "stylusLatchEraserBadge": "Eraser (side button)",
+  "stylusLatchLassoBadge": "Lasso (side button)"
 }

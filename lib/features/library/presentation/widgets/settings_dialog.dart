@@ -4,11 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/theme/theme_provider.dart';
 import '../../../editor/domain/editor_tool_state.dart';
+import '../../../editor/domain/stylus_gesture_policy.dart';
 import '../../../editor/state/editor_providers.dart';
 
 /// Clean Settings dialog allowing the user to switch the app ThemeMode
-/// (Dark, Light, System), app Language (System, English, Italiano), and access
-/// local SQLite backup status.
+/// (Dark, Light, System), app Language (System, English, Italiano), configure
+/// Stylus & Touch Gestures, and access local SQLite backup status.
 class SettingsDialog extends ConsumerWidget {
   const SettingsDialog({
     super.key,
@@ -23,9 +24,21 @@ class SettingsDialog extends ConsumerWidget {
     final currentMode = ref.watch(themeModeProvider);
     final themeNotifier = ref.read(themeModeProvider.notifier);
     final currentLang = ref.watch(editorToolProvider.select((s) => s.language));
+    final stylusSideButtonAction = ref.watch(
+      editorToolProvider.select((s) => s.stylusSideButtonAction),
+    );
+    final palmCooldownMs = ref.watch(
+      editorToolProvider.select((s) => s.palmCooldownMs),
+    );
+    final multiFingerUndoRedoEnabled = ref.watch(
+      editorToolProvider.select((s) => s.multiFingerUndoRedoEnabled),
+    );
     final editorNotifier = ref.read(editorToolProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final palmCooldownLabel = palmCooldownMs <= 0
+        ? l10n.settingsPalmCooldownOff
+        : l10n.settingsPalmCooldownMsValue(palmCooldownMs);
 
     return AlertDialog(
       title: Row(
@@ -99,7 +112,7 @@ class SettingsDialog extends ConsumerWidget {
               Row(
                 children: [
                   Expanded(
-                    child: _LanguageChip(
+                    child: _OptionChip(
                       key: const Key('language_option_system'),
                       label: l10n.settingsLanguageSystem,
                       selected: currentLang == AppLanguage.system,
@@ -110,7 +123,7 @@ class SettingsDialog extends ConsumerWidget {
                   ),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: _LanguageChip(
+                    child: _OptionChip(
                       key: const Key('language_option_en'),
                       label: l10n.settingsLanguageEnglish,
                       selected: currentLang == AppLanguage.en,
@@ -119,7 +132,7 @@ class SettingsDialog extends ConsumerWidget {
                   ),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: _LanguageChip(
+                    child: _OptionChip(
                       key: const Key('language_option_it'),
                       label: l10n.settingsLanguageItalian,
                       selected: currentLang == AppLanguage.it,
@@ -131,7 +144,132 @@ class SettingsDialog extends ConsumerWidget {
 
               const Divider(height: 24),
 
-              // 3. Backups entry
+              // 3. Stylus & Touch Gestures
+              Text(
+                l10n.settingsStylusGesturesSection,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.settingsStylusGesturesHint,
+                style: TextStyle(fontSize: 12, color: subColor),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                l10n.settingsStylusSideButtonLabel,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                key: const Key('settings_stylus_side_button'),
+                children: [
+                  Expanded(
+                    child: _OptionChip(
+                      key: const Key('settings_stylus_side_button_none'),
+                      label: l10n.settingsStylusSideButtonNone,
+                      selected:
+                          stylusSideButtonAction == StylusSideButtonAction.none,
+                      onTap: () => editorNotifier.setStylusSideButtonAction(
+                        StylusSideButtonAction.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _OptionChip(
+                      key: const Key('settings_stylus_side_button_eraser'),
+                      label: l10n.settingsStylusSideButtonEraser,
+                      selected: stylusSideButtonAction ==
+                          StylusSideButtonAction.eraser,
+                      onTap: () => editorNotifier.setStylusSideButtonAction(
+                        StylusSideButtonAction.eraser,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _OptionChip(
+                      key: const Key('settings_stylus_side_button_lasso'),
+                      label: l10n.settingsStylusSideButtonLasso,
+                      selected: stylusSideButtonAction ==
+                          StylusSideButtonAction.lasso,
+                      onTap: () => editorNotifier.setStylusSideButtonAction(
+                        StylusSideButtonAction.lasso,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.settingsPalmCooldownLabel,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    palmCooldownLabel,
+                    key: const Key('settings_palm_cooldown_value'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: isDark
+                          ? const Color(0xFF93C5FD)
+                          : const Color(0xFF1D4ED8),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+              Slider(
+                key: const Key('settings_palm_cooldown_slider'),
+                min: kMinPalmCooldownMs.toDouble(),
+                max: kMaxPalmCooldownMs.toDouble(),
+                divisions: 15,
+                value: palmCooldownMs
+                    .clamp(kMinPalmCooldownMs, kMaxPalmCooldownMs)
+                    .toDouble(),
+                label: palmCooldownLabel,
+                onChanged: (v) => editorNotifier.setPalmCooldownMs(v.round()),
+              ),
+              Text(
+                l10n.settingsPalmCooldownHint,
+                style: TextStyle(fontSize: 11.5, color: subColor),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                key: const Key('settings_multi_finger_undo_switch'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text(
+                  l10n.settingsMultiFingerUndoRedoTitle,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  l10n.settingsMultiFingerUndoRedoSub,
+                  style: TextStyle(fontSize: 11.5, color: subColor),
+                ),
+                value: multiFingerUndoRedoEnabled,
+                onChanged: editorNotifier.setMultiFingerUndoRedoEnabled,
+              ),
+
+              const Divider(height: 24),
+
+              // 4. Backups entry
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.backup_outlined),
@@ -166,8 +304,8 @@ class SettingsDialog extends ConsumerWidget {
   }
 }
 
-class _LanguageChip extends StatelessWidget {
-  const _LanguageChip({
+class _OptionChip extends StatelessWidget {
+  const _OptionChip({
     super.key,
     required this.label,
     required this.selected,

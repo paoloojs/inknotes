@@ -7,6 +7,7 @@ import '../../library/state/library_providers.dart';
 import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
 import '../domain/page_objects.dart';
+import '../domain/stylus_gesture_policy.dart';
 import 'editor_preferences_store.dart';
 
 /// Persistent local JSON store for editor preferences (`<root>/preferences.json`).
@@ -538,6 +539,22 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     _update(
       state.copyWith(rejectTouchForDrawing: !state.rejectTouchForDrawing),
     );
+  }
+
+  void setStylusSideButtonAction(StylusSideButtonAction action) {
+    if (state.stylusSideButtonAction == action) return;
+    _update(state.copyWith(stylusSideButtonAction: action));
+  }
+
+  void setPalmCooldownMs(int ms) {
+    final clamped = ms.clamp(kMinPalmCooldownMs, kMaxPalmCooldownMs);
+    if (state.palmCooldownMs == clamped) return;
+    _update(state.copyWith(palmCooldownMs: clamped));
+  }
+
+  void setMultiFingerUndoRedoEnabled(bool enabled) {
+    if (state.multiFingerUndoRedoEnabled == enabled) return;
+    _update(state.copyWith(multiFingerUndoRedoEnabled: enabled));
   }
 
   void toggleReadOnlyMode() {

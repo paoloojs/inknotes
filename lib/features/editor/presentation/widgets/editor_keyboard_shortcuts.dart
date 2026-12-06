@@ -37,6 +37,7 @@ class EditorKeyboardShortcutsHandler {
     this.onToggleMinimap,
     this.onInsertEquation,
     this.onConfirmActiveDraft,
+    this.onStylusSideButtonKeyEvent,
     bool Function()? isControlPressed,
     bool Function()? isMetaPressed,
     bool Function()? isShiftPressed,
@@ -76,6 +77,7 @@ class EditorKeyboardShortcutsHandler {
   final VoidCallback? onToggleMinimap;
   final VoidCallback? onInsertEquation;
   final bool Function()? onConfirmActiveDraft;
+  final bool Function(KeyEvent event)? onStylusSideButtonKeyEvent;
 
   final bool Function() _isControlPressed;
   final bool Function() _isMetaPressed;
@@ -101,7 +103,17 @@ class EditorKeyboardShortcutsHandler {
   bool handleKeyEvent(KeyEvent event) {
     if (!isMounted()) return false;
     final context = getContext();
-    if (isEditableTextFocused(context)) return false;
+    if (isEditableTextFocused(context)) {
+      if (event is KeyUpEvent) {
+        onStylusSideButtonKeyEvent?.call(event);
+      }
+      return false;
+    }
+
+    if (onStylusSideButtonKeyEvent != null &&
+        onStylusSideButtonKeyEvent!(event)) {
+      return true;
+    }
 
     final isDown = event is KeyDownEvent;
     final isRepeat = event is KeyRepeatEvent;

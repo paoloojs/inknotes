@@ -8,6 +8,7 @@ import '../../../shared/platform/app_directories.dart';
 import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
 import '../domain/page_objects.dart';
+import '../domain/stylus_gesture_policy.dart';
 
 /// Lightweight atomic JSON persistence for [EditorToolState] stored at
 /// `<root>/preferences.json` (zero extra dependencies).
@@ -130,6 +131,9 @@ final class EditorPreferencesStore {
         'selectedStickyColor': state.selectedStickyColor.name,
         'scrollDirection': state.scrollDirection.name,
         'rejectTouchForDrawing': state.rejectTouchForDrawing,
+        'stylusSideButtonAction': state.stylusSideButtonAction.name,
+        'palmCooldownMs': state.palmCooldownMs,
+        'multiFingerUndoRedoEnabled': state.multiFingerUndoRedoEnabled,
         'lockZoom': state.lockZoom,
         'keepScreenOn': state.keepScreenOn,
         'paperTemplate': state.paperTemplate.name,
@@ -307,6 +311,21 @@ final class EditorPreferencesStore {
         json['rejectTouchForDrawing'],
         defaults.rejectTouchForDrawing,
       ),
+      stylusSideButtonAction: StylusSideButtonAction.fromStorageName(
+        json['stylusSideButtonAction'] is String
+            ? json['stylusSideButtonAction'] as String
+            : null,
+      ),
+      palmCooldownMs: _asClampedInt(
+        json['palmCooldownMs'],
+        defaults.palmCooldownMs,
+        kMinPalmCooldownMs,
+        kMaxPalmCooldownMs,
+      ),
+      multiFingerUndoRedoEnabled: _asBool(
+        json['multiFingerUndoRedoEnabled'],
+        defaults.multiFingerUndoRedoEnabled,
+      ),
       lockZoom: _asBool(json['lockZoom'], defaults.lockZoom),
       keepScreenOn: _asBool(json['keepScreenOn'], defaults.keepScreenOn),
       paperTemplate:
@@ -418,6 +437,11 @@ final class EditorPreferencesStore {
 
   static int _asInt(Object? raw, int fallback) =>
       raw is int ? raw : (raw is num ? raw.toInt() : fallback);
+
+  static int _asClampedInt(Object? raw, int fallback, int min, int max) {
+    if (raw is! num || !raw.isFinite) return fallback;
+    return raw.toInt().clamp(min, max);
+  }
 
   static bool _asBool(Object? raw, bool fallback) =>
       raw is bool ? raw : fallback;
