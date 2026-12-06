@@ -1928,4 +1928,52 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stylusLatchLassoBadge => 'Lasso (side button)';
+
+  @override
+  String get pdfPasswordDialogTitle => 'Password-Protected PDF';
+
+  @override
+  String pdfPasswordDialogMessage(String title) {
+    return 'Enter the password to unlock \"$title\". Passwords are kept in memory only for this session.';
+  }
+
+  @override
+  String get pdfPasswordFieldLabel => 'Password';
+
+  @override
+  String get pdfPasswordFieldHint => 'Enter PDF password';
+
+  @override
+  String get pdfPasswordShowTooltip => 'Show password';
+
+  @override
+  String get pdfPasswordHideTooltip => 'Hide password';
+
+  @override
+  String get pdfPasswordIncorrectError =>
+      'Incorrect password. Please try again.';
+
+  @override
+  String get pdfPasswordUnlockAction => 'Unlock';
+
+  @override
+  String get pdfPasswordCancelledMessage => 'PDF unlock cancelled.';
+
+  @override
+  String intentImportedPdfMessage(String title) {
+    return 'Imported PDF \"$title\"';
+  }
+
+  @override
+  String intentImportedImagesMessage(int count) {
+    return 'Imported $count shared image(s) into a new notebook';
+  }
+
+  @override
+  String get intentImportedImagesDefaultTitle => 'Shared Images';
+
+  @override
+  String intentImportErrorMessage(String error) {
+    return 'Could not import shared file: $error';
+  }
 }

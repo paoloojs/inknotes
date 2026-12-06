@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../../l10n/l10n_helpers.dart';
+import '../../../../../shared/platform/desktop_shortcut_platform.dart';
 import '../../../domain/advanced_lasso.dart';
 import '../../../domain/editor_tool_state.dart';
 import '../../../state/canvas_controller.dart';
@@ -39,6 +40,7 @@ class ToolbarCenterTools extends StatelessWidget {
     required this.onInsertImageTap,
     required this.onResetZoom,
     this.onInsertEquation,
+    this.showUndoRedo = true,
   });
 
   final NotebookEditorController notebook;
@@ -61,38 +63,44 @@ class ToolbarCenterTools extends StatelessWidget {
   final VoidCallback onInsertImageTap;
   final VoidCallback onResetZoom;
   final VoidCallback? onInsertEquation;
+  final bool showUndoRedo;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final platform = Theme.of(context).platform;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Per-page Undo / Redo
-        ListenableBuilder(
-          listenable: canvasController.toolbarStateListenable,
-          builder: (context, _) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ToolbarIconAction(
-                icon: Icons.undo_rounded,
-                tooltip: l10n.toolbarUndo,
-                enabled: canvasController.canUndo,
-                isDark: isDark,
-                onTap: canvasController.undo,
-              ),
-              ToolbarIconAction(
-                icon: Icons.redo_rounded,
-                tooltip: l10n.toolbarRedo,
-                enabled: canvasController.canRedo,
-                isDark: isDark,
-                onTap: canvasController.redo,
-              ),
-            ],
+        if (showUndoRedo) ...[
+          // Per-page Undo / Redo
+          ListenableBuilder(
+            listenable: canvasController.toolbarStateListenable,
+            builder: (context, _) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ToolbarIconAction(
+                  key: const Key('toolbar_undo_button'),
+                  icon: Icons.undo_rounded,
+                  tooltip: l10n.toolbarUndo,
+                  enabled: canvasController.canUndo,
+                  isDark: isDark,
+                  onTap: canvasController.undo,
+                ),
+                ToolbarIconAction(
+                  key: const Key('toolbar_redo_button'),
+                  icon: Icons.redo_rounded,
+                  tooltip: l10n.toolbarRedo,
+                  enabled: canvasController.canRedo,
+                  isDark: isDark,
+                  onTap: canvasController.redo,
+                ),
+              ],
+            ),
           ),
-        ),
-        ToolbarDivider(isDark: isDark),
+          ToolbarDivider(isDark: isDark),
+        ],
 
         // 3 Compact Independent Pens (Pen 1 / Pen 2 / Pen 3)
         for (var i = 0; i < state.penSlots.length; i++)
@@ -212,7 +220,10 @@ class ToolbarCenterTools extends StatelessWidget {
         ),
 
         Tooltip(
-          message: l10n.toolbarInsertSpaceTooltip,
+          message: formatPlatformTooltip(
+            l10n.toolbarInsertSpaceTooltip,
+            platform,
+          ),
           child: ToolbarToolButton(
             key: const Key('toolbar_insert_space_button'),
             icon: Icons.expand_rounded,
@@ -256,7 +267,10 @@ class ToolbarCenterTools extends StatelessWidget {
           onTap: () => onSelectNonPenMode(EditorActiveMode.stickyNote),
         ),
         Tooltip(
-          message: l10n.toolbarEquationTooltip,
+          message: formatPlatformTooltip(
+            l10n.toolbarEquationTooltip,
+            platform,
+          ),
           child: ToolbarToolButton(
             key: const Key('toolbar_equation_button'),
             icon: Icons.functions_rounded,
@@ -267,7 +281,10 @@ class ToolbarCenterTools extends StatelessWidget {
           ),
         ),
         Tooltip(
-          message: l10n.toolbarStudyTapeTooltip,
+          message: formatPlatformTooltip(
+            l10n.toolbarStudyTapeTooltip,
+            platform,
+          ),
           child: ToolbarToolButton(
             key: const Key('toolbar_study_tape_button'),
             icon: Icons.visibility_off_outlined,

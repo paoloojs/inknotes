@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../library/data/library_repository.dart';
 import '../../../library/data/page_storage_service.dart';
+import '../../../library/data/pdf_password_store.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/notebook_navigation.dart';
 import '../../domain/page_model.dart';
@@ -125,12 +127,20 @@ final class NotebookPdfCoordinator {
     required String sourcePdfRelPath,
     required bool Function() isDisposed,
     required VoidCallback onOutlineLoaded,
+    PdfPasswordStore? passwordStore,
+    String? documentTitle,
   }) async {
     final pdfFile = await repository.storage.resolveFile(sourcePdfRelPath);
     if (!await pdfFile.exists()) return null;
 
     await pdfrxFlutterInitialize();
-    final sourcePdfDoc = await PdfDocument.openFile(pdfFile.path);
+    final sourcePdfDoc = await PdfDocument.openFile(
+      pdfFile.path,
+      passwordProvider: passwordStore?.createPasswordProvider(
+        filePath: pdfFile.path,
+        documentTitle: documentTitle,
+      ),
+    );
     _ownedPdfDocuments.add(sourcePdfDoc);
     unawaited(
       loadOutlineForDocument(
@@ -152,6 +162,7 @@ final class NotebookPdfCoordinator {
     required Uuid uuid,
     required bool Function() isDisposed,
     required VoidCallback onOutlineLoaded,
+    PdfPasswordStore? passwordStore,
   }) async {
     await pdfrxFlutterInitialize();
 
@@ -164,7 +175,14 @@ final class NotebookPdfCoordinator {
       effectivePdfPath = (await repository.storage.resolveFile(relPath)).path;
     }
 
-    final pdfDoc = await PdfDocument.openFile(effectivePdfPath);
+    final pdfDoc = await PdfDocument.openFile(
+      effectivePdfPath,
+      passwordProvider: passwordStore?.createPasswordProvider(
+        filePath: effectivePdfPath,
+        aliasPath: filePath,
+        documentTitle: p.basenameWithoutExtension(filePath),
+      ),
+    );
     if (pdfDoc.pages.isEmpty) {
       await pdfDoc.dispose();
       return const <EditorPageSession>[];

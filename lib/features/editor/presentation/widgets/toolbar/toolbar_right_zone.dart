@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../../shared/platform/desktop_shortcut_platform.dart';
 import '../../../domain/page_model.dart';
 import '../toolbar_action_buttons.dart';
 
@@ -169,7 +170,8 @@ class ToolbarRightZone extends StatelessWidget {
           isDark: isDark,
           onTap: onToggleTuning,
         ),
-        if (onShowShortcuts != null) ...[
+        if (onShowShortcuts != null &&
+            isDesktopShortcutPlatform(Theme.of(context).platform)) ...[
           const SizedBox(width: 2),
           ToolbarIconAction(
             key: const Key('toolbar_shortcuts_button'),

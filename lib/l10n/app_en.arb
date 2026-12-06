@@ -990,5 +990,39 @@
   "settingsMultiFingerUndoRedoTitle": "2-finger tap Undo / 3-finger tap Redo",
   "settingsMultiFingerUndoRedoSub": "Tap with 2 or 3 fingers to undo or redo without affecting pinch-zoom (paused in Read-Only)",
   "stylusLatchEraserBadge": "Eraser (side button)",
-  "stylusLatchLassoBadge": "Lasso (side button)"
+  "stylusLatchLassoBadge": "Lasso (side button)",
+
+  "pdfPasswordDialogTitle": "Password-Protected PDF",
+  "pdfPasswordDialogMessage": "Enter the password to unlock \"{title}\". Passwords are kept in memory only for this session.",
+  "@pdfPasswordDialogMessage": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "pdfPasswordFieldLabel": "Password",
+  "pdfPasswordFieldHint": "Enter PDF password",
+  "pdfPasswordShowTooltip": "Show password",
+  "pdfPasswordHideTooltip": "Hide password",
+  "pdfPasswordIncorrectError": "Incorrect password. Please try again.",
+  "pdfPasswordUnlockAction": "Unlock",
+  "pdfPasswordCancelledMessage": "PDF unlock cancelled.",
+  "intentImportedPdfMessage": "Imported PDF \"{title}\"",
+  "@intentImportedPdfMessage": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "intentImportedImagesMessage": "Imported {count} shared image(s) into a new notebook",
+  "@intentImportedImagesMessage": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "intentImportedImagesDefaultTitle": "Shared Images",
+  "intentImportErrorMessage": "Could not import shared file: {error}",
+  "@intentImportErrorMessage": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  }
 }

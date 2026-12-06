@@ -991,7 +991,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Equazione M2'), findsNothing);
 
-    final undoFinder = find.byTooltip(l10n.toolbarUndo);
+    final undoFinder = find.byKey(const Key('toolbar_undo_button'));
     await tester.ensureVisible(undoFinder);
     await tester.pumpAndSettle();
     await tester.tap(undoFinder);

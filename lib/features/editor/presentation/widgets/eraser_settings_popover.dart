@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/platform/desktop_shortcut_platform.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../state/editor_providers.dart';
 
@@ -127,12 +128,18 @@ class EraserSettingsPopover extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final isPrecision = state.eraserMode == EraserMode.precision;
     final modeAccent = isPrecision ? precisionAccent : wholeStrokeAccent;
+    final viewportSize = MediaQuery.sizeOf(context);
+    final maxWidth = (viewportSize.width - 24).clamp(240.0, 420.0);
+    final maxHeight = (viewportSize.height - 160).clamp(220.0, 520.0);
 
     return ExcludeSemantics(
       child: Padding(
         padding: const EdgeInsets.only(top: 8),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 380),
+          constraints: BoxConstraints(
+            maxWidth: maxWidth.clamp(240.0, 380.0),
+            maxHeight: maxHeight,
+          ),
           child: Material(
             key: const Key('eraser_settings_popover'),
             color: const Color(0xFF161C27).withValues(alpha: 0.98),
@@ -143,7 +150,7 @@ class EraserSettingsPopover extends StatelessWidget {
               side: const BorderSide(color: Color(0xFF2B3548)),
             ),
             clipBehavior: Clip.antiAlias,
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(14),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -340,7 +347,10 @@ class EraserSettingsPopover extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              l10n.eraserPopoverClearPageHint,
+                              formatPlatformTooltip(
+                                l10n.eraserPopoverClearPageHint,
+                                Theme.of(context).platform,
+                              ),
                               style: TextStyle(
                                 fontSize: 10.5,
                                 color: canClearPage

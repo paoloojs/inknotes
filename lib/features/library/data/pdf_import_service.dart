@@ -7,6 +7,7 @@ import '../../editor/domain/editor_tool_state.dart';
 import '../domain/notebook.dart';
 import 'local_database.dart' as db;
 import 'page_storage_service.dart';
+import 'pdf_password_store.dart';
 
 /// Handles local PDF ingestion into InkNotes' private notebook storage
 /// (`source.pdf` + transactional per-page Drift records).
@@ -14,12 +15,14 @@ final class PdfImportService {
   const PdfImportService({
     required db.LocalDatabase database,
     required this._storage,
+    this._passwordStore,
   }) : _db = database;
 
   static const Uuid _uuid = Uuid();
 
   final db.LocalDatabase _db;
   final PageStorageService _storage;
+  final PdfPasswordStore? _passwordStore;
 
   /// Imports a local PDF file by copying it into the notebook's private
   /// `source.pdf` storage and creating one persisted page record per PDF page.
@@ -39,7 +42,22 @@ final class PdfImportService {
     );
     final localPdfFile = await _storage.resolveFile(relPdfPath);
 
-    final pdfDoc = await PdfDocument.openFile(localPdfFile.path);
+    final passwordProvider = _passwordStore?.createPasswordProvider(
+      filePath: localPdfFile.path,
+      aliasPath: sourcePdfPath,
+      documentTitle: title,
+    );
+
+    final PdfDocument pdfDoc;
+    try {
+      pdfDoc = await PdfDocument.openFile(
+        localPdfFile.path,
+        passwordProvider: passwordProvider,
+      );
+    } catch (_) {
+      await _storage.deleteNotebookFiles(notebookId);
+      rethrow;
+    }
     try {
       if (pdfDoc.pages.isEmpty) {
         await _storage.deleteNotebookFiles(notebookId);

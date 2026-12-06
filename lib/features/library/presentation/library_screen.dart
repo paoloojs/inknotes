@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart' show PdfPasswordException;
 
+import '../../../core/platform/android_intent_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../l10n/l10n_helpers.dart';
 import '../../editor/domain/page_objects.dart';
@@ -42,6 +44,7 @@ class LibraryScreen extends ConsumerStatefulWidget {
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   final TextEditingController _searchController = TextEditingController();
+  StreamSubscription<IncomingIntentPayload>? _intentSub;
   bool _showingTrash = false;
   bool _isBusy = false;
   bool _selectionMode = false;
@@ -51,16 +54,65 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        ref.read(autoBackupTriggerProvider);
-      }
+      if (!mounted) return;
+      ref.read(autoBackupTriggerProvider);
+      final intentService = ref.read(androidIntentServiceProvider);
+      intentService.startListening();
+      _intentSub = intentService.incomingIntents.listen(_handleIncomingIntent);
+      unawaited(_checkInitialIntent(intentService));
     });
   }
 
   @override
   void dispose() {
+    unawaited(_intentSub?.cancel());
+    _intentSub = null;
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _checkInitialIntent(AndroidIntentService intentService) async {
+    final payload = await intentService.getInitialIntent();
+    if (!mounted || payload == null || payload.isEmpty) return;
+    await _handleIncomingIntent(payload);
+  }
+
+  Future<void> _handleIncomingIntent(IncomingIntentPayload payload) async {
+    if (!mounted || _isBusy || payload.isEmpty) return;
+    final l10n = AppLocalizations.of(context);
+    if (l10n == null) return;
+
+    setState(() => _isBusy = true);
+    try {
+      final intentService = ref.read(androidIntentServiceProvider);
+      final result = await intentService.importPayload(
+        payload: payload,
+        repository: ref.read(libraryRepositoryProvider),
+        folderId: ref.read(currentFolderIdProvider),
+        defaultImagesNotebookTitle: l10n.intentImportedImagesDefaultTitle,
+      );
+      if (!mounted || result == null) return;
+
+      final primaryNotebook = result.primaryNotebook;
+      if (result.kind == IncomingIntentKind.pdf && primaryNotebook != null) {
+        _showMessage(l10n.intentImportedPdfMessage(primaryNotebook.title));
+      } else if (result.kind == IncomingIntentKind.images &&
+          result.importedCount > 0) {
+        _showMessage(l10n.intentImportedImagesMessage(result.importedCount));
+      }
+
+      if (primaryNotebook != null) {
+        await _openNotebook(primaryNotebook);
+      }
+    } on PdfPasswordException {
+      if (!mounted) return;
+      _showMessage(l10n.pdfPasswordCancelledMessage);
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage(l10n.intentImportErrorMessage('$e'));
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
   }
 
   void _showMessage(String message) {
@@ -151,6 +203,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       if (!mounted) return;
       _showMessage(l10n.libraryPdfImportedMessage(notebook.title));
       await _openNotebook(notebook);
+    } on PdfPasswordException {
+      if (!mounted) return;
+      _showMessage(l10n.pdfPasswordCancelledMessage);
     } catch (e) {
       if (!mounted) return;
       _showMessage(l10n.libraryPdfImportError('$e'));

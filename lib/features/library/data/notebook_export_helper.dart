@@ -96,7 +96,14 @@ abstract final class NotebookExportHelper {
         );
         if (await pdfFile.exists()) {
           await pdfrx.pdfrxFlutterInitialize();
-          pdfDoc = await pdfrx.PdfDocument.openFile(pdfFile.path);
+          pdfDoc = await pdfrx.PdfDocument.openFile(
+            pdfFile.path,
+            passwordProvider:
+                repository.pdfPasswordStore.createPasswordProvider(
+              filePath: pdfFile.path,
+              documentTitle: notebook.title,
+            ),
+          );
         }
       }
 

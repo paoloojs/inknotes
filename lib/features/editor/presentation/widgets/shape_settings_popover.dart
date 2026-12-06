@@ -124,10 +124,12 @@ class _ShapeSettingsPopoverState extends State<ShapeSettingsPopover> {
             ? 0xFFF1F5F9
             : state.shapeColorArgb);
 
+    final maxWidth = (MediaQuery.sizeOf(context).width - 24).clamp(240.0, 420.0);
+
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420, maxHeight: 680),
+        constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: 680),
         child: Material(
           key: const Key('shape_settings_popover'),
           color: const Color(0xFF161C27).withValues(alpha: 0.98),

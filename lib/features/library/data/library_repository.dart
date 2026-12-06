@@ -12,6 +12,7 @@ import '../domain/page_record.dart';
 import 'local_database.dart' as db;
 import 'page_storage_service.dart';
 import 'pdf_import_service.dart';
+import 'pdf_password_store.dart';
 
 /// Sorting criteria for notebooks in the Library screen.
 enum LibrarySortOption {
@@ -31,16 +32,25 @@ final class LibraryRepository {
   LibraryRepository({
     required db.LocalDatabase database,
     required this._storage,
+    PdfPasswordStore? pdfPasswordStore,
   })  : _db = database,
-        _pdfImport = PdfImportService(database: database, storage: _storage);
+        _pdfPasswordStore = pdfPasswordStore ?? PdfPasswordStore() {
+    _pdfImport = PdfImportService(
+      database: _db,
+      storage: _storage,
+      passwordStore: _pdfPasswordStore,
+    );
+  }
 
   static const Uuid _uuid = Uuid();
 
   final db.LocalDatabase _db;
   final PageStorageService _storage;
-  final PdfImportService _pdfImport;
+  final PdfPasswordStore _pdfPasswordStore;
+  late final PdfImportService _pdfImport;
 
   PageStorageService get storage => _storage;
+  PdfPasswordStore get pdfPasswordStore => _pdfPasswordStore;
 
   // --- Reactive Streams (.watch()) ---
 
@@ -589,6 +599,78 @@ final class LibraryRepository {
         notebookId: notebookId,
         sourcePdfPath: sourcePdfPath,
       );
+
+  /// Creates a new notebook containing one page per image in [imagePaths],
+  /// copying each image into the notebook's local `assets/` folder and saving
+  /// an [ImagePageObject] in each page's `.json` sidecar.
+  Future<Notebook> importImagesAsNotebook({
+    required List<String> imagePaths,
+    required String title,
+    String? folderId,
+    int coverColorArgb = 0xFF1D4ED8,
+  }) async {
+    if (imagePaths.isEmpty) {
+      throw ArgumentError.value(
+        imagePaths,
+        'imagePaths',
+        'At least one image path is required.',
+      );
+    }
+
+    final trimmedTitle = title.trim();
+    final notebook = await createNotebook(
+      title: trimmedTitle.isEmpty ? 'Shared Images' : trimmedTitle,
+      folderId: folderId,
+      coverColorArgb: coverColorArgb,
+      defaultTemplate: PaperTemplate.blank,
+      defaultBackground: PageBackground.white,
+      createStarterPage: true,
+    );
+
+    try {
+      final activePages = await getActivePages(notebook.id);
+      final firstPage = activePages.first;
+
+      for (var i = 0; i < imagePaths.length; i++) {
+        final pageRecord = i == 0
+            ? firstPage
+            : await insertPage(
+                notebookId: notebook.id,
+                pageIndex: i,
+                style: const PageStyle(
+                  template: PaperTemplate.blank,
+                  background: PageBackground.white,
+                ),
+              );
+
+        final relPath = await _storage.copyImageAsset(
+          notebookId: notebook.id,
+          sourceFilePath: imagePaths[i],
+        );
+
+        final imageObject = ImagePageObject(
+          id: _uuid.v4(),
+          x: 48.0,
+          y: 48.0,
+          width: 499.0,
+          height: 680.0,
+          zIndex: 0,
+          imageRelPath: relPath,
+        );
+
+        await savePageSidecar(
+          notebookId: notebook.id,
+          pageId: pageRecord.id,
+          data: PageSidecarData(objects: <PageObject>[imageObject]),
+        );
+      }
+
+      return notebook;
+    } catch (_) {
+      await purgeNotebook(notebook.id);
+      rethrow;
+    }
+  }
 
   // --- Page CRUD, Reordering, Style & Ink Persistence ---
 

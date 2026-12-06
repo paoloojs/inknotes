@@ -117,6 +117,7 @@ Pushing a `v*` tag automatically triggers [`.github/workflows/release.yml`](../.
 5. Compiles the Inno Setup installer `InkNotes-X.Y.Z-windows-setup.exe` using [`packaging/windows/inknotes.iss`](../packaging/windows/inknotes.iss) (bundling `LICENSE` in `{app}` and embedding version metadata).
 6. Generates and self-verifies a UTF-8 (no BOM), LF-terminated `SHA256SUMS.txt` using relative filenames for all release artifacts in `dist/`.
 7. Extracts the matching release notes from `CHANGELOG.md` and creates a **Draft** GitHub Release (`draft: true`).
+8. Runs the `build-android` job on `ubuntu-latest` to build the `arm64-v8a` release APK (`InkNotes-X.Y.Z-android-arm64.apk`), generate `SHA256SUMS-android.txt`, and attach both files to the draft GitHub Release.
 
 > **Dry-run / manual trigger:** You can also trigger the workflow manually from **Actions → Release → Run workflow** (`workflow_dispatch`), optionally specifying a version without a leading `v`.
 
@@ -126,30 +127,38 @@ Pushing a `v*` tag automatically triggers [`.github/workflows/release.yml`](../.
 
 Open the newly created **Draft** release on GitHub (**Releases** tab) and download all attached artifacts into a temporary directory before publishing:
 
-- **Windows x64 (automated today):**
+- **Windows x64 (automated via `build-windows`):**
   - `InkNotes-X.Y.Z-windows-setup.exe` (Inno Setup per-user/system installer)
   - `InkNotes-X.Y.Z-windows-x64.zip` (portable archive)
-  - `SHA256SUMS.txt` (SHA-256 verification checksums)
-- **Linux / macOS / Android (as platform release jobs are enabled):**
+  - `SHA256SUMS.txt` (SHA-256 verification checksums for Windows packages)
+- **Android `arm64-v8a` (automated via `build-android` in `.github/workflows/release.yml`):**
+  - `InkNotes-X.Y.Z-android-arm64.apk` (`arm64-v8a` release APK, signed with release keystore secrets when configured or Gradle's debug fallback otherwise)
+  - `SHA256SUMS-android.txt` (SHA-256 verification checksum for the Android APK)
+- **Linux / macOS (manual CI sanity check):**
   - Linux & macOS desktop debug builds can be sanity-checked anytime via **Actions → CI → Run workflow** (`workflow_dispatch`).
-  - Signed Android `arm64-v8a` APK packaging is tracked under Milestone **M17** in [`ROADMAP.md`](../ROADMAP.md); once enabled, verify those artifacts and their `SHA256SUMS.txt` entries alongside Windows builds.
 
 ### 4.1 Verify SHA-256 checksums locally
 
+Verify `SHA256SUMS.txt` (Windows) and `SHA256SUMS-android.txt` (Android) in the directory containing the downloaded artifacts:
+
 - **Windows (PowerShell):**
   ```powershell
-  Get-Content SHA256SUMS.txt | ForEach-Object {
-    $expected, $file = $_ -split '  ', 2
-    $actual = (Get-FileHash -Path $file -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($actual -ne $expected) {
-      throw "Checksum mismatch for $file (expected $expected, got $actual)"
+  foreach ($sumsFile in @("SHA256SUMS.txt", "SHA256SUMS-android.txt")) {
+    if (-not (Test-Path $sumsFile)) { continue }
+    Get-Content $sumsFile | ForEach-Object {
+      $expected, $file = $_ -split '  ', 2
+      $actual = (Get-FileHash -Path $file -Algorithm SHA256).Hash.ToLowerInvariant()
+      if ($actual -ne $expected) {
+        throw "Checksum mismatch for $file (expected $expected, got $actual)"
+      }
+      Write-Host "OK: $file"
     }
-    Write-Host "OK: $file"
   }
   ```
 - **Linux / macOS / Git Bash:**
   ```bash
   sha256sum -c SHA256SUMS.txt
+  sha256sum -c SHA256SUMS-android.txt
   ```
 
 ### 4.2 Smoke-test the Windows packages
@@ -162,7 +171,57 @@ Once verified, click **Publish release** on GitHub.
 
 ---
 
-## 5. Post-Release Housekeeping
+## 5. Android `arm64-v8a` Release APK
+
+InkNotes targets 64-bit Android tablets and phones (`arm64-v8a`) and automates APK packaging in the `build-android` job of [`.github/workflows/release.yml`](../.github/workflows/release.yml).
+
+### 5.1 Generate a release keystore
+
+Create a private JKS upload keystore once and back it up securely outside the repository:
+
+```bash
+keytool -genkey -v -keystore upload-keystore.jks \
+  -storetype JKS -keyalg RSA -keysize 2048 -validity 10000 \
+  -alias upload
+```
+
+### 5.2 Configure local signing (`android/key.properties`)
+
+Create `android/key.properties` with your keystore credentials and path:
+
+```properties
+storePassword=<YOUR_STORE_PASSWORD>
+keyPassword=<YOUR_KEY_PASSWORD>
+keyAlias=upload
+storeFile=/path/to/upload-keystore.jks
+```
+
+> **Security notice:** `android/key.properties` and `*.jks` files are gitignored and **must never be committed** to version control.
+
+### 5.3 Build the release APK locally
+
+```bash
+flutter build apk --release --target-platform android-arm64
+```
+
+The resulting APK is written to `build/app/outputs/flutter-apk/app-release.apk`. If `android/key.properties` is not present locally, Gradle falls back to signing the release build with the Android debug key so local verification builds still succeed.
+
+### 5.4 Optional GitHub Actions signing secrets
+
+To have the `build-android` job in [`.github/workflows/release.yml`](../.github/workflows/release.yml) produce a release-signed APK, configure the following optional repository secrets under **Settings → Secrets and variables → Actions**:
+
+| Secret | Description |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Base64-encoded contents of `upload-keystore.jks` (single line, e.g. `base64 -w 0 upload-keystore.jks` on Linux or `[Convert]::ToBase64String([IO.File]::ReadAllBytes("upload-keystore.jks"))` in PowerShell) |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password (`storePassword`) |
+| `ANDROID_KEY_ALIAS` | Key alias inside the keystore (`keyAlias`, e.g. `upload`) |
+| `ANDROID_KEY_PASSWORD` | Key password (`keyPassword`) |
+
+When all four secrets are configured, `build-android` decodes the keystore to `android/app/upload-keystore.jks`, generates `android/key.properties` for the duration of the Gradle build, and deletes both files in an `if: always()` cleanup step. When any of these secrets are absent, the workflow logs a notice and falls back to Gradle's debug signing configuration so draft releases remain testable without blocking CI.
+
+---
+
+## 6. Post-Release Housekeeping
 
 - [ ] Confirm `CHANGELOG.md` retains an empty `## [Unreleased]` section at the top and that its `[Unreleased]` link points to `compare/vX.Y.Z...HEAD`.
 - [ ] Update milestone statuses in [`ROADMAP.md`](../ROADMAP.md) if any milestone completed in this release.

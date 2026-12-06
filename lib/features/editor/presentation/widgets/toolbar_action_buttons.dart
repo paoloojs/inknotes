@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
+import '../../../../shared/platform/desktop_shortcut_platform.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../state/notebook_editor_controller.dart';
 
@@ -117,8 +118,12 @@ class ToolbarDropdownToolButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final effectiveTooltip = formatPlatformTooltip(
+      tooltip,
+      Theme.of(context).platform,
+    );
     return Tooltip(
-      message: tooltip,
+      message: effectiveTooltip,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 1.5),
         child: InkWell(
@@ -203,9 +208,13 @@ class ToolbarIconAction extends StatelessWidget {
         isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
     final disabledFg =
         isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1);
+    final effectiveTooltip = formatPlatformTooltip(
+      tooltip,
+      Theme.of(context).platform,
+    );
 
     return Tooltip(
-      message: tooltip,
+      message: effectiveTooltip,
       child: InkWell(
         onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(8),

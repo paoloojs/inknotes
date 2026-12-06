@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../library/data/library_repository.dart';
 import '../../library/data/page_storage_service.dart';
+import '../../library/data/pdf_password_store.dart';
 import '../../library/domain/notebook.dart';
 import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
@@ -33,10 +34,13 @@ final class NotebookEditorController extends ChangeNotifier {
     this._notebookType = NotebookType.notebook,
     PageStyle initialStyle = const PageStyle(),
     PaperTemplate? initialTemplate,
-    this._repository,
+    LibraryRepository? repository,
+    PdfPasswordStore? pdfPasswordStore,
     this._autosaveDebounce = const Duration(milliseconds: 350),
     PageCacheBudget? cacheBudget,
-  })  : _hydration = NotebookHydrationCoordinator(
+  })  : _repository = repository,
+        _pdfPasswordStore = pdfPasswordStore ?? repository?.pdfPasswordStore,
+        _hydration = NotebookHydrationCoordinator(
           cacheBudget: cacheBudget ?? PageCacheBudget.shared,
         ),
         _defaultStyle = initialTemplate != null
@@ -74,6 +78,7 @@ final class NotebookEditorController extends ChangeNotifier {
 
   final String? notebookId;
   final LibraryRepository? _repository;
+  final PdfPasswordStore? _pdfPasswordStore;
   final Duration _autosaveDebounce;
 
   final NotebookHydrationCoordinator _hydration;
@@ -89,6 +94,7 @@ final class NotebookEditorController extends ChangeNotifier {
   int _currentPageIndex = 0;
   bool _isLoading = false;
   bool _isImportingPdf = false;
+  bool _pdfUnlockCancelled = false;
   bool _isDisposed = false;
   int _templateRevision = 0;
   int _navigationRevision = 0;
@@ -111,6 +117,7 @@ final class NotebookEditorController extends ChangeNotifier {
   bool get canGoPrevious => _currentPageIndex > 0;
   bool get canGoNext => _currentPageIndex < _pages.length - 1;
   bool get isImportingPdf => _isImportingPdf;
+  bool get pdfUnlockCancelled => _pdfUnlockCancelled;
   bool get isSaving => _autosave.isSaving;
   int get templateRevision => _templateRevision;
   int get navigationRevision => _navigationRevision;
@@ -175,6 +182,7 @@ final class NotebookEditorController extends ChangeNotifier {
     if (repo == null || nbId == null) return;
 
     _isLoading = true;
+    _pdfUnlockCancelled = false;
     notifyListeners();
 
     try {
@@ -185,7 +193,9 @@ final class NotebookEditorController extends ChangeNotifier {
         pdfCoordinator: _pdf,
         isDisposed: () => _isDisposed,
         onOutlineLoaded: notifyListeners,
+        passwordStore: _pdfPasswordStore,
       );
+      _pdfUnlockCancelled = loaded.pdfUnlockCancelled;
       if (loaded.title != null) title = loaded.title!;
       if (loaded.defaultStyle != null) _defaultStyle = loaded.defaultStyle!;
       if (loaded.notebookType != null) _notebookType = loaded.notebookType!;
@@ -607,6 +617,7 @@ final class NotebookEditorController extends ChangeNotifier {
         uuid: _uuid,
         isDisposed: () => _isDisposed,
         onOutlineLoaded: notifyListeners,
+        passwordStore: _pdfPasswordStore,
       );
       if (importedSessions.isEmpty) return 0;
 

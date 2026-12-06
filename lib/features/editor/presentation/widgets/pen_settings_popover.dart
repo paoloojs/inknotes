@@ -66,10 +66,12 @@ class PenSettingsPopover extends StatelessWidget {
     final activeSlot = state.activePenSlot;
     final previewStyle = state.toStrokeStyle(overrideMode: activePen);
 
+    final maxWidth = (MediaQuery.sizeOf(context).width - 24).clamp(240.0, 420.0);
+
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420, maxHeight: 560),
+        constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: 560),
         child: Material(
           key: const Key('pen_settings_popover'),
           color: const Color(0xFF161C27).withValues(alpha: 0.98),

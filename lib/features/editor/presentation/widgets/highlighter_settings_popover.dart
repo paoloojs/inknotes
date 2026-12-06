@@ -41,10 +41,14 @@ class HighlighterSettingsPopover extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
+    final viewportSize = MediaQuery.sizeOf(context);
+    final maxWidth = (viewportSize.width - 24).clamp(240.0, 370.0);
+    final maxHeight = (viewportSize.height - 160).clamp(220.0, 520.0);
+
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 370),
+        constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight),
         child: Material(
           key: const Key('highlighter_settings_popover'),
           color: const Color(0xFF161C27).withValues(alpha: 0.98),
@@ -55,7 +59,7 @@ class HighlighterSettingsPopover extends StatelessWidget {
             side: const BorderSide(color: Color(0xFF2B3548)),
           ),
           clipBehavior: Clip.antiAlias,
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(14),
             child: Column(
               mainAxisSize: MainAxisSize.min,

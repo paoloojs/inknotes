@@ -5,6 +5,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../../../library/data/library_repository.dart';
 import '../../../library/data/page_storage_service.dart';
+import '../../../library/data/pdf_password_store.dart';
 import '../../../library/domain/notebook.dart';
 import '../../../library/domain/page_record.dart';
 import '../../domain/editor_tool_state.dart';
@@ -21,6 +22,7 @@ final class LoadedNotebookStubs {
     required this.sessions,
     required this.savedPageIndex,
     this.notebookType,
+    this.pdfUnlockCancelled = false,
   });
 
   final String? title;
@@ -28,6 +30,7 @@ final class LoadedNotebookStubs {
   final List<EditorPageSession> sessions;
   final int savedPageIndex;
   final NotebookType? notebookType;
+  final bool pdfUnlockCancelled;
 }
 
 /// Manages lazy `.ink` / `.json` sidecar hydration, deduplicated in-flight
@@ -62,19 +65,27 @@ final class NotebookHydrationCoordinator {
     required NotebookPdfCoordinator pdfCoordinator,
     required bool Function() isDisposed,
     required VoidCallback onOutlineLoaded,
+    PdfPasswordStore? passwordStore,
   }) async {
     final notebook = await repository.getNotebook(notebookId);
     final effectiveDefaultStyle =
         notebook?.defaultPageStyle ?? fallbackDefaultStyle;
 
     PdfDocument? sourcePdfDoc;
+    var pdfUnlockCancelled = false;
     if (notebook?.sourcePdfRelPath != null) {
-      sourcePdfDoc = await pdfCoordinator.openSourcePdfIfExists(
-        repository: repository,
-        sourcePdfRelPath: notebook!.sourcePdfRelPath!,
-        isDisposed: isDisposed,
-        onOutlineLoaded: onOutlineLoaded,
-      );
+      try {
+        sourcePdfDoc = await pdfCoordinator.openSourcePdfIfExists(
+          repository: repository,
+          sourcePdfRelPath: notebook!.sourcePdfRelPath!,
+          isDisposed: isDisposed,
+          onOutlineLoaded: onOutlineLoaded,
+          passwordStore: passwordStore ?? repository.pdfPasswordStore,
+          documentTitle: notebook.title,
+        );
+      } on PdfPasswordException {
+        pdfUnlockCancelled = true;
+      }
     }
 
     var records = await repository.getActivePages(notebookId);
@@ -117,6 +128,7 @@ final class NotebookHydrationCoordinator {
       sessions: sessions,
       savedPageIndex: savedPageIndex,
       notebookType: notebook?.notebookType,
+      pdfUnlockCancelled: pdfUnlockCancelled,
     );
   }
 

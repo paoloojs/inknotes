@@ -1940,4 +1940,51 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get stylusLatchLassoBadge => 'Lazo (tasto laterale)';
+
+  @override
+  String get pdfPasswordDialogTitle => 'PDF protetto da password';
+
+  @override
+  String pdfPasswordDialogMessage(String title) {
+    return 'Inserisci la password per sbloccare \"$title\". Le password restano solo in memoria per questa sessione.';
+  }
+
+  @override
+  String get pdfPasswordFieldLabel => 'Password';
+
+  @override
+  String get pdfPasswordFieldHint => 'Inserisci password PDF';
+
+  @override
+  String get pdfPasswordShowTooltip => 'Mostra password';
+
+  @override
+  String get pdfPasswordHideTooltip => 'Nascondi password';
+
+  @override
+  String get pdfPasswordIncorrectError => 'Password errata. Riprova.';
+
+  @override
+  String get pdfPasswordUnlockAction => 'Sblocca';
+
+  @override
+  String get pdfPasswordCancelledMessage => 'Sblocco PDF annullato.';
+
+  @override
+  String intentImportedPdfMessage(String title) {
+    return 'PDF \"$title\" importato';
+  }
+
+  @override
+  String intentImportedImagesMessage(int count) {
+    return 'Importate $count immagini condivise in un nuovo quaderno';
+  }
+
+  @override
+  String get intentImportedImagesDefaultTitle => 'Immagini condivise';
+
+  @override
+  String intentImportErrorMessage(String error) {
+    return 'Impossibile importare il file condiviso: $error';
+  }
 }

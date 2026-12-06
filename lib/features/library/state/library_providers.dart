@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/platform/android_intent_service.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../data/database_backup_service.dart';
 import '../data/library_preferences_store.dart';
@@ -9,6 +10,7 @@ import '../data/library_repository.dart';
 import '../data/local_database.dart' show LocalDatabase;
 import '../data/page_storage_service.dart';
 import '../data/pdf_export_service.dart';
+import '../data/pdf_password_store.dart';
 import '../domain/folder.dart';
 import '../domain/notebook.dart';
 import '../domain/page_record.dart';
@@ -48,11 +50,28 @@ final databaseBackupServiceProvider = Provider<DatabaseBackupService>((ref) {
   return DatabaseBackupService(database: db, directories: dirs);
 });
 
+/// Strictly in-memory password cache and prompt coordinator for encrypted PDFs.
+final pdfPasswordStoreProvider = Provider<PdfPasswordStore>((ref) {
+  return PdfPasswordStore();
+});
+
+/// Android incoming VIEW/SEND/SEND_MULTIPLE intent bridge (no-op on desktop).
+final androidIntentServiceProvider = Provider<AndroidIntentService>((ref) {
+  final service = AndroidIntentService();
+  ref.onDispose(service.dispose);
+  return service;
+});
+
 /// Main transactional library repository.
 final libraryRepositoryProvider = Provider<LibraryRepository>((ref) {
   final db = ref.watch(localDatabaseProvider);
   final storage = ref.watch(pageStorageServiceProvider);
-  return LibraryRepository(database: db, storage: storage);
+  final passwordStore = ref.watch(pdfPasswordStoreProvider);
+  return LibraryRepository(
+    database: db,
+    storage: storage,
+    pdfPasswordStore: passwordStore,
+  );
 });
 
 /// Vector PDF exporter service (`package:pdf`).

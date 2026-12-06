@@ -37,10 +37,13 @@ class ToolTuningPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final viewportSize = MediaQuery.sizeOf(context);
+    final maxWidth = (viewportSize.width - 24).clamp(240.0, 680.0);
+    final maxHeight = (viewportSize.height - 160).clamp(220.0, 560.0);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
+        constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight),
         child: Material(
           color: barBg,
           elevation: isDark ? 10 : 6,
@@ -50,7 +53,7 @@ class ToolTuningPanel extends StatelessWidget {
             side: BorderSide(color: barBorder),
           ),
           clipBehavior: Clip.antiAlias,
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

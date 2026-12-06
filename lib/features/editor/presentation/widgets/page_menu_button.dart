@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
+import '../../../../shared/platform/desktop_shortcut_platform.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
 import '../../state/editor_providers.dart';
@@ -131,7 +132,10 @@ class ActivePageMenuButton extends StatelessWidget {
             value: PageMenuAction.goToPage,
             child: ToolbarMenuRow(
               icon: Icons.shortcut_rounded,
-              label: l10n.pageMenuGoToPage,
+              label: formatPlatformTooltip(
+                l10n.pageMenuGoToPage,
+                Theme.of(context).platform,
+              ),
             ),
           ),
         PopupMenuItem(

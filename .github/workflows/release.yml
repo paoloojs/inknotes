@@ -285,3 +285,162 @@ jobs:
             dist/InkNotes-${{ steps.meta.outputs.version }}-windows-setup.exe
             dist/InkNotes-${{ steps.meta.outputs.version }}-windows-x64.zip
             dist/SHA256SUMS.txt
+
+  build-android:
+    name: Build & Attach Release APK (Android arm64-v8a)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: build-windows
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version and tag
+        id: meta
+        shell: bash
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          pubspec_version="$(sed -nE 's/^version:[[:space:]]*([^[:space:]+#]+).*/\1/p' pubspec.yaml | head -n 1)"
+
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            tag="${REF_NAME//[[:space:]]/}"
+            version="${tag#v}"
+          elif [[ -n "${INPUT_VERSION//[[:space:]]/}" ]]; then
+            trimmed="$(echo "${INPUT_VERSION}" | xargs)"
+            version="${trimmed#v}"
+            tag="v${version}"
+          else
+            if [[ -z "${pubspec_version}" ]]; then
+              echo "Could not parse version from pubspec.yaml" >&2
+              exit 1
+            fi
+            version="${pubspec_version}"
+            tag="v${version}"
+          fi
+
+          if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid SemVer release version '${version}' (expected X.Y.Z or X.Y.Z-prerelease)." >&2
+            exit 1
+          fi
+
+          if [[ -n "${pubspec_version}" && "${pubspec_version}" != "${version}" ]]; then
+            echo "::warning::Release version '${version}' differs from pubspec.yaml version '${pubspec_version}'."
+          fi
+
+          if [[ "${version}" == *-* ]]; then
+            is_prerelease="true"
+          else
+            is_prerelease="false"
+          fi
+
+          echo "Resolved version=${version} tag=${tag} is_prerelease=${is_prerelease}"
+          {
+            echo "version=${version}"
+            echo "tag=${tag}"
+            echo "is_prerelease=${is_prerelease}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate localizations
+        run: flutter gen-l10n
+
+      - name: Static analysis
+        run: flutter analyze --no-pub
+
+      - name: Configure optional Android release signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${ANDROID_KEYSTORE_BASE64}" && -n "${ANDROID_KEYSTORE_PASSWORD}" && -n "${ANDROID_KEY_ALIAS}" && -n "${ANDROID_KEY_PASSWORD}" ]]; then
+            printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > android/app/upload-keystore.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=%s\n' \
+              "${ANDROID_KEYSTORE_PASSWORD}" \
+              "${ANDROID_KEY_PASSWORD}" \
+              "${ANDROID_KEY_ALIAS}" \
+              "${GITHUB_WORKSPACE}/android/app/upload-keystore.jks" \
+              > android/key.properties
+            echo "Configured Android release signing from repository secrets."
+          else
+            echo "::notice::Android release signing secrets are not all configured; Gradle will build using its debug signing fallback."
+          fi
+
+      - name: Build Android arm64-v8a Release APK
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Clean up Android signing material
+        if: always()
+        shell: bash
+        run: |
+          rm -f android/key.properties android/app/upload-keystore.jks
+
+      - name: Package APK and generate SHA256SUMS-android.txt
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          source_apk="build/app/outputs/flutter-apk/app-release.apk"
+          if [[ ! -s "${source_apk}" ]]; then
+            echo "Expected non-empty APK not found: ${source_apk}" >&2
+            exit 1
+          fi
+
+          rm -rf dist
+          mkdir -p dist
+
+          apk_name="InkNotes-${RELEASE_VERSION}-android-arm64.apk"
+          cp "${source_apk}" "dist/${apk_name}"
+          if [[ ! -s "dist/${apk_name}" ]]; then
+            echo "Failed to stage release APK: dist/${apk_name}" >&2
+            exit 1
+          fi
+
+          (
+            cd dist
+            sha256sum "${apk_name}" > SHA256SUMS-android.txt
+            sha256sum -c SHA256SUMS-android.txt
+          )
+          cat dist/SHA256SUMS-android.txt
+
+      - name: Upload Android release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: inknotes-android-arm64-${{ steps.meta.outputs.version }}
+          path: |
+            dist/InkNotes-${{ steps.meta.outputs.version }}-android-arm64.apk
+            dist/SHA256SUMS-android.txt
+          if-no-files-found: error
+
+      - name: Attach Android APK to Draft GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: InkNotes ${{ steps.meta.outputs.tag }}
+          files: |
+            dist/InkNotes-${{ steps.meta.outputs.version }}-android-arm64.apk
+            dist/SHA256SUMS-android.txt

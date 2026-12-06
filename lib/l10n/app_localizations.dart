@@ -3503,6 +3503,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lasso (side button)'**
   String get stylusLatchLassoBadge;
+
+  /// No description provided for @pdfPasswordDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Password-Protected PDF'**
+  String get pdfPasswordDialogTitle;
+
+  /// No description provided for @pdfPasswordDialogMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the password to unlock \"{title}\". Passwords are kept in memory only for this session.'**
+  String pdfPasswordDialogMessage(String title);
+
+  /// No description provided for @pdfPasswordFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get pdfPasswordFieldLabel;
+
+  /// No description provided for @pdfPasswordFieldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter PDF password'**
+  String get pdfPasswordFieldHint;
+
+  /// No description provided for @pdfPasswordShowTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get pdfPasswordShowTooltip;
+
+  /// No description provided for @pdfPasswordHideTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get pdfPasswordHideTooltip;
+
+  /// No description provided for @pdfPasswordIncorrectError.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect password. Please try again.'**
+  String get pdfPasswordIncorrectError;
+
+  /// No description provided for @pdfPasswordUnlockAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get pdfPasswordUnlockAction;
+
+  /// No description provided for @pdfPasswordCancelledMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF unlock cancelled.'**
+  String get pdfPasswordCancelledMessage;
+
+  /// No description provided for @intentImportedPdfMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported PDF \"{title}\"'**
+  String intentImportedPdfMessage(String title);
+
+  /// No description provided for @intentImportedImagesMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {count} shared image(s) into a new notebook'**
+  String intentImportedImagesMessage(int count);
+
+  /// No description provided for @intentImportedImagesDefaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared Images'**
+  String get intentImportedImagesDefaultTitle;
+
+  /// No description provided for @intentImportErrorMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not import shared file: {error}'**
+  String intentImportErrorMessage(String error);
 }
 
 class _AppLocalizationsDelegate

@@ -5,10 +5,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart' show PdfPasswordException;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/platform/desktop_shortcut_platform.dart';
 import '../../../shared/platform/screen_wakelock_service.dart';
 import '../../library/data/pdf_export_service.dart';
 import '../../library/domain/notebook.dart';
@@ -92,17 +94,20 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     if (keepOn) {
       unawaited(_wakeLockService.setEnabled(true));
     }
+    final pdfPasswordStore = ref.read(pdfPasswordStoreProvider);
     final nbId = widget.notebookId;
     if (nbId != null) {
       _notebookController = NotebookEditorController(
         notebookId: nbId,
         notebookType: widget.initialNotebookType,
         repository: ref.read(libraryRepositoryProvider),
+        pdfPasswordStore: pdfPasswordStore,
       );
-      unawaited(_notebookController.loadPersistedNotebook());
+      unawaited(_loadPersistedNotebook());
     } else {
       _notebookController = NotebookEditorController(
         notebookType: widget.initialNotebookType,
+        pdfPasswordStore: pdfPasswordStore,
       );
     }
     _notebookController.addListener(_onNotebookChanged);
@@ -148,6 +153,15 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       ),
     );
     HardwareKeyboard.instance.addHandler(_shortcutsHandler.handleKeyEvent);
+  }
+
+  Future<void> _loadPersistedNotebook() async {
+    await _notebookController.loadPersistedNotebook();
+    if (!mounted || !_notebookController.pdfUnlockCancelled) return;
+    final l10n = AppLocalizations.of(context);
+    if (l10n != null) {
+      _showMessage(l10n.pdfPasswordCancelledMessage);
+    }
   }
 
   void _onNotebookChanged() {
@@ -656,6 +670,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       } else {
         _showMessage(l10n.editorPdfNoPagesMessage);
       }
+    } on PdfPasswordException {
+      if (!mounted) return;
+      _showMessage(l10n.pdfPasswordCancelledMessage);
     } catch (e) {
       if (!mounted) return;
       _showMessage(l10n.editorPdfImportError('$e'));
@@ -881,8 +898,14 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                   // Floating top toolbar (hidden in Zen / Fullscreen mode)
                   Positioned(
                     top: 12,
-                    left: 16,
-                    right: 16,
+                    left: MediaQuery.sizeOf(context).width <
+                            EditorToolbar.compactSplitWidthThreshold
+                        ? 12
+                        : 16,
+                    right: MediaQuery.sizeOf(context).width <
+                            EditorToolbar.compactSplitWidthThreshold
+                        ? 12
+                        : 16,
                     child: ValueListenableBuilder<bool>(
                       valueListenable: _isZenMode,
                       builder: (context, isZen, _) {
@@ -903,7 +926,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                           return Align(
                             alignment: Alignment.topRight,
                             child: Tooltip(
-                              message: l10n.editorExitZenTooltip,
+                              message: formatPlatformTooltip(
+                                l10n.editorExitZenTooltip,
+                                Theme.of(context).platform,
+                              ),
                               child: Material(
                                 color: Colors.transparent,
                                 child: InkWell(

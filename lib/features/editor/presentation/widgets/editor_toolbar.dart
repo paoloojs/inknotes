@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +9,7 @@ import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
 import 'toolbar/scrollable_toolbar_center.dart';
 import 'toolbar/toolbar_center_tools.dart';
+import 'toolbar/toolbar_compact_top_row.dart';
 import 'toolbar/toolbar_left_zone.dart';
 import 'toolbar/toolbar_popover_host.dart';
 import 'toolbar/toolbar_right_zone.dart';
@@ -65,6 +68,8 @@ class EditorToolbar extends ConsumerStatefulWidget {
   final VoidCallback? onFitToContent;
   final VoidCallback? onToggleMinimap;
   final VoidCallback? onInsertEquation;
+
+  static const double compactSplitWidthThreshold = 680.0;
 
   @override
   ConsumerState<EditorToolbar> createState() => _EditorToolbarState();
@@ -159,152 +164,232 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
         final activePage = notebook.currentPage;
         final canvasController = activePage.canvasController;
 
+        final viewportWidth = MediaQuery.sizeOf(context).width;
+
+        Widget buildCenterTools({required bool showUndoRedo}) =>
+            ToolbarCenterTools(
+              notebook: notebook,
+              canvasController: canvasController,
+              state: state,
+              notifier: notifier,
+              activePopover: _activePopover,
+              isDark: isDark,
+              fgPrimary: fgPrimary,
+              fgMuted: fgMuted,
+              chipBg: chipBg,
+              barBorder: barBorder,
+              showUndoRedo: showUndoRedo,
+              onPenSlotTap: (slotIndex) =>
+                  _handlePenSlotTap(slotIndex, state, notifier),
+              onHighlighterTap: () => _handleDropdownModeTap(
+                EditorActiveMode.highlighter,
+                ToolbarPopoverKind.highlighter,
+                state,
+                notifier,
+              ),
+              onEraserTap: () => _handleDropdownModeTap(
+                EditorActiveMode.strokeEraser,
+                ToolbarPopoverKind.eraser,
+                state,
+                notifier,
+              ),
+              onLassoTap: () => _handleDropdownModeTap(
+                EditorActiveMode.lasso,
+                ToolbarPopoverKind.lasso,
+                state,
+                notifier,
+              ),
+              onShapeTap: () => _handleDropdownModeTap(
+                EditorActiveMode.shape,
+                ToolbarPopoverKind.shape,
+                state,
+                notifier,
+                openOnSelect: true,
+              ),
+              onGeometryToolTap: () =>
+                  _handleGeometryToolTap(canvasController, state),
+              onSelectNonPenMode: (mode) => _selectNonPenMode(mode, notifier),
+              onInsertImageTap: () {
+                _closeAllPopovers();
+                widget.onInsertImage();
+              },
+              onInsertEquation: widget.onInsertEquation == null
+                  ? null
+                  : () {
+                      _closeAllPopovers();
+                      widget.onInsertEquation!();
+                    },
+              onResetZoom: widget.onResetZoom,
+            );
+
+        void handleToggleReadOnly() {
+          final willEnable = !state.readOnlyMode;
+          notifier.toggleReadOnlyMode();
+          if (willEnable) {
+            _closeAllPopovers();
+          }
+        }
+
+        final VoidCallback? handleShowShortcuts = widget.onShowShortcuts == null
+            ? null
+            : () {
+                _closeAllPopovers();
+                widget.onShowShortcuts!();
+              };
+
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Main responsive 3-zone floating pill toolbar
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1480),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                decoration: BoxDecoration(
-                  color: barBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: barBorder),
-                  boxShadow: [
-                    BoxShadow(
-                      color:
-                          Colors.black.withValues(alpha: isDark ? 0.36 : 0.08),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    // === LEFT ZONE (fixed): Document & page navigation ===
-                    ToolbarLeftZone(
-                      notebook: notebook,
-                      activePage: activePage,
-                      state: state,
-                      notifier: notifier,
-                      isThumbnailsOpen: widget.isThumbnailsOpen,
-                      onToggleThumbnails: widget.onToggleThumbnails,
-                      isSearchOpen: widget.isSearchOpen,
-                      onToggleSearch: widget.onToggleSearch,
-                      onGoToPage: widget.onGoToPage,
-                      onEditCurrentPageOutlineTitle:
-                          widget.onEditCurrentPageOutlineTitle,
-                      onImportPdf: widget.onImportPdf,
-                      onEditCurrentPageTemplate:
-                          widget.onEditCurrentPageTemplate,
-                      onExportCurrentPagePdf: widget.onExportCurrentPagePdf,
-                      onBackToLibrary: widget.onBackToLibrary,
-                      onExportPdf: widget.onExportPdf,
-                      isDark: isDark,
-                      fgPrimary: fgPrimary,
-                      fgMuted: fgMuted,
-                      chipBg: chipBg,
-                    ),
+            // Main responsive floating pill toolbar:
+            // - width >= 680: single-row 3-zone layout
+            // - width < 680: compact 2-row Split-Screen layout
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final effectiveWidth = constraints.hasBoundedWidth
+                    ? math.min(viewportWidth, constraints.maxWidth)
+                    : viewportWidth;
+                final isCompactSplit =
+                    effectiveWidth < EditorToolbar.compactSplitWidthThreshold;
 
-                    ToolbarDivider(isDark: isDark),
-
-                    // === CENTER ZONE (Expanded + horizontal scroll + wheel + edge fades) ===
-                    Expanded(
-                      child: ScrollableToolbarCenter(
-                        key: const Key('toolbar_center_scroll'),
-                        fadeColor: barBgOpaque,
-                        child: ToolbarCenterTools(
-                          notebook: notebook,
-                          canvasController: canvasController,
-                          state: state,
-                          notifier: notifier,
-                          activePopover: _activePopover,
-                          isDark: isDark,
-                          fgPrimary: fgPrimary,
-                          fgMuted: fgMuted,
-                          chipBg: chipBg,
-                          barBorder: barBorder,
-                          onPenSlotTap: (slotIndex) =>
-                              _handlePenSlotTap(slotIndex, state, notifier),
-                          onHighlighterTap: () => _handleDropdownModeTap(
-                            EditorActiveMode.highlighter,
-                            ToolbarPopoverKind.highlighter,
-                            state,
-                            notifier,
+                return ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1480),
+                  child: Container(
+                    padding: isCompactSplit
+                        ? const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 3,
+                          )
+                        : const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 5,
                           ),
-                          onEraserTap: () => _handleDropdownModeTap(
-                            EditorActiveMode.strokeEraser,
-                            ToolbarPopoverKind.eraser,
-                            state,
-                            notifier,
-                          ),
-                          onLassoTap: () => _handleDropdownModeTap(
-                            EditorActiveMode.lasso,
-                            ToolbarPopoverKind.lasso,
-                            state,
-                            notifier,
-                          ),
-                          onShapeTap: () => _handleDropdownModeTap(
-                            EditorActiveMode.shape,
-                            ToolbarPopoverKind.shape,
-                            state,
-                            notifier,
-                            openOnSelect: true,
-                          ),
-                          onGeometryToolTap: () =>
-                              _handleGeometryToolTap(canvasController, state),
-                          onSelectNonPenMode: (mode) =>
-                              _selectNonPenMode(mode, notifier),
-                          onInsertImageTap: () {
-                            _closeAllPopovers();
-                            widget.onInsertImage();
-                          },
-                          onInsertEquation: widget.onInsertEquation == null
-                              ? null
-                              : () {
-                                  _closeAllPopovers();
-                                  widget.onInsertEquation!();
-                                },
-                          onResetZoom: widget.onResetZoom,
+                    decoration: BoxDecoration(
+                      color: barBg,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: barBorder),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black
+                              .withValues(alpha: isDark ? 0.36 : 0.08),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
                         ),
-                      ),
+                      ],
                     ),
+                    child: isCompactSplit
+                        ? Column(
+                            key: const Key('editor_toolbar_compact_two_row'),
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ToolbarCompactTopRow(
+                                notebook: notebook,
+                                activePage: activePage,
+                                canvasController: canvasController,
+                                state: state,
+                                isThumbnailsOpen: widget.isThumbnailsOpen,
+                                onToggleThumbnails: widget.onToggleThumbnails,
+                                isSearchOpen: widget.isSearchOpen,
+                                onToggleSearch: widget.onToggleSearch,
+                                onGoToPage: widget.onGoToPage,
+                                onImportPdf: widget.onImportPdf,
+                                onEditCurrentPageTemplate:
+                                    widget.onEditCurrentPageTemplate,
+                                onBackToLibrary: widget.onBackToLibrary,
+                                onExportPdf: widget.onExportPdf,
+                                onToggleReadOnly: handleToggleReadOnly,
+                                onToggleTuning: () =>
+                                    _togglePopover(ToolbarPopoverKind.tuning),
+                                onShowShortcuts: handleShowShortcuts,
+                                isMinimapVisible: widget.isMinimapVisible,
+                                onFitToContent: widget.onFitToContent,
+                                onToggleMinimap: widget.onToggleMinimap,
+                                isDark: isDark,
+                                fgPrimary: fgPrimary,
+                              ),
+                              Container(
+                                height: 1,
+                                color: barBorder,
+                              ),
+                              SizedBox(
+                                key: const Key(
+                                  'editor_toolbar_compact_tools_row',
+                                ),
+                                height: 44,
+                                width: double.infinity,
+                                child: ScrollableToolbarCenter(
+                                  key: const Key('toolbar_center_scroll'),
+                                  fadeColor: barBgOpaque,
+                                  child: buildCenterTools(showUndoRedo: false),
+                                ),
+                              ),
+                            ],
+                          )
+                        : Row(
+                            children: [
+                              // === LEFT ZONE (fixed): Document & page navigation ===
+                              ToolbarLeftZone(
+                                notebook: notebook,
+                                activePage: activePage,
+                                state: state,
+                                notifier: notifier,
+                                isThumbnailsOpen: widget.isThumbnailsOpen,
+                                onToggleThumbnails: widget.onToggleThumbnails,
+                                isSearchOpen: widget.isSearchOpen,
+                                onToggleSearch: widget.onToggleSearch,
+                                onGoToPage: widget.onGoToPage,
+                                onEditCurrentPageOutlineTitle:
+                                    widget.onEditCurrentPageOutlineTitle,
+                                onImportPdf: widget.onImportPdf,
+                                onEditCurrentPageTemplate:
+                                    widget.onEditCurrentPageTemplate,
+                                onExportCurrentPagePdf:
+                                    widget.onExportCurrentPagePdf,
+                                onBackToLibrary: widget.onBackToLibrary,
+                                onExportPdf: widget.onExportPdf,
+                                isDark: isDark,
+                                fgPrimary: fgPrimary,
+                                fgMuted: fgMuted,
+                                chipBg: chipBg,
+                              ),
 
-                    ToolbarDivider(isDark: isDark),
+                              ToolbarDivider(isDark: isDark),
 
-                    // === RIGHT ZONE (fixed): Read-Only, Tuning/Settings & Shortcuts ===
-                    ToolbarRightZone(
-                      activePage: activePage,
-                      readOnlyMode: state.readOnlyMode,
-                      isTuningOpen: _activePopover == ToolbarPopoverKind.tuning,
-                      isDark: isDark,
-                      chipBg: chipBg,
-                      barBorder: barBorder,
-                      fgMuted: fgMuted,
-                      isWhiteboard: notebook.isWhiteboard,
-                      isMinimapVisible: widget.isMinimapVisible,
-                      onFitToContent: widget.onFitToContent,
-                      onToggleMinimap: widget.onToggleMinimap,
-                      onToggleReadOnly: () {
-                        final willEnable = !state.readOnlyMode;
-                        notifier.toggleReadOnlyMode();
-                        if (willEnable) {
-                          _closeAllPopovers();
-                        }
-                      },
-                      onToggleTuning: () =>
-                          _togglePopover(ToolbarPopoverKind.tuning),
-                      onShowShortcuts: widget.onShowShortcuts == null
-                          ? null
-                          : () {
-                              _closeAllPopovers();
-                              widget.onShowShortcuts!();
-                            },
-                    ),
-                  ],
-                ),
-              ),
+                              // === CENTER ZONE (Expanded + horizontal scroll + wheel + edge fades) ===
+                              Expanded(
+                                child: ScrollableToolbarCenter(
+                                  key: const Key('toolbar_center_scroll'),
+                                  fadeColor: barBgOpaque,
+                                  child: buildCenterTools(showUndoRedo: true),
+                                ),
+                              ),
+
+                              ToolbarDivider(isDark: isDark),
+
+                              // === RIGHT ZONE (fixed): Read-Only, Tuning/Settings & Shortcuts ===
+                              ToolbarRightZone(
+                                activePage: activePage,
+                                readOnlyMode: state.readOnlyMode,
+                                isTuningOpen:
+                                    _activePopover == ToolbarPopoverKind.tuning,
+                                isDark: isDark,
+                                chipBg: chipBg,
+                                barBorder: barBorder,
+                                fgMuted: fgMuted,
+                                isWhiteboard: notebook.isWhiteboard,
+                                isMinimapVisible: widget.isMinimapVisible,
+                                onFitToContent: widget.onFitToContent,
+                                onToggleMinimap: widget.onToggleMinimap,
+                                onToggleReadOnly: handleToggleReadOnly,
+                                onToggleTuning: () =>
+                                    _togglePopover(ToolbarPopoverKind.tuning),
+                                onShowShortcuts: handleShowShortcuts,
+                              ),
+                            ],
+                          ),
+                  ),
+                );
+              },
             ),
 
             if (_activePopover != null)

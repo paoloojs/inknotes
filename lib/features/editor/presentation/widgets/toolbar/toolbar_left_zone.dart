@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/app_localizations.dart';
+import '../../../../../shared/platform/desktop_shortcut_platform.dart';
 import '../../../domain/editor_tool_state.dart';
 import '../../../domain/page_model.dart';
 import '../../../state/editor_providers.dart';
@@ -148,7 +149,10 @@ class ToolbarLeftZone extends StatelessWidget {
             onTap: notebook.previousPage,
           ),
           Tooltip(
-            message: l10n.toolbarGoToPageTooltip,
+            message: formatPlatformTooltip(
+              l10n.toolbarGoToPageTooltip,
+              Theme.of(context).platform,
+            ),
             child: InkWell(
               key: const Key('toolbar_page_indicator_button'),
               onTap: onGoToPage,

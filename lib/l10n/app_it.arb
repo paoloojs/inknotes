@@ -620,5 +620,19 @@
   "settingsMultiFingerUndoRedoTitle": "Tap 2 dita Annulla / Tap 3 dita Ripristina",
   "settingsMultiFingerUndoRedoSub": "Tocca con 2 o 3 dita per annullare o ripristinare senza interferire con pinch-zoom (disattivo in Solo lettura)",
   "stylusLatchEraserBadge": "Gomma (tasto laterale)",
-  "stylusLatchLassoBadge": "Lazo (tasto laterale)"
+  "stylusLatchLassoBadge": "Lazo (tasto laterale)",
+
+  "pdfPasswordDialogTitle": "PDF protetto da password",
+  "pdfPasswordDialogMessage": "Inserisci la password per sbloccare \"{title}\". Le password restano solo in memoria per questa sessione.",
+  "pdfPasswordFieldLabel": "Password",
+  "pdfPasswordFieldHint": "Inserisci password PDF",
+  "pdfPasswordShowTooltip": "Mostra password",
+  "pdfPasswordHideTooltip": "Nascondi password",
+  "pdfPasswordIncorrectError": "Password errata. Riprova.",
+  "pdfPasswordUnlockAction": "Sblocca",
+  "pdfPasswordCancelledMessage": "Sblocco PDF annullato.",
+  "intentImportedPdfMessage": "PDF \"{title}\" importato",
+  "intentImportedImagesMessage": "Importate {count} immagini condivise in un nuovo quaderno",
+  "intentImportedImagesDefaultTitle": "Immagini condivise",
+  "intentImportErrorMessage": "Impossibile importare il file condiviso: {error}"
 }
