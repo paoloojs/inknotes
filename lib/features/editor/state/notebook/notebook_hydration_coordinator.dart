@@ -66,8 +66,18 @@ final class NotebookHydrationCoordinator {
   final Map<String, Future<void>> _inFlightHydrations =
       <String, Future<void>>{};
   final Set<String> _hydratingPageIds = <String>{};
+  bool _isCoordinatorDisposed = false;
 
   bool isHydrating(String pageId) => _hydratingPageIds.contains(pageId);
+
+  bool _isStaleOrDisposed(
+    EditorPageSession page,
+    List<EditorPageSession> pages,
+    bool Function() isDisposed,
+  ) =>
+      _isCoordinatorDisposed ||
+      isDisposed() ||
+      !pages.any((pg) => identical(pg, page));
 
   T runWhileHydrating<T>(String pageId, T Function() action) {
     _hydratingPageIds.add(pageId);
@@ -169,6 +179,7 @@ final class NotebookHydrationCoordinator {
   }) {
     if (notebookId == null ||
         repository == null ||
+        _isCoordinatorDisposed ||
         isDisposed() ||
         index < 0 ||
         index >= pages.length) {
@@ -210,7 +221,11 @@ final class NotebookHydrationCoordinator {
 
         final loadResult = await strokesFuture;
         final sidecar = await sidecarFuture;
-        if (isDisposed()) return;
+        if (_isStaleOrDisposed(page, pages, isDisposed) || page.isHydrated) {
+          return;
+        }
+        final liveIndex = pages.indexWhere((pg) => identical(pg, page));
+        if (liveIndex == -1) return;
 
         final metadataChanged = runWhileHydrating(
           page.id,
@@ -221,11 +236,11 @@ final class NotebookHydrationCoordinator {
         );
 
         if ((loadResult.wasCorrupted || loadResult.payloadTooLarge) &&
-            !isDisposed()) {
+            !_isStaleOrDisposed(page, pages, isDisposed)) {
           onPageCorrupted?.call(
             PageCorruptionNotice(
               pageId: page.id,
-              pageIndex: index,
+              pageIndex: liveIndex,
               restoredFromBackup: loadResult.restoredFromBackup,
               quarantinedPath: loadResult.quarantinedCorruptPath,
               payloadTooLarge: loadResult.payloadTooLarge,
@@ -234,12 +249,12 @@ final class NotebookHydrationCoordinator {
           );
         }
 
-        if (metadataChanged && !isDisposed()) {
+        if (metadataChanged && !_isStaleOrDisposed(page, pages, isDisposed)) {
           onMetadataChanged();
         }
       } catch (e) {
         debugPrint('Page hydration unexpected error (${page.id}): $e');
-        if (!isDisposed() && !page.isHydrated) {
+        if (!_isStaleOrDisposed(page, pages, isDisposed) && !page.isHydrated) {
           runWhileHydrating(
             page.id,
             () => page.hydrateFromStorage(
@@ -270,10 +285,8 @@ final class NotebookHydrationCoordinator {
     required VoidCallback onMetadataChanged,
     void Function(PageCorruptionNotice notice)? onPageCorrupted,
   }) async {
-    if (pages.isEmpty || isDisposed()) return;
+    if (pages.isEmpty || _isCoordinatorDisposed || isDisposed()) return;
     final clamped = centerIndex.clamp(0, pages.length - 1);
-    final start = (clamped - radius).clamp(0, pages.length - 1);
-    final end = (clamped + radius).clamp(0, pages.length - 1);
 
     updatePinnedCaches(pages, clamped);
 
@@ -286,9 +299,13 @@ final class NotebookHydrationCoordinator {
       onMetadataChanged: onMetadataChanged,
       onPageCorrupted: onPageCorrupted,
     );
+    if (pages.isEmpty || _isCoordinatorDisposed || isDisposed()) return;
+    final currentClamped = centerIndex.clamp(0, pages.length - 1);
+    final start = (currentClamped - radius).clamp(0, pages.length - 1);
+    final end = (currentClamped + radius).clamp(0, pages.length - 1);
     final neighborLoads = <Future<void>>[];
     for (var i = start; i <= end; i++) {
-      if (i == clamped) continue;
+      if (i == currentClamped) continue;
       neighborLoads.add(
         ensurePageLoaded(
           index: i,
@@ -316,8 +333,14 @@ final class NotebookHydrationCoordinator {
     required VoidCallback onMetadataChanged,
     void Function(PageCorruptionNotice notice)? onPageCorrupted,
   }) async {
-    if (notebookId == null || repository == null || isDisposed()) return;
+    if (notebookId == null ||
+        repository == null ||
+        _isCoordinatorDisposed ||
+        isDisposed()) {
+      return;
+    }
     for (var i = 0; i < pages.length; i++) {
+      if (_isCoordinatorDisposed || isDisposed()) return;
       if (!pages[i].isHydrated) {
         await ensurePageLoaded(
           index: i,
@@ -345,6 +368,7 @@ final class NotebookHydrationCoordinator {
   }
 
   void dispose() {
+    _isCoordinatorDisposed = true;
     _inFlightHydrations.clear();
     _pageRecordsById.clear();
   }

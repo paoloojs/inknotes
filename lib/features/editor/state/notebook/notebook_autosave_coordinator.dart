@@ -54,10 +54,13 @@ final class NotebookAutosaveCoordinator {
       <String, VoidCallback>{};
   final Set<String> _dirtyInkPageIds = <String>{};
   final Set<String> _dirtySidecarPageIds = <String>{};
+  final Map<String, int> _latestEnqueuedInkGeneration = <String, int>{};
+  final Map<String, int> _latestEnqueuedSidecarGeneration = <String, int>{};
 
   Timer? _autosaveTimer;
   Future<void> _saveChain = Future<void>.value();
   int _lastSavedPageIndex = -1;
+  int _pendingSaveBatches = 0;
   bool _isSaving = false;
   String? _lastSaveError;
 
@@ -185,9 +188,33 @@ final class NotebookAutosaveCoordinator {
     return flushPendingSaves();
   }
 
+  static List<Stroke> _snapshotStrokes(EditorPageSession page) =>
+      List<Stroke>.unmodifiable(page.canvasController.document.strokes);
+
+  static PageSidecarData _snapshotSidecar(EditorPageSession page) {
+    final raw = page.toSidecarData();
+    return PageSidecarData(
+      objects: List<PageObject>.unmodifiable(raw.objects),
+      rotationQuarterTurns: raw.rotationQuarterTurns,
+      isBookmarked: raw.isBookmarked,
+      outlineTitle: raw.outlineTitle,
+    );
+  }
+
+  int _nextGeneration(Map<String, int> generations, String pageId) {
+    final next = (generations[pageId] ?? 0) + 1;
+    generations[pageId] = next;
+    return next;
+  }
+
   /// Flushes all modified pages silently to disk (`.ink` + `.json` sidecar +
   /// SQLite), ensuring any dirty unhydrated page hydrates before writing so
   /// existing annotations are never overwritten.
+  ///
+  /// Immutable snapshots of all dirty hydrated pages are captured synchronously
+  /// before any `await` so ongoing main-isolate drawing never races with
+  /// isolate-backed encoding. Enqueued generations coalesce superseded
+  /// snapshots while preserving strict per-page write ordering on [_saveChain].
   ///
   /// Each page is saved inside an isolated error boundary so a single failing
   /// page re-queues itself for retry without aborting remaining pages or
@@ -211,26 +238,42 @@ final class NotebookAutosaveCoordinator {
     final nbId = notebookId!;
     final pages = _getPages();
 
-    // Snapshot already-hydrated pages immediately; record unhydrated dirty
-    // page IDs so we hydrate-then-merge before persisting.
-    final inkSnapshots = <String, List<Stroke>>{};
-    final sidecarSnapshots = <String, PageSidecarData>{};
+    // Snapshot already-hydrated pages immediately with immutable copies;
+    // record unhydrated dirty page IDs so we hydrate-then-merge before saving.
+    final inkSnapshots = <String, ({int generation, List<Stroke> strokes})>{};
+    final sidecarSnapshots =
+        <String, ({int generation, PageSidecarData data})>{};
     final unhydratedDirtyIds = <String>{};
+    final unhydratedInkGenerations = <String, int>{};
+    final unhydratedSidecarGenerations = <String, int>{};
     for (final page in pages) {
       final isDirtyInk = pendingInkIds.contains(page.id);
       final isDirtySidecar = pendingSidecarIds.contains(page.id);
       if (!isDirtyInk && !isDirtySidecar) continue;
       if (!page.isHydrated) {
         unhydratedDirtyIds.add(page.id);
+        if (isDirtyInk) {
+          unhydratedInkGenerations[page.id] =
+              _nextGeneration(_latestEnqueuedInkGeneration, page.id);
+        }
+        if (isDirtySidecar) {
+          unhydratedSidecarGenerations[page.id] =
+              _nextGeneration(_latestEnqueuedSidecarGeneration, page.id);
+        }
         continue;
       }
       if (isDirtyInk) {
-        inkSnapshots[page.id] = List<Stroke>.of(
-          page.canvasController.document.strokes,
+        inkSnapshots[page.id] = (
+          generation: _nextGeneration(_latestEnqueuedInkGeneration, page.id),
+          strokes: _snapshotStrokes(page),
         );
       }
       if (isDirtySidecar) {
-        sidecarSnapshots[page.id] = page.toSidecarData();
+        sidecarSnapshots[page.id] = (
+          generation:
+              _nextGeneration(_latestEnqueuedSidecarGeneration, page.id),
+          data: _snapshotSidecar(page),
+        );
       }
     }
 
@@ -238,11 +281,21 @@ final class NotebookAutosaveCoordinator {
         sidecarSnapshots.isEmpty &&
         unhydratedDirtyIds.isEmpty) {
       persistLastOpenedPageIndexIfChanged();
+      if (_pendingSaveBatches == 0 &&
+          !_isDisposed() &&
+          !hasDirtyPages &&
+          _autosaveTimer == null &&
+          saveStatus.value == NotebookSaveStatus.saving) {
+        _setSaveStatus(NotebookSaveStatus.saved);
+      }
       return _saveChain;
     }
 
+    _pendingSaveBatches++;
+    _isSaving = true;
+    _setSaveStatus(NotebookSaveStatus.saving);
+
     _saveChain = _saveChain.then((_) async {
-      _isSaving = true;
       _setSaveStatus(NotebookSaveStatus.saving);
       var hadFailure = false;
       try {
@@ -258,19 +311,29 @@ final class NotebookAutosaveCoordinator {
             final refreshedIdx = refreshedPages.indexWhere((pg) => pg.id == id);
             if (refreshedIdx == -1) continue;
             final page = refreshedPages[refreshedIdx];
-            if (pendingInkIds.contains(id)) {
-              inkSnapshots[id] = List<Stroke>.of(
-                page.canvasController.document.strokes,
+            final inkGen = unhydratedInkGenerations[id];
+            if (inkGen != null) {
+              inkSnapshots[id] = (
+                generation: inkGen,
+                strokes: _snapshotStrokes(page),
               );
             }
-            if (pendingSidecarIds.contains(id)) {
-              sidecarSnapshots[id] = page.toSidecarData();
+            final sidecarGen = unhydratedSidecarGenerations[id];
+            if (sidecarGen != null) {
+              sidecarSnapshots[id] = (
+                generation: sidecarGen,
+                data: _snapshotSidecar(page),
+              );
             }
           } catch (e) {
-            if (pendingInkIds.contains(id)) {
+            final inkGen = unhydratedInkGenerations[id];
+            if (inkGen != null &&
+                (_latestEnqueuedInkGeneration[id] ?? 0) == inkGen) {
               _dirtyInkPageIds.add(id);
             }
-            if (pendingSidecarIds.contains(id)) {
+            final sidecarGen = unhydratedSidecarGenerations[id];
+            if (sidecarGen != null &&
+                (_latestEnqueuedSidecarGeneration[id] ?? 0) == sidecarGen) {
               _dirtySidecarPageIds.add(id);
             }
             hadFailure = true;
@@ -279,31 +342,49 @@ final class NotebookAutosaveCoordinator {
           }
         }
         for (final entry in inkSnapshots.entries) {
+          final pageId = entry.key;
+          final snapshot = entry.value;
+          if ((_latestEnqueuedInkGeneration[pageId] ?? 0) >
+              snapshot.generation) {
+            continue;
+          }
           try {
             await repo.savePageInk(
               notebookId: nbId,
-              pageId: entry.key,
-              strokes: entry.value,
+              pageId: pageId,
+              strokes: snapshot.strokes,
             );
           } catch (e) {
-            _dirtyInkPageIds.add(entry.key);
+            if ((_latestEnqueuedInkGeneration[pageId] ?? 0) ==
+                snapshot.generation) {
+              _dirtyInkPageIds.add(pageId);
+            }
             hadFailure = true;
             _lastSaveError = '$e';
-            debugPrint('Silent autosave ink error (${entry.key}): $e');
+            debugPrint('Silent autosave ink error ($pageId): $e');
           }
         }
         for (final entry in sidecarSnapshots.entries) {
+          final pageId = entry.key;
+          final snapshot = entry.value;
+          if ((_latestEnqueuedSidecarGeneration[pageId] ?? 0) >
+              snapshot.generation) {
+            continue;
+          }
           try {
             await repo.savePageSidecar(
               notebookId: nbId,
-              pageId: entry.key,
-              data: entry.value,
+              pageId: pageId,
+              data: snapshot.data,
             );
           } catch (e) {
-            _dirtySidecarPageIds.add(entry.key);
+            if ((_latestEnqueuedSidecarGeneration[pageId] ?? 0) ==
+                snapshot.generation) {
+              _dirtySidecarPageIds.add(pageId);
+            }
             hadFailure = true;
             _lastSaveError = '$e';
-            debugPrint('Silent autosave sidecar error (${entry.key}): $e');
+            debugPrint('Silent autosave sidecar error ($pageId): $e');
           }
         }
         if (!_isDisposed() && _getCurrentPageIndex() != _lastSavedPageIndex) {
@@ -320,12 +401,17 @@ final class NotebookAutosaveCoordinator {
         _lastSaveError = '$e';
         debugPrint('Silent autosave warning: $e');
       } finally {
-        _isSaving = false;
+        _pendingSaveBatches--;
+        _isSaving = _pendingSaveBatches > 0;
         if (hadFailure) {
           _setSaveStatus(NotebookSaveStatus.error);
-        } else if (!_isDisposed() && !hasDirtyPages && _autosaveTimer == null) {
-          _lastSaveError = null;
-          _setSaveStatus(NotebookSaveStatus.saved);
+        } else if (_pendingSaveBatches == 0 && !_isDisposed()) {
+          if (!hasDirtyPages && _autosaveTimer == null) {
+            _lastSaveError = null;
+            _setSaveStatus(NotebookSaveStatus.saved);
+          } else if (_lastSaveError != null && _autosaveTimer == null) {
+            _setSaveStatus(NotebookSaveStatus.error);
+          }
         }
       }
     });

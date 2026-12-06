@@ -702,6 +702,448 @@ void main() {
         expect(await targetLib.repo.getAllActiveFolders(), isEmpty);
       },
     );
+
+    test(
+      '5b. streaming export & import round-trips multi-page notebook, multi-chunk PDF, and multiple assets with SHA-256 verification and zero leftover staging files',
+      () async {
+        final sourceLib = await _TestLibrary.create('ink_notes_m18_stream_src_');
+        final targetLib = await _TestLibrary.create('ink_notes_m18_stream_dst_');
+        final workDir = await Directory.systemTemp.createTemp(
+          'ink_notes_m18_stream_work_',
+        );
+        final stagingBaseDir = await Directory.systemTemp.createTemp(
+          'ink_notes_m18_stream_stage_',
+        );
+        addTearDown(() async {
+          await sourceLib.dispose();
+          await targetLib.dispose();
+          await _deleteTempDirSafely(workDir);
+          await _deleteTempDirSafely(stagingBaseDir);
+        });
+
+        final sourceInkpack = InkpackService(
+          repository: sourceLib.repo,
+          storage: sourceLib.storage,
+          tempBaseDir: stagingBaseDir,
+        );
+        final targetInkpack = InkpackService(
+          repository: targetLib.repo,
+          storage: targetLib.storage,
+          tempBaseDir: stagingBaseDir,
+        );
+
+        final nb = await sourceLib.repo.createNotebook(title: 'Quantum Mechanics');
+        final page1 = (await sourceLib.repo.getActivePages(nb.id)).single;
+        final page2 = await sourceLib.repo.insertPage(
+          notebookId: nb.id,
+          pageIndex: 1,
+        );
+        final page3 = await sourceLib.repo.insertPage(
+          notebookId: nb.id,
+          pageIndex: 2,
+        );
+
+        await sourceLib.repo.savePageInk(
+          notebookId: nb.id,
+          pageId: page1.id,
+          strokes: <Stroke>[_sampleStroke('qm-p1-s1', x0: 15, y0: 25)],
+        );
+        await sourceLib.repo.savePageInk(
+          notebookId: nb.id,
+          pageId: page2.id,
+          strokes: <Stroke>[
+            _sampleStroke('qm-p2-s1', x0: 40, y0: 60),
+            _sampleStroke('qm-p2-s2', x0: 120, y0: 95, colorArgb: 0xFFDC2626),
+          ],
+        );
+        await sourceLib.repo.savePageInk(
+          notebookId: nb.id,
+          pageId: page3.id,
+          strokes: <Stroke>[_sampleStroke('qm-p3-s1', x0: 80, y0: 140)],
+        );
+
+        // Multi-chunk (>256 KB) PDF payload to exercise chunked SHA-256 and streamed ZIP I/O.
+        final pdfHeader = utf8.encode('%PDF-1.4\n%Multi-chunk streaming test\n');
+        final pdfFooter = utf8.encode('\n%%EOF\n');
+        final largePdfBytes = Uint8List(260 * 1024);
+        largePdfBytes.setRange(0, pdfHeader.length, pdfHeader);
+        for (var i = pdfHeader.length;
+            i < largePdfBytes.length - pdfFooter.length;
+            i++) {
+          largePdfBytes[i] = (i * 31 + 17) & 0xFF;
+        }
+        largePdfBytes.setRange(
+          largePdfBytes.length - pdfFooter.length,
+          largePdfBytes.length,
+          pdfFooter,
+        );
+        final srcPdf = File(p.join(workDir.path, 'quantum.pdf'));
+        await srcPdf.writeAsBytes(largePdfBytes, flush: true);
+        await sourceLib.repo.copyPdfForNotebook(
+          notebookId: nb.id,
+          sourcePdfPath: srcPdf.path,
+        );
+
+        // Multiple multi-chunk image assets.
+        final asset1Bytes = Uint8List.fromList(
+          List<int>.generate(96 * 1024, (i) => (i * 13 + 7) & 0xFF),
+        );
+        final asset2Bytes = Uint8List.fromList(
+          List<int>.generate(80 * 1024, (i) => (i * 29 + 3) & 0xFF),
+        );
+        final srcImg1 = File(p.join(workDir.path, 'wavefunction.png'));
+        final srcImg2 = File(p.join(workDir.path, 'potential.png'));
+        await srcImg1.writeAsBytes(asset1Bytes, flush: true);
+        await srcImg2.writeAsBytes(asset2Bytes, flush: true);
+
+        final img1Rel = await sourceLib.repo.copyImageForNotebook(
+          notebookId: nb.id,
+          sourceImagePath: srcImg1.path,
+        );
+        final img2Rel = await sourceLib.repo.copyImageForNotebook(
+          notebookId: nb.id,
+          sourceImagePath: srcImg2.path,
+        );
+
+        await sourceLib.repo.savePageSidecar(
+          notebookId: nb.id,
+          pageId: page1.id,
+          data: PageSidecarData(
+            outlineTitle: 'Schrodinger Equation',
+            objects: <PageObject>[
+              ImagePageObject(
+                id: 'img-qm-1',
+                x: 10,
+                y: 20,
+                width: 180,
+                height: 120,
+                imageRelPath: img1Rel,
+              ),
+            ],
+          ),
+        );
+        await sourceLib.repo.savePageSidecar(
+          notebookId: nb.id,
+          pageId: page3.id,
+          data: PageSidecarData(
+            outlineTitle: 'Harmonic Oscillator',
+            objects: <PageObject>[
+              ImagePageObject(
+                id: 'img-qm-2',
+                x: 30,
+                y: 40,
+                width: 210,
+                height: 140,
+                imageRelPath: img2Rel,
+              ),
+            ],
+          ),
+        );
+
+        final archivePath = p.join(workDir.path, 'quantum.inkpack');
+        // Pre-create an existing file at archivePath to also verify atomic overwrite.
+        await File(archivePath).writeAsString('stale-archive');
+
+        final exportResult = await sourceInkpack.exportNotebookToInkpack(
+          notebookId: nb.id,
+          destinationFilePath: archivePath,
+        );
+        expect(exportResult.notebookCount, 1);
+        expect(exportResult.pageCount, 3);
+        expect(exportResult.assetCount, 2);
+        expect(exportResult.totalBytes, await File(archivePath).length());
+
+        // Zero leftover .tmp files in export dir or staging base dir.
+        final workFiles = await workDir.list(followLinks: false).toList();
+        expect(
+          workFiles.where((e) => e.path.endsWith('.tmp')),
+          isEmpty,
+        );
+        expect(await stagingBaseDir.list(followLinks: false).toList(), isEmpty);
+
+        // Streamed import from disk.
+        final importResult = await targetInkpack.importInkpack(
+          archiveFilePath: archivePath,
+        );
+        expect(importResult.importedNotebooks.length, 1);
+        expect(importResult.importedPagesCount, 3);
+        expect(importResult.renamedDueToCollisionCount, 0);
+
+        // Zero leftover staging temp directories/files after import.
+        expect(await stagingBaseDir.list(followLinks: false).toList(), isEmpty);
+        final targetAllEntities = await targetLib.rootDir
+            .list(recursive: true, followLinks: false)
+            .toList();
+        expect(
+          targetAllEntities.where((e) => e.path.endsWith('.tmp')),
+          isEmpty,
+        );
+
+        // Verify all 3 pages, strokes, PDF, and both assets byte-for-byte.
+        final importedNb = importResult.importedNotebooks.single;
+        final importedPages = await targetLib.repo.getActivePages(importedNb.id);
+        expect(importedPages.length, 3);
+        expect(
+          (await targetLib.repo.loadPageInk(importedPages[0]))
+              .map((s) => s.id)
+              .toList(),
+          <String>['qm-p1-s1'],
+        );
+        expect(
+          (await targetLib.repo.loadPageInk(importedPages[1]))
+              .map((s) => s.id)
+              .toList(),
+          <String>['qm-p2-s1', 'qm-p2-s2'],
+        );
+        expect(
+          (await targetLib.repo.loadPageInk(importedPages[2]))
+              .map((s) => s.id)
+              .toList(),
+          <String>['qm-p3-s1'],
+        );
+
+        final importedPdf = await targetLib.storage.resolveFile(
+          importedNb.sourcePdfRelPath!,
+        );
+        expect(
+          computeSha256Hex(await importedPdf.readAsBytes()),
+          computeSha256Hex(largePdfBytes),
+        );
+
+        final sc1 = await targetLib.repo.loadPageSidecar(
+          notebookId: importedNb.id,
+          pageId: importedPages[0].id,
+        );
+        final sc3 = await targetLib.repo.loadPageSidecar(
+          notebookId: importedNb.id,
+          pageId: importedPages[2].id,
+        );
+        final resolvedImg1 = await targetLib.storage.resolveImageFile(
+          sc1.objects.whereType<ImagePageObject>().single,
+        );
+        final resolvedImg2 = await targetLib.storage.resolveImageFile(
+          sc3.objects.whereType<ImagePageObject>().single,
+        );
+        expect(
+          computeSha256Hex(await resolvedImg1!.readAsBytes()),
+          computeSha256Hex(asset1Bytes),
+        );
+        expect(
+          computeSha256Hex(await resolvedImg2!.readAsBytes()),
+          computeSha256Hex(asset2Bytes),
+        );
+      },
+    );
+
+    test(
+      '5c. streaming security: rejects zip-slip variants, exact & normalized duplicates, SQLite entries, tampered asset SHA-256, and cleans up staging dir on every failure',
+      () async {
+        final sourceLib = await _TestLibrary.create('ink_notes_m18_sec_src_');
+        final targetLib = await _TestLibrary.create('ink_notes_m18_sec_dst_');
+        final workDir = await Directory.systemTemp.createTemp(
+          'ink_notes_m18_sec_work_',
+        );
+        final stagingBaseDir = await Directory.systemTemp.createTemp(
+          'ink_notes_m18_sec_stage_',
+        );
+        addTearDown(() async {
+          await sourceLib.dispose();
+          await targetLib.dispose();
+          await _deleteTempDirSafely(workDir);
+          await _deleteTempDirSafely(stagingBaseDir);
+        });
+
+        final targetInkpack = InkpackService(
+          repository: targetLib.repo,
+          storage: targetLib.storage,
+          tempBaseDir: stagingBaseDir,
+        );
+
+        Future<void> expectRejectedArchiveFile(
+          String name,
+          Uint8List zipBytes, {
+          int maxDecompressedBytes = InkpackService.defaultMaxDecompressedBytes,
+        }) async {
+          final file = File(p.join(workDir.path, name));
+          await file.writeAsBytes(zipBytes, flush: true);
+          await expectLater(
+            targetInkpack.importInkpack(
+              archiveFilePath: file.path,
+              maxDecompressedBytes: maxDecompressedBytes,
+            ),
+            throwsA(isA<InkpackException>()),
+            reason: 'Expected archive "$name" to be rejected',
+          );
+          expect(
+            await stagingBaseDir.list(followLinks: false).toList(),
+            isEmpty,
+            reason: 'Staging dir must have zero leftovers after "$name" fails',
+          );
+          expect(await targetLib.repo.getAllActiveNotebooks(), isEmpty);
+        }
+
+        // 1. Zip-Slip variants: relative traversal, absolute path, Windows drive, NUL byte.
+        for (final entry in <String, String>{
+          'zipslip_rel.inkpack': 'notebooks/../../evil.txt',
+          'zipslip_abs.inkpack': '/etc/passwd',
+          'zipslip_drive.inkpack': r'C:\Windows\evil.txt',
+          'zipslip_backslash.inkpack': r'notebooks\..\..\evil.txt',
+          'zipslip_nul.inkpack': 'inkpack\u0000.json',
+        }.entries) {
+          final a = Archive()
+            ..addFile(ArchiveFile.bytes(entry.value, utf8.encode('bad')));
+          await expectRejectedArchiveFile(
+            entry.key,
+            ZipEncoder().encodeBytes(a),
+          );
+        }
+
+        // 2. Exact duplicate raw ZIP entry (bypassing Archive.add deduplication).
+        final dupOut = OutputMemoryStream();
+        final dupEncoder = ZipEncoder();
+        dupEncoder.startEncode(dupOut);
+        dupEncoder.add(ArchiveFile.bytes('inkpack.json', utf8.encode('{}')));
+        dupEncoder.add(ArchiveFile.bytes('inkpack.json', utf8.encode('{}')));
+        dupEncoder.endEncode();
+        await expectRejectedArchiveFile(
+          'duplicate_exact.inkpack',
+          dupOut.getBytes(),
+        );
+
+        // 3. Normalized duplicate ZIP entry ("a/b.json" and "./a/b.json").
+        final normDupArchive = Archive()
+          ..addFile(ArchiveFile.bytes('notebooks/n1/manifest.json', utf8.encode('{}')))
+          ..addFile(ArchiveFile.bytes('./notebooks/n1/manifest.json', utf8.encode('{}')));
+        await expectRejectedArchiveFile(
+          'duplicate_normalized.inkpack',
+          ZipEncoder().encodeBytes(normDupArchive),
+        );
+
+        // 4. Forbidden SQLite file embedded in archive.
+        final sqliteArchive = Archive()
+          ..addFile(ArchiveFile.bytes('notebooks/n1/library.sqlite', utf8.encode('SQLite')));
+        await expectRejectedArchiveFile(
+          'forbidden_sqlite.inkpack',
+          ZipEncoder().encodeBytes(sqliteArchive),
+        );
+
+        // 5. Tampered asset SHA-256 in a real exported archive.
+        final nb = await sourceLib.repo.createNotebook(title: 'Tamper Asset Test');
+        final srcImg = File(p.join(workDir.path, 'pic.png'));
+        await srcImg.writeAsBytes(
+          Uint8List.fromList(List<int>.generate(1024, (i) => i & 0xFF)),
+          flush: true,
+        );
+        await sourceLib.repo.copyImageForNotebook(
+          notebookId: nb.id,
+          sourceImagePath: srcImg.path,
+        );
+        final validArchivePath = p.join(workDir.path, 'valid_asset.inkpack');
+        await sourceLib.inkpack.exportNotebookToInkpack(
+          notebookId: nb.id,
+          destinationFilePath: validArchivePath,
+        );
+
+        final decoded = ZipDecoder().decodeBytes(
+          await File(validArchivePath).readAsBytes(),
+        );
+        final tamperedArchive = Archive();
+        var tamperedAsset = false;
+        for (final f in decoded.files) {
+          if (!f.isFile) continue;
+          final raw = Uint8List.fromList(f.readBytes() ?? const <int>[]);
+          if (!tamperedAsset && f.name.contains('/assets/') && raw.isNotEmpty) {
+            raw[0] ^= 0x5A;
+            tamperedAsset = true;
+          }
+          tamperedArchive.addFile(ArchiveFile.bytes(f.name, raw));
+        }
+        expect(tamperedAsset, isTrue);
+        await expectRejectedArchiveFile(
+          'tampered_asset.inkpack',
+          ZipEncoder().encodeBytes(tamperedArchive),
+        );
+      },
+    );
+
+    test(
+      '5d. streaming size-cap & zip-bomb protection enforces default 256 MB cap and aborts mid-stream on highly compressible bombs or lying headers with zero leftover staging files',
+      () async {
+        expect(InkpackService.defaultMaxDecompressedBytes, 256 * 1024 * 1024);
+
+        final targetLib = await _TestLibrary.create('ink_notes_m18_cap_dst_');
+        final workDir = await Directory.systemTemp.createTemp(
+          'ink_notes_m18_cap_work_',
+        );
+        final stagingBaseDir = await Directory.systemTemp.createTemp(
+          'ink_notes_m18_cap_stage_',
+        );
+        addTearDown(() async {
+          await targetLib.dispose();
+          await _deleteTempDirSafely(workDir);
+          await _deleteTempDirSafely(stagingBaseDir);
+        });
+
+        final targetInkpack = InkpackService(
+          repository: targetLib.repo,
+          storage: targetLib.storage,
+          tempBaseDir: stagingBaseDir,
+        );
+
+        // Highly compressible 512 KB zero-filled payload (~600 bytes compressed).
+        final bombPayload = Uint8List(512 * 1024);
+        final bombArchive = Archive()
+          ..addFile(ArchiveFile.bytes('inkpack.json', utf8.encode('{}')))
+          ..addFile(ArchiveFile.bytes('notebooks/n1/source.pdf', bombPayload));
+        final bombZipBytes = ZipEncoder().encodeBytes(bombArchive);
+        expect(bombZipBytes.length, lessThan(4096));
+
+        final bombFile = File(p.join(workDir.path, 'bomb.inkpack'));
+        await bombFile.writeAsBytes(bombZipBytes, flush: true);
+
+        await expectLater(
+          targetInkpack.importInkpack(
+            archiveFilePath: bombFile.path,
+            maxDecompressedBytes: 64 * 1024,
+          ),
+          throwsA(isA<InkpackException>()),
+        );
+        expect(await stagingBaseDir.list(followLinks: false).toList(), isEmpty);
+
+        // Craft a lying header where the central directory uncompressedSize is
+        // patched down to 16 bytes even though the deflate stream expands to 512 KB.
+        final lyingBytes = Uint8List.fromList(bombZipBytes);
+        final payloadSize = bombPayload.length;
+        var patchedCount = 0;
+        for (var i = 0; i <= lyingBytes.length - 4; i++) {
+          final val = lyingBytes[i] |
+              (lyingBytes[i + 1] << 8) |
+              (lyingBytes[i + 2] << 16) |
+              (lyingBytes[i + 3] << 24);
+          if (val == payloadSize) {
+            lyingBytes[i] = 16;
+            lyingBytes[i + 1] = 0;
+            lyingBytes[i + 2] = 0;
+            lyingBytes[i + 3] = 0;
+            patchedCount++;
+          }
+        }
+        expect(patchedCount, greaterThan(0));
+
+        final lyingFile = File(p.join(workDir.path, 'lying_size.inkpack'));
+        await lyingFile.writeAsBytes(lyingBytes, flush: true);
+
+        await expectLater(
+          targetInkpack.importInkpack(
+            archiveFilePath: lyingFile.path,
+            maxDecompressedBytes: 64 * 1024,
+          ),
+          throwsA(isA<InkpackException>()),
+        );
+        expect(await stagingBaseDir.list(followLinks: false).toList(), isEmpty);
+        expect(await targetLib.repo.getAllActiveNotebooks(), isEmpty);
+      },
+    );
   });
 
   group(

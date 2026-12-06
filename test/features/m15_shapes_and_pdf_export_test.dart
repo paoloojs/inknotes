@@ -1149,6 +1149,196 @@ void main() {
         expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
       },
     );
+
+    test(
+      '4e. Background-isolate multi-page PDF export (strokes, shapes, text, sticky, LaTeX, study tape) produces valid %PDF- bytes and atomic exportToFile output',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'inknotes_m15_isolate_pdf_',
+        );
+        addTearDown(() => _deleteTempDirSafely(tempDir));
+
+        final page1 = ExportablePageData(
+          widthPt: 595.0,
+          heightPt: 842.0,
+          style: const PageStyle(
+            template: PaperTemplate.engineeringGrid,
+            background: PageBackground.cream,
+          ),
+          strokes: <Stroke>[
+            _makeStroke(
+              'iso_pen_1',
+              const <Vec2>[
+                Vec2(48.0, 96.0),
+                Vec2(180.0, 140.0),
+                Vec2(320.0, 110.0),
+              ],
+            ),
+            Stroke(
+              id: 'iso_hl_1',
+              style: const StrokeStyle(
+                toolType: InkToolType.highlighter,
+                colorArgb: 0xFFFFE066,
+                baseWidth: 16.0,
+                opacity: 0.38,
+              ),
+              points: _samplePolyline(
+                const <Vec2>[Vec2(48.0, 120.0), Vec2(280.0, 120.0)],
+                step: 8.0,
+              ),
+            ),
+          ],
+          objects: const <PageObject>[
+            ShapePageObject(
+              id: 'iso_axes',
+              x: 50.0,
+              y: 220.0,
+              width: 240.0,
+              height: 200.0,
+              shapeKind: PresetShapeKind.cartesianAxes,
+              cartesianAxesMode: CartesianAxesMode.fourQuadrant,
+              cartesianTickCount: 5,
+            ),
+            TextPageObject(
+              id: 'iso_text',
+              x: 320.0,
+              y: 220.0,
+              width: 220.0,
+              height: 90.0,
+              text: 'Isolate PDF Export Verification',
+              fontSize: 16.0,
+              isBold: true,
+              align: TextObjectAlign.center,
+            ),
+            StickyNotePageObject(
+              id: 'iso_sticky',
+              x: 320.0,
+              y: 340.0,
+              width: 200.0,
+              height: 110.0,
+              text: 'Check boundary conditions',
+              noteColor: StickyNoteColor.blue,
+            ),
+          ],
+        );
+
+        final page2 = ExportablePageData(
+          widthPt: 595.0,
+          heightPt: 842.0,
+          style: const PageStyle(
+            template: PaperTemplate.cornell,
+            background: PageBackground.dark,
+          ),
+          rotationQuarterTurns: 1,
+          strokes: <Stroke>[
+            Stroke(
+              id: 'iso_dashed_2',
+              style: const StrokeStyle(
+                toolType: InkToolType.fountainPen,
+                colorArgb: 0xFF1A1D24,
+                baseWidth: 2.5,
+                colorFollowsTheme: true,
+                lineType: StrokeLineType.dashed,
+              ),
+              points: _samplePolyline(
+                const <Vec2>[Vec2(70.0, 180.0), Vec2(420.0, 210.0)],
+                step: 6.0,
+              ),
+            ),
+          ],
+          objects: const <PageObject>[
+            EquationPageObject(
+              id: 'iso_eq',
+              x: 60.0,
+              y: 280.0,
+              width: 340.0,
+              height: 90.0,
+              latex: r'\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}',
+              fontSizePt: 20.0,
+            ),
+            ShapePageObject(
+              id: 'iso_cuboid',
+              x: 80.0,
+              y: 420.0,
+              width: 180.0,
+              height: 150.0,
+              rotationRadians: 0.25,
+              shapeKind: PresetShapeKind.cuboid,
+              fillColorArgb: 0xFF3B82F6,
+            ),
+            TapePageObject(
+              id: 'iso_tape',
+              x: 300.0,
+              y: 440.0,
+              width: 200.0,
+              height: 44.0,
+              colorArgb: 0xFFF59E0B,
+              isRevealed: false,
+              label: 'Gaussian Integral',
+            ),
+          ],
+        );
+
+        final page3 = ExportablePageData(
+          widthPt: 842.0,
+          heightPt: 595.0,
+          style: const PageStyle(template: PaperTemplate.isometric),
+          strokes: <Stroke>[
+            _makeStroke(
+              'iso_pen_3',
+              const <Vec2>[Vec2(100.0, 100.0), Vec2(500.0, 350.0)],
+            ),
+          ],
+        );
+
+        const exporter = PdfExportService();
+        final pages = <ExportablePageData>[page1, page2, page3];
+
+        // Verify concurrent background-isolate exports complete cleanly.
+        final results = await Future.wait<Uint8List>(<Future<Uint8List>>[
+          exporter.buildPdfBytes(
+            title: 'Multi-Page STEM Notebook',
+            pages: pages,
+          ),
+          exporter.buildPdfBytes(
+            title: 'No-Template Export',
+            pages: pages,
+            options: const PdfExportOptions(
+              includeTemplate: false,
+              includeBackgroundColor: false,
+              studyTapeMode: PdfStudyTapeMode.forceRevealed,
+            ),
+          ),
+        ]);
+
+        for (final pdfBytes in results) {
+          expect(pdfBytes, isNotEmpty);
+          expect(String.fromCharCodes(pdfBytes.take(5)), '%PDF-');
+          final pdfLatin1 = latin1.decode(pdfBytes, allowInvalid: true);
+          final pageCountInPdf =
+              RegExp(r'/Type\s*/Page(?![sA-Za-z])').allMatches(pdfLatin1).length;
+          expect(pageCountInPdf, 3);
+        }
+
+        // Verify exportToFile writes valid PDF atomically with no leftover .tmp.
+        final destinationPath = p.join(tempDir.path, 'stem_multipage.pdf');
+        final writtenFile = await exporter.exportToFile(
+          title: 'Multi-Page STEM Notebook',
+          pages: pages,
+          destinationPath: destinationPath,
+        );
+        expect(await writtenFile.exists(), isTrue);
+        expect(await File('$destinationPath.tmp').exists(), isFalse);
+
+        final diskBytes = await writtenFile.readAsBytes();
+        expect(diskBytes, isNotEmpty);
+        expect(String.fromCharCodes(diskBytes.take(5)), '%PDF-');
+        final diskLatin1 = latin1.decode(diskBytes, allowInvalid: true);
+        final diskPageCount =
+            RegExp(r'/Type\s*/Page(?![sA-Za-z])').allMatches(diskLatin1).length;
+        expect(diskPageCount, 3);
+      },
+    );
   });
 
   group('M15 — ExportPdfDialog & Library Bulk Export UI', () {

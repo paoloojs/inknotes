@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
@@ -77,26 +79,7 @@ final class SyncStateStore {
     try {
       final raw = await file.readAsString();
       if (raw.trim().isEmpty) return <String, NotebookManifest>{};
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, Object?>) {
-        return <String, NotebookManifest>{};
-      }
-      final rawNotebooks = decoded['notebooks'];
-      if (rawNotebooks is! Map<String, Object?>) {
-        return <String, NotebookManifest>{};
-      }
-      final result = <String, NotebookManifest>{};
-      for (final entry in rawNotebooks.entries) {
-        final value = entry.value;
-        if (value is! Map<String, Object?>) continue;
-        try {
-          final manifest = NotebookManifest.fromJson(value);
-          result[manifest.notebookId] = manifest;
-        } on FormatException {
-          // Ignore malformed entry instead of breaking all other notebooks.
-        }
-      }
-      return result;
+      return await _parseSyncStateInIsolate(raw);
     } on Object {
       return <String, NotebookManifest>{};
     }
@@ -104,17 +87,20 @@ final class SyncStateStore {
 
   Future<void> save(Map<String, NotebookManifest> manifests) async {
     final file = await _storage.directories.syncStateFile();
-    final sortedIds = manifests.keys.toList()..sort();
-    final payload = const JsonEncoder.withIndent('  ').convert(
-      <String, Object?>{
-        'schemaVersion': 1,
-        'notebooks': <String, Object?>{
-          for (final id in sortedIds) id: manifests[id]!.toJson(),
-        },
-      },
-    );
+    final snapshot = Map<String, NotebookManifest>.unmodifiable(manifests);
+    final payload = await _encodeSyncStateInIsolate(snapshot);
     await _storage.writeStringAtomically(file, payload);
   }
+
+  static Future<Map<String, NotebookManifest>> _parseSyncStateInIsolate(
+    String raw,
+  ) =>
+      Isolate.run(() => _parseSyncStateJson(raw));
+
+  static Future<String> _encodeSyncStateInIsolate(
+    Map<String, NotebookManifest> manifests,
+  ) =>
+      Isolate.run(() => _encodeSyncStateJson(manifests));
 }
 
 /// Pure-Dart, on-demand manifest-based 3-way sync engine.
@@ -158,11 +144,7 @@ final class ManifestSyncEngine {
 
     for (final nb in localNotebooks) {
       try {
-        final manifest = await NotebookManifest.buildFromLocal(
-          repository: _repository,
-          storage: _storage,
-          notebook: nb,
-        );
+        final manifest = await _buildLocalManifestInIsolate(nb);
         await manifest.writeAtomicallyToLocal(_storage);
         localNotebooksById[nb.id] = nb;
         localManifests[nb.id] = manifest;
@@ -202,7 +184,7 @@ final class ManifestSyncEngine {
           try {
             final bytes = await provider.downloadFile(normalized);
             if (bytes == null) continue;
-            final parsed = NotebookTombstone.decodeJson(utf8.decode(bytes));
+            final parsed = await _decodeRemoteTombstoneInIsolate(bytes);
             if (parsed.notebookId != tombstoneId) {
               throw FormatException(
                 'Tombstone notebookId "${parsed.notebookId}" does not match '
@@ -238,7 +220,7 @@ final class ManifestSyncEngine {
         try {
           final bytes = await provider.downloadFile(normalized);
           if (bytes == null) continue;
-          final parsed = NotebookManifest.decodeJson(utf8.decode(bytes));
+          final parsed = await _decodeRemoteManifestInIsolate(bytes);
           if (parsed.notebookId != notebookId) {
             throw FormatException(
               'Manifest notebookId "${parsed.notebookId}" does not match '
@@ -613,11 +595,7 @@ final class ManifestSyncEngine {
       );
     }
 
-    final builtLocal = await NotebookManifest.buildFromLocal(
-      repository: _repository,
-      storage: _storage,
-      notebook: notebook,
-    );
+    final builtLocal = await _buildLocalManifestInIsolate(notebook);
     final localToWrite = conflictIds.isEmpty
         ? builtLocal
         : builtLocal.copyWith(
@@ -1026,11 +1004,7 @@ final class ManifestSyncEngine {
     // 6. Rebuild canonical manifest, persist locally, and upload to remote.
     final refreshedNotebook =
         await _repository.getNotebook(notebookId) ?? updatedNotebook;
-    final rebuilt = await NotebookManifest.buildFromLocal(
-      repository: _repository,
-      storage: _storage,
-      notebook: refreshedNotebook,
-    );
+    final rebuilt = await _buildLocalManifestInIsolate(refreshedNotebook);
     final canonicalManifest = conflictPageIds.isEmpty
         ? rebuilt
         : rebuilt.copyWith(
@@ -1100,27 +1074,164 @@ final class ManifestSyncEngine {
     await provider.uploadFile(relativePath, bytes);
   }
 
-  Future<Uint8List> _downloadVerifiedBytes({
+  /// Phase 1 (main isolate): reads local SQLite metadata, resolves paths, and
+  /// recovers any orphan `.tmp` files.
+  /// Phase 2 (background isolate): streams local files through SHA-256 and
+  /// assembles the immutable [NotebookManifest].
+  Future<NotebookManifest> _buildLocalManifestInIsolate(
+    Notebook notebook,
+  ) async {
+    final breadcrumb = await _repository.getFolderBreadcrumb(notebook.folderId);
+    final folderPath = List<String>.unmodifiable(<String>[
+      for (final folder in breadcrumb) folder.name,
+    ]);
+
+    final activePages = await _repository.getActivePages(notebook.id);
+    final pageJobs = <_LocalPageHashJob>[];
+    for (final page in activePages) {
+      final inkRelPath = page.inkFileRelPath.isNotEmpty
+          ? page.inkFileRelPath
+          : PageStorageService.relativeInkPath(notebook.id, page.id);
+      final inkFile = await _storage.resolveFile(inkRelPath);
+      await _storage.recoverOrphanTempFile(inkFile);
+
+      final sidecarFile = await _storage.resolveFile(
+        PageStorageService.relativeSidecarPath(notebook.id, page.id),
+      );
+      await _storage.recoverOrphanTempFile(sidecarFile);
+
+      pageJobs.add(
+        _LocalPageHashJob(
+          id: page.id,
+          pageIndex: page.pageIndex,
+          widthPt: page.widthPt,
+          heightPt: page.heightPt,
+          templateType: page.style.template.name,
+          backgroundType: page.style.background.name,
+          pdfPageNumber: page.pdfPageNumber,
+          updatedAtUtcMicros: page.updatedAt.toUtc().microsecondsSinceEpoch,
+          inkFilePath: inkFile.path,
+          sidecarFilePath: sidecarFile.path,
+        ),
+      );
+    }
+
+    final pdfFile = await _storage.resolveFile(
+      PageStorageService.relativeSourcePdfPath(notebook.id),
+    );
+    await _storage.recoverOrphanTempFile(pdfFile);
+
+    final notebooksRoot = await _storage.directories.notebooksDir();
+    final normalizedNbId = AppDirectories.normalizeRelativePath(notebook.id);
+    final assetsPath = p.join(notebooksRoot.path, normalizedNbId, 'assets');
+    final safeAssetsDirPath = p.isWithin(
+      p.canonicalize(notebooksRoot.path),
+      p.canonicalize(assetsPath),
+    )
+        ? assetsPath
+        : null;
+
+    final request = _LocalManifestBuildRequest(
+      notebookId: notebook.id,
+      title: notebook.title,
+      folderPath: folderPath,
+      notebookType: notebook.notebookType.name,
+      coverColorArgb: notebook.coverColorArgb,
+      defaultTemplate: notebook.defaultTemplate.name,
+      defaultBackground: notebook.defaultBackground.name,
+      isFavorite: notebook.isFavorite,
+      isPinned: notebook.isPinned,
+      createdAtUtcMicros: notebook.createdAt.toUtc().microsecondsSinceEpoch,
+      updatedAtUtcMicros: notebook.updatedAt.toUtc().microsecondsSinceEpoch,
+      sourcePdfFilePath: pdfFile.path,
+      safeAssetsDirPath: safeAssetsDirPath,
+      pages: List<_LocalPageHashJob>.unmodifiable(pageJobs),
+    );
+
+    return _runBuildLocalManifestIsolate(request);
+  }
+
+  static Future<NotebookManifest> _runBuildLocalManifestIsolate(
+    _LocalManifestBuildRequest request,
+  ) =>
+      Isolate.run(() => _buildLocalManifestIsolateEntry(request));
+
+  static Future<NotebookManifest> _decodeRemoteManifestInIsolate(
+    Uint8List bytes,
+  ) =>
+      Isolate.run(() => NotebookManifest.decodeJson(utf8.decode(bytes)));
+
+  static Future<NotebookTombstone> _decodeRemoteTombstoneInIsolate(
+    Uint8List bytes,
+  ) =>
+      Isolate.run(() => NotebookTombstone.decodeJson(utf8.decode(bytes)));
+
+  static Future<String> _computeSha256HexInIsolate(Uint8List bytes) =>
+      Isolate.run(() => computeSha256Hex(bytes));
+
+  static Future<void> _verifyAndValidateInkInIsolate({
+    required Uint8List bytes,
+    required String normalizedPath,
+    required String expectedSha256,
+  }) =>
+      Isolate.run(
+        () => _verifyAndValidateInkSync(
+          bytes: bytes,
+          normalizedPath: normalizedPath,
+          expectedSha256: expectedSha256,
+        ),
+      );
+
+  static Future<({PageSidecarData data, Uint8List bytes})>
+      _verifyAndSanitizeSidecarInIsolate({
+    required Uint8List rawBytes,
+    required String normalizedPath,
+    required String expectedSha256,
+    required String notebookId,
+  }) =>
+          Isolate.run(
+            () => _verifyAndSanitizeSidecarSync(
+              rawBytes: rawBytes,
+              normalizedPath: normalizedPath,
+              expectedSha256: expectedSha256,
+              notebookId: notebookId,
+            ),
+          );
+
+  Future<({String normalizedPath, Uint8List bytes})> _downloadRawBytes({
     required SyncRemoteProvider provider,
     required String relativePath,
-    required String expectedSha256,
   }) async {
     final normalized = AppDirectories.normalizeRelativePath(relativePath);
     if (normalized.isEmpty || normalized.toLowerCase().contains('.sqlite')) {
-      throw FormatException('Refusing to download prohibited path: "$relativePath"');
+      throw FormatException(
+        'Refusing to download prohibited path: "$relativePath"',
+      );
     }
     final bytes = await provider.downloadFile(normalized);
     if (bytes == null) {
       throw FormatException('Missing remote file "$normalized".');
     }
-    final actualSha256 = computeSha256Hex(bytes);
+    return (normalizedPath: normalized, bytes: bytes);
+  }
+
+  Future<Uint8List> _downloadVerifiedBytes({
+    required SyncRemoteProvider provider,
+    required String relativePath,
+    required String expectedSha256,
+  }) async {
+    final downloaded = await _downloadRawBytes(
+      provider: provider,
+      relativePath: relativePath,
+    );
+    final actualSha256 = await _computeSha256HexInIsolate(downloaded.bytes);
     if (actualSha256 != expectedSha256.toLowerCase()) {
       throw FormatException(
-        'SHA-256 mismatch for "$normalized" '
+        'SHA-256 mismatch for "${downloaded.normalizedPath}" '
         '(expected $expectedSha256, got $actualSha256).',
       );
     }
-    return bytes;
+    return downloaded.bytes;
   }
 
   Future<_ValidatedPagePayload> _downloadAndValidatePagePayload({
@@ -1130,30 +1241,34 @@ final class ManifestSyncEngine {
   }) async {
     Uint8List? inkBytes;
     if (entry.inkSha256 != null) {
-      inkBytes = await _downloadVerifiedBytes(
+      final downloaded = await _downloadRawBytes(
         provider: provider,
         relativePath: PageStorageService.relativeInkPath(notebookId, entry.id),
+      );
+      await _verifyAndValidateInkInIsolate(
+        bytes: downloaded.bytes,
+        normalizedPath: downloaded.normalizedPath,
         expectedSha256: entry.inkSha256!,
       );
-      // Validate bounded ZLib + INK1 binary integrity before trusting payload.
-      InkBinaryCodec.decodeZlib(inkBytes);
+      inkBytes = downloaded.bytes;
     }
 
     Uint8List? sidecarBytes;
     PageSidecarData? sidecarData;
     if (entry.sidecarSha256 != null) {
-      final rawSidecarBytes = await _downloadVerifiedBytes(
+      final downloaded = await _downloadRawBytes(
         provider: provider,
         relativePath:
             PageStorageService.relativeSidecarPath(notebookId, entry.id),
-        expectedSha256: entry.sidecarSha256!,
       );
-      final parsed = PageSidecarData.decodeJson(utf8.decode(rawSidecarBytes));
-      final sanitized = _sanitizeSidecar(notebookId, parsed);
-      sidecarData = sanitized.data;
-      sidecarBytes = sanitized.modified
-          ? Uint8List.fromList(utf8.encode(sanitized.data.encodeJson()))
-          : rawSidecarBytes;
+      final validated = await _verifyAndSanitizeSidecarInIsolate(
+        rawBytes: downloaded.bytes,
+        normalizedPath: downloaded.normalizedPath,
+        expectedSha256: entry.sidecarSha256!,
+        notebookId: notebookId,
+      );
+      sidecarData = validated.data;
+      sidecarBytes = validated.bytes;
     }
 
     return _ValidatedPagePayload(
@@ -1203,7 +1318,7 @@ final class ManifestSyncEngine {
 
   /// Strips `fallbackAbsPath` on every [ImagePageObject] and confines
   /// `imageRelPath` strictly to `notebooks/<notebookId>/assets/<fileName>`.
-  ({PageSidecarData data, bool modified}) _sanitizeSidecar(
+  static ({PageSidecarData data, bool modified}) _sanitizeSidecar(
     String notebookId,
     PageSidecarData sidecar,
   ) {
@@ -1251,7 +1366,7 @@ final class ManifestSyncEngine {
     );
   }
 
-  String _sanitizeImageRelPath(String notebookId, String rawPath) {
+  static String _sanitizeImageRelPath(String notebookId, String rawPath) {
     if (rawPath.trim().isEmpty || rawPath.contains('\u0000')) {
       return '';
     }
@@ -1354,4 +1469,238 @@ final class _NotebookMergeResult {
   final int uploadedPages;
   final int downloadedPages;
   final List<SyncConflictRecord> conflicts;
+}
+
+// -----------------------------------------------------------------------------
+// Background-Isolate DTOs & Top-Level Entrypoints (100% pure-Dart sendable)
+// -----------------------------------------------------------------------------
+
+final class _LocalPageHashJob {
+  const _LocalPageHashJob({
+    required this.id,
+    required this.pageIndex,
+    required this.widthPt,
+    required this.heightPt,
+    required this.templateType,
+    required this.backgroundType,
+    required this.pdfPageNumber,
+    required this.updatedAtUtcMicros,
+    required this.inkFilePath,
+    required this.sidecarFilePath,
+  });
+
+  final String id;
+  final int pageIndex;
+  final double widthPt;
+  final double heightPt;
+  final String templateType;
+  final String backgroundType;
+  final int? pdfPageNumber;
+  final int updatedAtUtcMicros;
+  final String inkFilePath;
+  final String sidecarFilePath;
+}
+
+final class _LocalManifestBuildRequest {
+  const _LocalManifestBuildRequest({
+    required this.notebookId,
+    required this.title,
+    required this.folderPath,
+    required this.notebookType,
+    required this.coverColorArgb,
+    required this.defaultTemplate,
+    required this.defaultBackground,
+    required this.isFavorite,
+    required this.isPinned,
+    required this.createdAtUtcMicros,
+    required this.updatedAtUtcMicros,
+    required this.sourcePdfFilePath,
+    required this.safeAssetsDirPath,
+    required this.pages,
+  });
+
+  final String notebookId;
+  final String title;
+  final List<String> folderPath;
+  final String notebookType;
+  final int coverColorArgb;
+  final String defaultTemplate;
+  final String defaultBackground;
+  final bool isFavorite;
+  final bool isPinned;
+  final int createdAtUtcMicros;
+  final int updatedAtUtcMicros;
+  final String sourcePdfFilePath;
+  final String? safeAssetsDirPath;
+  final List<_LocalPageHashJob> pages;
+}
+
+bool _shouldIgnoreSyncAssetFile(String fileName) {
+  final lower = fileName.toLowerCase();
+  return fileName.isEmpty ||
+      fileName.startsWith('.syncthing.') ||
+      lower.endsWith('.tmp') ||
+      lower.endsWith('.bak') ||
+      lower.contains('.corrupt.') ||
+      lower.contains('.sqlite');
+}
+
+/// Computes lowercase hex SHA-256 of [filePath] by streaming chunks so large
+/// PDFs and images are never loaded wholly into RAM.
+Future<String?> _hashFileStreaming(String filePath) async {
+  final file = File(filePath);
+  if (!await file.exists()) return null;
+  final digest = await sha256.bind(file.openRead()).first;
+  return digest.toString();
+}
+
+Future<NotebookManifest> _buildLocalManifestIsolateEntry(
+  _LocalManifestBuildRequest request,
+) async {
+  final manifestPages = <ManifestPageEntry>[];
+  for (final page in request.pages) {
+    final inkSha256 = await _hashFileStreaming(page.inkFilePath);
+    final sidecarSha256 = await _hashFileStreaming(page.sidecarFilePath);
+    manifestPages.add(
+      ManifestPageEntry(
+        id: page.id,
+        pageIndex: page.pageIndex,
+        widthPt: page.widthPt,
+        heightPt: page.heightPt,
+        templateType: page.templateType,
+        backgroundType: page.backgroundType,
+        pdfPageNumber: page.pdfPageNumber,
+        inkSha256: inkSha256,
+        sidecarSha256: sidecarSha256,
+        updatedAt: DateTime.fromMicrosecondsSinceEpoch(
+          page.updatedAtUtcMicros,
+          isUtc: true,
+        ),
+      ),
+    );
+  }
+
+  final sourcePdfSha256 = await _hashFileStreaming(request.sourcePdfFilePath);
+
+  final assetHashes = <String, String>{};
+  final assetsDirPath = request.safeAssetsDirPath;
+  if (assetsDirPath != null) {
+    final assetsDir = Directory(assetsDirPath);
+    if (await assetsDir.exists()) {
+      final entries = <File>[];
+      await for (final entity
+          in assetsDir.list(recursive: false, followLinks: false)) {
+        if (entity is! File) continue;
+        final name = p.basename(entity.path);
+        if (_shouldIgnoreSyncAssetFile(name)) continue;
+        entries.add(entity);
+      }
+      entries.sort(
+        (a, b) => p.basename(a.path).compareTo(p.basename(b.path)),
+      );
+      for (final file in entries) {
+        final name = p.basename(file.path);
+        final digest = await _hashFileStreaming(file.path);
+        if (digest != null) {
+          assetHashes[name] = digest;
+        }
+      }
+    }
+  }
+
+  return NotebookManifest(
+    schemaVersion: NotebookManifest.currentSchemaVersion,
+    notebookId: request.notebookId,
+    title: request.title,
+    folderPath: request.folderPath,
+    notebookType: request.notebookType,
+    coverColorArgb: request.coverColorArgb,
+    defaultTemplate: request.defaultTemplate,
+    defaultBackground: request.defaultBackground,
+    sourcePdfSha256: sourcePdfSha256,
+    isFavorite: request.isFavorite,
+    isPinned: request.isPinned,
+    createdAt: DateTime.fromMicrosecondsSinceEpoch(
+      request.createdAtUtcMicros,
+      isUtc: true,
+    ),
+    updatedAt: DateTime.fromMicrosecondsSinceEpoch(
+      request.updatedAtUtcMicros,
+      isUtc: true,
+    ),
+    pages: manifestPages,
+    assetHashes: assetHashes,
+  );
+}
+
+Map<String, NotebookManifest> _parseSyncStateJson(String raw) {
+  final decoded = jsonDecode(raw);
+  if (decoded is! Map<String, Object?>) {
+    return <String, NotebookManifest>{};
+  }
+  final rawNotebooks = decoded['notebooks'];
+  if (rawNotebooks is! Map<String, Object?>) {
+    return <String, NotebookManifest>{};
+  }
+  final result = <String, NotebookManifest>{};
+  for (final entry in rawNotebooks.entries) {
+    final value = entry.value;
+    if (value is! Map<String, Object?>) continue;
+    try {
+      final manifest = NotebookManifest.fromJson(value);
+      result[manifest.notebookId] = manifest;
+    } on FormatException {
+      // Ignore malformed entry instead of breaking all other notebooks.
+    }
+  }
+  return result;
+}
+
+String _encodeSyncStateJson(Map<String, NotebookManifest> manifests) {
+  final sortedIds = manifests.keys.toList()..sort();
+  return const JsonEncoder.withIndent('  ').convert(
+    <String, Object?>{
+      'schemaVersion': 1,
+      'notebooks': <String, Object?>{
+        for (final id in sortedIds) id: manifests[id]!.toJson(),
+      },
+    },
+  );
+}
+
+void _verifyAndValidateInkSync({
+  required Uint8List bytes,
+  required String normalizedPath,
+  required String expectedSha256,
+}) {
+  final actualSha256 = computeSha256Hex(bytes);
+  if (actualSha256 != expectedSha256.toLowerCase()) {
+    throw FormatException(
+      'SHA-256 mismatch for "$normalizedPath" '
+      '(expected $expectedSha256, got $actualSha256).',
+    );
+  }
+  // Validate bounded ZLib + INK1 binary integrity before trusting payload.
+  InkBinaryCodec.decodeZlib(bytes);
+}
+
+({PageSidecarData data, Uint8List bytes}) _verifyAndSanitizeSidecarSync({
+  required Uint8List rawBytes,
+  required String normalizedPath,
+  required String expectedSha256,
+  required String notebookId,
+}) {
+  final actualSha256 = computeSha256Hex(rawBytes);
+  if (actualSha256 != expectedSha256.toLowerCase()) {
+    throw FormatException(
+      'SHA-256 mismatch for "$normalizedPath" '
+      '(expected $expectedSha256, got $actualSha256).',
+    );
+  }
+  final parsed = PageSidecarData.decodeJson(utf8.decode(rawBytes));
+  final sanitized = ManifestSyncEngine._sanitizeSidecar(notebookId, parsed);
+  final bytes = sanitized.modified
+      ? Uint8List.fromList(utf8.encode(sanitized.data.encodeJson()))
+      : rawBytes;
+  return (data: sanitized.data, bytes: bytes);
 }

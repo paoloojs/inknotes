@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -40,7 +42,6 @@ final class PageStorageService {
   static const Uuid _uuid = Uuid();
 
   final AppDirectories _directories;
-  final ZLibCodec _zlib = ZLibCodec(level: 6);
 
   AppDirectories get directories => _directories;
 
@@ -244,7 +245,7 @@ final class PageStorageService {
     final ext = p.extension(target.path).toLowerCase();
     if (ext == '.ink') {
       try {
-        InkBinaryCodec.decodeZlib(bytes, maxBytes: maxInkDecompressedBytes);
+        await _runValidateInkZlib(bytes, maxBytes: maxInkDecompressedBytes);
         return _TempValidationResult.valid;
       } on InkPayloadTooLargeException {
         return _TempValidationResult.payloadTooLarge;
@@ -294,7 +295,7 @@ final class PageStorageService {
   Future<({String? quarantinedPath, bool restoredFromBackup})>
       quarantineCorruptFile(
     File target, {
-    bool Function(List<int> bytes)? backupValidator,
+    FutureOr<bool> Function(List<int> bytes)? backupValidator,
   }) async {
     String? qPath;
     if (await target.exists()) {
@@ -305,7 +306,7 @@ final class PageStorageService {
     if (await bak.exists() && await bak.length() > 0) {
       try {
         final bakBytes = await bak.readAsBytes();
-        if (backupValidator == null || backupValidator(bakBytes)) {
+        if (backupValidator == null || await backupValidator(bakBytes)) {
           await bak.copy(target.path);
           return (quarantinedPath: qPath, restoredFromBackup: true);
         }
@@ -356,19 +357,22 @@ final class PageStorageService {
     return 0;
   }
 
-  /// Encodes [strokes] into `INK1` v3 binary format, compresses with `ZLibCodec`,
-  /// and writes atomically (`.tmp` + `.bak` + rename) to disk.
+  /// Encodes [strokes] into `INK1` v3 binary format, compresses with `ZLibCodec`
+  /// on a background isolate, and writes atomically (`.tmp` + `.bak` + rename)
+  /// to disk.
   Future<String> savePageStrokes({
     required String notebookId,
     required String pageId,
     required List<Stroke> strokes,
   }) async {
+    // Freeze an immutable snapshot synchronously before any `await` so
+    // concurrent edits on the main isolate never race with isolate encoding.
+    final snapshot = List<Stroke>.unmodifiable(strokes);
     final pagesDir = await _directories.notebookPagesDir(notebookId);
     final relPath = relativeInkPath(notebookId, pageId);
     final targetFile = File(p.join(pagesDir.path, '$pageId.ink'));
 
-    final raw = InkBinaryCodec.encode(strokes);
-    final compressed = Uint8List.fromList(_zlib.encode(raw));
+    final compressed = await _runEncodeStrokesZlib(snapshot);
 
     await writeBytesAtomically(targetFile, compressed);
     return relPath;
@@ -395,7 +399,7 @@ final class PageStorageService {
       if (await bak.exists() && await bak.length() > 0) {
         try {
           final bakBytes = await bak.readAsBytes();
-          final restored = InkBinaryCodec.decodeZlib(
+          final restored = await _runDecodeStrokesZlib(
             bakBytes,
             maxBytes: maxDecompressedBytes,
           );
@@ -445,7 +449,7 @@ final class PageStorageService {
           recoveredFromTemp: recoveredFromTemp,
         );
       }
-      final strokes = InkBinaryCodec.decodeZlib(
+      final strokes = await _runDecodeStrokesZlib(
         compressed,
         maxBytes: maxDecompressedBytes,
       );
@@ -479,11 +483,16 @@ final class PageStorageService {
           'corrupt payload: $e\n$st',
         );
       }
+      List<Stroke>? restoredFromBackupStrokes;
       final q = await quarantineCorruptFile(
         file,
-        backupValidator: (b) {
+        backupValidator: (b) async {
           try {
-            InkBinaryCodec.decodeZlib(b, maxBytes: maxDecompressedBytes);
+            final bakBytes = b is Uint8List ? b : Uint8List.fromList(b);
+            restoredFromBackupStrokes = await _runDecodeStrokesZlib(
+              bakBytes,
+              maxBytes: maxDecompressedBytes,
+            );
             return true;
           } catch (_) {
             return false;
@@ -491,11 +500,11 @@ final class PageStorageService {
         },
       );
       if (q.restoredFromBackup) {
-        final restoredBytes = await file.readAsBytes();
-        final restored = InkBinaryCodec.decodeZlib(
-          restoredBytes,
-          maxBytes: maxDecompressedBytes,
-        );
+        final restored = restoredFromBackupStrokes ??
+            await _runDecodeStrokesZlib(
+              await file.readAsBytes(),
+              maxBytes: maxDecompressedBytes,
+            );
         return PageInkLoadResult(
           strokes: restored,
           recoveredFromTemp: recoveredFromTemp,
@@ -695,3 +704,52 @@ final class PageStorageService {
 }
 
 enum _TempValidationResult { valid, invalid, payloadTooLarge }
+
+const int _inkZlibLevel = 6;
+
+/// Pure-Dart isolate entrypoint: encodes immutable [strokes] into `INK1` v3
+/// binary format and compresses with ZLib level 6.
+Uint8List _encodeStrokesZlibIsolate(List<Stroke> strokes) {
+  final raw = InkBinaryCodec.encode(strokes);
+  return Uint8List.fromList(ZLibCodec(level: _inkZlibLevel).encode(raw));
+}
+
+/// Pure-Dart isolate entrypoint: decompresses with the bounded safety cap and
+/// decodes `INK1` strokes.
+List<Stroke> _decodeStrokesZlibIsolate(
+  ({Uint8List compressed, int maxBytes}) args,
+) {
+  return InkBinaryCodec.decodeZlib(
+    args.compressed,
+    maxBytes: args.maxBytes,
+  );
+}
+
+/// Pure-Dart isolate entrypoint: validates a compressed `INK1` payload without
+/// transferring decoded [Stroke] objects back across the isolate boundary.
+void _validateInkZlibIsolate(({Uint8List compressed, int maxBytes}) args) {
+  InkBinaryCodec.decodeZlib(
+    args.compressed,
+    maxBytes: args.maxBytes,
+  );
+}
+
+Future<Uint8List> _runEncodeStrokesZlib(List<Stroke> snapshot) {
+  return Isolate.run(() => _encodeStrokesZlibIsolate(snapshot));
+}
+
+Future<List<Stroke>> _runDecodeStrokesZlib(
+  Uint8List compressed, {
+  int maxBytes = InkBinaryCodec.maxDecompressedBytes,
+}) {
+  final args = (compressed: compressed, maxBytes: maxBytes);
+  return Isolate.run(() => _decodeStrokesZlibIsolate(args));
+}
+
+Future<void> _runValidateInkZlib(
+  Uint8List compressed, {
+  int maxBytes = InkBinaryCodec.maxDecompressedBytes,
+}) {
+  final args = (compressed: compressed, maxBytes: maxBytes);
+  return Isolate.run(() => _validateInkZlibIsolate(args));
+}
