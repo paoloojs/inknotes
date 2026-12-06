@@ -1,8 +1,8 @@
 import 'dart:ui' as ui;
 
 import '../../../core/ink_engine/ink_engine.dart';
-import '../presentation/rendering/page_stroke_cache.dart';
 import 'page_cache_budget.dart';
+import 'page_stroke_cache.dart';
 import 'stroke_renderer.dart';
 
 /// Paired cached [ui.Picture] snapshots for committed ink on a page:

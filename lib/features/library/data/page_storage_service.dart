@@ -143,18 +143,150 @@ final class PageStorageService {
     }
   }
 
-  /// Recovers a non-empty orphan `.tmp` file if [target] is missing (e.g.
-  /// after an interrupted write). Returns `true` if recovery occurred.
-  Future<bool> recoverOrphanTempFile(File target) async {
-    if (await target.exists()) {
-      return false;
-    }
+  /// Recovers a valid orphan `.tmp` file if [target] is missing (e.g. after an
+  /// interrupted write), validating its contents before promotion.
+  ///
+  /// For `.ink` targets, bytes are validated strictly with
+  /// [InkBinaryCodec.decodeZlib]. For `.json` targets, bytes are validated as
+  /// UTF-8 JSON objects/arrays. Empty, truncated, or otherwise corrupt `.tmp`
+  /// files are quarantined to `<target>.corrupt.<timestamp>` while preserving
+  /// any existing [target] and `.bak` files untouched.
+  ///
+  /// Returns `true` if a valid `.tmp` file was promoted to [target].
+  Future<bool> recoverOrphanTempFile(
+    File target, {
+    bool Function(Uint8List bytes)? validator,
+    int maxInkDecompressedBytes = InkBinaryCodec.maxDecompressedBytes,
+  }) async {
+    final result = await _recoverOrphanTempFileDetailed(
+      target,
+      validator: validator,
+      maxInkDecompressedBytes: maxInkDecompressedBytes,
+    );
+    return result.recovered;
+  }
+
+  Future<({bool recovered, String? quarantinedPath})>
+      _recoverOrphanTempFileDetailed(
+    File target, {
+    bool Function(Uint8List bytes)? validator,
+    int maxInkDecompressedBytes = InkBinaryCodec.maxDecompressedBytes,
+  }) async {
     final tmp = tempFileFor(target);
-    if (await tmp.exists() && await tmp.length() > 0) {
-      await tmp.rename(target.path);
-      return true;
+    if (!await tmp.exists()) {
+      return (recovered: false, quarantinedPath: null);
     }
-    return false;
+
+    final validation = await _validateTempFile(
+      tmp,
+      target: target,
+      validator: validator,
+      maxInkDecompressedBytes: maxInkDecompressedBytes,
+    );
+
+    if (validation == _TempValidationResult.payloadTooLarge) {
+      // Never quarantine or promote oversized payloads; leave untouched.
+      return (recovered: false, quarantinedPath: null);
+    }
+
+    if (validation == _TempValidationResult.invalid) {
+      final quarantinedPath = await _moveToQuarantine(tmp, target: target);
+      if (kDebugMode) {
+        debugPrint(
+          'PageStorageService.recoverOrphanTempFile(${target.path}) '
+          'quarantined corrupt temp file to $quarantinedPath',
+        );
+      }
+      return (recovered: false, quarantinedPath: quarantinedPath);
+    }
+
+    // Valid .tmp file: promote only when the primary target is missing so an
+    // existing primary file is never silently overwritten.
+    if (await target.exists()) {
+      return (recovered: false, quarantinedPath: null);
+    }
+
+    await _replaceFile(tmp, target);
+    return (recovered: true, quarantinedPath: null);
+  }
+
+  Future<_TempValidationResult> _validateTempFile(
+    File tmp, {
+    required File target,
+    bool Function(Uint8List bytes)? validator,
+    int maxInkDecompressedBytes = InkBinaryCodec.maxDecompressedBytes,
+  }) async {
+    final Uint8List bytes;
+    try {
+      bytes = await tmp.readAsBytes();
+    } on FileSystemException {
+      return _TempValidationResult.invalid;
+    }
+
+    if (bytes.isEmpty) {
+      return _TempValidationResult.invalid;
+    }
+
+    if (validator != null) {
+      try {
+        return validator(bytes)
+            ? _TempValidationResult.valid
+            : _TempValidationResult.invalid;
+      } on InkPayloadTooLargeException {
+        return _TempValidationResult.payloadTooLarge;
+      } on FormatException {
+        return _TempValidationResult.invalid;
+      } on RangeError {
+        return _TempValidationResult.invalid;
+      }
+    }
+
+    final ext = p.extension(target.path).toLowerCase();
+    if (ext == '.ink') {
+      try {
+        InkBinaryCodec.decodeZlib(bytes, maxBytes: maxInkDecompressedBytes);
+        return _TempValidationResult.valid;
+      } on InkPayloadTooLargeException {
+        return _TempValidationResult.payloadTooLarge;
+      } on FormatException {
+        return _TempValidationResult.invalid;
+      } on RangeError {
+        return _TempValidationResult.invalid;
+      }
+    }
+
+    if (ext == '.json') {
+      try {
+        final raw = utf8.decode(bytes);
+        if (raw.trim().isEmpty) {
+          return _TempValidationResult.invalid;
+        }
+        final decoded = jsonDecode(raw);
+        if (decoded is Map || decoded is List) {
+          return _TempValidationResult.valid;
+        }
+        return _TempValidationResult.invalid;
+      } on FormatException {
+        return _TempValidationResult.invalid;
+      }
+    }
+
+    return _TempValidationResult.valid;
+  }
+
+  Future<String> _moveToQuarantine(
+    File source, {
+    required File target,
+  }) async {
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    var candidate = '${target.path}.corrupt.$ts';
+    var suffix = 1;
+    while (await File(candidate).exists()) {
+      candidate = '${target.path}.corrupt.$ts.$suffix';
+      suffix++;
+    }
+    await source.rename(candidate);
+    return candidate;
   }
 
   /// Quarantines a corrupt [target] file to `<target>.corrupt.<timestamp>`
@@ -166,15 +298,7 @@ final class PageStorageService {
   }) async {
     String? qPath;
     if (await target.exists()) {
-      final ts = DateTime.now().millisecondsSinceEpoch;
-      var candidate = '${target.path}.corrupt.$ts';
-      var suffix = 1;
-      while (await File(candidate).exists()) {
-        candidate = '${target.path}.corrupt.$ts.$suffix';
-        suffix++;
-      }
-      await target.rename(candidate);
-      qPath = candidate;
+      qPath = await _moveToQuarantine(target, target: target);
     }
 
     final bak = backupFileFor(target);
@@ -261,9 +385,57 @@ final class PageStorageService {
     int maxDecompressedBytes = InkBinaryCodec.maxDecompressedBytes,
   }) async {
     final file = await _directories.resolveRelativeFile(relPath);
-    final recoveredFromTemp = await recoverOrphanTempFile(file);
+    final tempRecovery = await _recoverOrphanTempFileDetailed(
+      file,
+      maxInkDecompressedBytes: maxDecompressedBytes,
+    );
+    final recoveredFromTemp = tempRecovery.recovered;
     if (!await file.exists()) {
-      return const PageInkLoadResult(strokes: <Stroke>[]);
+      final bak = backupFileFor(file);
+      if (await bak.exists() && await bak.length() > 0) {
+        try {
+          final bakBytes = await bak.readAsBytes();
+          final restored = InkBinaryCodec.decodeZlib(
+            bakBytes,
+            maxBytes: maxDecompressedBytes,
+          );
+          await bak.copy(file.path);
+          return PageInkLoadResult(
+            strokes: restored,
+            recoveredFromTemp: false,
+            quarantinedCorruptPath: tempRecovery.quarantinedPath,
+            restoredFromBackup: true,
+          );
+        } on InkPayloadTooLargeException catch (e) {
+          if (kDebugMode) {
+            debugPrint(
+              'PageStorageService.loadPageStrokesWithRecovery($relPath) '
+              'backup exceeded maxDecompressedBytes (${e.maxBytes}): leaving '
+              'backup untouched on disk.',
+            );
+          }
+          return PageInkLoadResult(
+            strokes: const <Stroke>[],
+            recoveredFromTemp: false,
+            quarantinedCorruptPath: tempRecovery.quarantinedPath,
+            payloadTooLarge: true,
+            maxAllowedBytes: e.maxBytes,
+          );
+        } catch (e, st) {
+          if (kDebugMode) {
+            debugPrint(
+              'PageStorageService.loadPageStrokesWithRecovery($relPath) '
+              'backup restore failed: $e\n$st',
+            );
+          }
+        }
+      }
+      return PageInkLoadResult(
+        strokes: const <Stroke>[],
+        recoveredFromTemp: false,
+        quarantinedCorruptPath: tempRecovery.quarantinedPath,
+        restoredFromBackup: false,
+      );
     }
     try {
       final compressed = await file.readAsBytes();
@@ -521,3 +693,5 @@ final class PageStorageService {
     }
   }
 }
+
+enum _TempValidationResult { valid, invalid, payloadTooLarge }

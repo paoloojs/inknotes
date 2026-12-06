@@ -4102,6 +4102,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Next spread'**
   String get spreadNextTooltip;
+
+  /// No description provided for @settingsDiagnosticsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics'**
+  String get settingsDiagnosticsSection;
+
+  /// No description provided for @settingsDiagnosticsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs stay 100% local on this device (max 2 rotated files, 1 MB each) with zero telemetry.'**
+  String get settingsDiagnosticsHint;
+
+  /// No description provided for @settingsExportLogsButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Export diagnostic logs'**
+  String get settingsExportLogsButton;
+
+  /// No description provided for @settingsExportLogsDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export diagnostic logs'**
+  String get settingsExportLogsDialogTitle;
+
+  /// No description provided for @settingsLogsEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No diagnostic logs recorded yet.'**
+  String get settingsLogsEmptyMessage;
+
+  /// No description provided for @settingsLogsExportedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostic logs exported to: {path}'**
+  String settingsLogsExportedMessage(String path);
+
+  /// No description provided for @settingsLogsExportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export diagnostic logs: {error}'**
+  String settingsLogsExportError(String error);
 }
 
 class _AppLocalizationsDelegate

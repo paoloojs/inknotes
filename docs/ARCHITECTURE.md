@@ -72,7 +72,7 @@ Every live pen or highlighter stroke flows through a causal, single-implementati
 ```mermaid
 flowchart LR
     Raw["Raw PointerEvent\n(120-240 Hz stylus/mouse)"]
-    Router["InputRouter\n(Palm rejection, 220ms cooldown,\n0/90/180/270 deg coord map)"]
+    Router["InputRouter\n(Palm rejection, 1100 ms cooldown,\n0/90/180/270 deg coord map)"]
     Filter["StrokeInputFilter\n(Zero-lag bypass @ 0.45 px OR\nisotropic 2D One-Euro + curvature boost)"]
     Smoother["IncrementalStrokeSmoother\n(Cusp/arc-aware 0.2/0.6/0.2 pass +\nCentripetal Catmull-Rom alpha=0.5)"]
     Pressure["PressureMapper\n(5 calibrated ToolPhysicsProfiles:\nballpoint, fountain, brush, pencil, highlighter)"]
@@ -116,7 +116,7 @@ Inside `PageCanvasView` (`lib/features/editor/presentation/widgets/page_canvas_v
 
 #### Zoom Raster Cache (`PageStrokeCache`) & Memory Bounds
 
-To eliminate pinch-zoom lag on pages containing dense scribbles (thousands of overlapping segments), `PageStrokeCache` (`lib/features/editor/presentation/rendering/page_stroke_cache.dart`) complements `PageInkCache`:
+To eliminate pinch-zoom lag on pages containing dense scribbles (thousands of overlapping segments), `PageStrokeCache` (`lib/features/editor/rendering/page_stroke_cache.dart`) complements `PageInkCache`:
 
 - **O(1) GPU zoom/pan:** On bounded pages, `CommittedInkPainter` draws cached offscreen `ui.Image` textures (separate highlighters and pens textures to preserve optical layering). During active pinch-zoom, pan, or fling (`isViewportInteracting == true`), existing textures are scaled directly on the GPU with zero vector re-tessellation and zero widget rebuilds.
 - **VRAM cap (`<= 2048px`) & debounced sharpening:** Target pixel dimensions are aspect-ratio clamped so `max(widthPx, heightPx) <= 2048px` even at `300%–500%` zoom. Once viewport interaction settles and zoom changed by `>= 20%`, a `150 ms` debounced async `Picture.toImage` bake refreshes textures while keeping the previous image visible (zero flicker).

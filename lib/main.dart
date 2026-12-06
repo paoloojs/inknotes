@@ -1,9 +1,79 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app/app.dart';
+import 'core/logging/local_log_service.dart';
+import 'shared/platform/app_directories.dart';
 
 void main() {
-  WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ProviderScope(child: InkNotesApp()));
+  runZonedGuarded<void>(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
+
+      // Initialize strictly local rotated logging under the app support
+      // directory without ever blocking or failing app startup.
+      try {
+        final rootDir = await AppDirectories().rootDir();
+        await LocalLogService.instance.initialize(rootDir);
+      } catch (_) {
+        // Proceed even if local log directory setup fails.
+      }
+
+      final previousFlutterOnError = FlutterError.onError;
+      FlutterError.onError = (FlutterErrorDetails details) {
+        final contextDesc = details.context?.toDescription();
+        final contextTag = (contextDesc != null && contextDesc.isNotEmpty)
+            ? 'FlutterError ($contextDesc)'
+            : 'FlutterError';
+        LocalLogService.instance.recordError(
+          details.exception,
+          details.stack,
+          context: contextTag,
+          fatal: false,
+        );
+        if (previousFlutterOnError != null) {
+          previousFlutterOnError(details);
+        } else {
+          FlutterError.presentError(details);
+        }
+      };
+
+      final previousPlatformOnError = PlatformDispatcher.instance.onError;
+      PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+        LocalLogService.instance.recordError(
+          error,
+          stack,
+          context: 'PlatformDispatcher',
+          fatal: true,
+        );
+        if (previousPlatformOnError != null) {
+          return previousPlatformOnError(error, stack);
+        }
+        if (kDebugMode) {
+          FlutterError.dumpErrorToConsole(
+            FlutterErrorDetails(exception: error, stack: stack),
+          );
+        }
+        return true;
+      };
+
+      runApp(const ProviderScope(child: InkNotesApp()));
+    },
+    (Object error, StackTrace stack) {
+      LocalLogService.instance.recordError(
+        error,
+        stack,
+        context: 'ZoneError',
+        fatal: true,
+      );
+      if (kDebugMode) {
+        FlutterError.dumpErrorToConsole(
+          FlutterErrorDetails(exception: error, stack: stack),
+        );
+      }
+    },
+  );
 }

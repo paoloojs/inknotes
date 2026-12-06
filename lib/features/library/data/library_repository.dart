@@ -285,6 +285,16 @@ final class LibraryRepository {
     return rows.map(_mapNotebook).toList();
   }
 
+  /// Returns all notebooks currently in the local Trash (`deletedAt != null`),
+  /// ordered newest-deleted first.
+  Future<List<Notebook>> getTrashedNotebooks() async {
+    final rows = await (_db.select(_db.notebooks)
+          ..where((n) => n.deletedAt.isNotNull())
+          ..orderBy([(n) => OrderingTerm.desc(n.deletedAt)]))
+        .get();
+    return rows.map(_mapNotebook).toList();
+  }
+
   /// Finds an active folder with the same [name] (case-insensitive) under
   /// [parentId], or creates a new one if absent.
   Future<Folder> ensureFolderByName(
@@ -490,6 +500,11 @@ final class LibraryRepository {
 
   Future<void> restoreFolder(String folderId) async {
     final now = DateTime.now();
+    final tombstones = await _tombstoneStore.loadAll();
+    final notebooksInFolder = await (_db.select(_db.notebooks)
+          ..where((n) => n.folderId.equals(folderId)))
+        .get();
+
     await _db.transaction(() async {
       await (_db.update(_db.folders)..where((f) => f.id.equals(folderId)))
           .write(
@@ -498,19 +513,19 @@ final class LibraryRepository {
           updatedAt: Value(now),
         ),
       );
-      await (_db.update(_db.notebooks)
-            ..where((n) => n.folderId.equals(folderId)))
-          .write(
-        db.NotebooksCompanion(
-          deletedAt: const Value(null),
-          updatedAt: Value(now),
-        ),
-      );
+      for (final nb in notebooksInFolder) {
+        final effectiveUpdatedAt =
+            _effectiveRestoreTimestamp(now, tombstones[nb.id]);
+        await (_db.update(_db.notebooks)..where((n) => n.id.equals(nb.id)))
+            .write(
+          db.NotebooksCompanion(
+            deletedAt: const Value(null),
+            updatedAt: Value(effectiveUpdatedAt),
+          ),
+        );
+      }
     });
-    final restoredNotebooks = await (_db.select(_db.notebooks)
-          ..where((n) => n.folderId.equals(folderId) & n.deletedAt.isNull()))
-        .get();
-    for (final nb in restoredNotebooks) {
+    for (final nb in notebooksInFolder) {
       await _tombstoneStore.removeTombstone(nb.id);
     }
   }
@@ -651,15 +666,22 @@ final class LibraryRepository {
     );
   }
 
-  Future<void> softDeleteNotebook(String notebookId) async {
+  /// Moves an active notebook to the local Trash (`deletedAt != null`) without
+  /// deleting its pages or on-disk files.
+  ///
+  /// Idempotent: returns `true` if the notebook was active and moved to Trash,
+  /// or `false` if it does not exist or is already in Trash.
+  Future<bool> softDeleteNotebook(String notebookId) async {
     final now = DateTime.now();
-    await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
+    final updatedRows = await (_db.update(_db.notebooks)
+          ..where((n) => n.id.equals(notebookId) & n.deletedAt.isNull()))
         .write(
       db.NotebooksCompanion(
         deletedAt: Value(now),
         updatedAt: Value(now),
       ),
     );
+    return updatedRows > 0;
   }
 
   Future<void> restoreNotebook(String notebookId) async {
@@ -680,15 +702,37 @@ final class LibraryRepository {
       }
     }
 
+    // Ensure the restored notebook's persisted `updatedAt` (stored at 1-second
+    // resolution in SQLite/Drift) is strictly newer than any recorded deletion
+    // tombstone so a subsequent sync does not immediately re-trash it.
+    final existingTombstone = (await _tombstoneStore.loadAll())[notebookId];
+    final effectiveUpdatedAt =
+        _effectiveRestoreTimestamp(now, existingTombstone);
+
     await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
         .write(
       db.NotebooksCompanion(
         folderId: Value(targetFolderId),
         deletedAt: const Value(null),
-        updatedAt: Value(now),
+        updatedAt: Value(effectiveUpdatedAt),
       ),
     );
     await _tombstoneStore.removeTombstone(notebookId);
+  }
+
+  static DateTime _effectiveRestoreTimestamp(
+    DateTime now,
+    NotebookTombstone? tombstone,
+  ) {
+    if (tombstone == null) return now;
+    final nowTruncatedSecMs =
+        (now.toUtc().millisecondsSinceEpoch ~/ 1000) * 1000;
+    if (nowTruncatedSecMs > tombstone.deletedAtUtcMs) {
+      return now;
+    }
+    final minRestoredMs = ((tombstone.deletedAtUtcMs ~/ 1000) + 1) * 1000;
+    return DateTime.fromMillisecondsSinceEpoch(minRestoredMs, isUtc: true)
+        .toLocal();
   }
 
   Future<void> purgeNotebook(

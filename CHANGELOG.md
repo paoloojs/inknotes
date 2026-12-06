@@ -11,12 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **M19 — Zoombox (Lente di scrittura):**
+- **M19 — Zoombox (Writing Magnifier):**
   - Added a docked magnified writing panel (`ZoomboxPanel`, `2.0x`–`4.0x`, default `2.5x`) with exact bidirectional `panelToPage` / `pageToPanel` coordinate mapping, right-edge Auto-Advance zone with cancellable debounce + automatic carriage return at line end, quick navigation controls (`←`, `→`, `↵`, Auto toggle, `-`/`+` zoom, close), and an interactive draggable/resizable target frame overlay (`ZoomboxOverlay`) on the active page.
 - **M19 — Two-Page Spread View:**
   - Added side-by-side two-page spread viewing and writing (`TwoPageSpreadView`, `EditorPageLayoutMode` persisted in editor preferences) with deterministic page pairing `(0, 1)`, `(2, 3)` (including unpaired odd final pages), pair navigation (`1–2 / 6`, `5 / 5`), pinch-zoom/pan over the full spread reusing `PageStrokeCache`, and automatic active-page focus when touching or writing on either page (hidden and forced to single-page on Infinite Whiteboards).
-- **Libreria UX:**
-  - Replaced the single create button with an animated Speed-Dial FAB (`Nuovo quaderno`, `Nuova lavagna infinita`, `Importa PDF`, `Importa backup .inkpack`), dedicated Notebook/Whiteboard creation dialogs, file-type library sorting (`Notebook → Whiteboard → PDF`), and custom HSV/Hex cover colors (`CustomColorPickerDialog`) with WCAG adaptive foreground contrast.
+- **Library UX:**
+  - Replaced the single create button with an animated Speed-Dial FAB (`New notebook`, `New infinite whiteboard`, `Import PDF`, `Import backup (.inkpack)`), dedicated Notebook/Whiteboard creation dialogs, file-type library sorting (`Notebook → Whiteboard → PDF`), and custom HSV/Hex cover colors (`CustomColorPickerDialog`) with WCAG adaptive foreground contrast.
 - **Sync (Tombstone Propagation & Google Drive UX):**
   - Added persistent deletion tombstones (`sync_tombstones.json` locally and backwards-compatible `notebooks/<id>.tombstone.json` remotely across Syncthing, WebDAV, and Google Drive) so permanently deleted notebooks (`purgeNotebook`) propagate cleanly without resurrecting on subsequent syncs, while strictly newer offline edits win and clear the tombstone.
   - Added automatic Google Drive OAuth session disconnect with reconnect warning banner whenever switching storage scope (`drive.appdata` ↔ `drive.file`) while connected, preventing stale-scope `HTTP 403` errors.

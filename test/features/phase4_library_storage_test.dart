@@ -662,4 +662,251 @@ void main() {
     expect(normalizedLibraryPdf, contains('/Subtype/Image'));
     expect(normalizedLibraryPdf, equals(normalizedEditorPdf));
   });
+
+  group('Orphan .tmp validation and quarantine on recovery', () {
+    Stroke makeStroke(String id, {double x0 = 20, double y0 = 30}) => Stroke(
+          id: id,
+          style: const StrokeStyle(
+            toolType: InkToolType.fountainPen,
+            colorArgb: 0xFF1A1D24,
+            baseWidth: 2.5,
+          ),
+          points: [
+            StrokePoint(x: x0, y: y0, pressure: 0.5),
+            StrokePoint(x: x0 + 80, y: y0 + 40, pressure: 0.8),
+          ],
+        );
+
+    Uint8List encodeCompressedInk(List<Stroke> strokes) {
+      final raw = InkBinaryCodec.encode(strokes);
+      return Uint8List.fromList(ZLibCodec(level: 6).encode(raw));
+    }
+
+    test(
+      'promotes valid INK1 orphan .tmp to primary .ink and removes .tmp',
+      () async {
+        const nbId = 'nb-valid-tmp';
+        const pgId = 'pg-valid-tmp';
+        final relPath = PageStorageService.relativeInkPath(nbId, pgId);
+        final target = await storage.resolveFile(relPath);
+        await target.parent.create(recursive: true);
+
+        final tmp = PageStorageService.tempFileFor(target);
+        final validBytes = encodeCompressedInk([
+          makeStroke('recovered-1', x0: 10, y0: 20),
+          makeStroke('recovered-2', x0: 40, y0: 60),
+        ]);
+        await tmp.writeAsBytes(validBytes, flush: true);
+
+        expect(await target.exists(), isFalse);
+        expect(await tmp.exists(), isTrue);
+
+        final recovered = await storage.recoverOrphanTempFile(target);
+        expect(recovered, isTrue);
+        expect(await target.exists(), isTrue);
+        expect(await tmp.exists(), isFalse);
+
+        final corruptFiles = target.parent
+            .listSync()
+            .where((e) => p.basename(e.path).contains('.corrupt.'))
+            .toList();
+        expect(corruptFiles, isEmpty);
+
+        final loaded = await storage.loadPageStrokes(relPath);
+        expect(loaded.map((s) => s.id).toList(), ['recovered-1', 'recovered-2']);
+      },
+    );
+
+    test(
+      'quarantines corrupt/truncated/empty orphan .tmp while preserving existing primary .ink and .bak',
+      () async {
+        const nbId = 'nb-corrupt-tmp-with-primary';
+        const pgId = 'pg-1';
+
+        final relPath = await storage.savePageStrokes(
+          notebookId: nbId,
+          pageId: pgId,
+          strokes: [makeStroke('bak-v1', x0: 12, y0: 18)],
+        );
+        await storage.savePageStrokes(
+          notebookId: nbId,
+          pageId: pgId,
+          strokes: [makeStroke('primary-v2', x0: 55, y0: 75)],
+        );
+
+        final target = await storage.resolveFile(relPath);
+        final bak = PageStorageService.backupFileFor(target);
+        final tmp = PageStorageService.tempFileFor(target);
+        final originalPrimaryBytes = await target.readAsBytes();
+        final originalBakBytes = await bak.readAsBytes();
+
+        // 1) Truncated / garbage .ink.tmp alongside valid primary and .bak.
+        const corruptBytes = <int>[0x78, 0x9C, 0xDE, 0xAD, 0xBE, 0xEF];
+        await tmp.writeAsBytes(corruptBytes, flush: true);
+
+        final recoveredCorrupt = await storage.recoverOrphanTempFile(target);
+        expect(recoveredCorrupt, isFalse);
+        expect(await tmp.exists(), isFalse);
+        expect(await target.exists(), isTrue);
+        expect(await target.readAsBytes(), equals(originalPrimaryBytes));
+        expect(await bak.exists(), isTrue);
+        expect(await bak.readAsBytes(), equals(originalBakBytes));
+
+        final quarantinedAfterFirst = target.parent
+            .listSync()
+            .whereType<File>()
+            .where(
+              (f) => p.basename(f.path).startsWith('${p.basename(target.path)}.corrupt.'),
+            )
+            .toList();
+        expect(quarantinedAfterFirst.length, 1);
+        expect(await quarantinedAfterFirst.single.readAsBytes(), equals(corruptBytes));
+
+        // 2) Empty (0-byte) .ink.tmp is also quarantined without touching primary/.bak.
+        await tmp.writeAsBytes(const <int>[], flush: true);
+        final recoveredEmpty = await storage.recoverOrphanTempFile(target);
+        expect(recoveredEmpty, isFalse);
+        expect(await tmp.exists(), isFalse);
+        expect(await target.readAsBytes(), equals(originalPrimaryBytes));
+        expect(await bak.readAsBytes(), equals(originalBakBytes));
+
+        final quarantinedAfterSecond = target.parent
+            .listSync()
+            .whereType<File>()
+            .where(
+              (f) => p.basename(f.path).startsWith('${p.basename(target.path)}.corrupt.'),
+            )
+            .toList();
+        expect(quarantinedAfterSecond.length, 2);
+
+        // Primary .ink and .bak remain fully readable.
+        final loadedPrimary = await storage.loadPageStrokes(relPath);
+        expect(loadedPrimary.map((s) => s.id).toList(), ['primary-v2']);
+        final loadedBak = InkBinaryCodec.decodeZlib(await bak.readAsBytes());
+        expect(loadedBak.map((s) => s.id).toList(), ['bak-v1']);
+      },
+    );
+
+    test(
+      'quarantines corrupt orphan .tmp when primary is missing and preserves/restores valid .bak',
+      () async {
+        const nbId = 'nb-corrupt-tmp-missing-primary';
+        const pgId = 'pg-1';
+
+        final relPath = await storage.savePageStrokes(
+          notebookId: nbId,
+          pageId: pgId,
+          strokes: [makeStroke('bak-survivor', x0: 25, y0: 35)],
+        );
+        await storage.savePageStrokes(
+          notebookId: nbId,
+          pageId: pgId,
+          strokes: [makeStroke('v2-lost-in-crash', x0: 90, y0: 110)],
+        );
+
+        final target = await storage.resolveFile(relPath);
+        final bak = PageStorageService.backupFileFor(target);
+        final tmp = PageStorageService.tempFileFor(target);
+        final originalBakBytes = await bak.readAsBytes();
+
+        // Simulate crash after target deletion with a truncated/invalid .tmp left behind.
+        await target.delete();
+        final validZlib = encodeCompressedInk([makeStroke('truncated')]);
+        final truncatedZlib = validZlib.sublist(0, validZlib.length ~/ 2);
+        await tmp.writeAsBytes(truncatedZlib, flush: true);
+
+        expect(await target.exists(), isFalse);
+        expect(await bak.exists(), isTrue);
+        expect(await tmp.exists(), isTrue);
+
+        // Direct recoverOrphanTempFile must NOT promote corrupt .tmp and must leave .bak intact.
+        final promoted = await storage.recoverOrphanTempFile(target);
+        expect(promoted, isFalse);
+        expect(await tmp.exists(), isFalse);
+        expect(await target.exists(), isFalse);
+        expect(await bak.exists(), isTrue);
+        expect(await bak.readAsBytes(), equals(originalBakBytes));
+
+        final quarantined = target.parent
+            .listSync()
+            .whereType<File>()
+            .where(
+              (f) => p.basename(f.path).startsWith('${p.basename(target.path)}.corrupt.'),
+            )
+            .toList();
+        expect(quarantined.length, 1);
+        expect(await quarantined.single.readAsBytes(), equals(truncatedZlib));
+
+        // Now repeat with loadPageStrokesWithRecovery: corrupt .tmp is quarantined
+        // and valid .bak is restored cleanly.
+        await tmp.writeAsBytes(const <int>[0x49, 0x4E, 0x4B, 0x31], flush: true);
+        final result = await storage.loadPageStrokesWithRecovery(relPath);
+        expect(result.recoveredFromTemp, isFalse);
+        expect(result.wasCorrupted, isTrue);
+        expect(result.restoredFromBackup, isTrue);
+        expect(result.quarantinedCorruptPath, isNotNull);
+        expect(await File(result.quarantinedCorruptPath!).exists(), isTrue);
+        expect(await tmp.exists(), isFalse);
+        expect(result.strokes.map((s) => s.id).toList(), ['bak-survivor']);
+        expect(await target.exists(), isTrue);
+        expect(await bak.exists(), isTrue);
+        expect(await bak.readAsBytes(), equals(originalBakBytes));
+      },
+    );
+
+    test(
+      'validates .json sidecar orphan .tmp files and quarantines corrupt JSON .tmp without clobbering primary',
+      () async {
+        const nbId = 'nb-sidecar-tmp';
+        const pgId = 'pg-1';
+        final sidecarRel = PageStorageService.relativeSidecarPath(nbId, pgId);
+        final sidecarFile = await storage.resolveFile(sidecarRel);
+        await sidecarFile.parent.create(recursive: true);
+        final sidecarTmp = PageStorageService.tempFileFor(sidecarFile);
+
+        // 1) Valid orphan JSON .tmp when primary is missing -> promoted.
+        const validSidecar = PageSidecarData(
+          isBookmarked: true,
+          outlineTitle: 'Recovered heading',
+        );
+        await sidecarTmp.writeAsString(validSidecar.encodeJson(), flush: true);
+
+        final loadedValid = await storage.loadPageSidecar(
+          notebookId: nbId,
+          pageId: pgId,
+        );
+        expect(loadedValid.isBookmarked, isTrue);
+        expect(loadedValid.outlineTitle, 'Recovered heading');
+        expect(await sidecarFile.exists(), isTrue);
+        expect(await sidecarTmp.exists(), isFalse);
+
+        // 2) Corrupt truncated JSON .tmp alongside existing primary -> quarantined, primary intact.
+        final primaryContents = await sidecarFile.readAsString();
+        await sidecarTmp.writeAsString('{"isBookmarked": true, "objects": [', flush: true);
+
+        final promotedCorrupt = await storage.recoverOrphanTempFile(sidecarFile);
+        expect(promotedCorrupt, isFalse);
+        expect(await sidecarTmp.exists(), isFalse);
+        expect(await sidecarFile.readAsString(), equals(primaryContents));
+
+        final quarantinedJson = sidecarFile.parent
+            .listSync()
+            .whereType<File>()
+            .where(
+              (f) => p.basename(f.path).startsWith(
+                    '${p.basename(sidecarFile.path)}.corrupt.',
+                  ),
+            )
+            .toList();
+        expect(quarantinedJson.length, 1);
+
+        final reloaded = await storage.loadPageSidecar(
+          notebookId: nbId,
+          pageId: pgId,
+        );
+        expect(reloaded.isBookmarked, isTrue);
+        expect(reloaded.outlineTitle, 'Recovered heading');
+      },
+    );
+  });
 }

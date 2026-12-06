@@ -4,8 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 
-import '../../../../core/ink_engine/ink_engine.dart';
-import '../../rendering/stroke_renderer.dart';
+import '../../../core/ink_engine/ink_engine.dart';
+import 'stroke_renderer.dart';
 
 /// Immutable snapshot of GPU-backed raster textures for a page's committed ink
 /// layers, separated into highlighters (Layer 2a) and opaque pen/pencil strokes

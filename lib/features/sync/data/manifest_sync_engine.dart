@@ -309,7 +309,9 @@ final class ManifestSyncEngine {
               );
             }
           } else {
-            // Tombstone wins -> propagate permanent deletion cleanly.
+            // Tombstone wins -> remove remote files, propagate tombstone, and
+            // move any active local copy safely to the local Trash (never
+            // irreversibly purging local data during sync).
             var propagatedDeletion = false;
             final remotePaths =
                 remoteFilesByNotebook[notebookId] ?? const <String>[];
@@ -335,11 +337,12 @@ final class ManifestSyncEngine {
             }
 
             if (local != null) {
-              await _repository.purgeNotebook(
+              final movedToTrash = await _repository.softDeleteNotebook(
                 notebookId,
-                recordTombstone: false,
               );
-              propagatedDeletion = true;
+              if (movedToTrash) {
+                propagatedDeletion = true;
+              }
             }
 
             await _repository.tombstoneStore.upsertTombstone(

@@ -2281,4 +2281,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get spreadNextTooltip => 'Next spread';
+
+  @override
+  String get settingsDiagnosticsSection => 'Diagnostics';
+
+  @override
+  String get settingsDiagnosticsHint =>
+      'Logs stay 100% local on this device (max 2 rotated files, 1 MB each) with zero telemetry.';
+
+  @override
+  String get settingsExportLogsButton => 'Export diagnostic logs';
+
+  @override
+  String get settingsExportLogsDialogTitle => 'Export diagnostic logs';
+
+  @override
+  String get settingsLogsEmptyMessage => 'No diagnostic logs recorded yet.';
+
+  @override
+  String settingsLogsExportedMessage(String path) {
+    return 'Diagnostic logs exported to: $path';
+  }
+
+  @override
+  String settingsLogsExportError(String error) {
+    return 'Could not export diagnostic logs: $error';
+  }
 }

@@ -1,7 +1,12 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/logging/local_log_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/theme/theme_provider.dart';
 import '../../../editor/domain/editor_tool_state.dart';
@@ -20,20 +25,31 @@ class SettingsDialog extends ConsumerStatefulWidget {
     required this.onOpenBackups,
     this.onOpenSync,
     this.onLaunchReleaseUrl,
+    this.logService,
+    this.onExportLogs,
   });
 
   final VoidCallback onOpenBackups;
   final VoidCallback? onOpenSync;
   final Future<bool> Function(Uri url)? onLaunchReleaseUrl;
+  final LocalLogService? logService;
+  final Future<String?> Function(Uint8List bytes, String suggestedFileName)?
+      onExportLogs;
 
   @override
   ConsumerState<SettingsDialog> createState() => _SettingsDialogState();
 }
 
+enum _LogExportBannerTone { info, success, error }
+
 class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   bool _isCheckingUpdates = false;
   UpdateCheckResult? _updateResult;
   String? _updateErrorFallback;
+
+  bool _isExportingLogs = false;
+  String? _logExportMessage;
+  _LogExportBannerTone _logExportTone = _LogExportBannerTone.info;
 
   Future<void> _handleCheckForUpdates(String currentVersion) async {
     if (_isCheckingUpdates) return;
@@ -73,6 +89,71 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       await launcher(url);
     } catch (_) {
       // Ignore platform URL launcher errors cleanly.
+    }
+  }
+
+  Future<void> _handleExportLogs() async {
+    if (_isExportingLogs) return;
+    final l10n = AppLocalizations.of(context)!;
+    final service = widget.logService ?? LocalLogService.instance;
+
+    setState(() {
+      _isExportingLogs = true;
+      _logExportMessage = null;
+    });
+
+    try {
+      final combinedLogs = await service.readLogs();
+      if (!mounted) return;
+      if (combinedLogs.trim().isEmpty) {
+        setState(() {
+          _logExportMessage = l10n.settingsLogsEmptyMessage;
+          _logExportTone = _LogExportBannerTone.info;
+        });
+        return;
+      }
+
+      final bytes = Uint8List.fromList(utf8.encode(combinedLogs));
+      final suggestedName = service.suggestedExportFileName();
+      String? displayPath;
+
+      if (widget.onExportLogs != null) {
+        displayPath = await widget.onExportLogs!(bytes, suggestedName);
+      } else {
+        final savedUri = await FilePicker.saveFile(
+          dialogTitle: l10n.settingsExportLogsDialogTitle,
+          fileName: suggestedName,
+          bytes: bytes,
+          mimeType: 'text/plain',
+        );
+        if (savedUri != null) {
+          displayPath = savedUri.isScheme('file')
+              ? savedUri.toFilePath()
+              : savedUri.toString();
+        }
+      }
+
+      if (!mounted) return;
+      if (displayPath == null || displayPath.trim().isEmpty) {
+        return;
+      }
+
+      setState(() {
+        _logExportMessage = l10n.settingsLogsExportedMessage(displayPath!);
+        _logExportTone = _LogExportBannerTone.success;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _logExportMessage = l10n.settingsLogsExportError('$e');
+        _logExportTone = _LogExportBannerTone.error;
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isExportingLogs = false;
+        });
+      }
     }
   }
 
@@ -420,6 +501,37 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                   onOpenRelease: _handleOpenReleaseUrl,
                 ),
               ],
+
+              const Divider(height: 24),
+
+              // 7. Diagnostics (strictly local rotated logs, zero telemetry)
+              Text(
+                l10n.settingsDiagnosticsSection,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.settingsDiagnosticsHint,
+                style: TextStyle(fontSize: 11.5, color: subColor),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: const Key('settings_export_logs_button'),
+                onPressed: _isExportingLogs ? null : _handleExportLogs,
+                icon: const Icon(Icons.description_outlined, size: 18),
+                label: Text(l10n.settingsExportLogsButton),
+              ),
+              if (_logExportMessage != null) ...[
+                const SizedBox(height: 10),
+                _LogExportStatusBanner(
+                  key: const Key('settings_export_logs_status_banner'),
+                  message: _logExportMessage!,
+                  tone: _logExportTone,
+                ),
+              ],
             ],
           ),
         ),
@@ -740,6 +852,69 @@ class _UpdateStatusBanner extends StatelessWidget {
     required IconData icon,
     required String message,
   }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 17, color: fg),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LogExportStatusBanner extends StatelessWidget {
+  const _LogExportStatusBanner({
+    super.key,
+    required this.message,
+    required this.tone,
+  });
+
+  final String message;
+  final _LogExportBannerTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final (Color bg, Color border, Color fg, IconData icon) = switch (tone) {
+      _LogExportBannerTone.success => (
+          isDark ? const Color(0xFF0F291E) : const Color(0xFFECFDF5),
+          isDark ? const Color(0xFF166534) : const Color(0xFFA7F3D0),
+          isDark ? const Color(0xFF86EFAC) : const Color(0xFF065F46),
+          Icons.check_circle_outline_rounded,
+        ),
+      _LogExportBannerTone.error => (
+          isDark ? const Color(0xFF2B210B) : const Color(0xFFFFFBEB),
+          isDark ? const Color(0xFF92400E) : const Color(0xFFFDE68A),
+          isDark ? const Color(0xFFFCD34D) : const Color(0xFF92400E),
+          Icons.warning_amber_rounded,
+        ),
+      _LogExportBannerTone.info => (
+          isDark ? const Color(0xFF131822) : const Color(0xFFF8FAFC),
+          isDark ? const Color(0xFF283244) : const Color(0xFFE2E8F0),
+          isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+          Icons.info_outline_rounded,
+        ),
+    };
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(10),

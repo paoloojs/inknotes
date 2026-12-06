@@ -2294,4 +2294,31 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get spreadNextTooltip => 'Coppia successiva';
+
+  @override
+  String get settingsDiagnosticsSection => 'Diagnostica';
+
+  @override
+  String get settingsDiagnosticsHint =>
+      'I log restano al 100% locali su questo dispositivo (max 2 file ruotati da 1 MB) senza alcuna telemetria.';
+
+  @override
+  String get settingsExportLogsButton => 'Esporta log diagnostici';
+
+  @override
+  String get settingsExportLogsDialogTitle => 'Esporta log diagnostici';
+
+  @override
+  String get settingsLogsEmptyMessage =>
+      'Nessun log diagnostico registrato finora.';
+
+  @override
+  String settingsLogsExportedMessage(String path) {
+    return 'Log diagnostici esportati in: $path';
+  }
+
+  @override
+  String settingsLogsExportError(String error) {
+    return 'Impossibile esportare i log diagnostici: $error';
+  }
 }

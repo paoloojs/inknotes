@@ -1195,5 +1195,23 @@
   "toolbarTwoPageSpreadTooltip": "Two-page spread view",
   "toolbarSinglePageViewTooltip": "Single-page view",
   "spreadPreviousTooltip": "Previous spread",
-  "spreadNextTooltip": "Next spread"
+  "spreadNextTooltip": "Next spread",
+
+  "settingsDiagnosticsSection": "Diagnostics",
+  "settingsDiagnosticsHint": "Logs stay 100% local on this device (max 2 rotated files, 1 MB each) with zero telemetry.",
+  "settingsExportLogsButton": "Export diagnostic logs",
+  "settingsExportLogsDialogTitle": "Export diagnostic logs",
+  "settingsLogsEmptyMessage": "No diagnostic logs recorded yet.",
+  "settingsLogsExportedMessage": "Diagnostic logs exported to: {path}",
+  "@settingsLogsExportedMessage": {
+    "placeholders": {
+      "path": {"type": "String"}
+    }
+  },
+  "settingsLogsExportError": "Could not export diagnostic logs: {error}",
+  "@settingsLogsExportError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  }
 }

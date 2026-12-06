@@ -7,10 +7,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/ink_engine/ink_engine.dart';
 import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
-import '../presentation/rendering/page_stroke_cache.dart';
 import '../state/canvas_controller.dart';
 import '../state/tools/polyline_draft_controller.dart';
 import '../state/viewport_controller.dart';
+import 'page_stroke_cache.dart';
 import 'shape_object_painter.dart';
 import 'stroke_renderer.dart';
 

@@ -9,7 +9,7 @@ import 'package:ink_notes/app/app.dart';
 import 'package:ink_notes/core/ink_engine/ink_engine.dart';
 import 'package:ink_notes/core/widgets/custom_color_picker_dialog.dart';
 import 'package:ink_notes/features/editor/domain/editor_tool_state.dart';
-import 'package:ink_notes/features/editor/presentation/rendering/page_stroke_cache.dart';
+import 'package:ink_notes/features/editor/rendering/page_stroke_cache.dart';
 import 'package:ink_notes/features/library/data/library_repository.dart';
 import 'package:ink_notes/features/library/data/local_database.dart'
     show LocalDatabase;

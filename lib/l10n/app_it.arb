@@ -726,5 +726,13 @@
   "toolbarTwoPageSpreadTooltip": "Vista doppia pagina",
   "toolbarSinglePageViewTooltip": "Vista pagina singola",
   "spreadPreviousTooltip": "Coppia precedente",
-  "spreadNextTooltip": "Coppia successiva"
+  "spreadNextTooltip": "Coppia successiva",
+
+  "settingsDiagnosticsSection": "Diagnostica",
+  "settingsDiagnosticsHint": "I log restano al 100% locali su questo dispositivo (max 2 file ruotati da 1 MB) senza alcuna telemetria.",
+  "settingsExportLogsButton": "Esporta log diagnostici",
+  "settingsExportLogsDialogTitle": "Esporta log diagnostici",
+  "settingsLogsEmptyMessage": "Nessun log diagnostico registrato finora.",
+  "settingsLogsExportedMessage": "Log diagnostici esportati in: {path}",
+  "settingsLogsExportError": "Impossibile esportare i log diagnostici: {error}"
 }
