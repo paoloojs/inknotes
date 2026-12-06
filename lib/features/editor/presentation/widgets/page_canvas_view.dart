@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -74,6 +75,10 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
   late final InputRouter _inputRouter;
   final ValueNotifier<int> _cullingVersion = ValueNotifier<int>(0);
   Set<String> _lastRenderedSlotIds = const <String>{};
+  final Set<int> _activeTouchPointers = <int>{};
+  bool _touchInteractionActive = false;
+  bool _mousePanInteractionActive = false;
+  double _lastDevicePixelRatio = 1.0;
 
   bool _initializedViewport = false;
   int _lastHandledNavRevision = -1;
@@ -106,8 +111,10 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
       onMultiFingerRedo: widget.onMultiFingerRedo,
     );
     _viewport.cullingRevision.addListener(_onViewportCullingChanged);
+    _viewport.interactingListenable.addListener(_onViewportInteractingChanged);
     _inputRouter.activeGesturePageId.addListener(_onActiveGesturePageChanged);
-    widget.zoomNotifier.addListener(_syncLassoZoomHint);
+    _inputRouter.isMousePanning.addListener(_onMousePanningChanged);
+    widget.zoomNotifier.addListener(_onZoomChanged);
   }
 
   void _onViewportCullingChanged() {
@@ -123,6 +130,96 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     }
   }
 
+  void _onMousePanningChanged() {
+    final panning = _inputRouter.isMousePanning.value;
+    if (panning && !_mousePanInteractionActive) {
+      _mousePanInteractionActive = true;
+      _viewport.beginInteraction();
+    } else if (!panning && _mousePanInteractionActive) {
+      _mousePanInteractionActive = false;
+      _viewport.endInteraction();
+    }
+  }
+
+  void _onViewportInteractingChanged() {
+    if (!_viewport.isInteracting) {
+      _scheduleVisiblePagesZoomUpdate();
+    }
+  }
+
+  void _onZoomChanged() {
+    _syncLassoZoomHint();
+    _scheduleVisiblePagesZoomUpdate();
+  }
+
+  void _scheduleVisiblePagesZoomUpdate() {
+    if (_notebook.isWhiteboard || !_notebook.hasPages) return;
+    final zoom = widget.zoomNotifier.value;
+    final isInteracting = _viewport.isInteracting;
+    if (_lastRenderedSlotIds.isEmpty) {
+      _notebook.currentPage.canvasController.inkCache.strokeRasterCache
+          .scheduleZoomUpdate(
+        zoomScale: zoom,
+        devicePixelRatio: _lastDevicePixelRatio,
+        isViewportInteracting: isInteracting,
+      );
+      return;
+    }
+    for (final page in _notebook.pages) {
+      if (_lastRenderedSlotIds.contains(page.id)) {
+        page.canvasController.inkCache.strokeRasterCache.scheduleZoomUpdate(
+          zoomScale: zoom,
+          devicePixelRatio: _lastDevicePixelRatio,
+          isViewportInteracting: isInteracting,
+        );
+      }
+    }
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    if (event.kind == PointerDeviceKind.touch) {
+      _activeTouchPointers.add(event.pointer);
+    }
+    _inputRouter.handlePointerDown(event);
+    if (event.kind == PointerDeviceKind.touch && !_touchInteractionActive) {
+      if (_activeTouchPointers.length >= 2 ||
+          _inputRouter.activeGesturePageId.value == null) {
+        _touchInteractionActive = true;
+        _viewport.beginInteraction();
+      }
+    }
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    final prevScale = _viewport.scale;
+    final prevPan = _viewport.panOffset;
+    _inputRouter.handlePointerMove(event);
+    if (event.kind == PointerDeviceKind.touch &&
+        !_touchInteractionActive &&
+        (_viewport.scale != prevScale || _viewport.panOffset != prevPan)) {
+      _touchInteractionActive = true;
+      _viewport.beginInteraction();
+    }
+  }
+
+  void _handlePointerUp(PointerUpEvent event) {
+    _inputRouter.handlePointerUp(event);
+    _releaseTouchPointer(event.pointer);
+  }
+
+  void _handlePointerCancel(PointerCancelEvent event) {
+    _inputRouter.handlePointerCancel(event);
+    _releaseTouchPointer(event.pointer);
+  }
+
+  void _releaseTouchPointer(int pointerId) {
+    _activeTouchPointers.remove(pointerId);
+    if (_activeTouchPointers.isEmpty && _touchInteractionActive) {
+      _touchInteractionActive = false;
+      _viewport.endInteraction();
+    }
+  }
+
   void _syncLassoZoomHint() {
     if (!_notebook.hasPages) return;
     final cc = _notebook.currentPage.canvasController;
@@ -134,9 +231,15 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
   @override
   void dispose() {
     _viewport.cullingRevision.removeListener(_onViewportCullingChanged);
+    _viewport.interactingListenable
+        .removeListener(_onViewportInteractingChanged);
     _inputRouter.activeGesturePageId.removeListener(_onActiveGesturePageChanged);
+    _inputRouter.isMousePanning.removeListener(_onMousePanningChanged);
     _cullingVersion.dispose();
-    widget.zoomNotifier.removeListener(_syncLassoZoomHint);
+    widget.zoomNotifier.removeListener(_onZoomChanged);
+    for (final page in _notebook.pages) {
+      page.canvasController.inkCache.strokeRasterCache.cancelPendingDebounce();
+    }
     _inputRouter.dispose();
     _viewport.dispose();
     super.dispose();
@@ -258,7 +361,8 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                   ),
                 ),
 
-                // Layer 2a: Cached ui.Picture of committed highlighters
+                // Layer 2a: Cached committed highlighters (GPU raster cache +
+                // instant vector fallback)
                 RepaintBoundary(
                   child: CustomPaint(
                     size: pageSize,
@@ -266,6 +370,10 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                       controller: page.canvasController,
                       isDarkBackground: page.isDarkBackground,
                       layer: CommittedInkLayer.highlightersOnly,
+                      zoomListenable: widget.zoomNotifier,
+                      isViewportInteracting: () => _viewport.isInteracting,
+                      devicePixelRatio: _lastDevicePixelRatio,
+                      useRasterCache: true,
                     ),
                   ),
                 ),
@@ -284,7 +392,8 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                   ),
                 ),
 
-                // Layer 2b: Cached ui.Picture of committed pen & pencil strokes
+                // Layer 2b: Cached committed pen & pencil strokes (GPU raster
+                // cache + instant vector fallback)
                 RepaintBoundary(
                   child: CustomPaint(
                     size: pageSize,
@@ -292,6 +401,10 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                       controller: page.canvasController,
                       isDarkBackground: page.isDarkBackground,
                       layer: CommittedInkLayer.pensOnly,
+                      zoomListenable: widget.zoomNotifier,
+                      isViewportInteracting: () => _viewport.isInteracting,
+                      devicePixelRatio: _lastDevicePixelRatio,
+                      useRasterCache: true,
                     ),
                   ),
                 ),
@@ -695,6 +808,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
 
   @override
   Widget build(BuildContext context) {
+    _lastDevicePixelRatio = MediaQuery.devicePixelRatioOf(context);
     final toolState = ref.watch(editorToolProvider);
     _viewport
       ..setWhiteboardMode(_notebook.isWhiteboard)
@@ -860,10 +974,10 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                   child: Listener(
                     behavior: HitTestBehavior.opaque,
                     onPointerHover: _inputRouter.handlePointerHover,
-                    onPointerDown: _inputRouter.handlePointerDown,
-                    onPointerMove: _inputRouter.handlePointerMove,
-                    onPointerUp: _inputRouter.handlePointerUp,
-                    onPointerCancel: _inputRouter.handlePointerCancel,
+                    onPointerDown: _handlePointerDown,
+                    onPointerMove: _handlePointerMove,
+                    onPointerUp: _handlePointerUp,
+                    onPointerCancel: _handlePointerCancel,
                     onPointerSignal: _inputRouter.handlePointerSignal,
                     child: canvasSurface,
                   ),

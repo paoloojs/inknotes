@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../editor/domain/editor_tool_state.dart';
 import '../../editor/domain/page_objects.dart';
+import '../../sync/domain/notebook_tombstone.dart';
 import '../domain/folder.dart';
 import '../domain/notebook.dart';
 import '../domain/page_record.dart';
@@ -48,9 +49,12 @@ final class LibraryRepository {
   final PageStorageService _storage;
   final PdfPasswordStore _pdfPasswordStore;
   late final PdfImportService _pdfImport;
+  late final NotebookTombstoneStore _tombstoneStore =
+      NotebookTombstoneStore(storage: _storage);
 
   PageStorageService get storage => _storage;
   PdfPasswordStore get pdfPasswordStore => _pdfPasswordStore;
+  NotebookTombstoneStore get tombstoneStore => _tombstoneStore;
 
   // --- Reactive Streams (.watch()) ---
 
@@ -72,6 +76,12 @@ final class LibraryRepository {
       ..where((f) => f.deletedAt.isNull())
       ..orderBy([(f) => OrderingTerm.asc(f.name)]);
     return query.watch().map((rows) => rows.map(_mapFolder).toList());
+  }
+
+  static int _fileTypeSortRank(Notebook nb) {
+    if (nb.hasPdf) return 2;
+    if (nb.isWhiteboard) return 1;
+    return 0;
   }
 
   Stream<List<Notebook>> watchNotebooks({
@@ -121,16 +131,13 @@ final class LibraryRepository {
     return query.watch().map((rows) {
       final mapped = rows.map(_mapNotebook).toList();
       if (sort == LibrarySortOption.typeAsc) {
-        // Group pinned notebooks first, then by (notebookType, hasPdf) and
-        // alphabetical title so PDFs, notebooks, and future whiteboards
-        // cluster cleanly together.
+        // Group pinned notebooks first, then deterministically by file type
+        // (Notebook -> Whiteboard -> PDF) and case-insensitive title.
         mapped.sort((a, b) {
           final pinCmp = (b.isPinned ? 1 : 0).compareTo(a.isPinned ? 1 : 0);
           if (pinCmp != 0) return pinCmp;
-          final typeCmp = a.notebookType.index.compareTo(b.notebookType.index);
-          if (typeCmp != 0) return typeCmp;
-          final pdfCmp = (a.hasPdf ? 1 : 0).compareTo(b.hasPdf ? 1 : 0);
-          if (pdfCmp != 0) return pdfCmp;
+          final rankCmp = _fileTypeSortRank(a).compareTo(_fileTypeSortRank(b));
+          if (rankCmp != 0) return rankCmp;
           return a.title.toLowerCase().compareTo(b.title.toLowerCase());
         });
       }
@@ -344,6 +351,9 @@ final class LibraryRepository {
             deletedAt: Value(notebook.deletedAt),
           ),
         );
+    if (notebook.deletedAt == null) {
+      await _tombstoneStore.removeTombstone(notebook.id);
+    }
   }
 
   /// Upserts a [PageRecord] row with its explicit ID (used by `.inkpack`
@@ -497,6 +507,12 @@ final class LibraryRepository {
         ),
       );
     });
+    final restoredNotebooks = await (_db.select(_db.notebooks)
+          ..where((n) => n.folderId.equals(folderId) & n.deletedAt.isNull()))
+        .get();
+    for (final nb in restoredNotebooks) {
+      await _tombstoneStore.removeTombstone(nb.id);
+    }
   }
 
   Future<void> purgeFolder(String folderId) async {
@@ -672,9 +688,14 @@ final class LibraryRepository {
         updatedAt: Value(now),
       ),
     );
+    await _tombstoneStore.removeTombstone(notebookId);
   }
 
-  Future<void> purgeNotebook(String notebookId) async {
+  Future<void> purgeNotebook(
+    String notebookId, {
+    bool recordTombstone = true,
+    DateTime? deletedAtUtc,
+  }) async {
     await _db.transaction(() async {
       await (_db.delete(_db.pages)..where((pg) => pg.notebookId.equals(notebookId)))
           .go();
@@ -682,6 +703,12 @@ final class LibraryRepository {
           .go();
     });
     await _storage.deleteNotebookFiles(notebookId);
+    if (recordTombstone) {
+      await _tombstoneStore.recordDeletion(
+        notebookId,
+        deletedAtUtc: deletedAtUtc,
+      );
+    }
   }
 
   // --- PDF Local Copy & Import (delegated to PdfImportService) ---
@@ -777,7 +804,7 @@ final class LibraryRepository {
 
       return notebook;
     } catch (_) {
-      await purgeNotebook(notebook.id);
+      await purgeNotebook(notebook.id, recordTombstone: false);
       rethrow;
     }
   }

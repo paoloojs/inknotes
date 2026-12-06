@@ -52,7 +52,7 @@
 
   "sortModifiedDesc": "Data di modifica",
   "sortNameAsc": "Nome (A-Z)",
-  "sortTypeAsc": "Tipo",
+  "sortTypeAsc": "Tipo di file",
 
   "librarySearchHint": "Cerca quaderni...",
   "librarySettingsTooltip": "Impostazioni",
@@ -670,6 +670,7 @@
   "syncConnectionOk": "Connessione riuscita",
   "syncConnectionFailed": "Connessione fallita: {error}",
   "syncCompletedSummary": "Sync completato: {uploaded} caricati, {downloaded} scaricati, {conflicts} copie [Conflict]",
+  "syncCompletedSummaryWithDeletes": "Sync completato: {uploaded} caricati, {downloaded} scaricati, {deleted} eliminati, {conflicts} copie [Conflict]",
   "syncErrorMessage": "Errore di sincronizzazione: {error}",
   "syncLastSyncedLabel": "Ultima sincronizzazione: {time}",
   "syncNeverSyncedLabel": "Mai sincronizzato",
@@ -688,6 +689,7 @@
   "syncGDriveDisconnectButton": "Disconnetti",
   "syncGDriveConnectedStatus": "Connesso a Google Drive (token solo in memoria di sessione)",
   "syncGDriveDisconnectedStatus": "Disconnesso da Google Drive",
+  "syncGDriveScopeChangedReconnect": "Ambito cambiato: riconnettiti a Google Drive per autorizzare la nuova cartella.",
   "syncGDriveNotConnectedError": "Connettiti prima a Google Drive",
 
   "settingsAboutUpdatesSection": "Informazioni e Aggiornamenti",
@@ -698,5 +700,16 @@
   "settingsUpdateUpToDate": "L'app è aggiornata.",
   "settingsUpdateAvailable": "Nuova versione disponibile: v{version}",
   "settingsUpdateOpenReleaseButton": "Apri GitHub Release",
-  "settingsUpdateError": "Controllo aggiornamenti non riuscito: {error}"
+  "settingsUpdateError": "Controllo aggiornamenti non riuscito: {error}",
+
+  "speedDialCreateTooltip": "Crea o importa",
+  "speedDialCloseTooltip": "Chiudi menu",
+  "speedDialNewNotebook": "Nuovo quaderno",
+  "speedDialNewWhiteboard": "Nuova lavagna infinita",
+  "speedDialImportPdf": "Importa PDF",
+  "speedDialImportInkpack": "Importa backup (.inkpack)",
+  "createWhiteboardTitle": "Nuova lavagna infinita",
+  "createWhiteboardDefaultTitle": "Lavagna senza titolo",
+  "createNotebookCustomCoverColorTooltip": "Colore copertina personalizzato",
+  "notebookTypeBadgeNotebook": "Quaderno"
 }

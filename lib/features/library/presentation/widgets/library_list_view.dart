@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/custom_color_picker_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
 import '../../../editor/domain/editor_tool_state.dart';
@@ -285,6 +286,14 @@ class _NotebookListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cover = Color(notebook.coverColorArgb);
+    final coverFg = adaptiveForegroundOnColor(cover);
+    final isLightCover = coverFg != Colors.white;
+    final coverIcon = notebook.hasPdf
+        ? Icons.picture_as_pdf_rounded
+        : notebook.isWhiteboard
+            ? Icons.all_inclusive_rounded
+            : Icons.menu_book_rounded;
     final subtitleColor =
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     final pinColor =
@@ -338,11 +347,23 @@ class _NotebookListRow extends StatelessWidget {
                   const SizedBox(width: 4),
                 ],
                 Container(
-                  width: 6,
+                  key: Key('notebook_cover_${notebook.id}'),
+                  width: 36,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: Color(notebook.coverColorArgb),
-                    borderRadius: BorderRadius.circular(4),
+                    color: cover,
+                    borderRadius: BorderRadius.circular(8),
+                    border: isLightCover
+                        ? Border.all(
+                            color: const Color(0xFF0F172A)
+                                .withValues(alpha: 0.14),
+                          )
+                        : null,
+                  ),
+                  child: Icon(
+                    coverIcon,
+                    size: 18,
+                    color: coverFg,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -393,6 +414,44 @@ class _NotebookListRow extends StatelessWidget {
                                 : const Color(0xFFF1F5F9),
                             subtitleColor,
                           ),
+                          if (!notebook.isWhiteboard && !notebook.hasPdf)
+                            Container(
+                              key: Key('notebook_type_badge_${notebook.id}'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                        .withValues(alpha: 0.55)
+                                    : const Color(0xFFE2E8F0),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.menu_book_rounded,
+                                    size: 11,
+                                    color: isDark
+                                        ? const Color(0xFFCBD5E1)
+                                        : const Color(0xFF334155),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    l10n.notebookTypeBadgeNotebook,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      color: isDark
+                                          ? const Color(0xFFCBD5E1)
+                                          : const Color(0xFF334155),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           if (notebook.isWhiteboard)
                             Container(
                               key: Key('whiteboard_badge_${notebook.id}'),
@@ -432,10 +491,42 @@ class _NotebookListRow extends StatelessWidget {
                               ),
                             ),
                           if (notebook.hasPdf)
-                            _badge(
-                              l10n.commonPdf,
-                              const Color(0xFFFEE2E2),
-                              const Color(0xFFB91C1C),
+                            Container(
+                              key: Key('pdf_badge_${notebook.id}'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF7F1D1D)
+                                        .withValues(alpha: 0.45)
+                                    : const Color(0xFFFEE2E2),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.picture_as_pdf_rounded,
+                                    size: 11,
+                                    color: isDark
+                                        ? const Color(0xFFFCA5A5)
+                                        : const Color(0xFFB91C1C),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    l10n.commonPdf,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      color: isDark
+                                          ? const Color(0xFFFCA5A5)
+                                          : const Color(0xFFB91C1C),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                         ],
                       ),

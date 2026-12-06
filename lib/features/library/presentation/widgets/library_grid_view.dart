@@ -325,14 +325,14 @@ class LibrarySliverShell extends ConsumerWidget {
 class LibraryFilterAndSortBar extends ConsumerWidget {
   const LibraryFilterAndSortBar({
     super.key,
-    required this.isBusy,
+    this.isBusy = false,
     required this.onCreateFolder,
-    required this.onImportPdf,
+    this.onImportPdf,
   });
 
   final bool isBusy;
   final VoidCallback onCreateFolder;
-  final VoidCallback onImportPdf;
+  final VoidCallback? onImportPdf;
 
   static const String _toggleFoldersOnTopToken = '__toggle_folders_on_top__';
 
@@ -402,6 +402,7 @@ class LibraryFilterAndSortBar extends ConsumerWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               PopupMenuButton<Object>(
+                key: const Key('library_sort_menu_button'),
                 tooltip: l10n.librarySortTooltip,
                 initialValue: activeSort,
                 onSelected: (value) {
@@ -416,6 +417,7 @@ class LibraryFilterAndSortBar extends ConsumerWidget {
                 itemBuilder: (_) => [
                   for (final option in LibrarySortOption.values)
                     PopupMenuItem<Object>(
+                      key: Key('library_sort_option_${option.name}'),
                       value: option,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -512,15 +514,6 @@ class LibraryFilterAndSortBar extends ConsumerWidget {
                   ),
                   label: Text(l10n.libraryNewFolder),
                 ),
-              FilledButton.tonalIcon(
-                onPressed: isBusy ? null : onImportPdf,
-                icon: const Icon(
-                  Icons.picture_as_pdf_rounded,
-                  size: 17,
-                  color: Color(0xFFEF4444),
-                ),
-                label: Text(l10n.libraryImportPdf),
-              ),
             ],
           ),
         ],

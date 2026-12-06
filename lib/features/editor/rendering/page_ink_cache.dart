@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import '../../../core/ink_engine/ink_engine.dart';
+import '../presentation/rendering/page_stroke_cache.dart';
 import 'page_cache_budget.dart';
 import 'stroke_renderer.dart';
 
@@ -27,6 +28,7 @@ final class PageInkCache {
       : _budget = budget ?? PageCacheBudget.shared;
 
   final PageCacheBudget _budget;
+  final PageStrokeCache strokeRasterCache = PageStrokeCache();
   ui.Picture? _highlighterPicture;
   ui.Picture? _penPicture;
   PageInkDocument? _cachedDocument;
@@ -109,14 +111,17 @@ final class PageInkCache {
     );
   }
 
-  /// Releases GPU/Skia `ui.Picture` memory when evicted by [PageCacheBudget].
-  /// The next [obtainPictures] call transparently re-records from the document.
+  /// Releases GPU/Skia `ui.Picture` and raster `ui.Image` memory when evicted
+  /// by [PageCacheBudget]. The next [obtainPictures] / raster cache call
+  /// transparently re-records from the document.
   void evictFromBudget() {
     _releasePictures();
+    strokeRasterCache.invalidate();
   }
 
   void invalidate() {
     _releasePictures();
+    strokeRasterCache.invalidate();
     _budget.unregister(this);
   }
 
@@ -132,7 +137,11 @@ final class PageInkCache {
   }
 
   void dispose() {
-    invalidate();
+    _releasePictures();
+    _budget.unregister(this);
+    if (!strokeRasterCache.isDisposed) {
+      strokeRasterCache.dispose();
+    }
   }
 
   static ui.Rect _computeUnboundedCullRect(PageInkDocument document) {

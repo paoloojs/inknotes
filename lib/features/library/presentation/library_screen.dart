@@ -11,6 +11,7 @@ import '../../../l10n/l10n_helpers.dart';
 import '../../editor/domain/page_objects.dart';
 import '../../editor/presentation/editor_screen.dart';
 import '../../sync/presentation/widgets/sync_settings_dialog.dart';
+import '../../sync/state/sync_providers.dart';
 import '../data/notebook_export_helper.dart';
 import '../data/pdf_export_service.dart';
 import '../domain/folder.dart';
@@ -18,6 +19,7 @@ import '../domain/notebook.dart';
 import '../state/library_providers.dart';
 import 'widgets/backup_history_dialog.dart';
 import 'widgets/create_notebook_dialog.dart';
+import 'widgets/create_speed_dial_fab.dart';
 import 'widgets/export_pdf_dialog.dart';
 import 'widgets/library_app_bar.dart';
 import 'widgets/library_grid_view.dart';
@@ -33,11 +35,16 @@ class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({
     super.key,
     this.bulkExportDirectoryPicker,
+    this.importInkpackFilePicker,
   });
 
   /// Optional destination-folder picker override for bulk PDF export
   /// (primarily used for deterministic widget tests).
   final Future<String?> Function()? bulkExportDirectoryPicker;
+
+  /// Optional `.inkpack` archive file picker override (primarily used for
+  /// deterministic widget tests).
+  final Future<String?> Function()? importInkpackFilePicker;
 
   @override
   ConsumerState<LibraryScreen> createState() => _LibraryScreenState();
@@ -173,10 +180,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         );
   }
 
-  Future<void> _handleCreateNotebook() async {
+  Future<void> _handleCreateNotebook({
+    NotebookType initialType = NotebookType.notebook,
+    bool lockType = false,
+  }) async {
     final result = await showDialog<CreateNotebookResult>(
       context: context,
-      builder: (_) => const CreateNotebookDialog(),
+      builder: (_) => CreateNotebookDialog(
+        initialType: initialType,
+        lockType: lockType,
+      ),
     );
     if (!mounted || result == null) return;
 
@@ -226,6 +239,54 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     } catch (e) {
       if (!mounted) return;
       _showMessage(l10n.libraryPdfImportError('$e'));
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _handleImportInkpack() async {
+    if (_isBusy) return;
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      String? archivePath;
+      if (widget.importInkpackFilePicker != null) {
+        archivePath = await widget.importInkpackFilePicker!();
+      } else {
+        PlatformFile? picked;
+        try {
+          picked = await FilePicker.pickFile(
+            dialogTitle: l10n.speedDialImportInkpack,
+            type: FileType.custom,
+            allowedExtensions: const <String>['inkpack'],
+          );
+        } catch (_) {
+          // Some mobile file pickers reject custom unregistered extensions;
+          // fall back seamlessly to FileType.any.
+          picked = await FilePicker.pickFile(
+            dialogTitle: l10n.speedDialImportInkpack,
+            type: FileType.any,
+          );
+        }
+        archivePath = picked?.path;
+      }
+      if (!mounted || archivePath == null || archivePath.trim().isEmpty) {
+        return;
+      }
+
+      setState(() => _isBusy = true);
+      final result = await ref.read(inkpackServiceProvider).importInkpack(
+            archiveFilePath: archivePath,
+          );
+      if (!mounted) return;
+      _showMessage(
+        l10n.syncImportSuccess(
+          result.importedNotebooks.length,
+          result.importedPagesCount,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage(l10n.syncErrorMessage('$e'));
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -744,13 +805,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           }
         }),
       ),
-      body: _showingTrash
-          ? TrashView(
+      body: Stack(
+        children: [
+          if (_showingTrash)
+            TrashView(
               trashAsync: trashAsync,
               formatDateTime: _formatDateTime,
               onShowMessage: _showMessage,
             )
-          : Column(
+          else
+            Column(
               children: [
                 if (_selectionMode)
                   _buildSelectionActionBar(
@@ -806,17 +870,25 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 ),
               ],
             ),
-      floatingActionButton: (_showingTrash || _selectionMode)
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _handleCreateNotebook,
-              backgroundColor: isDark
-                  ? const Color(0xFF2563EB)
-                  : const Color(0xFF1E293B),
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.add_rounded),
-              label: Text(l10n.libraryNewNotebook),
+          if (!_showingTrash && !_selectionMode)
+            Positioned.fill(
+              child: CreateSpeedDialFab(
+                isBusy: _isBusy,
+                onCreateNotebook: () => _handleCreateNotebook(
+                  initialType: NotebookType.notebook,
+                  lockType: true,
+                ),
+                onCreateWhiteboard: () => _handleCreateNotebook(
+                  initialType: NotebookType.whiteboard,
+                  lockType: true,
+                ),
+                onImportPdf: _handleImportPdfNotebook,
+                onImportInkpack: _handleImportInkpack,
+              ),
             ),
+        ],
+      ),
+      floatingActionButton: null,
     );
   }
 }

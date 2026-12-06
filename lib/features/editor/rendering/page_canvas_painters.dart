@@ -1,12 +1,13 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
 import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
+import '../presentation/rendering/page_stroke_cache.dart';
 import '../state/canvas_controller.dart';
 import '../state/tools/polyline_draft_controller.dart';
 import '../state/viewport_controller.dart';
@@ -25,21 +26,30 @@ enum CommittedInkLayer {
   pensOnly,
 }
 
-/// Layer 2: draws the cached [ui.Picture]s containing all committed page strokes.
+/// Layer 2: draws the cached committed page strokes, using asynchronous
+/// resolution-aware GPU raster textures ([PageStrokeCache]) when
+/// [useRasterCache] is enabled on bounded pages, or cached vector [ui.Picture]s
+/// ([PageInkCache]) as an instant fallback / exact vector path.
 ///
 /// Replays highlighters first and opaque pen strokes second so ink and PDF text
 /// stay crisp. Only repaints when [CanvasController.committedLayerVersion]
-/// increments, when [isDarkBackground] changes, or when switching pages.
+/// increments, when [isDarkBackground] changes, when switching pages, or once
+/// when an async raster bake finishes — NEVER per-frame during pinch-zoom.
 final class CommittedInkPainter extends CustomPainter {
   CommittedInkPainter({
     required this.controller,
     this.isDarkBackground = false,
     this.layer = CommittedInkLayer.all,
     this.unbounded = false,
+    this.zoomListenable,
+    this.isViewportInteracting,
+    this.devicePixelRatio = 1.0,
+    this.useRasterCache = false,
   }) : super(
           repaint: Listenable.merge(<Listenable>[
             controller.committedLayerVersion,
             controller.spaceCutActiveListenable,
+            if (useRasterCache) controller.inkCache.strokeRasterCache,
           ]),
         );
 
@@ -47,9 +57,35 @@ final class CommittedInkPainter extends CustomPainter {
   final bool isDarkBackground;
   final CommittedInkLayer layer;
   final bool unbounded;
+  final ValueListenable<double>? zoomListenable;
+  final bool Function()? isViewportInteracting;
+  final double devicePixelRatio;
+  final bool useRasterCache;
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (useRasterCache && !unbounded) {
+      final logicalBounds = ui.Rect.fromLTWH(
+        0,
+        0,
+        controller.document.pageWidth,
+        controller.document.pageHeight,
+      );
+      final snapshot = controller.inkCache.strokeRasterCache.obtainOrSchedule(
+        document: controller.document,
+        logicalBounds: logicalBounds,
+        zoomScale: zoomListenable?.value ?? 1.0,
+        devicePixelRatio: devicePixelRatio,
+        hiddenStrokeIds: controller.hiddenStrokeIds,
+        isDarkBackground: isDarkBackground,
+        isViewportInteracting: isViewportInteracting?.call() ?? false,
+      );
+      if (snapshot != null) {
+        _drawRasterSnapshot(canvas, snapshot);
+        return;
+      }
+    }
+
     final pictures = controller.inkCache.obtainPictures(
       controller.document,
       hiddenStrokeIds: controller.hiddenStrokeIds,
@@ -67,12 +103,59 @@ final class CommittedInkPainter extends CustomPainter {
     }
   }
 
+  void _drawRasterSnapshot(Canvas canvas, CachedRasterImages snapshot) {
+    final dstRect = snapshot.logicalBounds;
+    if (layer == CommittedInkLayer.all ||
+        layer == CommittedInkLayer.highlightersOnly) {
+      final hlImg = snapshot.highlightersImage;
+      if (hlImg != null) {
+        final srcRect = ui.Rect.fromLTWH(
+          0,
+          0,
+          hlImg.width.toDouble(),
+          hlImg.height.toDouble(),
+        );
+        canvas.drawImageRect(
+          hlImg,
+          srcRect,
+          dstRect,
+          Paint()
+            ..filterQuality = FilterQuality.medium
+            ..blendMode = isDarkBackground
+                ? ui.BlendMode.screen
+                : ui.BlendMode.multiply,
+        );
+      }
+    }
+    if (layer == CommittedInkLayer.all ||
+        layer == CommittedInkLayer.pensOnly) {
+      final penImg = snapshot.pensImage;
+      if (penImg != null) {
+        final srcRect = ui.Rect.fromLTWH(
+          0,
+          0,
+          penImg.width.toDouble(),
+          penImg.height.toDouble(),
+        );
+        canvas.drawImageRect(
+          penImg,
+          srcRect,
+          dstRect,
+          Paint()..filterQuality = FilterQuality.medium,
+        );
+      }
+    }
+  }
+
   @override
   bool shouldRepaint(covariant CommittedInkPainter oldDelegate) =>
       oldDelegate.controller != controller ||
       oldDelegate.isDarkBackground != isDarkBackground ||
       oldDelegate.layer != layer ||
-      oldDelegate.unbounded != unbounded;
+      oldDelegate.unbounded != unbounded ||
+      oldDelegate.useRasterCache != useRasterCache ||
+      oldDelegate.devicePixelRatio != devicePixelRatio ||
+      oldDelegate.zoomListenable != zoomListenable;
 }
 
 /// Wraps any world-space [CustomPainter] so it paints inside a viewport-sized

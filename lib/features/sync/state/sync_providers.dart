@@ -177,15 +177,19 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
     GoogleDriveScope? scope,
     String? clientId,
     String? clientSecret,
-  }) =>
-      _update(
-        state.copyWith(
-          googleDriveScope: scope ?? state.googleDriveScope,
-          googleDriveClientId: clientId ?? state.googleDriveClientId,
-          googleDriveClientSecret:
-              clientSecret ?? state.googleDriveClientSecret,
-        ),
-      );
+  }) {
+    final scopeChanged = scope != null && scope != state.googleDriveScope;
+    if (scopeChanged && isGoogleDriveConnected) {
+      clearSessionGoogleDriveTokens();
+    }
+    return _update(
+      state.copyWith(
+        googleDriveScope: scope ?? state.googleDriveScope,
+        googleDriveClientId: clientId ?? state.googleDriveClientId,
+        googleDriveClientSecret: clientSecret ?? state.googleDriveClientSecret,
+      ),
+    );
+  }
 
   Future<void> markSyncedNow() =>
       _update(state.copyWith(lastSyncedAt: DateTime.now().toUtc()));

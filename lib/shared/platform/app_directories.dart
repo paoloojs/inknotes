@@ -50,6 +50,11 @@ final class AppDirectories {
     return File(p.join(root.path, 'sync_state.json'));
   }
 
+  Future<File> syncTombstonesFile() async {
+    final root = await rootDir();
+    return File(p.join(root.path, 'sync_tombstones.json'));
+  }
+
   Future<Directory> backupsDir() async {
     final root = await rootDir();
     final dir = Directory(p.join(root.path, 'backups'));

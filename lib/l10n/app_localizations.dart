@@ -359,7 +359,7 @@ abstract class AppLocalizations {
   /// No description provided for @sortTypeAsc.
   ///
   /// In en, this message translates to:
-  /// **'Type'**
+  /// **'File type'**
   String get sortTypeAsc;
 
   /// No description provided for @librarySearchHint.
@@ -3780,6 +3780,17 @@ abstract class AppLocalizations {
   /// **'Sync complete: {uploaded} uploaded, {downloaded} downloaded, {conflicts} conflict copy(ies)'**
   String syncCompletedSummary(int uploaded, int downloaded, int conflicts);
 
+  /// No description provided for @syncCompletedSummaryWithDeletes.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync complete: {uploaded} uploaded, {downloaded} downloaded, {deleted} deleted, {conflicts} conflict copy(ies)'**
+  String syncCompletedSummaryWithDeletes(
+    int uploaded,
+    int downloaded,
+    int deleted,
+    int conflicts,
+  );
+
   /// No description provided for @syncErrorMessage.
   ///
   /// In en, this message translates to:
@@ -3882,6 +3893,12 @@ abstract class AppLocalizations {
   /// **'Disconnected from Google Drive'**
   String get syncGDriveDisconnectedStatus;
 
+  /// No description provided for @syncGDriveScopeChangedReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage scope changed: reconnect to Google Drive to authorize the new location.'**
+  String get syncGDriveScopeChangedReconnect;
+
   /// No description provided for @syncGDriveNotConnectedError.
   ///
   /// In en, this message translates to:
@@ -3941,6 +3958,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Update check failed: {error}'**
   String settingsUpdateError(String error);
+
+  /// No description provided for @speedDialCreateTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Create or import'**
+  String get speedDialCreateTooltip;
+
+  /// No description provided for @speedDialCloseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Close menu'**
+  String get speedDialCloseTooltip;
+
+  /// No description provided for @speedDialNewNotebook.
+  ///
+  /// In en, this message translates to:
+  /// **'New notebook'**
+  String get speedDialNewNotebook;
+
+  /// No description provided for @speedDialNewWhiteboard.
+  ///
+  /// In en, this message translates to:
+  /// **'New infinite whiteboard'**
+  String get speedDialNewWhiteboard;
+
+  /// No description provided for @speedDialImportPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Import PDF'**
+  String get speedDialImportPdf;
+
+  /// No description provided for @speedDialImportInkpack.
+  ///
+  /// In en, this message translates to:
+  /// **'Import backup (.inkpack)'**
+  String get speedDialImportInkpack;
+
+  /// No description provided for @createWhiteboardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New infinite whiteboard'**
+  String get createWhiteboardTitle;
+
+  /// No description provided for @createWhiteboardDefaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled whiteboard'**
+  String get createWhiteboardDefaultTitle;
+
+  /// No description provided for @createNotebookCustomCoverColorTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom cover color'**
+  String get createNotebookCustomCoverColorTooltip;
+
+  /// No description provided for @notebookTypeBadgeNotebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Notebook'**
+  String get notebookTypeBadgeNotebook;
 }
 
 class _AppLocalizationsDelegate

@@ -139,7 +139,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get sortNameAsc => 'Nome (A-Z)';
 
   @override
-  String get sortTypeAsc => 'Tipo';
+  String get sortTypeAsc => 'Tipo di file';
 
   @override
   String get librarySearchHint => 'Cerca quaderni...';
@@ -2110,6 +2110,16 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String syncCompletedSummaryWithDeletes(
+    int uploaded,
+    int downloaded,
+    int deleted,
+    int conflicts,
+  ) {
+    return 'Sync completato: $uploaded caricati, $downloaded scaricati, $deleted eliminati, $conflicts copie [Conflict]';
+  }
+
+  @override
   String syncErrorMessage(String error) {
     return 'Errore di sincronizzazione: $error';
   }
@@ -2171,6 +2181,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get syncGDriveDisconnectedStatus => 'Disconnesso da Google Drive';
 
   @override
+  String get syncGDriveScopeChangedReconnect =>
+      'Ambito cambiato: riconnettiti a Google Drive per autorizzare la nuova cartella.';
+
+  @override
   String get syncGDriveNotConnectedError => 'Connettiti prima a Google Drive';
 
   @override
@@ -2206,4 +2220,35 @@ class AppLocalizationsIt extends AppLocalizations {
   String settingsUpdateError(String error) {
     return 'Controllo aggiornamenti non riuscito: $error';
   }
+
+  @override
+  String get speedDialCreateTooltip => 'Crea o importa';
+
+  @override
+  String get speedDialCloseTooltip => 'Chiudi menu';
+
+  @override
+  String get speedDialNewNotebook => 'Nuovo quaderno';
+
+  @override
+  String get speedDialNewWhiteboard => 'Nuova lavagna infinita';
+
+  @override
+  String get speedDialImportPdf => 'Importa PDF';
+
+  @override
+  String get speedDialImportInkpack => 'Importa backup (.inkpack)';
+
+  @override
+  String get createWhiteboardTitle => 'Nuova lavagna infinita';
+
+  @override
+  String get createWhiteboardDefaultTitle => 'Lavagna senza titolo';
+
+  @override
+  String get createNotebookCustomCoverColorTooltip =>
+      'Colore copertina personalizzato';
+
+  @override
+  String get notebookTypeBadgeNotebook => 'Quaderno';
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/custom_color_picker_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
 import '../../domain/notebook.dart';
@@ -210,6 +211,8 @@ class NotebookCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cover = Color(notebook.coverColorArgb);
+    final coverFg = adaptiveForegroundOnColor(cover);
+    final isLightCover = coverFg != Colors.white;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF181F2B) : Colors.white;
     final borderColor =
@@ -256,13 +259,19 @@ class NotebookCard extends StatelessWidget {
                 // Notebook cover preview header
                 Expanded(
                   child: Container(
+                    key: Key('notebook_cover_${notebook.id}'),
                     decoration: BoxDecoration(
+                      color: cover,
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
                           cover,
-                          cover.withValues(alpha: 0.82),
+                          Color.lerp(
+                            cover,
+                            Colors.black,
+                            isLightCover ? 0.05 : 0.14,
+                          )!,
                         ],
                       ),
                     ),
@@ -277,7 +286,7 @@ class NotebookCard extends StatelessWidget {
                           child: Container(
                             width: 4,
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.28),
+                              color: coverFg.withValues(alpha: 0.28),
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
@@ -347,6 +356,46 @@ class NotebookCard extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              if (!notebook.isWhiteboard && !notebook.hasPdf)
+                                Container(
+                                  key: Key(
+                                    'notebook_type_badge_${notebook.id}',
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isLightCover
+                                        ? const Color(0xFF0F172A)
+                                            .withValues(alpha: 0.10)
+                                        : Colors.white.withValues(alpha: 0.9),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.menu_book_rounded,
+                                        size: 11,
+                                        color: isLightCover
+                                            ? const Color(0xFF0F172A)
+                                            : const Color(0xFF334155),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        l10n.notebookTypeBadgeNotebook,
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: isLightCover
+                                              ? const Color(0xFF0F172A)
+                                              : const Color(0xFF334155),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               if (notebook.isWhiteboard)
                                 Container(
                                   key: Key('whiteboard_badge_${notebook.id}'),
@@ -355,8 +404,14 @@ class NotebookCard extends StatelessWidget {
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.9),
+                                    color: Colors.white.withValues(alpha: 0.92),
                                     borderRadius: BorderRadius.circular(6),
+                                    border: isLightCover
+                                        ? Border.all(
+                                            color: const Color(0xFF1D4ED8)
+                                                .withValues(alpha: 0.22),
+                                          )
+                                        : null,
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -382,13 +437,20 @@ class NotebookCard extends StatelessWidget {
                                 if (notebook.isWhiteboard)
                                   const SizedBox(width: 4),
                                 Container(
+                                  key: Key('pdf_badge_${notebook.id}'),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 6,
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.9),
+                                    color: Colors.white.withValues(alpha: 0.92),
                                     borderRadius: BorderRadius.circular(6),
+                                    border: isLightCover
+                                        ? Border.all(
+                                            color: const Color(0xFFB91C1C)
+                                                .withValues(alpha: 0.22),
+                                          )
+                                        : null,
                                   ),
                                   child: Text(
                                     l10n.commonPdf,
@@ -407,14 +469,27 @@ class NotebookCard extends StatelessWidget {
                                     : l10n.notebookCardAddFavorite,
                                 child: GestureDetector(
                                   onTap: onToggleFavorite,
-                                  child: Icon(
-                                    notebook.isFavorite
-                                        ? Icons.star_rounded
-                                        : Icons.star_border_rounded,
-                                    size: 20,
-                                    color: notebook.isFavorite
-                                        ? const Color(0xFFFACC15)
-                                        : Colors.white.withValues(alpha: 0.78),
+                                  child: Container(
+                                    padding: notebook.isFavorite && isLightCover
+                                        ? const EdgeInsets.all(2)
+                                        : EdgeInsets.zero,
+                                    decoration:
+                                        notebook.isFavorite && isLightCover
+                                            ? BoxDecoration(
+                                                color: const Color(0xFF0F172A)
+                                                    .withValues(alpha: 0.65),
+                                                shape: BoxShape.circle,
+                                              )
+                                            : null,
+                                    child: Icon(
+                                      notebook.isFavorite
+                                          ? Icons.star_rounded
+                                          : Icons.star_border_rounded,
+                                      size: 20,
+                                      color: notebook.isFavorite
+                                          ? const Color(0xFFFACC15)
+                                          : coverFg,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -431,14 +506,17 @@ class NotebookCard extends StatelessWidget {
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.28),
+                                color: isLightCover
+                                    ? const Color(0xFF0F172A)
+                                        .withValues(alpha: 0.12)
+                                    : Colors.black.withValues(alpha: 0.28),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 '$templateLabel · ${localizedPageBackgroundLabel(l10n, notebook.defaultBackground)}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10.5,
-                                  color: Colors.white,
+                                  color: coverFg,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),

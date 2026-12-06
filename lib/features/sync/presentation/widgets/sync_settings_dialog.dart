@@ -325,6 +325,23 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     }
   }
 
+  Future<void> _handleSelectGoogleDriveScope(GoogleDriveScope nextScope) async {
+    if (_isBusy) return;
+    final l10n = AppLocalizations.of(context)!;
+    final currentScope = ref.read(syncPreferencesProvider).googleDriveScope;
+    if (nextScope == currentScope) return;
+    final wasConnected = ref.read(googleDriveSessionTokensProvider) != null;
+    if (wasConnected) {
+      _setStatus(
+        l10n.syncGDriveScopeChangedReconnect,
+        _SyncStatusTone.warning,
+      );
+    }
+    await ref
+        .read(syncPreferencesProvider.notifier)
+        .setGoogleDriveConfig(scope: nextScope);
+  }
+
   Future<void> _handleConnectGoogleDrive() async {
     if (_isBusy) return;
     final l10n = AppLocalizations.of(context)!;
@@ -513,12 +530,20 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
         );
       } else {
         await notifier.markSyncedNow();
+        final summary = report.deletedNotebooks > 0
+            ? l10n.syncCompletedSummaryWithDeletes(
+                report.uploadedNotebooks,
+                report.downloadedNotebooks,
+                report.deletedNotebooks,
+                report.conflictsCreated.length,
+              )
+            : l10n.syncCompletedSummary(
+                report.uploadedNotebooks,
+                report.downloadedNotebooks,
+                report.conflictsCreated.length,
+              );
         _setStatus(
-          l10n.syncCompletedSummary(
-            report.uploadedNotebooks,
-            report.downloadedNotebooks,
-            report.conflictsCreated.length,
-          ),
+          summary,
           report.hasConflicts
               ? _SyncStatusTone.warning
               : _SyncStatusTone.success,
@@ -890,8 +915,8 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                         onTap: _isBusy
                             ? null
                             : () => unawaited(
-                                  notifier.setGoogleDriveConfig(
-                                    scope: GoogleDriveScope.appDataFolder,
+                                  _handleSelectGoogleDriveScope(
+                                    GoogleDriveScope.appDataFolder,
                                   ),
                                 ),
                       ),
@@ -906,8 +931,8 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                         onTap: _isBusy
                             ? null
                             : () => unawaited(
-                                  notifier.setGoogleDriveConfig(
-                                    scope: GoogleDriveScope.driveFile,
+                                  _handleSelectGoogleDriveScope(
+                                    GoogleDriveScope.driveFile,
                                   ),
                                 ),
                       ),

@@ -52,7 +52,7 @@
 
   "sortModifiedDesc": "Date modified",
   "sortNameAsc": "Name (A-Z)",
-  "sortTypeAsc": "Type",
+  "sortTypeAsc": "File type",
 
   "librarySearchHint": "Search notebooks...",
   "librarySettingsTooltip": "Settings",
@@ -1106,6 +1106,15 @@
       "conflicts": {"type": "int"}
     }
   },
+  "syncCompletedSummaryWithDeletes": "Sync complete: {uploaded} uploaded, {downloaded} downloaded, {deleted} deleted, {conflicts} conflict copy(ies)",
+  "@syncCompletedSummaryWithDeletes": {
+    "placeholders": {
+      "uploaded": {"type": "int"},
+      "downloaded": {"type": "int"},
+      "deleted": {"type": "int"},
+      "conflicts": {"type": "int"}
+    }
+  },
   "syncErrorMessage": "Sync error: {error}",
   "@syncErrorMessage": {
     "placeholders": {
@@ -1134,6 +1143,7 @@
   "syncGDriveDisconnectButton": "Disconnect",
   "syncGDriveConnectedStatus": "Connected to Google Drive (session token in memory)",
   "syncGDriveDisconnectedStatus": "Disconnected from Google Drive",
+  "syncGDriveScopeChangedReconnect": "Storage scope changed: reconnect to Google Drive to authorize the new location.",
   "syncGDriveNotConnectedError": "Connect to Google Drive first",
 
   "settingsAboutUpdatesSection": "About & Updates",
@@ -1159,5 +1169,16 @@
     "placeholders": {
       "error": {"type": "String"}
     }
-  }
+  },
+
+  "speedDialCreateTooltip": "Create or import",
+  "speedDialCloseTooltip": "Close menu",
+  "speedDialNewNotebook": "New notebook",
+  "speedDialNewWhiteboard": "New infinite whiteboard",
+  "speedDialImportPdf": "Import PDF",
+  "speedDialImportInkpack": "Import backup (.inkpack)",
+  "createWhiteboardTitle": "New infinite whiteboard",
+  "createWhiteboardDefaultTitle": "Untitled whiteboard",
+  "createNotebookCustomCoverColorTooltip": "Custom cover color",
+  "notebookTypeBadgeNotebook": "Notebook"
 }

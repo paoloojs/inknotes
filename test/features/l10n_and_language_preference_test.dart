@@ -107,7 +107,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Test binding defaults to en_US, so English fallback is active initially.
-      expect(find.text('New notebook'), findsOneWidget);
+      expect(find.byTooltip('Create or import'), findsOneWidget);
       expect(find.text('New folder'), findsOneWidget);
       expect(find.text('Trash'), findsOneWidget);
 
@@ -137,7 +137,7 @@ void main() {
       await tester.tap(find.text('Fatto'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Nuovo quaderno'), findsOneWidget);
+      expect(find.byTooltip('Crea o importa'), findsOneWidget);
       expect(find.text('Nuova cartella'), findsOneWidget);
       expect(find.text('Cestino'), findsOneWidget);
 
@@ -159,7 +159,7 @@ void main() {
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
 
-      expect(find.text('New notebook'), findsOneWidget);
+      expect(find.byTooltip('Create or import'), findsOneWidget);
       expect(find.text('Trash'), findsOneWidget);
 
       final persistedEn = await tester.runAsync(

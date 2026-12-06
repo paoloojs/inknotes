@@ -14,6 +14,7 @@ import '../../library/data/page_storage_service.dart';
 import '../../library/domain/notebook.dart';
 import '../../library/domain/page_record.dart';
 import '../domain/notebook_manifest.dart';
+import '../domain/notebook_tombstone.dart';
 import '../domain/sync_remote_provider.dart';
 
 /// Describes a non-destructive conflict page copy created during a 3-way merge.
@@ -38,6 +39,7 @@ final class SyncReport {
   const SyncReport({
     required this.uploadedNotebooks,
     required this.downloadedNotebooks,
+    this.deletedNotebooks = 0,
     required this.uploadedPages,
     required this.downloadedPages,
     required this.conflictsCreated,
@@ -47,6 +49,7 @@ final class SyncReport {
 
   final int uploadedNotebooks;
   final int downloadedNotebooks;
+  final int deletedNotebooks;
   final int uploadedPages;
   final int downloadedPages;
   final List<SyncConflictRecord> conflictsCreated;
@@ -136,15 +139,17 @@ final class ManifestSyncEngine {
   Future<SyncReport> syncWith(SyncRemoteProvider provider) async {
     var uploadedNotebooks = 0;
     var downloadedNotebooks = 0;
+    var deletedNotebooks = 0;
     var uploadedPages = 0;
     var downloadedPages = 0;
     final conflictsCreated = <SyncConflictRecord>[];
     final errors = <String>[];
     final failedNotebookIds = <String>{};
 
-    // 1. Load last-synced base snapshots.
+    // 1. Load last-synced base snapshots & local deletion tombstones.
     final baseManifests = await _stateStore.load();
     final nextBaseState = Map<String, NotebookManifest>.from(baseManifests);
+    final localTombstones = await _repository.tombstoneStore.loadAll();
 
     // 2. Build local manifests for all active notebooks & write manifest.json.
     final localNotebooks = await _repository.getAllActiveNotebooks();
@@ -167,8 +172,11 @@ final class ManifestSyncEngine {
       }
     }
 
-    // 3. Discover & download remote manifests under `notebooks/`.
+    // 3. Discover & download remote manifests, tombstones, and file listings
+    //    under `notebooks/`.
     final remoteManifests = <String, NotebookManifest>{};
+    final remoteTombstones = <String, NotebookTombstone>{};
+    final remoteFilesByNotebook = <String, List<String>>{};
     try {
       final remoteFiles = await provider.listFiles(prefix: 'notebooks');
       for (final file in remoteFiles) {
@@ -183,13 +191,47 @@ final class ManifestSyncEngine {
           continue;
         }
         final segments = p.posix.split(normalized);
-        if (segments.length != 3 ||
-            segments[0] != 'notebooks' ||
-            segments[2] != 'manifest.json') {
+        if (segments.isEmpty || segments[0] != 'notebooks') {
+          continue;
+        }
+
+        // Tombstone marker: `notebooks/<notebookId>.tombstone.json`.
+        final tombstoneId =
+            NotebookTombstone.parseNotebookIdFromRemotePath(normalized);
+        if (tombstoneId != null && _isValidSingleId(tombstoneId)) {
+          try {
+            final bytes = await provider.downloadFile(normalized);
+            if (bytes == null) continue;
+            final parsed = NotebookTombstone.decodeJson(utf8.decode(bytes));
+            if (parsed.notebookId != tombstoneId) {
+              throw FormatException(
+                'Tombstone notebookId "${parsed.notebookId}" does not match '
+                'file "$normalized".',
+              );
+            }
+            remoteTombstones[tombstoneId] = parsed;
+          } on Object catch (e) {
+            errors.add(
+              'Remote tombstone load failed for notebook $tombstoneId: $e',
+            );
+            failedNotebookIds.add(tombstoneId);
+          }
+          continue;
+        }
+
+        if (segments.length < 3) {
           continue;
         }
         final notebookId = segments[1];
         if (!_isValidSingleId(notebookId)) {
+          continue;
+        }
+
+        remoteFilesByNotebook
+            .putIfAbsent(notebookId, () => <String>[])
+            .add(normalized);
+
+        if (segments.length != 3 || segments[2] != 'manifest.json') {
           continue;
         }
 
@@ -214,6 +256,7 @@ final class ManifestSyncEngine {
       return SyncReport(
         uploadedNotebooks: uploadedNotebooks,
         downloadedNotebooks: downloadedNotebooks,
+        deletedNotebooks: deletedNotebooks,
         uploadedPages: uploadedPages,
         downloadedPages: downloadedPages,
         conflictsCreated: conflictsCreated,
@@ -222,10 +265,12 @@ final class ManifestSyncEngine {
       );
     }
 
-    // 4. Process union of local & remote notebooks.
+    // 4. Process union of local & remote notebooks and tombstones.
     final allNotebookIds = <String>{
       ...localManifests.keys,
       ...remoteManifests.keys,
+      ...localTombstones.keys,
+      ...remoteTombstones.keys,
     }.toList()
       ..sort();
 
@@ -235,8 +280,80 @@ final class ManifestSyncEngine {
       final local = localManifests[notebookId];
       final remote = remoteManifests[notebookId];
       final base = baseManifests[notebookId];
+      final localTombstone = localTombstones[notebookId];
+      final remoteTombstone = remoteTombstones[notebookId];
+      final effectiveTombstone = _newerTombstone(
+        localTombstone,
+        remoteTombstone,
+      );
 
       try {
+        if (effectiveTombstone != null) {
+          final localLatestMs =
+              local != null ? _latestManifestTimestampUtcMs(local) : null;
+          final remoteLatestMs =
+              remote != null ? _latestManifestTimestampUtcMs(remote) : null;
+
+          final localIsNewerThanDeletion = localLatestMs != null &&
+              localLatestMs > effectiveTombstone.deletedAtUtcMs;
+          final remoteIsNewerThanDeletion = remoteLatestMs != null &&
+              remoteLatestMs > effectiveTombstone.deletedAtUtcMs;
+
+          if (localIsNewerThanDeletion || remoteIsNewerThanDeletion) {
+            // Newer modification wins over tombstone -> clear tombstone on both
+            // sides and fall through to standard upload/download/merge.
+            await _repository.tombstoneStore.removeTombstone(notebookId);
+            if (remoteTombstone != null) {
+              await provider.deleteFile(
+                NotebookTombstone.remotePathFor(notebookId),
+              );
+            }
+          } else {
+            // Tombstone wins -> propagate permanent deletion cleanly.
+            var propagatedDeletion = false;
+            final remotePaths =
+                remoteFilesByNotebook[notebookId] ?? const <String>[];
+            if (remotePaths.isNotEmpty) {
+              for (final path in remotePaths) {
+                await provider.deleteFile(path);
+              }
+              propagatedDeletion = true;
+            } else if (remote != null) {
+              await provider.deleteFile(
+                PageStorageService.relativeManifestPath(notebookId),
+              );
+              propagatedDeletion = true;
+            }
+
+            if (remoteTombstone == null ||
+                effectiveTombstone.deletedAtUtcMs >
+                    remoteTombstone.deletedAtUtcMs) {
+              await provider.uploadFile(
+                NotebookTombstone.remotePathFor(notebookId),
+                Uint8List.fromList(utf8.encode(effectiveTombstone.encodeJson())),
+              );
+            }
+
+            if (local != null) {
+              await _repository.purgeNotebook(
+                notebookId,
+                recordTombstone: false,
+              );
+              propagatedDeletion = true;
+            }
+
+            await _repository.tombstoneStore.upsertTombstone(
+              effectiveTombstone,
+            );
+            nextBaseState.remove(notebookId);
+
+            if (propagatedDeletion) {
+              deletedNotebooks++;
+            }
+            continue;
+          }
+        }
+
         if (local != null && remote == null) {
           // Case A: Local-only notebook -> upload everything to remote.
           final pagesUp = await _uploadWholeNotebook(
@@ -280,12 +397,33 @@ final class ManifestSyncEngine {
     return SyncReport(
       uploadedNotebooks: uploadedNotebooks,
       downloadedNotebooks: downloadedNotebooks,
+      deletedNotebooks: deletedNotebooks,
       uploadedPages: uploadedPages,
       downloadedPages: downloadedPages,
       conflictsCreated: conflictsCreated,
       errors: errors,
       completedAt: DateTime.now().toUtc(),
     );
+  }
+
+  static NotebookTombstone? _newerTombstone(
+    NotebookTombstone? a,
+    NotebookTombstone? b,
+  ) {
+    if (a == null) return b;
+    if (b == null) return a;
+    return a.deletedAtUtcMs >= b.deletedAtUtcMs ? a : b;
+  }
+
+  static int _latestManifestTimestampUtcMs(NotebookManifest manifest) {
+    var latest = manifest.updatedAt.toUtc().millisecondsSinceEpoch;
+    for (final page in manifest.pages) {
+      final pageMs = page.updatedAt.toUtc().millisecondsSinceEpoch;
+      if (pageMs > latest) {
+        latest = pageMs;
+      }
+    }
+    return latest;
   }
 
   // ---------------------------------------------------------------------------

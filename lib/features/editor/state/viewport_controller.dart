@@ -149,6 +149,13 @@ final class ViewportController extends ChangeNotifier {
   final ValueNotifier<OffscreenDirection?> offscreenDirection =
       ValueNotifier<OffscreenDirection?>(null);
 
+  /// Fires ONLY on `false <-> true` interaction state transitions (never per
+  /// 60/120Hz pan/zoom frame) so downstream raster caches can defer sharpening
+  /// until active pan, pinch-zoom, or fling motion settles.
+  final ValueNotifier<bool> interactingListenable = ValueNotifier<bool>(false);
+
+  int _activeInteractionCount = 0;
+
   StripLayout _layout = StripLayout.empty;
   PageScrollDirection _scrollDirection = PageScrollDirection.vertical;
   Size _viewportSize = Size.zero;
@@ -196,7 +203,25 @@ final class ViewportController extends ChangeNotifier {
   double get effectiveMinScale => _isWhiteboard ? whiteboardMinScale : minScale;
   bool get isFlinging => _flingSim != null;
   bool get isAnimatingToPage => _isAnimatingToPage;
+  bool get isInteracting =>
+      _activeInteractionCount > 0 || isFlinging || _isAnimatingToPage;
   int get layoutComputationCount => _layoutComputationCount;
+
+  /// Marks the start of an active user viewport gesture (pan or pinch-zoom).
+  /// Pair every call with [endInteraction].
+  void beginInteraction() {
+    _activeInteractionCount++;
+    _syncInteractingState();
+  }
+
+  /// Marks the end of an active user viewport gesture started by
+  /// [beginInteraction].
+  void endInteraction() {
+    if (_activeInteractionCount > 0) {
+      _activeInteractionCount--;
+      _syncInteractingState();
+    }
+  }
 
   /// Enables or disables unbounded infinite-whiteboard camera behavior
   /// (`15%–500%` zoom range, unbounded pan/fling, no off-screen page pill).
@@ -541,6 +566,7 @@ final class ViewportController extends ChangeNotifier {
     _recenterDuration = duration;
     _recenterCurve = curve;
     _isAnimatingToPage = true;
+    _syncInteractingState();
 
     final vsync = _vsync;
     if (vsync != null) {
@@ -601,6 +627,7 @@ final class ViewportController extends ChangeNotifier {
       _recenterDuration = duration;
       _recenterCurve = curve;
       _isAnimatingToPage = true;
+      _syncInteractingState();
       _recenterTicker ??= vsync.createTicker(_onRecenterTick);
       _recenterTicker!.start();
       return;
@@ -670,6 +697,7 @@ final class ViewportController extends ChangeNotifier {
     if (_recenterTicker?.isActive ?? false) {
       _recenterTicker!.stop();
     }
+    _syncInteractingState();
   }
 
   /// Translates the viewport by [delta] viewport pixels, clamped to strip bounds.
@@ -793,6 +821,7 @@ final class ViewportController extends ChangeNotifier {
       speed,
       tolerance: flingTolerance,
     );
+    _syncInteractingState();
 
     final vsync = _vsync;
     if (vsync != null) {
@@ -839,6 +868,7 @@ final class ViewportController extends ChangeNotifier {
       _flingTicker!.stop();
     }
     stopRecenterAnimation();
+    _syncInteractingState();
   }
 
   /// Computes the page index with the largest visible intersection area
@@ -951,6 +981,14 @@ final class ViewportController extends ChangeNotifier {
     }
   }
 
+  void _syncInteractingState() {
+    if (_isDisposed) return;
+    final next = isInteracting;
+    if (interactingListenable.value != next) {
+      interactingListenable.value = next;
+    }
+  }
+
   void _bumpCullingRevision() {
     if (!_isDisposed) {
       cullingRevision.value++;
@@ -971,6 +1009,7 @@ final class ViewportController extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    _activeInteractionCount = 0;
     stopFling();
     _flingTicker?.dispose();
     _flingTicker = null;
@@ -978,6 +1017,7 @@ final class ViewportController extends ChangeNotifier {
     _recenterTicker = null;
     cullingRevision.dispose();
     offscreenDirection.dispose();
+    interactingListenable.dispose();
     super.dispose();
   }
 }

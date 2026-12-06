@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/custom_color_picker_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
 import '../../../editor/domain/editor_tool_state.dart';
@@ -32,7 +33,14 @@ final class CreateNotebookResult {
 }
 
 class CreateNotebookDialog extends StatefulWidget {
-  const CreateNotebookDialog({super.key});
+  const CreateNotebookDialog({
+    super.key,
+    this.initialType,
+    this.lockType = false,
+  });
+
+  final NotebookType? initialType;
+  final bool lockType;
 
   @override
   State<CreateNotebookDialog> createState() => _CreateNotebookDialogState();
@@ -76,9 +84,32 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
       };
 
   @override
+  void initState() {
+    super.initState();
+    _notebookType = widget.initialType ?? NotebookType.notebook;
+    if (_notebookType == NotebookType.whiteboard &&
+        !_whiteboardTemplates.contains(_template)) {
+      _template = PaperTemplate.grid;
+    }
+  }
+
+  @override
   void dispose() {
     _titleController.dispose();
     super.dispose();
+  }
+
+  bool get _isDedicatedWhiteboard =>
+      widget.lockType && _notebookType == NotebookType.whiteboard;
+
+  Future<void> _pickCustomCoverColor() async {
+    final picked = await showCustomColorPickerDialog(
+      context,
+      initialArgb: _coverColorArgb,
+    );
+    if (picked != null && mounted) {
+      setState(() => _coverColorArgb = picked);
+    }
   }
 
   void _selectNotebookType(NotebookType type) {
@@ -110,9 +141,12 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
   void _submit() {
     final l10n = AppLocalizations.of(context)!;
     final title = _titleController.text.trim();
+    final defaultTitle = _isDedicatedWhiteboard
+        ? l10n.createWhiteboardDefaultTitle
+        : l10n.createNotebookDefaultTitle;
     Navigator.of(context).pop(
       CreateNotebookResult(
-        title: title.isEmpty ? l10n.createNotebookDefaultTitle : title,
+        title: title.isEmpty ? defaultTitle : title,
         coverColorArgb: _coverColorArgb,
         template: _template,
         background: _background,
@@ -138,7 +172,11 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
         isWhiteboard ? _whiteboardTemplates : PaperTemplate.values;
 
     return AlertDialog(
-      title: Text(l10n.createNotebookTitle),
+      title: Text(
+        _isDedicatedWhiteboard
+            ? l10n.createWhiteboardTitle
+            : l10n.createNotebookTitle,
+      ),
       content: SizedBox(
         width: 450,
         child: SingleChildScrollView(
@@ -156,45 +194,47 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
                 ),
                 onSubmitted: (_) => _submit(),
               ),
-              const SizedBox(height: 12),
-              Text(
-                l10n.createNotebookTypeLabel,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+              if (!widget.lockType) ...[
+                const SizedBox(height: 12),
+                Text(
+                  l10n.createNotebookTypeLabel,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  ChoiceChip(
-                    key: const Key('notebook_type_chip_notebook'),
-                    avatar: const Icon(Icons.menu_book_rounded, size: 16),
-                    label: Text(
-                      l10n.notebookTypeStandard,
-                      style: const TextStyle(fontSize: 12),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    ChoiceChip(
+                      key: const Key('notebook_type_chip_notebook'),
+                      avatar: const Icon(Icons.menu_book_rounded, size: 16),
+                      label: Text(
+                        l10n.notebookTypeStandard,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      selected: !isWhiteboard,
+                      onSelected: (_) =>
+                          _selectNotebookType(NotebookType.notebook),
+                      visualDensity: VisualDensity.compact,
                     ),
-                    selected: !isWhiteboard,
-                    onSelected: (_) =>
-                        _selectNotebookType(NotebookType.notebook),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  ChoiceChip(
-                    key: const Key('notebook_type_chip_whiteboard'),
-                    avatar: const Icon(Icons.all_inclusive_rounded, size: 16),
-                    label: Text(
-                      l10n.notebookTypeWhiteboard,
-                      style: const TextStyle(fontSize: 12),
+                    ChoiceChip(
+                      key: const Key('notebook_type_chip_whiteboard'),
+                      avatar: const Icon(Icons.all_inclusive_rounded, size: 16),
+                      label: Text(
+                        l10n.notebookTypeWhiteboard,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      selected: isWhiteboard,
+                      onSelected: (_) =>
+                          _selectNotebookType(NotebookType.whiteboard),
+                      visualDensity: VisualDensity.compact,
                     ),
-                    selected: isWhiteboard,
-                    onSelected: (_) =>
-                        _selectNotebookType(NotebookType.whiteboard),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               Text(
                 l10n.createNotebookCoverColor,
@@ -206,6 +246,8 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
               const SizedBox(height: 6),
               Wrap(
                 spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   for (final argb in _coverColors)
                     GestureDetector(
@@ -226,14 +268,46 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
                           ),
                         ),
                         child: _coverColorArgb == argb
-                            ? const Icon(
+                            ? Icon(
                                 Icons.check,
                                 size: 16,
-                                color: Colors.white,
+                                color: adaptiveForegroundOnColor(Color(argb)),
                               )
                             : null,
                       ),
                     ),
+                  if (!_coverColors.contains(_coverColorArgb))
+                    GestureDetector(
+                      key: const Key('cover_color_custom_swatch'),
+                      onTap: _pickCustomCoverColor,
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: Color(_coverColorArgb),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFFF8FAFC)
+                                : const Color(0xFF0F172A),
+                            width: 2.5,
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.check,
+                          size: 16,
+                          color: adaptiveForegroundOnColor(
+                            Color(_coverColorArgb),
+                          ),
+                        ),
+                      ),
+                    ),
+                  RainbowWheelButton(
+                    key: const Key('cover_color_custom_picker_button'),
+                    size: 28,
+                    tooltip: l10n.createNotebookCustomCoverColorTooltip,
+                    onTap: _pickCustomCoverColor,
+                  ),
                 ],
               ),
               const SizedBox(height: 12),

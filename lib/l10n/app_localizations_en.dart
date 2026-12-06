@@ -139,7 +139,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sortNameAsc => 'Name (A-Z)';
 
   @override
-  String get sortTypeAsc => 'Type';
+  String get sortTypeAsc => 'File type';
 
   @override
   String get librarySearchHint => 'Search notebooks...';
@@ -2098,6 +2098,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String syncCompletedSummaryWithDeletes(
+    int uploaded,
+    int downloaded,
+    int deleted,
+    int conflicts,
+  ) {
+    return 'Sync complete: $uploaded uploaded, $downloaded downloaded, $deleted deleted, $conflicts conflict copy(ies)';
+  }
+
+  @override
   String syncErrorMessage(String error) {
     return 'Sync error: $error';
   }
@@ -2159,6 +2169,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncGDriveDisconnectedStatus => 'Disconnected from Google Drive';
 
   @override
+  String get syncGDriveScopeChangedReconnect =>
+      'Storage scope changed: reconnect to Google Drive to authorize the new location.';
+
+  @override
   String get syncGDriveNotConnectedError => 'Connect to Google Drive first';
 
   @override
@@ -2194,4 +2208,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String settingsUpdateError(String error) {
     return 'Update check failed: $error';
   }
+
+  @override
+  String get speedDialCreateTooltip => 'Create or import';
+
+  @override
+  String get speedDialCloseTooltip => 'Close menu';
+
+  @override
+  String get speedDialNewNotebook => 'New notebook';
+
+  @override
+  String get speedDialNewWhiteboard => 'New infinite whiteboard';
+
+  @override
+  String get speedDialImportPdf => 'Import PDF';
+
+  @override
+  String get speedDialImportInkpack => 'Import backup (.inkpack)';
+
+  @override
+  String get createWhiteboardTitle => 'New infinite whiteboard';
+
+  @override
+  String get createWhiteboardDefaultTitle => 'Untitled whiteboard';
+
+  @override
+  String get createNotebookCustomCoverColorTooltip => 'Custom cover color';
+
+  @override
+  String get notebookTypeBadgeNotebook => 'Notebook';
 }
