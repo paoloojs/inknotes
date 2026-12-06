@@ -278,7 +278,7 @@ jobs:
           Get-Content -Path $notesPath
 
       - name: Upload Windows checksums artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-sha256sums
           path: dist/SHA256SUMS.txt
@@ -454,7 +454,7 @@ jobs:
           cat dist/SHA256SUMS.txt
 
       - name: Upload Android release artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: inknotes-android-arm64-${{ steps.meta.outputs.version }}
           path: |
