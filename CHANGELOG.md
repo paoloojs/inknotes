@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-06
+
+### Added
+
+- **STEM & PDF Export (M15):**
+  - Upgraded Hold-to-Shape recognition with freehand **Arrow** detection, a single-loop anti-false-positive guard (`pathLen / hullPerimeter <= 1.25`), and tangent-guided polygon closure.
+  - Added the pure-Dart vector **Parametric STEM Shapes Pack**: Cartesian coordinate axes (4-quadrant and 1st-quadrant), directed vectors, curly brackets (left/right/top/bottom), and interactive multi-vertex open/closed polylines.
+  - Extended `ExportPdfDialog` and `PdfExportService` with flexible page ranges (`All`, `Current`, `Bookmarked`, custom `1-3, 5`), Study Tape export modes (*Current*, *All hidden worksheet*, *All revealed*, *Exclude*), content-aware multi-page A4 tiling for large whiteboards, optional **Rasterized PDF Export** for legacy viewer/printer compatibility, and **Bulk PDF Export** directly from the Library.
+- **Android Stylus & Touch Gestures (M16):**
+  - Added **Stylus Side Button Latch** (hold-to-erase or hold-to-lasso via `PointerEvent.buttons` and Bluetooth/USI `KeyEvent`s) with a zero-`setState()` floating latch indicator badge and automatic restoration of the previous writing tool on release without mutating saved preferences.
+  - Added configurable **Post-Stylus Palm Rejection Cooldown** (`0–1500 ms`, default `1100 ms`) across stylus contact and hover events.
+  - Added configurable **2-Finger Tap (`Undo`)** and **3-Finger Tap (`Redo`)** gestures with movement/duration guards so they never conflict with pinch-zoom or pan and stay disabled in Read-Only mode.
+- **Android Native Release & Polish (M17):**
+  - Configured signed/release-ready Android **`arm64-v8a` APK** builds with gitignored `android/key.properties` (falling back safely to debug signing when absent) and automated `build-android` packaging in `.github/workflows/release.yml`.
+  - Added Android `VIEW`, `SEND`, and `SEND_MULTIPLE` intent filters for `.pdf` and `image/*` files with a Kotlin `ContentResolver` bridge for **Scoped Storage (`content://`)** compatibility (no legacy storage permissions).
+  - Added **Password-Protected PDF** support (`pdfrx` `passwordProvider`), a dedicated `PdfPasswordDialog` with retry/cancel handling, and a strictly in-memory session password cache (`PdfPasswordStore`).
+  - Enabled tablet **Multi-Instance Split View**, `android:hasFragileUserData="true"`, and `android:largeHeap="true"`, paired with an adaptive **2-row compact editor toolbar** (`width < 680 px`) with clamped scrollable tool popovers and desktop keyboard shortcut hints hidden on Android/iOS.
+
 ## [0.5.0] - 2026-12-05
 
 ### Added
@@ -144,7 +162,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/paoloojs/inknotes/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/paoloojs/inknotes/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/paoloojs/inknotes/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/paoloojs/inknotes/compare/v0.2.1...v0.3.0

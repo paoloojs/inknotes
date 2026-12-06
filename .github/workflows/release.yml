@@ -258,6 +258,11 @@ jobs:
           ### Windows Downloads (x64)
           - **Installer (``InkNotes-$version-windows-setup.exe``)** — Recommended. Installs per-user by default (no admin privileges required) with Start Menu shortcut, GPLv3 ``LICENSE``, and optional Desktop icon.
           - **Portable Archive (``InkNotes-$version-windows-x64.zip``)** — Extract anywhere and run ``ink_notes.exe`` directly (includes GPLv3 ``LICENSE``).
+
+          ### Android Download (arm64-v8a)
+          - **Android APK (``InkNotes-$version-android-arm64.apk``)** — Native 64-bit ARM APK with tablet stylus optimization, Split View, Scoped Storage PDF/image intents, and password-protected PDF support.
+
+          ### Verification
           - **Checksums (``SHA256SUMS.txt``)** — SHA-256 verification hashes for all release packages.
 
           > **Windows SmartScreen Notice:** Because this open-source executable is not commercially code-signed, Windows Defender SmartScreen may display a *"Windows protected your PC"* warning on first launch. Click **More info → Run anyway** to proceed, and optionally verify the download against ``SHA256SUMS.txt``.
@@ -271,6 +276,13 @@ jobs:
           )
 
           Get-Content -Path $notesPath
+
+      - name: Upload Windows checksums artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-sha256sums
+          path: dist/SHA256SUMS.txt
+          if-no-files-found: error
 
       - name: Create Draft GitHub Release
         uses: softprops/action-gh-release@v2
@@ -396,7 +408,13 @@ jobs:
         run: |
           rm -f android/key.properties android/app/upload-keystore.jks
 
-      - name: Package APK and generate SHA256SUMS-android.txt
+      - name: Download Windows checksums artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-sha256sums
+          path: build/android-checksums
+
+      - name: Package APK and generate unified SHA256SUMS.txt
         shell: bash
         env:
           RELEASE_VERSION: ${{ steps.meta.outputs.version }}
@@ -423,7 +441,17 @@ jobs:
             sha256sum "${apk_name}" > SHA256SUMS-android.txt
             sha256sum -c SHA256SUMS-android.txt
           )
-          cat dist/SHA256SUMS-android.txt
+
+          cat build/android-checksums/SHA256SUMS.txt dist/SHA256SUMS-android.txt \
+            | LC_ALL=C sort -k2,2 > dist/SHA256SUMS.txt
+
+          while IFS= read -r line; do
+            if [[ ! "${line}" =~ ^[0-9a-f]{64}[[:space:]][[:space:]][^/\\]+$ ]]; then
+              echo "Malformed SHA256SUMS.txt line: '${line}'" >&2
+              exit 1
+            fi
+          done < dist/SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
 
       - name: Upload Android release artifacts
         uses: actions/upload-artifact@v4
@@ -432,9 +460,10 @@ jobs:
           path: |
             dist/InkNotes-${{ steps.meta.outputs.version }}-android-arm64.apk
             dist/SHA256SUMS-android.txt
+            dist/SHA256SUMS.txt
           if-no-files-found: error
 
-      - name: Attach Android APK to Draft GitHub Release
+      - name: Attach Android APK and unified SHA256SUMS.txt to Draft GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           draft: true
@@ -443,4 +472,4 @@ jobs:
           name: InkNotes ${{ steps.meta.outputs.tag }}
           files: |
             dist/InkNotes-${{ steps.meta.outputs.version }}-android-arm64.apk
-            dist/SHA256SUMS-android.txt
+            dist/SHA256SUMS.txt
