@@ -535,6 +535,18 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     _update(state.copyWith(scrollDirection: direction));
   }
 
+  void setPageLayoutMode(EditorPageLayoutMode mode) {
+    if (state.pageLayoutMode == mode) return;
+    _update(state.copyWith(pageLayoutMode: mode));
+  }
+
+  void togglePageLayoutMode() {
+    final next = state.pageLayoutMode == EditorPageLayoutMode.twoPageSpread
+        ? EditorPageLayoutMode.singlePage
+        : EditorPageLayoutMode.twoPageSpread;
+    _update(state.copyWith(pageLayoutMode: next));
+  }
+
   void togglePalmRejection() {
     _update(
       state.copyWith(rejectTouchForDrawing: !state.rejectTouchForDrawing),

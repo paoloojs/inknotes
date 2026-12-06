@@ -23,9 +23,11 @@ import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/tools/stylus_side_button_controller.dart';
 import '../../state/viewport_controller.dart';
+import '../../state/zoombox_controller.dart';
 import 'geometry_tool_overlay.dart';
 import 'lasso_floating_toolbar.dart';
 import 'page_objects_layer.dart';
+import 'zoombox_overlay.dart';
 
 /// Interactive continuous multi-page canvas supporting 60/120Hz zero-`setState`
 /// pan/zoom & touch fling inertia via [ViewportController], dedicated pointer
@@ -48,6 +50,7 @@ class PageCanvasView extends ConsumerStatefulWidget {
     this.stylusSideButtonController,
     this.onMultiFingerUndo,
     this.onMultiFingerRedo,
+    this.zoomboxController,
   });
 
   final NotebookEditorController notebookController;
@@ -64,6 +67,7 @@ class PageCanvasView extends ConsumerStatefulWidget {
   final StylusSideButtonController? stylusSideButtonController;
   final VoidCallback? onMultiFingerUndo;
   final VoidCallback? onMultiFingerRedo;
+  final ZoomboxController? zoomboxController;
 
   @override
   ConsumerState<PageCanvasView> createState() => PageCanvasViewState();
@@ -529,6 +533,19 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                     );
                   },
                 ),
+
+                // Layer 3d: Zoombox target frame overlay on the active page
+                if (widget.zoomboxController != null && isActive)
+                  ZoomboxOverlay(
+                    controller: widget.zoomboxController!,
+                    pageSize: pageSize,
+                    zoomListenable: widget.zoomNotifier,
+                    onClaimPointer: (pointerId) =>
+                        _inputRouter.claimObjectPointer(
+                      pointerId,
+                      pageIndex: slot.index,
+                    ),
+                  ),
               ],
             ),
           ),

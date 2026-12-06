@@ -130,6 +130,7 @@ final class EditorPreferencesStore {
         'shapeCustomColors': state.shapeCustomColors,
         'selectedStickyColor': state.selectedStickyColor.name,
         'scrollDirection': state.scrollDirection.name,
+        'pageLayoutMode': state.pageLayoutMode.name,
         'rejectTouchForDrawing': state.rejectTouchForDrawing,
         'stylusSideButtonAction': state.stylusSideButtonAction.name,
         'palmCooldownMs': state.palmCooldownMs,
@@ -306,6 +307,11 @@ final class EditorPreferencesStore {
         PageScrollDirection.values,
         json['scrollDirection'],
         defaults.scrollDirection,
+      ),
+      pageLayoutMode: EditorPageLayoutMode.fromStorageName(
+        json['pageLayoutMode'] is String
+            ? json['pageLayoutMode'] as String
+            : null,
       ),
       rejectTouchForDrawing: _asBool(
         json['rejectTouchForDrawing'],

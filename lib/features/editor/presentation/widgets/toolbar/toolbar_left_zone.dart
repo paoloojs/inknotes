@@ -6,6 +6,7 @@ import '../../../domain/editor_tool_state.dart';
 import '../../../domain/page_model.dart';
 import '../../../state/editor_providers.dart';
 import '../../../state/notebook_editor_controller.dart';
+import '../../../state/page_layout_mode.dart';
 import '../page_menu_button.dart';
 import '../toolbar_action_buttons.dart';
 
@@ -34,6 +35,9 @@ class ToolbarLeftZone extends StatelessWidget {
     this.onEditCurrentPageOutlineTitle,
     this.onBackToLibrary,
     this.onExportPdf,
+    this.effectiveLayoutMode = EditorPageLayoutMode.singlePage,
+    this.onPreviousPage,
+    this.onNextPage,
   });
 
   final NotebookEditorController notebook;
@@ -55,6 +59,9 @@ class ToolbarLeftZone extends StatelessWidget {
   final VoidCallback? onEditCurrentPageOutlineTitle;
   final VoidCallback? onBackToLibrary;
   final VoidCallback? onExportPdf;
+  final EditorPageLayoutMode effectiveLayoutMode;
+  final VoidCallback? onPreviousPage;
+  final VoidCallback? onNextPage;
 
   @override
   Widget build(BuildContext context) {
@@ -142,11 +149,19 @@ class ToolbarLeftZone extends StatelessWidget {
               onTap: onToggleSearch!,
             ),
           ToolbarIconAction(
+            key: const Key('toolbar_prev_page_button'),
             icon: Icons.chevron_left_rounded,
-            tooltip: l10n.toolbarPreviousPage,
-            enabled: notebook.canGoPrevious,
+            tooltip: effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
+                ? l10n.spreadPreviousTooltip
+                : l10n.toolbarPreviousPage,
+            enabled: effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
+                ? PageSpreadLayout.canGoPreviousSpread(
+                    notebook.currentPageIndex,
+                    notebook.pageCount,
+                  )
+                : notebook.canGoPrevious,
             isDark: isDark,
-            onTap: notebook.previousPage,
+            onTap: onPreviousPage ?? notebook.previousPage,
           ),
           Tooltip(
             message: formatPlatformTooltip(
@@ -174,7 +189,11 @@ class ToolbarLeftZone extends StatelessWidget {
                       const SizedBox(width: 2),
                     ],
                     Text(
-                      '${notebook.currentPageIndex + 1}/${notebook.pageCount}',
+                      PageSpreadLayout.formatPageRangeLabel(
+                        currentPageIndex: notebook.currentPageIndex,
+                        pageCount: notebook.pageCount,
+                        mode: effectiveLayoutMode,
+                      ),
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
@@ -190,11 +209,19 @@ class ToolbarLeftZone extends StatelessWidget {
             ),
           ),
           ToolbarIconAction(
+            key: const Key('toolbar_next_page_button'),
             icon: Icons.chevron_right_rounded,
-            tooltip: l10n.toolbarNextPage,
-            enabled: notebook.canGoNext,
+            tooltip: effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
+                ? l10n.spreadNextTooltip
+                : l10n.toolbarNextPage,
+            enabled: effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
+                ? PageSpreadLayout.canGoNextSpread(
+                    notebook.currentPageIndex,
+                    notebook.pageCount,
+                  )
+                : notebook.canGoNext,
             isDark: isDark,
-            onTap: notebook.nextPage,
+            onTap: onNextPage ?? notebook.nextPage,
           ),
           ToolbarIconAction(
             icon: Icons.note_add_outlined,

@@ -2238,4 +2238,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notebookTypeBadgeNotebook => 'Notebook';
+
+  @override
+  String get toolbarZoomboxTooltip => 'Zoombox (writing magnifier)';
+
+  @override
+  String get zoomboxTitle => 'Zoombox';
+
+  @override
+  String get zoomboxMoveLeftTooltip => 'Move left';
+
+  @override
+  String get zoomboxMoveRightTooltip => 'Move right';
+
+  @override
+  String get zoomboxCarriageReturnTooltip => 'New line (carriage return)';
+
+  @override
+  String get zoomboxAutoAdvanceTooltip =>
+      'Auto-advance when writing near right edge';
+
+  @override
+  String get zoomboxAutoAdvanceLabel => 'Auto';
+
+  @override
+  String get zoomboxZoomOutTooltip => 'Decrease magnification';
+
+  @override
+  String get zoomboxZoomInTooltip => 'Increase magnification';
+
+  @override
+  String get zoomboxCloseTooltip => 'Close Zoombox';
+
+  @override
+  String get toolbarTwoPageSpreadTooltip => 'Two-page spread view';
+
+  @override
+  String get toolbarSinglePageViewTooltip => 'Single-page view';
+
+  @override
+  String get spreadPreviousTooltip => 'Previous spread';
+
+  @override
+  String get spreadNextTooltip => 'Next spread';
 }

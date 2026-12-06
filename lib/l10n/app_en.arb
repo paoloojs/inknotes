@@ -1180,5 +1180,20 @@
   "createWhiteboardTitle": "New infinite whiteboard",
   "createWhiteboardDefaultTitle": "Untitled whiteboard",
   "createNotebookCustomCoverColorTooltip": "Custom cover color",
-  "notebookTypeBadgeNotebook": "Notebook"
+  "notebookTypeBadgeNotebook": "Notebook",
+
+  "toolbarZoomboxTooltip": "Zoombox (writing magnifier)",
+  "zoomboxTitle": "Zoombox",
+  "zoomboxMoveLeftTooltip": "Move left",
+  "zoomboxMoveRightTooltip": "Move right",
+  "zoomboxCarriageReturnTooltip": "New line (carriage return)",
+  "zoomboxAutoAdvanceTooltip": "Auto-advance when writing near right edge",
+  "zoomboxAutoAdvanceLabel": "Auto",
+  "zoomboxZoomOutTooltip": "Decrease magnification",
+  "zoomboxZoomInTooltip": "Increase magnification",
+  "zoomboxCloseTooltip": "Close Zoombox",
+  "toolbarTwoPageSpreadTooltip": "Two-page spread view",
+  "toolbarSinglePageViewTooltip": "Single-page view",
+  "spreadPreviousTooltip": "Previous spread",
+  "spreadNextTooltip": "Next spread"
 }

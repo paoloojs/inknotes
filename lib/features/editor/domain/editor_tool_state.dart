@@ -1,9 +1,11 @@
 import '../../../core/ink_engine/ink_engine.dart';
+import '../state/page_layout_mode.dart';
 import 'advanced_lasso.dart';
 import 'page_objects.dart';
 import 'precision_eraser.dart';
 import 'stylus_gesture_policy.dart';
 
+export '../state/page_layout_mode.dart' show EditorPageLayoutMode;
 export 'stylus_gesture_policy.dart' show StylusSideButtonAction;
 
 /// Eraser cutting behavior: partial-stroke splitting vs whole-stroke removal.
@@ -313,6 +315,7 @@ final class EditorToolState {
     this.polylineClosed = false,
     this.selectedStickyColor = StickyNoteColor.yellow,
     this.scrollDirection = PageScrollDirection.vertical,
+    this.pageLayoutMode = EditorPageLayoutMode.singlePage,
     this.rejectTouchForDrawing = true,
     this.stylusSideButtonAction = StylusSideButtonAction.eraser,
     this.palmCooldownMs = kDefaultPalmCooldownMs,
@@ -423,6 +426,9 @@ final class EditorToolState {
 
   /// Page scroll direction preference (Vertical / Horizontal).
   final PageScrollDirection scrollDirection;
+
+  /// Page layout mode preference (Single-Page / Two-Page Spread).
+  final EditorPageLayoutMode pageLayoutMode;
 
   /// Palm rejection: when true, `PointerDeviceKind.touch` is ignored for
   /// drawing and routed only to viewport pan/zoom, while `stylus` and `mouse`
@@ -591,6 +597,7 @@ final class EditorToolState {
     bool? polylineClosed,
     StickyNoteColor? selectedStickyColor,
     PageScrollDirection? scrollDirection,
+    EditorPageLayoutMode? pageLayoutMode,
     bool? rejectTouchForDrawing,
     StylusSideButtonAction? stylusSideButtonAction,
     int? palmCooldownMs,
@@ -658,6 +665,7 @@ final class EditorToolState {
         polylineClosed: polylineClosed ?? this.polylineClosed,
         selectedStickyColor: selectedStickyColor ?? this.selectedStickyColor,
         scrollDirection: scrollDirection ?? this.scrollDirection,
+        pageLayoutMode: pageLayoutMode ?? this.pageLayoutMode,
         rejectTouchForDrawing:
             rejectTouchForDrawing ?? this.rejectTouchForDrawing,
         stylusSideButtonAction:

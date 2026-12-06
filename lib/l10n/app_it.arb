@@ -711,5 +711,20 @@
   "createWhiteboardTitle": "Nuova lavagna infinita",
   "createWhiteboardDefaultTitle": "Lavagna senza titolo",
   "createNotebookCustomCoverColorTooltip": "Colore copertina personalizzato",
-  "notebookTypeBadgeNotebook": "Quaderno"
+  "notebookTypeBadgeNotebook": "Quaderno",
+
+  "toolbarZoomboxTooltip": "Lente di scrittura (Zoombox)",
+  "zoomboxTitle": "Lente di scrittura",
+  "zoomboxMoveLeftTooltip": "Sposta a sinistra",
+  "zoomboxMoveRightTooltip": "Sposta a destra",
+  "zoomboxCarriageReturnTooltip": "A capo",
+  "zoomboxAutoAdvanceTooltip": "Avanzamento automatico a fine riquadro",
+  "zoomboxAutoAdvanceLabel": "Auto",
+  "zoomboxZoomOutTooltip": "Riduci ingrandimento",
+  "zoomboxZoomInTooltip": "Aumenta ingrandimento",
+  "zoomboxCloseTooltip": "Chiudi lente di scrittura",
+  "toolbarTwoPageSpreadTooltip": "Vista doppia pagina",
+  "toolbarSinglePageViewTooltip": "Vista pagina singola",
+  "spreadPreviousTooltip": "Coppia precedente",
+  "spreadNextTooltip": "Coppia successiva"
 }

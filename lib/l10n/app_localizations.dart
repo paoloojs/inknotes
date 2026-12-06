@@ -4018,6 +4018,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notebook'**
   String get notebookTypeBadgeNotebook;
+
+  /// No description provided for @toolbarZoomboxTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoombox (writing magnifier)'**
+  String get toolbarZoomboxTooltip;
+
+  /// No description provided for @zoomboxTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoombox'**
+  String get zoomboxTitle;
+
+  /// No description provided for @zoomboxMoveLeftTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Move left'**
+  String get zoomboxMoveLeftTooltip;
+
+  /// No description provided for @zoomboxMoveRightTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Move right'**
+  String get zoomboxMoveRightTooltip;
+
+  /// No description provided for @zoomboxCarriageReturnTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'New line (carriage return)'**
+  String get zoomboxCarriageReturnTooltip;
+
+  /// No description provided for @zoomboxAutoAdvanceTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-advance when writing near right edge'**
+  String get zoomboxAutoAdvanceTooltip;
+
+  /// No description provided for @zoomboxAutoAdvanceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get zoomboxAutoAdvanceLabel;
+
+  /// No description provided for @zoomboxZoomOutTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease magnification'**
+  String get zoomboxZoomOutTooltip;
+
+  /// No description provided for @zoomboxZoomInTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase magnification'**
+  String get zoomboxZoomInTooltip;
+
+  /// No description provided for @zoomboxCloseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Zoombox'**
+  String get zoomboxCloseTooltip;
+
+  /// No description provided for @toolbarTwoPageSpreadTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-page spread view'**
+  String get toolbarTwoPageSpreadTooltip;
+
+  /// No description provided for @toolbarSinglePageViewTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Single-page view'**
+  String get toolbarSinglePageViewTooltip;
+
+  /// No description provided for @spreadPreviousTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous spread'**
+  String get spreadPreviousTooltip;
+
+  /// No description provided for @spreadNextTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Next spread'**
+  String get spreadNextTooltip;
 }
 
 class _AppLocalizationsDelegate

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../../shared/platform/desktop_shortcut_platform.dart';
 import '../../../domain/page_model.dart';
+import '../../../state/page_layout_mode.dart';
 import '../toolbar_action_buttons.dart';
 
 /// Fixed right zone of the floating editor toolbar: optional whiteboard
@@ -26,6 +27,10 @@ class ToolbarRightZone extends StatelessWidget {
     this.isMinimapVisible = false,
     this.onFitToContent,
     this.onToggleMinimap,
+    this.isZoomboxEnabled = false,
+    this.onToggleZoombox,
+    this.effectiveLayoutMode = EditorPageLayoutMode.singlePage,
+    this.onTogglePageLayoutMode,
   });
 
   final bool readOnlyMode;
@@ -42,6 +47,10 @@ class ToolbarRightZone extends StatelessWidget {
   final bool isMinimapVisible;
   final VoidCallback? onFitToContent;
   final VoidCallback? onToggleMinimap;
+  final bool isZoomboxEnabled;
+  final VoidCallback? onToggleZoombox;
+  final EditorPageLayoutMode effectiveLayoutMode;
+  final VoidCallback? onTogglePageLayoutMode;
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +79,34 @@ class ToolbarRightZone extends StatelessWidget {
               active: isMinimapVisible,
               isDark: isDark,
               onTap: onToggleMinimap!,
+            ),
+            const SizedBox(width: 3),
+          ],
+        ] else ...[
+          if (onToggleZoombox != null) ...[
+            ToolbarIconAction(
+              key: const Key('toolbar_zoombox_button'),
+              icon: Icons.zoom_in_rounded,
+              tooltip: l10n.toolbarZoomboxTooltip,
+              active: isZoomboxEnabled,
+              isDark: isDark,
+              onTap: onToggleZoombox!,
+            ),
+            const SizedBox(width: 2),
+          ],
+          if (onTogglePageLayoutMode != null) ...[
+            ToolbarIconAction(
+              key: const Key('toolbar_page_layout_button'),
+              icon: effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
+                  ? Icons.chrome_reader_mode_outlined
+                  : Icons.menu_book_outlined,
+              tooltip: effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
+                  ? l10n.toolbarSinglePageViewTooltip
+                  : l10n.toolbarTwoPageSpreadTooltip,
+              active:
+                  effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread,
+              isDark: isDark,
+              onTap: onTogglePageLayoutMode!,
             ),
             const SizedBox(width: 3),
           ],

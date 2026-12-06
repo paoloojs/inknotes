@@ -47,6 +47,12 @@ class EditorToolbar extends ConsumerStatefulWidget {
     this.onFitToContent,
     this.onToggleMinimap,
     this.onInsertEquation,
+    this.isZoomboxEnabled = false,
+    this.onToggleZoombox,
+    this.effectiveLayoutMode = EditorPageLayoutMode.singlePage,
+    this.onTogglePageLayoutMode,
+    this.onPreviousPage,
+    this.onNextPage,
   });
 
   final NotebookEditorController notebookController;
@@ -68,6 +74,12 @@ class EditorToolbar extends ConsumerStatefulWidget {
   final VoidCallback? onFitToContent;
   final VoidCallback? onToggleMinimap;
   final VoidCallback? onInsertEquation;
+  final bool isZoomboxEnabled;
+  final VoidCallback? onToggleZoombox;
+  final EditorPageLayoutMode effectiveLayoutMode;
+  final VoidCallback? onTogglePageLayoutMode;
+  final VoidCallback? onPreviousPage;
+  final VoidCallback? onNextPage;
 
   static const double compactSplitWidthThreshold = 680.0;
 
@@ -304,6 +316,13 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                                 isMinimapVisible: widget.isMinimapVisible,
                                 onFitToContent: widget.onFitToContent,
                                 onToggleMinimap: widget.onToggleMinimap,
+                                isZoomboxEnabled: widget.isZoomboxEnabled,
+                                onToggleZoombox: widget.onToggleZoombox,
+                                effectiveLayoutMode: widget.effectiveLayoutMode,
+                                onTogglePageLayoutMode:
+                                    widget.onTogglePageLayoutMode,
+                                onPreviousPage: widget.onPreviousPage,
+                                onNextPage: widget.onNextPage,
                                 isDark: isDark,
                                 fgPrimary: fgPrimary,
                               ),
@@ -347,6 +366,9 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                                     widget.onExportCurrentPagePdf,
                                 onBackToLibrary: widget.onBackToLibrary,
                                 onExportPdf: widget.onExportPdf,
+                                effectiveLayoutMode: widget.effectiveLayoutMode,
+                                onPreviousPage: widget.onPreviousPage,
+                                onNextPage: widget.onNextPage,
                                 isDark: isDark,
                                 fgPrimary: fgPrimary,
                                 fgMuted: fgMuted,
@@ -380,6 +402,11 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                                 isMinimapVisible: widget.isMinimapVisible,
                                 onFitToContent: widget.onFitToContent,
                                 onToggleMinimap: widget.onToggleMinimap,
+                                isZoomboxEnabled: widget.isZoomboxEnabled,
+                                onToggleZoombox: widget.onToggleZoombox,
+                                effectiveLayoutMode: widget.effectiveLayoutMode,
+                                onTogglePageLayoutMode:
+                                    widget.onTogglePageLayoutMode,
                                 onToggleReadOnly: handleToggleReadOnly,
                                 onToggleTuning: () =>
                                     _togglePopover(ToolbarPopoverKind.tuning),

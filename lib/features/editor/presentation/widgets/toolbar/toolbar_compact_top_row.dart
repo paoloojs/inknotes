@@ -6,6 +6,7 @@ import '../../../domain/editor_tool_state.dart';
 import '../../../domain/page_model.dart';
 import '../../../state/canvas_controller.dart';
 import '../../../state/notebook_editor_controller.dart';
+import '../../../state/page_layout_mode.dart';
 import '../toolbar_action_buttons.dart';
 
 enum _CompactToolbarAction {
@@ -53,6 +54,12 @@ class ToolbarCompactTopRow extends StatelessWidget {
     this.isMinimapVisible = false,
     this.onFitToContent,
     this.onToggleMinimap,
+    this.isZoomboxEnabled = false,
+    this.onToggleZoombox,
+    this.effectiveLayoutMode = EditorPageLayoutMode.singlePage,
+    this.onTogglePageLayoutMode,
+    this.onPreviousPage,
+    this.onNextPage,
   });
 
   final NotebookEditorController notebook;
@@ -76,15 +83,21 @@ class ToolbarCompactTopRow extends StatelessWidget {
   final bool isMinimapVisible;
   final VoidCallback? onFitToContent;
   final VoidCallback? onToggleMinimap;
+  final bool isZoomboxEnabled;
+  final VoidCallback? onToggleZoombox;
+  final EditorPageLayoutMode effectiveLayoutMode;
+  final VoidCallback? onTogglePageLayoutMode;
+  final VoidCallback? onPreviousPage;
+  final VoidCallback? onNextPage;
 
   void _handleMenuAction(_CompactToolbarAction action) {
     switch (action) {
       case _CompactToolbarAction.toggleSearch:
         onToggleSearch?.call();
       case _CompactToolbarAction.previousPage:
-        notebook.previousPage();
+        (onPreviousPage ?? notebook.previousPage)();
       case _CompactToolbarAction.nextPage:
-        notebook.nextPage();
+        (onNextPage ?? notebook.nextPage)();
       case _CompactToolbarAction.addBlankPage:
         notebook.addBlankPage();
       case _CompactToolbarAction.importPdf:
@@ -209,7 +222,11 @@ class ToolbarCompactTopRow extends StatelessWidget {
                         const SizedBox(width: 2),
                       ],
                       Text(
-                        '${notebook.currentPageIndex + 1}/${notebook.pageCount}',
+                        PageSpreadLayout.formatPageRangeLabel(
+                          currentPageIndex: notebook.currentPageIndex,
+                          pageCount: notebook.pageCount,
+                          mode: effectiveLayoutMode,
+                        ),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -224,6 +241,32 @@ class ToolbarCompactTopRow extends StatelessWidget {
             ),
           ],
           const Spacer(),
+          if (!isWhiteboard) ...[
+            if (onToggleZoombox != null)
+              ToolbarIconAction(
+                key: const Key('toolbar_zoombox_button'),
+                icon: Icons.zoom_in_rounded,
+                tooltip: l10n.toolbarZoomboxTooltip,
+                active: isZoomboxEnabled,
+                isDark: isDark,
+                onTap: onToggleZoombox!,
+              ),
+            if (onTogglePageLayoutMode != null)
+              ToolbarIconAction(
+                key: const Key('toolbar_page_layout_button'),
+                icon: effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
+                    ? Icons.chrome_reader_mode_outlined
+                    : Icons.menu_book_outlined,
+                tooltip:
+                    effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
+                        ? l10n.toolbarSinglePageViewTooltip
+                        : l10n.toolbarTwoPageSpreadTooltip,
+                active:
+                    effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread,
+                isDark: isDark,
+                onTap: onTogglePageLayoutMode!,
+              ),
+          ],
           if (state.readOnlyMode)
             ToolbarIconAction(
               key: const Key('toolbar_read_only_button'),
@@ -259,22 +302,38 @@ class ToolbarCompactTopRow extends StatelessWidget {
               if (!isWhiteboard) ...[
                 PopupMenuItem(
                   value: _CompactToolbarAction.previousPage,
-                  enabled: notebook.canGoPrevious,
+                  enabled:
+                      effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
+                          ? PageSpreadLayout.canGoPreviousSpread(
+                              notebook.currentPageIndex,
+                              notebook.pageCount,
+                            )
+                          : notebook.canGoPrevious,
                   child: ToolbarMenuRow(
                     icon: Icons.chevron_left_rounded,
                     label: formatPlatformTooltip(
-                      l10n.toolbarPreviousPage,
+                      effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
+                          ? l10n.spreadPreviousTooltip
+                          : l10n.toolbarPreviousPage,
                       platform,
                     ),
                   ),
                 ),
                 PopupMenuItem(
                   value: _CompactToolbarAction.nextPage,
-                  enabled: notebook.canGoNext,
+                  enabled:
+                      effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
+                          ? PageSpreadLayout.canGoNextSpread(
+                              notebook.currentPageIndex,
+                              notebook.pageCount,
+                            )
+                          : notebook.canGoNext,
                   child: ToolbarMenuRow(
                     icon: Icons.chevron_right_rounded,
                     label: formatPlatformTooltip(
-                      l10n.toolbarNextPage,
+                      effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
+                          ? l10n.spreadNextTooltip
+                          : l10n.toolbarNextPage,
                       platform,
                     ),
                   ),

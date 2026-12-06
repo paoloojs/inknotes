@@ -2251,4 +2251,47 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get notebookTypeBadgeNotebook => 'Quaderno';
+
+  @override
+  String get toolbarZoomboxTooltip => 'Lente di scrittura (Zoombox)';
+
+  @override
+  String get zoomboxTitle => 'Lente di scrittura';
+
+  @override
+  String get zoomboxMoveLeftTooltip => 'Sposta a sinistra';
+
+  @override
+  String get zoomboxMoveRightTooltip => 'Sposta a destra';
+
+  @override
+  String get zoomboxCarriageReturnTooltip => 'A capo';
+
+  @override
+  String get zoomboxAutoAdvanceTooltip =>
+      'Avanzamento automatico a fine riquadro';
+
+  @override
+  String get zoomboxAutoAdvanceLabel => 'Auto';
+
+  @override
+  String get zoomboxZoomOutTooltip => 'Riduci ingrandimento';
+
+  @override
+  String get zoomboxZoomInTooltip => 'Aumenta ingrandimento';
+
+  @override
+  String get zoomboxCloseTooltip => 'Chiudi lente di scrittura';
+
+  @override
+  String get toolbarTwoPageSpreadTooltip => 'Vista doppia pagina';
+
+  @override
+  String get toolbarSinglePageViewTooltip => 'Vista pagina singola';
+
+  @override
+  String get spreadPreviousTooltip => 'Coppia precedente';
+
+  @override
+  String get spreadNextTooltip => 'Coppia successiva';
 }

@@ -25,8 +25,10 @@ import '../rendering/lasso_screenshot_service.dart';
 import '../rendering/latex_painter.dart';
 import '../state/editor_providers.dart';
 import '../state/notebook_editor_controller.dart';
+import '../state/page_layout_mode.dart';
 import '../state/tools/stylus_side_button_controller.dart';
 import '../state/viewport_controller.dart';
+import '../state/zoombox_controller.dart';
 import 'widgets/diagnostics_bar.dart';
 import 'widgets/editor_keyboard_shortcuts.dart';
 import 'widgets/editor_toolbar.dart';
@@ -41,7 +43,10 @@ import 'widgets/shortcuts_help_dialog.dart';
 import 'widgets/sidebar_outline_view.dart';
 import 'widgets/stylus_latch_badge.dart';
 import 'widgets/toolbar_action_buttons.dart';
+import 'widgets/two_page_spread_view.dart';
 import 'widgets/whiteboard_minimap.dart';
+import 'widgets/zoombox_overlay.dart';
+import 'widgets/zoombox_panel.dart';
 
 /// Multi-page notebook editor screen with vector templates, PDF background
 /// import (`pdfrx` + `file_picker`), silent background `.ink` autosave,
@@ -75,6 +80,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   late final AppLifecycleListener _lifecycleListener;
   final GlobalKey<PageCanvasViewState> _canvasKey =
       GlobalKey<PageCanvasViewState>();
+  final GlobalKey<TwoPageSpreadViewState> _spreadKey =
+      GlobalKey<TwoPageSpreadViewState>();
+  final ZoomboxController _zoomboxController = ZoomboxController();
   final ValueNotifier<double> _zoomNotifier = ValueNotifier<double>(1.0);
   final ValueNotifier<bool> _isThumbnailsOpen = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _isSearchOpen = ValueNotifier<bool>(false);
@@ -123,6 +131,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     );
     if (nbId != null) {
       unawaited(_loadPersistedNotebook());
+    } else if (_notebookController.hasPages) {
+      _syncZoomboxPageSize(resetRect: true);
     }
     _shortcutsHandler = EditorKeyboardShortcutsHandler(
       getContext: () => context,
@@ -139,13 +149,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       onPaste: _handlePasteShortcut,
       onDelete: _handleDeleteShortcut,
       onEscape: _handleEscapeShortcut,
-      onPreviousPage: () => _notebookController.previousPage(),
-      onNextPage: () => _notebookController.nextPage(),
+      onPreviousPage: _handlePreviousPageOrSpread,
+      onNextPage: _handleNextPageOrSpread,
       onToggleSearch: _toggleSearchOverlay,
       onGoToPage: () => unawaited(_handleGoToPage()),
-      onZoomIn: () => _canvasKey.currentState?.zoomBy(1.18),
-      onZoomOut: () => _canvasKey.currentState?.zoomBy(0.85),
-      onZoomReset: () => _canvasKey.currentState?.resetViewport(),
+      onZoomIn: () => _zoomBy(1.18),
+      onZoomOut: () => _zoomBy(0.85),
+      onZoomReset: _resetViewport,
       onToggleZenMode: _toggleZenMode,
       onShowShortcutsHelp: () => unawaited(_handleShowShortcutsHelp()),
       onToggleGeometryTool: () {
@@ -179,12 +189,97 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   void _onNotebookChanged() {
     if (!_notebookController.hasPages) return;
-    final pageId = _notebookController.currentPage.id;
+    if (_notebookController.isWhiteboard && _zoomboxController.isEnabled) {
+      _zoomboxController.setEnabled(false);
+    }
+    final page = _notebookController.currentPage;
+    final pageId = page.id;
+    _syncZoomboxPageSize();
     if (_lastActivePageId != pageId) {
       _lastActivePageId = pageId;
       if (_selectedObjectId.value != null) {
         _selectedObjectId.value = null;
       }
+    }
+  }
+
+  void _syncZoomboxPageSize({bool resetRect = false}) {
+    if (!_notebookController.hasPages || _notebookController.isWhiteboard) return;
+    final page = _notebookController.currentPage;
+    _zoomboxController.setPageSize(
+      Size(page.width, page.height),
+      resetRect: resetRect,
+    );
+  }
+
+  EditorPageLayoutMode get _effectiveLayoutMode =>
+      PageSpreadLayout.effectiveMode(
+        preferredMode: ref.read(editorToolProvider).pageLayoutMode,
+        isWhiteboard: _notebookController.isWhiteboard,
+      );
+
+  void _handlePreviousPageOrSpread() {
+    if (!_notebookController.hasPages || _notebookController.isWhiteboard) return;
+    if (_effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread) {
+      final prevIdx = PageSpreadLayout.previousSpreadPageIndex(
+        _notebookController.currentPageIndex,
+        _notebookController.pageCount,
+      );
+      if (prevIdx != null) {
+        _notebookController.selectPage(prevIdx);
+      }
+      return;
+    }
+    _notebookController.previousPage();
+  }
+
+  void _handleNextPageOrSpread() {
+    if (!_notebookController.hasPages || _notebookController.isWhiteboard) return;
+    if (_effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread) {
+      final nextIdx = PageSpreadLayout.nextSpreadPageIndex(
+        _notebookController.currentPageIndex,
+        _notebookController.pageCount,
+      );
+      if (nextIdx != null) {
+        _notebookController.selectPage(nextIdx);
+      }
+      return;
+    }
+    _notebookController.nextPage();
+  }
+
+  void _handleToggleZoombox() {
+    if (_notebookController.isWhiteboard || !_notebookController.hasPages) return;
+    _syncZoomboxPageSize();
+    _zoomboxController.toggleEnabled();
+  }
+
+  void _handleTogglePageLayoutMode() {
+    if (_notebookController.isWhiteboard) return;
+    ref.read(editorToolProvider.notifier).togglePageLayoutMode();
+  }
+
+  void _zoomBy(double factor) {
+    if (_effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread) {
+      _spreadKey.currentState?.zoomBy(factor);
+    } else {
+      _canvasKey.currentState?.zoomBy(factor);
+    }
+  }
+
+  void _resetViewport() {
+    if (_effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread) {
+      _spreadKey.currentState?.resetViewport();
+    } else {
+      _canvasKey.currentState?.resetViewport();
+    }
+  }
+
+  void _resetZoomInPlace() {
+    if (_effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread) {
+      _spreadKey.currentState?.resetZoomInPlace();
+    } else {
+      _canvasKey.currentState?.resetZoomInPlace();
     }
   }
 
@@ -238,6 +333,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     _notebookController.removeListener(_onNotebookChanged);
     _notebookController.dispose();
     _searchService.clearCache();
+    _zoomboxController.dispose();
     _zoomNotifier.dispose();
     _isThumbnailsOpen.dispose();
     _isSearchOpen.dispose();
@@ -879,6 +975,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         }
       },
     );
+    final preferredLayoutMode = ref.watch(
+      editorToolProvider.select((s) => s.pageLayoutMode),
+    );
     final isWideScreen = MediaQuery.sizeOf(context).width >= 900;
     final canPopToLibrary = Navigator.of(context).canPop();
 
@@ -912,39 +1011,79 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 );
               }
 
-              final editorWorkspace = Stack(
+              final effectiveLayoutMode = PageSpreadLayout.effectiveMode(
+                preferredMode: preferredLayoutMode,
+                isWhiteboard: _notebookController.isWhiteboard,
+              );
+
+              final editorCanvasStack = Stack(
                 children: [
-                  // Full-screen continuous multi-page interactive canvas
+                  // Full-screen continuous multi-page or two-page spread canvas
                   Positioned.fill(
                     child: ValueListenableBuilder<String?>(
                       valueListenable: _selectedObjectId,
-                      builder: (context, selectedObjectId, _) => PageCanvasView(
-                        key: _canvasKey,
-                        notebookController: _notebookController,
-                        templateRevision: _notebookController.templateRevision,
-                        zoomNotifier: _zoomNotifier,
-                        resolveImageFile: _notebookController.resolveImageFile,
-                        selectedObjectId: selectedObjectId,
-                        onSelectObject: (id) => _selectedObjectId.value = id,
-                        onLassoScreenshot: _handleLassoScreenshot,
-                        onLassoCopied: () {
-                          final l10n = AppLocalizations.of(context);
-                          if (l10n != null) {
-                            _showMessage(l10n.lassoCopiedMessage);
-                          }
-                        },
-                        onLassoCut: () {
-                          final l10n = AppLocalizations.of(context);
-                          if (l10n != null) {
-                            _showMessage(l10n.lassoCutMessage);
-                          }
-                        },
-                        onEditEquation: (page, eq) =>
-                            unawaited(_handleEditEquation(page, eq)),
-                        stylusSideButtonController: _stylusSideButtonController,
-                        onMultiFingerUndo: _handleMultiFingerUndo,
-                        onMultiFingerRedo: _handleMultiFingerRedo,
-                      ),
+                      builder: (context, selectedObjectId, _) {
+                        if (effectiveLayoutMode ==
+                            EditorPageLayoutMode.twoPageSpread) {
+                          return TwoPageSpreadView(
+                            key: _spreadKey,
+                            notebookController: _notebookController,
+                            templateRevision:
+                                _notebookController.templateRevision,
+                            zoomNotifier: _zoomNotifier,
+                            resolveImageFile:
+                                _notebookController.resolveImageFile,
+                            selectedObjectId: selectedObjectId,
+                            onSelectObject: (id) =>
+                                _selectedObjectId.value = id,
+                            onEditEquation: (page, eq) =>
+                                unawaited(_handleEditEquation(page, eq)),
+                            stylusSideButtonController:
+                                _stylusSideButtonController,
+                            onMultiFingerUndo: _handleMultiFingerUndo,
+                            onMultiFingerRedo: _handleMultiFingerRedo,
+                            activePageOverlayBuilder: (page, pageSize) =>
+                                ZoomboxOverlay(
+                              controller: _zoomboxController,
+                              pageSize: pageSize,
+                              zoomListenable: _zoomNotifier,
+                            ),
+                          );
+                        }
+                        return PageCanvasView(
+                          key: _canvasKey,
+                          notebookController: _notebookController,
+                          templateRevision:
+                              _notebookController.templateRevision,
+                          zoomNotifier: _zoomNotifier,
+                          resolveImageFile:
+                              _notebookController.resolveImageFile,
+                          selectedObjectId: selectedObjectId,
+                          onSelectObject: (id) => _selectedObjectId.value = id,
+                          onLassoScreenshot: _handleLassoScreenshot,
+                          onLassoCopied: () {
+                            final l10n = AppLocalizations.of(context);
+                            if (l10n != null) {
+                              _showMessage(l10n.lassoCopiedMessage);
+                            }
+                          },
+                          onLassoCut: () {
+                            final l10n = AppLocalizations.of(context);
+                            if (l10n != null) {
+                              _showMessage(l10n.lassoCutMessage);
+                            }
+                          },
+                          onEditEquation: (page, eq) =>
+                              unawaited(_handleEditEquation(page, eq)),
+                          stylusSideButtonController:
+                              _stylusSideButtonController,
+                          onMultiFingerUndo: _handleMultiFingerUndo,
+                          onMultiFingerRedo: _handleMultiFingerRedo,
+                          zoomboxController: _notebookController.isWhiteboard
+                              ? null
+                              : _zoomboxController,
+                        );
+                      },
                     ),
                   ),
 
@@ -1022,6 +1161,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                               _isThumbnailsOpen,
                               _isSearchOpen,
                               _isMinimapOpen,
+                              _zoomboxController,
                             ]),
                             builder: (context, _) => EditorToolbar(
                               notebookController: _notebookController,
@@ -1053,8 +1193,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                               onExportPdf: _handleExportPdf,
                               onBackToLibrary:
                                   canPopToLibrary ? _handleBackToLibrary : null,
-                              onResetZoom: () =>
-                                  _canvasKey.currentState?.resetViewport(),
+                              onResetZoom: _resetViewport,
                               onShowShortcuts: () =>
                                   unawaited(_handleShowShortcutsHelp()),
                               isMinimapVisible: _isMinimapOpen.value,
@@ -1064,6 +1203,19 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                               onToggleMinimap: _notebookController.isWhiteboard
                                   ? _handleToggleMinimap
                                   : null,
+                              isZoomboxEnabled:
+                                  !_notebookController.isWhiteboard &&
+                                      _zoomboxController.isEnabled,
+                              onToggleZoombox: _notebookController.isWhiteboard
+                                  ? null
+                                  : _handleToggleZoombox,
+                              effectiveLayoutMode: effectiveLayoutMode,
+                              onTogglePageLayoutMode:
+                                  _notebookController.isWhiteboard
+                                      ? null
+                                      : _handleTogglePageLayoutMode,
+                              onPreviousPage: _handlePreviousPageOrSpread,
+                              onNextPage: _handleNextPageOrSpread,
                             ),
                           ),
                         );
@@ -1202,14 +1354,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                           onToggleLockZoom: () => ref
                               .read(editorToolProvider.notifier)
                               .toggleLockZoom(),
-                          onZoomOut: () =>
-                              _canvasKey.currentState?.zoomBy(0.85),
-                          onZoomIn: () =>
-                              _canvasKey.currentState?.zoomBy(1.18),
-                          onResetZoomInPlace: () =>
-                              _canvasKey.currentState?.resetZoomInPlace(),
-                          onFitPage: () =>
-                              _canvasKey.currentState?.resetViewport(),
+                          onZoomOut: () => _zoomBy(0.85),
+                          onZoomIn: () => _zoomBy(1.18),
+                          onResetZoomInPlace: _resetZoomInPlace,
+                          onFitPage: _resetViewport,
                         );
                       },
                     ),
@@ -1246,6 +1394,62 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                               : const SizedBox.shrink(),
                         ),
                       ),
+                    ),
+                ],
+              );
+
+              final viewportHeight = MediaQuery.sizeOf(context).height;
+              final zoomboxHeight = (viewportHeight * 0.34).clamp(200.0, 340.0);
+
+              final editorWorkspace = Column(
+                children: [
+                  Expanded(child: editorCanvasStack),
+                  if (!_notebookController.isWhiteboard)
+                    ListenableBuilder(
+                      listenable: _zoomboxController,
+                      builder: (context, _) {
+                        if (!_zoomboxController.isEnabled ||
+                            !_notebookController.hasPages) {
+                          return const SizedBox.shrink();
+                        }
+                        final l10n = AppLocalizations.of(context)!;
+                        return SizedBox(
+                          height: zoomboxHeight,
+                          child: Consumer(
+                            builder: (context, ref, _) {
+                              final toolState = ref.watch(editorToolProvider);
+                              return ZoomboxPanel(
+                                controller: _zoomboxController,
+                                page: _notebookController.currentPage,
+                                toolState: toolState,
+                                zoomNotifier: _zoomNotifier,
+                                resolveImageFile:
+                                    _notebookController.resolveImageFile,
+                                labels: ZoomboxPanelLabels(
+                                  title: l10n.zoomboxTitle,
+                                  moveLeftTooltip: l10n.zoomboxMoveLeftTooltip,
+                                  moveRightTooltip:
+                                      l10n.zoomboxMoveRightTooltip,
+                                  carriageReturnTooltip:
+                                      l10n.zoomboxCarriageReturnTooltip,
+                                  autoAdvanceTooltip:
+                                      l10n.zoomboxAutoAdvanceTooltip,
+                                  autoAdvanceLabel:
+                                      l10n.zoomboxAutoAdvanceLabel,
+                                  zoomOutTooltip: l10n.zoomboxZoomOutTooltip,
+                                  zoomInTooltip: l10n.zoomboxZoomInTooltip,
+                                  closeTooltip: l10n.zoomboxCloseTooltip,
+                                ),
+                                onClose: () =>
+                                    _zoomboxController.setEnabled(false),
+                                onEraseAutoDeselect: () => ref
+                                    .read(editorToolProvider.notifier)
+                                    .returnToPreviousWritingTool(),
+                              );
+                            },
+                          ),
+                        );
+                      },
                     ),
                 ],
               );
