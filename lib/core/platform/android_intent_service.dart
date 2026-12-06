@@ -12,6 +12,13 @@ import '../../features/library/domain/notebook.dart';
 /// intents with Dart.
 const String kAndroidIntentsChannelName = 'inknotes/android_intents';
 
+/// Error code emitted by Android `MainActivity` when one or more shared files
+/// exceed the 100 MB incoming-intent size cap.
+const String kAndroidIntentErrorFileTooLarge = 'file_too_large';
+
+/// Default maximum incoming-intent file size in megabytes enforced on Android.
+const int kAndroidIntentMaxFileSizeMb = 100;
+
 /// Normalized category of files delivered by an Android incoming intent.
 enum IncomingIntentKind {
   pdf,
@@ -94,24 +101,35 @@ final class IncomingIntentPayload {
     required this.action,
     required this.files,
     required this.kind,
+    this.errorCode,
+    this.maxSizeMb,
+    this.oversizedFileNames = const <String>[],
   });
 
   final String action;
   final List<IncomingIntentFile> files;
   final IncomingIntentKind kind;
+  final String? errorCode;
+  final int? maxSizeMb;
+  final List<String> oversizedFileNames;
 
   bool get isEmpty => files.isEmpty;
+
+  bool get hasOversizedFiles =>
+      errorCode == kAndroidIntentErrorFileTooLarge ||
+      oversizedFileNames.isNotEmpty;
+
+  bool get hasActionableContent => files.isNotEmpty || hasOversizedFiles;
 
   /// Safely parses a platform-channel map into an [IncomingIntentPayload].
   ///
   /// Strips any `android.intent.action.` prefix from `action`, keeps only valid
-  /// PDF or image files, prioritizes PDFs if any are present, and returns
-  /// `null` when the payload is malformed or contains no supported files.
+  /// PDF or image files, prioritizes PDFs if any are present, preserves
+  /// `file_too_large` error details when an incoming file exceeds the 100 MB
+  /// limit, and returns `null` when malformed or carrying neither files nor
+  /// actionable errors.
   static IncomingIntentPayload? fromMap(Object? raw) {
     if (raw is! Map) return null;
-
-    final rawFiles = raw['files'];
-    if (rawFiles is! List) return null;
 
     const actionPrefix = 'android.intent.action.';
     final rawAction = raw['action'];
@@ -124,16 +142,37 @@ final class IncomingIntentPayload {
       action = 'SEND';
     }
 
+    final rawErrorCode = raw['errorCode'];
+    final errorCode = rawErrorCode is String && rawErrorCode.trim().isNotEmpty
+        ? rawErrorCode.trim()
+        : null;
+    final rawMaxSizeMb = raw['maxSizeMb'];
+    final maxSizeMb = rawMaxSizeMb is num ? rawMaxSizeMb.toInt() : null;
+    final oversizedFileNames = <String>[];
+    final rawOversized = raw['oversizedFiles'];
+    if (rawOversized is List) {
+      for (final item in rawOversized) {
+        if (item is String && item.trim().isNotEmpty) {
+          oversizedFileNames.add(item.trim());
+        }
+      }
+    }
+
     final pdfFiles = <IncomingIntentFile>[];
     final imageFiles = <IncomingIntentFile>[];
-    for (final entry in rawFiles) {
-      final file = IncomingIntentFile.fromMap(entry);
-      if (file == null) continue;
-      if (file.isPdf) {
-        pdfFiles.add(file);
-      } else if (file.isImage) {
-        imageFiles.add(file);
+    final rawFiles = raw['files'];
+    if (rawFiles is List) {
+      for (final entry in rawFiles) {
+        final file = IncomingIntentFile.fromMap(entry);
+        if (file == null) continue;
+        if (file.isPdf) {
+          pdfFiles.add(file);
+        } else if (file.isImage) {
+          imageFiles.add(file);
+        }
       }
+    } else if (errorCode == null && oversizedFileNames.isEmpty) {
+      return null;
     }
 
     if (pdfFiles.isNotEmpty) {
@@ -141,6 +180,9 @@ final class IncomingIntentPayload {
         action: action,
         files: List<IncomingIntentFile>.unmodifiable(pdfFiles),
         kind: IncomingIntentKind.pdf,
+        errorCode: errorCode,
+        maxSizeMb: maxSizeMb,
+        oversizedFileNames: List<String>.unmodifiable(oversizedFileNames),
       );
     }
     if (imageFiles.isNotEmpty) {
@@ -148,6 +190,20 @@ final class IncomingIntentPayload {
         action: action,
         files: List<IncomingIntentFile>.unmodifiable(imageFiles),
         kind: IncomingIntentKind.images,
+        errorCode: errorCode,
+        maxSizeMb: maxSizeMb,
+        oversizedFileNames: List<String>.unmodifiable(oversizedFileNames),
+      );
+    }
+    if (errorCode == kAndroidIntentErrorFileTooLarge ||
+        oversizedFileNames.isNotEmpty) {
+      return IncomingIntentPayload(
+        action: action,
+        files: const <IncomingIntentFile>[],
+        kind: IncomingIntentKind.pdf,
+        errorCode: errorCode ?? kAndroidIntentErrorFileTooLarge,
+        maxSizeMb: maxSizeMb ?? kAndroidIntentMaxFileSizeMb,
+        oversizedFileNames: List<String>.unmodifiable(oversizedFileNames),
       );
     }
     return null;
@@ -205,7 +261,9 @@ final class AndroidIntentService {
   Future<void> _handleMethodCall(MethodCall call) async {
     if (call.method != 'onNewIntent') return;
     final payload = IncomingIntentPayload.fromMap(call.arguments);
-    if (payload != null && !payload.isEmpty && !_controller.isClosed) {
+    if (payload != null &&
+        payload.hasActionableContent &&
+        !_controller.isClosed) {
       _controller.add(payload);
     }
   }

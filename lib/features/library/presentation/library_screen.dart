@@ -10,6 +10,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../l10n/l10n_helpers.dart';
 import '../../editor/domain/page_objects.dart';
 import '../../editor/presentation/editor_screen.dart';
+import '../../sync/presentation/widgets/sync_settings_dialog.dart';
 import '../data/notebook_export_helper.dart';
 import '../data/pdf_export_service.dart';
 import '../domain/folder.dart';
@@ -73,14 +74,23 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   Future<void> _checkInitialIntent(AndroidIntentService intentService) async {
     final payload = await intentService.getInitialIntent();
-    if (!mounted || payload == null || payload.isEmpty) return;
+    if (!mounted || payload == null || !payload.hasActionableContent) return;
     await _handleIncomingIntent(payload);
   }
 
   Future<void> _handleIncomingIntent(IncomingIntentPayload payload) async {
-    if (!mounted || _isBusy || payload.isEmpty) return;
+    if (!mounted || _isBusy || !payload.hasActionableContent) return;
     final l10n = AppLocalizations.of(context);
     if (l10n == null) return;
+
+    if (payload.hasOversizedFiles && payload.isEmpty) {
+      _showMessage(
+        l10n.intentFileTooLargeMessage(
+          payload.maxSizeMb ?? kAndroidIntentMaxFileSizeMb,
+        ),
+      );
+      return;
+    }
 
     setState(() => _isBusy = true);
     try {
@@ -94,7 +104,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       if (!mounted || result == null) return;
 
       final primaryNotebook = result.primaryNotebook;
-      if (result.kind == IncomingIntentKind.pdf && primaryNotebook != null) {
+      if (payload.hasOversizedFiles) {
+        _showMessage(
+          l10n.intentFileTooLargeMessage(
+            payload.maxSizeMb ?? kAndroidIntentMaxFileSizeMb,
+          ),
+        );
+      } else if (result.kind == IncomingIntentKind.pdf &&
+          primaryNotebook != null) {
         _showMessage(l10n.intentImportedPdfMessage(primaryNotebook.title));
       } else if (result.kind == IncomingIntentKind.images &&
           result.importedCount > 0) {
@@ -560,7 +577,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       context: context,
       builder: (_) => SettingsDialog(
         onOpenBackups: _handleShowBackupDialog,
+        onOpenSync: _handleShowSyncDialog,
       ),
+    );
+  }
+
+  Future<void> _handleShowSyncDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => const SyncSettingsDialog(),
     );
   }
 

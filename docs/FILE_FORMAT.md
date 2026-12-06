@@ -31,12 +31,27 @@ By default, InkNotes stores data under `<ApplicationSupportDir>/ink_notes/` (res
 - **Canonical POSIX separators:** All relative paths persisted in SQLite (`ink_file_rel_path`, `source_pdf_rel_path`) and sidecar JSON (`imageRelPath`) are written with POSIX `/` separators via `path.posix.join` (for example, `notebooks/<notebookId>/pages/<pageId>.ink`).
 - **Legacy Windows read compatibility:** `AppDirectories.normalizeRelativePath` splits incoming paths on `[/\\]+` and re-joins with `/` before resolving against the host OS path separator, so legacy Windows `\` records open cleanly on Linux, macOS, and Android.
 
-### Atomic Write Strategy
+### Atomic Write Strategy & Recovery Companion Files
 
-To prevent truncated files on crash or power loss, persistent writes follow a temp-file swap pattern:
+To prevent truncated files on crash or power loss, persistent writes in `PageStorageService` follow an atomic temp-file swap with rolling backups:
 
-1. Write the complete payload to `<target>.tmp` with `flush: true`.
-2. Replace `<target>` via atomic rename (deleting an existing `<target>` first where required on Windows, or falling back to direct write + `.tmp` cleanup in `EditorPreferencesStore` if rename over an existing file fails).
+1. Write and flush (`flush: true`) the complete payload to `<target>.tmp`.
+2. Preserve the previous known-good `<target>` as a rolling `<target>.bak` copy (when enabled).
+3. Replace `<target>` via direct atomic `rename` (with safe delete+rename / copy fallback on Windows when overwriting an existing file).
+
+#### Companion Recovery & Quarantine Files
+
+| Suffix | Lifecycle & Purpose |
+| :--- | :--- |
+| `<file>.tmp` | Staging file written before atomic swap. If `<target>` is missing on read and a non-empty `<target>.tmp` exists, `PageStorageService.recoverOrphanTempFile` automatically promotes it to `<target>`. |
+| `<file>.bak` | Rolling snapshot of the last known-good version of `<target>`. Used to automatically restore a corrupt `.ink` file when the backup validates cleanly through `InkBinaryCodec.decodeZlib`. |
+| `<file>.corrupt.<timestamp>` | Quarantine copy created only when a `.ink` payload fails structural/codec decoding (`FormatException` / `RangeError`). Oversized files that exceed the `128 MB` `InkBinaryCodec.maxDecompressedBytes` safety cap throw `InkPayloadTooLargeException` and are **never** quarantined or overwritten. |
+
+Permanent page purge (`PageStorageService.deletePageFile`) removes `.ink`, `.json`, and all companion `.bak`, `.tmp`, and `.corrupt.*` files for that page.
+
+### Android Application ID & Storage Isolation
+
+Starting from **M17.5**, the canonical Android package / `applicationId` is **`io.github.paoloojs.inknotes`** (with `android:allowBackup="false"` and `android:hasFragileUserData="true"` in `AndroidManifest.xml`), ensuring local SQLite and notebook directories are never silently backed up or overwritten in an inconsistent state by OS cloud backup.
 
 ---
 
@@ -116,7 +131,7 @@ Points are stored as raw little-endian `float32` 5-tuples without delta encoding
 
 ### 2.5 Decoder Hardening & Backwards-Compatibility Rules
 
-- **Strict validation:** `InkBinaryCodec.decode` validates minimum header size (`>= 10` bytes), exact `"INK1"` magic bytes, supported version (`1..currentVersion`), upper bounds on `strokeCount` and `ptCount` against remaining payload bytes, and per-field byte availability. Malformed or truncated payloads throw `FormatException`.
+- **Strict validation:** `InkBinaryCodec.decode` validates minimum header size (`>= 10` bytes), exact `"INK1"` magic bytes, supported version (`1..currentVersion`), upper bounds on `strokeCount` and `ptCount` against remaining payload bytes, finite/bounded `float32` values, and per-field byte availability. Malformed or truncated payloads throw `FormatException`. `InkBinaryCodec.decompressZlibBounded` enforces a `128 MB` (`maxDecompressedBytes`) safety limit and throws a dedicated `InkPayloadTooLargeException` when exceeded.
 - **Additive evolution:** `InkBinaryCodec` always decodes v1, v2, and v3 losslessly. Future schema additions must increment `currentVersion`, guard new fields behind `version >= N` checks with sensible defaults for older files, and preserve all legacy readers intact.
 
 ---

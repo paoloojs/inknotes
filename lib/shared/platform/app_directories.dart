@@ -40,6 +40,16 @@ final class AppDirectories {
     return File(p.join(root.path, 'preferences.json'));
   }
 
+  Future<File> syncPreferencesFile() async {
+    final root = await rootDir();
+    return File(p.join(root.path, 'sync_preferences.json'));
+  }
+
+  Future<File> syncStateFile() async {
+    final root = await rootDir();
+    return File(p.join(root.path, 'sync_state.json'));
+  }
+
   Future<Directory> backupsDir() async {
     final root = await rootDir();
     final dir = Directory(p.join(root.path, 'backups'));
@@ -58,9 +68,25 @@ final class AppDirectories {
     return dir;
   }
 
+  static final RegExp _windowsDrivePrefix = RegExp(r'^[a-zA-Z]:');
+  static final RegExp _separatorPattern = RegExp(r'[/\\]+');
+
   Future<Directory> notebookDir(String notebookId) async {
+    final normalizedId = normalizeRelativePath(notebookId);
+    if (normalizedId.isEmpty ||
+        normalizedId.contains('/') ||
+        notebookId.contains('/') ||
+        notebookId.contains(r'\')) {
+      throw FormatException('Invalid notebookId: "$notebookId"');
+    }
     final base = await notebooksDir();
-    final dir = Directory(p.join(base.path, notebookId));
+    final candidatePath = p.join(base.path, normalizedId);
+    if (!p.isWithin(p.canonicalize(base.path), p.canonicalize(candidatePath))) {
+      throw FormatException(
+        'Resolved notebook directory escapes notebooks root: "$notebookId"',
+      );
+    }
+    final dir = Directory(candidatePath);
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
@@ -86,24 +112,60 @@ final class AppDirectories {
   }
 
   /// Normalizes a persisted relative path to canonical POSIX `/` separators,
-  /// ensuring cross-platform compatibility between Windows and Android/Unix.
+  /// ensuring cross-platform compatibility between Windows and Android/Unix
+  /// while rejecting path-traversal, absolute, drive-prefixed, or NUL paths.
   static String normalizeRelativePath(String relPath) {
-    final segments = relPath
-        .split(RegExp(r'[/\\]+'))
-        .where((segment) => segment.isNotEmpty)
-        .toList(growable: false);
+    if (relPath.contains('\u0000')) {
+      throw FormatException(
+        'Relative path must not contain NUL bytes: "$relPath"',
+      );
+    }
+    if (_windowsDrivePrefix.hasMatch(relPath)) {
+      throw FormatException(
+        'Relative path must not start with a drive letter: "$relPath"',
+      );
+    }
+    if (relPath.startsWith('/') || relPath.startsWith(r'\')) {
+      throw FormatException(
+        'Relative path must not be absolute: "$relPath"',
+      );
+    }
+    final segments = <String>[];
+    for (final segment in relPath.split(_separatorPattern)) {
+      if (segment == '..') {
+        throw FormatException(
+          'Relative path must not contain parent traversal (".."): "$relPath"',
+        );
+      }
+      if (segment.isEmpty || segment == '.') {
+        continue;
+      }
+      segments.add(segment);
+    }
     if (segments.isEmpty) return '';
     return p.posix.joinAll(segments);
   }
 
   /// Resolves a persisted relative path (accepting both canonical POSIX `/`
   /// and legacy Windows `\` separators) into an absolute [File] under [rootDir].
+  ///
+  /// Throws [FormatException] if [relPath] is absolute, contains `..`
+  /// traversal, drive prefixes, NUL bytes, or resolves outside [rootDir].
   Future<File> resolveRelativeFile(String relPath) async {
-    final root = await rootDir();
     final normalized = normalizeRelativePath(relPath);
+    final root = await rootDir();
     if (normalized.isEmpty) {
       return File(root.path);
     }
-    return File(p.joinAll(<String>[root.path, ...p.posix.split(normalized)]));
+    final candidatePath = p.joinAll(<String>[
+      root.path,
+      ...p.posix.split(normalized),
+    ]);
+    if (!p.isWithin(p.canonicalize(root.path), p.canonicalize(candidatePath))) {
+      throw FormatException(
+        'Resolved path escapes storage root: "$relPath"',
+      );
+    }
+    return File(candidatePath);
   }
 }

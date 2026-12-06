@@ -1976,4 +1976,141 @@ class AppLocalizationsEn extends AppLocalizations {
   String intentImportErrorMessage(String error) {
     return 'Could not import shared file: $error';
   }
+
+  @override
+  String intentFileTooLargeMessage(int maxMb) {
+    return 'Shared file exceeds the $maxMb MB import limit and could not be imported.';
+  }
+
+  @override
+  String get saveStatusFailed => 'Save failed';
+
+  @override
+  String get saveStatusRetry => 'Retry';
+
+  @override
+  String pageCorruptRestoredMessage(int page) {
+    return 'Page $page ink file was corrupted and automatically restored from backup.';
+  }
+
+  @override
+  String pageCorruptQuarantinedMessage(int page) {
+    return 'Page $page ink file was corrupted and moved to quarantine.';
+  }
+
+  @override
+  String pagePayloadTooLargeMessage(int page, int maxMb) {
+    return 'Page $page ink file exceeds the $maxMb MB safety limit and was left untouched on disk.';
+  }
+
+  @override
+  String get settingsSyncTitle => 'Sync & Portable Backup';
+
+  @override
+  String get settingsSyncSub =>
+      'Export/import .inkpack archives, Syncthing folder, or manual WebDAV sync';
+
+  @override
+  String get syncDialogTitle => 'Sync & Portable Backup';
+
+  @override
+  String get syncOfflineFirstNotice =>
+      'Offline-first: InkNotes never sends background network traffic. Sync runs only when you tap Sync Now.';
+
+  @override
+  String get syncInkpackSectionTitle => 'Portable Archive (.inkpack)';
+
+  @override
+  String get syncInkpackSectionHint =>
+      'Lossless ZIP backup of notebooks, strokes, PDFs, and images with SHA-256 integrity checks.';
+
+  @override
+  String get syncExportLibraryButton => 'Export Library (.inkpack)';
+
+  @override
+  String get syncImportArchiveButton => 'Import .inkpack';
+
+  @override
+  String syncExportSuccess(int notebooks, int pages, String path) {
+    return 'Exported $notebooks notebook(s) and $pages page(s) to $path';
+  }
+
+  @override
+  String syncImportSuccess(int notebooks, int pages) {
+    return 'Imported $notebooks notebook(s) ($pages page(s))';
+  }
+
+  @override
+  String get syncModeSectionTitle => 'Cross-Device Sync Provider';
+
+  @override
+  String get syncModeDisabled => 'Off (Local Only)';
+
+  @override
+  String get syncModeSyncthing => 'Syncthing Folder';
+
+  @override
+  String get syncModeWebDav => 'WebDAV (Manual)';
+
+  @override
+  String get syncSyncthingFolderLabel => 'External sync folder path';
+
+  @override
+  String get syncSyncthingPickFolder => 'Choose folder';
+
+  @override
+  String get syncSyncthingHint =>
+      'Syncs notebook manifests and pages safely while keeping library.sqlite strictly local.';
+
+  @override
+  String get syncWebDavUrlLabel => 'WebDAV Server URL (HTTPS)';
+
+  @override
+  String get syncWebDavUrlHint =>
+      'https://cloud.example.com/remote.php/dav/files/user/';
+
+  @override
+  String get syncWebDavUsernameLabel => 'Username';
+
+  @override
+  String get syncWebDavPasswordLabel => 'Password (session memory only)';
+
+  @override
+  String get syncWebDavPasswordHint => 'Never saved in plaintext on disk';
+
+  @override
+  String get syncTestConnectionButton => 'Test Connection';
+
+  @override
+  String get syncNowButton => 'Sync Now';
+
+  @override
+  String get syncConnectionOk => 'Connection succeeded';
+
+  @override
+  String syncConnectionFailed(String error) {
+    return 'Connection failed: $error';
+  }
+
+  @override
+  String syncCompletedSummary(int uploaded, int downloaded, int conflicts) {
+    return 'Sync complete: $uploaded uploaded, $downloaded downloaded, $conflicts conflict copy(ies)';
+  }
+
+  @override
+  String syncErrorMessage(String error) {
+    return 'Sync error: $error';
+  }
+
+  @override
+  String syncLastSyncedLabel(String time) {
+    return 'Last synced: $time';
+  }
+
+  @override
+  String get syncNeverSyncedLabel => 'Not synced yet';
+
+  @override
+  String get syncMissingConfigError =>
+      'Configure a valid folder or server URL first';
 }

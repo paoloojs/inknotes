@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../../../../core/ink_engine/ink_engine.dart';
 import '../../../library/data/library_repository.dart';
 import '../../../library/data/page_storage_service.dart';
 import '../../../library/data/pdf_password_store.dart';
@@ -10,9 +11,31 @@ import '../../../library/domain/notebook.dart';
 import '../../../library/domain/page_record.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
+import '../../domain/page_objects.dart';
 import '../../rendering/page_cache_budget.dart';
 import '../../rendering/page_ink_cache.dart';
 import 'notebook_pdf_coordinator.dart';
+
+/// Notice emitted when a persisted page `.ink` payload was found corrupt
+/// (and either restored from backup or quarantined) or exceeded the safety
+/// decompression cap (left untouched on disk) during lazy hydration.
+final class PageCorruptionNotice {
+  const PageCorruptionNotice({
+    required this.pageId,
+    required this.pageIndex,
+    required this.restoredFromBackup,
+    this.quarantinedPath,
+    this.payloadTooLarge = false,
+    this.maxAllowedBytes,
+  });
+
+  final String pageId;
+  final int pageIndex;
+  final bool restoredFromBackup;
+  final String? quarantinedPath;
+  final bool payloadTooLarge;
+  final int? maxAllowedBytes;
+}
 
 /// Result of loading persisted notebook metadata and lightweight page stubs.
 final class LoadedNotebookStubs {
@@ -142,6 +165,7 @@ final class NotebookHydrationCoordinator {
     required LibraryRepository? repository,
     required bool Function() isDisposed,
     required VoidCallback onMetadataChanged,
+    void Function(PageCorruptionNotice notice)? onPageCorrupted,
   }) {
     if (notebookId == null ||
         repository == null ||
@@ -163,25 +187,66 @@ final class NotebookHydrationCoordinator {
 
     final future = () async {
       try {
-        final strokesFuture = repository.storage.loadPageStrokes(inkRelPath);
-        final sidecarFuture = repository.loadPageSidecar(
-          notebookId: notebookId,
-          pageId: page.id,
-        );
-        final strokes = await strokesFuture;
+        final strokesFuture = () async {
+          try {
+            return await repository.storage
+                .loadPageStrokesWithRecovery(inkRelPath);
+          } catch (e) {
+            debugPrint('Page stroke hydration error (${page.id}): $e');
+            return const PageInkLoadResult(strokes: <Stroke>[]);
+          }
+        }();
+        final sidecarFuture = () async {
+          try {
+            return await repository.loadPageSidecar(
+              notebookId: notebookId,
+              pageId: page.id,
+            );
+          } catch (e) {
+            debugPrint('Page sidecar hydration error (${page.id}): $e');
+            return PageSidecarData.empty;
+          }
+        }();
+
+        final loadResult = await strokesFuture;
         final sidecar = await sidecarFuture;
         if (isDisposed()) return;
 
         final metadataChanged = runWhileHydrating(
           page.id,
           () => page.hydrateFromStorage(
-            strokes: strokes,
+            strokes: loadResult.strokes,
             sidecar: sidecar,
           ),
         );
 
+        if ((loadResult.wasCorrupted || loadResult.payloadTooLarge) &&
+            !isDisposed()) {
+          onPageCorrupted?.call(
+            PageCorruptionNotice(
+              pageId: page.id,
+              pageIndex: index,
+              restoredFromBackup: loadResult.restoredFromBackup,
+              quarantinedPath: loadResult.quarantinedCorruptPath,
+              payloadTooLarge: loadResult.payloadTooLarge,
+              maxAllowedBytes: loadResult.maxAllowedBytes,
+            ),
+          );
+        }
+
         if (metadataChanged && !isDisposed()) {
           onMetadataChanged();
+        }
+      } catch (e) {
+        debugPrint('Page hydration unexpected error (${page.id}): $e');
+        if (!isDisposed() && !page.isHydrated) {
+          runWhileHydrating(
+            page.id,
+            () => page.hydrateFromStorage(
+              strokes: const <Stroke>[],
+              sidecar: PageSidecarData.empty,
+            ),
+          );
         }
       } finally {
         unawaited(_inFlightHydrations.remove(page.id));
@@ -203,6 +268,7 @@ final class NotebookHydrationCoordinator {
     required LibraryRepository? repository,
     required bool Function() isDisposed,
     required VoidCallback onMetadataChanged,
+    void Function(PageCorruptionNotice notice)? onPageCorrupted,
   }) async {
     if (pages.isEmpty || isDisposed()) return;
     final clamped = centerIndex.clamp(0, pages.length - 1);
@@ -218,6 +284,7 @@ final class NotebookHydrationCoordinator {
       repository: repository,
       isDisposed: isDisposed,
       onMetadataChanged: onMetadataChanged,
+      onPageCorrupted: onPageCorrupted,
     );
     final neighborLoads = <Future<void>>[];
     for (var i = start; i <= end; i++) {
@@ -230,6 +297,7 @@ final class NotebookHydrationCoordinator {
           repository: repository,
           isDisposed: isDisposed,
           onMetadataChanged: onMetadataChanged,
+          onPageCorrupted: onPageCorrupted,
         ),
       );
     }
@@ -246,6 +314,7 @@ final class NotebookHydrationCoordinator {
     required LibraryRepository? repository,
     required bool Function() isDisposed,
     required VoidCallback onMetadataChanged,
+    void Function(PageCorruptionNotice notice)? onPageCorrupted,
   }) async {
     if (notebookId == null || repository == null || isDisposed()) return;
     for (var i = 0; i < pages.length; i++) {
@@ -257,6 +326,7 @@ final class NotebookHydrationCoordinator {
           repository: repository,
           isDisposed: isDisposed,
           onMetadataChanged: onMetadataChanged,
+          onPageCorrupted: onPageCorrupted,
         );
       }
     }

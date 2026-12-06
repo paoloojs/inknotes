@@ -1,9 +1,31 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import '../models/stroke.dart';
 import '../models/stroke_point.dart';
 import '../models/stroke_style.dart';
+
+/// Thrown when a compressed `.ink` payload expands beyond the configured
+/// decompressed byte safety limit.
+///
+/// Intentionally does **not** extend [FormatException] so callers can
+/// distinguish oversized legitimate canvases from corrupt/truncated payloads
+/// without quarantining or overwriting valid user files.
+final class InkPayloadTooLargeException implements Exception {
+  const InkPayloadTooLargeException({
+    required this.maxBytes,
+    required this.observedBytes,
+  });
+
+  final int maxBytes;
+  final int observedBytes;
+
+  @override
+  String toString() =>
+      'InkPayloadTooLargeException: Decompressed ink payload '
+      '($observedBytes bytes) exceeds maximum allowed size ($maxBytes bytes).';
+}
 
 /// Compact, versioned pure-Dart binary codec for page strokes (`INK1`).
 ///
@@ -15,9 +37,60 @@ abstract final class InkBinaryCodec {
   static const List<int> _magic = <int>[0x49, 0x4E, 0x4B, 0x31]; // "INK1"
   static const int currentVersion = 3;
 
+  static const int maxDecompressedBytes = 128 * 1024 * 1024;
+  static const double maxAbsCoordinate = 1e7;
+  static const double maxBaseWidth = 500.0;
+  static const int _zlibChunkSize = 16 * 1024;
+
   static const int _flagSimulatePressure = 1 << 0;
   static const int _flagColorFollowsTheme = 1 << 1;
   static const int _flagUniformShape = 1 << 2;
+
+  /// Decompresses a ZLib-encoded ink payload in 16 KB chunks while strictly
+  /// bounding cumulative decompressed bytes to [maxBytes].
+  ///
+  /// Throws [InkPayloadTooLargeException] if cumulative decompressed output
+  /// exceeds [maxBytes], or [FormatException] if the stream is malformed.
+  static Uint8List decompressZlibBounded(
+    List<int> compressed, {
+    int maxBytes = maxDecompressedBytes,
+  }) {
+    if (maxBytes < 0) {
+      throw ArgumentError.value(maxBytes, 'maxBytes', 'Must be non-negative');
+    }
+    if (compressed.isEmpty) {
+      throw const FormatException('Compressed ink payload is empty.');
+    }
+    final outputSink = _BoundedBytesSink(maxBytes);
+    final inputSink = ZLibDecoder().startChunkedConversion(outputSink);
+    try {
+      for (var offset = 0; offset < compressed.length; offset += _zlibChunkSize) {
+        final end = offset + _zlibChunkSize < compressed.length
+            ? offset + _zlibChunkSize
+            : compressed.length;
+        final chunk = compressed is Uint8List
+            ? Uint8List.sublistView(compressed, offset, end)
+            : compressed.sublist(offset, end);
+        inputSink.add(chunk);
+      }
+      inputSink.close();
+      return outputSink.takeBytes();
+    } on InkPayloadTooLargeException {
+      rethrow;
+    } on FormatException {
+      rethrow;
+    } on Object catch (e) {
+      throw FormatException('Failed to decompress ZLib ink payload: $e');
+    }
+  }
+
+  /// Decompresses a ZLib-encoded `INK1` payload with bounded output size and
+  /// decodes its strokes.
+  static List<Stroke> decodeZlib(
+    List<int> compressed, {
+    int maxBytes = maxDecompressedBytes,
+  }) =>
+      decode(decompressZlibBounded(compressed, maxBytes: maxBytes));
 
   static Uint8List encode(List<Stroke> strokes) {
     final builder = BytesBuilder(copy: false);
@@ -168,6 +241,26 @@ abstract final class InkBinaryCodec {
         offset += 4;
       }
 
+      if (!baseWidth.isFinite ||
+          baseWidth <= 0.0 ||
+          baseWidth > maxBaseWidth) {
+        throw FormatException(
+          'Invalid ink binary stroke baseWidth ($baseWidth) for stroke "$id".',
+        );
+      }
+      if (!opacity.isFinite || opacity < 0.0 || opacity > 1.0) {
+        throw FormatException(
+          'Invalid ink binary stroke opacity ($opacity) for stroke "$id".',
+        );
+      }
+      if (!smoothing.isFinite ||
+          !streamline.isFinite ||
+          !pressureSensitivity.isFinite) {
+        throw FormatException(
+          'Non-finite ink binary style parameter for stroke "$id".',
+        );
+      }
+
       final flags = data.getUint8(offset++);
       final simulatePressure = (flags & _flagSimulatePressure) != 0;
       final colorFollowsTheme =
@@ -204,6 +297,29 @@ abstract final class InkBinaryCodec {
         final tiltX = data.getFloat32(offset + 12, Endian.little);
         final tiltY = data.getFloat32(offset + 16, Endian.little);
         offset += bytesPerPoint;
+
+        if (!x.isFinite ||
+            !y.isFinite ||
+            x.abs() > maxAbsCoordinate ||
+            y.abs() > maxAbsCoordinate) {
+          throw FormatException(
+            'Invalid ink binary point coordinates ($x, $y) at point $i of '
+            'stroke "$id".',
+          );
+        }
+        if (!pressure.isFinite || pressure < 0.0 || pressure > 10.0) {
+          throw FormatException(
+            'Invalid ink binary point pressure ($pressure) at point $i of '
+            'stroke "$id".',
+          );
+        }
+        if (!tiltX.isFinite || !tiltY.isFinite) {
+          throw FormatException(
+            'Non-finite ink binary point tilt ($tiltX, $tiltY) at point $i of '
+            'stroke "$id".',
+          );
+        }
+
         points.add(
           StrokePoint(
             x: x,
@@ -239,4 +355,29 @@ abstract final class InkBinaryCodec {
 
     return strokes;
   }
+}
+
+final class _BoundedBytesSink implements Sink<List<int>> {
+  _BoundedBytesSink(this.maxBytes);
+
+  final int maxBytes;
+  final BytesBuilder _builder = BytesBuilder(copy: false);
+  int _totalBytes = 0;
+
+  @override
+  void add(List<int> data) {
+    _totalBytes += data.length;
+    if (_totalBytes > maxBytes) {
+      throw InkPayloadTooLargeException(
+        maxBytes: maxBytes,
+        observedBytes: _totalBytes,
+      );
+    }
+    _builder.add(data);
+  }
+
+  @override
+  void close() {}
+
+  Uint8List takeBytes() => _builder.takeBytes();
 }

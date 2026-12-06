@@ -17,6 +17,9 @@ enum NotebookSaveStatus {
 
   /// All pending ink and sidecar edits have been flushed safely to disk.
   saved,
+
+  /// One or more pages failed to flush to disk; edits remain queued for retry.
+  error,
 }
 
 /// Manages debounced `.ink` + `.json` sidecar autosave, serialized persistence
@@ -56,9 +59,11 @@ final class NotebookAutosaveCoordinator {
   Future<void> _saveChain = Future<void>.value();
   int _lastSavedPageIndex = -1;
   bool _isSaving = false;
+  String? _lastSaveError;
 
   bool get isPersistent => notebookId != null && repository != null;
   bool get isSaving => _isSaving;
+  String? get lastSaveError => _lastSaveError;
   bool get hasDirtyPages =>
       _dirtyInkPageIds.isNotEmpty || _dirtySidecarPageIds.isNotEmpty;
 
@@ -70,7 +75,13 @@ final class NotebookAutosaveCoordinator {
   /// chain so structural updates (duplication, reorder) never race with
   /// debounced ink/sidecar flushes.
   Future<void> enqueue(Future<void> Function() task) {
-    _saveChain = _saveChain.then((_) => task());
+    _saveChain = _saveChain.then((_) async {
+      try {
+        await task();
+      } catch (e) {
+        debugPrint('Save chain task warning: $e');
+      }
+    });
     return _saveChain;
   }
 
@@ -164,9 +175,23 @@ final class NotebookAutosaveCoordinator {
     _autosaveTimer = null;
   }
 
+  /// Clears the last save error and immediately retries flushing all dirty
+  /// pages to disk.
+  Future<void> retryPendingSaves() {
+    _lastSaveError = null;
+    if (!hasDirtyPages && saveStatus.value == NotebookSaveStatus.error) {
+      _setSaveStatus(NotebookSaveStatus.saved);
+    }
+    return flushPendingSaves();
+  }
+
   /// Flushes all modified pages silently to disk (`.ink` + `.json` sidecar +
   /// SQLite), ensuring any dirty unhydrated page hydrates before writing so
   /// existing annotations are never overwritten.
+  ///
+  /// Each page is saved inside an isolated error boundary so a single failing
+  /// page re-queues itself for retry without aborting remaining pages or
+  /// poisoning [_saveChain].
   Future<void> flushPendingSaves() {
     if (!isPersistent) return Future<void>.value();
     _autosaveTimer?.cancel();
@@ -219,45 +244,87 @@ final class NotebookAutosaveCoordinator {
     _saveChain = _saveChain.then((_) async {
       _isSaving = true;
       _setSaveStatus(NotebookSaveStatus.saving);
+      var hadFailure = false;
       try {
         for (final id in unhydratedDirtyIds) {
+          if (_isDisposed()) break;
           final currentPages = _getPages();
           final idx = currentPages.indexWhere((pg) => pg.id == id);
           if (idx == -1) continue;
-          await _ensurePageLoaded(idx);
-          final page = currentPages[idx];
-          if (pendingInkIds.contains(id)) {
-            inkSnapshots[id] = List<Stroke>.of(
-              page.canvasController.document.strokes,
-            );
-          }
-          if (pendingSidecarIds.contains(id)) {
-            sidecarSnapshots[id] = page.toSidecarData();
+          try {
+            await _ensurePageLoaded(idx);
+            if (_isDisposed()) break;
+            final refreshedPages = _getPages();
+            final refreshedIdx = refreshedPages.indexWhere((pg) => pg.id == id);
+            if (refreshedIdx == -1) continue;
+            final page = refreshedPages[refreshedIdx];
+            if (pendingInkIds.contains(id)) {
+              inkSnapshots[id] = List<Stroke>.of(
+                page.canvasController.document.strokes,
+              );
+            }
+            if (pendingSidecarIds.contains(id)) {
+              sidecarSnapshots[id] = page.toSidecarData();
+            }
+          } catch (e) {
+            if (pendingInkIds.contains(id)) {
+              _dirtyInkPageIds.add(id);
+            }
+            if (pendingSidecarIds.contains(id)) {
+              _dirtySidecarPageIds.add(id);
+            }
+            hadFailure = true;
+            _lastSaveError = '$e';
+            debugPrint('Silent autosave hydration error ($id): $e');
           }
         }
         for (final entry in inkSnapshots.entries) {
-          await repo.savePageInk(
-            notebookId: nbId,
-            pageId: entry.key,
-            strokes: entry.value,
-          );
+          try {
+            await repo.savePageInk(
+              notebookId: nbId,
+              pageId: entry.key,
+              strokes: entry.value,
+            );
+          } catch (e) {
+            _dirtyInkPageIds.add(entry.key);
+            hadFailure = true;
+            _lastSaveError = '$e';
+            debugPrint('Silent autosave ink error (${entry.key}): $e');
+          }
         }
         for (final entry in sidecarSnapshots.entries) {
-          await repo.savePageSidecar(
-            notebookId: nbId,
-            pageId: entry.key,
-            data: entry.value,
-          );
+          try {
+            await repo.savePageSidecar(
+              notebookId: nbId,
+              pageId: entry.key,
+              data: entry.value,
+            );
+          } catch (e) {
+            _dirtySidecarPageIds.add(entry.key);
+            hadFailure = true;
+            _lastSaveError = '$e';
+            debugPrint('Silent autosave sidecar error (${entry.key}): $e');
+          }
         }
         if (!_isDisposed() && _getCurrentPageIndex() != _lastSavedPageIndex) {
-          _lastSavedPageIndex = _getCurrentPageIndex();
-          await repo.storage.saveLastOpenedPageIndex(nbId, _lastSavedPageIndex);
+          final targetIndex = _getCurrentPageIndex();
+          try {
+            await repo.storage.saveLastOpenedPageIndex(nbId, targetIndex);
+            _lastSavedPageIndex = targetIndex;
+          } catch (e) {
+            debugPrint('Session index save warning: $e');
+          }
         }
       } catch (e) {
+        hadFailure = true;
+        _lastSaveError = '$e';
         debugPrint('Silent autosave warning: $e');
       } finally {
         _isSaving = false;
-        if (!_isDisposed() && !hasDirtyPages && _autosaveTimer == null) {
+        if (hadFailure) {
+          _setSaveStatus(NotebookSaveStatus.error);
+        } else if (!_isDisposed() && !hasDirtyPages && _autosaveTimer == null) {
+          _lastSaveError = null;
           _setSaveStatus(NotebookSaveStatus.saved);
         }
       }

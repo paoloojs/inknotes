@@ -3,6 +3,7 @@
         android:label="InkNotes"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
         android:hasFragileUserData="true"
         android:largeHeap="true">
         <property

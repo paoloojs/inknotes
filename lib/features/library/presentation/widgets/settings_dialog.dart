@@ -14,9 +14,11 @@ class SettingsDialog extends ConsumerWidget {
   const SettingsDialog({
     super.key,
     required this.onOpenBackups,
+    this.onOpenSync,
   });
 
   final VoidCallback onOpenBackups;
+  final VoidCallback? onOpenSync;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -269,7 +271,31 @@ class SettingsDialog extends ConsumerWidget {
 
               const Divider(height: 24),
 
-              // 4. Backups entry
+              // 4. Sync & Portable Archive entry
+              if (onOpenSync != null)
+                ListTile(
+                  key: const Key('settings_open_sync_tile'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.sync_rounded),
+                  title: Text(
+                    l10n.settingsSyncTitle,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    l10n.settingsSyncSub,
+                    style: TextStyle(fontSize: 11.5, color: subColor),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    onOpenSync!();
+                  },
+                ),
+
+              // 5. Backups entry
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.backup_outlined),

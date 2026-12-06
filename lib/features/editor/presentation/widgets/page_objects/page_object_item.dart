@@ -8,6 +8,7 @@ import '../../../domain/page_model.dart';
 import '../../../domain/page_objects.dart';
 import '../../../rendering/latex_painter.dart';
 import '../../../rendering/shape_object_painter.dart';
+import 'page_image_raster_layer.dart' show kMaxDecodedImageDimensionPx;
 
 /// Interactive widget representing a single persisted [PageObject] (shape,
 /// keyboard text box, local image, sticky note, LaTeX equation, or study tape)
@@ -518,8 +519,13 @@ class _PageObjectItemState extends State<PageObjectItem> {
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(3),
-      child: Image.file(
-        file,
+      child: Image(
+        image: ResizeImage(
+          FileImage(file),
+          width: kMaxDecodedImageDimensionPx,
+          height: kMaxDecodedImageDimensionPx,
+          policy: ResizeImagePolicy.fit,
+        ),
         fit: BoxFit.fill,
         filterQuality: FilterQuality.medium,
         errorBuilder: (_, _, _) => const Center(

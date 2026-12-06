@@ -1,0 +1,136 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../library/state/library_providers.dart';
+import '../data/inkpack_service.dart';
+import '../data/manifest_sync_engine.dart';
+import '../data/sync_preferences_store.dart';
+
+export '../data/sync_preferences_store.dart' show SyncMode, SyncPreferences;
+
+/// Portable `.inkpack` full-library export/import service.
+final inkpackServiceProvider = Provider<InkpackService>((ref) {
+  final repository = ref.watch(libraryRepositoryProvider);
+  final storage = ref.watch(pageStorageServiceProvider);
+  return InkpackService(
+    repository: repository,
+    storage: storage,
+  );
+});
+
+/// Two-way manifest-based sync engine coordinating local notebooks with any
+/// [SyncRemoteProvider].
+final manifestSyncEngineProvider = Provider<ManifestSyncEngine>((ref) {
+  final repository = ref.watch(libraryRepositoryProvider);
+  final storage = ref.watch(pageStorageServiceProvider);
+  return ManifestSyncEngine(
+    repository: repository,
+    storage: storage,
+  );
+});
+
+/// Persistent local JSON store for sync preferences
+/// (`<root>/sync_preferences.json`).
+final syncPreferencesStoreProvider = Provider<SyncPreferencesStore>((ref) {
+  final dirs = ref.watch(appDirectoriesProvider);
+  final storage = ref.watch(pageStorageServiceProvider);
+  return SyncPreferencesStore(
+    directories: dirs,
+    storage: storage,
+  );
+});
+
+/// Manages persistent cross-device sync preferences (`mode`, Syncthing folder,
+/// WebDAV endpoint/username, and `lastSyncedAt`) with strictly in-memory
+/// session-only storage for the WebDAV password.
+///
+/// Offline-first invariant: [build] and hydration ONLY read local JSON and
+/// NEVER initiate any network request or background timer.
+final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
+  bool _hasLocalOverride = false;
+  Future<void>? _loadFuture;
+  Future<void>? _activeSaveFuture;
+  String _sessionWebDavPassword = '';
+
+  /// Session-only WebDAV password held strictly in memory (never written to
+  /// `sync_preferences.json`).
+  String get sessionWebDavPassword => _sessionWebDavPassword;
+
+  void setSessionWebDavPassword(String value) {
+    _sessionWebDavPassword = value;
+  }
+
+  @override
+  SyncPreferences build() {
+    _hasLocalOverride = false;
+    _activeSaveFuture = null;
+    final store = ref.watch(syncPreferencesStoreProvider);
+    final future = _loadPersisted(store);
+    _loadFuture = future;
+    unawaited(future);
+    return const SyncPreferences();
+  }
+
+  /// Waits for initial preferences hydration from `<root>/sync_preferences.json`.
+  Future<void> ensureLoaded() => _loadFuture ?? Future<void>.value();
+
+  /// Waits for any queued disk saves to complete.
+  Future<void> flushPendingSaves() =>
+      _activeSaveFuture ?? Future<void>.value();
+
+  Future<void> _loadPersisted(SyncPreferencesStore store) async {
+    final loaded = await store.load();
+    if (!ref.mounted || _hasLocalOverride) return;
+    if (state != loaded) {
+      state = loaded;
+    }
+  }
+
+  Future<void> _enqueueSave(
+    SyncPreferencesStore store,
+    SyncPreferences snapshot,
+  ) {
+    final prev = _activeSaveFuture ?? Future<void>.value();
+    final next = prev.catchError((_) {}).then((_) => store.save(snapshot));
+    _activeSaveFuture = next;
+    return next;
+  }
+
+  Future<void> _update(SyncPreferences next) {
+    final firstLocalOverride = !_hasLocalOverride;
+    _hasLocalOverride = true;
+    if (state == next && !firstLocalOverride) {
+      return _activeSaveFuture ?? Future<void>.value();
+    }
+    state = next;
+    final store = ref.read(syncPreferencesStoreProvider);
+    return _enqueueSave(store, next);
+  }
+
+  Future<void> setMode(SyncMode mode) => _update(state.copyWith(mode: mode));
+
+  Future<void> setSyncthingFolderPath(String path) =>
+      _update(state.copyWith(syncthingFolderPath: path));
+
+  Future<void> setWebDavConfig({
+    required String url,
+    required String username,
+    String? remoteRoot,
+  }) =>
+      _update(
+        state.copyWith(
+          webdavUrl: url,
+          webdavUsername: username,
+          webdavRemoteRoot: remoteRoot ?? state.webdavRemoteRoot,
+        ),
+      );
+
+  Future<void> markSyncedNow() =>
+      _update(state.copyWith(lastSyncedAt: DateTime.now().toUtc()));
+}
+
+final syncPreferencesProvider =
+    NotifierProvider<SyncPreferencesNotifier, SyncPreferences>(
+  SyncPreferencesNotifier.new,
+);

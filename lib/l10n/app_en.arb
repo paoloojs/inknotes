@@ -1024,5 +1024,100 @@
     "placeholders": {
       "error": {"type": "String"}
     }
-  }
+  },
+  "intentFileTooLargeMessage": "Shared file exceeds the {maxMb} MB import limit and could not be imported.",
+  "@intentFileTooLargeMessage": {
+    "placeholders": {
+      "maxMb": {"type": "int"}
+    }
+  },
+
+  "saveStatusFailed": "Save failed",
+  "saveStatusRetry": "Retry",
+  "pageCorruptRestoredMessage": "Page {page} ink file was corrupted and automatically restored from backup.",
+  "@pageCorruptRestoredMessage": {
+    "placeholders": {
+      "page": {"type": "int"}
+    }
+  },
+  "pageCorruptQuarantinedMessage": "Page {page} ink file was corrupted and moved to quarantine.",
+  "@pageCorruptQuarantinedMessage": {
+    "placeholders": {
+      "page": {"type": "int"}
+    }
+  },
+  "pagePayloadTooLargeMessage": "Page {page} ink file exceeds the {maxMb} MB safety limit and was left untouched on disk.",
+  "@pagePayloadTooLargeMessage": {
+    "placeholders": {
+      "page": {"type": "int"},
+      "maxMb": {"type": "int"}
+    }
+  },
+
+  "settingsSyncTitle": "Sync & Portable Backup",
+  "settingsSyncSub": "Export/import .inkpack archives, Syncthing folder, or manual WebDAV sync",
+  "syncDialogTitle": "Sync & Portable Backup",
+  "syncOfflineFirstNotice": "Offline-first: InkNotes never sends background network traffic. Sync runs only when you tap Sync Now.",
+  "syncInkpackSectionTitle": "Portable Archive (.inkpack)",
+  "syncInkpackSectionHint": "Lossless ZIP backup of notebooks, strokes, PDFs, and images with SHA-256 integrity checks.",
+  "syncExportLibraryButton": "Export Library (.inkpack)",
+  "syncImportArchiveButton": "Import .inkpack",
+  "syncExportSuccess": "Exported {notebooks} notebook(s) and {pages} page(s) to {path}",
+  "@syncExportSuccess": {
+    "placeholders": {
+      "notebooks": {"type": "int"},
+      "pages": {"type": "int"},
+      "path": {"type": "String"}
+    }
+  },
+  "syncImportSuccess": "Imported {notebooks} notebook(s) ({pages} page(s))",
+  "@syncImportSuccess": {
+    "placeholders": {
+      "notebooks": {"type": "int"},
+      "pages": {"type": "int"}
+    }
+  },
+  "syncModeSectionTitle": "Cross-Device Sync Provider",
+  "syncModeDisabled": "Off (Local Only)",
+  "syncModeSyncthing": "Syncthing Folder",
+  "syncModeWebDav": "WebDAV (Manual)",
+  "syncSyncthingFolderLabel": "External sync folder path",
+  "syncSyncthingPickFolder": "Choose folder",
+  "syncSyncthingHint": "Syncs notebook manifests and pages safely while keeping library.sqlite strictly local.",
+  "syncWebDavUrlLabel": "WebDAV Server URL (HTTPS)",
+  "syncWebDavUrlHint": "https://cloud.example.com/remote.php/dav/files/user/",
+  "syncWebDavUsernameLabel": "Username",
+  "syncWebDavPasswordLabel": "Password (session memory only)",
+  "syncWebDavPasswordHint": "Never saved in plaintext on disk",
+  "syncTestConnectionButton": "Test Connection",
+  "syncNowButton": "Sync Now",
+  "syncConnectionOk": "Connection succeeded",
+  "syncConnectionFailed": "Connection failed: {error}",
+  "@syncConnectionFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "syncCompletedSummary": "Sync complete: {uploaded} uploaded, {downloaded} downloaded, {conflicts} conflict copy(ies)",
+  "@syncCompletedSummary": {
+    "placeholders": {
+      "uploaded": {"type": "int"},
+      "downloaded": {"type": "int"},
+      "conflicts": {"type": "int"}
+    }
+  },
+  "syncErrorMessage": "Sync error: {error}",
+  "@syncErrorMessage": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "syncLastSyncedLabel": "Last synced: {time}",
+  "@syncLastSyncedLabel": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "syncNeverSyncedLabel": "Not synced yet",
+  "syncMissingConfigError": "Configure a valid folder or server URL first"
 }

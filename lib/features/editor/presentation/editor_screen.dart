@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show AppExitResponse;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -71,6 +72,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   late final NotebookEditorController _notebookController;
   late final ScreenWakeLockService _wakeLockService;
   late final EditorKeyboardShortcutsHandler _shortcutsHandler;
+  late final AppLifecycleListener _lifecycleListener;
   final GlobalKey<PageCanvasViewState> _canvasKey =
       GlobalKey<PageCanvasViewState>();
   final ValueNotifier<double> _zoomNotifier = ValueNotifier<double>(1.0);
@@ -103,7 +105,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         repository: ref.read(libraryRepositoryProvider),
         pdfPasswordStore: pdfPasswordStore,
       );
-      unawaited(_loadPersistedNotebook());
     } else {
       _notebookController = NotebookEditorController(
         notebookType: widget.initialNotebookType,
@@ -111,6 +112,18 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       );
     }
     _notebookController.addListener(_onNotebookChanged);
+    _notebookController.lastCorruptionNotice.addListener(
+      _onPageCorruptionNotice,
+    );
+    _lifecycleListener = AppLifecycleListener(
+      onInactive: _handleLifecycleFlush,
+      onPause: _handleLifecycleFlush,
+      onDetach: _handleLifecycleFlush,
+      onExitRequested: _handleExitRequested,
+    );
+    if (nbId != null) {
+      unawaited(_loadPersistedNotebook());
+    }
     _shortcutsHandler = EditorKeyboardShortcutsHandler(
       getContext: () => context,
       isMounted: () => mounted,
@@ -175,13 +188,53 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     }
   }
 
+  void _handleLifecycleFlush() {
+    unawaited(_notebookController.flushPendingSaves());
+  }
+
+  Future<AppExitResponse> _handleExitRequested() async {
+    try {
+      await _notebookController
+          .flushPendingSaves()
+          .timeout(const Duration(seconds: 3), onTimeout: () {});
+    } catch (e) {
+      debugPrint('Exit autosave flush warning: $e');
+    }
+    return AppExitResponse.exit;
+  }
+
+  void _onPageCorruptionNotice() {
+    final notice = _notebookController.lastCorruptionNotice.value;
+    if (notice == null || !mounted) return;
+    final l10n = AppLocalizations.of(context);
+    if (l10n == null) return;
+    if (notice.payloadTooLarge) {
+      final maxBytes =
+          notice.maxAllowedBytes ?? InkBinaryCodec.maxDecompressedBytes;
+      final maxMb = (maxBytes / (1024 * 1024)).round().clamp(1, 1024);
+      _showMessage(
+        l10n.pagePayloadTooLargeMessage(notice.pageIndex + 1, maxMb),
+      );
+      return;
+    }
+    _showMessage(
+      notice.restoredFromBackup
+          ? l10n.pageCorruptRestoredMessage(notice.pageIndex + 1)
+          : l10n.pageCorruptQuarantinedMessage(notice.pageIndex + 1),
+    );
+  }
+
   @override
   void dispose() {
+    _lifecycleListener.dispose();
     HardwareKeyboard.instance.removeHandler(_shortcutsHandler.handleKeyEvent);
     if (_isZenMode.value) {
       _applySystemUiForZen(false);
     }
     unawaited(_wakeLockService.setEnabled(false));
+    _notebookController.lastCorruptionNotice.removeListener(
+      _onPageCorruptionNotice,
+    );
     _notebookController.removeListener(_onNotebookChanged);
     _notebookController.dispose();
     _searchService.clearCache();
@@ -1078,7 +1131,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                   Positioned(
                     left: 16,
                     bottom: 14,
-                    child: IgnorePointer(
+                    child: ValueListenableBuilder<NotebookSaveStatus>(
+                      valueListenable: _notebookController.saveStatus,
+                      builder: (context, status, child) => IgnorePointer(
+                        ignoring: status != NotebookSaveStatus.error,
+                        child: child,
+                      ),
                       child: Consumer(
                         builder: (context, ref, _) {
                           final showDiagnostics = ref.watch(
@@ -1094,6 +1152,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                               saveStatus: _notebookController.saveStatus,
                               isDark: Theme.of(context).brightness ==
                                   Brightness.dark,
+                              onRetry: () => unawaited(
+                                _notebookController.retryPendingSaves(),
+                              ),
                             ),
                           );
                         },

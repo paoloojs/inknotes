@@ -263,6 +263,116 @@ final class LibraryRepository {
     return rows.map(_mapFolder).toList();
   }
 
+  Future<Folder?> getFolder(String folderId) async {
+    final row = await (_db.select(_db.folders)
+          ..where((f) => f.id.equals(folderId)))
+        .getSingleOrNull();
+    return row == null ? null : _mapFolder(row);
+  }
+
+  Future<List<Notebook>> getAllActiveNotebooks() async {
+    final rows = await (_db.select(_db.notebooks)
+          ..where((n) => n.deletedAt.isNull())
+          ..orderBy([(n) => OrderingTerm.desc(n.updatedAt)]))
+        .get();
+    return rows.map(_mapNotebook).toList();
+  }
+
+  /// Finds an active folder with the same [name] (case-insensitive) under
+  /// [parentId], or creates a new one if absent.
+  Future<Folder> ensureFolderByName(
+    String name, {
+    String? parentId,
+    int colorArgb = 0xFF3B82F6,
+  }) async {
+    final trimmed = name.trim();
+    final existing = await (_db.select(_db.folders)
+          ..where((f) {
+            final notDeleted = f.deletedAt.isNull();
+            final parentMatch = parentId == null
+                ? f.parentId.isNull()
+                : f.parentId.equals(parentId);
+            return notDeleted & parentMatch;
+          }))
+        .get();
+    final targetLower = trimmed.toLowerCase();
+    for (final row in existing) {
+      if (row.name.trim().toLowerCase() == targetLower) {
+        return _mapFolder(row);
+      }
+    }
+    return createFolder(
+      name: trimmed,
+      parentId: parentId,
+      colorArgb: colorArgb,
+    );
+  }
+
+  /// Upserts a [Folder] row with its explicit ID (used by `.inkpack` restore
+  /// and offline-first sync reconciliation).
+  Future<void> upsertFolderRecord(Folder folder) async {
+    await _db.into(_db.folders).insertOnConflictUpdate(
+          db.FoldersCompanion.insert(
+            id: folder.id,
+            parentId: Value(folder.parentId),
+            name: folder.name.trim(),
+            colorArgb: Value(folder.colorArgb),
+            createdAt: folder.createdAt,
+            updatedAt: folder.updatedAt,
+            deletedAt: Value(folder.deletedAt),
+          ),
+        );
+  }
+
+  /// Upserts a [Notebook] row with its explicit ID (used by `.inkpack` restore
+  /// and offline-first sync reconciliation).
+  Future<void> upsertNotebookRecord(Notebook notebook) async {
+    await _db.into(_db.notebooks).insertOnConflictUpdate(
+          db.NotebooksCompanion.insert(
+            id: notebook.id,
+            folderId: Value(notebook.folderId),
+            title: notebook.title.trim(),
+            notebookType: Value(notebook.notebookType.name),
+            coverColorArgb: Value(notebook.coverColorArgb),
+            defaultTemplate: Value(notebook.defaultTemplate.name),
+            defaultBackground: Value(notebook.defaultBackground.name),
+            sourcePdfRelPath: Value(notebook.sourcePdfRelPath),
+            isFavorite: Value(notebook.isFavorite),
+            isPinned: Value(notebook.isPinned),
+            createdAt: notebook.createdAt,
+            updatedAt: notebook.updatedAt,
+            deletedAt: Value(notebook.deletedAt),
+          ),
+        );
+  }
+
+  /// Upserts a [PageRecord] row with its explicit ID (used by `.inkpack`
+  /// restore and offline-first sync reconciliation).
+  Future<void> upsertPageRecord(PageRecord page) async {
+    await _db.into(_db.pages).insertOnConflictUpdate(
+          db.PagesCompanion.insert(
+            id: page.id,
+            notebookId: page.notebookId,
+            pageIndex: page.pageIndex,
+            widthPt: Value(page.widthPt),
+            heightPt: Value(page.heightPt),
+            templateType: Value(page.style.template.name),
+            backgroundType: Value(page.style.background.name),
+            pdfPageNumber: Value(page.pdfPageNumber),
+            inkFileRelPath: page.inkFileRelPath,
+            createdAt: page.createdAt,
+            updatedAt: page.updatedAt,
+            deletedAt: Value(page.deletedAt),
+          ),
+        );
+  }
+
+  /// Deletes a single page row in SQLite without deleting files (used during
+  /// sync reconciliation when files are managed separately).
+  Future<void> deletePageRecordOnly(String pageId) async {
+    await (_db.delete(_db.pages)..where((pg) => pg.id.equals(pageId))).go();
+  }
+
   Future<Notebook?> getNotebook(String notebookId) async {
     final row = await (_db.select(_db.notebooks)
           ..where((n) => n.id.equals(notebookId)))

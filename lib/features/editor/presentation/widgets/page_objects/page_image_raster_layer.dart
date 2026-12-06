@@ -6,6 +6,11 @@ import '../../../domain/page_model.dart';
 import '../../../domain/page_objects.dart';
 import '../../../domain/space_cut.dart';
 
+/// Maximum decoded image dimension (longest edge in pixels) uploaded to the
+/// GPU for imported [ImagePageObject] rasters, bounding memory on high-MP
+/// camera photos without upscaling smaller images.
+const int kMaxDecodedImageDimensionPx = 2048;
+
 /// Non-interactive raster layer rendering [ImagePageObject] bitmaps beneath
 /// committed & live ink layers so users can write and highlight directly on top
 /// of imported screenshots, diagrams, and photos while selection borders and
@@ -133,8 +138,13 @@ class _ImageRasterTileState extends State<_ImageRasterTile> {
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(3),
-      child: Image.file(
-        file,
+      child: Image(
+        image: ResizeImage(
+          FileImage(file),
+          width: kMaxDecodedImageDimensionPx,
+          height: kMaxDecodedImageDimensionPx,
+          policy: ResizeImagePolicy.fit,
+        ),
         fit: BoxFit.fill,
         filterQuality: FilterQuality.medium,
         errorBuilder: (_, _, _) => const Center(

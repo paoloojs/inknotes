@@ -22,6 +22,8 @@ import 'notebook/notebook_page_operations.dart';
 import 'notebook/notebook_pdf_coordinator.dart';
 
 export 'notebook/notebook_autosave_coordinator.dart' show NotebookSaveStatus;
+export 'notebook/notebook_hydration_coordinator.dart'
+    show PageCorruptionNotice;
 
 /// Manages all pages of the currently open notebook, active page navigation,
 /// per-page [PageStyle], page objects (shapes/text/images/sticky notes),
@@ -104,6 +106,12 @@ final class NotebookEditorController extends ChangeNotifier {
   final ValueNotifier<NotebookSaveStatus> saveStatus =
       ValueNotifier<NotebookSaveStatus>(NotebookSaveStatus.idle);
 
+  /// Latest corruption recovery notice emitted during lazy page hydration so
+  /// the editor screen can surface a non-blocking snackbar without rebuilding
+  /// the canvas.
+  final ValueNotifier<PageCorruptionNotice?> lastCorruptionNotice =
+      ValueNotifier<PageCorruptionNotice?>(null);
+
   bool get isPersistent => notebookId != null && _repository != null;
   NotebookType get notebookType => _notebookType;
   bool get isWhiteboard => _notebookType == NotebookType.whiteboard;
@@ -119,6 +127,8 @@ final class NotebookEditorController extends ChangeNotifier {
   bool get isImportingPdf => _isImportingPdf;
   bool get pdfUnlockCancelled => _pdfUnlockCancelled;
   bool get isSaving => _autosave.isSaving;
+  String? get lastSaveError => _autosave.lastSaveError;
+  bool get hasDirtyPages => _autosave.hasDirtyPages;
   int get templateRevision => _templateRevision;
   int get navigationRevision => _navigationRevision;
   int get bookmarkedCount => _pages.where((pg) => pg.isBookmarked).length;
@@ -225,6 +235,7 @@ final class NotebookEditorController extends ChangeNotifier {
         repository: _repository,
         isDisposed: () => _isDisposed,
         onMetadataChanged: _onHydrationMetadataChanged,
+        onPageCorrupted: _handlePageCorrupted,
       );
 
   /// Hydrates the active page at [centerIndex] first, followed by adjacent
@@ -242,6 +253,7 @@ final class NotebookEditorController extends ChangeNotifier {
         repository: _repository,
         isDisposed: () => _isDisposed,
         onMetadataChanged: _onHydrationMetadataChanged,
+        onPageCorrupted: _handlePageCorrupted,
       );
 
   /// Forces hydration of every unhydrated page (required before full-notebook
@@ -252,12 +264,22 @@ final class NotebookEditorController extends ChangeNotifier {
         repository: _repository,
         isDisposed: () => _isDisposed,
         onMetadataChanged: _onHydrationMetadataChanged,
+        onPageCorrupted: _handlePageCorrupted,
       );
 
   /// Flushes all modified pages silently to disk (`.ink` + `.json` sidecar +
   /// SQLite), ensuring any dirty unhydrated page hydrates before writing so
   /// existing annotations are never overwritten.
   Future<void> flushPendingSaves() => _autosave.flushPendingSaves();
+
+  /// Clears any prior autosave error and retries flushing all dirty pages.
+  Future<void> retryPendingSaves() => _autosave.retryPendingSaves();
+
+  void _handlePageCorrupted(PageCorruptionNotice notice) {
+    if (!_isDisposed) {
+      lastCorruptionNotice.value = notice;
+    }
+  }
 
   void _onHydrationMetadataChanged() {
     _templateRevision++;
@@ -680,6 +702,7 @@ final class NotebookEditorController extends ChangeNotifier {
 
     _pdf.dispose();
     saveStatus.dispose();
+    lastCorruptionNotice.dispose();
 
     super.dispose();
   }

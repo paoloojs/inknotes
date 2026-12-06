@@ -44,8 +44,8 @@
 | | **M15** | Hold-to-Shape Upgrades, Parametric STEM Shapes Pack & Flexible/Bulk PDF Export | Medium | Completed |
 | **Block 4**<br>*Android & Sync* | **M16** | Android Stylus Optimization (Side Button Latch, Palm Cooldown) & 2/3-Finger Undo/Redo | Medium | Completed |
 | | **M17** | Native Android Packaging (PDF Intents/`SEND_MULTIPLE`, Split View, Protected PDFs & Release APK) | Medium | Completed |
-| | **M17.5** | Persistence, Security & Android Hardening (Pre-Sync Gate) | Medium | Planned |
-| | **M18** | Offline-First Sync Layer (`.inkpack` ZIP, `SyncRemoteProvider`, Syncthing-Safe Manifests & WebDAV 3-Way Merge) | High | Planned |
+| | **M17.5** | Persistence, Security & Android Hardening (Pre-Sync Gate) | Medium | Completed |
+| | **M18** | Offline-First Sync Layer (`.inkpack` ZIP, `SyncRemoteProvider`, Syncthing-Safe Manifests & WebDAV 3-Way Merge) | High | Completed |
 | | **M18.5** | Optional Google Drive Sync Adapter (`SyncRemoteProvider`) & Manual Update Checker | Medium | Planned |
 | **Block 5**<br>*Power Workflows* | **M19** | Zoombox (Magnified Writing Window) & Two-Page Spread View | Medium | Planned |
 | | **M20** | Reusable Vector Elements Library (`INK1` + Tags) & Internal Hyperlinks | Medium | Planned |
@@ -144,7 +144,7 @@
 - **Goal:** Signed `arm64-v8a` Release APK setup (`key.properties` gitignored), Android `VIEW`, `SEND`, and `SEND_MULTIPLE` intent filters for opening/sharing `.pdf` and image files directly into InkNotes, **Password-Protected PDF** prompt & unlock support, Scoped Storage (`content://`) compatibility, **Multi-Instance Split View** support on tablets, `android:hasFragileUserData="true"` to safeguard local notes on uninstall, and `android:largeHeap="true"`.
 - **Complexity:** Medium
 
-### M17.5 — Persistence, Security & Android Hardening (Pre-Sync Gate)
+### M17.5 — Persistence, Security & Android Hardening (Pre-Sync Gate) *(Completed)*
 - **Goal:** Harden local persistence, Android release packaging, and untrusted-file security boundaries before introducing cross-device sync in M18:
   - **P0 — Data Integrity & Lifecycle:**
     - True atomic file writes (direct `rename` with safe fallback), automatic startup recovery of orphaned `.tmp` files, and rolling `.bak` backup of the last known-good version.
@@ -161,7 +161,7 @@
     - Safe downscaling of high-resolution imported images (`cacheWidth` / `ResizeImage`).
 - **Complexity:** Medium
 
-### M18 — Offline-First Sync Layer (`.inkpack` ZIP, `SyncRemoteProvider`, Syncthing-Safe & WebDAV 3-Way Merge)
+### M18 — Offline-First Sync Layer (`.inkpack` ZIP, `SyncRemoteProvider`, Syncthing-Safe & WebDAV 3-Way Merge) *(Completed)*
 - **Goal:** User-owned cross-device sync with zero proprietary cloud accounts, built around an abstract **`SyncRemoteProvider`** interface powering the deterministic sync engine (`manifest.json` + SHA-256 page hashes + 3-way merge + non-destructive `[Conflict]` page copies):
   1. **Portable `.inkpack` ZIP export & restore *(First Deliverable)*:** Full lossless backup/restore of strokes, sidecars, PDFs, and images into a user-chosen folder, delivered first before the Syncthing/WebDAV sync layer.
   2. **Syncthing-safe external notebooks directory** with atomic per-notebook `manifest.json` + SHA-256 page hashes (keeping `library.sqlite` strictly local and self-reconciling).

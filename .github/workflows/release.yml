@@ -377,9 +377,10 @@ jobs:
       - name: Static analysis
         run: flutter analyze --no-pub
 
-      - name: Configure optional Android release signing
+      - name: Configure Android release signing
         shell: bash
         env:
+          GITHUB_REF: ${{ github.ref }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -395,6 +396,9 @@ jobs:
               "${GITHUB_WORKSPACE}/android/app/upload-keystore.jks" \
               > android/key.properties
             echo "Configured Android release signing from repository secrets."
+          elif [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            echo "::error::Tagged release builds (${GITHUB_REF}) require all 4 Android signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD). Refusing to attach a debug-signed APK to a release."
+            exit 1
           else
             echo "::notice::Android release signing secrets are not all configured; Gradle will build using its debug signing fallback."
           fi

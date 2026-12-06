@@ -1987,4 +1987,142 @@ class AppLocalizationsIt extends AppLocalizations {
   String intentImportErrorMessage(String error) {
     return 'Impossibile importare il file condiviso: $error';
   }
+
+  @override
+  String intentFileTooLargeMessage(int maxMb) {
+    return 'Il file condiviso supera il limite di importazione di $maxMb MB e non può essere importato.';
+  }
+
+  @override
+  String get saveStatusFailed => 'Salvataggio non riuscito';
+
+  @override
+  String get saveStatusRetry => 'Riprova';
+
+  @override
+  String pageCorruptRestoredMessage(int page) {
+    return 'Il file ink della pagina $page era corrotto ed è stato ripristinato automaticamente dal backup.';
+  }
+
+  @override
+  String pageCorruptQuarantinedMessage(int page) {
+    return 'Il file ink della pagina $page era corrotto ed è stato spostato in quarantena.';
+  }
+
+  @override
+  String pagePayloadTooLargeMessage(int page, int maxMb) {
+    return 'Il file ink della pagina $page supera il limite di sicurezza di $maxMb MB ed è stato lasciato intatto su disco.';
+  }
+
+  @override
+  String get settingsSyncTitle => 'Sincronizzazione e Backup Portatile';
+
+  @override
+  String get settingsSyncSub =>
+      'Esporta/importa archivi .inkpack, cartella Syncthing o sync WebDAV manuale';
+
+  @override
+  String get syncDialogTitle => 'Sincronizzazione e Backup';
+
+  @override
+  String get syncOfflineFirstNotice =>
+      'Offline-first: InkNotes non invia mai traffico di rete in background. La sincronizzazione avviene solo quando premi Sincronizza ora.';
+
+  @override
+  String get syncInkpackSectionTitle => 'Archivio Portatile (.inkpack)';
+
+  @override
+  String get syncInkpackSectionHint =>
+      'Backup ZIP senza perdita di quaderni, tratti, PDF e immagini con verifica SHA-256.';
+
+  @override
+  String get syncExportLibraryButton => 'Esporta libreria (.inkpack)';
+
+  @override
+  String get syncImportArchiveButton => 'Importa .inkpack';
+
+  @override
+  String syncExportSuccess(int notebooks, int pages, String path) {
+    return 'Esportati $notebooks quaderni e $pages pagine in $path';
+  }
+
+  @override
+  String syncImportSuccess(int notebooks, int pages) {
+    return 'Importati $notebooks quaderni ($pages pagine)';
+  }
+
+  @override
+  String get syncModeSectionTitle => 'Provider di sincronizzazione';
+
+  @override
+  String get syncModeDisabled => 'Disattivato (Solo locale)';
+
+  @override
+  String get syncModeSyncthing => 'Cartella Syncthing';
+
+  @override
+  String get syncModeWebDav => 'WebDAV (Manuale)';
+
+  @override
+  String get syncSyncthingFolderLabel => 'Percorso cartella esterna';
+
+  @override
+  String get syncSyncthingPickFolder => 'Scegli cartella';
+
+  @override
+  String get syncSyncthingHint =>
+      'Sincronizza manifest e pagine in sicurezza mantenendo library.sqlite strettamente locale.';
+
+  @override
+  String get syncWebDavUrlLabel => 'URL Server WebDAV (HTTPS)';
+
+  @override
+  String get syncWebDavUrlHint =>
+      'https://cloud.example.com/remote.php/dav/files/utente/';
+
+  @override
+  String get syncWebDavUsernameLabel => 'Nome utente';
+
+  @override
+  String get syncWebDavPasswordLabel =>
+      'Password (solo in memoria di sessione)';
+
+  @override
+  String get syncWebDavPasswordHint => 'Mai salvata in chiaro su disco';
+
+  @override
+  String get syncTestConnectionButton => 'Testa connessione';
+
+  @override
+  String get syncNowButton => 'Sincronizza ora';
+
+  @override
+  String get syncConnectionOk => 'Connessione riuscita';
+
+  @override
+  String syncConnectionFailed(String error) {
+    return 'Connessione fallita: $error';
+  }
+
+  @override
+  String syncCompletedSummary(int uploaded, int downloaded, int conflicts) {
+    return 'Sync completato: $uploaded caricati, $downloaded scaricati, $conflicts copie [Conflict]';
+  }
+
+  @override
+  String syncErrorMessage(String error) {
+    return 'Errore di sincronizzazione: $error';
+  }
+
+  @override
+  String syncLastSyncedLabel(String time) {
+    return 'Ultima sincronizzazione: $time';
+  }
+
+  @override
+  String get syncNeverSyncedLabel => 'Mai sincronizzato';
+
+  @override
+  String get syncMissingConfigError =>
+      'Configura prima una cartella o un URL server valido';
 }

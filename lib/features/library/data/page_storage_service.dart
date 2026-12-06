@@ -9,6 +9,28 @@ import '../../../core/ink_engine/ink_engine.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../../editor/domain/page_objects.dart';
 
+/// Result of loading a page's `.ink` payload with orphan-temp recovery and
+/// corrupt-file quarantine/backup restoration diagnostics.
+final class PageInkLoadResult {
+  const PageInkLoadResult({
+    required this.strokes,
+    this.recoveredFromTemp = false,
+    this.quarantinedCorruptPath,
+    this.restoredFromBackup = false,
+    this.payloadTooLarge = false,
+    this.maxAllowedBytes,
+  });
+
+  final List<Stroke> strokes;
+  final bool recoveredFromTemp;
+  final String? quarantinedCorruptPath;
+  final bool restoredFromBackup;
+  final bool payloadTooLarge;
+  final int? maxAllowedBytes;
+
+  bool get wasCorrupted => quarantinedCorruptPath != null;
+}
+
 /// Atomic local storage for binary `.ink` stroke blobs (`Float32` + `ZLibCodec`),
 /// page sidecar `.json` objects/metadata, imported image assets, and immutable
 /// `source.pdf` copies.
@@ -19,6 +41,18 @@ final class PageStorageService {
 
   final AppDirectories _directories;
   final ZLibCodec _zlib = ZLibCodec(level: 6);
+
+  AppDirectories get directories => _directories;
+
+  /// Computes the canonical POSIX relative path for a notebook's `manifest.json`.
+  static String relativeManifestPath(String notebookId) =>
+      p.posix.join('notebooks', notebookId, 'manifest.json');
+
+  /// Returns the companion `.bak` backup file for [target].
+  static File backupFileFor(File target) => File('${target.path}.bak');
+
+  /// Returns the companion `.tmp` staging file for [target].
+  static File tempFileFor(File target) => File('${target.path}.tmp');
 
   /// Computes the canonical POSIX relative path for a page's `.ink` file.
   static String relativeInkPath(String notebookId, String pageId) =>
@@ -41,19 +75,137 @@ final class PageStorageService {
   static String relativeSessionMetaPath(String notebookId) =>
       p.posix.join('notebooks', notebookId, 'session.json');
 
+  /// Atomically replaces [targetFile] with [bytes], writing and flushing to a
+  /// `.tmp` staging file first, preserving a best-effort `.bak` snapshot of the
+  /// previous version, and replacing via direct rename before falling back.
+  Future<void> writeBytesAtomically(
+    File targetFile,
+    List<int> bytes, {
+    bool createBackup = true,
+  }) async {
+    final tmpFile = tempFileFor(targetFile);
+    await tmpFile.writeAsBytes(bytes, flush: true);
+    if (createBackup) {
+      await _createBackupIfExists(targetFile);
+    }
+    await _replaceFile(tmpFile, targetFile);
+  }
+
+  /// Atomically replaces [targetFile] with UTF-8 encoded [content].
+  Future<void> writeStringAtomically(
+    File targetFile,
+    String content, {
+    bool createBackup = true,
+  }) =>
+      writeBytesAtomically(
+        targetFile,
+        utf8.encode(content),
+        createBackup: createBackup,
+      );
+
+  Future<void> _createBackupIfExists(File targetFile) async {
+    if (!await targetFile.exists()) return;
+    final bakFile = backupFileFor(targetFile);
+    final bakTmp = File('${bakFile.path}.tmp');
+    try {
+      await targetFile.copy(bakTmp.path);
+      await _replaceFile(bakTmp, bakFile);
+    } catch (e, st) {
+      if (kDebugMode) {
+        debugPrint(
+          'PageStorageService._createBackupIfExists(${targetFile.path}) '
+          'failed: $e\n$st',
+        );
+      }
+      try {
+        if (await bakTmp.exists()) {
+          await bakTmp.delete();
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _replaceFile(File tmpFile, File targetFile) async {
+    try {
+      await tmpFile.rename(targetFile.path);
+    } on FileSystemException {
+      if (await targetFile.exists()) {
+        await targetFile.delete();
+      }
+      try {
+        await tmpFile.rename(targetFile.path);
+      } on FileSystemException {
+        await tmpFile.copy(targetFile.path);
+        if (await tmpFile.exists()) {
+          await tmpFile.delete();
+        }
+      }
+    }
+  }
+
+  /// Recovers a non-empty orphan `.tmp` file if [target] is missing (e.g.
+  /// after an interrupted write). Returns `true` if recovery occurred.
+  Future<bool> recoverOrphanTempFile(File target) async {
+    if (await target.exists()) {
+      return false;
+    }
+    final tmp = tempFileFor(target);
+    if (await tmp.exists() && await tmp.length() > 0) {
+      await tmp.rename(target.path);
+      return true;
+    }
+    return false;
+  }
+
+  /// Quarantines a corrupt [target] file to `<target>.corrupt.<timestamp>`
+  /// and restores from `<target>.bak` when a valid non-empty backup exists.
+  Future<({String? quarantinedPath, bool restoredFromBackup})>
+      quarantineCorruptFile(
+    File target, {
+    bool Function(List<int> bytes)? backupValidator,
+  }) async {
+    String? qPath;
+    if (await target.exists()) {
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      var candidate = '${target.path}.corrupt.$ts';
+      var suffix = 1;
+      while (await File(candidate).exists()) {
+        candidate = '${target.path}.corrupt.$ts.$suffix';
+        suffix++;
+      }
+      await target.rename(candidate);
+      qPath = candidate;
+    }
+
+    final bak = backupFileFor(target);
+    if (await bak.exists() && await bak.length() > 0) {
+      try {
+        final bakBytes = await bak.readAsBytes();
+        if (backupValidator == null || backupValidator(bakBytes)) {
+          await bak.copy(target.path);
+          return (quarantinedPath: qPath, restoredFromBackup: true);
+        }
+      } catch (e, st) {
+        if (kDebugMode) {
+          debugPrint(
+            'PageStorageService.quarantineCorruptFile backup restore failed '
+            'for ${target.path}: $e\n$st',
+          );
+        }
+      }
+    }
+
+    return (quarantinedPath: qPath, restoredFromBackup: false);
+  }
+
   /// Persists the last opened page index for [notebookId] atomically.
   Future<void> saveLastOpenedPageIndex(String notebookId, int pageIndex) async {
     final nbDir = await _directories.notebookDir(notebookId);
     final targetFile = File(p.join(nbDir.path, 'session.json'));
-    final tmpFile = File('${targetFile.path}.tmp');
     final payload = jsonEncode(<String, Object?>{
       'lastOpenedPageIndex': pageIndex < 0 ? 0 : pageIndex,
     });
-    await tmpFile.writeAsString(payload, flush: true);
-    if (await targetFile.exists()) {
-      await targetFile.delete();
-    }
-    await tmpFile.rename(targetFile.path);
+    await writeStringAtomically(targetFile, payload);
   }
 
   /// Reads the persisted `lastOpenedPageIndex` for [notebookId], defaulting to 0.
@@ -61,6 +213,7 @@ final class PageStorageService {
     final file = await _directories.resolveRelativeFile(
       relativeSessionMetaPath(notebookId),
     );
+    await recoverOrphanTempFile(file);
     if (!await file.exists()) return 0;
     try {
       final decoded = jsonDecode(await file.readAsString());
@@ -80,7 +233,7 @@ final class PageStorageService {
   }
 
   /// Encodes [strokes] into `INK1` v3 binary format, compresses with `ZLibCodec`,
-  /// and writes atomically (`.tmp` + rename) to disk.
+  /// and writes atomically (`.tmp` + `.bak` + rename) to disk.
   Future<String> savePageStrokes({
     required String notebookId,
     required String pageId,
@@ -89,33 +242,108 @@ final class PageStorageService {
     final pagesDir = await _directories.notebookPagesDir(notebookId);
     final relPath = relativeInkPath(notebookId, pageId);
     final targetFile = File(p.join(pagesDir.path, '$pageId.ink'));
-    final tmpFile = File('${targetFile.path}.tmp');
 
     final raw = InkBinaryCodec.encode(strokes);
     final compressed = Uint8List.fromList(_zlib.encode(raw));
 
-    await tmpFile.writeAsBytes(compressed, flush: true);
-    if (await targetFile.exists()) {
-      await targetFile.delete();
-    }
-    await tmpFile.rename(targetFile.path);
+    await writeBytesAtomically(targetFile, compressed);
     return relPath;
+  }
+
+  /// Reads and decodes a compressed `.ink` file with orphan-temp recovery,
+  /// bounded ZLib decompression, and corrupt-file quarantine/backup fallback.
+  ///
+  /// When a file exceeds [maxDecompressedBytes], it throws no quarantine or
+  /// `.bak` overwrite; instead the file is left untouched on disk and
+  /// [PageInkLoadResult.payloadTooLarge] is set to `true`.
+  Future<PageInkLoadResult> loadPageStrokesWithRecovery(
+    String relPath, {
+    int maxDecompressedBytes = InkBinaryCodec.maxDecompressedBytes,
+  }) async {
+    final file = await _directories.resolveRelativeFile(relPath);
+    final recoveredFromTemp = await recoverOrphanTempFile(file);
+    if (!await file.exists()) {
+      return const PageInkLoadResult(strokes: <Stroke>[]);
+    }
+    try {
+      final compressed = await file.readAsBytes();
+      if (compressed.isEmpty) {
+        return PageInkLoadResult(
+          strokes: const <Stroke>[],
+          recoveredFromTemp: recoveredFromTemp,
+        );
+      }
+      final strokes = InkBinaryCodec.decodeZlib(
+        compressed,
+        maxBytes: maxDecompressedBytes,
+      );
+      return PageInkLoadResult(
+        strokes: strokes,
+        recoveredFromTemp: recoveredFromTemp,
+      );
+    } on InkPayloadTooLargeException catch (e) {
+      if (kDebugMode) {
+        debugPrint(
+          'PageStorageService.loadPageStrokesWithRecovery($relPath) '
+          'exceeded maxDecompressedBytes (${e.maxBytes}): leaving file '
+          'untouched on disk.',
+        );
+      }
+      return PageInkLoadResult(
+        strokes: const <Stroke>[],
+        recoveredFromTemp: recoveredFromTemp,
+        payloadTooLarge: true,
+        maxAllowedBytes: e.maxBytes,
+      );
+    } on Object catch (e, st) {
+      if (e is! FormatException &&
+          e is! FileSystemException &&
+          e is! RangeError) {
+        rethrow;
+      }
+      if (kDebugMode) {
+        debugPrint(
+          'PageStorageService.loadPageStrokesWithRecovery($relPath) detected '
+          'corrupt payload: $e\n$st',
+        );
+      }
+      final q = await quarantineCorruptFile(
+        file,
+        backupValidator: (b) {
+          try {
+            InkBinaryCodec.decodeZlib(b, maxBytes: maxDecompressedBytes);
+            return true;
+          } catch (_) {
+            return false;
+          }
+        },
+      );
+      if (q.restoredFromBackup) {
+        final restoredBytes = await file.readAsBytes();
+        final restored = InkBinaryCodec.decodeZlib(
+          restoredBytes,
+          maxBytes: maxDecompressedBytes,
+        );
+        return PageInkLoadResult(
+          strokes: restored,
+          recoveredFromTemp: recoveredFromTemp,
+          quarantinedCorruptPath: q.quarantinedPath,
+          restoredFromBackup: true,
+        );
+      }
+      return PageInkLoadResult(
+        strokes: const <Stroke>[],
+        recoveredFromTemp: recoveredFromTemp,
+        quarantinedCorruptPath: q.quarantinedPath,
+        restoredFromBackup: false,
+      );
+    }
   }
 
   /// Reads and decodes a compressed `.ink` file. Returns an empty list if the
   /// file does not exist yet (e.g. a newly created blank page).
-  Future<List<Stroke>> loadPageStrokes(String relPath) async {
-    final file = await _directories.resolveRelativeFile(relPath);
-    if (!await file.exists()) {
-      return const <Stroke>[];
-    }
-    final compressed = await file.readAsBytes();
-    if (compressed.isEmpty) {
-      return const <Stroke>[];
-    }
-    final raw = Uint8List.fromList(_zlib.decode(compressed));
-    return InkBinaryCodec.decode(raw);
-  }
+  Future<List<Stroke>> loadPageStrokes(String relPath) async =>
+      (await loadPageStrokesWithRecovery(relPath)).strokes;
 
   /// Copies an external PDF file into `<root>/notebooks/<notebookId>/source.pdf`
   /// so the notebook stays completely self-contained and offline-safe.
@@ -125,14 +353,12 @@ final class PageStorageService {
   }) async {
     final nbDir = await _directories.notebookDir(notebookId);
     final targetFile = File(p.join(nbDir.path, 'source.pdf'));
-    final tmpFile = File('${targetFile.path}.tmp');
+    final tmpFile = tempFileFor(targetFile);
     final source = File(sourceFilePath);
 
     await source.copy(tmpFile.path);
-    if (await targetFile.exists()) {
-      await targetFile.delete();
-    }
-    await tmpFile.rename(targetFile.path);
+    await _createBackupIfExists(targetFile);
+    await _replaceFile(tmpFile, targetFile);
     return relativeSourcePdfPath(notebookId);
   }
 
@@ -146,17 +372,10 @@ final class PageStorageService {
     final pagesDir = await _directories.notebookPagesDir(notebookId);
     final targetFile = File(p.join(pagesDir.path, '$pageId.json'));
     if (data.isEmpty) {
-      if (await targetFile.exists()) {
-        await targetFile.delete();
-      }
+      await _deleteWithCompanions(targetFile);
       return;
     }
-    final tmpFile = File('${targetFile.path}.tmp');
-    await tmpFile.writeAsString(data.encodeJson(), flush: true);
-    if (await targetFile.exists()) {
-      await targetFile.delete();
-    }
-    await tmpFile.rename(targetFile.path);
+    await writeStringAtomically(targetFile, data.encodeJson());
   }
 
   /// Loads a page's sidecar JSON if present; returns [PageSidecarData.empty]
@@ -167,6 +386,7 @@ final class PageStorageService {
   }) async {
     final relPath = relativeSidecarPath(notebookId, pageId);
     final file = await _directories.resolveRelativeFile(relPath);
+    await recoverOrphanTempFile(file);
     if (!await file.exists()) return PageSidecarData.empty;
     try {
       final raw = await file.readAsString();
@@ -202,40 +422,100 @@ final class PageStorageService {
       _directories.resolveRelativeFile(relPath);
 
   /// Resolves an [ImagePageObject] to an existing local [File] by checking its
-  /// persisted relative asset path first, then its optional [ImagePageObject.fallbackAbsPath].
-  Future<File?> resolveImageFile(ImagePageObject img) async {
+  /// persisted relative asset path first, then its optional
+  /// [ImagePageObject.fallbackAbsPath] only if inside the storage root or
+  /// explicitly opted in via [allowExternalFallback].
+  Future<File?> resolveImageFile(
+    ImagePageObject img, {
+    bool allowExternalFallback = false,
+  }) async {
     if (img.imageRelPath.isNotEmpty) {
-      final file = await resolveFile(img.imageRelPath);
-      if (await file.exists()) return file;
+      try {
+        final file = await resolveFile(img.imageRelPath);
+        if (await file.exists()) return file;
+      } on FormatException catch (e) {
+        if (kDebugMode) {
+          debugPrint(
+            'PageStorageService.resolveImageFile rejected invalid '
+            'imageRelPath "${img.imageRelPath}": $e',
+          );
+        }
+        return null;
+      }
     }
     final abs = img.fallbackAbsPath;
-    if (abs != null && abs.isNotEmpty) {
+    if (abs != null && abs.isNotEmpty && !abs.contains('\u0000')) {
+      final rootPath = (await _directories.rootDir()).path;
+      final allowed = allowExternalFallback ||
+          p.isWithin(p.canonicalize(rootPath), p.canonicalize(abs));
+      if (!allowed) {
+        return null;
+      }
       final file = File(abs);
       if (await file.exists()) return file;
     }
     return null;
   }
 
-  /// Permanently removes a single `.ink` file (and sibling `.json` sidecar)
-  /// when a page is purged from Trash.
+  Future<void> _deleteWithCompanions(File target) async {
+    for (final candidate in <File>[
+      target,
+      backupFileFor(target),
+      tempFileFor(target),
+    ]) {
+      if (await candidate.exists()) {
+        await candidate.delete();
+      }
+    }
+    final parent = target.parent;
+    if (!await parent.exists()) return;
+    final corruptPrefix = '${p.basename(target.path)}.corrupt.';
+    await for (final entity in parent.list(followLinks: false)) {
+      if (entity is File && p.basename(entity.path).startsWith(corruptPrefix)) {
+        try {
+          await entity.delete();
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint(
+              'PageStorageService._deleteWithCompanions(${entity.path}) '
+              'failed: $e',
+            );
+          }
+        }
+      }
+    }
+  }
+
+  /// Permanently removes a single `.ink` file (and sibling `.json` sidecar,
+  /// plus any `.bak`, `.tmp`, and `.corrupt.*` companions) when a page is
+  /// purged from Trash.
   Future<void> deletePageFile(String relPath) async {
     final file = await _directories.resolveRelativeFile(relPath);
-    if (await file.exists()) {
-      await file.delete();
-    }
+    await _deleteWithCompanions(file);
     if (relPath.endsWith('.ink')) {
       final sidecarRel = '${relPath.substring(0, relPath.length - 4)}.json';
       final sidecar = await _directories.resolveRelativeFile(sidecarRel);
-      if (await sidecar.exists()) {
-        await sidecar.delete();
-      }
+      await _deleteWithCompanions(sidecar);
     }
   }
 
   /// Permanently removes a notebook directory (`source.pdf` + `pages/*.ink`).
   Future<void> deleteNotebookFiles(String notebookId) async {
+    final normalizedId = AppDirectories.normalizeRelativePath(notebookId);
+    if (normalizedId.isEmpty ||
+        normalizedId.contains('/') ||
+        notebookId.contains('/') ||
+        notebookId.contains(r'\')) {
+      throw FormatException('Invalid notebookId: "$notebookId"');
+    }
     final base = await _directories.notebooksDir();
-    final dir = Directory(p.join(base.path, notebookId));
+    final candidatePath = p.join(base.path, normalizedId);
+    if (!p.isWithin(p.canonicalize(base.path), p.canonicalize(candidatePath))) {
+      throw FormatException(
+        'Resolved notebook directory escapes notebooks root: "$notebookId"',
+      );
+    }
+    final dir = Directory(candidatePath);
     if (await dir.exists()) {
       await dir.delete(recursive: true);
     }

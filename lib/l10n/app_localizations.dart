@@ -3581,6 +3581,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not import shared file: {error}'**
   String intentImportErrorMessage(String error);
+
+  /// No description provided for @intentFileTooLargeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared file exceeds the {maxMb} MB import limit and could not be imported.'**
+  String intentFileTooLargeMessage(int maxMb);
+
+  /// No description provided for @saveStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed'**
+  String get saveStatusFailed;
+
+  /// No description provided for @saveStatusRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get saveStatusRetry;
+
+  /// No description provided for @pageCorruptRestoredMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} ink file was corrupted and automatically restored from backup.'**
+  String pageCorruptRestoredMessage(int page);
+
+  /// No description provided for @pageCorruptQuarantinedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} ink file was corrupted and moved to quarantine.'**
+  String pageCorruptQuarantinedMessage(int page);
+
+  /// No description provided for @pagePayloadTooLargeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} ink file exceeds the {maxMb} MB safety limit and was left untouched on disk.'**
+  String pagePayloadTooLargeMessage(int page, int maxMb);
+
+  /// No description provided for @settingsSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync & Portable Backup'**
+  String get settingsSyncTitle;
+
+  /// No description provided for @settingsSyncSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Export/import .inkpack archives, Syncthing folder, or manual WebDAV sync'**
+  String get settingsSyncSub;
+
+  /// No description provided for @syncDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync & Portable Backup'**
+  String get syncDialogTitle;
+
+  /// No description provided for @syncOfflineFirstNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline-first: InkNotes never sends background network traffic. Sync runs only when you tap Sync Now.'**
+  String get syncOfflineFirstNotice;
+
+  /// No description provided for @syncInkpackSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Portable Archive (.inkpack)'**
+  String get syncInkpackSectionTitle;
+
+  /// No description provided for @syncInkpackSectionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Lossless ZIP backup of notebooks, strokes, PDFs, and images with SHA-256 integrity checks.'**
+  String get syncInkpackSectionHint;
+
+  /// No description provided for @syncExportLibraryButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Library (.inkpack)'**
+  String get syncExportLibraryButton;
+
+  /// No description provided for @syncImportArchiveButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Import .inkpack'**
+  String get syncImportArchiveButton;
+
+  /// No description provided for @syncExportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported {notebooks} notebook(s) and {pages} page(s) to {path}'**
+  String syncExportSuccess(int notebooks, int pages, String path);
+
+  /// No description provided for @syncImportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {notebooks} notebook(s) ({pages} page(s))'**
+  String syncImportSuccess(int notebooks, int pages);
+
+  /// No description provided for @syncModeSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cross-Device Sync Provider'**
+  String get syncModeSectionTitle;
+
+  /// No description provided for @syncModeDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Off (Local Only)'**
+  String get syncModeDisabled;
+
+  /// No description provided for @syncModeSyncthing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncthing Folder'**
+  String get syncModeSyncthing;
+
+  /// No description provided for @syncModeWebDav.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV (Manual)'**
+  String get syncModeWebDav;
+
+  /// No description provided for @syncSyncthingFolderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'External sync folder path'**
+  String get syncSyncthingFolderLabel;
+
+  /// No description provided for @syncSyncthingPickFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folder'**
+  String get syncSyncthingPickFolder;
+
+  /// No description provided for @syncSyncthingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncs notebook manifests and pages safely while keeping library.sqlite strictly local.'**
+  String get syncSyncthingHint;
+
+  /// No description provided for @syncWebDavUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV Server URL (HTTPS)'**
+  String get syncWebDavUrlLabel;
+
+  /// No description provided for @syncWebDavUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://cloud.example.com/remote.php/dav/files/user/'**
+  String get syncWebDavUrlHint;
+
+  /// No description provided for @syncWebDavUsernameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get syncWebDavUsernameLabel;
+
+  /// No description provided for @syncWebDavPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Password (session memory only)'**
+  String get syncWebDavPasswordLabel;
+
+  /// No description provided for @syncWebDavPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Never saved in plaintext on disk'**
+  String get syncWebDavPasswordHint;
+
+  /// No description provided for @syncTestConnectionButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Test Connection'**
+  String get syncTestConnectionButton;
+
+  /// No description provided for @syncNowButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Now'**
+  String get syncNowButton;
+
+  /// No description provided for @syncConnectionOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection succeeded'**
+  String get syncConnectionOk;
+
+  /// No description provided for @syncConnectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection failed: {error}'**
+  String syncConnectionFailed(String error);
+
+  /// No description provided for @syncCompletedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync complete: {uploaded} uploaded, {downloaded} downloaded, {conflicts} conflict copy(ies)'**
+  String syncCompletedSummary(int uploaded, int downloaded, int conflicts);
+
+  /// No description provided for @syncErrorMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync error: {error}'**
+  String syncErrorMessage(String error);
+
+  /// No description provided for @syncLastSyncedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Last synced: {time}'**
+  String syncLastSyncedLabel(String time);
+
+  /// No description provided for @syncNeverSyncedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced yet'**
+  String get syncNeverSyncedLabel;
+
+  /// No description provided for @syncMissingConfigError.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure a valid folder or server URL first'**
+  String get syncMissingConfigError;
 }
 
 class _AppLocalizationsDelegate
