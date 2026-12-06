@@ -2113,4 +2113,77 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get syncMissingConfigError =>
       'Configure a valid folder or server URL first';
+
+  @override
+  String get syncModeGoogleDrive => 'Google Drive (Opt-in)';
+
+  @override
+  String get syncGDriveScopeLabel => 'Storage scope';
+
+  @override
+  String get syncGDriveScopeAppData => 'App Data (Hidden)';
+
+  @override
+  String get syncGDriveScopeDriveFile => 'InkNotes Folder (drive.file)';
+
+  @override
+  String get syncGDriveClientIdLabel => 'OAuth Client ID (optional override)';
+
+  @override
+  String get syncGDriveClientIdHint =>
+      'Leave empty to use build-time INKNOTES_GDRIVE_CLIENT_ID';
+
+  @override
+  String get syncGDriveMissingClientId =>
+      'Google Drive OAuth Client ID is not configured. Provide a Client ID above or build with --dart-define=INKNOTES_GDRIVE_CLIENT_ID=...';
+
+  @override
+  String get syncGDriveConnectButton => 'Connect Google Drive';
+
+  @override
+  String get syncGDriveDisconnectButton => 'Disconnect';
+
+  @override
+  String get syncGDriveConnectedStatus =>
+      'Connected to Google Drive (session token in memory)';
+
+  @override
+  String get syncGDriveDisconnectedStatus => 'Disconnected from Google Drive';
+
+  @override
+  String get syncGDriveNotConnectedError => 'Connect to Google Drive first';
+
+  @override
+  String get settingsAboutUpdatesSection => 'About & Updates';
+
+  @override
+  String settingsCurrentVersionLabel(String version) {
+    return 'Current version: v$version';
+  }
+
+  @override
+  String get settingsUpdatesManualHint =>
+      'Manual check only — InkNotes never checks for updates automatically in the background.';
+
+  @override
+  String get settingsCheckUpdatesButton => 'Check for updates';
+
+  @override
+  String get settingsUpdateChecking => 'Checking GitHub Releases…';
+
+  @override
+  String get settingsUpdateUpToDate => 'You are up to date.';
+
+  @override
+  String settingsUpdateAvailable(String version) {
+    return 'New version available: v$version';
+  }
+
+  @override
+  String get settingsUpdateOpenReleaseButton => 'Open GitHub Release';
+
+  @override
+  String settingsUpdateError(String error) {
+    return 'Update check failed: $error';
+  }
 }

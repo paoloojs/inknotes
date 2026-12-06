@@ -46,7 +46,7 @@
 | | **M17** | Native Android Packaging (PDF Intents/`SEND_MULTIPLE`, Split View, Protected PDFs & Release APK) | Medium | Completed |
 | | **M17.5** | Persistence, Security & Android Hardening (Pre-Sync Gate) | Medium | Completed |
 | | **M18** | Offline-First Sync Layer (`.inkpack` ZIP, `SyncRemoteProvider`, Syncthing-Safe Manifests & WebDAV 3-Way Merge) | High | Completed |
-| | **M18.5** | Optional Google Drive Sync Adapter (`SyncRemoteProvider`) & Manual Update Checker | Medium | Planned |
+| | **M18.5** | Optional Google Drive Sync Adapter (`SyncRemoteProvider`) & Manual Update Checker | Medium | Completed |
 | **Block 5**<br>*Power Workflows* | **M19** | Zoombox (Magnified Writing Window) & Two-Page Spread View | Medium | Planned |
 | | **M20** | Reusable Vector Elements Library (`INK1` + Tags) & Internal Hyperlinks | Medium | Planned |
 
@@ -168,7 +168,7 @@
   3. **Optional pure-Dart WebDAV adapter (`SyncRemoteProvider`)** with deterministic per-page 3-way merge and non-destructive `[Conflict]` page copies whenever the same page is edited offline on two devices.
 - **Complexity:** High
 
-### M18.5 — Optional Google Drive Sync Adapter & Manual Update Checker
+### M18.5 — Optional Google Drive Sync Adapter & Manual Update Checker *(Completed)*
 - **Goal:** Add strictly opt-in convenience integrations without compromising InkNotes' offline-first, zero-telemetry guarantees (Invariant #4):
   1. **Google Drive Sync Adapter (100% opt-in):** Implements the `SyncRemoteProvider` interface using standard OAuth 2.0 (PKCE) and plain HTTPS REST API calls (`drive.appdata` / `drive.file`), disabled by default and built with zero proprietary vendor SDKs or Google Play Services dependencies.
   2. **Manual Update Checker in Settings (100% manual on-demand):** Adds a *"Check for updates"* button in Settings (**no automatic background checks**) that sends a single anonymous `GET` request to `https://api.github.com/repos/paoloojs/inknotes/releases/latest`, compares the version locally, and opens the direct GitHub Release page in the system browser in full compliance with Invariant #4.

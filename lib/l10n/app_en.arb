@@ -1119,5 +1119,43 @@
     }
   },
   "syncNeverSyncedLabel": "Not synced yet",
-  "syncMissingConfigError": "Configure a valid folder or server URL first"
+  "syncMissingConfigError": "Configure a valid folder or server URL first",
+
+  "syncModeGoogleDrive": "Google Drive (Opt-in)",
+  "syncGDriveScopeLabel": "Storage scope",
+  "syncGDriveScopeAppData": "App Data (Hidden)",
+  "syncGDriveScopeDriveFile": "InkNotes Folder (drive.file)",
+  "syncGDriveClientIdLabel": "OAuth Client ID (optional override)",
+  "syncGDriveClientIdHint": "Leave empty to use build-time INKNOTES_GDRIVE_CLIENT_ID",
+  "syncGDriveMissingClientId": "Google Drive OAuth Client ID is not configured. Provide a Client ID above or build with --dart-define=INKNOTES_GDRIVE_CLIENT_ID=...",
+  "syncGDriveConnectButton": "Connect Google Drive",
+  "syncGDriveDisconnectButton": "Disconnect",
+  "syncGDriveConnectedStatus": "Connected to Google Drive (session token in memory)",
+  "syncGDriveDisconnectedStatus": "Disconnected from Google Drive",
+  "syncGDriveNotConnectedError": "Connect to Google Drive first",
+
+  "settingsAboutUpdatesSection": "About & Updates",
+  "settingsCurrentVersionLabel": "Current version: v{version}",
+  "@settingsCurrentVersionLabel": {
+    "placeholders": {
+      "version": {"type": "String"}
+    }
+  },
+  "settingsUpdatesManualHint": "Manual check only — InkNotes never checks for updates automatically in the background.",
+  "settingsCheckUpdatesButton": "Check for updates",
+  "settingsUpdateChecking": "Checking GitHub Releases…",
+  "settingsUpdateUpToDate": "You are up to date.",
+  "settingsUpdateAvailable": "New version available: v{version}",
+  "@settingsUpdateAvailable": {
+    "placeholders": {
+      "version": {"type": "String"}
+    }
+  },
+  "settingsUpdateOpenReleaseButton": "Open GitHub Release",
+  "settingsUpdateError": "Update check failed: {error}",
+  "@settingsUpdateError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  }
 }

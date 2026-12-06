@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-06
+
+### Breaking / Migration Note (Android)
+
+- **Canonical Android `applicationId`:** The Android package/application ID has been finalized to **`io.github.paoloojs.inknotes`** (previously `com.personal.inknotes.ink_notes`). Users who installed `v0.6.0` on Android will see `v0.7.0` install as a separate app alongside `v0.6.0`; you can export your notes from `v0.6.0` or use the new `.inkpack` portable archive once upgraded.
+
+### Added
+
+- **Persistence, Security & Android Hardening (M17.5):**
+  - Hardened atomic disk writes in `PageStorageService` with flushed `.tmp` swap, rolling `.bak` snapshots of the last known-good version, automatic startup promotion of orphaned `.tmp` files, `.corrupt.<timestamp>` quarantine with backup recovery notifications, and complete cleanup of `.bak`/`.tmp`/`.corrupt.*` companions on permanent page purge.
+  - Made autosave resilient per page with an explicit `NotebookSaveStatus.error` badge + **Retry** button in the editor toolbar and guaranteed save flush on `AppLifecycleState` transitions and desktop window close.
+  - Enforced strict relative-path confinement (`AppDirectories.normalizeRelativePath` + `p.isWithin`), blocked untrusted external `fallbackAbsPath` reads by default, added high-DPI raster image downscaling (`cacheWidth`), and hardened `InkBinaryCodec` with finite/range validation and a **`128 MB`** ZLib decompression cap (`InkPayloadTooLargeException` separated cleanly from corrupt `FormatException` payloads so oversized canvases are never quarantined or overwritten).
+  - Hardened Android packaging & intents: finalized `io.github.paoloojs.inknotes`, disabled inconsistent OS cloud backups (`android:allowBackup="false"`), moved `ContentResolver` intent copies off the UI thread with a `100 MB` size cap (surfacing a localized user error on oversized files), added automatic `incoming_intents` cache cleanup, and enforced fail-fast in `.github/workflows/release.yml` on tagged releases whenever Android keystore signing secrets are missing.
+- **Offline-First Sync & Backup Layer (M18):**
+  - Added lossless portable **`.inkpack`** ZIP export & restore (`InkpackService`) for individual notebooks and full libraries (`.ink`, sidecars, `source.pdf`, images, and `manifest.json` with SHA-256 verification), featuring anti-zip-slip, anti-zip-bomb (`256 MB` cap), `INK1` validation, and non-destructive `(Imported)` handling on ID collisions.
+  - Introduced the abstract **`SyncRemoteProvider`** architecture and deterministic **`ManifestSyncEngine`** with atomic per-notebook `manifest.json` (SHA-256 page/asset hashes), 3-way merge (`sync_state.json`), and non-destructive **`[Conflict]`** page copies on concurrent offline edits.
+  - Added **Syncthing-safe** external directory sync (`LocalFolderSyncProvider`) keeping `library.sqlite` strictly local and self-reconciling, plus a 100% opt-in pure-Dart **WebDAV** adapter (`WebDavSyncProvider`, Basic Auth, HTTPS enforced, strictly in-memory password) accessible from `SyncSettingsDialog`.
+- **Optional Google Drive Sync & Manual Update Checker (M18.5):**
+  - Added a 100% opt-in pure-Dart **Google Drive** `SyncRemoteProvider` (`GoogleDriveOAuthClient` OAuth 2.0 PKCE + `GoogleDriveSyncProvider` REST v3 supporting `drive.appdata` and `drive.file`) with zero proprietary SDKs or Google Play Services and strictly in-memory session tokens, plus macOS network client/server entitlements.
+  - Added a strictly manual **"Check for updates"** button in **Settings → About & Updates** (`UpdateCheckerService`) that performs a single anonymous HTTPS `GET` to GitHub Releases (`releases/latest`) only when tapped, compares SemVer locally, validates the GitHub release URL, and opens the release page in the system browser (zero background checks, zero telemetry).
+
 ## [0.6.0] - 2026-12-06
 
 ### Added

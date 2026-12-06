@@ -5,7 +5,7 @@
 ;   iscc /DMyAppVersion=0.4.0-rc.1 /DMyAppNumericVersion=0.4.0 packaging/windows/inknotes.iss
 
 #ifndef MyAppVersion
-  #define MyAppVersion "0.6.0"
+  #define MyAppVersion "0.7.0"
 #endif
 
 #ifndef MyAppNumericVersion

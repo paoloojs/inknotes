@@ -3803,6 +3803,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Configure a valid folder or server URL first'**
   String get syncMissingConfigError;
+
+  /// No description provided for @syncModeGoogleDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive (Opt-in)'**
+  String get syncModeGoogleDrive;
+
+  /// No description provided for @syncGDriveScopeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage scope'**
+  String get syncGDriveScopeLabel;
+
+  /// No description provided for @syncGDriveScopeAppData.
+  ///
+  /// In en, this message translates to:
+  /// **'App Data (Hidden)'**
+  String get syncGDriveScopeAppData;
+
+  /// No description provided for @syncGDriveScopeDriveFile.
+  ///
+  /// In en, this message translates to:
+  /// **'InkNotes Folder (drive.file)'**
+  String get syncGDriveScopeDriveFile;
+
+  /// No description provided for @syncGDriveClientIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth Client ID (optional override)'**
+  String get syncGDriveClientIdLabel;
+
+  /// No description provided for @syncGDriveClientIdHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to use build-time INKNOTES_GDRIVE_CLIENT_ID'**
+  String get syncGDriveClientIdHint;
+
+  /// No description provided for @syncGDriveMissingClientId.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive OAuth Client ID is not configured. Provide a Client ID above or build with --dart-define=INKNOTES_GDRIVE_CLIENT_ID=...'**
+  String get syncGDriveMissingClientId;
+
+  /// No description provided for @syncGDriveConnectButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Google Drive'**
+  String get syncGDriveConnectButton;
+
+  /// No description provided for @syncGDriveDisconnectButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get syncGDriveDisconnectButton;
+
+  /// No description provided for @syncGDriveConnectedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to Google Drive (session token in memory)'**
+  String get syncGDriveConnectedStatus;
+
+  /// No description provided for @syncGDriveDisconnectedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected from Google Drive'**
+  String get syncGDriveDisconnectedStatus;
+
+  /// No description provided for @syncGDriveNotConnectedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to Google Drive first'**
+  String get syncGDriveNotConnectedError;
+
+  /// No description provided for @settingsAboutUpdatesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'About & Updates'**
+  String get settingsAboutUpdatesSection;
+
+  /// No description provided for @settingsCurrentVersionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current version: v{version}'**
+  String settingsCurrentVersionLabel(String version);
+
+  /// No description provided for @settingsUpdatesManualHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual check only — InkNotes never checks for updates automatically in the background.'**
+  String get settingsUpdatesManualHint;
+
+  /// No description provided for @settingsCheckUpdatesButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get settingsCheckUpdatesButton;
+
+  /// No description provided for @settingsUpdateChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking GitHub Releases…'**
+  String get settingsUpdateChecking;
+
+  /// No description provided for @settingsUpdateUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'You are up to date.'**
+  String get settingsUpdateUpToDate;
+
+  /// No description provided for @settingsUpdateAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'New version available: v{version}'**
+  String settingsUpdateAvailable(String version);
+
+  /// No description provided for @settingsUpdateOpenReleaseButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Open GitHub Release'**
+  String get settingsUpdateOpenReleaseButton;
+
+  /// No description provided for @settingsUpdateError.
+  ///
+  /// In en, this message translates to:
+  /// **'Update check failed: {error}'**
+  String settingsUpdateError(String error);
 }
 
 class _AppLocalizationsDelegate

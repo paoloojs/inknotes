@@ -1,27 +1,83 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/theme/theme_provider.dart';
 import '../../../editor/domain/editor_tool_state.dart';
 import '../../../editor/domain/stylus_gesture_policy.dart';
 import '../../../editor/state/editor_providers.dart';
+import '../../../updates/data/update_checker_service.dart';
+import '../../../updates/state/update_checker_providers.dart';
 
 /// Clean Settings dialog allowing the user to switch the app ThemeMode
 /// (Dark, Light, System), app Language (System, English, Italiano), configure
-/// Stylus & Touch Gestures, and access local SQLite backup status.
-class SettingsDialog extends ConsumerWidget {
+/// Stylus & Touch Gestures, access Sync / local SQLite backup status, and
+/// manually check for app updates.
+class SettingsDialog extends ConsumerStatefulWidget {
   const SettingsDialog({
     super.key,
     required this.onOpenBackups,
     this.onOpenSync,
+    this.onLaunchReleaseUrl,
   });
 
   final VoidCallback onOpenBackups;
   final VoidCallback? onOpenSync;
+  final Future<bool> Function(Uri url)? onLaunchReleaseUrl;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsDialog> createState() => _SettingsDialogState();
+}
+
+class _SettingsDialogState extends ConsumerState<SettingsDialog> {
+  bool _isCheckingUpdates = false;
+  UpdateCheckResult? _updateResult;
+  String? _updateErrorFallback;
+
+  Future<void> _handleCheckForUpdates(String currentVersion) async {
+    if (_isCheckingUpdates) return;
+    setState(() {
+      _isCheckingUpdates = true;
+      _updateErrorFallback = null;
+    });
+    try {
+      final service = ref.read(updateCheckerServiceProvider);
+      final result = await service.checkForUpdates(
+        currentVersion: currentVersion,
+      );
+      if (!mounted) return;
+      setState(() {
+        _updateResult = result;
+        _updateErrorFallback = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _updateResult = null;
+        _updateErrorFallback = '$e';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isCheckingUpdates = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _handleOpenReleaseUrl(Uri url) async {
+    final launcher = widget.onLaunchReleaseUrl ??
+        ((uri) => launchUrl(uri, mode: LaunchMode.externalApplication));
+    try {
+      await launcher(url);
+    } catch (_) {
+      // Ignore platform URL launcher errors cleanly.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final currentMode = ref.watch(themeModeProvider);
     final themeNotifier = ref.read(themeModeProvider.notifier);
@@ -35,6 +91,8 @@ class SettingsDialog extends ConsumerWidget {
     final multiFingerUndoRedoEnabled = ref.watch(
       editorToolProvider.select((s) => s.multiFingerUndoRedoEnabled),
     );
+    final currentVersion =
+        ref.watch(appVersionProvider).asData?.value ?? kFallbackAppVersion;
     final editorNotifier = ref.read(editorToolProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
@@ -272,7 +330,7 @@ class SettingsDialog extends ConsumerWidget {
               const Divider(height: 24),
 
               // 4. Sync & Portable Archive entry
-              if (onOpenSync != null)
+              if (widget.onOpenSync != null)
                 ListTile(
                   key: const Key('settings_open_sync_tile'),
                   contentPadding: EdgeInsets.zero,
@@ -291,7 +349,7 @@ class SettingsDialog extends ConsumerWidget {
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
                     Navigator.of(context).pop();
-                    onOpenSync!();
+                    widget.onOpenSync!();
                   },
                 ),
 
@@ -313,9 +371,55 @@ class SettingsDialog extends ConsumerWidget {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.of(context).pop();
-                  onOpenBackups();
+                  widget.onOpenBackups();
                 },
               ),
+
+              const Divider(height: 24),
+
+              // 6. About & Updates (strictly user-initiated, zero auto-checks)
+              Text(
+                l10n.settingsAboutUpdatesSection,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                l10n.settingsCurrentVersionLabel(currentVersion),
+                key: const Key('settings_app_version_text'),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.settingsUpdatesManualHint,
+                style: TextStyle(fontSize: 11.5, color: subColor),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: const Key('settings_check_updates_button'),
+                onPressed: _isCheckingUpdates
+                    ? null
+                    : () => _handleCheckForUpdates(currentVersion),
+                icon: const Icon(Icons.system_update_alt_rounded, size: 18),
+                label: Text(l10n.settingsCheckUpdatesButton),
+              ),
+              if (_isCheckingUpdates ||
+                  _updateResult != null ||
+                  _updateErrorFallback != null) ...[
+                const SizedBox(height: 10),
+                _UpdateStatusBanner(
+                  key: const Key('settings_update_status_banner'),
+                  isChecking: _isCheckingUpdates,
+                  result: _updateResult,
+                  errorFallback: _updateErrorFallback,
+                  onOpenRelease: _handleOpenReleaseUrl,
+                ),
+              ],
             ],
           ),
         ),
@@ -477,6 +581,189 @@ class _ThemeOptionTile extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _UpdateStatusBanner extends StatelessWidget {
+  const _UpdateStatusBanner({
+    super.key,
+    required this.isChecking,
+    required this.result,
+    required this.errorFallback,
+    required this.onOpenRelease,
+  });
+
+  final bool isChecking;
+  final UpdateCheckResult? result;
+  final String? errorFallback;
+  final Future<void> Function(Uri url) onOpenRelease;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (isChecking) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF131822) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isDark ? const Color(0xFF283244) : const Color(0xFFE2E8F0),
+          ),
+        ),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                l10n.settingsUpdateChecking,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? const Color(0xFFCBD5E1)
+                      : const Color(0xFF334155),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final currentResult = result;
+    if (currentResult == null) {
+      return _buildMessageBox(
+        bg: isDark ? const Color(0xFF2B210B) : const Color(0xFFFFFBEB),
+        border: isDark ? const Color(0xFF92400E) : const Color(0xFFFDE68A),
+        fg: isDark ? const Color(0xFFFCD34D) : const Color(0xFF92400E),
+        icon: Icons.warning_amber_rounded,
+        message: l10n.settingsUpdateError(errorFallback ?? ''),
+      );
+    }
+
+    switch (currentResult.status) {
+      case UpdateCheckStatus.upToDate:
+        return _buildMessageBox(
+          bg: isDark ? const Color(0xFF0F291E) : const Color(0xFFECFDF5),
+          border: isDark ? const Color(0xFF166534) : const Color(0xFFA7F3D0),
+          fg: isDark ? const Color(0xFF86EFAC) : const Color(0xFF065F46),
+          icon: Icons.check_circle_outline_rounded,
+          message: l10n.settingsUpdateUpToDate,
+        );
+      case UpdateCheckStatus.updateAvailable:
+        final bg = isDark ? const Color(0xFF132238) : const Color(0xFFEFF6FF);
+        final border =
+            isDark ? const Color(0xFF1E3A5F) : const Color(0xFFBFDBFE);
+        final fg = isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8);
+        final subColor =
+            isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
+        final notesSummary = currentResult.releaseNotesSummary?.trim();
+        final releaseUrl = currentResult.releaseUrl;
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.new_releases_outlined, size: 17, color: fg),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.settingsUpdateAvailable(
+                        currentResult.latestVersion ?? '',
+                      ),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: fg,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (notesSummary != null && notesSummary.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  notesSummary,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: subColor),
+                ),
+              ],
+              if (releaseUrl != null) ...[
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  key: const Key('settings_open_release_button'),
+                  onPressed: () => onOpenRelease(releaseUrl),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                  label: Text(l10n.settingsUpdateOpenReleaseButton),
+                ),
+              ],
+            ],
+          ),
+        );
+      case UpdateCheckStatus.error:
+        return _buildMessageBox(
+          bg: isDark ? const Color(0xFF2B210B) : const Color(0xFFFFFBEB),
+          border: isDark ? const Color(0xFF92400E) : const Color(0xFFFDE68A),
+          fg: isDark ? const Color(0xFFFCD34D) : const Color(0xFF92400E),
+          icon: Icons.warning_amber_rounded,
+          message: l10n.settingsUpdateError(currentResult.errorMessage ?? ''),
+        );
+    }
+  }
+
+  Widget _buildMessageBox({
+    required Color bg,
+    required Color border,
+    required Color fg,
+    required IconData icon,
+    required String message,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 17, color: fg),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../library/state/library_providers.dart';
+import '../../data/google_drive_oauth_client.dart';
+import '../../data/google_drive_sync_provider.dart';
 import '../../data/local_folder_sync_provider.dart';
 import '../../data/webdav_sync_provider.dart';
 import '../../domain/sync_remote_provider.dart';
@@ -17,6 +19,8 @@ enum _SyncStatusTone { info, success, warning, error }
 /// 1. Full-library portable `.inkpack` archive export & import.
 /// 2. User-initiated Syncthing / local folder two-way sync.
 /// 3. User-initiated WebDAV two-way sync (with strictly in-memory password).
+/// 4. User-initiated Google Drive two-way sync (with strictly in-memory OAuth
+///    tokens).
 class SyncSettingsDialog extends ConsumerStatefulWidget {
   const SyncSettingsDialog({
     super.key,
@@ -24,6 +28,7 @@ class SyncSettingsDialog extends ConsumerStatefulWidget {
     this.pickImportArchivePath,
     this.pickSyncthingFolder,
     this.providerFactory,
+    this.googleDriveOAuthFactory,
   });
 
   final Future<String?> Function()? pickExportArchivePath;
@@ -33,6 +38,8 @@ class SyncSettingsDialog extends ConsumerStatefulWidget {
     SyncPreferences prefs,
     String webDavPassword,
   )? providerFactory;
+  final GoogleDriveOAuthClient Function(String clientId)?
+      googleDriveOAuthFactory;
 
   @override
   ConsumerState<SyncSettingsDialog> createState() => _SyncSettingsDialogState();
@@ -43,10 +50,12 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
   late final TextEditingController _webdavUrlController;
   late final TextEditingController _webdavUsernameController;
   late final TextEditingController _webdavPasswordController;
+  late final TextEditingController _gdriveClientIdController;
 
   bool _hasEditedSyncthing = false;
   bool _hasEditedWebDavUrl = false;
   bool _hasEditedWebDavUsername = false;
+  bool _hasEditedGDriveClientId = false;
   bool _isBusy = false;
   String? _statusMessage;
   _SyncStatusTone _statusTone = _SyncStatusTone.info;
@@ -68,6 +77,9 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     _webdavPasswordController = TextEditingController(
       text: notifier.sessionWebDavPassword,
     );
+    _gdriveClientIdController = TextEditingController(
+      text: initialPrefs.googleDriveClientId,
+    );
   }
 
   @override
@@ -76,6 +88,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     _webdavUrlController.dispose();
     _webdavUsernameController.dispose();
     _webdavPasswordController.dispose();
+    _gdriveClientIdController.dispose();
     super.dispose();
   }
 
@@ -227,7 +240,22 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
       syncthingFolderPath: _syncthingFolderController.text.trim(),
       webdavUrl: _webdavUrlController.text.trim(),
       webdavUsername: _webdavUsernameController.text.trim(),
+      googleDriveClientId: _gdriveClientIdController.text.trim(),
     );
+  }
+
+  String _effectiveGoogleDriveClientId() {
+    final entered = _gdriveClientIdController.text.trim();
+    if (entered.isNotEmpty) return entered;
+    return kCompiledGoogleDriveClientId.trim();
+  }
+
+  GoogleDriveOAuthClient _createGoogleDriveOAuthClient(String clientId) {
+    final factory = widget.googleDriveOAuthFactory;
+    if (factory != null) {
+      return factory(clientId);
+    }
+    return GoogleDriveOAuthClient(clientId: clientId);
   }
 
   SyncRemoteProvider _createProvider(
@@ -250,8 +278,124 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
             remoteRootPath: prefs.webdavRemoteRoot,
           ),
         );
+      case SyncMode.googleDrive:
+        final tokens = ref.read(googleDriveSessionTokensProvider);
+        if (tokens == null) {
+          throw StateError('Google Drive is not connected.');
+        }
+        final clientId = _effectiveGoogleDriveClientId();
+        final oauthClient = clientId.isNotEmpty
+            ? _createGoogleDriveOAuthClient(clientId)
+            : null;
+        return GoogleDriveSyncProvider(
+          config: GoogleDriveConfig(
+            scope: prefs.googleDriveScope,
+          ),
+          tokens: tokens,
+          oauthClient: oauthClient,
+          onTokensRefreshed: (refreshed) {
+            if (mounted) {
+              ref
+                  .read(syncPreferencesProvider.notifier)
+                  .setSessionGoogleDriveTokens(refreshed);
+            }
+          },
+        );
       case SyncMode.disabled:
         throw StateError('Sync is disabled.');
+    }
+  }
+
+  Future<void> _handleConnectGoogleDrive() async {
+    if (_isBusy) return;
+    final l10n = AppLocalizations.of(context)!;
+    final notifier = ref.read(syncPreferencesProvider.notifier);
+    final enteredClientId = _gdriveClientIdController.text.trim();
+    await notifier.setGoogleDriveConfig(clientId: enteredClientId);
+
+    final effectiveClientId = _effectiveGoogleDriveClientId();
+    final oauthClient = _createGoogleDriveOAuthClient(effectiveClientId);
+    if (!oauthClient.hasClientId) {
+      _setStatus(l10n.syncGDriveMissingClientId, _SyncStatusTone.warning);
+      return;
+    }
+
+    setState(() => _isBusy = true);
+    try {
+      final scope = ref.read(syncPreferencesProvider).googleDriveScope;
+      final tokens = await oauthClient.authorizeInteractive(scope: scope);
+      if (!mounted) return;
+      notifier.setSessionGoogleDriveTokens(tokens);
+      _setStatus(l10n.syncGDriveConnectedStatus, _SyncStatusTone.success);
+    } catch (e) {
+      _setStatus(l10n.syncErrorMessage('$e'), _SyncStatusTone.error);
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _handleDisconnectGoogleDrive() async {
+    if (_isBusy) return;
+    final l10n = AppLocalizations.of(context)!;
+    final notifier = ref.read(syncPreferencesProvider.notifier);
+    final tokens = ref.read(googleDriveSessionTokensProvider);
+
+    setState(() => _isBusy = true);
+    try {
+      if (tokens != null) {
+        final oauthClient =
+            _createGoogleDriveOAuthClient(_effectiveGoogleDriveClientId());
+        final tokenToRevoke = tokens.refreshToken ?? tokens.accessToken;
+        if (tokenToRevoke.isNotEmpty) {
+          try {
+            await oauthClient.revokeToken(tokenToRevoke);
+          } catch (_) {
+            // Best-effort revocation; always clear local session tokens.
+          }
+        }
+      }
+      if (!mounted) return;
+      notifier.clearSessionGoogleDriveTokens();
+      _setStatus(l10n.syncGDriveDisconnectedStatus, _SyncStatusTone.info);
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _handleTestGoogleDriveConnection() async {
+    if (_isBusy) return;
+    final l10n = AppLocalizations.of(context)!;
+    final notifier = ref.read(syncPreferencesProvider.notifier);
+    await notifier.setGoogleDriveConfig(
+      clientId: _gdriveClientIdController.text.trim(),
+    );
+
+    final tokens = ref.read(googleDriveSessionTokensProvider);
+    if (tokens == null) {
+      _setStatus(l10n.syncGDriveNotConnectedError, _SyncStatusTone.error);
+      return;
+    }
+
+    setState(() => _isBusy = true);
+    try {
+      final prefs = _effectivePrefsSnapshot().copyWith(
+        mode: SyncMode.googleDrive,
+      );
+      final provider = _createProvider(prefs, '');
+      final result = await provider.testConnection();
+      if (!mounted) return;
+      if (result.ok) {
+        _setStatus(l10n.syncConnectionOk, _SyncStatusTone.success);
+      } else {
+        _setStatus(
+          l10n.syncConnectionFailed(result.message ?? ''),
+          _SyncStatusTone.error,
+        );
+      }
+    } catch (e) {
+      _setStatus(l10n.syncConnectionFailed('$e'), _SyncStatusTone.error);
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
     }
   }
 
@@ -314,6 +458,15 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
         _setStatus(l10n.syncMissingConfigError, _SyncStatusTone.error);
         return;
       }
+    } else if (mode == SyncMode.googleDrive) {
+      await notifier.setGoogleDriveConfig(
+        clientId: _gdriveClientIdController.text.trim(),
+      );
+      final tokens = ref.read(googleDriveSessionTokensProvider);
+      if (tokens == null) {
+        _setStatus(l10n.syncGDriveNotConnectedError, _SyncStatusTone.error);
+        return;
+      }
     } else {
       return;
     }
@@ -361,10 +514,12 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final prefs = ref.watch(syncPreferencesProvider);
+    final gdriveTokens = ref.watch(googleDriveSessionTokensProvider);
     final notifier = ref.read(syncPreferencesProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final subColor =
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final effectiveGDriveClientId = _effectiveGoogleDriveClientId();
 
     ref.listen<SyncPreferences>(syncPreferencesProvider, (_, next) {
       if (!_hasEditedSyncthing &&
@@ -378,6 +533,10 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
       if (!_hasEditedWebDavUsername &&
           _webdavUsernameController.text != next.webdavUsername) {
         _webdavUsernameController.text = next.webdavUsername;
+      }
+      if (!_hasEditedGDriveClientId &&
+          _gdriveClientIdController.text != next.googleDriveClientId) {
+        _gdriveClientIdController.text = next.googleDriveClientId;
       }
     });
 
@@ -487,45 +646,66 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                 ),
               ),
               const SizedBox(height: 10),
-              Row(
+              Column(
                 children: [
-                  Expanded(
-                    child: _SyncModeChip(
-                      key: const Key('sync_mode_disabled'),
-                      label: l10n.syncModeDisabled,
-                      selected: prefs.mode == SyncMode.disabled,
-                      onTap: _isBusy
-                          ? null
-                          : () => unawaited(
-                                notifier.setMode(SyncMode.disabled),
-                              ),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SyncModeChip(
+                          key: const Key('sync_mode_disabled'),
+                          label: l10n.syncModeDisabled,
+                          selected: prefs.mode == SyncMode.disabled,
+                          onTap: _isBusy
+                              ? null
+                              : () => unawaited(
+                                    notifier.setMode(SyncMode.disabled),
+                                  ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _SyncModeChip(
+                          key: const Key('sync_mode_syncthing'),
+                          label: l10n.syncModeSyncthing,
+                          selected: prefs.mode == SyncMode.syncthingFolder,
+                          onTap: _isBusy
+                              ? null
+                              : () => unawaited(
+                                    notifier.setMode(SyncMode.syncthingFolder),
+                                  ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _SyncModeChip(
-                      key: const Key('sync_mode_syncthing'),
-                      label: l10n.syncModeSyncthing,
-                      selected: prefs.mode == SyncMode.syncthingFolder,
-                      onTap: _isBusy
-                          ? null
-                          : () => unawaited(
-                                notifier.setMode(SyncMode.syncthingFolder),
-                              ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _SyncModeChip(
-                      key: const Key('sync_mode_webdav'),
-                      label: l10n.syncModeWebDav,
-                      selected: prefs.mode == SyncMode.webdav,
-                      onTap: _isBusy
-                          ? null
-                          : () => unawaited(
-                                notifier.setMode(SyncMode.webdav),
-                              ),
-                    ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SyncModeChip(
+                          key: const Key('sync_mode_webdav'),
+                          label: l10n.syncModeWebDav,
+                          selected: prefs.mode == SyncMode.webdav,
+                          onTap: _isBusy
+                              ? null
+                              : () => unawaited(
+                                    notifier.setMode(SyncMode.webdav),
+                                  ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: _SyncModeChip(
+                          key: const Key('sync_mode_gdrive'),
+                          label: l10n.syncModeGoogleDrive,
+                          selected: prefs.mode == SyncMode.googleDrive,
+                          onTap: _isBusy
+                              ? null
+                              : () => unawaited(
+                                    notifier.setMode(SyncMode.googleDrive),
+                                  ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -650,6 +830,151 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                       onPressed: _isBusy
                           ? null
                           : () => _handleSyncNow(SyncMode.webdav),
+                      icon: const Icon(Icons.sync_rounded, size: 18),
+                      label: Text(l10n.syncNowButton),
+                    ),
+                  ],
+                ),
+              ],
+
+              // 6. Google Drive configuration
+              if (prefs.mode == SyncMode.googleDrive) ...[
+                const SizedBox(height: 14),
+                Text(
+                  l10n.syncGDriveScopeLabel,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _SyncModeChip(
+                        key: const Key('sync_gdrive_scope_appdata'),
+                        label: l10n.syncGDriveScopeAppData,
+                        selected: prefs.googleDriveScope ==
+                            GoogleDriveScope.appDataFolder,
+                        onTap: _isBusy
+                            ? null
+                            : () => unawaited(
+                                  notifier.setGoogleDriveConfig(
+                                    scope: GoogleDriveScope.appDataFolder,
+                                  ),
+                                ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _SyncModeChip(
+                        key: const Key('sync_gdrive_scope_file'),
+                        label: l10n.syncGDriveScopeDriveFile,
+                        selected: prefs.googleDriveScope ==
+                            GoogleDriveScope.driveFile,
+                        onTap: _isBusy
+                            ? null
+                            : () => unawaited(
+                                  notifier.setGoogleDriveConfig(
+                                    scope: GoogleDriveScope.driveFile,
+                                  ),
+                                ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  key: const Key('sync_gdrive_client_id_field'),
+                  controller: _gdriveClientIdController,
+                  enabled: !_isBusy,
+                  decoration: InputDecoration(
+                    labelText: l10n.syncGDriveClientIdLabel,
+                    hintText: l10n.syncGDriveClientIdHint,
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  onChanged: (value) {
+                    _hasEditedGDriveClientId = true;
+                    unawaited(notifier.setGoogleDriveConfig(clientId: value));
+                    setState(() {});
+                  },
+                ),
+                if (effectiveGDriveClientId.isEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    key: const Key('sync_gdrive_missing_client_id_banner'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF2B210B)
+                          : const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF92400E)
+                            : const Color(0xFFFDE68A),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          size: 17,
+                          color: isDark
+                              ? const Color(0xFFFCD34D)
+                              : const Color(0xFF92400E),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            l10n.syncGDriveMissingClientId,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? const Color(0xFFFCD34D)
+                                  : const Color(0xFF92400E),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (gdriveTokens == null)
+                      FilledButton.icon(
+                        key: const Key('sync_gdrive_connect_button'),
+                        onPressed: _isBusy ? null : _handleConnectGoogleDrive,
+                        icon: const Icon(Icons.login_rounded, size: 18),
+                        label: Text(l10n.syncGDriveConnectButton),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        key: const Key('sync_gdrive_disconnect_button'),
+                        onPressed:
+                            _isBusy ? null : _handleDisconnectGoogleDrive,
+                        icon: const Icon(Icons.logout_rounded, size: 18),
+                        label: Text(l10n.syncGDriveDisconnectButton),
+                      ),
+                    OutlinedButton.icon(
+                      key: const Key('sync_gdrive_test_button'),
+                      onPressed:
+                          _isBusy ? null : _handleTestGoogleDriveConnection,
+                      icon: const Icon(Icons.wifi_tethering_rounded, size: 18),
+                      label: Text(l10n.syncTestConnectionButton),
+                    ),
+                    FilledButton.icon(
+                      key: const Key('sync_gdrive_now_button'),
+                      onPressed: _isBusy
+                          ? null
+                          : () => _handleSyncNow(SyncMode.googleDrive),
                       icon: const Icon(Icons.sync_rounded, size: 18),
                       label: Text(l10n.syncNowButton),
                     ),

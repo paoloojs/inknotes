@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../library/state/library_providers.dart';
+import '../data/google_drive_oauth_client.dart';
 import '../data/inkpack_service.dart';
 import '../data/manifest_sync_engine.dart';
 import '../data/sync_preferences_store.dart';
 
+export '../data/google_drive_oauth_client.dart'
+    show GoogleDriveScope, GoogleDriveTokens;
 export '../data/sync_preferences_store.dart' show SyncMode, SyncPreferences;
 
 /// Portable `.inkpack` full-library export/import service.
@@ -41,9 +44,33 @@ final syncPreferencesStoreProvider = Provider<SyncPreferencesStore>((ref) {
   );
 });
 
+/// Strictly in-memory session-only Google Drive OAuth tokens.
+///
+/// Security & offline-first invariant: tokens are NEVER persisted to
+/// `sync_preferences.json`, NEVER logged, and [build] NEVER performs any
+/// network request.
+final class GoogleDriveSessionNotifier extends Notifier<GoogleDriveTokens?> {
+  @override
+  GoogleDriveTokens? build() => null;
+
+  void setTokens(GoogleDriveTokens? tokens) {
+    state = tokens;
+  }
+
+  void clear() {
+    state = null;
+  }
+}
+
+final googleDriveSessionTokensProvider =
+    NotifierProvider<GoogleDriveSessionNotifier, GoogleDriveTokens?>(
+  GoogleDriveSessionNotifier.new,
+);
+
 /// Manages persistent cross-device sync preferences (`mode`, Syncthing folder,
-/// WebDAV endpoint/username, and `lastSyncedAt`) with strictly in-memory
-/// session-only storage for the WebDAV password.
+/// WebDAV endpoint/username, Google Drive scope/client ID, and `lastSyncedAt`)
+/// with strictly in-memory session-only storage for the WebDAV password and
+/// Google Drive OAuth tokens.
 ///
 /// Offline-first invariant: [build] and hydration ONLY read local JSON and
 /// NEVER initiate any network request or background timer.
@@ -52,6 +79,7 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
   Future<void>? _loadFuture;
   Future<void>? _activeSaveFuture;
   String _sessionWebDavPassword = '';
+  GoogleDriveTokens? _sessionGoogleDriveTokens;
 
   /// Session-only WebDAV password held strictly in memory (never written to
   /// `sync_preferences.json`).
@@ -59,6 +87,25 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
 
   void setSessionWebDavPassword(String value) {
     _sessionWebDavPassword = value;
+  }
+
+  /// Session-only Google Drive OAuth tokens held strictly in memory (never
+  /// written to `sync_preferences.json` or logged).
+  GoogleDriveTokens? get sessionGoogleDriveTokens => ref.mounted
+      ? ref.read(googleDriveSessionTokensProvider)
+      : _sessionGoogleDriveTokens;
+
+  bool get isGoogleDriveConnected => sessionGoogleDriveTokens != null;
+
+  void setSessionGoogleDriveTokens(GoogleDriveTokens? tokens) {
+    _sessionGoogleDriveTokens = tokens;
+    if (ref.mounted) {
+      ref.read(googleDriveSessionTokensProvider.notifier).setTokens(tokens);
+    }
+  }
+
+  void clearSessionGoogleDriveTokens() {
+    setSessionGoogleDriveTokens(null);
   }
 
   @override
@@ -123,6 +170,17 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
           webdavUrl: url,
           webdavUsername: username,
           webdavRemoteRoot: remoteRoot ?? state.webdavRemoteRoot,
+        ),
+      );
+
+  Future<void> setGoogleDriveConfig({
+    GoogleDriveScope? scope,
+    String? clientId,
+  }) =>
+      _update(
+        state.copyWith(
+          googleDriveScope: scope ?? state.googleDriveScope,
+          googleDriveClientId: clientId ?? state.googleDriveClientId,
         ),
       );
 

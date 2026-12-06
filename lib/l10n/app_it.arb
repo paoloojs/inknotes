@@ -673,5 +673,28 @@
   "syncErrorMessage": "Errore di sincronizzazione: {error}",
   "syncLastSyncedLabel": "Ultima sincronizzazione: {time}",
   "syncNeverSyncedLabel": "Mai sincronizzato",
-  "syncMissingConfigError": "Configura prima una cartella o un URL server valido"
+  "syncMissingConfigError": "Configura prima una cartella o un URL server valido",
+
+  "syncModeGoogleDrive": "Google Drive (Opt-in)",
+  "syncGDriveScopeLabel": "Ambito di archiviazione",
+  "syncGDriveScopeAppData": "Dati App (Nascosto)",
+  "syncGDriveScopeDriveFile": "Cartella InkNotes (drive.file)",
+  "syncGDriveClientIdLabel": "OAuth Client ID (override opzionale)",
+  "syncGDriveClientIdHint": "Lascia vuoto per usare INKNOTES_GDRIVE_CLIENT_ID di build",
+  "syncGDriveMissingClientId": "Google Drive OAuth Client ID non configurato. Inserisci un Client ID sopra oppure compila con --dart-define=INKNOTES_GDRIVE_CLIENT_ID=...",
+  "syncGDriveConnectButton": "Connetti Google Drive",
+  "syncGDriveDisconnectButton": "Disconnetti",
+  "syncGDriveConnectedStatus": "Connesso a Google Drive (token solo in memoria di sessione)",
+  "syncGDriveDisconnectedStatus": "Disconnesso da Google Drive",
+  "syncGDriveNotConnectedError": "Connettiti prima a Google Drive",
+
+  "settingsAboutUpdatesSection": "Informazioni e Aggiornamenti",
+  "settingsCurrentVersionLabel": "Versione corrente: v{version}",
+  "settingsUpdatesManualHint": "Solo controllo manuale — InkNotes non verifica mai gli aggiornamenti automaticamente in background.",
+  "settingsCheckUpdatesButton": "Verifica aggiornamenti",
+  "settingsUpdateChecking": "Controllo GitHub Releases…",
+  "settingsUpdateUpToDate": "L'app è aggiornata.",
+  "settingsUpdateAvailable": "Nuova versione disponibile: v{version}",
+  "settingsUpdateOpenReleaseButton": "Apri GitHub Release",
+  "settingsUpdateError": "Controllo aggiornamenti non riuscito: {error}"
 }
