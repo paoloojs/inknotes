@@ -784,6 +784,10 @@ void main() {
           expect(await manifestFile.exists(), isTrue);
           final manifest = await manifestFile.readAsString();
 
+          expect(
+            manifest,
+            contains('android.permission.INTERNET'),
+          );
           expect(manifest, contains('android:allowBackup="false"'));
           expect(manifest, contains('android:hasFragileUserData="true"'));
           expect(manifest, contains('android:largeHeap="true"'));

@@ -95,7 +95,9 @@ jobs:
             test/features/live_vs_committed_test.dart
 
       - name: Build Windows Release
-        run: flutter build windows --release
+        env:
+          INKNOTES_GDRIVE_CLIENT_ID: ${{ secrets.INKNOTES_GDRIVE_CLIENT_ID }}
+        run: flutter build windows --release "--dart-define=INKNOTES_GDRIVE_CLIENT_ID=$env:INKNOTES_GDRIVE_CLIENT_ID"
 
       - name: Package portable ZIP
         shell: pwsh
@@ -404,7 +406,9 @@ jobs:
           fi
 
       - name: Build Android arm64-v8a Release APK
-        run: flutter build apk --release --target-platform android-arm64
+        env:
+          INKNOTES_GDRIVE_CLIENT_ID: ${{ secrets.INKNOTES_GDRIVE_CLIENT_ID }}
+        run: flutter build apk --release --target-platform android-arm64 "--dart-define=INKNOTES_GDRIVE_CLIENT_ID=${INKNOTES_GDRIVE_CLIENT_ID}"
 
       - name: Clean up Android signing material
         if: always()

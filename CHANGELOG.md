@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-06
+
+### Fixed
+
+- **Android Release Network Permission:** Added `<uses-permission android:name="android.permission.INTERNET" />` to `android/app/src/main/AndroidManifest.xml` so Android release APKs can execute user-initiated on-demand Update Checker, WebDAV sync, and Google Drive OAuth loopback (`127.0.0.1`) requests (guarded by a static manifest assertion in `test/features/m17_5_hardening_test.dart`).
+
+### Changed
+
+- **Release CI (`.github/workflows/release.yml`):** Wired optional `--dart-define=INKNOTES_GDRIVE_CLIENT_ID` from repository secret `INKNOTES_GDRIVE_CLIENT_ID` into both `flutter build windows --release` and `flutter build apk --release` builds (gracefully falling back to empty when unset).
+
 ## [0.7.0] - 2026-12-06
 
 ### Breaking / Migration Note (Android)
