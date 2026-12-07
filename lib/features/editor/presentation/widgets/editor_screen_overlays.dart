@@ -292,31 +292,33 @@ class EditorSaveStatusOverlay extends StatelessWidget {
     return Positioned(
       left: 16,
       bottom: 14,
-      child: ValueListenableBuilder<NotebookSaveStatus>(
-        valueListenable: notebookController.saveStatus,
-        builder: (context, status, child) => IgnorePointer(
-          ignoring: status != NotebookSaveStatus.error,
-          child: child,
-        ),
-        child: Consumer(
-          builder: (context, ref, _) {
-            final showDiagnostics = ref.watch(
-              editorToolProvider.select((s) => s.showDiagnostics),
-            );
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: showDiagnostics ? 40 : 0,
-              ),
-              child: ToolbarSaveStatusBadge(
-                key: const Key('editor_save_status_indicator'),
-                saveStatus: notebookController.saveStatus,
-                isDark: Theme.of(context).brightness == Brightness.dark,
-                onRetry: () => unawaited(
-                  notebookController.retryPendingSaves(),
+      child: RepaintBoundary(
+        child: ValueListenableBuilder<NotebookSaveStatus>(
+          valueListenable: notebookController.saveStatus,
+          builder: (context, status, child) => IgnorePointer(
+            ignoring: status != NotebookSaveStatus.error,
+            child: child,
+          ),
+          child: Consumer(
+            builder: (context, ref, _) {
+              final showDiagnostics = ref.watch(
+                editorToolProvider.select((s) => s.showDiagnostics),
+              );
+              return Padding(
+                padding: EdgeInsets.only(
+                  bottom: showDiagnostics ? 40 : 0,
                 ),
-              ),
-            );
-          },
+                child: ToolbarSaveStatusBadge(
+                  key: const Key('editor_save_status_indicator'),
+                  saveStatus: notebookController.saveStatus,
+                  isDark: Theme.of(context).brightness == Brightness.dark,
+                  onRetry: () => unawaited(
+                    notebookController.retryPendingSaves(),
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );

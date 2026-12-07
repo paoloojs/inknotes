@@ -52,6 +52,7 @@ final class NotebookAutosaveCoordinator {
   final Map<String, VoidCallback> _pageInkListeners = <String, VoidCallback>{};
   final Map<String, VoidCallback> _pageSidecarListeners =
       <String, VoidCallback>{};
+  final Map<String, int> _lastObservedDocRevisionByPageId = <String, int>{};
   final Set<String> _dirtyInkPageIds = <String>{};
   final Set<String> _dirtySidecarPageIds = <String>{};
   final Map<String, int> _latestEnqueuedInkGeneration = <String, int>{};
@@ -91,7 +92,9 @@ final class NotebookAutosaveCoordinator {
   void attachPageListeners(EditorPageSession page) {
     if (!isPersistent) return;
 
-    void inkListener() => _scheduleInkAutosave(page.id);
+    _lastObservedDocRevisionByPageId[page.id] =
+        page.canvasController.document.revision;
+    void inkListener() => _scheduleInkAutosave(page);
     _pageInkListeners[page.id] = inkListener;
     page.canvasController.committedLayerVersion.addListener(inkListener);
 
@@ -109,15 +112,25 @@ final class NotebookAutosaveCoordinator {
     if (sidecarListener != null) {
       page.sidecarRevision.removeListener(sidecarListener);
     }
+    _lastObservedDocRevisionByPageId.remove(page.id);
     _dirtyInkPageIds.remove(page.id);
     _dirtySidecarPageIds.remove(page.id);
   }
 
-  void _scheduleInkAutosave(String pageId) {
-    if (!isPersistent || _isDisposed() || _isPageHydrating(pageId)) {
+  void _scheduleInkAutosave(EditorPageSession page) {
+    if (!isPersistent || _isDisposed()) {
       return;
     }
-    _dirtyInkPageIds.add(pageId);
+    final currentRevision = page.canvasController.document.revision;
+    if (_isPageHydrating(page.id)) {
+      _lastObservedDocRevisionByPageId[page.id] = currentRevision;
+      return;
+    }
+    if (_lastObservedDocRevisionByPageId[page.id] == currentRevision) {
+      return;
+    }
+    _lastObservedDocRevisionByPageId[page.id] = currentRevision;
+    _dirtyInkPageIds.add(page.id);
     _setSaveStatus(NotebookSaveStatus.saving);
     _restartAutosaveTimer();
   }
@@ -188,8 +201,11 @@ final class NotebookAutosaveCoordinator {
     return flushPendingSaves();
   }
 
+  // `PageInkDocument.strokes` is already an immutable unmodifiable snapshot
+  // replaced atomically on every document mutation, so holding the reference
+  // is an O(1) snapshot safe across concurrent edits.
   static List<Stroke> _snapshotStrokes(EditorPageSession page) =>
-      List<Stroke>.unmodifiable(page.canvasController.document.strokes);
+      page.canvasController.document.strokes;
 
   static PageSidecarData _snapshotSidecar(EditorPageSession page) {
     final raw = page.toSidecarData();

@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../state/canvas_controller.dart';
-import 'stroke_renderer.dart';
 
 /// Layer 3a: Dedicated zero-`setState` overlay painter for the SpaceCut
 /// ("Insert / Compact Vertical Space") tool.
@@ -24,36 +24,43 @@ final class SpaceCutOverlayPainter extends CustomPainter {
   SpaceCutOverlayPainter({
     required this.controller,
     required this.isDarkBackground,
-    required this.readZoom,
+    this.zoomListenable,
+    this.readZoom,
     required this.formatDeltaLabel,
-  }) : super(repaint: controller.spaceCutPreview);
+  })  : assert(
+          zoomListenable != null || readZoom != null,
+          'Either zoomListenable or readZoom must be provided',
+        ),
+        super(repaint: controller.spaceCutPreview);
 
   final CanvasController controller;
   final bool isDarkBackground;
-  final double Function() readZoom;
+  final ValueListenable<double>? zoomListenable;
+  final double Function()? readZoom;
   final String Function(String delta) formatDeltaLabel;
 
   @override
   void paint(Canvas canvas, Size size) {
     final preview = controller.spaceCutPreview.value;
-    if (preview == null) return;
+    if (preview == null) {
+      controller.inkCache.releaseSpaceCutPicture();
+      return;
+    }
 
-    // 1. Live shifted strokes preview (highlighters first, then pens).
+    // 1. Live shifted strokes preview (highlighters first, then pens) replayed
+    //    from a cached ui.Picture in O(1) per drag frame.
     final strokes = controller.spaceCutAffectedStrokes;
     if (strokes.isNotEmpty) {
       canvas.save();
       canvas.translate(0.0, preview.deltaY);
-      StrokeRenderer.drawHighlighters(
-        canvas,
+      final picture = controller.inkCache.obtainSpaceCutPicture(
         strokes,
         isDarkBackground: isDarkBackground,
       );
-      StrokeRenderer.drawPenStrokes(
-        canvas,
-        strokes,
-        isDarkBackground: isDarkBackground,
-      );
+      canvas.drawPicture(picture);
       canvas.restore();
+    } else {
+      controller.inkCache.releaseSpaceCutPicture();
     }
 
     // 2. Semantic accent palette: blue when opening space, amber when compacting.
@@ -82,7 +89,8 @@ final class SpaceCutOverlayPainter extends CustomPainter {
     }
 
     // 4. Zoom-invariant full-width dashed horizontal cut lines.
-    final safeZoom = readZoom().clamp(0.5, 3.0);
+    final rawZoom = zoomListenable?.value ?? readZoom?.call() ?? 1.0;
+    final safeZoom = rawZoom.clamp(0.5, 3.0);
     final invZoom = 1.0 / safeZoom;
     final lineStrokeWidth = (1.6 * invZoom).clamp(0.8, 3.2);
     final dashLen = (8.0 * invZoom).clamp(4.0, 16.0);
@@ -276,9 +284,16 @@ final class SpaceCutOverlayPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant SpaceCutOverlayPainter oldDelegate) =>
-      oldDelegate.controller != controller ||
-      oldDelegate.isDarkBackground != isDarkBackground ||
-      oldDelegate.readZoom != readZoom ||
-      oldDelegate.formatDeltaLabel != formatDeltaLabel;
+  bool shouldRepaint(covariant SpaceCutOverlayPainter oldDelegate) {
+    if (oldDelegate.controller != controller ||
+        oldDelegate.isDarkBackground != isDarkBackground) {
+      return true;
+    }
+    if (zoomListenable != null || oldDelegate.zoomListenable != null) {
+      if (oldDelegate.zoomListenable != zoomListenable) return true;
+    } else if (oldDelegate.readZoom?.call() != readZoom?.call()) {
+      return true;
+    }
+    return oldDelegate.formatDeltaLabel('0') != formatDeltaLabel('0');
+  }
 }

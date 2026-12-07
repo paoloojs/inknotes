@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import '../../../core/ink_engine/ink_engine.dart';
+import 'stroke_path_cache.dart';
 
 /// Translates pure [Stroke] / [StrokeOutline] models into Flutter `Canvas` calls.
 ///
@@ -81,18 +82,21 @@ abstract final class StrokeRenderer {
     Iterable<Stroke> strokes, {
     Set<String> hiddenStrokeIds = const <String>{},
     bool isDarkBackground = false,
+    StrokePathCache? pathCache,
   }) {
     drawHighlighters(
       canvas,
       strokes,
       hiddenStrokeIds: hiddenStrokeIds,
       isDarkBackground: isDarkBackground,
+      pathCache: pathCache,
     );
     drawPenStrokes(
       canvas,
       strokes,
       hiddenStrokeIds: hiddenStrokeIds,
       isDarkBackground: isDarkBackground,
+      pathCache: pathCache,
     );
   }
 
@@ -102,16 +106,17 @@ abstract final class StrokeRenderer {
     Iterable<Stroke> strokes, {
     Set<String> hiddenStrokeIds = const <String>{},
     bool isDarkBackground = false,
+    StrokePathCache? pathCache,
   }) {
     for (final stroke in strokes) {
       if (!stroke.style.isHighlighter || hiddenStrokeIds.contains(stroke.id)) {
         continue;
       }
-      drawRawStroke(
+      drawStroke(
         canvas,
-        stroke.points,
-        stroke.style,
+        stroke,
         isDarkBackground: isDarkBackground,
+        pathCache: pathCache,
       );
     }
   }
@@ -122,18 +127,156 @@ abstract final class StrokeRenderer {
     Iterable<Stroke> strokes, {
     Set<String> hiddenStrokeIds = const <String>{},
     bool isDarkBackground = false,
+    StrokePathCache? pathCache,
   }) {
     for (final stroke in strokes) {
       if (stroke.style.isHighlighter || hiddenStrokeIds.contains(stroke.id)) {
         continue;
       }
+      drawStroke(
+        canvas,
+        stroke,
+        isDarkBackground: isDarkBackground,
+        pathCache: pathCache,
+      );
+    }
+  }
+
+  /// Renders a single committed [Stroke], using [pathCache] when supplied to
+  /// replay precomputed [ui.Path] / dot geometry in O(1) without rebuilding
+  /// outlines or path metrics.
+  static void drawStroke(
+    ui.Canvas canvas,
+    Stroke stroke, {
+    bool isDarkBackground = false,
+    StrokePathCache? pathCache,
+  }) {
+    if (pathCache == null) {
       drawRawStroke(
         canvas,
         stroke.points,
         stroke.style,
         isDarkBackground: isDarkBackground,
       );
+      return;
     }
+    final geom = pathCache.obtain(stroke);
+    _drawCachedGeometry(
+      canvas,
+      geom,
+      stroke.style,
+      isDarkBackground: isDarkBackground,
+    );
+  }
+
+  static void _drawCachedGeometry(
+    ui.Canvas canvas,
+    StrokeCachedGeometry geom,
+    StrokeStyle style, {
+    required bool isDarkBackground,
+  }) {
+    if (geom.kind == StrokeGeometryKind.empty) return;
+
+    final resolvedArgb =
+        style.resolvedColorArgb(isDarkBackground: isDarkBackground);
+    final effectiveColor =
+        ui.Color(resolvedArgb).withValues(alpha: style.opacity);
+
+    if (style.isHighlighter) {
+      final paint = ui.Paint()
+        ..color = effectiveColor
+        ..strokeCap = ui.StrokeCap.round
+        ..strokeJoin = ui.StrokeJoin.round
+        ..blendMode =
+            isDarkBackground ? ui.BlendMode.screen : ui.BlendMode.multiply
+        ..isAntiAlias = true;
+      switch (geom.kind) {
+        case StrokeGeometryKind.dot:
+          paint.style = ui.PaintingStyle.fill;
+          canvas.drawCircle(geom.dotCenter!, geom.dotRadius, paint);
+        case StrokeGeometryKind.strokedPath:
+          paint
+            ..style = ui.PaintingStyle.stroke
+            ..strokeWidth = style.baseWidth;
+          canvas.drawPath(geom.path!, paint);
+        case StrokeGeometryKind.empty:
+        case StrokeGeometryKind.filledPath:
+        case StrokeGeometryKind.dottedPositions:
+          break;
+      }
+      return;
+    }
+
+    switch (geom.kind) {
+      case StrokeGeometryKind.empty:
+        return;
+      case StrokeGeometryKind.filledPath:
+        final paint = _createInkFillPaint(
+          effectiveColor,
+          isPencil: style.isPencil,
+        );
+        canvas.drawPath(geom.path!, paint);
+      case StrokeGeometryKind.strokedPath:
+        final paint = _createInkStrokePaint(
+          effectiveColor,
+          width: style.baseWidth,
+          isPencil: style.isPencil,
+        );
+        canvas.drawPath(geom.path!, paint);
+      case StrokeGeometryKind.dot:
+        final paint = _createInkFillPaint(
+          effectiveColor,
+          isPencil: style.isPencil,
+        );
+        canvas.drawCircle(geom.dotCenter!, geom.dotRadius, paint);
+      case StrokeGeometryKind.dottedPositions:
+        final paint = _createInkFillPaint(
+          effectiveColor,
+          isPencil: style.isPencil,
+        );
+        final r = geom.dotRadius;
+        for (final pos in geom.dotPositions) {
+          canvas.drawCircle(pos, r, paint);
+        }
+    }
+  }
+
+  static ui.Paint _createInkFillPaint(
+    ui.Color effectiveColor, {
+    required bool isPencil,
+  }) {
+    final paint = ui.Paint()
+      ..color = effectiveColor
+      ..style = ui.PaintingStyle.fill
+      ..strokeCap = ui.StrokeCap.round
+      ..strokeJoin = ui.StrokeJoin.round
+      ..isAntiAlias = true;
+    if (isPencil) {
+      paint
+        ..shader = _ensureGraphiteShader()
+        ..colorFilter = ui.ColorFilter.mode(effectiveColor, ui.BlendMode.srcIn);
+    }
+    return paint;
+  }
+
+  static ui.Paint _createInkStrokePaint(
+    ui.Color effectiveColor, {
+    required double width,
+    required bool isPencil,
+  }) {
+    final paint = ui.Paint()
+      ..color = effectiveColor
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = width
+      ..strokeCap = ui.StrokeCap.round
+      ..strokeJoin = ui.StrokeJoin.round
+      ..isAntiAlias = true;
+    if (isPencil) {
+      paint
+        ..shader = _ensureGraphiteShader()
+        ..colorFilter = ui.ColorFilter.mode(effectiveColor, ui.BlendMode.srcIn);
+    }
+    return paint;
   }
 
   /// Renders a single stroke (committed or active live preview).
@@ -146,13 +289,30 @@ abstract final class StrokeRenderer {
   }) {
     if (points.isEmpty) return;
 
-    final outline = prebuiltOutline ?? StrokeOutlineBuilder.build(points, style);
-    if (outline.isEmpty) return;
-
     final resolvedArgb =
         style.resolvedColorArgb(isDarkBackground: isDarkBackground);
     final baseColor = ui.Color(resolvedArgb);
     final effectiveColor = baseColor.withValues(alpha: style.opacity);
+
+    // Fast path for solid uniform Hold-to-Shape primitives: avoids calling
+    // StrokeOutlineBuilder.build() when only the uniform polyline is needed.
+    if (style.isUniformShape &&
+        points.length >= 2 &&
+        !style.isHighlighter &&
+        style.lineType == StrokeLineType.solid &&
+        (prebuiltOutline == null || !prebuiltOutline.isEmpty)) {
+      _drawUniformShapeStroke(
+        canvas,
+        points,
+        effectiveColor,
+        style.baseWidth,
+        isPencil: style.isPencil,
+      );
+      return;
+    }
+
+    final outline = prebuiltOutline ?? StrokeOutlineBuilder.build(points, style);
+    if (outline.isEmpty) return;
 
     if (style.isHighlighter) {
       _drawHighlighter(
@@ -177,29 +337,10 @@ abstract final class StrokeRenderer {
       return;
     }
 
-    if (style.isUniformShape && points.length >= 2) {
-      _drawUniformShapeStroke(
-        canvas,
-        points,
-        effectiveColor,
-        style.baseWidth,
-        isPencil: style.isPencil,
-      );
-      return;
-    }
-
-    final paint = ui.Paint()
-      ..color = effectiveColor
-      ..style = ui.PaintingStyle.fill
-      ..strokeCap = ui.StrokeCap.round
-      ..strokeJoin = ui.StrokeJoin.round
-      ..isAntiAlias = true;
-
-    if (style.isPencil) {
-      paint
-        ..shader = _ensureGraphiteShader()
-        ..colorFilter = ui.ColorFilter.mode(effectiveColor, ui.BlendMode.srcIn);
-    }
+    final paint = _createInkFillPaint(
+      effectiveColor,
+      isPencil: style.isPencil,
+    );
 
     if (outline.isDot && outline.dotCenter != null) {
       canvas.drawCircle(
@@ -210,7 +351,7 @@ abstract final class StrokeRenderer {
       return;
     }
 
-    final path = _buildSmoothPolygonPath(outline.polygon);
+    final path = StrokePathCache.buildSmoothPolygonPath(outline.polygon);
     canvas.drawPath(path, paint);
   }
 
@@ -315,30 +456,12 @@ abstract final class StrokeRenderer {
     double width, {
     bool isPencil = false,
   }) {
-    final paint = ui.Paint()
-      ..color = color
-      ..style = ui.PaintingStyle.stroke
-      ..strokeWidth = width
-      ..strokeCap = ui.StrokeCap.round
-      ..strokeJoin = ui.StrokeJoin.round
-      ..isAntiAlias = true;
-    if (isPencil) {
-      paint
-        ..shader = _ensureGraphiteShader()
-        ..colorFilter = ui.ColorFilter.mode(color, ui.BlendMode.srcIn);
-    }
-
-    final isClosed = points.length >= 4 &&
-        points.first.position.distanceSquaredTo(points.last.position) <= 4.0;
-    final limit = isClosed ? points.length - 1 : points.length;
-
-    final path = ui.Path()..moveTo(points.first.x, points.first.y);
-    for (var i = 1; i < limit; i++) {
-      path.lineTo(points[i].x, points[i].y);
-    }
-    if (isClosed) {
-      path.close();
-    }
+    final paint = _createInkStrokePaint(
+      color,
+      width: width,
+      isPencil: isPencil,
+    );
+    final path = StrokePathCache.buildUniformShapePath(points);
     canvas.drawPath(path, paint);
   }
 
@@ -353,15 +476,7 @@ abstract final class StrokeRenderer {
     final pts = outline.centerline;
     if (pts.isEmpty) return;
 
-    final dotPaint = ui.Paint()
-      ..color = color
-      ..style = ui.PaintingStyle.fill
-      ..isAntiAlias = true;
-    if (isPencil) {
-      dotPaint
-        ..shader = _ensureGraphiteShader()
-        ..colorFilter = ui.ColorFilter.mode(color, ui.BlendMode.srcIn);
-    }
+    final dotPaint = _createInkFillPaint(color, isPencil: isPencil);
 
     if (pts.length == 1) {
       canvas.drawCircle(
@@ -372,42 +487,23 @@ abstract final class StrokeRenderer {
       return;
     }
 
-    final source = _buildSmoothOpenPath(pts);
-    final strokePaint = ui.Paint()
-      ..color = color
-      ..style = ui.PaintingStyle.stroke
-      ..strokeWidth = width
-      ..strokeCap = ui.StrokeCap.round
-      ..strokeJoin = ui.StrokeJoin.round
-      ..isAntiAlias = true;
-    if (isPencil) {
-      strokePaint
-        ..shader = _ensureGraphiteShader()
-        ..colorFilter = ui.ColorFilter.mode(color, ui.BlendMode.srcIn);
-    }
-
-    final isDotted = lineType == StrokeLineType.dotted;
-    final dashLen = isDotted ? 0.05 : (width * 3.0).clamp(4.0, 28.0);
-    final gapLen = isDotted
-        ? (width * 2.2).clamp(4.0, 22.0)
-        : (width * 2.2).clamp(3.5, 22.0);
-
-    for (final metric in source.computeMetrics()) {
-      var dist = 0.0;
-      while (dist <= metric.length) {
-        if (isDotted) {
-          final tangent = metric.getTangentForOffset(dist);
-          if (tangent != null) {
-            canvas.drawCircle(tangent.position, width * 0.52, dotPaint);
-          }
-          dist += gapLen;
-        } else {
-          final end = (dist + dashLen).clamp(0.0, metric.length);
-          canvas.drawPath(metric.extractPath(dist, end), strokePaint);
-          dist += dashLen + gapLen;
-        }
+    final source = StrokePathCache.buildSmoothOpenPath(pts);
+    if (lineType == StrokeLineType.dotted) {
+      final positions = StrokePathCache.extractDottedPositions(source, width);
+      final r = width * 0.52;
+      for (final pos in positions) {
+        canvas.drawCircle(pos, r, dotPaint);
       }
+      return;
     }
+
+    final strokePaint = _createInkStrokePaint(
+      color,
+      width: width,
+      isPencil: isPencil,
+    );
+    final dashedPath = StrokePathCache.buildDashedPath(source, width);
+    canvas.drawPath(dashedPath, strokePaint);
   }
 
   static void _drawHighlighter(
@@ -439,50 +535,7 @@ abstract final class StrokeRenderer {
       return;
     }
 
-    final path = _buildSmoothOpenPath(pts);
+    final path = StrokePathCache.buildSmoothOpenPath(pts);
     canvas.drawPath(path, paint);
-  }
-
-  /// Open quadratic Bézier midpoint spline (zero direct `lineTo` on curves).
-  static ui.Path _buildSmoothOpenPath(List<Vec2> pts) {
-    final path = ui.Path()..moveTo(pts.first.x, pts.first.y);
-    if (pts.length == 2) {
-      final mid = Vec2.lerp(pts[0], pts[1], 0.5);
-      path.quadraticBezierTo(mid.x, mid.y, pts[1].x, pts[1].y);
-      return path;
-    }
-
-    for (var i = 1; i < pts.length - 1; i++) {
-      final curr = pts[i];
-      final next = pts[i + 1];
-      final mid = Vec2.lerp(curr, next, 0.5);
-      path.quadraticBezierTo(curr.x, curr.y, mid.x, mid.y);
-    }
-
-    final prev = pts[pts.length - 2];
-    final last = pts.last;
-    final tailCtrl = Vec2.lerp(prev, last, 0.75);
-    path.quadraticBezierTo(tailCtrl.x, tailCtrl.y, last.x, last.y);
-    return path;
-  }
-
-  /// Closed quadratic Bézier midpoint contour with `nonZero` fill rule so tight
-  /// self-overlapping loops never create hollow even-odd artifacts.
-  static ui.Path _buildSmoothPolygonPath(List<Vec2> polygon) {
-    final path = ui.Path()..fillType = ui.PathFillType.nonZero;
-    final n = polygon.length;
-    if (n < 3) return path;
-
-    final firstMid = Vec2.lerp(polygon[n - 1], polygon[0], 0.5);
-    path.moveTo(firstMid.x, firstMid.y);
-
-    for (var i = 0; i < n; i++) {
-      final curr = polygon[i];
-      final next = polygon[(i + 1) % n];
-      final mid = Vec2.lerp(curr, next, 0.5);
-      path.quadraticBezierTo(curr.x, curr.y, mid.x, mid.y);
-    }
-    path.close();
-    return path;
   }
 }

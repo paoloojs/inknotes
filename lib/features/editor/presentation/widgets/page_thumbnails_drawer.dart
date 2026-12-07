@@ -547,11 +547,16 @@ class _PageThumbnailTile extends StatelessWidget {
                             page: page,
                             resolveImageFile: resolveImageFile,
                           ),
-                          CustomPaint(
-                            size: pageSize,
-                            painter: CommittedInkPainter(
-                              controller: page.canvasController,
-                              isDarkBackground: page.isDarkBackground,
+                          RepaintBoundary(
+                            child: CustomPaint(
+                              size: pageSize,
+                              painter: CommittedInkPainter(
+                                controller: page.canvasController,
+                                isDarkBackground: page.isDarkBackground,
+                                devicePixelRatio: 1.0,
+                                useRasterCache: true,
+                                allowZoomReschedule: false,
+                              ),
                             ),
                           ),
                           PageObjectsLayer(

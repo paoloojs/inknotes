@@ -251,7 +251,7 @@ class PageCardLayers extends StatelessWidget {
                     painter: SpaceCutOverlayPainter(
                       controller: page.canvasController,
                       isDarkBackground: page.isDarkBackground,
-                      readZoom: () => zoomNotifier.value,
+                      zoomListenable: zoomNotifier,
                       formatDeltaLabel:
                           AppLocalizations.of(context)?.spaceCutDeltaLabel ??
                               (delta) => '$delta pt',

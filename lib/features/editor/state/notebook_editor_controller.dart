@@ -38,7 +38,7 @@ final class NotebookEditorController extends ChangeNotifier {
     PaperTemplate? initialTemplate,
     LibraryRepository? repository,
     PdfPasswordStore? pdfPasswordStore,
-    this._autosaveDebounce = const Duration(milliseconds: 350),
+    this._autosaveDebounce = const Duration(milliseconds: 1200),
     PageCacheBudget? cacheBudget,
   })  : _repository = repository,
         _pdfPasswordStore = pdfPasswordStore ?? repository?.pdfPasswordStore,

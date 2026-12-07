@@ -159,6 +159,23 @@ final class LibraryRepository {
     return query.watch().map((rows) => rows.map(_mapPage).toList());
   }
 
+  static bool _trashItemListsEqual(List<TrashItem> a, List<TrashItem> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final left = a[i];
+      final right = b[i];
+      if (left.id != right.id ||
+          left.kind != right.kind ||
+          left.title != right.title ||
+          left.subtitle != right.subtitle ||
+          left.deletedAt != right.deletedAt ||
+          left.parentNotebookId != right.parentNotebookId) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /// Watches all soft-deleted folders, notebooks, and standalone deleted pages
   /// (pages whose parent notebook is still active), sorted newest-deleted first.
   Stream<List<TrashItem>> watchTrashItems() {
@@ -166,6 +183,7 @@ final class LibraryRepository {
     List<db.Folder> latestFolders = const [];
     List<db.Notebook> latestNotebooks = const [];
     List<db.Page> latestPages = const [];
+    List<TrashItem>? lastEmitted;
     var hasFolders = false;
     var hasNotebooks = false;
     var hasPages = false;
@@ -174,10 +192,12 @@ final class LibraryRepository {
       if (controller.isClosed || !hasFolders || !hasNotebooks || !hasPages) {
         return;
       }
-      final activeNotebooksById = <String, db.Notebook>{
-        for (final nb in latestNotebooks)
-          if (nb.deletedAt == null) nb.id: nb,
-      };
+      final activeNotebooksById = latestPages.isEmpty
+          ? const <String, db.Notebook>{}
+          : <String, db.Notebook>{
+              for (final nb in latestNotebooks)
+                if (nb.deletedAt == null) nb.id: nb,
+            };
       final items = <TrashItem>[];
 
       for (final f in latestFolders) {
@@ -227,15 +247,22 @@ final class LibraryRepository {
       }
 
       items.sort((a, b) => b.deletedAt.compareTo(a.deletedAt));
+      if (lastEmitted != null && _trashItemListsEqual(lastEmitted!, items)) {
+        return;
+      }
+      lastEmitted = items;
       controller.add(items);
     }
 
-    late final StreamSubscription<List<db.Folder>> subF;
-    late final StreamSubscription<List<db.Notebook>> subN;
-    late final StreamSubscription<List<db.Page>> subP;
+    StreamSubscription<List<db.Folder>>? subF;
+    StreamSubscription<List<db.Notebook>>? subN;
+    StreamSubscription<List<db.Page>>? subP;
 
     controller.onListen = () {
-      subF = _db.select(_db.folders).watch().listen((rows) {
+      lastEmitted = null;
+      subF = (_db.select(_db.folders)..where((f) => f.deletedAt.isNotNull()))
+          .watch()
+          .listen((rows) {
         latestFolders = rows;
         hasFolders = true;
         emit();
@@ -245,7 +272,9 @@ final class LibraryRepository {
         hasNotebooks = true;
         emit();
       });
-      subP = _db.select(_db.pages).watch().listen((rows) {
+      subP = (_db.select(_db.pages)..where((pg) => pg.deletedAt.isNotNull()))
+          .watch()
+          .listen((rows) {
         latestPages = rows;
         hasPages = true;
         emit();
@@ -253,9 +282,9 @@ final class LibraryRepository {
     };
 
     controller.onCancel = () async {
-      await subF.cancel();
-      await subN.cancel();
-      await subP.cancel();
+      await subF?.cancel();
+      await subN?.cancel();
+      await subP?.cancel();
     };
 
     return controller.stream;

@@ -357,22 +357,28 @@ final class PageStorageService {
     return 0;
   }
 
-  /// Encodes [strokes] into `INK1` v3 binary format, compresses with `ZLibCodec`
-  /// on a background isolate, and writes atomically (`.tmp` + `.bak` + rename)
+  /// Encodes [strokes] into `INK1` v3 binary format, transfers the flat byte
+  /// buffer in O(1) via [TransferableTypedData] for ZLib compression on a
+  /// background isolate, and writes atomically (`.tmp` + `.bak` + rename)
   /// to disk.
   Future<String> savePageStrokes({
     required String notebookId,
     required String pageId,
     required List<Stroke> strokes,
   }) async {
-    // Freeze an immutable snapshot synchronously before any `await` so
-    // concurrent edits on the main isolate never race with isolate encoding.
-    final snapshot = List<Stroke>.unmodifiable(strokes);
+    // Encode strokes into a flat `INK1` v3 byte buffer synchronously before
+    // any `await` so concurrent edits on the main isolate never race with
+    // background ZLib compression, and transfer via `TransferableTypedData`
+    // in O(1) instead of copying a large Stroke/StrokePoint object graph
+    // across the isolate boundary.
+    final rawBytes = InkBinaryCodec.encode(strokes);
+    final rawTransferable =
+        TransferableTypedData.fromList(<Uint8List>[rawBytes]);
     final pagesDir = await _directories.notebookPagesDir(notebookId);
     final relPath = relativeInkPath(notebookId, pageId);
     final targetFile = File(p.join(pagesDir.path, '$pageId.ink'));
 
-    final compressed = await _runEncodeStrokesZlib(snapshot);
+    final compressed = await _runCompressInkZlib(rawTransferable);
 
     await writeBytesAtomically(targetFile, compressed);
     return relPath;
@@ -707,11 +713,12 @@ enum _TempValidationResult { valid, invalid, payloadTooLarge }
 
 const int _inkZlibLevel = 6;
 
-/// Pure-Dart isolate entrypoint: encodes immutable [strokes] into `INK1` v3
-/// binary format and compresses with ZLib level 6.
-Uint8List _encodeStrokesZlibIsolate(List<Stroke> strokes) {
-  final raw = InkBinaryCodec.encode(strokes);
-  return Uint8List.fromList(ZLibCodec(level: _inkZlibLevel).encode(raw));
+/// Pure-Dart isolate entrypoint: compresses a pre-encoded `INK1` v3 binary
+/// buffer transferred via [TransferableTypedData] with ZLib level 6.
+Uint8List _compressInkZlibIsolate(TransferableTypedData rawTransferable) {
+  final raw = rawTransferable.materialize().asUint8List();
+  final encoded = ZLibCodec(level: _inkZlibLevel).encode(raw);
+  return encoded is Uint8List ? encoded : Uint8List.fromList(encoded);
 }
 
 /// Pure-Dart isolate entrypoint: decompresses with the bounded safety cap and
@@ -734,8 +741,8 @@ void _validateInkZlibIsolate(({Uint8List compressed, int maxBytes}) args) {
   );
 }
 
-Future<Uint8List> _runEncodeStrokesZlib(List<Stroke> snapshot) {
-  return Isolate.run(() => _encodeStrokesZlibIsolate(snapshot));
+Future<Uint8List> _runCompressInkZlib(TransferableTypedData rawTransferable) {
+  return Isolate.run(() => _compressInkZlibIsolate(rawTransferable));
 }
 
 Future<List<Stroke>> _runDecodeStrokesZlib(

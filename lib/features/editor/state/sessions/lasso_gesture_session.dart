@@ -191,12 +191,17 @@ final class LassoGestureSession implements GestureSession {
     _transformOriginalStrokes = <Stroke>[
       for (final id in currentSel.strokeIds) ?host.document.strokeById(id),
     ];
-    _transformOriginalObjects = <PageObject>[
-      for (final id in currentSel.objectIds)
-        if (host.pageObjects.lookupPageObject(id) case final obj?
-            when !obj.isLocked)
-          obj,
-    ];
+    if (currentSel.objectIds.isEmpty) {
+      _transformOriginalObjects = const <PageObject>[];
+    } else {
+      final objectsById = <String, PageObject>{
+        for (final obj in host.pageObjects.currentPageObjects) obj.id: obj,
+      };
+      _transformOriginalObjects = <PageObject>[
+        for (final id in currentSel.objectIds)
+          if (objectsById[id] case final obj? when !obj.isLocked) obj,
+      ];
+    }
 
     host.bumpCommittedLayer();
     host.notifyActiveLayer();
@@ -333,20 +338,19 @@ final class LassoGestureSession implements GestureSession {
     _liveRotationDegrees = null;
 
     if (!isIdentity && (origStrokes.isNotEmpty || origObjects.isNotEmpty)) {
-      final afterStrokes = <Stroke>[
-        for (final s in origStrokes) s.transformed(matrix),
-      ];
-      final afterObjects = <PageObject>[
-        for (final o in origObjects)
-          AdvancedLassoEngine.transformPageObject(o, matrix),
-      ];
-
       if (origObjects.isEmpty) {
         host.document.transformStrokes(
           origStrokes.map((s) => s.id),
           matrix,
         );
       } else {
+        final afterStrokes = <Stroke>[
+          for (final s in origStrokes) s.transformed(matrix),
+        ];
+        final afterObjects = <PageObject>[
+          for (final o in origObjects)
+            AdvancedLassoEngine.transformPageObject(o, matrix),
+        ];
         // Apply final stroke & object transforms atomically in one Undo/Redo step.
         if (afterStrokes.isNotEmpty) {
           host.document.replaceStrokesInternal(afterStrokes);

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -41,6 +42,25 @@ class _WhiteboardMinimapState extends State<WhiteboardMinimap> {
   /// feedback-loop jitter while dragging.
   _MinimapTransform? _dragLockedTransform;
 
+  /// Cached content bounds and world-space preview [ui.Picture] so 60–120 Hz
+  /// pan/zoom repaints stay strictly O(1).
+  final _MinimapCache _cache = _MinimapCache();
+
+  @override
+  void didUpdateWidget(covariant WhiteboardMinimap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.page, widget.page)) {
+      _dragLockedTransform = null;
+      _cache.invalidate();
+    }
+  }
+
+  @override
+  void dispose() {
+    _cache.dispose();
+    super.dispose();
+  }
+
   Size get _plotSize => Size(
         widget.width,
         math.max(24.0, widget.height - _headerHeight),
@@ -54,7 +74,7 @@ class _WhiteboardMinimapState extends State<WhiteboardMinimap> {
         _MinimapTransform.compute(
           canvasSize: _plotSize,
           padding: _plotPadding,
-          page: widget.page,
+          contentBounds: _cache.obtainContentBounds(widget.page),
           viewport: widget.viewport,
         );
     if (transform == null) return;
@@ -128,7 +148,7 @@ class _WhiteboardMinimapState extends State<WhiteboardMinimap> {
                       _dragLockedTransform = _MinimapTransform.compute(
                         canvasSize: _plotSize,
                         padding: _plotPadding,
-                        page: widget.page,
+                        contentBounds: _cache.obtainContentBounds(widget.page),
                         viewport: widget.viewport,
                       );
                       _navigateToLocalPoint(
@@ -147,6 +167,7 @@ class _WhiteboardMinimapState extends State<WhiteboardMinimap> {
                       painter: _WhiteboardMinimapPainter(
                         viewport: widget.viewport,
                         page: widget.page,
+                        cache: _cache,
                         isDarkUi: isDark,
                         padding: _plotPadding,
                       ),
@@ -183,7 +204,7 @@ final class _MinimapTransform {
   static _MinimapTransform? compute({
     required Size canvasSize,
     required EdgeInsets padding,
-    required EditorPageSession page,
+    required Rect2D? contentBounds,
     required ViewportController viewport,
   }) {
     final innerW = canvasSize.width - padding.horizontal;
@@ -195,7 +216,6 @@ final class _MinimapTransform {
       frame = const Rect.fromLTWH(-600, -400, 1200, 800);
     }
 
-    final contentBounds = page.computeContentBounds();
     if (contentBounds != null && !contentBounds.isEmpty) {
       final contentRect = Rect.fromLTRB(
         contentBounds.left,
@@ -259,10 +279,405 @@ final class _MinimapTransform {
       );
 }
 
+/// Caches the whiteboard's content bounds and world-space minimap preview
+/// [ui.Picture] keyed by `(page.id, document.revision, sidecarRevision, isDarkBackground)`
+/// so high-frequency pan/zoom repaints avoid O(N) stroke scans and path rebuilds.
+final class _MinimapCache {
+  static const int _maxRenderedStrokes = 600;
+  static const int _maxPointsPerStroke = 8;
+
+  bool _disposed = false;
+
+  // Content bounds cache entry.
+  EditorPageSession? _boundsPage;
+  String? _boundsPageId;
+  int _boundsDocRevision = -1;
+  int _boundsSidecarRevision = -1;
+  Rect2D? _cachedContentBounds;
+
+  // World-space preview picture cache entry.
+  EditorPageSession? _picturePage;
+  String? _picturePageId;
+  int _pictureDocRevision = -1;
+  int _pictureSidecarRevision = -1;
+  bool _pictureIsDarkBackground = false;
+  double _pictureBakedScale = 0.0;
+  bool _hasPictureEntry = false;
+  ui.Picture? _cachedPicture;
+
+  Rect2D? obtainContentBounds(EditorPageSession page) {
+    final docRev = page.canvasController.document.revision;
+    final sidecarRev = page.sidecarRevision.value;
+    if (identical(_boundsPage, page) &&
+        _boundsPageId == page.id &&
+        _boundsDocRevision == docRev &&
+        _boundsSidecarRevision == sidecarRev) {
+      return _cachedContentBounds;
+    }
+
+    final bounds = page.computeContentBounds();
+    if (!_disposed) {
+      _boundsPage = page;
+      _boundsPageId = page.id;
+      _boundsDocRevision = docRev;
+      _boundsSidecarRevision = sidecarRev;
+      _cachedContentBounds = bounds;
+    }
+    return bounds;
+  }
+
+  ui.Picture? obtainPreviewPicture(
+    EditorPageSession page, {
+    required Rect2D? contentBounds,
+    required double mapScale,
+  }) {
+    if (_disposed || !mapScale.isFinite || mapScale <= 0.0) {
+      return null;
+    }
+
+    final docRev = page.canvasController.document.revision;
+    final sidecarRev = page.sidecarRevision.value;
+    final isDarkPaper = page.isDarkBackground;
+
+    if (_hasPictureEntry &&
+        identical(_picturePage, page) &&
+        _picturePageId == page.id &&
+        _pictureDocRevision == docRev &&
+        _pictureSidecarRevision == sidecarRev &&
+        _pictureIsDarkBackground == isDarkPaper) {
+      if (_cachedPicture == null) {
+        return null;
+      }
+      final scaleRatio = mapScale / _pictureBakedScale;
+      if (scaleRatio >= 0.5 && scaleRatio <= 2.0) {
+        return _cachedPicture;
+      }
+    }
+
+    _disposePicture();
+
+    final strokes = page.canvasController.document.strokes;
+    final objects = page.objects;
+    if (strokes.isEmpty && objects.isEmpty) {
+      _picturePage = page;
+      _picturePageId = page.id;
+      _pictureDocRevision = docRev;
+      _pictureSidecarRevision = sidecarRev;
+      _pictureIsDarkBackground = isDarkPaper;
+      _pictureBakedScale = mapScale;
+      _hasPictureEntry = true;
+      return null;
+    }
+
+    final invScale = 1.0 / mapScale;
+    final ui.Rect cullRect;
+    if (contentBounds != null) {
+      final pad = math.max(64.0, 16.0 * invScale);
+      final rawCull = ui.Rect.fromLTRB(
+        contentBounds.left - pad,
+        contentBounds.top - pad,
+        contentBounds.right + pad,
+        contentBounds.bottom + pad,
+      );
+      cullRect = rawCull.isFinite ? rawCull : ui.Rect.largest;
+    } else {
+      cullRect = ui.Rect.largest;
+    }
+
+    final recorder = ui.PictureRecorder();
+    final picCanvas = ui.Canvas(recorder, cullRect);
+
+    // 1. Simplified page objects previews in world coordinates.
+    final minObjWorldSize = 2.5 * invScale;
+    for (final obj in objects) {
+      final b = obj.rotatedBounds;
+      var r = Rect.fromLTRB(b.left, b.top, b.right, b.bottom);
+      if (r.width < minObjWorldSize || r.height < minObjWorldSize) {
+        r = Rect.fromCenter(
+          center: r.center,
+          width: math.max(minObjWorldSize, r.width),
+          height: math.max(minObjWorldSize, r.height),
+        );
+      }
+
+      switch (obj) {
+        case StickyNotePageObject sticky:
+          picCanvas.drawRect(
+            r,
+            Paint()..color = Color(sticky.noteColor.fillArgb),
+          );
+          picCanvas.drawRect(
+            r,
+            Paint()
+              ..color = Color(sticky.noteColor.borderArgb).withValues(alpha: 0.7)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 0.7 * invScale,
+          );
+        case ShapePageObject shape:
+          final strokeColor = Color(
+            shape.resolvedStrokeColorArgb(isDarkBackground: isDarkPaper),
+          );
+          if (shape.shapeKind == PresetShapeKind.polyline &&
+              shape.polylinePoints.length >= 2) {
+            final path = Path();
+            for (var i = 0; i < shape.polylinePoints.length; i++) {
+              final pt = _shapeNormToWorld(shape, shape.polylinePoints[i]);
+              if (i == 0) {
+                path.moveTo(pt.dx, pt.dy);
+              } else {
+                path.lineTo(pt.dx, pt.dy);
+              }
+            }
+            if (shape.polylineClosed) {
+              path.close();
+              if (shape.fillColorArgb != null) {
+                picCanvas.drawPath(
+                  path,
+                  Paint()
+                    ..color =
+                        Color(shape.fillColorArgb!).withValues(alpha: 0.45),
+                );
+              }
+            }
+            picCanvas.drawPath(
+              path,
+              Paint()
+                ..color = strokeColor.withValues(alpha: 0.90)
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 1.05 * invScale
+                ..strokeCap = StrokeCap.round
+                ..strokeJoin = StrokeJoin.round
+                ..isAntiAlias = true,
+            );
+          } else if (shape.shapeKind == PresetShapeKind.vector) {
+            final startPt = _shapeNormToWorld(shape, shape.vectorStartNorm);
+            final endPt = _shapeNormToWorld(shape, shape.vectorEndNorm);
+            final vecPaint = Paint()
+              ..color = strokeColor.withValues(alpha: 0.92)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.15 * invScale
+              ..strokeCap = StrokeCap.round
+              ..isAntiAlias = true;
+            picCanvas.drawLine(startPt, endPt, vecPaint);
+            final dx = endPt.dx - startPt.dx;
+            final dy = endPt.dy - startPt.dy;
+            final len = math.sqrt(dx * dx + dy * dy);
+            if (len >= 3.0 * invScale) {
+              final angle = math.atan2(dy, dx);
+              final headLen = math.min(3.5 * invScale, len * 0.45);
+              picCanvas.drawLine(
+                endPt,
+                Offset(
+                  endPt.dx - headLen * math.cos(angle - 0.55),
+                  endPt.dy - headLen * math.sin(angle - 0.55),
+                ),
+                vecPaint,
+              );
+              picCanvas.drawLine(
+                endPt,
+                Offset(
+                  endPt.dx - headLen * math.cos(angle + 0.55),
+                  endPt.dy - headLen * math.sin(angle + 0.55),
+                ),
+                vecPaint,
+              );
+            }
+          } else {
+            if (shape.fillColorArgb != null) {
+              picCanvas.drawRect(
+                r,
+                Paint()
+                  ..color = Color(shape.fillColorArgb!).withValues(alpha: 0.45),
+              );
+            }
+            picCanvas.drawRect(
+              r,
+              Paint()
+                ..color = strokeColor.withValues(alpha: 0.85)
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 0.85 * invScale,
+            );
+          }
+        case ImagePageObject _:
+          picCanvas.drawRect(
+            r,
+            Paint()
+              ..color = (isDarkPaper
+                      ? const Color(0xFF38BDF8)
+                      : const Color(0xFF0EA5E9))
+                  .withValues(alpha: 0.25),
+          );
+          picCanvas.drawRect(
+            r,
+            Paint()
+              ..color = (isDarkPaper
+                      ? const Color(0xFF7DD3FC)
+                      : const Color(0xFF0284C7))
+                  .withValues(alpha: 0.65)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 0.7 * invScale,
+          );
+        case TextPageObject textObj:
+          final textColor = Color(
+            textObj.resolvedColorArgb(isDarkBackground: isDarkPaper),
+          );
+          picCanvas.drawRect(
+            r,
+            Paint()..color = textColor.withValues(alpha: 0.22),
+          );
+        case EquationPageObject eq:
+          final eqColor = Color(
+            eq.resolvedColorArgb(isDarkBackground: isDarkPaper),
+          );
+          picCanvas.drawRect(
+            r,
+            Paint()..color = eqColor.withValues(alpha: 0.18),
+          );
+          picCanvas.drawRect(
+            r,
+            Paint()
+              ..color = eqColor.withValues(alpha: 0.65)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 0.75 * invScale,
+          );
+        case TapePageObject tape:
+          final tapeColor = Color(tape.colorArgb);
+          picCanvas.drawRect(
+            r,
+            Paint()
+              ..color = tapeColor.withValues(
+                alpha: tape.isRevealed ? 0.18 : 0.85,
+              ),
+          );
+          picCanvas.drawRect(
+            r,
+            Paint()
+              ..color = tapeColor.withValues(alpha: 0.90)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 0.75 * invScale,
+          );
+      }
+    }
+
+    // 2. Simplified stroke previews (capped stride & vertices) in world coordinates.
+    if (strokes.isNotEmpty) {
+      final strokeStep = strokes.length > _maxRenderedStrokes
+          ? (strokes.length / _maxRenderedStrokes).ceil()
+          : 1;
+      final strokePaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..isAntiAlias = true;
+      final dotPaint = Paint()..style = PaintingStyle.fill;
+      final penStrokeWidth = 1.05 * invScale;
+      final hlStrokeWidth = 2.0 * invScale;
+      final penDotRadius = 0.9 * invScale;
+      final hlDotRadius = 1.4 * invScale;
+
+      for (var i = 0; i < strokes.length; i += strokeStep) {
+        final stroke = strokes[i];
+        final pts = stroke.points;
+        if (pts.isEmpty) continue;
+
+        final baseColor = Color(
+          stroke.style.resolvedColorArgb(isDarkBackground: isDarkPaper),
+        );
+        final isHighlighter = stroke.style.isHighlighter;
+        final color = isHighlighter
+            ? baseColor.withValues(alpha: 0.35)
+            : baseColor.withValues(alpha: 0.85);
+
+        if (pts.length == 1) {
+          dotPaint.color = color;
+          picCanvas.drawCircle(
+            Offset(pts.first.x, pts.first.y),
+            isHighlighter ? hlDotRadius : penDotRadius,
+            dotPaint,
+          );
+          continue;
+        }
+
+        final path = Path()..moveTo(pts.first.x, pts.first.y);
+        if (pts.length <= _maxPointsPerStroke) {
+          for (var j = 1; j < pts.length; j++) {
+            path.lineTo(pts[j].x, pts[j].y);
+          }
+        } else {
+          final stride = (pts.length - 1) / (_maxPointsPerStroke - 1);
+          for (var k = 1; k < _maxPointsPerStroke - 1; k++) {
+            final src = pts[(k * stride).round()];
+            path.lineTo(src.x, src.y);
+          }
+          path.lineTo(pts.last.x, pts.last.y);
+        }
+
+        strokePaint
+          ..color = color
+          ..strokeWidth = isHighlighter ? hlStrokeWidth : penStrokeWidth;
+        picCanvas.drawPath(path, strokePaint);
+      }
+    }
+
+    _cachedPicture = recorder.endRecording();
+    _picturePage = page;
+    _picturePageId = page.id;
+    _pictureDocRevision = docRev;
+    _pictureSidecarRevision = sidecarRev;
+    _pictureIsDarkBackground = isDarkPaper;
+    _pictureBakedScale = mapScale;
+    _hasPictureEntry = true;
+    return _cachedPicture;
+  }
+
+  void invalidate() {
+    _boundsPage = null;
+    _boundsPageId = null;
+    _boundsDocRevision = -1;
+    _boundsSidecarRevision = -1;
+    _cachedContentBounds = null;
+    _picturePage = null;
+    _picturePageId = null;
+    _pictureDocRevision = -1;
+    _pictureSidecarRevision = -1;
+    _pictureIsDarkBackground = false;
+    _pictureBakedScale = 0.0;
+    _hasPictureEntry = false;
+    _disposePicture();
+  }
+
+  void dispose() {
+    _disposed = true;
+    invalidate();
+  }
+
+  void _disposePicture() {
+    _cachedPicture?.dispose();
+    _cachedPicture = null;
+  }
+
+  static Offset _shapeNormToWorld(ShapePageObject shape, Vec2 norm) {
+    var wx = shape.x + norm.x * shape.width;
+    var wy = shape.y + norm.y * shape.height;
+    if (shape.rotationRadians.abs() > 1e-6) {
+      final cx = shape.x + shape.width * 0.5;
+      final cy = shape.y + shape.height * 0.5;
+      final dx = wx - cx;
+      final dy = wy - cy;
+      final cosA = math.cos(shape.rotationRadians);
+      final sinA = math.sin(shape.rotationRadians);
+      wx = cx + dx * cosA - dy * sinA;
+      wy = cy + dx * sinA + dy * cosA;
+    }
+    return Offset(wx, wy);
+  }
+}
+
 final class _WhiteboardMinimapPainter extends CustomPainter {
   _WhiteboardMinimapPainter({
     required this.viewport,
     required this.page,
+    required this.cache,
     required this.isDarkUi,
     required this.padding,
   }) : super(
@@ -273,11 +688,9 @@ final class _WhiteboardMinimapPainter extends CustomPainter {
           ]),
         );
 
-  static const int _maxRenderedStrokes = 600;
-  static const int _maxPointsPerStroke = 8;
-
   final ViewportController viewport;
   final EditorPageSession page;
+  final _MinimapCache cache;
   final bool isDarkUi;
   final EdgeInsets padding;
 
@@ -294,10 +707,11 @@ final class _WhiteboardMinimapPainter extends CustomPainter {
       Paint()..color = Color(page.style.backgroundColorArgb),
     );
 
+    final contentBounds = cache.obtainContentBounds(page);
     final transform = _MinimapTransform.compute(
       canvasSize: size,
       padding: padding,
-      page: page,
+      contentBounds: contentBounds,
       viewport: viewport,
     );
     if (transform == null) {
@@ -326,253 +740,21 @@ final class _WhiteboardMinimapPainter extends CustomPainter {
       );
     }
 
-    // 3. Simplified page objects previews (tinted rects).
-    final isDarkPaper = page.isDarkBackground;
-    for (final obj in page.objects) {
-      final b = obj.rotatedBounds;
-      var r = transform.worldRectToLocal(
-        Rect.fromLTRB(b.left, b.top, b.right, b.bottom),
-      );
-      if (r.width < 2.5 || r.height < 2.5) {
-        r = Rect.fromCenter(
-          center: r.center,
-          width: math.max(2.5, r.width),
-          height: math.max(2.5, r.height),
-        );
-      }
-
-      switch (obj) {
-        case StickyNotePageObject sticky:
-          canvas.drawRect(
-            r,
-            Paint()..color = Color(sticky.noteColor.fillArgb),
-          );
-          canvas.drawRect(
-            r,
-            Paint()
-              ..color = Color(sticky.noteColor.borderArgb).withValues(alpha: 0.7)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 0.7,
-          );
-        case ShapePageObject shape:
-          final strokeColor = Color(
-            shape.resolvedStrokeColorArgb(isDarkBackground: isDarkPaper),
-          );
-          if (shape.shapeKind == PresetShapeKind.polyline &&
-              shape.polylinePoints.length >= 2) {
-            final path = Path();
-            for (var i = 0; i < shape.polylinePoints.length; i++) {
-              final pt = _shapeNormToMinimap(
-                shape,
-                shape.polylinePoints[i],
-                transform,
-              );
-              if (i == 0) {
-                path.moveTo(pt.dx, pt.dy);
-              } else {
-                path.lineTo(pt.dx, pt.dy);
-              }
-            }
-            if (shape.polylineClosed) {
-              path.close();
-              if (shape.fillColorArgb != null) {
-                canvas.drawPath(
-                  path,
-                  Paint()
-                    ..color =
-                        Color(shape.fillColorArgb!).withValues(alpha: 0.45),
-                );
-              }
-            }
-            canvas.drawPath(
-              path,
-              Paint()
-                ..color = strokeColor.withValues(alpha: 0.90)
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 1.05
-                ..strokeCap = StrokeCap.round
-                ..strokeJoin = StrokeJoin.round
-                ..isAntiAlias = true,
-            );
-          } else if (shape.shapeKind == PresetShapeKind.vector) {
-            final startPt = _shapeNormToMinimap(
-              shape,
-              shape.vectorStartNorm,
-              transform,
-            );
-            final endPt = _shapeNormToMinimap(
-              shape,
-              shape.vectorEndNorm,
-              transform,
-            );
-            final vecPaint = Paint()
-              ..color = strokeColor.withValues(alpha: 0.92)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.15
-              ..strokeCap = StrokeCap.round
-              ..isAntiAlias = true;
-            canvas.drawLine(startPt, endPt, vecPaint);
-            final dx = endPt.dx - startPt.dx;
-            final dy = endPt.dy - startPt.dy;
-            final len = math.sqrt(dx * dx + dy * dy);
-            if (len >= 3.0) {
-              final angle = math.atan2(dy, dx);
-              final headLen = math.min(3.5, len * 0.45);
-              canvas.drawLine(
-                endPt,
-                Offset(
-                  endPt.dx - headLen * math.cos(angle - 0.55),
-                  endPt.dy - headLen * math.sin(angle - 0.55),
-                ),
-                vecPaint,
-              );
-              canvas.drawLine(
-                endPt,
-                Offset(
-                  endPt.dx - headLen * math.cos(angle + 0.55),
-                  endPt.dy - headLen * math.sin(angle + 0.55),
-                ),
-                vecPaint,
-              );
-            }
-          } else {
-            if (shape.fillColorArgb != null) {
-              canvas.drawRect(
-                r,
-                Paint()
-                  ..color = Color(shape.fillColorArgb!).withValues(alpha: 0.45),
-              );
-            }
-            canvas.drawRect(
-              r,
-              Paint()
-                ..color = strokeColor.withValues(alpha: 0.85)
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 0.85,
-            );
-          }
-        case ImagePageObject _:
-          canvas.drawRect(
-            r,
-            Paint()
-              ..color = (isDarkPaper
-                      ? const Color(0xFF38BDF8)
-                      : const Color(0xFF0EA5E9))
-                  .withValues(alpha: 0.25),
-          );
-          canvas.drawRect(
-            r,
-            Paint()
-              ..color = (isDarkPaper
-                      ? const Color(0xFF7DD3FC)
-                      : const Color(0xFF0284C7))
-                  .withValues(alpha: 0.65)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 0.7,
-          );
-        case TextPageObject textObj:
-          final textColor = Color(
-            textObj.resolvedColorArgb(isDarkBackground: isDarkPaper),
-          );
-          canvas.drawRect(
-            r,
-            Paint()..color = textColor.withValues(alpha: 0.22),
-          );
-        case EquationPageObject eq:
-          final eqColor = Color(
-            eq.resolvedColorArgb(isDarkBackground: isDarkPaper),
-          );
-          canvas.drawRect(
-            r,
-            Paint()..color = eqColor.withValues(alpha: 0.18),
-          );
-          canvas.drawRect(
-            r,
-            Paint()
-              ..color = eqColor.withValues(alpha: 0.65)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 0.75,
-          );
-        case TapePageObject tape:
-          final tapeColor = Color(tape.colorArgb);
-          canvas.drawRect(
-            r,
-            Paint()
-              ..color = tapeColor.withValues(
-                alpha: tape.isRevealed ? 0.18 : 0.85,
-              ),
-          );
-          canvas.drawRect(
-            r,
-            Paint()
-              ..color = tapeColor.withValues(alpha: 0.90)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 0.75,
-          );
-      }
+    // 3. Cached world-space objects & strokes preview (O(1) on pan/zoom).
+    final previewPicture = cache.obtainPreviewPicture(
+      page,
+      contentBounds: contentBounds,
+      mapScale: transform.mapScale,
+    );
+    if (previewPicture != null) {
+      canvas.save();
+      canvas.translate(transform.offsetX, transform.offsetY);
+      canvas.scale(transform.mapScale, transform.mapScale);
+      canvas.drawPicture(previewPicture);
+      canvas.restore();
     }
 
-    // 4. Simplified stroke previews (capped stride & vertices for <1ms paint).
-    final strokes = page.canvasController.document.strokes;
-    if (strokes.isNotEmpty) {
-      final strokeStep = strokes.length > _maxRenderedStrokes
-          ? (strokes.length / _maxRenderedStrokes).ceil()
-          : 1;
-      final strokePaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..isAntiAlias = true;
-      final dotPaint = Paint()..style = PaintingStyle.fill;
-
-      for (var i = 0; i < strokes.length; i += strokeStep) {
-        final stroke = strokes[i];
-        final pts = stroke.points;
-        if (pts.isEmpty) continue;
-
-        final baseColor = Color(
-          stroke.style.resolvedColorArgb(isDarkBackground: isDarkPaper),
-        );
-        final isHighlighter = stroke.style.isHighlighter;
-        final color = isHighlighter
-            ? baseColor.withValues(alpha: 0.35)
-            : baseColor.withValues(alpha: 0.85);
-
-        if (pts.length == 1) {
-          final p = transform.worldToLocal(Offset(pts.first.x, pts.first.y));
-          dotPaint.color = color;
-          canvas.drawCircle(p, isHighlighter ? 1.4 : 0.9, dotPaint);
-          continue;
-        }
-
-        final path = Path();
-        final first = transform.worldToLocal(Offset(pts.first.x, pts.first.y));
-        path.moveTo(first.dx, first.dy);
-
-        if (pts.length <= _maxPointsPerStroke) {
-          for (var j = 1; j < pts.length; j++) {
-            final pt = transform.worldToLocal(Offset(pts[j].x, pts[j].y));
-            path.lineTo(pt.dx, pt.dy);
-          }
-        } else {
-          final stride = (pts.length - 1) / (_maxPointsPerStroke - 1);
-          for (var k = 1; k < _maxPointsPerStroke - 1; k++) {
-            final src = pts[(k * stride).round()];
-            final pt = transform.worldToLocal(Offset(src.x, src.y));
-            path.lineTo(pt.dx, pt.dy);
-          }
-          final last = transform.worldToLocal(Offset(pts.last.x, pts.last.y));
-          path.lineTo(last.dx, last.dy);
-        }
-
-        strokePaint
-          ..color = color
-          ..strokeWidth = isHighlighter ? 2.0 : 1.05;
-        canvas.drawPath(path, strokePaint);
-      }
-    }
-
-    // 5. Highlighted translucent accent rectangle showing visibleWorldRect.
+    // 4. Highlighted translucent accent rectangle showing visibleWorldRect.
     final visibleWorld = viewport.visibleWorldRect;
     if (visibleWorld.isFinite && !visibleWorld.isEmpty) {
       final rawVpRect = transform.worldRectToLocal(visibleWorld);
@@ -603,30 +785,11 @@ final class _WhiteboardMinimapPainter extends CustomPainter {
     canvas.restore();
   }
 
-  static Offset _shapeNormToMinimap(
-    ShapePageObject shape,
-    Vec2 norm,
-    _MinimapTransform transform,
-  ) {
-    var wx = shape.x + norm.x * shape.width;
-    var wy = shape.y + norm.y * shape.height;
-    if (shape.rotationRadians.abs() > 1e-6) {
-      final cx = shape.x + shape.width * 0.5;
-      final cy = shape.y + shape.height * 0.5;
-      final dx = wx - cx;
-      final dy = wy - cy;
-      final cosA = math.cos(shape.rotationRadians);
-      final sinA = math.sin(shape.rotationRadians);
-      wx = cx + dx * cosA - dy * sinA;
-      wy = cy + dx * sinA + dy * cosA;
-    }
-    return transform.worldToLocal(Offset(wx, wy));
-  }
-
   @override
   bool shouldRepaint(covariant _WhiteboardMinimapPainter oldDelegate) =>
       oldDelegate.viewport != viewport ||
       oldDelegate.page != page ||
+      oldDelegate.cache != cache ||
       oldDelegate.isDarkUi != isDarkUi ||
       oldDelegate.padding != padding;
 }

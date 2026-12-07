@@ -45,6 +45,7 @@ final class CommittedInkPainter extends CustomPainter {
     this.isViewportInteracting,
     this.devicePixelRatio = 1.0,
     this.useRasterCache = false,
+    this.allowZoomReschedule = true,
   }) : super(
           repaint: Listenable.merge(<Listenable>[
             controller.committedLayerVersion,
@@ -61,6 +62,7 @@ final class CommittedInkPainter extends CustomPainter {
   final bool Function()? isViewportInteracting;
   final double devicePixelRatio;
   final bool useRasterCache;
+  final bool allowZoomReschedule;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -79,6 +81,7 @@ final class CommittedInkPainter extends CustomPainter {
         hiddenStrokeIds: controller.hiddenStrokeIds,
         isDarkBackground: isDarkBackground,
         isViewportInteracting: isViewportInteracting?.call() ?? false,
+        allowZoomReschedule: allowZoomReschedule,
       );
       if (snapshot != null) {
         _drawRasterSnapshot(canvas, snapshot);
@@ -105,6 +108,7 @@ final class CommittedInkPainter extends CustomPainter {
 
   void _drawRasterSnapshot(Canvas canvas, CachedRasterImages snapshot) {
     final dstRect = snapshot.logicalBounds;
+    final pathCache = controller.inkCache.pathCache;
     if (layer == CommittedInkLayer.all ||
         layer == CommittedInkLayer.highlightersOnly) {
       final hlImg = snapshot.highlightersImage;
@@ -126,6 +130,14 @@ final class CommittedInkPainter extends CustomPainter {
                 : ui.BlendMode.multiply,
         );
       }
+      if (snapshot.warmHighlighters.isNotEmpty) {
+        StrokeRenderer.drawHighlighters(
+          canvas,
+          snapshot.warmHighlighters,
+          isDarkBackground: isDarkBackground,
+          pathCache: pathCache,
+        );
+      }
     }
     if (layer == CommittedInkLayer.all ||
         layer == CommittedInkLayer.pensOnly) {
@@ -144,6 +156,14 @@ final class CommittedInkPainter extends CustomPainter {
           Paint()..filterQuality = FilterQuality.medium,
         );
       }
+      if (snapshot.warmPens.isNotEmpty) {
+        StrokeRenderer.drawPenStrokes(
+          canvas,
+          snapshot.warmPens,
+          isDarkBackground: isDarkBackground,
+          pathCache: pathCache,
+        );
+      }
     }
   }
 
@@ -154,6 +174,7 @@ final class CommittedInkPainter extends CustomPainter {
       oldDelegate.layer != layer ||
       oldDelegate.unbounded != unbounded ||
       oldDelegate.useRasterCache != useRasterCache ||
+      oldDelegate.allowZoomReschedule != allowZoomReschedule ||
       oldDelegate.devicePixelRatio != devicePixelRatio ||
       oldDelegate.zoomListenable != zoomListenable;
 }
@@ -448,16 +469,21 @@ final class ActiveOverlayPainter extends CustomPainter {
     }
 
     // 6. Live transformed lasso strokes (drag, proportional resize, or 15° rotate).
+    //    Replays a cached ui.Picture in O(1) per frame instead of rebuilding
+    //    stroke paths on every 60–120 Hz drag tick.
     final liveTransform = controller.lassoLiveTransform;
-    if (controller.lassoDraggedStrokes.isNotEmpty) {
+    final draggedStrokes = controller.lassoDraggedStrokes;
+    if (draggedStrokes.isNotEmpty) {
       canvas.save();
       canvas.transform(_transform2DToMatrix4(liveTransform));
-      StrokeRenderer.drawStrokes(
-        canvas,
-        controller.lassoDraggedStrokes,
+      final lassoPicture = controller.inkCache.obtainLassoPicture(
+        draggedStrokes,
         isDarkBackground: isDarkBackground,
       );
+      canvas.drawPicture(lassoPicture);
       canvas.restore();
+    } else {
+      controller.inkCache.releaseLassoPicture();
     }
 
     // 7. Active lasso selection frame, 4 zoom-invariant corner handles,
