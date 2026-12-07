@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 /// Fallback application version used when platform package metadata is
 /// unavailable (for example, in headless unit tests).
-const String kFallbackAppVersion = '0.8.1';
+const String kFallbackAppVersion = '0.8.2';
 
 /// Default GitHub REST API endpoint for checking the latest InkNotes release.
 const String kDefaultGitHubLatestReleaseApiUrl =

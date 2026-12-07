@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-07
+
+### Added
+
+- **Accessibility (`Semantics`):** Added screen-reader `Semantics` annotations (`button`, `selected`, `header`, `liveRegion`, `textField`, localized labels/tooltips) across the editor toolbar (`EditorToolbar`, `ToolbarActionButtons`, `EditorExitZenButton`), `LibraryAppBar`, `NotebookCard`, and `SettingsDialog`, backed by new Semantics widget tests.
+- **Per-Stroke Path Caching & Fluidity Suite:** Added `StrokePathCache` for theme-independent per-stroke geometry/`ui.Path` reuse and `test/features/dense_page_fluidity_test.dart` covering 0 committed-layer repaints during live drags and 520-stroke operation benchmarks.
+
+### Changed
+
+- **Monolith Decomposition:** Split `pdf_export_service.dart` (3,951 → 232 LOC) into 11 cohesive modules under `lib/features/library/data/pdf_export/` preserving Phase-1/Phase-2 isolate separation; modularized `editor_screen.dart`, `page_canvas_view.dart`, and `two_page_spread_view.dart` into 8 focused sub-widgets; split `sync_settings_dialog.dart` into 5 provider/status sections; and refactored Android `MainActivity.kt` (502 → 69 LOC) into `IncomingContentCopier`, `IncomingIntentParser`, and `IntentChannelBridge`.
+- **O(1) Dense-Page Rendering & Incremental Cache:** Upgraded `PageStrokeCache` to incremental warm-layer appends on `pen-up` (keeping existing `ui.Image` textures warm with debounced/thresholded per-sublayer merges) and serialized/debounced GPU bakes on removals/undo, plus cached `ui.Picture` replay during Lasso and SpaceCut drags.
+- **Zero-Stall Autosave:** Switched `PageStorageService.savePageStrokes` to flat `INK1` encoding with zero-copy `TransferableTypedData` into `Isolate.run`, raised default `autosaveDebounce` to `1200 ms`, and filtered `NotebookAutosaveCoordinator` by `document.revision`.
+
+### Fixed
+
+- **Dense-Page Fluidity on Android Tablets:** Eliminated progressive lag across writing, erasing, lasso, and undo on dense pages by removing `2× O(N·P)` synchronous outline/path rebuilds on `pen-up`/eraser/undo, removing duplicate stroke transforms and repeated object-list allocations in `LassoGestureSession`, caching world-space preview `ui.Picture` and content bounds in `WhiteboardMinimap`, filtering/deduplicating `LibraryRepository.watchTrashItems()` to stop offstage `LibraryScreen` rebuilds, and isolating `PageThumbnailsDrawer` and `EditorSaveStatusOverlay` with `RepaintBoundary`.
+
 ## [0.8.1] - 2026-12-07
 
 ### Added
@@ -248,7 +265,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/paoloojs/inknotes/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/paoloojs/inknotes/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/paoloojs/inknotes/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/paoloojs/inknotes/compare/v0.7.1...v0.7.2
