@@ -263,157 +263,164 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                 final isCompactSplit =
                     effectiveWidth < EditorToolbar.compactSplitWidthThreshold;
 
-                return ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1480),
-                  child: Container(
-                    padding: isCompactSplit
-                        ? const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 3,
-                          )
-                        : const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 5,
+                return Semantics(
+                  container: true,
+                  explicitChildNodes: true,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1480),
+                    child: Container(
+                      padding: isCompactSplit
+                          ? const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 3,
+                            )
+                          : const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 5,
+                            ),
+                      decoration: BoxDecoration(
+                        color: barBg,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: barBorder),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black
+                                .withValues(alpha: isDark ? 0.36 : 0.08),
+                            blurRadius: 18,
+                            offset: const Offset(0, 6),
                           ),
-                    decoration: BoxDecoration(
-                      color: barBg,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: barBorder),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black
-                              .withValues(alpha: isDark ? 0.36 : 0.08),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
+                        ],
+                      ),
+                      child: isCompactSplit
+                          ? Column(
+                              key: const Key('editor_toolbar_compact_two_row'),
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ToolbarCompactTopRow(
+                                  notebook: notebook,
+                                  activePage: activePage,
+                                  canvasController: canvasController,
+                                  state: state,
+                                  isThumbnailsOpen: widget.isThumbnailsOpen,
+                                  onToggleThumbnails: widget.onToggleThumbnails,
+                                  isSearchOpen: widget.isSearchOpen,
+                                  onToggleSearch: widget.onToggleSearch,
+                                  onGoToPage: widget.onGoToPage,
+                                  onImportPdf: widget.onImportPdf,
+                                  onEditCurrentPageTemplate:
+                                      widget.onEditCurrentPageTemplate,
+                                  onBackToLibrary: widget.onBackToLibrary,
+                                  onExportPdf: widget.onExportPdf,
+                                  onToggleReadOnly: handleToggleReadOnly,
+                                  onToggleTuning: () =>
+                                      _togglePopover(ToolbarPopoverKind.tuning),
+                                  onShowShortcuts: handleShowShortcuts,
+                                  isMinimapVisible: widget.isMinimapVisible,
+                                  onFitToContent: widget.onFitToContent,
+                                  onToggleMinimap: widget.onToggleMinimap,
+                                  isZoomboxEnabled: widget.isZoomboxEnabled,
+                                  onToggleZoombox: widget.onToggleZoombox,
+                                  effectiveLayoutMode:
+                                      widget.effectiveLayoutMode,
+                                  onTogglePageLayoutMode:
+                                      widget.onTogglePageLayoutMode,
+                                  onPreviousPage: widget.onPreviousPage,
+                                  onNextPage: widget.onNextPage,
+                                  isDark: isDark,
+                                  fgPrimary: fgPrimary,
+                                ),
+                                Container(
+                                  height: 1,
+                                  color: barBorder,
+                                ),
+                                SizedBox(
+                                  key: const Key(
+                                    'editor_toolbar_compact_tools_row',
+                                  ),
+                                  height: 44,
+                                  width: double.infinity,
+                                  child: ScrollableToolbarCenter(
+                                    key: const Key('toolbar_center_scroll'),
+                                    fadeColor: barBgOpaque,
+                                    child: buildCenterTools(showUndoRedo: false),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Row(
+                              children: [
+                                // === LEFT ZONE (fixed): Document & page navigation ===
+                                ToolbarLeftZone(
+                                  notebook: notebook,
+                                  activePage: activePage,
+                                  state: state,
+                                  notifier: notifier,
+                                  isThumbnailsOpen: widget.isThumbnailsOpen,
+                                  onToggleThumbnails: widget.onToggleThumbnails,
+                                  isSearchOpen: widget.isSearchOpen,
+                                  onToggleSearch: widget.onToggleSearch,
+                                  onGoToPage: widget.onGoToPage,
+                                  onEditCurrentPageOutlineTitle:
+                                      widget.onEditCurrentPageOutlineTitle,
+                                  onImportPdf: widget.onImportPdf,
+                                  onEditCurrentPageTemplate:
+                                      widget.onEditCurrentPageTemplate,
+                                  onExportCurrentPagePdf:
+                                      widget.onExportCurrentPagePdf,
+                                  onBackToLibrary: widget.onBackToLibrary,
+                                  onExportPdf: widget.onExportPdf,
+                                  effectiveLayoutMode:
+                                      widget.effectiveLayoutMode,
+                                  onPreviousPage: widget.onPreviousPage,
+                                  onNextPage: widget.onNextPage,
+                                  isDark: isDark,
+                                  fgPrimary: fgPrimary,
+                                  fgMuted: fgMuted,
+                                  chipBg: chipBg,
+                                ),
+
+                                ToolbarDivider(isDark: isDark),
+
+                                // === CENTER ZONE (Expanded + horizontal scroll + wheel + edge fades) ===
+                                Expanded(
+                                  child: ScrollableToolbarCenter(
+                                    key: const Key('toolbar_center_scroll'),
+                                    fadeColor: barBgOpaque,
+                                    child: buildCenterTools(showUndoRedo: true),
+                                  ),
+                                ),
+
+                                ToolbarDivider(isDark: isDark),
+
+                                // === RIGHT ZONE (fixed): Read-Only, Tuning/Settings & Shortcuts ===
+                                ToolbarRightZone(
+                                  activePage: activePage,
+                                  readOnlyMode: state.readOnlyMode,
+                                  isTuningOpen: _activePopover ==
+                                      ToolbarPopoverKind.tuning,
+                                  isDark: isDark,
+                                  chipBg: chipBg,
+                                  barBorder: barBorder,
+                                  fgMuted: fgMuted,
+                                  isWhiteboard: notebook.isWhiteboard,
+                                  isMinimapVisible: widget.isMinimapVisible,
+                                  onFitToContent: widget.onFitToContent,
+                                  onToggleMinimap: widget.onToggleMinimap,
+                                  isZoomboxEnabled: widget.isZoomboxEnabled,
+                                  onToggleZoombox: widget.onToggleZoombox,
+                                  effectiveLayoutMode:
+                                      widget.effectiveLayoutMode,
+                                  onTogglePageLayoutMode:
+                                      widget.onTogglePageLayoutMode,
+                                  onToggleReadOnly: handleToggleReadOnly,
+                                  onToggleTuning: () =>
+                                      _togglePopover(ToolbarPopoverKind.tuning),
+                                  onShowShortcuts: handleShowShortcuts,
+                                ),
+                              ],
+                            ),
                     ),
-                    child: isCompactSplit
-                        ? Column(
-                            key: const Key('editor_toolbar_compact_two_row'),
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              ToolbarCompactTopRow(
-                                notebook: notebook,
-                                activePage: activePage,
-                                canvasController: canvasController,
-                                state: state,
-                                isThumbnailsOpen: widget.isThumbnailsOpen,
-                                onToggleThumbnails: widget.onToggleThumbnails,
-                                isSearchOpen: widget.isSearchOpen,
-                                onToggleSearch: widget.onToggleSearch,
-                                onGoToPage: widget.onGoToPage,
-                                onImportPdf: widget.onImportPdf,
-                                onEditCurrentPageTemplate:
-                                    widget.onEditCurrentPageTemplate,
-                                onBackToLibrary: widget.onBackToLibrary,
-                                onExportPdf: widget.onExportPdf,
-                                onToggleReadOnly: handleToggleReadOnly,
-                                onToggleTuning: () =>
-                                    _togglePopover(ToolbarPopoverKind.tuning),
-                                onShowShortcuts: handleShowShortcuts,
-                                isMinimapVisible: widget.isMinimapVisible,
-                                onFitToContent: widget.onFitToContent,
-                                onToggleMinimap: widget.onToggleMinimap,
-                                isZoomboxEnabled: widget.isZoomboxEnabled,
-                                onToggleZoombox: widget.onToggleZoombox,
-                                effectiveLayoutMode: widget.effectiveLayoutMode,
-                                onTogglePageLayoutMode:
-                                    widget.onTogglePageLayoutMode,
-                                onPreviousPage: widget.onPreviousPage,
-                                onNextPage: widget.onNextPage,
-                                isDark: isDark,
-                                fgPrimary: fgPrimary,
-                              ),
-                              Container(
-                                height: 1,
-                                color: barBorder,
-                              ),
-                              SizedBox(
-                                key: const Key(
-                                  'editor_toolbar_compact_tools_row',
-                                ),
-                                height: 44,
-                                width: double.infinity,
-                                child: ScrollableToolbarCenter(
-                                  key: const Key('toolbar_center_scroll'),
-                                  fadeColor: barBgOpaque,
-                                  child: buildCenterTools(showUndoRedo: false),
-                                ),
-                              ),
-                            ],
-                          )
-                        : Row(
-                            children: [
-                              // === LEFT ZONE (fixed): Document & page navigation ===
-                              ToolbarLeftZone(
-                                notebook: notebook,
-                                activePage: activePage,
-                                state: state,
-                                notifier: notifier,
-                                isThumbnailsOpen: widget.isThumbnailsOpen,
-                                onToggleThumbnails: widget.onToggleThumbnails,
-                                isSearchOpen: widget.isSearchOpen,
-                                onToggleSearch: widget.onToggleSearch,
-                                onGoToPage: widget.onGoToPage,
-                                onEditCurrentPageOutlineTitle:
-                                    widget.onEditCurrentPageOutlineTitle,
-                                onImportPdf: widget.onImportPdf,
-                                onEditCurrentPageTemplate:
-                                    widget.onEditCurrentPageTemplate,
-                                onExportCurrentPagePdf:
-                                    widget.onExportCurrentPagePdf,
-                                onBackToLibrary: widget.onBackToLibrary,
-                                onExportPdf: widget.onExportPdf,
-                                effectiveLayoutMode: widget.effectiveLayoutMode,
-                                onPreviousPage: widget.onPreviousPage,
-                                onNextPage: widget.onNextPage,
-                                isDark: isDark,
-                                fgPrimary: fgPrimary,
-                                fgMuted: fgMuted,
-                                chipBg: chipBg,
-                              ),
-
-                              ToolbarDivider(isDark: isDark),
-
-                              // === CENTER ZONE (Expanded + horizontal scroll + wheel + edge fades) ===
-                              Expanded(
-                                child: ScrollableToolbarCenter(
-                                  key: const Key('toolbar_center_scroll'),
-                                  fadeColor: barBgOpaque,
-                                  child: buildCenterTools(showUndoRedo: true),
-                                ),
-                              ),
-
-                              ToolbarDivider(isDark: isDark),
-
-                              // === RIGHT ZONE (fixed): Read-Only, Tuning/Settings & Shortcuts ===
-                              ToolbarRightZone(
-                                activePage: activePage,
-                                readOnlyMode: state.readOnlyMode,
-                                isTuningOpen:
-                                    _activePopover == ToolbarPopoverKind.tuning,
-                                isDark: isDark,
-                                chipBg: chipBg,
-                                barBorder: barBorder,
-                                fgMuted: fgMuted,
-                                isWhiteboard: notebook.isWhiteboard,
-                                isMinimapVisible: widget.isMinimapVisible,
-                                onFitToContent: widget.onFitToContent,
-                                onToggleMinimap: widget.onToggleMinimap,
-                                isZoomboxEnabled: widget.isZoomboxEnabled,
-                                onToggleZoombox: widget.onToggleZoombox,
-                                effectiveLayoutMode: widget.effectiveLayoutMode,
-                                onTogglePageLayoutMode:
-                                    widget.onTogglePageLayoutMode,
-                                onToggleReadOnly: handleToggleReadOnly,
-                                onToggleTuning: () =>
-                                    _togglePopover(ToolbarPopoverKind.tuning),
-                                onShowShortcuts: handleShowShortcuts,
-                              ),
-                            ],
-                          ),
                   ),
                 );
               },

@@ -1,52 +1,36 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:ui' show AppExitResponse;
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pdfrx/pdfrx.dart' show PdfPasswordException;
-import 'package:uuid/uuid.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../shared/platform/desktop_shortcut_platform.dart';
 import '../../../shared/platform/screen_wakelock_service.dart';
-import '../../library/data/pdf_export_service.dart';
 import '../../library/domain/notebook.dart';
-import '../../library/presentation/widgets/export_pdf_dialog.dart';
 import '../../library/state/library_providers.dart';
 import '../domain/editor_tool_state.dart';
 import '../domain/notebook_navigation.dart';
 import '../domain/page_model.dart';
-import '../domain/page_objects.dart';
-import '../rendering/lasso_screenshot_service.dart';
-import '../rendering/latex_painter.dart';
 import '../state/editor_providers.dart';
 import '../state/notebook_editor_controller.dart';
 import '../state/page_layout_mode.dart';
 import '../state/tools/stylus_side_button_controller.dart';
 import '../state/viewport_controller.dart';
 import '../state/zoombox_controller.dart';
-import 'widgets/diagnostics_bar.dart';
+import 'widgets/editor_document_actions.dart';
 import 'widgets/editor_keyboard_shortcuts.dart';
-import 'widgets/editor_toolbar.dart';
-import 'widgets/equation_editor_dialog.dart';
-import 'widgets/floating_zoom_pill.dart';
+import 'widgets/editor_screen_overlays.dart';
 import 'widgets/jump_to_page_dialog.dart';
 import 'widgets/notebook_search_bar.dart';
 import 'widgets/page_canvas_view.dart';
-import 'widgets/page_template_dialog.dart';
 import 'widgets/page_thumbnails_drawer.dart';
 import 'widgets/shortcuts_help_dialog.dart';
 import 'widgets/sidebar_outline_view.dart';
 import 'widgets/stylus_latch_badge.dart';
-import 'widgets/toolbar_action_buttons.dart';
 import 'widgets/two_page_spread_view.dart';
-import 'widgets/whiteboard_minimap.dart';
 import 'widgets/zoombox_overlay.dart';
-import 'widgets/zoombox_panel.dart';
 
 /// Multi-page notebook editor screen with vector templates, PDF background
 /// import (`pdfrx` + `file_picker`), silent background `.ink` autosave,
@@ -72,10 +56,9 @@ class EditorScreen extends ConsumerStatefulWidget {
 }
 
 class _EditorScreenState extends ConsumerState<EditorScreen> {
-  static const Uuid _uuid = Uuid();
-
   late final NotebookEditorController _notebookController;
   late final ScreenWakeLockService _wakeLockService;
+  late final EditorDocumentActions _documentActions;
   late final EditorKeyboardShortcutsHandler _shortcutsHandler;
   late final AppLifecycleListener _lifecycleListener;
   final GlobalKey<PageCanvasViewState> _canvasKey =
@@ -93,7 +76,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       StylusSideButtonController();
   final NotebookSearchService _searchService = NotebookSearchService();
 
-  bool _isExportingPdf = false;
   String? _lastActivePageId;
 
   @override
@@ -122,6 +104,17 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     _notebookController.addListener(_onNotebookChanged);
     _notebookController.lastCorruptionNotice.addListener(
       _onPageCorruptionNotice,
+    );
+    _documentActions = EditorDocumentActions(
+      getContext: () => context,
+      isMounted: () => mounted,
+      notebookController: _notebookController,
+      ref: ref,
+      selectedObjectId: _selectedObjectId,
+      isReadOnly: () => _isReadOnly,
+      computeVisiblePageCenter: _computeVisiblePageCenter,
+      onResetViewport: () => _canvasKey.currentState?.resetViewport(),
+      showMessage: _showMessage,
     );
     _lifecycleListener = AppLifecycleListener(
       onInactive: _handleLifecycleFlush,
@@ -166,7 +159,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       },
       onFitToContent: _handleFitToContent,
       onToggleMinimap: _handleToggleMinimap,
-      onInsertEquation: () => unawaited(_handleInsertEquation()),
+      onInsertEquation: () => unawaited(_documentActions.handleInsertEquation()),
       onConfirmActiveDraft: _handleConfirmActiveDraft,
       onStylusSideButtonKeyEvent: (event) =>
           _stylusSideButtonController.handleKeyEvent(
@@ -418,39 +411,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     _notebookController.pasteLassoToCurrentPage();
   }
 
-  Future<void> _handleLassoScreenshot(
-    EditorPageSession page,
-    Rect2D bounds,
-  ) async {
-    final l10n = AppLocalizations.of(context)!;
-    try {
-      final pngBytes = await LassoScreenshotService.renderRegionPng(
-        page: page,
-        region: bounds,
-        resolveImageFile: _notebookController.resolveImageFile,
-      );
-      if (!mounted) return;
-      if (pngBytes == null || pngBytes.isEmpty) {
-        _showMessage(l10n.lassoScreenshotErrorMessage('empty region'));
-        return;
-      }
-      final savedUri = await FilePicker.saveFile(
-        dialogTitle: l10n.lassoScreenshotDialogTitle,
-        fileName: 'lasso_screenshot.png',
-        bytes: pngBytes,
-        mimeType: 'image/png',
-      );
-      if (!mounted || savedUri == null) return;
-      final displayPath = savedUri.isScheme('file')
-          ? savedUri.toFilePath()
-          : savedUri.toString();
-      _showMessage(l10n.lassoScreenshotSavedMessage(displayPath));
-    } catch (e) {
-      if (!mounted) return;
-      _showMessage(l10n.lassoScreenshotErrorMessage('$e'));
-    }
-  }
-
   void _syncSelectionAfterHistoryChange() {
     final selId = _selectedObjectId.value;
     if (selId == null || !_notebookController.hasPages) return;
@@ -592,318 +552,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     return Offset(page.width * 0.5, page.height * 0.5);
   }
 
-  Future<void> _handleInsertEquation() async {
-    if (_isReadOnly || !_notebookController.hasPages) return;
-    final page = _notebookController.currentPage;
-    final result = await showEquationEditorDialog(
-      context,
-      isDarkPaper: page.isDarkBackground,
-    );
-    if (!mounted || result == null) return;
-
-    final resolvedColor = Color(
-      result.colorFollowsTheme
-          ? (page.isDarkBackground ? 0xFFF1F5F9 : 0xFF1A1D24)
-          : result.colorArgb,
-    );
-    final measured = LatexCanvasRenderer.measure(
-      result.latex,
-      fontSize: result.fontSizePt,
-      color: resolvedColor,
-    );
-    const padX = 24.0;
-    const padY = 16.0;
-    final boxW = math.max(120.0, measured.width + padX);
-    final boxH = math.max(48.0, measured.height + padY);
-    final center = _computeVisiblePageCenter(page);
-
-    final double x;
-    final double y;
-    if (page.isWhiteboard) {
-      x = center.dx - boxW * 0.5;
-      y = center.dy - boxH * 0.5;
-    } else {
-      final maxX = math.max(16.0, page.width - boxW - 16.0);
-      final maxY = math.max(16.0, page.height - boxH - 16.0);
-      x = (center.dx - boxW * 0.5).clamp(16.0, maxX).toDouble();
-      y = (center.dy - boxH * 0.5).clamp(16.0, maxY).toDouble();
-    }
-
-    final eq = EquationPageObject(
-      id: _uuid.v4(),
-      x: x,
-      y: y,
-      width: boxW,
-      height: boxH,
-      zIndex: page.nextObjectZIndex(),
-      latex: result.latex,
-      colorArgb: result.colorArgb,
-      colorFollowsTheme: result.colorFollowsTheme,
-      fontSizePt: result.fontSizePt,
-    );
-    page.addObjectUndoable(eq);
-    _selectedObjectId.value = eq.id;
-  }
-
-  Future<void> _handleEditEquation(
-    EditorPageSession page,
-    EquationPageObject eq,
-  ) async {
-    if (_isReadOnly || eq.isLocked) return;
-    final result = await showEquationEditorDialog(
-      context,
-      initialEquation: eq,
-      isDarkPaper: page.isDarkBackground,
-    );
-    if (!mounted || result == null) return;
-
-    final resolvedColor = Color(
-      result.colorFollowsTheme
-          ? (page.isDarkBackground ? 0xFFF1F5F9 : 0xFF1A1D24)
-          : result.colorArgb,
-    );
-    final measured = LatexCanvasRenderer.measure(
-      result.latex,
-      fontSize: result.fontSizePt,
-      color: resolvedColor,
-    );
-    const padX = 24.0;
-    const padY = 16.0;
-    final nextW = math.max(eq.width, measured.width + padX);
-    final nextH = math.max(eq.height, measured.height + padY);
-
-    page.updateObjectUndoable(
-      eq.copyWith(
-        latex: result.latex,
-        colorArgb: result.colorArgb,
-        colorFollowsTheme: result.colorFollowsTheme,
-        fontSizePt: result.fontSizePt,
-        width: nextW,
-        height: nextH,
-      ),
-    );
-  }
-
-  Future<void> _handleInsertImage() async {
-    final l10n = AppLocalizations.of(context)!;
-    try {
-      final picked = await FilePicker.pickFile(
-        dialogTitle: l10n.editorInsertImageDialogTitle,
-        type: FileType.image,
-      );
-      if (!mounted || picked == null) return;
-      final filePath = picked.path;
-      if (filePath == null || filePath.isEmpty) {
-        _showMessage(l10n.editorImagePathReadError);
-        return;
-      }
-      final created =
-          await _notebookController.importImageToCurrentPage(filePath);
-      if (!mounted) return;
-      if (created != null) {
-        _selectedObjectId.value = created.id;
-        _showMessage(l10n.editorImageInsertedMessage);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      _showMessage(l10n.editorImageInsertError('$e'));
-    }
-  }
-
-  Future<void> _handleEditPageTemplate(int pageIndex) async {
-    if (pageIndex < 0 || pageIndex >= _notebookController.pageCount) return;
-    final page = _notebookController.pages[pageIndex];
-    final result = await showPageTemplateDialog(
-      context,
-      pageIndex: pageIndex,
-      page: page,
-    );
-    if (!mounted || result == null) return;
-    _notebookController.setPageStyleAt(pageIndex, result);
-    if (pageIndex == _notebookController.currentPageIndex) {
-      final toolNotifier = ref.read(editorToolProvider.notifier);
-      toolNotifier.setPaperTemplate(result.template);
-      toolNotifier.setPageBackground(result.background);
-    }
-  }
-
-  Future<ExportablePageData> _buildExportablePageData(
-    EditorPageSession session,
-  ) =>
-      ExportablePageData.fromSessionWithImages(
-        session,
-        resolveImageFile: _notebookController.resolveImageFile,
-      );
-
-  Future<void> _handleExportSinglePagePdf(int pageIndex) async {
-    if (_isExportingPdf ||
-        pageIndex < 0 ||
-        pageIndex >= _notebookController.pageCount) {
-      return;
-    }
-
-    final l10n = AppLocalizations.of(context)!;
-    await _notebookController.flushPendingSaves();
-    if (!mounted) return;
-
-    final pageTitle = l10n.editorSinglePageExportTitle(
-      _notebookController.title,
-      pageIndex + 1,
-    );
-    final targetSession = _notebookController.pages[pageIndex];
-    final options = await showDialog<PdfExportOptions>(
-      context: context,
-      builder: (_) => ExportPdfDialog(
-        notebookTitle: pageTitle,
-        pageCount: 1,
-        isWhiteboard: targetSession.isWhiteboard,
-        hasStudyTape: targetSession.objects.any((o) => o is TapePageObject),
-      ),
-    );
-    if (!mounted || options == null) return;
-
-    final safeTitle =
-        pageTitle.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_').trim();
-
-    _isExportingPdf = true;
-    try {
-      await _notebookController.ensurePageLoaded(pageIndex);
-      final exportPage = await _buildExportablePageData(
-        _notebookController.pages[pageIndex],
-      );
-      final pdfBytes = await ref.read(pdfExportServiceProvider).buildPdfBytes(
-            title: pageTitle,
-            pages: <ExportablePageData>[exportPage],
-            options: options,
-          );
-
-      final savedUri = await FilePicker.saveFile(
-        dialogTitle: l10n.editorExportSinglePageDialogTitle(pageIndex + 1),
-        fileName: '${safeTitle.isEmpty ? 'page' : safeTitle}.pdf',
-        bytes: pdfBytes,
-        mimeType: 'application/pdf',
-      );
-      if (!mounted || savedUri == null) return;
-      final displayPath =
-          savedUri.isScheme('file') ? savedUri.toFilePath() : savedUri.toString();
-      _showMessage(l10n.editorPageExportedMessage(pageIndex + 1, displayPath));
-    } catch (e) {
-      if (!mounted) return;
-      _showMessage(l10n.editorPageExportError('$e'));
-    } finally {
-      _isExportingPdf = false;
-    }
-  }
-
-  Future<void> _handleImportPdf() async {
-    final l10n = AppLocalizations.of(context)!;
-    try {
-      final picked = await FilePicker.pickFile(
-        dialogTitle: l10n.editorImportPdfDialogTitle,
-        type: FileType.custom,
-        allowedExtensions: const <String>['pdf'],
-      );
-      if (!mounted || picked == null) return;
-      final filePath = picked.path;
-      if (filePath == null || filePath.isEmpty) {
-        _showMessage(l10n.libraryPdfPathReadError);
-        return;
-      }
-
-      final count = await _notebookController.importPdfFile(filePath);
-      if (!mounted) return;
-
-      if (count > 0) {
-        _canvasKey.currentState?.resetViewport();
-        _showMessage(l10n.editorPdfPagesImportedMessage(count));
-      } else {
-        _showMessage(l10n.editorPdfNoPagesMessage);
-      }
-    } on PdfPasswordException {
-      if (!mounted) return;
-      _showMessage(l10n.pdfPasswordCancelledMessage);
-    } catch (e) {
-      if (!mounted) return;
-      _showMessage(l10n.editorPdfImportError('$e'));
-    }
-  }
-
-  Future<void> _handleExportPdf() async {
-    if (_isExportingPdf || !_notebookController.hasPages) return;
-
-    final l10n = AppLocalizations.of(context)!;
-    await _notebookController.flushPendingSaves();
-    if (!mounted) return;
-
-    final bookmarkedIndices = <int>{
-      for (var i = 0; i < _notebookController.pages.length; i++)
-        if (_notebookController.pages[i].isBookmarked) i,
-    };
-    final hasStudyTape = _notebookController.pages.any(
-      (p) => p.objects.any((o) => o is TapePageObject),
-    );
-    final options = await showDialog<PdfExportOptions>(
-      context: context,
-      builder: (_) => ExportPdfDialog(
-        notebookTitle: _notebookController.title,
-        pageCount: _notebookController.pageCount,
-        currentPageIndex: _notebookController.currentPageIndex,
-        bookmarkedPageIndices: bookmarkedIndices,
-        isWhiteboard: _notebookController.isWhiteboard,
-        hasStudyTape: hasStudyTape,
-      ),
-    );
-    if (!mounted || options == null) return;
-
-    final selectedIndices = PdfPageRangeParser.resolvePageIndices(
-      options: options,
-      pageCount: _notebookController.pageCount,
-      currentPageIndex: _notebookController.currentPageIndex,
-      bookmarkedPageIndices: bookmarkedIndices,
-    );
-    if (selectedIndices.isEmpty) {
-      _showMessage(l10n.libraryNoPagesToExport);
-      return;
-    }
-
-    final safeTitle = _notebookController.title
-        .replaceAll(RegExp(r'[<>:"/\\|?*]'), '_')
-        .trim();
-
-    _isExportingPdf = true;
-    try {
-      final exportPages = <ExportablePageData>[];
-      for (final idx in selectedIndices) {
-        await _notebookController.ensurePageLoaded(idx);
-        exportPages.add(
-          await _buildExportablePageData(_notebookController.pages[idx]),
-        );
-      }
-
-      final pdfBytes = await ref.read(pdfExportServiceProvider).buildPdfBytes(
-            title: _notebookController.title,
-            pages: exportPages,
-            options: options,
-          );
-
-      final savedUri = await FilePicker.saveFile(
-        dialogTitle: l10n.libraryExportPdfDialogTitle,
-        fileName: '${safeTitle.isEmpty ? 'notebook' : safeTitle}.pdf',
-        bytes: pdfBytes,
-        mimeType: 'application/pdf',
-      );
-      if (!mounted || savedUri == null) return;
-      final displayPath =
-          savedUri.isScheme('file') ? savedUri.toFilePath() : savedUri.toString();
-      _showMessage(l10n.editorVectorPdfExportedMessage(displayPath));
-    } catch (e) {
-      if (!mounted) return;
-      _showMessage(l10n.editorVectorPdfExportError('$e'));
-    } finally {
-      _isExportingPdf = false;
-    }
-  }
-
   void _showMessage(String message) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger?.hideCurrentSnackBar();
@@ -926,9 +574,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           notebookController: _notebookController,
           pdfReadingFilter: pdfReadingFilter,
           resolveImageFile: _notebookController.resolveImageFile,
-          onImportPdf: _handleImportPdf,
-          onEditPageTemplate: _handleEditPageTemplate,
-          onExportSinglePagePdf: _handleExportSinglePagePdf,
+          onImportPdf: _documentActions.handleImportPdf,
+          onEditPageTemplate: _documentActions.handleEditPageTemplate,
+          onExportSinglePagePdf: _documentActions.handleExportSinglePagePdf,
           onClose: () => _isThumbnailsOpen.value = false,
         );
       },
@@ -995,20 +643,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             builder: (context, _) {
               if (_notebookController.isLoading ||
                   !_notebookController.hasPages) {
-                final l10n = AppLocalizations.of(context)!;
-                return Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CircularProgressIndicator(),
-                      const SizedBox(height: 12),
-                      Text(
-                        l10n.editorLoadingNotebook,
-                        style: const TextStyle(color: Color(0xFF475569)),
-                      ),
-                    ],
-                  ),
-                );
+                return const EditorLoadingView();
               }
 
               final effectiveLayoutMode = PageSpreadLayout.effectiveMode(
@@ -1036,8 +671,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                             selectedObjectId: selectedObjectId,
                             onSelectObject: (id) =>
                                 _selectedObjectId.value = id,
-                            onEditEquation: (page, eq) =>
-                                unawaited(_handleEditEquation(page, eq)),
+                            onEditEquation: (page, eq) => unawaited(
+                              _documentActions.handleEditEquation(page, eq),
+                            ),
                             stylusSideButtonController:
                                 _stylusSideButtonController,
                             onMultiFingerUndo: _handleMultiFingerUndo,
@@ -1060,7 +696,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                               _notebookController.resolveImageFile,
                           selectedObjectId: selectedObjectId,
                           onSelectObject: (id) => _selectedObjectId.value = id,
-                          onLassoScreenshot: _handleLassoScreenshot,
+                          onLassoScreenshot:
+                              _documentActions.handleLassoScreenshot,
                           onLassoCopied: () {
                             final l10n = AppLocalizations.of(context);
                             if (l10n != null) {
@@ -1073,8 +710,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                               _showMessage(l10n.lassoCutMessage);
                             }
                           },
-                          onEditEquation: (page, eq) =>
-                              unawaited(_handleEditEquation(page, eq)),
+                          onEditEquation: (page, eq) => unawaited(
+                            _documentActions.handleEditEquation(page, eq),
+                          ),
                           stylusSideButtonController:
                               _stylusSideButtonController,
                           onMultiFingerUndo: _handleMultiFingerUndo,
@@ -1087,140 +725,49 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                     ),
                   ),
 
-                  // Floating top toolbar (hidden in Zen / Fullscreen mode)
-                  Positioned(
-                    top: 12,
-                    left: MediaQuery.sizeOf(context).width <
-                            EditorToolbar.compactSplitWidthThreshold
-                        ? 12
-                        : 16,
-                    right: MediaQuery.sizeOf(context).width <
-                            EditorToolbar.compactSplitWidthThreshold
-                        ? 12
-                        : 16,
-                    child: ValueListenableBuilder<bool>(
-                      valueListenable: _isZenMode,
-                      builder: (context, isZen, _) {
-                        if (isZen) {
-                          final l10n = AppLocalizations.of(context)!;
-                          final isDark =
-                              Theme.of(context).brightness == Brightness.dark;
-                          final bg = (isDark
-                                  ? const Color(0xFF181F2B)
-                                  : Colors.white)
-                              .withValues(alpha: 0.92);
-                          final border = isDark
-                              ? const Color(0xFF2B3548)
-                              : const Color(0xFFE2E8F0);
-                          final fg = isDark
-                              ? const Color(0xFFF1F5F9)
-                              : const Color(0xFF1E293B);
-                          return Align(
-                            alignment: Alignment.topRight,
-                            child: Tooltip(
-                              message: formatPlatformTooltip(
-                                l10n.editorExitZenTooltip,
-                                Theme.of(context).platform,
-                              ),
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  key: const Key('editor_exit_zen_button'),
-                                  onTap: () => _setZenMode(false),
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: bg,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: border),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(
-                                            alpha: isDark ? 0.34 : 0.08,
-                                          ),
-                                          blurRadius: 12,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Icon(
-                                      Icons.fullscreen_exit_rounded,
-                                      size: 18,
-                                      color: fg,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }
-                        return Center(
-                          child: ListenableBuilder(
-                            listenable: Listenable.merge(<Listenable>[
-                              _isThumbnailsOpen,
-                              _isSearchOpen,
-                              _isMinimapOpen,
-                              _zoomboxController,
-                            ]),
-                            builder: (context, _) => EditorToolbar(
-                              notebookController: _notebookController,
-                              isThumbnailsOpen: !_notebookController.isWhiteboard &&
-                                  _isThumbnailsOpen.value,
-                              onToggleThumbnails: () {
-                                if (_notebookController.isWhiteboard) return;
-                                _isThumbnailsOpen.value =
-                                    !_isThumbnailsOpen.value;
-                              },
-                              isSearchOpen: _isSearchOpen.value,
-                              onToggleSearch: _toggleSearchOverlay,
-                              onGoToPage: () => unawaited(_handleGoToPage()),
-                              onEditCurrentPageOutlineTitle: () => unawaited(
-                                _handleEditCurrentPageOutlineTitle(),
-                              ),
-                              onImportPdf: _handleImportPdf,
-                              onInsertImage: _handleInsertImage,
-                              onInsertEquation: () =>
-                                  unawaited(_handleInsertEquation()),
-                              onEditCurrentPageTemplate: () =>
-                                  _handleEditPageTemplate(
-                                _notebookController.currentPageIndex,
-                              ),
-                              onExportCurrentPagePdf: () =>
-                                  _handleExportSinglePagePdf(
-                                _notebookController.currentPageIndex,
-                              ),
-                              onExportPdf: _handleExportPdf,
-                              onBackToLibrary:
-                                  canPopToLibrary ? _handleBackToLibrary : null,
-                              onResetZoom: _resetViewport,
-                              onShowShortcuts: () =>
-                                  unawaited(_handleShowShortcutsHelp()),
-                              isMinimapVisible: _isMinimapOpen.value,
-                              onFitToContent: _notebookController.isWhiteboard
-                                  ? _handleFitToContent
-                                  : null,
-                              onToggleMinimap: _notebookController.isWhiteboard
-                                  ? _handleToggleMinimap
-                                  : null,
-                              isZoomboxEnabled:
-                                  !_notebookController.isWhiteboard &&
-                                      _zoomboxController.isEnabled,
-                              onToggleZoombox: _notebookController.isWhiteboard
-                                  ? null
-                                  : _handleToggleZoombox,
-                              effectiveLayoutMode: effectiveLayoutMode,
-                              onTogglePageLayoutMode:
-                                  _notebookController.isWhiteboard
-                                      ? null
-                                      : _handleTogglePageLayoutMode,
-                              onPreviousPage: _handlePreviousPageOrSpread,
-                              onNextPage: _handleNextPageOrSpread,
-                            ),
-                          ),
-                        );
-                      },
+                  // Floating top toolbar (or Exit-Zen button in Zen mode)
+                  EditorTopBarOverlay(
+                    notebookController: _notebookController,
+                    isZenMode: _isZenMode,
+                    isThumbnailsOpen: _isThumbnailsOpen,
+                    isSearchOpen: _isSearchOpen,
+                    isMinimapOpen: _isMinimapOpen,
+                    zoomboxController: _zoomboxController,
+                    effectiveLayoutMode: effectiveLayoutMode,
+                    canPopToLibrary: canPopToLibrary,
+                    onExitZen: () => _setZenMode(false),
+                    onToggleThumbnails: () {
+                      if (_notebookController.isWhiteboard) return;
+                      _isThumbnailsOpen.value = !_isThumbnailsOpen.value;
+                    },
+                    onToggleSearch: _toggleSearchOverlay,
+                    onGoToPage: () => unawaited(_handleGoToPage()),
+                    onEditCurrentPageOutlineTitle: () => unawaited(
+                      _handleEditCurrentPageOutlineTitle(),
                     ),
+                    onImportPdf: _documentActions.handleImportPdf,
+                    onInsertImage: _documentActions.handleInsertImage,
+                    onInsertEquation: () =>
+                        unawaited(_documentActions.handleInsertEquation()),
+                    onEditCurrentPageTemplate: () =>
+                        _documentActions.handleEditPageTemplate(
+                      _notebookController.currentPageIndex,
+                    ),
+                    onExportCurrentPagePdf: () =>
+                        _documentActions.handleExportSinglePagePdf(
+                      _notebookController.currentPageIndex,
+                    ),
+                    onExportPdf: _documentActions.handleExportPdf,
+                    onBackToLibrary: _handleBackToLibrary,
+                    onResetZoom: _resetViewport,
+                    onShowShortcuts: () =>
+                        unawaited(_handleShowShortcutsHelp()),
+                    onFitToContent: _handleFitToContent,
+                    onToggleMinimap: _handleToggleMinimap,
+                    onToggleZoombox: _handleToggleZoombox,
+                    onTogglePageLayoutMode: _handleTogglePageLayoutMode,
+                    onPreviousPage: _handlePreviousPageOrSpread,
+                    onNextPage: _handleNextPageOrSpread,
                   ),
 
                   // Transient stylus side-button latch indicator (zero setState)
@@ -1255,145 +802,37 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                     ),
                   ),
 
-                  // Compact live diagnostics bar at bottom (opt-in, off by default)
-                  Positioned(
-                    bottom: isWideScreen ? 14 : 62,
-                    left: 16,
-                    right: isWideScreen ? 196 : 16,
-                    child: Consumer(
-                      builder: (context, ref, _) {
-                        final showDiagnostics = ref.watch(
-                          editorToolProvider.select((s) => s.showDiagnostics),
-                        );
-                        if (!showDiagnostics) return const SizedBox.shrink();
-                        return Align(
-                          alignment: isWideScreen
-                              ? Alignment.bottomLeft
-                              : Alignment.bottomCenter,
-                          child: DiagnosticsBar(
-                            notebookController: _notebookController,
-                          ),
-                        );
-                      },
-                    ),
+                  EditorDiagnosticsOverlay(
+                    notebookController: _notebookController,
+                    isWideScreen: isWideScreen,
                   ),
 
-                  // Discreet fixed-width autosave indicator in dedicated
-                  // bottom-left corner (outside toolbar row, zero reflow).
-                  Positioned(
-                    left: 16,
-                    bottom: 14,
-                    child: ValueListenableBuilder<NotebookSaveStatus>(
-                      valueListenable: _notebookController.saveStatus,
-                      builder: (context, status, child) => IgnorePointer(
-                        ignoring: status != NotebookSaveStatus.error,
-                        child: child,
-                      ),
-                      child: Consumer(
-                        builder: (context, ref, _) {
-                          final showDiagnostics = ref.watch(
-                            editorToolProvider
-                                .select((s) => s.showDiagnostics),
-                          );
-                          return Padding(
-                            padding: EdgeInsets.only(
-                              bottom: showDiagnostics ? 40 : 0,
-                            ),
-                            child: ToolbarSaveStatusBadge(
-                              key: const Key('editor_save_status_indicator'),
-                              saveStatus: _notebookController.saveStatus,
-                              isDark: Theme.of(context).brightness ==
-                                  Brightness.dark,
-                              onRetry: () => unawaited(
-                                _notebookController.retryPendingSaves(),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
+                  EditorSaveStatusOverlay(
+                    notebookController: _notebookController,
                   ),
 
-                  // Interactive whiteboard overview minimap (bottom-right above zoom pill)
                   if (_notebookController.isWhiteboard)
-                    Positioned(
-                      right: 16,
-                      bottom: 62,
-                      child: ValueListenableBuilder<bool>(
-                        valueListenable: _isMinimapOpen,
-                        builder: (context, isMinimapOpen, _) {
-                          if (!isMinimapOpen) return const SizedBox.shrink();
-                          final viewport =
-                              _canvasKey.currentState?.viewportController;
-                          if (viewport == null || !_notebookController.hasPages) {
-                            return const SizedBox.shrink();
-                          }
-                          return WhiteboardMinimap(
-                            viewport: viewport,
-                            page: _notebookController.currentPage,
-                          );
-                        },
-                      ),
+                    EditorWhiteboardMinimapOverlay(
+                      notebookController: _notebookController,
+                      isMinimapOpen: _isMinimapOpen,
+                      readViewportController: () =>
+                          _canvasKey.currentState?.viewportController,
                     ),
 
-                  // Dedicated floating Zoom mini-pill (bottom-right)
-                  Positioned(
-                    right: 16,
-                    bottom: 14,
-                    child: Consumer(
-                      builder: (context, ref, _) {
-                        final lockZoom = ref.watch(
-                          editorToolProvider.select((s) => s.lockZoom),
-                        );
-                        return FloatingZoomPill(
-                          zoomNotifier: _zoomNotifier,
-                          isZoomLocked: lockZoom,
-                          minScale: _notebookController.isWhiteboard
-                              ? ViewportController.whiteboardMinScale
-                              : ViewportController.minScale,
-                          onToggleLockZoom: () => ref
-                              .read(editorToolProvider.notifier)
-                              .toggleLockZoom(),
-                          onZoomOut: () => _zoomBy(0.85),
-                          onZoomIn: () => _zoomBy(1.18),
-                          onResetZoomInPlace: _resetZoomInPlace,
-                          onFitPage: _resetViewport,
-                        );
-                      },
-                    ),
+                  EditorFloatingZoomOverlay(
+                    zoomNotifier: _zoomNotifier,
+                    isWhiteboard: _notebookController.isWhiteboard,
+                    onZoomOut: () => _zoomBy(0.85),
+                    onZoomIn: () => _zoomBy(1.18),
+                    onResetZoomInPlace: _resetZoomInPlace,
+                    onFitPage: _resetViewport,
                   ),
 
-                  // Overlay thumbnails drawer on narrower screens (paginated notebooks only)
                   if (!isWideScreen && !_notebookController.isWhiteboard)
-                    Positioned.fill(
-                      child: ValueListenableBuilder<bool>(
-                        valueListenable: _isThumbnailsOpen,
-                        builder: (context, isOpen, _) => IgnorePointer(
-                          ignoring: !isOpen,
-                          child: isOpen
-                              ? Stack(
-                                  children: [
-                                    Positioned.fill(
-                                      child: GestureDetector(
-                                        onTap: () =>
-                                            _isThumbnailsOpen.value = false,
-                                        child: Container(
-                                          color: Colors.black
-                                              .withValues(alpha: 0.25),
-                                        ),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      top: 0,
-                                      bottom: 0,
-                                      left: 0,
-                                      child: _buildThumbnailsDrawer(),
-                                    ),
-                                  ],
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ),
+                    EditorNarrowThumbnailsOverlay(
+                      isThumbnailsOpen: _isThumbnailsOpen,
+                      onDismiss: () => _isThumbnailsOpen.value = false,
+                      drawerBuilder: (_) => _buildThumbnailsDrawer(),
                     ),
                 ],
               );
@@ -1405,51 +844,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 children: [
                   Expanded(child: editorCanvasStack),
                   if (!_notebookController.isWhiteboard)
-                    ListenableBuilder(
-                      listenable: _zoomboxController,
-                      builder: (context, _) {
-                        if (!_zoomboxController.isEnabled ||
-                            !_notebookController.hasPages) {
-                          return const SizedBox.shrink();
-                        }
-                        final l10n = AppLocalizations.of(context)!;
-                        return SizedBox(
-                          height: zoomboxHeight,
-                          child: Consumer(
-                            builder: (context, ref, _) {
-                              final toolState = ref.watch(editorToolProvider);
-                              return ZoomboxPanel(
-                                controller: _zoomboxController,
-                                page: _notebookController.currentPage,
-                                toolState: toolState,
-                                zoomNotifier: _zoomNotifier,
-                                resolveImageFile:
-                                    _notebookController.resolveImageFile,
-                                labels: ZoomboxPanelLabels(
-                                  title: l10n.zoomboxTitle,
-                                  moveLeftTooltip: l10n.zoomboxMoveLeftTooltip,
-                                  moveRightTooltip:
-                                      l10n.zoomboxMoveRightTooltip,
-                                  carriageReturnTooltip:
-                                      l10n.zoomboxCarriageReturnTooltip,
-                                  autoAdvanceTooltip:
-                                      l10n.zoomboxAutoAdvanceTooltip,
-                                  autoAdvanceLabel:
-                                      l10n.zoomboxAutoAdvanceLabel,
-                                  zoomOutTooltip: l10n.zoomboxZoomOutTooltip,
-                                  zoomInTooltip: l10n.zoomboxZoomInTooltip,
-                                  closeTooltip: l10n.zoomboxCloseTooltip,
-                                ),
-                                onClose: () =>
-                                    _zoomboxController.setEnabled(false),
-                                onEraseAutoDeselect: () => ref
-                                    .read(editorToolProvider.notifier)
-                                    .returnToPreviousWritingTool(),
-                              );
-                            },
-                          ),
-                        );
-                      },
+                    EditorZoomboxDock(
+                      zoomboxController: _zoomboxController,
+                      notebookController: _notebookController,
+                      zoomNotifier: _zoomNotifier,
+                      height: zoomboxHeight,
                     ),
                 ],
               );

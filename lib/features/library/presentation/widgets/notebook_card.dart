@@ -24,21 +24,24 @@ List<PopupMenuEntry<NotebookCardAction>> buildNotebookMenuItems(
       if (includePinAction)
         PopupMenuItem(
           value: NotebookCardAction.togglePinned,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                isPinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
-                size: 16,
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  isPinned ? l10n.notebookCardUnpin : l10n.notebookCardPin,
-                  overflow: TextOverflow.ellipsis,
+          child: Semantics(
+            selected: isPinned,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isPinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
+                  size: 16,
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    isPinned ? l10n.notebookCardUnpin : l10n.notebookCardPin,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       PopupMenuItem(
@@ -225,8 +228,29 @@ class NotebookCard extends StatelessWidget {
     final selectedBorderColor =
         isDark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB);
     final showSelectedHighlight = selectionMode && isSelected;
+    final backgroundLabel =
+        localizedPageBackgroundLabel(l10n, notebook.defaultBackground);
+    final typeLabel = notebook.isWhiteboard
+        ? l10n.whiteboardBadge
+        : (notebook.hasPdf ? l10n.commonPdf : l10n.notebookTypeBadgeNotebook);
+    final favoriteTooltip = notebook.isFavorite
+        ? l10n.notebookCardRemoveFavorite
+        : l10n.notebookCardAddFavorite;
+    final cardSemanticLabel = [
+      notebook.title,
+      if (notebook.isPinned) l10n.notebookCardPinnedTooltip,
+      typeLabel,
+      '$templateLabel · $backgroundLabel',
+      updatedLabel,
+    ].join(', ');
 
-    return GestureDetector(
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      button: true,
+      selected: selectionMode ? isSelected : null,
+      label: cardSemanticLabel,
+      child: GestureDetector(
       onSecondaryTapDown: selectionMode
           ? null
           : (details) => _showContextMenu(context, details),
@@ -309,17 +333,23 @@ class NotebookCard extends StatelessWidget {
                                       child: SizedBox(
                                         width: 24,
                                         height: 24,
-                                        child: Checkbox(
-                                          key: Key(
-                                            'notebook_select_checkbox_${notebook.id}',
+                                        child: Semantics(
+                                          label: notebook.title,
+                                          child: Checkbox(
+                                            key: Key(
+                                              'notebook_select_checkbox_${notebook.id}',
+                                            ),
+                                            value: isSelected,
+                                            onChanged: (_) =>
+                                                onToggleSelect?.call(),
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            materialTapTargetSize:
+                                                MaterialTapTargetSize
+                                                    .shrinkWrap,
+                                            activeColor:
+                                                const Color(0xFF2563EB),
                                           ),
-                                          value: isSelected,
-                                          onChanged: (_) =>
-                                              onToggleSelect?.call(),
-                                          visualDensity: VisualDensity.compact,
-                                          materialTapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                          activeColor: const Color(0xFF2563EB),
                                         ),
                                       ),
                                     ),
@@ -327,23 +357,25 @@ class NotebookCard extends StatelessWidget {
                                       const SizedBox(width: 6),
                                   ],
                                   if (notebook.isPinned)
-                                    Tooltip(
-                                      message: l10n.notebookCardPinnedTooltip,
-                                      child: Container(
-                                        key: Key(
-                                          'notebook_pinned_badge_${notebook.id}',
-                                        ),
-                                        padding: const EdgeInsets.all(4),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.92),
-                                          borderRadius:
-                                              BorderRadius.circular(6),
-                                        ),
-                                        child: const Icon(
-                                          Icons.push_pin_rounded,
-                                          size: 13,
-                                          color: Color(0xFF1D4ED8),
+                                    ExcludeSemantics(
+                                      child: Tooltip(
+                                        message: l10n.notebookCardPinnedTooltip,
+                                        child: Container(
+                                          key: Key(
+                                            'notebook_pinned_badge_${notebook.id}',
+                                          ),
+                                          padding: const EdgeInsets.all(4),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.92),
+                                            borderRadius:
+                                                BorderRadius.circular(6),
+                                          ),
+                                          child: const Icon(
+                                            Icons.push_pin_rounded,
+                                            size: 13,
+                                            color: Color(0xFF1D4ED8),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -357,138 +389,154 @@ class NotebookCard extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (!notebook.isWhiteboard && !notebook.hasPdf)
-                                Container(
-                                  key: Key(
-                                    'notebook_type_badge_${notebook.id}',
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isLightCover
-                                        ? const Color(0xFF0F172A)
-                                            .withValues(alpha: 0.10)
-                                        : Colors.white.withValues(alpha: 0.9),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.menu_book_rounded,
-                                        size: 11,
-                                        color: isLightCover
-                                            ? const Color(0xFF0F172A)
-                                            : const Color(0xFF334155),
-                                      ),
-                                      const SizedBox(width: 3),
-                                      Text(
-                                        l10n.notebookTypeBadgeNotebook,
-                                        style: TextStyle(
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w800,
+                                ExcludeSemantics(
+                                  child: Container(
+                                    key: Key(
+                                      'notebook_type_badge_${notebook.id}',
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isLightCover
+                                          ? const Color(0xFF0F172A)
+                                              .withValues(alpha: 0.10)
+                                          : Colors.white
+                                              .withValues(alpha: 0.9),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.menu_book_rounded,
+                                          size: 11,
                                           color: isLightCover
                                               ? const Color(0xFF0F172A)
                                               : const Color(0xFF334155),
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          l10n.notebookTypeBadgeNotebook,
+                                          style: TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: isLightCover
+                                                ? const Color(0xFF0F172A)
+                                                : const Color(0xFF334155),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               if (notebook.isWhiteboard)
-                                Container(
-                                  key: Key('whiteboard_badge_${notebook.id}'),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.92),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: isLightCover
-                                        ? Border.all(
-                                            color: const Color(0xFF1D4ED8)
-                                                .withValues(alpha: 0.22),
-                                          )
-                                        : null,
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.all_inclusive_rounded,
-                                        size: 11,
-                                        color: Color(0xFF1D4ED8),
-                                      ),
-                                      const SizedBox(width: 3),
-                                      Text(
-                                        l10n.whiteboardBadge,
-                                        style: const TextStyle(
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w800,
+                                ExcludeSemantics(
+                                  child: Container(
+                                    key: Key(
+                                      'whiteboard_badge_${notebook.id}',
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.92),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: isLightCover
+                                          ? Border.all(
+                                              color: const Color(0xFF1D4ED8)
+                                                  .withValues(alpha: 0.22),
+                                            )
+                                          : null,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.all_inclusive_rounded,
+                                          size: 11,
                                           color: Color(0xFF1D4ED8),
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          l10n.whiteboardBadge,
+                                          style: const TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF1D4ED8),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               if (notebook.hasPdf) ...[
                                 if (notebook.isWhiteboard)
                                   const SizedBox(width: 4),
-                                Container(
-                                  key: Key('pdf_badge_${notebook.id}'),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.92),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: isLightCover
-                                        ? Border.all(
-                                            color: const Color(0xFFB91C1C)
-                                                .withValues(alpha: 0.22),
-                                          )
-                                        : null,
-                                  ),
-                                  child: Text(
-                                    l10n.commonPdf,
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFFB91C1C),
+                                ExcludeSemantics(
+                                  child: Container(
+                                    key: Key('pdf_badge_${notebook.id}'),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.92),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: isLightCover
+                                          ? Border.all(
+                                              color: const Color(0xFFB91C1C)
+                                                  .withValues(alpha: 0.22),
+                                            )
+                                          : null,
+                                    ),
+                                    child: Text(
+                                      l10n.commonPdf,
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFFB91C1C),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ],
                               const SizedBox(width: 4),
-                              Tooltip(
-                                message: notebook.isFavorite
-                                    ? l10n.notebookCardRemoveFavorite
-                                    : l10n.notebookCardAddFavorite,
-                                child: GestureDetector(
-                                  onTap: onToggleFavorite,
-                                  child: Container(
-                                    padding: notebook.isFavorite && isLightCover
-                                        ? const EdgeInsets.all(2)
-                                        : EdgeInsets.zero,
-                                    decoration:
-                                        notebook.isFavorite && isLightCover
-                                            ? BoxDecoration(
-                                                color: const Color(0xFF0F172A)
-                                                    .withValues(alpha: 0.65),
-                                                shape: BoxShape.circle,
-                                              )
-                                            : null,
-                                    child: Icon(
-                                      notebook.isFavorite
-                                          ? Icons.star_rounded
-                                          : Icons.star_border_rounded,
-                                      size: 20,
-                                      color: notebook.isFavorite
-                                          ? const Color(0xFFFACC15)
-                                          : coverFg,
+                              Semantics(
+                                container: true,
+                                button: true,
+                                selected: notebook.isFavorite,
+                                label: favoriteTooltip,
+                                child: Tooltip(
+                                  message: favoriteTooltip,
+                                  child: GestureDetector(
+                                    onTap: onToggleFavorite,
+                                    child: Container(
+                                      padding: notebook.isFavorite &&
+                                              isLightCover
+                                          ? const EdgeInsets.all(2)
+                                          : EdgeInsets.zero,
+                                      decoration: notebook.isFavorite &&
+                                              isLightCover
+                                          ? BoxDecoration(
+                                              color: const Color(0xFF0F172A)
+                                                  .withValues(alpha: 0.65),
+                                              shape: BoxShape.circle,
+                                            )
+                                          : null,
+                                      child: Icon(
+                                        notebook.isFavorite
+                                            ? Icons.star_rounded
+                                            : Icons.star_border_rounded,
+                                        size: 20,
+                                        color: notebook.isFavorite
+                                            ? const Color(0xFFFACC15)
+                                            : coverFg,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -500,24 +548,26 @@ class NotebookCard extends StatelessWidget {
                           alignment: Alignment.bottomLeft,
                           child: Padding(
                             padding: const EdgeInsets.only(left: 10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isLightCover
-                                    ? const Color(0xFF0F172A)
-                                        .withValues(alpha: 0.12)
-                                    : Colors.black.withValues(alpha: 0.28),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                '$templateLabel · ${localizedPageBackgroundLabel(l10n, notebook.defaultBackground)}',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  color: coverFg,
-                                  fontWeight: FontWeight.w600,
+                            child: ExcludeSemantics(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isLightCover
+                                      ? const Color(0xFF0F172A)
+                                          .withValues(alpha: 0.12)
+                                      : Colors.black.withValues(alpha: 0.28),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  '$templateLabel · $backgroundLabel',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: coverFg,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ),
@@ -534,39 +584,46 @@ class NotebookCard extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              notebook.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: titleColor,
+                        child: ExcludeSemantics(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                notebook.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: titleColor,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              updatedLabel,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: subtitleColor,
+                              const SizedBox(height: 2),
+                              Text(
+                                updatedLabel,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: subtitleColor,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                      PopupMenuButton<NotebookCardAction>(
-                        tooltip: l10n.notebookCardOptionsTooltip,
-                        iconSize: 18,
-                        iconColor: subtitleColor,
-                        onSelected: _handleAction,
-                        itemBuilder: (_) => buildNotebookMenuItems(
-                          l10n,
-                          isPinned: notebook.isPinned,
-                          includePinAction: onTogglePinned != null,
+                      MergeSemantics(
+                        child: Semantics(
+                          label: l10n.notebookCardOptionsTooltip,
+                          child: PopupMenuButton<NotebookCardAction>(
+                            tooltip: l10n.notebookCardOptionsTooltip,
+                            iconSize: 18,
+                            iconColor: subtitleColor,
+                            onSelected: _handleAction,
+                            itemBuilder: (_) => buildNotebookMenuItems(
+                              l10n,
+                              isPinned: notebook.isPinned,
+                              includePinAction: onTogglePinned != null,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -576,6 +633,7 @@ class NotebookCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

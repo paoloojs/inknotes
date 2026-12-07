@@ -50,36 +50,45 @@ class ToolbarToolButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 1.5),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(9),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-          decoration: BoxDecoration(
-            color: selected ? const Color(0xFF2563EB) : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 15,
-                color: selected ? Colors.white : fg,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      enabled: true,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 1.5),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(9),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: selected ? const Color(0xFF2563EB) : Colors.transparent,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 15,
                   color: selected ? Colors.white : fg,
                 ),
-              ),
-            ],
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : fg,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -122,57 +131,67 @@ class ToolbarDropdownToolButton extends StatelessWidget {
       tooltip,
       Theme.of(context).platform,
     );
-    return Tooltip(
-      message: effectiveTooltip,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 1.5),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(9),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            padding: EdgeInsets.symmetric(
-              horizontal: horizontalPadding,
-              vertical: 5,
-            ),
-            decoration: BoxDecoration(
-              color: selected ? const Color(0xFF2563EB) : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
-              border: isPopoverOpen
-                  ? Border.all(color: const Color(0xFF60A5FA))
-                  : null,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (iconWidget != null)
-                  iconWidget!
-                else
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      enabled: true,
+      label: label,
+      tooltip: effectiveTooltip,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: effectiveTooltip,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 1.5),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(9),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              padding: EdgeInsets.symmetric(
+                horizontal: horizontalPadding,
+                vertical: 5,
+              ),
+              decoration: BoxDecoration(
+                color: selected ? const Color(0xFF2563EB) : Colors.transparent,
+                borderRadius: BorderRadius.circular(9),
+                border: isPopoverOpen
+                    ? Border.all(color: const Color(0xFF60A5FA))
+                    : null,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (iconWidget != null)
+                    iconWidget!
+                  else
+                    Icon(
+                      icon,
+                      size: 15,
+                      color: selected ? Colors.white : fgPrimary,
+                    ),
+                  const SizedBox(width: 4),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: fontWeight,
+                      color: selected ? Colors.white : fgPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 1),
                   Icon(
-                    icon,
+                    isPopoverOpen
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
                     size: 15,
-                    color: selected ? Colors.white : fgPrimary,
+                    color: selected
+                        ? Colors.white.withValues(alpha: 0.9)
+                        : fgMuted,
                   ),
-                const SizedBox(width: 4),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: fontWeight,
-                    color: selected ? Colors.white : fgPrimary,
-                  ),
-                ),
-                const SizedBox(width: 1),
-                Icon(
-                  isPopoverOpen
-                      ? Icons.keyboard_arrow_up_rounded
-                      : Icons.keyboard_arrow_down_rounded,
-                  size: 15,
-                  color: selected
-                      ? Colors.white.withValues(alpha: 0.9)
-                      : fgMuted,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -213,21 +232,31 @@ class ToolbarIconAction extends StatelessWidget {
       Theme.of(context).platform,
     );
 
-    return Tooltip(
-      message: effectiveTooltip,
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          padding: const EdgeInsets.all(5.5),
-          decoration: BoxDecoration(
-            color: active ? activeBg : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(
-            icon,
-            size: 17,
-            color: enabled ? enabledFg : disabledFg,
+    return Semantics(
+      container: true,
+      button: true,
+      selected: active,
+      enabled: enabled,
+      label: effectiveTooltip,
+      tooltip: effectiveTooltip,
+      onTap: enabled ? onTap : null,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: effectiveTooltip,
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.all(5.5),
+            decoration: BoxDecoration(
+              color: active ? activeBg : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              icon,
+              size: 17,
+              color: enabled ? enabledFg : disabledFg,
+            ),
           ),
         ),
       ),
@@ -257,60 +286,72 @@ class ToolbarPalmRejectionPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Tooltip(
-      message: rejectTouchForDrawing
-          ? l10n.toolbarPalmRejectOnTooltip
-          : l10n.toolbarPalmRejectOffTooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: rejectTouchForDrawing
-                ? (isDark
-                    ? const Color(0xFF143828)
-                    : const Color(0xFFDCFCE7))
-                : chipBg,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
+    final pillLabel = rejectTouchForDrawing
+        ? l10n.toolbarPalmRejectOnLabel
+        : l10n.toolbarPalmRejectOffLabel;
+    final pillTooltip = rejectTouchForDrawing
+        ? l10n.toolbarPalmRejectOnTooltip
+        : l10n.toolbarPalmRejectOffTooltip;
+    return Semantics(
+      container: true,
+      button: true,
+      selected: rejectTouchForDrawing,
+      enabled: true,
+      label: pillLabel,
+      tooltip: pillTooltip,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: pillTooltip,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
               color: rejectTouchForDrawing
                   ? (isDark
-                      ? const Color(0xFF22C55E)
-                      : const Color(0xFF86EFAC))
-                  : barBorder,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                rejectTouchForDrawing
-                    ? Icons.pan_tool_alt_rounded
-                    : Icons.touch_app_rounded,
-                size: 16,
+                      ? const Color(0xFF143828)
+                      : const Color(0xFFDCFCE7))
+                  : chipBg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
                 color: rejectTouchForDrawing
                     ? (isDark
-                        ? const Color(0xFF4ADE80)
-                        : const Color(0xFF15803D))
-                    : fgMuted,
+                        ? const Color(0xFF22C55E)
+                        : const Color(0xFF86EFAC))
+                    : barBorder,
               ),
-              const SizedBox(width: 5),
-              Text(
-                rejectTouchForDrawing
-                    ? l10n.toolbarPalmRejectOnLabel
-                    : l10n.toolbarPalmRejectOffLabel,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  rejectTouchForDrawing
+                      ? Icons.pan_tool_alt_rounded
+                      : Icons.touch_app_rounded,
+                  size: 16,
                   color: rejectTouchForDrawing
                       ? (isDark
                           ? const Color(0xFF4ADE80)
                           : const Color(0xFF15803D))
                       : fgMuted,
                 ),
-              ),
-            ],
+                const SizedBox(width: 5),
+                Text(
+                  pillLabel,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: rejectTouchForDrawing
+                        ? (isDark
+                            ? const Color(0xFF4ADE80)
+                            : const Color(0xFF15803D))
+                        : fgMuted,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -420,60 +461,72 @@ class ToolbarPenSlotButton extends StatelessWidget {
             ),
           );
 
-    return Tooltip(
-      message:
-          '${l10n.penSlotTitle(slotNumber)} — ${localizedPenLabel(l10n, slot.penMode)}',
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 1.5),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(9),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 5),
-            decoration: BoxDecoration(
-              color: selected ? const Color(0xFF2563EB) : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(
-                color: borderColor,
-                width: selected ? 1.4 : 1.0,
+    final penLabel =
+        '${l10n.penSlotTitle(slotNumber)} — ${localizedPenLabel(l10n, slot.penMode)}';
+
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      enabled: true,
+      label: penLabel,
+      tooltip: penLabel,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: penLabel,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 1.5),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(9),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 5),
+              decoration: BoxDecoration(
+                color: selected ? const Color(0xFF2563EB) : Colors.transparent,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(
+                  color: borderColor,
+                  width: selected ? 1.4 : 1.0,
+                ),
               ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  penModeIcon(slot.penMode),
-                  size: 14.5,
-                  color: selected ? Colors.white : fg,
-                ),
-                const SizedBox(width: 3.5),
-                Container(
-                  width: 9,
-                  height: 9,
-                  decoration: dotDecoration,
-                ),
-                const SizedBox(width: 3.5),
-                Text(
-                  '$slotNumber',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                    color: selected ? Colors.white : fg,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                if (selected) ...[
-                  const SizedBox(width: 1),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Icon(
-                    isPopoverOpen
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    size: 14,
-                    color: Colors.white.withValues(alpha: 0.9),
+                    penModeIcon(slot.penMode),
+                    size: 14.5,
+                    color: selected ? Colors.white : fg,
                   ),
+                  const SizedBox(width: 3.5),
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: dotDecoration,
+                  ),
+                  const SizedBox(width: 3.5),
+                  Text(
+                    '$slotNumber',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      color: selected ? Colors.white : fg,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  if (selected) ...[
+                    const SizedBox(width: 1),
+                    Icon(
+                      isPopoverOpen
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 14,
+                      color: Colors.white.withValues(alpha: 0.9),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -512,48 +565,60 @@ class ToolbarReadOnlyPill extends StatelessWidget {
     final activeFg =
         isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
 
-    return Tooltip(
-      message: readOnlyMode
-          ? l10n.toolbarReadOnlyOnTooltip
-          : l10n.toolbarReadOnlyOffTooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          padding: EdgeInsets.symmetric(
-            horizontal: readOnlyMode ? 9 : 7,
-            vertical: 6,
-          ),
-          decoration: BoxDecoration(
-            color: readOnlyMode ? activeBg : chipBg,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: readOnlyMode ? activeBorder : barBorder,
+    final readOnlyTooltip = readOnlyMode
+        ? l10n.toolbarReadOnlyOnTooltip
+        : l10n.toolbarReadOnlyOffTooltip;
+
+    return Semantics(
+      container: true,
+      button: true,
+      selected: readOnlyMode,
+      enabled: true,
+      label: l10n.toolbarReadOnlyLabel,
+      tooltip: readOnlyTooltip,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: readOnlyTooltip,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            padding: EdgeInsets.symmetric(
+              horizontal: readOnlyMode ? 9 : 7,
+              vertical: 6,
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                readOnlyMode
-                    ? Icons.menu_book_rounded
-                    : Icons.menu_book_outlined,
-                size: 16,
-                color: readOnlyMode ? activeFg : fgMuted,
+            decoration: BoxDecoration(
+              color: readOnlyMode ? activeBg : chipBg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: readOnlyMode ? activeBorder : barBorder,
               ),
-              if (readOnlyMode) ...[
-                const SizedBox(width: 5),
-                Text(
-                  l10n.toolbarReadOnlyLabel,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: activeFg,
-                  ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  readOnlyMode
+                      ? Icons.menu_book_rounded
+                      : Icons.menu_book_outlined,
+                  size: 16,
+                  color: readOnlyMode ? activeFg : fgMuted,
                 ),
+                if (readOnlyMode) ...[
+                  const SizedBox(width: 5),
+                  Text(
+                    l10n.toolbarReadOnlyLabel,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: activeFg,
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -646,26 +711,34 @@ class ToolbarSaveStatusBadge extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        InkWell(
-                          key: const Key('editor_save_retry_button'),
+                        Semantics(
+                          container: true,
+                          button: true,
+                          enabled: onRetry != null,
+                          label: l10n.saveStatusRetry,
                           onTap: onRetry,
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: retryBg,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              l10n.saveStatusRetry,
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: errorFg,
+                          excludeSemantics: true,
+                          child: InkWell(
+                            key: const Key('editor_save_retry_button'),
+                            onTap: onRetry,
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: retryBg,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                l10n.saveStatusRetry,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: errorFg,
+                                ),
                               ),
                             ),
                           ),
@@ -693,48 +766,55 @@ class ToolbarSaveStatusBadge extends StatelessWidget {
                 ? const SizedBox.shrink()
                 : Align(
                     alignment: Alignment.centerLeft,
-                    child: Container(
-                      height: fixedHeight,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: BoxDecoration(
-                        color: pillBg,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: pillBorder),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (isSaving)
-                            SizedBox(
-                              width: 11,
-                              height: 11,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 1.8,
+                    child: Semantics(
+                      liveRegion: true,
+                      label: isSaving
+                          ? l10n.saveStatusSaving
+                          : l10n.saveStatusSaved,
+                      excludeSemantics: true,
+                      child: Container(
+                        height: fixedHeight,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                          color: pillBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: pillBorder),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (isSaving)
+                              SizedBox(
+                                width: 11,
+                                height: 11,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.8,
+                                  color: color,
+                                ),
+                              )
+                            else
+                              Icon(
+                                Icons.cloud_done_outlined,
+                                size: 14,
                                 color: color,
                               ),
-                            )
-                          else
-                            Icon(
-                              Icons.cloud_done_outlined,
-                              size: 14,
-                              color: color,
-                            ),
-                          const SizedBox(width: 5),
-                          Flexible(
-                            child: Text(
-                              isSaving
-                                  ? l10n.saveStatusSaving
-                                  : l10n.saveStatusSaved,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: color,
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                isSaving
+                                    ? l10n.saveStatusSaving
+                                    : l10n.saveStatusSaved,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: color,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

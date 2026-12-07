@@ -21,7 +21,9 @@ import 'package:ink_notes/features/library/data/local_database.dart';
 import 'package:ink_notes/features/library/data/page_storage_service.dart';
 import 'package:ink_notes/features/library/state/library_providers.dart';
 import 'package:ink_notes/l10n/app_localizations.dart';
+import 'package:ink_notes/l10n/l10n_helpers.dart';
 import 'package:ink_notes/shared/platform/app_directories.dart';
+import 'package:ink_notes/shared/platform/desktop_shortcut_platform.dart';
 import 'package:ink_notes/shared/platform/screen_wakelock_service.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -1064,6 +1066,365 @@ void main() {
         await tester.runAsync(
           () => container.read(editorToolProvider.notifier).flushSave(),
         );
+      },
+    );
+  });
+
+  group('Toolbar Accessibility Semantics', () {
+    testWidgets(
+      'EditorToolbar controls expose button, selected, enabled flags and localized labels',
+      (tester) async {
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          final tempDir = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('inknotes_toolbar_semantics_'),
+        );
+        addTearDown(() async {
+          await tester.runAsync(() async {
+            if (tempDir != null && await tempDir.exists()) {
+              await tempDir.delete(recursive: true);
+            }
+          });
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            appDirectoriesProvider.overrideWithValue(
+              AppDirectories(overrideRootDir: tempDir),
+            ),
+            screenWakeLockServiceProvider.overrideWithValue(
+              const NoopScreenWakeLockService(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.binding.setSurfaceSize(const Size(1440, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const InkNotesApp(home: EditorScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final ctx = tester.element(find.byType(EditorScreen));
+        final l10n = AppLocalizations.of(ctx)!;
+        final platform = Theme.of(ctx).platform;
+        final initialState = container.read(editorToolProvider);
+
+        // Pen slot 1 starts active (selected: true); slot 2 starts unselected.
+        final pen1Label =
+            '${l10n.penSlotTitle(1)} — ${localizedPenLabel(l10n, initialState.penSlots[0].penMode)}';
+        final pen2Label =
+            '${l10n.penSlotTitle(2)} — ${localizedPenLabel(l10n, initialState.penSlots[1].penMode)}';
+        expect(
+          tester.getSemantics(find.byKey(const Key('toolbar_pen_slot_1'))),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: pen1Label,
+            tooltip: pen1Label,
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byKey(const Key('toolbar_pen_slot_2'))),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: false,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: pen2Label,
+            tooltip: pen2Label,
+          ),
+        );
+
+        // Undo / Redo start disabled with localized labels and button flag.
+        final undoLabel = formatPlatformTooltip(l10n.toolbarUndo, platform);
+        final redoLabel = formatPlatformTooltip(l10n.toolbarRedo, platform);
+        expect(
+          tester.getSemantics(find.byKey(const Key('toolbar_undo_button'))),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: false,
+            hasEnabledState: true,
+            isEnabled: false,
+            hasTapAction: false,
+            label: undoLabel,
+            tooltip: undoLabel,
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byKey(const Key('toolbar_redo_button'))),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: false,
+            hasEnabledState: true,
+            isEnabled: false,
+            hasTapAction: false,
+            label: redoLabel,
+            tooltip: redoLabel,
+          ),
+        );
+
+        // Core drawing/utility dropdown buttons expose button flag + localized labels.
+        expect(
+          tester.getSemantics(
+            find.byKey(const Key('toolbar_highlighter_button')),
+          ),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: false,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: l10n.toolbarHighlighter,
+            tooltip: formatPlatformTooltip(
+              l10n.toolbarHighlighterTooltip,
+              platform,
+            ),
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byKey(const Key('toolbar_eraser_button'))),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: false,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: l10n.toolbarEraser,
+            tooltip: formatPlatformTooltip(
+              l10n.toolbarEraserTooltip(
+                localizedEraserModeLabel(l10n, initialState.eraserMode),
+              ),
+              platform,
+            ),
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byKey(const Key('toolbar_lasso_button'))),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: false,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: l10n.toolbarLasso,
+            tooltip: formatPlatformTooltip(
+              l10n.toolbarLassoTooltip(
+                localizedLassoModeLabel(l10n, initialState.lassoMode),
+              ),
+              platform,
+            ),
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byKey(const Key('toolbar_shape_button'))),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: false,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: l10n.toolbarShapes,
+            tooltip: formatPlatformTooltip(
+              l10n.toolbarShapesTooltip(
+                localizedShapeKindLabel(l10n, initialState.selectedShapeKind),
+              ),
+              platform,
+            ),
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byKey(const Key('toolbar_ruler_button'))),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: false,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: l10n.toolbarGeometryTools,
+            tooltip: formatPlatformTooltip(
+              l10n.toolbarGeometryToolsTooltip,
+              platform,
+            ),
+          ),
+        );
+
+        // Left & right zone actions expose button flag, selected state, and localized labels.
+        final sidebarLabel =
+            formatPlatformTooltip(l10n.toolbarPageThumbnails, platform);
+        final searchLabel =
+            formatPlatformTooltip(l10n.toolbarSearchTooltip, platform);
+        final zoomboxLabel =
+            formatPlatformTooltip(l10n.toolbarZoomboxTooltip, platform);
+        final spreadLabel =
+            formatPlatformTooltip(l10n.toolbarTwoPageSpreadTooltip, platform);
+        expect(
+          tester.getSemantics(find.byKey(const Key('toolbar_sidebar_button'))),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: false,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: sidebarLabel,
+            tooltip: sidebarLabel,
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byKey(const Key('toolbar_search_button'))),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: false,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: searchLabel,
+            tooltip: searchLabel,
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byKey(const Key('toolbar_zoombox_button'))),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: false,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: zoomboxLabel,
+            tooltip: zoomboxLabel,
+          ),
+        );
+        expect(
+          tester.getSemantics(
+            find.byKey(const Key('toolbar_page_layout_button')),
+          ),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: false,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: spreadLabel,
+            tooltip: spreadLabel,
+          ),
+        );
+        expect(
+          tester.getSemantics(
+            find.byKey(const Key('toolbar_read_only_button')),
+          ),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: false,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: l10n.toolbarReadOnlyLabel,
+            tooltip: l10n.toolbarReadOnlyOffTooltip,
+          ),
+        );
+
+        // Selecting Eraser flips semantic selected state from Pen 1 -> Eraser.
+        await tester.tap(find.byKey(const Key('toolbar_eraser_button')));
+        await tester.pump();
+        expect(
+          tester.getSemantics(find.byKey(const Key('toolbar_pen_slot_1'))),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: false,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: pen1Label,
+            tooltip: pen1Label,
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byKey(const Key('toolbar_eraser_button'))),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: l10n.toolbarEraser,
+            tooltip: formatPlatformTooltip(
+              l10n.toolbarEraserTooltip(
+                localizedEraserModeLabel(l10n, initialState.eraserMode),
+              ),
+              platform,
+            ),
+          ),
+        );
+
+        // Toggling Read-Only flips its semantic selected state and tooltip.
+        await tester.tap(find.byKey(const Key('toolbar_read_only_button')));
+        await tester.pump();
+        expect(
+          tester.getSemantics(
+            find.byKey(const Key('toolbar_read_only_button')),
+          ),
+          matchesSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: l10n.toolbarReadOnlyLabel,
+            tooltip: l10n.toolbarReadOnlyOnTooltip,
+          ),
+        );
+
+        // Enter Zen Mode via F11 -> Exit Zen button exposes button + localized label.
+        await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+        await tester.pump();
+        final exitZenLabel =
+            formatPlatformTooltip(l10n.editorExitZenTooltip, platform);
+        expect(
+          tester.getSemantics(find.byKey(const Key('editor_exit_zen_button'))),
+          matchesSemantics(
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: exitZenLabel,
+            tooltip: exitZenLabel,
+          ),
+        );
+
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).flushSave(),
+        );
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(milliseconds: 50));
+        } finally {
+          semanticsHandle.dispose();
+        }
       },
     );
   });

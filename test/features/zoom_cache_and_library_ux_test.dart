@@ -18,6 +18,7 @@ import 'package:ink_notes/features/library/domain/notebook.dart';
 import 'package:ink_notes/features/library/presentation/library_screen.dart';
 import 'package:ink_notes/features/library/presentation/widgets/create_notebook_dialog.dart';
 import 'package:ink_notes/features/library/presentation/widgets/create_speed_dial_fab.dart';
+import 'package:ink_notes/features/library/presentation/widgets/library_app_bar.dart';
 import 'package:ink_notes/features/library/presentation/widgets/notebook_card.dart';
 import 'package:ink_notes/features/library/state/library_providers.dart';
 import 'package:ink_notes/l10n/app_localizations.dart';
@@ -835,4 +836,264 @@ void main() {
       );
     },
   );
+
+  group('Group 5: Library Accessibility Semantics (NotebookCard & LibraryAppBar)',
+      () {
+    late Directory tempDir;
+    late AppDirectories dirs;
+
+    setUp(() {
+      tempDir = Directory.systemTemp.createTempSync('inknotes_semantics_');
+      dirs = AppDirectories(overrideRootDir: tempDir);
+    });
+
+    tearDown(() async {
+      await _deleteTempDirSafely(tempDir);
+    });
+
+    testWidgets(
+      'NotebookCard exposes semantic button label with title and favorite toggle state',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          await tester.binding.setSurfaceSize(const Size(800, 600));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+
+          final now = DateTime(2026, 6, 1, 10, 0);
+          final favoriteNotebook = Notebook(
+            id: 'nb_sem_fav',
+            title: 'Linear Algebra',
+            notebookType: NotebookType.notebook,
+            defaultTemplate: PaperTemplate.grid,
+            defaultBackground: PageBackground.white,
+            isFavorite: true,
+            isPinned: true,
+            createdAt: now,
+            updatedAt: now,
+          );
+
+          await tester.pumpWidget(
+            _wrapApp(
+              Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 240,
+                    height: 260,
+                    child: NotebookCard(
+                      notebook: favoriteNotebook,
+                      templateLabel: 'Grid',
+                      updatedLabel: 'Today',
+                      onOpen: () {},
+                      onToggleFavorite: () {},
+                      onTogglePinned: () {},
+                      onMove: () {},
+                      onRename: () {},
+                      onExportPdf: () {},
+                      onMoveToTrash: () {},
+                    ),
+                  ),
+                ),
+              ),
+              dirs: dirs,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(NotebookCard)),
+          )!;
+
+          // Main NotebookCard exposes a semantic button node with readable title & metadata.
+          final cardNode = tester.getSemantics(find.byType(NotebookCard));
+          expect(cardNode.label, contains('Linear Algebra'));
+          expect(cardNode.label, contains('Grid'));
+          expect(cardNode.label, contains('Today'));
+          expect(
+            cardNode,
+            matchesSemantics(
+              isButton: true,
+              label: cardNode.label,
+            ),
+          );
+
+          // Favorite toggle exposes semantic button + selected state + localized label.
+          final favFinder = find.byTooltip(l10n.notebookCardRemoveFavorite);
+          expect(favFinder, findsOneWidget);
+          expect(
+            tester.getSemantics(favFinder),
+            matchesSemantics(
+              isButton: true,
+              isSelected: true,
+              hasSelectedState: true,
+              hasTapAction: true,
+              label: l10n.notebookCardRemoveFavorite,
+              tooltip: l10n.notebookCardRemoveFavorite,
+            ),
+          );
+
+          // Visual Text(notebook.title) remains findable in the widget tree.
+          expect(find.text('Linear Algebra'), findsOneWidget);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'LibraryAppBar exposes semantic buttons and localized labels for primary actions',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          await tester.binding.setSurfaceSize(const Size(1280, 800));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+
+          final searchController = TextEditingController();
+          addTearDown(searchController.dispose);
+
+          await tester.pumpWidget(
+            _wrapApp(
+              Scaffold(
+                appBar: LibraryAppBar(
+                  searchController: searchController,
+                  showingTrash: false,
+                  isBusy: false,
+                  trashCount: 2,
+                  viewMode: LibraryViewMode.grid,
+                  keepFoldersOnTop: true,
+                  selectionMode: true,
+                  onSearchChanged: (_) {},
+                  onClearSearch: () {},
+                  onShowSettings: () {},
+                  onShowBackups: () {},
+                  onToggleTrash: () {},
+                  onToggleViewMode: () {},
+                  onToggleKeepFoldersOnTop: () {},
+                  onToggleSelectionMode: () {},
+                ),
+                body: const SizedBox.shrink(),
+              ),
+              dirs: dirs,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(LibraryAppBar)),
+          )!;
+
+          // Keep folders on top toggle
+          expect(
+            tester.getSemantics(
+              find.byKey(const Key('library_keep_folders_on_top_toggle')),
+            ),
+            matchesSemantics(
+              isButton: true,
+              isSelected: true,
+              hasSelectedState: true,
+              isEnabled: true,
+              hasEnabledState: true,
+              hasTapAction: true,
+              hasFocusAction: true,
+              isFocusable: true,
+              label: l10n.libraryKeepFoldersOnTop,
+            ),
+          );
+
+          // View mode toggle
+          expect(
+            tester.getSemantics(
+              find.byKey(const Key('library_view_mode_toggle')),
+            ),
+            matchesSemantics(
+              isButton: true,
+              isSelected: false,
+              hasSelectedState: true,
+              isEnabled: true,
+              hasEnabledState: true,
+              hasTapAction: true,
+              hasFocusAction: true,
+              isFocusable: true,
+              label: l10n.libraryViewListTooltip,
+            ),
+          );
+
+          // Selection mode toggle
+          expect(
+            tester.getSemantics(
+              find.byKey(const Key('library_select_mode_button')),
+            ),
+            matchesSemantics(
+              isButton: true,
+              isSelected: true,
+              hasSelectedState: true,
+              isEnabled: true,
+              hasEnabledState: true,
+              hasTapAction: true,
+              hasFocusAction: true,
+              isFocusable: true,
+              label: l10n.librarySelectModeTooltip,
+            ),
+          );
+
+          // Settings button
+          final settingsButton = find.descendant(
+            of: find.byTooltip(l10n.librarySettingsTooltip),
+            matching: find.byType(IconButton),
+          );
+          expect(settingsButton, findsOneWidget);
+          expect(
+            tester.getSemantics(settingsButton),
+            matchesSemantics(
+              isButton: true,
+              isEnabled: true,
+              hasEnabledState: true,
+              hasTapAction: true,
+              hasFocusAction: true,
+              isFocusable: true,
+              label: l10n.librarySettingsTooltip,
+            ),
+          );
+
+          // Backups button
+          final backupsButton = find.descendant(
+            of: find.byTooltip(l10n.libraryBackupsTooltip),
+            matching: find.byType(IconButton),
+          );
+          expect(backupsButton, findsOneWidget);
+          expect(
+            tester.getSemantics(backupsButton),
+            matchesSemantics(
+              isButton: true,
+              isEnabled: true,
+              hasEnabledState: true,
+              hasTapAction: true,
+              hasFocusAction: true,
+              isFocusable: true,
+              label: l10n.libraryBackupsTooltip,
+            ),
+          );
+
+          // Trash toggle button
+          final trashButton = find.byType(TextButton);
+          expect(trashButton, findsOneWidget);
+          expect(
+            tester.getSemantics(trashButton),
+            matchesSemantics(
+              isButton: true,
+              isSelected: false,
+              hasSelectedState: true,
+              isEnabled: true,
+              hasEnabledState: true,
+              hasTapAction: true,
+              hasFocusAction: true,
+              isFocusable: true,
+              label: l10n.libraryTrashCount(2),
+            ),
+          );
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+  });
 }

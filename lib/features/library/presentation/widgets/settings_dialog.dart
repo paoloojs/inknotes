@@ -277,11 +277,14 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // 1. Theme selector
-              Text(
-                l10n.settingsThemeSection,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
+              Semantics(
+                header: true,
+                child: Text(
+                  l10n.settingsThemeSection,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
@@ -317,11 +320,14 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
               const Divider(height: 24),
 
               // 2. Language selector (System / English / Italiano)
-              Text(
-                l10n.settingsLanguageSection,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
+              Semantics(
+                header: true,
+                child: Text(
+                  l10n.settingsLanguageSection,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
@@ -366,11 +372,14 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
               const Divider(height: 24),
 
               // 3. Stylus & Touch Gestures
-              Text(
-                l10n.settingsStylusGesturesSection,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
+              Semantics(
+                header: true,
+                child: Text(
+                  l10n.settingsStylusGesturesSection,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
@@ -453,16 +462,26 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                   ),
                 ],
               ),
-              Slider(
-                key: const Key('settings_palm_cooldown_slider'),
-                min: kMinPalmCooldownMs.toDouble(),
-                max: kMaxPalmCooldownMs.toDouble(),
-                divisions: 15,
-                value: palmCooldownMs
-                    .clamp(kMinPalmCooldownMs, kMaxPalmCooldownMs)
-                    .toDouble(),
-                label: palmCooldownLabel,
-                onChanged: (v) => editorNotifier.setPalmCooldownMs(v.round()),
+              Semantics(
+                label: l10n.settingsPalmCooldownLabel,
+                child: Slider(
+                  key: const Key('settings_palm_cooldown_slider'),
+                  min: kMinPalmCooldownMs.toDouble(),
+                  max: kMaxPalmCooldownMs.toDouble(),
+                  divisions: 15,
+                  value: palmCooldownMs
+                      .clamp(kMinPalmCooldownMs, kMaxPalmCooldownMs)
+                      .toDouble(),
+                  label: palmCooldownLabel,
+                  semanticFormatterCallback: (v) {
+                    final ms = v.round();
+                    return ms <= 0
+                        ? l10n.settingsPalmCooldownOff
+                        : l10n.settingsPalmCooldownMsValue(ms);
+                  },
+                  onChanged: (v) =>
+                      editorNotifier.setPalmCooldownMs(v.round()),
+                ),
               ),
               Text(
                 l10n.settingsPalmCooldownHint,
@@ -492,58 +511,67 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
 
               // 4. Sync & Portable Archive entry
               if (widget.onOpenSync != null)
-                ListTile(
-                  key: const Key('settings_open_sync_tile'),
+                Semantics(
+                  button: true,
+                  child: ListTile(
+                    key: const Key('settings_open_sync_tile'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.sync_rounded),
+                    title: Text(
+                      l10n.settingsSyncTitle,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      l10n.settingsSyncSub,
+                      style: TextStyle(fontSize: 11.5, color: subColor),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      widget.onOpenSync!();
+                    },
+                  ),
+                ),
+
+              // 5. Backups entry
+              Semantics(
+                button: true,
+                child: ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.sync_rounded),
+                  leading: const Icon(Icons.backup_outlined),
                   title: Text(
-                    l10n.settingsSyncTitle,
+                    l10n.settingsBackupsTitle,
                     style: const TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   subtitle: Text(
-                    l10n.settingsSyncSub,
+                    l10n.settingsBackupsSub,
                     style: TextStyle(fontSize: 11.5, color: subColor),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
                     Navigator.of(context).pop();
-                    widget.onOpenSync!();
+                    widget.onOpenBackups();
                   },
                 ),
-
-              // 5. Backups entry
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.backup_outlined),
-                title: Text(
-                  l10n.settingsBackupsTitle,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                subtitle: Text(
-                  l10n.settingsBackupsSub,
-                  style: TextStyle(fontSize: 11.5, color: subColor),
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  widget.onOpenBackups();
-                },
               ),
 
               const Divider(height: 24),
 
               // 6. About & Updates (strictly user-initiated, zero auto-checks)
-              Text(
-                l10n.settingsAboutUpdatesSection,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
+              Semantics(
+                header: true,
+                child: Text(
+                  l10n.settingsAboutUpdatesSection,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(height: 6),
@@ -573,23 +601,29 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                   _updateResult != null ||
                   _updateErrorFallback != null) ...[
                 const SizedBox(height: 10),
-                _UpdateStatusBanner(
-                  key: const Key('settings_update_status_banner'),
-                  isChecking: _isCheckingUpdates,
-                  result: _updateResult,
-                  errorFallback: _updateErrorFallback,
-                  onOpenRelease: _handleOpenReleaseUrl,
+                Semantics(
+                  liveRegion: true,
+                  child: _UpdateStatusBanner(
+                    key: const Key('settings_update_status_banner'),
+                    isChecking: _isCheckingUpdates,
+                    result: _updateResult,
+                    errorFallback: _updateErrorFallback,
+                    onOpenRelease: _handleOpenReleaseUrl,
+                  ),
                 ),
               ],
 
               const Divider(height: 24),
 
               // 7. Diagnostics (strictly local rotated logs, zero telemetry)
-              Text(
-                l10n.settingsDiagnosticsSection,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
+              Semantics(
+                header: true,
+                child: Text(
+                  l10n.settingsDiagnosticsSection,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
@@ -681,40 +715,45 @@ class _OptionChip extends StatelessWidget {
         ? (isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8))
         : (isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155));
 
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      child: Material(
+        color: bg,
         borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: border, width: selected ? 1.5 : 1.0),
-          ),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (selected) ...[
-                Icon(Icons.check_rounded, size: 15, color: fg),
-                const SizedBox(width: 4),
-              ],
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    color: fg,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: border, width: selected ? 1.5 : 1.0),
+            ),
+            alignment: Alignment.center,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (selected) ...[
+                  Icon(Icons.check_rounded, size: 15, color: fg),
+                  const SizedBox(width: 4),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                      color: fg,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -747,60 +786,65 @@ class _ThemeOptionTile extends StatelessWidget {
         ? const Color(0xFF3B82F6)
         : (isDark ? const Color(0xFF283244) : const Color(0xFFE2E8F0));
 
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onTap,
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      child: Material(
+        color: bg,
         borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: border, width: selected ? 1.5 : 1.0),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                size: 20,
-                color: selected
-                    ? const Color(0xFF60A5FA)
-                    : (isDark
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF475569)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: border, width: selected ? 1.5 : 1.0),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 20,
+                  color: selected
+                      ? const Color(0xFF60A5FA)
+                      : (isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF475569)),
                 ),
-              ),
-              if (selected)
-                const Icon(
-                  Icons.check_circle_rounded,
-                  size: 19,
-                  color: Color(0xFF3B82F6),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-            ],
+                if (selected)
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 19,
+                    color: Color(0xFF3B82F6),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1025,30 +1069,33 @@ class _LogExportStatusBanner extends StatelessWidget {
         ),
     };
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: border),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 17, color: fg),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: fg,
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: border),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 17, color: fg),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1141,121 +1188,124 @@ class _LibraryIntegrityBanner extends StatelessWidget {
     final subColor =
         isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (currentRepair != null) ...[
-            Row(
-              key: const Key('settings_integrity_repair_summary'),
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.build_circle_outlined,
-                  size: 17,
-                  color: fg,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (currentRepair != null) ...[
+              Row(
+                key: const Key('settings_integrity_repair_summary'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.build_circle_outlined,
+                    size: 17,
+                    color: fg,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          strings.settingsIntegrityRepairSummary(
+                            currentRepair.restoredPages.length,
+                            currentRepair.quarantinedOrphans.length,
+                          ),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: fg,
+                          ),
+                        ),
+                        if (currentRepair.hasUnresolvedIssues) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            strings.settingsIntegrityUnresolvedNotice(
+                              currentRepair.totalUnresolved,
+                            ),
+                            style: TextStyle(fontSize: 11.5, color: subColor),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (currentReport != null) const SizedBox(height: 8),
+            ],
+            if (currentReport != null)
+              Column(
+                key: const Key('settings_integrity_scan_summary'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        strings.settingsIntegrityRepairSummary(
-                          currentRepair.restoredPages.length,
-                          currentRepair.quarantinedOrphans.length,
-                        ),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: fg,
+                      Icon(
+                        isHealthy
+                            ? Icons.check_circle_outline_rounded
+                            : Icons.warning_amber_rounded,
+                        size: 17,
+                        color: fg,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          isHealthy
+                              ? strings.settingsIntegrityHealthy(
+                                  currentReport.checkedNotebooks,
+                                  currentReport.checkedPages,
+                                )
+                              : strings.settingsIntegrityIssuesFound(
+                                  currentReport.totalIssues,
+                                ),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: fg,
+                          ),
                         ),
                       ),
-                      if (currentRepair.hasUnresolvedIssues) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          strings.settingsIntegrityUnresolvedNotice(
-                            currentRepair.totalUnresolved,
-                          ),
-                          style: TextStyle(fontSize: 11.5, color: subColor),
-                        ),
-                      ],
                     ],
                   ),
-                ),
-              ],
-            ),
-            if (currentReport != null) const SizedBox(height: 8),
-          ],
-          if (currentReport != null)
-            Column(
-              key: const Key('settings_integrity_scan_summary'),
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      isHealthy
-                          ? Icons.check_circle_outline_rounded
-                          : Icons.warning_amber_rounded,
-                      size: 17,
-                      color: fg,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        isHealthy
-                            ? strings.settingsIntegrityHealthy(
-                                currentReport.checkedNotebooks,
-                                currentReport.checkedPages,
-                              )
-                            : strings.settingsIntegrityIssuesFound(
-                                currentReport.totalIssues,
-                              ),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: fg,
-                        ),
-                      ),
+                  if (currentReport.hasIssues) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      '• ${strings.settingsIntegrityMissingFiles(currentReport.missingFiles.length)}\n'
+                      '• ${strings.settingsIntegrityOrphanFiles(currentReport.orphanFiles.length)}\n'
+                      '• ${strings.settingsIntegrityRecoverableCorrupt(currentReport.recoverableCorruptPages.length)}\n'
+                      '• ${strings.settingsIntegrityUnrecoverableCorrupt(currentReport.unrecoverableCorruptPages.length)}',
+                      style: TextStyle(fontSize: 11.5, color: subColor),
                     ),
                   ],
-                ),
-                if (currentReport.hasIssues) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    '• ${strings.settingsIntegrityMissingFiles(currentReport.missingFiles.length)}\n'
-                    '• ${strings.settingsIntegrityOrphanFiles(currentReport.orphanFiles.length)}\n'
-                    '• ${strings.settingsIntegrityRecoverableCorrupt(currentReport.recoverableCorruptPages.length)}\n'
-                    '• ${strings.settingsIntegrityUnrecoverableCorrupt(currentReport.unrecoverableCorruptPages.length)}',
-                    style: TextStyle(fontSize: 11.5, color: subColor),
-                  ),
+                  if (currentReport.hasRepairableIssues) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      strings.settingsIntegrityRepairHint,
+                      style: TextStyle(fontSize: 11, color: subColor),
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      key: const Key('settings_repair_library_button'),
+                      onPressed: onRepair,
+                      icon: const Icon(Icons.healing_outlined, size: 16),
+                      label: Text(strings.settingsRepairLibraryButton),
+                    ),
+                  ],
                 ],
-                if (currentReport.hasRepairableIssues) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    strings.settingsIntegrityRepairHint,
-                    style: TextStyle(fontSize: 11, color: subColor),
-                  ),
-                  const SizedBox(height: 8),
-                  FilledButton.icon(
-                    key: const Key('settings_repair_library_button'),
-                    onPressed: onRepair,
-                    icon: const Icon(Icons.healing_outlined, size: 16),
-                    label: Text(strings.settingsRepairLibraryButton),
-                  ),
-                ],
-              ],
-            ),
-        ],
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -108,29 +108,37 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
             width: MediaQuery.sizeOf(context).width >= 760 ? 240 : 150,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: TextField(
-                controller: searchController,
-                onChanged: onSearchChanged,
-                style: TextStyle(fontSize: 13, color: primaryText),
-                decoration: InputDecoration(
-                  hintText: l10n.librarySearchHint,
-                  prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                  suffixIcon: searchController.text.isNotEmpty
-                      ? IconButton(
-                          onPressed: onClearSearch,
-                          icon: const Icon(Icons.close_rounded, size: 16),
-                        )
-                      : null,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  filled: true,
-                  fillColor: searchFill,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide.none,
+              child: Semantics(
+                textField: true,
+                label: l10n.librarySearchHint,
+                child: TextField(
+                  controller: searchController,
+                  onChanged: onSearchChanged,
+                  style: TextStyle(fontSize: 13, color: primaryText),
+                  decoration: InputDecoration(
+                    hintText: l10n.librarySearchHint,
+                    prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                    suffixIcon: searchController.text.isNotEmpty
+                        ? IconButton(
+                            tooltip: l10n.libraryClearSelection,
+                            onPressed: onClearSearch,
+                            icon: Semantics(
+                              label: l10n.libraryClearSelection,
+                              child: const Icon(Icons.close_rounded, size: 16),
+                            ),
+                          )
+                        : null,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    filled: true,
+                    fillColor: searchFill,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
                 ),
               ),
@@ -144,16 +152,19 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
               onPressed: onToggleKeepFoldersOnTop,
               visualDensity: VisualDensity.compact,
               isSelected: keepFoldersOnTop,
-              icon: Icon(
-                keepFoldersOnTop
-                    ? Icons.folder_rounded
-                    : Icons.folder_outlined,
-                size: 20,
-                color: keepFoldersOnTop
-                    ? (isDark
-                        ? const Color(0xFF60A5FA)
-                        : const Color(0xFF2563EB))
-                    : pillFg,
+              icon: Semantics(
+                label: l10n.libraryKeepFoldersOnTop,
+                child: Icon(
+                  keepFoldersOnTop
+                      ? Icons.folder_rounded
+                      : Icons.folder_outlined,
+                  size: 20,
+                  color: keepFoldersOnTop
+                      ? (isDark
+                          ? const Color(0xFF60A5FA)
+                          : const Color(0xFF2563EB))
+                      : pillFg,
+                ),
               ),
             ),
           ),
@@ -165,12 +176,18 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
               key: const Key('library_view_mode_toggle'),
               onPressed: onToggleViewMode,
               visualDensity: VisualDensity.compact,
-              icon: Icon(
-                viewMode == LibraryViewMode.grid
-                    ? Icons.view_list_rounded
-                    : Icons.grid_view_rounded,
-                size: 20,
-                color: pillFg,
+              isSelected: viewMode == LibraryViewMode.list,
+              icon: Semantics(
+                label: viewMode == LibraryViewMode.grid
+                    ? l10n.libraryViewListTooltip
+                    : l10n.libraryViewGridTooltip,
+                child: Icon(
+                  viewMode == LibraryViewMode.grid
+                      ? Icons.view_list_rounded
+                      : Icons.grid_view_rounded,
+                  size: 20,
+                  color: pillFg,
+                ),
               ),
             ),
           ),
@@ -182,14 +199,17 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
                 onPressed: onToggleSelectionMode,
                 visualDensity: VisualDensity.compact,
                 isSelected: selectionMode,
-                icon: Icon(
-                  Icons.checklist_rounded,
-                  size: 20,
-                  color: selectionMode
-                      ? (isDark
-                          ? const Color(0xFF60A5FA)
-                          : const Color(0xFF2563EB))
-                      : pillFg,
+                icon: Semantics(
+                  label: l10n.librarySelectModeTooltip,
+                  child: Icon(
+                    Icons.checklist_rounded,
+                    size: 20,
+                    color: selectionMode
+                        ? (isDark
+                            ? const Color(0xFF60A5FA)
+                            : const Color(0xFF2563EB))
+                        : pillFg,
+                  ),
                 ),
               ),
             ),
@@ -199,14 +219,20 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
           message: l10n.librarySettingsTooltip,
           child: IconButton(
             onPressed: onShowSettings,
-            icon: const Icon(Icons.settings_outlined),
+            icon: Semantics(
+              label: l10n.librarySettingsTooltip,
+              child: const Icon(Icons.settings_outlined),
+            ),
           ),
         ),
         Tooltip(
           message: l10n.libraryBackupsTooltip,
           child: IconButton(
             onPressed: onShowBackups,
-            icon: const Icon(Icons.backup_outlined),
+            icon: Semantics(
+              label: l10n.libraryBackupsTooltip,
+              child: const Icon(Icons.backup_outlined),
+            ),
           ),
         ),
         Padding(
@@ -231,13 +257,16 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
                   : Icons.delete_outline_rounded,
               size: 18,
             ),
-            label: Text(
-              showingTrash
-                  ? l10n.libraryLabel
-                  : (trashCount > 0
-                      ? l10n.libraryTrashCount(trashCount)
-                      : l10n.libraryTrash),
-              style: const TextStyle(fontWeight: FontWeight.w600),
+            label: Semantics(
+              selected: showingTrash,
+              child: Text(
+                showingTrash
+                    ? l10n.libraryLabel
+                    : (trashCount > 0
+                        ? l10n.libraryTrashCount(trashCount)
+                        : l10n.libraryTrash),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
           ),
         ),
