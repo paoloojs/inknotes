@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -20,7 +21,9 @@ import 'package:ink_notes/features/sync/data/manifest_sync_engine.dart';
 import 'package:ink_notes/features/sync/data/sync_preferences_store.dart';
 import 'package:ink_notes/features/sync/data/webdav_sync_provider.dart';
 import 'package:ink_notes/features/sync/domain/notebook_manifest.dart';
+import 'package:ink_notes/features/sync/domain/sync_remote_provider.dart';
 import 'package:ink_notes/features/sync/presentation/widgets/sync_settings_dialog.dart';
+import 'package:ink_notes/features/sync/state/sync_providers.dart';
 import 'package:ink_notes/l10n/app_localizations.dart';
 import 'package:ink_notes/shared/platform/app_directories.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1663,5 +1666,422 @@ void main() {
         });
       },
     );
+
+    testWidgets(
+      '11. SyncSettingsDialog displays live progress indicator & Cancel button during sync and cancels cleanly',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1280, 960);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final tempRoot = Directory.systemTemp.createTempSync(
+          'ink_notes_m18_cancel_ui_',
+        );
+        final remoteDir = Directory.systemTemp.createTempSync(
+          'ink_notes_m18_cancel_remote_',
+        );
+        final uiDirs = AppDirectories(overrideRootDir: tempRoot);
+        final widgetDb = LocalDatabase.forTesting(NativeDatabase.memory());
+        final storage = PageStorageService(directories: uiDirs);
+        final widgetRepo = LibraryRepository(
+          database: widgetDb,
+          storage: storage,
+        );
+
+        addTearDown(() {
+          if (tempRoot.existsSync()) {
+            try {
+              tempRoot.deleteSync(recursive: true);
+            } catch (_) {}
+          }
+          if (remoteDir.existsSync()) {
+            try {
+              remoteDir.deleteSync(recursive: true);
+            } catch (_) {}
+          }
+        });
+
+        await tester.runAsync(() async {
+          for (var i = 1; i <= 3; i++) {
+            final nb = await widgetRepo.createNotebook(title: 'Lecture $i');
+            final page = (await widgetRepo.getActivePages(nb.id)).single;
+            await widgetRepo.savePageInk(
+              notebookId: nb.id,
+              pageId: page.id,
+              strokes: <Stroke>[_sampleStroke('cancel-ui-$i')],
+            );
+          }
+        });
+
+        final gate = Completer<void>();
+        addTearDown(() {
+          if (!gate.isCompleted) gate.complete();
+        });
+        final uploadReachedGate = Completer<void>();
+        final innerProvider = LocalFolderSyncProvider(rootDirectory: remoteDir);
+        final gatedProvider = _GatedSyncProvider(
+          delegate: innerProvider,
+          gateOnUploadCount: 2,
+          onGateReached: () {
+            if (!uploadReachedGate.isCompleted) {
+              uploadReachedGate.complete();
+            }
+          },
+          gate: gate.future,
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            appDirectoriesProvider.overrideWithValue(uiDirs),
+            autoBackupTriggerProvider.overrideWith((ref) async => null),
+            localDatabaseProvider.overrideWithValue(widgetDb),
+            pageStorageServiceProvider.overrideWithValue(storage),
+            libraryRepositoryProvider.overrideWithValue(widgetRepo),
+          ],
+        );
+        addTearDown(() {
+          if (!gate.isCompleted) {
+            gate.complete();
+          }
+          container.dispose();
+        });
+
+        await tester.runAsync(() async {
+          container.read(syncPreferencesProvider);
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await container
+              .read(syncPreferencesProvider.notifier)
+              .setMode(SyncMode.syncthingFolder);
+          await container
+              .read(syncPreferencesProvider.notifier)
+              .setSyncthingFolderPath(remoteDir.path);
+          await container
+              .read(syncPreferencesProvider.notifier)
+              .flushPendingSaves();
+        });
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: InkNotesApp(
+              localeOverride: const Locale('en'),
+              home: Scaffold(
+                body: Center(
+                  child: SyncSettingsDialog(
+                    providerFactory: (_, _) => gatedProvider,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        // Start sync -> blocks at gated upload while showing progress + Cancel.
+        final syncNowBtn = find.byKey(const Key('sync_syncthing_now_button'));
+        expect(syncNowBtn, findsOneWidget);
+        await tester.ensureVisible(syncNowBtn);
+        await tester.tap(syncNowBtn);
+        await tester.pump();
+
+        final gateDeadline = DateTime.now().add(const Duration(seconds: 15));
+        while (!uploadReachedGate.isCompleted &&
+            DateTime.now().isBefore(gateDeadline)) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await tester.pump();
+        }
+        expect(uploadReachedGate.isCompleted, isTrue);
+
+        expect(find.byKey(const Key('sync_progress_indicator')), findsOneWidget);
+        final cancelBtn = find.byKey(const Key('sync_cancel_button'));
+        expect(cancelBtn, findsOneWidget);
+
+        // Tap Cancel button and release the blocked upload so cancellation
+        // finishes cleanly.
+        await tester.ensureVisible(cancelBtn);
+        await tester.tap(cancelBtn);
+        await tester.pump();
+        gate.complete();
+
+        final finishDeadline = DateTime.now().add(const Duration(seconds: 15));
+        while (container.read(syncRunProvider).isRunning &&
+            DateTime.now().isBefore(finishDeadline)) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await tester.pump();
+        }
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        final lastReport = container.read(syncRunProvider).lastReport;
+        expect(lastReport, isNotNull);
+        expect(lastReport!.cancelled, isTrue);
+        expect(lastReport.hasErrors, isFalse);
+        expect(find.byKey(const Key('sync_progress_indicator')), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('sync_status_banner')),
+            matching: find.textContaining('cancelled'),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await widgetDb.close();
+        });
+      },
+    );
   });
+
+  group('Group 5: Sync Progress Reporting & Cooperative Cancellation', () {
+    test(
+      '12. onProgress emits monotonically advancing phases, fractions, notebook counts, and page counts',
+      () async {
+        final deviceA = await _TestLibrary.create('ink_notes_m18_prog_A_');
+        final deviceB = await _TestLibrary.create('ink_notes_m18_prog_B_');
+        final syncDir = await Directory.systemTemp.createTemp(
+          'ink_notes_m18_prog_dir_',
+        );
+        addTearDown(() async {
+          await deviceA.dispose();
+          await deviceB.dispose();
+          await _deleteTempDirSafely(syncDir);
+        });
+
+        final provider = LocalFolderSyncProvider(rootDirectory: syncDir);
+
+        // Create 2 notebooks with 3 total pages on Device A.
+        final nb1 = await deviceA.repo.createNotebook(title: 'Notebook Alpha');
+        final p1 = (await deviceA.repo.getActivePages(nb1.id)).single;
+        final p2 = await deviceA.repo.insertPage(
+          notebookId: nb1.id,
+          pageIndex: 1,
+        );
+        await deviceA.repo.savePageInk(
+          notebookId: nb1.id,
+          pageId: p1.id,
+          strokes: <Stroke>[_sampleStroke('prog-1')],
+        );
+        await deviceA.repo.savePageInk(
+          notebookId: nb1.id,
+          pageId: p2.id,
+          strokes: <Stroke>[_sampleStroke('prog-2')],
+        );
+
+        final nb2 = await deviceA.repo.createNotebook(title: 'Notebook Beta');
+        final p3 = (await deviceA.repo.getActivePages(nb2.id)).single;
+        await deviceA.repo.savePageInk(
+          notebookId: nb2.id,
+          pageId: p3.id,
+          strokes: <Stroke>[_sampleStroke('prog-3')],
+        );
+
+        final eventsA = <SyncProgress>[];
+        final reportA = await deviceA.syncEngine.syncWith(
+          provider,
+          onProgress: eventsA.add,
+        );
+        expect(reportA.hasErrors, isFalse);
+        expect(reportA.cancelled, isFalse);
+        expect(reportA.uploadedNotebooks, 2);
+        expect(reportA.uploadedPages, 3);
+
+        // Verify phases appear in order and fraction is monotonically
+        // non-decreasing from 0.0 to 1.0.
+        expect(eventsA.first.phase, SyncPhase.preparing);
+        expect(eventsA.last.phase, SyncPhase.completed);
+        expect(eventsA.last.fraction, 1.0);
+        expect(
+          eventsA.map((e) => e.phase).toSet(),
+          containsAll(<SyncPhase>[
+            SyncPhase.preparing,
+            SyncPhase.scanningLocal,
+            SyncPhase.fetchingRemote,
+            SyncPhase.syncingNotebooks,
+            SyncPhase.finalizing,
+            SyncPhase.completed,
+          ]),
+        );
+
+        var prevFraction = -1.0;
+        for (final ev in eventsA) {
+          final frac = ev.fraction;
+          expect(frac, isNotNull);
+          expect(frac!, greaterThanOrEqualTo(prevFraction));
+          expect(frac, lessThanOrEqualTo(1.0));
+          prevFraction = frac;
+        }
+
+        final syncingEvents = eventsA
+            .where((e) => e.phase == SyncPhase.syncingNotebooks)
+            .toList();
+        expect(syncingEvents, isNotEmpty);
+        expect(syncingEvents.last.processedNotebooks, 2);
+        expect(syncingEvents.last.totalNotebooks, 2);
+        expect(syncingEvents.last.processedPages, 3);
+        expect(syncingEvents.last.totalPages, 3);
+
+        // Download on Device B also emits monotonic progress across all phases.
+        final eventsB = <SyncProgress>[];
+        final reportB = await deviceB.syncEngine.syncWith(
+          provider,
+          onProgress: eventsB.add,
+        );
+        expect(reportB.hasErrors, isFalse);
+        expect(reportB.downloadedNotebooks, 2);
+        expect(reportB.downloadedPages, 3);
+        expect(eventsB.first.phase, SyncPhase.preparing);
+        expect(eventsB.last.phase, SyncPhase.completed);
+        var prevB = -1.0;
+        for (final ev in eventsB) {
+          expect(ev.fraction, isNotNull);
+          expect(ev.fraction!, greaterThanOrEqualTo(prevB));
+          prevB = ev.fraction!;
+        }
+      },
+    );
+
+    test(
+      '13. mid-sync cancellation stops cleanly after first notebook, leaves DB/files/state uncorrupted, and allows subsequent sync to finish cleanly',
+      () async {
+        final deviceA = await _TestLibrary.create('ink_notes_m18_cancel_A_');
+        final deviceB = await _TestLibrary.create('ink_notes_m18_cancel_B_');
+        final syncDir = await Directory.systemTemp.createTemp(
+          'ink_notes_m18_cancel_dir_',
+        );
+        addTearDown(() async {
+          await deviceA.dispose();
+          await deviceB.dispose();
+          await _deleteTempDirSafely(syncDir);
+        });
+
+        final provider = LocalFolderSyncProvider(rootDirectory: syncDir);
+
+        // Seed 3 distinct notebooks on Device A and push them to remote.
+        for (var i = 1; i <= 3; i++) {
+          final nb = await deviceA.repo.createNotebook(title: 'Course 0$i');
+          final page = (await deviceA.repo.getActivePages(nb.id)).single;
+          await deviceA.repo.savePageInk(
+            notebookId: nb.id,
+            pageId: page.id,
+            strokes: <Stroke>[_sampleStroke('course-stroke-$i')],
+          );
+        }
+        final seedReport = await deviceA.syncEngine.syncWith(provider);
+        expect(seedReport.hasErrors, isFalse);
+        expect(seedReport.uploadedNotebooks, 3);
+
+        // Device B starts downloading and cancels via onProgress as soon as the
+        // first notebook completes.
+        final token = SyncCancellationToken();
+        var listenerFired = false;
+        token.addListener(() => listenerFired = true);
+
+        final progressEvents = <SyncProgress>[];
+        final cancelledReport = await deviceB.syncEngine.syncWith(
+          provider,
+          cancellationToken: token,
+          onProgress: (progress) {
+            progressEvents.add(progress);
+            if (progress.phase == SyncPhase.syncingNotebooks &&
+                progress.processedNotebooks >= 1 &&
+                !token.isCancelled) {
+              token.cancel();
+            }
+          },
+        );
+
+        expect(listenerFired, isTrue);
+        expect(cancelledReport.cancelled, isTrue);
+        expect(cancelledReport.hasErrors, isFalse);
+        expect(cancelledReport.downloadedNotebooks, 1);
+        expect(progressEvents.last.phase, SyncPhase.cancelled);
+
+        // Local DB has exactly 1 completely intact notebook (zero partial rows).
+        final activeAfterCancel = await deviceB.repo.getAllActiveNotebooks();
+        expect(activeAfterCancel, hasLength(1));
+        final firstPages = await deviceB.repo.getActivePages(
+          activeAfterCancel.single.id,
+        );
+        expect(firstPages, hasLength(1));
+        final firstStrokes = await deviceB.repo.loadPageInk(firstPages.single);
+        expect(firstStrokes, hasLength(1));
+
+        // sync_state.json is valid JSON containing exactly the 1 completed
+        // notebook.
+        final stateStore = SyncStateStore(storage: deviceB.storage);
+        final savedState = await stateStore.load();
+        expect(savedState.keys, <String>[activeAfterCancel.single.id]);
+
+        // Subsequent full sync completes the remaining 2 notebooks cleanly.
+        final resumeReport = await deviceB.syncEngine.syncWith(provider);
+        expect(resumeReport.cancelled, isFalse);
+        expect(resumeReport.hasErrors, isFalse);
+        expect(resumeReport.downloadedNotebooks, 2);
+        expect(resumeReport.uploadedNotebooks, 0);
+        expect(resumeReport.conflictsCreated, isEmpty);
+
+        final allActiveB = await deviceB.repo.getAllActiveNotebooks();
+        expect(allActiveB, hasLength(3));
+        for (final nb in allActiveB) {
+          final pages = await deviceB.repo.getActivePages(nb.id);
+          expect(pages, hasLength(1));
+          final strokes = await deviceB.repo.loadPageInk(pages.single);
+          expect(strokes, hasLength(1));
+        }
+      },
+    );
+  });
+}
+
+/// Wrapper around [SyncRemoteProvider] that pauses on the N-th `uploadFile`
+/// call so widget tests can deterministically observe progress & click Cancel.
+final class _GatedSyncProvider implements SyncRemoteProvider {
+  _GatedSyncProvider({
+    required this.delegate,
+    required this.gateOnUploadCount,
+    required this.onGateReached,
+    required this.gate,
+  });
+
+  final SyncRemoteProvider delegate;
+  final int gateOnUploadCount;
+  final void Function() onGateReached;
+  final Future<void> gate;
+  int _uploadCalls = 0;
+
+  @override
+  String get providerId => delegate.providerId;
+
+  @override
+  Future<SyncConnectionResult> testConnection() => delegate.testConnection();
+
+  @override
+  Future<List<SyncRemoteFile>> listFiles({String prefix = ''}) =>
+      delegate.listFiles(prefix: prefix);
+
+  @override
+  Future<Uint8List?> downloadFile(String relativePath) =>
+      delegate.downloadFile(relativePath);
+
+  @override
+  Future<void> uploadFile(String relativePath, Uint8List bytes) async {
+    _uploadCalls++;
+    if (_uploadCalls == gateOnUploadCount) {
+      onGateReached();
+      await gate;
+    }
+    await delegate.uploadFile(relativePath, bytes);
+  }
+
+  @override
+  Future<void> deleteFile(String relativePath) =>
+      delegate.deleteFile(relativePath);
 }

@@ -807,69 +807,76 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       ),
       body: Stack(
         children: [
-          if (_showingTrash)
-            TrashView(
-              trashAsync: trashAsync,
-              formatDateTime: _formatDateTime,
-              onShowMessage: _showMessage,
-            )
-          else
-            Column(
-              children: [
-                if (_selectionMode)
-                  _buildSelectionActionBar(
-                    context,
-                    l10n,
-                    isDark,
-                    visibleNotebooks,
-                  ),
-                Expanded(
-                  child: viewMode == LibraryViewMode.list
-                      ? LibraryListView(
-                          isBusy: _isBusy,
-                          formatDateTime: _formatDateTime,
-                          templateLabel: (t) =>
-                              localizedPaperTemplateLabel(l10n, t),
-                          onCreateFolder: _handleCreateFolder,
-                          onCreateNotebook: _handleCreateNotebook,
-                          onImportPdf: _handleImportPdfNotebook,
-                          onOpenNotebook: _openNotebook,
-                          onRenameFolder: _handleRenameFolder,
-                          onDeleteFolder: _handleDeleteFolder,
-                          onMoveNotebook: _handleMoveNotebook,
-                          onRenameNotebook: _handleRenameNotebook,
-                          onExportNotebookPdf: _handleExportNotebookPdf,
-                          onMoveNotebookToTrash: _handleMoveNotebookToTrash,
-                          onTogglePinned: _handleTogglePinnedNotebook,
-                          selectionMode: _selectionMode,
-                          selectedNotebookIds: _selectedNotebookIds,
-                          onToggleSelectNotebook: _toggleNotebookSelection,
-                          onLongPressNotebook: _enterSelectionModeWith,
-                        )
-                      : LibraryGridView(
-                          isBusy: _isBusy,
-                          formatDateTime: _formatDateTime,
-                          templateLabel: (t) =>
-                              localizedPaperTemplateLabel(l10n, t),
-                          onCreateFolder: _handleCreateFolder,
-                          onCreateNotebook: _handleCreateNotebook,
-                          onImportPdf: _handleImportPdfNotebook,
-                          onOpenNotebook: _openNotebook,
-                          onRenameFolder: _handleRenameFolder,
-                          onDeleteFolder: _handleDeleteFolder,
-                          onMoveNotebook: _handleMoveNotebook,
-                          onRenameNotebook: _handleRenameNotebook,
-                          onExportNotebookPdf: _handleExportNotebookPdf,
-                          onMoveNotebookToTrash: _handleMoveNotebookToTrash,
-                          onTogglePinned: _handleTogglePinnedNotebook,
-                          selectionMode: _selectionMode,
-                          selectedNotebookIds: _selectedNotebookIds,
-                          onToggleSelectNotebook: _toggleNotebookSelection,
-                          onLongPressNotebook: _enterSelectionModeWith,
+          SafeArea(
+            top: false,
+            bottom: false,
+            child: _showingTrash
+                ? TrashView(
+                    trashAsync: trashAsync,
+                    formatDateTime: _formatDateTime,
+                    onShowMessage: _showMessage,
+                  )
+                : Column(
+                    children: [
+                      if (_selectionMode)
+                        _buildSelectionActionBar(
+                          context,
+                          l10n,
+                          isDark,
+                          visibleNotebooks,
                         ),
-                ),
-              ],
-            ),
+                      Expanded(
+                        child: viewMode == LibraryViewMode.list
+                            ? LibraryListView(
+                                isBusy: _isBusy,
+                                formatDateTime: _formatDateTime,
+                                templateLabel: (t) =>
+                                    localizedPaperTemplateLabel(l10n, t),
+                                onCreateFolder: _handleCreateFolder,
+                                onCreateNotebook: _handleCreateNotebook,
+                                onImportPdf: _handleImportPdfNotebook,
+                                onOpenNotebook: _openNotebook,
+                                onRenameFolder: _handleRenameFolder,
+                                onDeleteFolder: _handleDeleteFolder,
+                                onMoveNotebook: _handleMoveNotebook,
+                                onRenameNotebook: _handleRenameNotebook,
+                                onExportNotebookPdf: _handleExportNotebookPdf,
+                                onMoveNotebookToTrash:
+                                    _handleMoveNotebookToTrash,
+                                onTogglePinned: _handleTogglePinnedNotebook,
+                                selectionMode: _selectionMode,
+                                selectedNotebookIds: _selectedNotebookIds,
+                                onToggleSelectNotebook:
+                                    _toggleNotebookSelection,
+                                onLongPressNotebook: _enterSelectionModeWith,
+                              )
+                            : LibraryGridView(
+                                isBusy: _isBusy,
+                                formatDateTime: _formatDateTime,
+                                templateLabel: (t) =>
+                                    localizedPaperTemplateLabel(l10n, t),
+                                onCreateFolder: _handleCreateFolder,
+                                onCreateNotebook: _handleCreateNotebook,
+                                onImportPdf: _handleImportPdfNotebook,
+                                onOpenNotebook: _openNotebook,
+                                onRenameFolder: _handleRenameFolder,
+                                onDeleteFolder: _handleDeleteFolder,
+                                onMoveNotebook: _handleMoveNotebook,
+                                onRenameNotebook: _handleRenameNotebook,
+                                onExportNotebookPdf: _handleExportNotebookPdf,
+                                onMoveNotebookToTrash:
+                                    _handleMoveNotebookToTrash,
+                                onTogglePinned: _handleTogglePinnedNotebook,
+                                selectionMode: _selectionMode,
+                                selectedNotebookIds: _selectedNotebookIds,
+                                onToggleSelectNotebook:
+                                    _toggleNotebookSelection,
+                                onLongPressNotebook: _enterSelectionModeWith,
+                              ),
+                      ),
+                    ],
+                  ),
+          ),
           if (!_showingTrash && !_selectionMode)
             Positioned.fill(
               child: CreateSpeedDialFab(

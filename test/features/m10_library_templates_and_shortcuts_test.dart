@@ -125,7 +125,7 @@ void main() {
             },
           ),
         );
-        expect(db.schemaVersion, 3);
+        expect(db.schemaVersion, greaterThanOrEqualTo(3));
         final storage = PageStorageService(directories: dirs);
         final repo = LibraryRepository(database: db, storage: storage);
 

@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 
 part 'local_database.g.dart';
@@ -8,7 +9,9 @@ part 'local_database.g.dart';
 /// Nested folders table with soft-delete support (`deletedAt`).
 class Folders extends Table {
   TextColumn get id => text()();
-  TextColumn get parentId => text().nullable()();
+  TextColumn get parentId => text()
+      .nullable()
+      .references(Folders, #id, onDelete: KeyAction.setNull)();
   TextColumn get name => text()();
   IntColumn get colorArgb => integer().withDefault(const Constant(0xFF3B82F6))();
   DateTimeColumn get createdAt => dateTime()();
@@ -24,7 +27,9 @@ class Folders extends Table {
 /// soft-delete timestamp (`deletedAt`).
 class Notebooks extends Table {
   TextColumn get id => text()();
-  TextColumn get folderId => text().nullable()();
+  TextColumn get folderId => text()
+      .nullable()
+      .references(Folders, #id, onDelete: KeyAction.setNull)();
   TextColumn get title => text()();
   TextColumn get notebookType =>
       text().withDefault(const Constant('notebook'))();
@@ -50,7 +55,8 @@ class Notebooks extends Table {
 /// relative `.ink` file path, and soft-delete timestamp (`deletedAt`).
 class Pages extends Table {
   TextColumn get id => text()();
-  TextColumn get notebookId => text()();
+  TextColumn get notebookId =>
+      text().references(Notebooks, #id, onDelete: KeyAction.cascade)();
   IntColumn get pageIndex => integer()();
   RealColumn get widthPt => real().withDefault(const Constant(595.0))();
   RealColumn get heightPt => real().withDefault(const Constant(842.0))();
@@ -83,20 +89,28 @@ final class LocalDatabase extends _$LocalDatabase {
   LocalDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
+
+  Future<void> _ensureIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_pages_notebook_order '
+      'ON pages (notebook_id, page_index);',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_notebooks_folder '
+      'ON notebooks (folder_id, updated_at);',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_folders_parent '
+      'ON folders (parent_id);',
+    );
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
-          await customStatement(
-            'CREATE INDEX IF NOT EXISTS idx_pages_notebook_order '
-            'ON pages (notebook_id, page_index);',
-          );
-          await customStatement(
-            'CREATE INDEX IF NOT EXISTS idx_notebooks_folder '
-            'ON notebooks (folder_id, updated_at);',
-          );
+          await _ensureIndexes();
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
@@ -105,9 +119,50 @@ final class LocalDatabase extends _$LocalDatabase {
           if (from < 3) {
             await m.addColumn(notebooks, notebooks.isPinned);
           }
+          if (from < 4) {
+            // Sanitize any pre-existing dangling references from v1-v3 schemas
+            // (which lacked foreign key constraints) before rebuilding tables.
+            await customStatement(
+              'UPDATE folders SET parent_id = NULL '
+              'WHERE parent_id IS NOT NULL '
+              'AND parent_id NOT IN (SELECT id FROM folders);',
+            );
+            await customStatement(
+              'UPDATE notebooks SET folder_id = NULL '
+              'WHERE folder_id IS NOT NULL '
+              'AND folder_id NOT IN (SELECT id FROM folders);',
+            );
+            // Remove orphan page rows whose parent notebook no longer exists in
+            // SQLite. Any on-disk files remain untouched for non-destructive
+            // inspection/quarantine via LibraryIntegrityService.
+            await customStatement(
+              'DELETE FROM pages '
+              'WHERE notebook_id NOT IN (SELECT id FROM notebooks);',
+            );
+
+            // Rebuild tables in topological parent-first order so SQLite
+            // persists the real REFERENCES / ON DELETE constraints.
+            await m.alterTable(TableMigration(folders));
+            await m.alterTable(TableMigration(notebooks));
+            await m.alterTable(TableMigration(pages));
+          }
+          await _ensureIndexes();
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON;');
+          if (details.hadUpgrade) {
+            final violations =
+                await customSelect('PRAGMA foreign_key_check;').get();
+            if (violations.isNotEmpty) {
+              LocalLogService.instance.log(
+                'Foreign key check reported ${violations.length} violation(s) '
+                'after database upgrade from v${details.versionBefore} '
+                'to v${details.versionNow}.',
+                level: LogLevel.warn,
+                source: 'LocalDatabase',
+              );
+            }
+          }
         },
       );
 }

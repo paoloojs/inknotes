@@ -32,34 +32,38 @@ class TrashView extends ConsumerWidget {
     final cardBg = isDark ? const Color(0xFF181F2B) : Colors.white;
     final borderColor =
         isDark ? const Color(0xFF263042) : const Color(0xFFE2E8F0);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return trashAsync.when(
       data: (items) {
         if (items.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.delete_outline_rounded,
-                  size: 48,
-                  color: mutedText,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  l10n.trashEmptyTitle,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: primaryText,
+          return Padding(
+            padding: EdgeInsets.only(bottom: bottomInset),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.delete_outline_rounded,
+                    size: 48,
+                    color: mutedText,
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  l10n.trashEmptySubtitle,
-                  style: TextStyle(fontSize: 13, color: mutedText),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.trashEmptyTitle,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: primaryText,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.trashEmptySubtitle,
+                    style: TextStyle(fontSize: 13, color: mutedText),
+                  ),
+                ],
+              ),
             ),
           );
         }
@@ -130,7 +134,8 @@ class TrashView extends ConsumerWidget {
             ),
             Expanded(
               child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                key: const Key('trash_list_view'),
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 24 + bottomInset),
                 itemCount: items.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {

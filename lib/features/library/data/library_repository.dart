@@ -52,6 +52,7 @@ final class LibraryRepository {
   late final NotebookTombstoneStore _tombstoneStore =
       NotebookTombstoneStore(storage: _storage);
 
+  db.LocalDatabase get database => _db;
   PageStorageService get storage => _storage;
   PdfPasswordStore get pdfPasswordStore => _pdfPasswordStore;
   NotebookTombstoneStore get tombstoneStore => _tombstoneStore;
@@ -293,6 +294,24 @@ final class LibraryRepository {
           ..orderBy([(n) => OrderingTerm.desc(n.deletedAt)]))
         .get();
     return rows.map(_mapNotebook).toList();
+  }
+
+  /// Returns all folder rows (both active and soft-deleted in Trash).
+  Future<List<Folder>> getAllFoldersIncludingTrashed() async {
+    final rows = await _db.select(_db.folders).get();
+    return rows.map(_mapFolder).toList();
+  }
+
+  /// Returns all notebook rows (both active and soft-deleted in Trash).
+  Future<List<Notebook>> getAllNotebooksIncludingTrashed() async {
+    final rows = await _db.select(_db.notebooks).get();
+    return rows.map(_mapNotebook).toList();
+  }
+
+  /// Returns all page rows (both active and soft-deleted in Trash).
+  Future<List<PageRecord>> getAllPagesIncludingTrashed() async {
+    final rows = await _db.select(_db.pages).get();
+    return rows.map(_mapPage).toList();
   }
 
   /// Finds an active folder with the same [name] (case-insensitive) under

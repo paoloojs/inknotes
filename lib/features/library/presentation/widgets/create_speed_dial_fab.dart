@@ -115,6 +115,7 @@ class _CreateSpeedDialFabState extends State<CreateSpeedDialFab>
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final fabBg = isDark ? const Color(0xFF2563EB) : const Color(0xFF1E293B);
+    final safePadding = MediaQuery.paddingOf(context);
 
     return AnimatedBuilder(
       animation: _controller,
@@ -137,8 +138,8 @@ class _CreateSpeedDialFabState extends State<CreateSpeedDialFab>
                 ),
               ),
             Positioned(
-              right: 16,
-              bottom: 16,
+              right: 16 + safePadding.right,
+              bottom: 16 + safePadding.bottom,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.end,

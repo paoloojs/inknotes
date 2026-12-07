@@ -76,6 +76,86 @@ function Invoke-Step {
     }
 }
 
+function Invoke-FlutterTestStep {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Label,
+
+        [string[]]$ExtraArguments = @()
+    )
+
+    $reportPath = Join-Path ([System.IO.Path]::GetTempPath()) "inknotes-test-results-$PID-$([guid]::NewGuid().ToString('N')).jsonl"
+    $displayArgs = @('test') + $ExtraArguments
+    $runArgs = @('test', "--file-reporter=json:$reportPath") + $ExtraArguments
+
+    Write-Host ""
+    Write-Host "==> $Label" -ForegroundColor Cyan
+    Write-Host "    flutter $($displayArgs -join ' ')" -ForegroundColor DarkGray
+
+    $exitCode = 0
+    try {
+        & flutter @runArgs
+        $exitCode = if ($null -ne $LASTEXITCODE) { $LASTEXITCODE } else { 0 }
+
+        if (Test-Path -LiteralPath $reportPath) {
+            $passed = 0
+            $failed = 0
+            $skipped = 0
+            foreach ($rawLine in [System.IO.File]::ReadLines($reportPath)) {
+                $line = $rawLine.Trim()
+                if (-not $line) { continue }
+                try {
+                    $ev = ConvertFrom-Json -InputObject $line
+                }
+                catch {
+                    continue
+                }
+                if ($null -eq $ev) { continue }
+
+                $typeProp = $ev.PSObject.Properties['type']
+                if ($null -eq $typeProp -or $typeProp.Value -ne 'testDone') { continue }
+
+                $hiddenProp = $ev.PSObject.Properties['hidden']
+                $isHidden = ($null -ne $hiddenProp) -and [bool]$hiddenProp.Value
+
+                $skippedProp = $ev.PSObject.Properties['skipped']
+                $isSkipped = ($null -ne $skippedProp) -and [bool]$skippedProp.Value
+
+                $resultProp = $ev.PSObject.Properties['result']
+                $resultVal = if ($null -ne $resultProp) { [string]$resultProp.Value } else { '' }
+
+                if ($isSkipped) {
+                    if (-not $isHidden) { $skipped++ }
+                }
+                elseif ($resultVal -eq 'success') {
+                    if (-not $isHidden) { $passed++ }
+                }
+                else {
+                    $failed++
+                }
+            }
+
+            $total = $passed + $failed + $skipped
+            $summaryColor = if ($exitCode -eq 0 -and $failed -eq 0) { 'Green' } else { 'Red' }
+            Write-Host "    Executed tests: $passed passed, $failed failed, $skipped skipped ($total total)" -ForegroundColor $summaryColor
+        }
+        else {
+            Write-Host "    Executed tests: unavailable (no JSON test report produced)" -ForegroundColor Yellow
+        }
+    }
+    finally {
+        if (Test-Path -LiteralPath $reportPath) {
+            Remove-Item -LiteralPath $reportPath -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    if ($exitCode -ne 0) {
+        Write-Host ""
+        Write-Host "FAILED: $Label (exit code $exitCode)" -ForegroundColor Red
+        exit $exitCode
+    }
+}
+
 function Show-InkEngineDiffCheck {
     Write-Host ""
     Write-Host "==> Ink Engine Lock Check (lib/core/ink_engine/)" -ForegroundColor Cyan
@@ -120,12 +200,11 @@ try {
     # Fast Gate
     Invoke-Step -Label 'Generate localizations (flutter gen-l10n)' -FilePath 'flutter' -Arguments @('gen-l10n')
     Invoke-Step -Label 'Static analysis (flutter analyze)' -FilePath 'flutter' -Arguments @('analyze')
-    Invoke-Step -Label 'Full test suite (flutter test)' -FilePath 'flutter' -Arguments @('test')
+    Invoke-FlutterTestStep -Label 'Full test suite (flutter test)'
 
     if ($Full) {
         # Explicit Ink Engine Non-Regression Suite
-        $inkArgs = @('test') + $InkRegressionTests
-        Invoke-Step -Label 'Ink Engine non-regression suite' -FilePath 'flutter' -Arguments $inkArgs
+        Invoke-FlutterTestStep -Label 'Ink Engine non-regression suite' -ExtraArguments $InkRegressionTests
 
         # Platform Debug Build
         Invoke-Step -Label "Platform debug build (flutter build $Platform --debug)" -FilePath 'flutter' -Arguments @('build', $Platform, '--debug')

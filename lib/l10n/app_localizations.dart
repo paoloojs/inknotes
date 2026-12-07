@@ -4144,6 +4144,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not export diagnostic logs: {error}'**
   String settingsLogsExportError(String error);
+
+  /// No description provided for @settingsVerifyLibraryButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify library'**
+  String get settingsVerifyLibraryButton;
+
+  /// No description provided for @settingsRepairLibraryButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Repair library'**
+  String get settingsRepairLibraryButton;
+
+  /// No description provided for @settingsIntegrityScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying library integrity...'**
+  String get settingsIntegrityScanning;
+
+  /// No description provided for @settingsIntegrityRepairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Repairing library non-destructively...'**
+  String get settingsIntegrityRepairing;
+
+  /// No description provided for @settingsIntegrityHealthy.
+  ///
+  /// In en, this message translates to:
+  /// **'Library healthy: checked {notebooks} notebooks and {pages} pages with 0 issues.'**
+  String settingsIntegrityHealthy(int notebooks, int pages);
+
+  /// No description provided for @settingsIntegrityIssuesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Found {count} library integrity issue(s):'**
+  String settingsIntegrityIssuesFound(int count);
+
+  /// No description provided for @settingsIntegrityMissingFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing files: {count}'**
+  String settingsIntegrityMissingFiles(int count);
+
+  /// No description provided for @settingsIntegrityOrphanFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Orphan files: {count}'**
+  String settingsIntegrityOrphanFiles(int count);
+
+  /// No description provided for @settingsIntegrityRecoverableCorrupt.
+  ///
+  /// In en, this message translates to:
+  /// **'Recoverable corrupt pages (valid .bak): {count}'**
+  String settingsIntegrityRecoverableCorrupt(int count);
+
+  /// No description provided for @settingsIntegrityUnrecoverableCorrupt.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrecoverable corrupt pages: {count}'**
+  String settingsIntegrityUnrecoverableCorrupt(int count);
+
+  /// No description provided for @settingsIntegrityRepairHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Repair is non-destructive: restores pages from .bak and archives orphan files to local quarantine.'**
+  String get settingsIntegrityRepairHint;
+
+  /// No description provided for @settingsIntegrityRepairSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Repair complete: {restored} page(s) restored, {quarantined} orphan file(s) archived to quarantine.'**
+  String settingsIntegrityRepairSummary(int restored, int quarantined);
+
+  /// No description provided for @settingsIntegrityUnresolvedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} item(s) still require attention (missing or corrupt without backup).'**
+  String settingsIntegrityUnresolvedNotice(int count);
+
+  /// No description provided for @settingsIntegrityError.
+  ///
+  /// In en, this message translates to:
+  /// **'Library integrity check failed: {error}'**
+  String settingsIntegrityError(String error);
+
+  /// No description provided for @syncCancelButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get syncCancelButton;
+
+  /// No description provided for @syncCancellingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelling sync...'**
+  String get syncCancellingLabel;
+
+  /// No description provided for @syncPhasePreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing sync...'**
+  String get syncPhasePreparing;
+
+  /// No description provided for @syncPhaseScanningLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning local notebooks...'**
+  String get syncPhaseScanningLocal;
+
+  /// No description provided for @syncPhaseFetchingRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetching remote changes...'**
+  String get syncPhaseFetchingRemote;
+
+  /// No description provided for @syncPhaseSyncingNotebooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing notebooks...'**
+  String get syncPhaseSyncingNotebooks;
+
+  /// No description provided for @syncPhaseFinalizing.
+  ///
+  /// In en, this message translates to:
+  /// **'Finalizing sync...'**
+  String get syncPhaseFinalizing;
+
+  /// No description provided for @syncPhaseCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync cancelled.'**
+  String get syncPhaseCancelled;
+
+  /// No description provided for @syncPhaseCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync completed.'**
+  String get syncPhaseCompleted;
+
+  /// No description provided for @syncNotebookProgressCounter.
+  ///
+  /// In en, this message translates to:
+  /// **'{processed} / {total} notebooks'**
+  String syncNotebookProgressCounter(int processed, int total);
+
+  /// No description provided for @syncCancelledIntact.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync cancelled. Local data is intact.'**
+  String get syncCancelledIntact;
+
+  /// No description provided for @syncCancelledPartialSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync cancelled ({uploaded} uploaded, {downloaded} downloaded before stopping).'**
+  String syncCancelledPartialSummary(int uploaded, int downloaded);
+
+  /// No description provided for @syncClockSkewWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Warning: 1 remote item had a clock far in the future. Local edits were protected.} other{Warning: {count} remote items had clocks far in the future. Local edits were protected.}}'**
+  String syncClockSkewWarning(int count);
 }
 
 class _AppLocalizationsDelegate

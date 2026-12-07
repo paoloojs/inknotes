@@ -667,6 +667,172 @@ void main() {
           expect(result!.coverColorArgb, 0xFFEC4899);
         },
       );
+
+      testWidgets(
+        'LibraryScreen Speed-Dial FAB, expanded menu, and scroll clearance stay above Android tablet bottom taskbar inset',
+        (tester) async {
+          const tabletSize = Size(1280, 800);
+          const taskbarHeight = 64.0;
+          await tester.binding.setSurfaceSize(tabletSize);
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+
+          final db = LocalDatabase.forTesting(NativeDatabase.memory());
+          final storage = PageStorageService(directories: dirs);
+          final repo = LibraryRepository(database: db, storage: storage);
+
+          try {
+            await tester.runAsync(() async {
+              final nb = await repo.createNotebook(title: 'Tablet Notes');
+              final trashed = await repo.createNotebook(title: 'Trashed Notes');
+              await repo.softDeleteNotebook(trashed.id);
+              expect(nb.id, isNotEmpty);
+            });
+
+            // Mount LibraryScreen with a 64px persistent bottom taskbar inset.
+            await tester.pumpWidget(
+              _wrapApp(
+                Builder(
+                  builder: (context) => MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      padding: const EdgeInsets.only(bottom: taskbarHeight),
+                    ),
+                    child: const LibraryScreen(),
+                  ),
+                ),
+                dirs: dirs,
+                db: db,
+                repo: repo,
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            final safeBottomLimit = tabletSize.height - taskbarHeight;
+            final fabFinder = find.byKey(const Key('speed_dial_fab_button'));
+            expect(fabFinder, findsOneWidget);
+            final fabRect = tester.getRect(fabFinder);
+            expect(
+              fabRect.bottom,
+              lessThanOrEqualTo(safeBottomLimit),
+              reason:
+                  'Main Speed-Dial FAB must sit entirely above the 64px bottom taskbar',
+            );
+            expect(fabRect.bottom, closeTo(safeBottomLimit - 16.0, 0.5));
+
+            // Verify bottom scroll spacer includes taskbar clearance (96 + 64).
+            final spacerFinder = find.byKey(const Key('library_bottom_spacer'));
+            expect(spacerFinder, findsOneWidget);
+            final spacerBox = tester.widget<SizedBox>(spacerFinder);
+            expect(spacerBox.height, closeTo(96.0 + taskbarHeight, 0.5));
+
+            // Expand the Speed-Dial menu and verify every pill stays above the taskbar.
+            await tester.tap(fabFinder);
+            await tester.pumpAndSettle();
+
+            const pillKeys = <Key>[
+              Key('speed_dial_new_notebook'),
+              Key('speed_dial_new_whiteboard'),
+              Key('speed_dial_import_pdf'),
+              Key('speed_dial_import_inkpack'),
+            ];
+            for (final key in pillKeys) {
+              final pillFinder = find.byKey(key);
+              expect(pillFinder, findsOneWidget);
+              final pillRect = tester.getRect(pillFinder);
+              expect(
+                pillRect.bottom,
+                lessThanOrEqualTo(safeBottomLimit),
+                reason:
+                    'Speed-dial item $key must stay above the 64px taskbar',
+              );
+              expect(
+                pillRect.bottom,
+                lessThanOrEqualTo(fabRect.top),
+                reason: 'Speed-dial item $key must sit above the main FAB',
+              );
+              expect(pillRect.top, greaterThanOrEqualTo(0));
+            }
+
+            // Close speed-dial and switch to Trash view to verify bottom padding.
+            await tester.tap(find.byKey(const Key('speed_dial_backdrop')));
+            await tester.pumpAndSettle();
+
+            final l10n = AppLocalizations.of(
+              tester.element(find.byType(LibraryScreen)),
+            )!;
+            await tester.tap(find.text(l10n.libraryTrashCount(1)));
+            await tester.pumpAndSettle();
+
+            final trashListFinder = find.byKey(const Key('trash_list_view'));
+            expect(trashListFinder, findsOneWidget);
+            final trashList = tester.widget<ListView>(trashListFinder);
+            final resolvedPadding =
+                trashList.padding!.resolve(TextDirection.ltr);
+            expect(resolvedPadding.bottom, closeTo(24.0 + taskbarHeight, 0.5));
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump(const Duration(milliseconds: 50));
+            await tester.runAsync(db.close);
+          }
+        },
+      );
+
+      testWidgets(
+        'CreateSpeedDialFab respects both bottom and lateral (right) system insets',
+        (tester) async {
+          const tabletSize = Size(1280, 800);
+          const taskbarHeight = 64.0;
+          const rightInset = 24.0;
+          await tester.binding.setSurfaceSize(tabletSize);
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+
+          await tester.pumpWidget(
+            _wrapApp(
+              Builder(
+                builder: (context) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    padding: const EdgeInsets.only(
+                      bottom: taskbarHeight,
+                      right: rightInset,
+                    ),
+                  ),
+                  child: Scaffold(
+                    body: CreateSpeedDialFab(
+                      isBusy: false,
+                      onCreateNotebook: () {},
+                      onCreateWhiteboard: () {},
+                      onImportPdf: () {},
+                      onImportInkpack: () {},
+                    ),
+                  ),
+                ),
+              ),
+              dirs: dirs,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final safeBottomLimit = tabletSize.height - taskbarHeight;
+          final safeRightLimit = tabletSize.width - rightInset;
+          final fabFinder = find.byKey(const Key('speed_dial_fab_button'));
+          final fabRect = tester.getRect(fabFinder);
+          expect(fabRect.bottom, lessThanOrEqualTo(safeBottomLimit));
+          expect(fabRect.right, lessThanOrEqualTo(safeRightLimit));
+
+          await tester.tap(fabFinder);
+          await tester.pumpAndSettle();
+          const pillKeys = <Key>[
+            Key('speed_dial_new_notebook'),
+            Key('speed_dial_new_whiteboard'),
+            Key('speed_dial_import_pdf'),
+            Key('speed_dial_import_inkpack'),
+          ];
+          for (final key in pillKeys) {
+            final pillRect = tester.getRect(find.byKey(key));
+            expect(pillRect.bottom, lessThanOrEqualTo(safeBottomLimit));
+            expect(pillRect.right, lessThanOrEqualTo(safeRightLimit));
+          }
+        },
+      );
     },
   );
 }

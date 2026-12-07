@@ -1213,5 +1213,98 @@
     "placeholders": {
       "error": {"type": "String"}
     }
+  },
+
+  "settingsVerifyLibraryButton": "Verify library",
+  "settingsRepairLibraryButton": "Repair library",
+  "settingsIntegrityScanning": "Verifying library integrity...",
+  "settingsIntegrityRepairing": "Repairing library non-destructively...",
+  "settingsIntegrityHealthy": "Library healthy: checked {notebooks} notebooks and {pages} pages with 0 issues.",
+  "@settingsIntegrityHealthy": {
+    "placeholders": {
+      "notebooks": {"type": "int"},
+      "pages": {"type": "int"}
+    }
+  },
+  "settingsIntegrityIssuesFound": "Found {count} library integrity issue(s):",
+  "@settingsIntegrityIssuesFound": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "settingsIntegrityMissingFiles": "Missing files: {count}",
+  "@settingsIntegrityMissingFiles": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "settingsIntegrityOrphanFiles": "Orphan files: {count}",
+  "@settingsIntegrityOrphanFiles": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "settingsIntegrityRecoverableCorrupt": "Recoverable corrupt pages (valid .bak): {count}",
+  "@settingsIntegrityRecoverableCorrupt": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "settingsIntegrityUnrecoverableCorrupt": "Unrecoverable corrupt pages: {count}",
+  "@settingsIntegrityUnrecoverableCorrupt": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "settingsIntegrityRepairHint": "Repair is non-destructive: restores pages from .bak and archives orphan files to local quarantine.",
+  "settingsIntegrityRepairSummary": "Repair complete: {restored} page(s) restored, {quarantined} orphan file(s) archived to quarantine.",
+  "@settingsIntegrityRepairSummary": {
+    "placeholders": {
+      "restored": {"type": "int"},
+      "quarantined": {"type": "int"}
+    }
+  },
+  "settingsIntegrityUnresolvedNotice": "{count} item(s) still require attention (missing or corrupt without backup).",
+  "@settingsIntegrityUnresolvedNotice": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "settingsIntegrityError": "Library integrity check failed: {error}",
+  "@settingsIntegrityError": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+
+  "syncCancelButton": "Cancel",
+  "syncCancellingLabel": "Cancelling sync...",
+  "syncPhasePreparing": "Preparing sync...",
+  "syncPhaseScanningLocal": "Scanning local notebooks...",
+  "syncPhaseFetchingRemote": "Fetching remote changes...",
+  "syncPhaseSyncingNotebooks": "Syncing notebooks...",
+  "syncPhaseFinalizing": "Finalizing sync...",
+  "syncPhaseCancelled": "Sync cancelled.",
+  "syncPhaseCompleted": "Sync completed.",
+  "syncNotebookProgressCounter": "{processed} / {total} notebooks",
+  "@syncNotebookProgressCounter": {
+    "placeholders": {
+      "processed": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "syncCancelledIntact": "Sync cancelled. Local data is intact.",
+  "syncCancelledPartialSummary": "Sync cancelled ({uploaded} uploaded, {downloaded} downloaded before stopping).",
+  "@syncCancelledPartialSummary": {
+    "placeholders": {
+      "uploaded": {"type": "int"},
+      "downloaded": {"type": "int"}
+    }
+  },
+  "syncClockSkewWarning": "{count, plural, =1{Warning: 1 remote item had a clock far in the future. Local edits were protected.} other{Warning: {count} remote items had clocks far in the future. Local edits were protected.}}",
+  "@syncClockSkewWarning": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
   }
 }

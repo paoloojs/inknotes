@@ -95,6 +95,107 @@ run_step() {
     "$@"
 }
 
+ACTIVE_TEST_REPORT=""
+cleanup_test_report() {
+    if [[ -n "${ACTIVE_TEST_REPORT}" && -f "${ACTIVE_TEST_REPORT}" ]]; then
+        rm -f "${ACTIVE_TEST_REPORT}"
+    fi
+}
+trap cleanup_test_report EXIT
+
+print_test_summary() {
+    local report_file="$1"
+    if [[ ! -s "${report_file}" ]]; then
+        echo "    Executed tests: unavailable (no JSON test report produced)"
+        return 0
+    fi
+
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "${report_file}" <<'PY'
+import json
+import sys
+
+passed = failed = skipped = 0
+with open(sys.argv[1], "r", encoding="utf-8", errors="replace") as fh:
+    for raw in fh:
+        line = raw.strip()
+        if not line:
+            continue
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if ev.get("type") != "testDone":
+            continue
+        hidden = bool(ev.get("hidden", False))
+        if ev.get("skipped"):
+            if not hidden:
+                skipped += 1
+        elif ev.get("result") == "success":
+            if not hidden:
+                passed += 1
+        else:
+            failed += 1
+
+total = passed + failed + skipped
+print(f"    Executed tests: {passed} passed, {failed} failed, {skipped} skipped ({total} total)")
+PY
+    else
+        awk '
+            /"type":"testDone"/ {
+                hidden = ($0 ~ /"hidden":true/)
+                skipped = ($0 ~ /"skipped":true/)
+                success = ($0 ~ /"result":"success"/)
+                if (skipped) {
+                    if (!hidden) s++
+                } else if (success) {
+                    if (!hidden) p++
+                } else {
+                    f++
+                }
+            }
+            END {
+                printf "    Executed tests: %d passed, %d failed, %d skipped (%d total)\n", p + 0, f + 0, s + 0, p + f + s + 0
+            }
+        ' "${report_file}"
+    fi
+}
+
+run_flutter_test_step() {
+    local label="$1"
+    shift
+
+    local report_file
+    report_file="$(mktemp "${TMPDIR:-/tmp}/inknotes-test-results.XXXXXX")"
+    ACTIVE_TEST_REPORT="${report_file}"
+
+    local reporter_path="${report_file}"
+    if command -v cygpath >/dev/null 2>&1; then
+        reporter_path="$(cygpath -m "${report_file}")"
+    fi
+
+    echo ""
+    echo "==> ${label}"
+    if [[ $# -gt 0 ]]; then
+        echo "    flutter test $*"
+    else
+        echo "    flutter test"
+    fi
+
+    local test_exit=0
+    flutter test --file-reporter="json:${reporter_path}" "$@" || test_exit=$?
+
+    print_test_summary "${report_file}"
+    rm -f "${report_file}"
+    ACTIVE_TEST_REPORT=""
+
+    if [[ "${test_exit}" -ne 0 ]]; then
+        echo "" >&2
+        echo "FAILED: ${label} (exit code ${test_exit})" >&2
+        exit "${test_exit}"
+    fi
+}
+
 check_ink_engine_diff() {
     echo ""
     echo "==> Ink Engine Lock Check (lib/core/ink_engine/)"
@@ -154,11 +255,11 @@ echo "Repository: ${REPO_ROOT}"
 # Fast Gate
 run_step "Generate localizations (flutter gen-l10n)" flutter gen-l10n
 run_step "Static analysis (flutter analyze)" flutter analyze
-run_step "Full test suite (flutter test)" flutter test
+run_flutter_test_step "Full test suite (flutter test)"
 
 if [[ "${FULL}" -eq 1 ]]; then
     # Explicit Ink Engine Non-Regression Suite
-    run_step "Ink Engine non-regression suite" flutter test "${INK_REGRESSION_TESTS[@]}"
+    run_flutter_test_step "Ink Engine non-regression suite" "${INK_REGRESSION_TESTS[@]}"
 
     # Platform Debug Build
     run_step "Platform debug build (flutter build ${PLATFORM} --debug)" flutter build "${PLATFORM}" --debug

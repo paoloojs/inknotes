@@ -481,7 +481,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
   }
 
   Future<void> _handleSyncNow(SyncMode mode) async {
-    if (_isBusy) return;
+    if (_isBusy || ref.read(syncRunProvider).isRunning) return;
     final l10n = AppLocalizations.of(context)!;
     final notifier = ref.read(syncPreferencesProvider.notifier);
     final password = _webdavPasswordController.text;
@@ -519,11 +519,23 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     try {
       final prefs = _effectivePrefsSnapshot().copyWith(mode: mode);
       final provider = _createProvider(prefs, password);
-      final engine = ref.read(manifestSyncEngineProvider);
-      final report = await engine.syncWith(provider);
+      final report =
+          await ref.read(syncRunProvider.notifier).runSync(provider);
       if (!mounted) return;
 
-      if (report.hasErrors) {
+      if (report.cancelled) {
+        final baseMsg =
+            (report.uploadedNotebooks == 0 && report.downloadedNotebooks == 0)
+                ? l10n.syncCancelledIntact
+                : l10n.syncCancelledPartialSummary(
+                    report.uploadedNotebooks,
+                    report.downloadedNotebooks,
+                  );
+        final msg = report.clockSkewWarningsCount > 0
+            ? '$baseMsg\n${l10n.syncClockSkewWarning(report.clockSkewWarningsCount)}'
+            : baseMsg;
+        _setStatus(msg, _SyncStatusTone.warning);
+      } else if (report.hasErrors) {
         _setStatus(
           l10n.syncErrorMessage(report.errors.join('; ')),
           _SyncStatusTone.error,
@@ -542,9 +554,13 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                 report.downloadedNotebooks,
                 report.conflictsCreated.length,
               );
+        final hasClockSkew = report.clockSkewWarningsCount > 0;
+        final fullMessage = hasClockSkew
+            ? '$summary\n${l10n.syncClockSkewWarning(report.clockSkewWarningsCount)}'
+            : summary;
         _setStatus(
-          summary,
-          report.hasConflicts
+          fullMessage,
+          (report.hasConflicts || hasClockSkew)
               ? _SyncStatusTone.warning
               : _SyncStatusTone.success,
         );
@@ -567,7 +583,9 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     final l10n = AppLocalizations.of(context)!;
     final prefs = ref.watch(syncPreferencesProvider);
     final gdriveTokens = ref.watch(googleDriveSessionTokensProvider);
+    final syncRun = ref.watch(syncRunProvider);
     final notifier = ref.read(syncPreferencesProvider.notifier);
+    final isBusy = _isBusy || syncRun.isRunning;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final subColor =
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
@@ -678,13 +696,13 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                 children: [
                   FilledButton.icon(
                     key: const Key('sync_export_inkpack_button'),
-                    onPressed: _isBusy ? null : _handleExportInkpack,
+                    onPressed: isBusy ? null : _handleExportInkpack,
                     icon: const Icon(Icons.archive_outlined, size: 18),
                     label: Text(l10n.syncExportLibraryButton),
                   ),
                   OutlinedButton.icon(
                     key: const Key('sync_import_inkpack_button'),
-                    onPressed: _isBusy ? null : _handleImportInkpack,
+                    onPressed: isBusy ? null : _handleImportInkpack,
                     icon: const Icon(Icons.unarchive_outlined, size: 18),
                     label: Text(l10n.syncImportArchiveButton),
                   ),
@@ -711,7 +729,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                           key: const Key('sync_mode_disabled'),
                           label: l10n.syncModeDisabled,
                           selected: prefs.mode == SyncMode.disabled,
-                          onTap: _isBusy
+                          onTap: isBusy
                               ? null
                               : () => unawaited(
                                     notifier.setMode(SyncMode.disabled),
@@ -724,7 +742,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                           key: const Key('sync_mode_syncthing'),
                           label: l10n.syncModeSyncthing,
                           selected: prefs.mode == SyncMode.syncthingFolder,
-                          onTap: _isBusy
+                          onTap: isBusy
                               ? null
                               : () => unawaited(
                                     notifier.setMode(SyncMode.syncthingFolder),
@@ -741,7 +759,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                           key: const Key('sync_mode_webdav'),
                           label: l10n.syncModeWebDav,
                           selected: prefs.mode == SyncMode.webdav,
-                          onTap: _isBusy
+                          onTap: isBusy
                               ? null
                               : () => unawaited(
                                     notifier.setMode(SyncMode.webdav),
@@ -754,7 +772,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                           key: const Key('sync_mode_gdrive'),
                           label: l10n.syncModeGoogleDrive,
                           selected: prefs.mode == SyncMode.googleDrive,
-                          onTap: _isBusy
+                          onTap: isBusy
                               ? null
                               : () => unawaited(
                                     notifier.setMode(SyncMode.googleDrive),
@@ -776,7 +794,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                       child: TextField(
                         key: const Key('sync_syncthing_folder_field'),
                         controller: _syncthingFolderController,
-                        enabled: !_isBusy,
+                        enabled: !isBusy,
                         decoration: InputDecoration(
                           labelText: l10n.syncSyncthingFolderLabel,
                           border: const OutlineInputBorder(),
@@ -791,7 +809,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                     const SizedBox(width: 8),
                     OutlinedButton.icon(
                       key: const Key('sync_syncthing_pick_folder_button'),
-                      onPressed: _isBusy ? null : _handlePickSyncthingFolder,
+                      onPressed: isBusy ? null : _handlePickSyncthingFolder,
                       icon: const Icon(Icons.folder_open_rounded, size: 18),
                       label: Text(l10n.syncSyncthingPickFolder),
                     ),
@@ -805,7 +823,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   key: const Key('sync_syncthing_now_button'),
-                  onPressed: _isBusy
+                  onPressed: isBusy
                       ? null
                       : () => _handleSyncNow(SyncMode.syncthingFolder),
                   icon: const Icon(Icons.sync_rounded, size: 18),
@@ -819,7 +837,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                 TextField(
                   key: const Key('sync_webdav_url_field'),
                   controller: _webdavUrlController,
-                  enabled: !_isBusy,
+                  enabled: !isBusy,
                   decoration: InputDecoration(
                     labelText: l10n.syncWebDavUrlLabel,
                     hintText: l10n.syncWebDavUrlHint,
@@ -840,7 +858,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                 TextField(
                   key: const Key('sync_webdav_username_field'),
                   controller: _webdavUsernameController,
-                  enabled: !_isBusy,
+                  enabled: !isBusy,
                   decoration: InputDecoration(
                     labelText: l10n.syncWebDavUsernameLabel,
                     border: const OutlineInputBorder(),
@@ -860,7 +878,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                 TextField(
                   key: const Key('sync_webdav_password_field'),
                   controller: _webdavPasswordController,
-                  enabled: !_isBusy,
+                  enabled: !isBusy,
                   obscureText: true,
                   decoration: InputDecoration(
                     labelText: l10n.syncWebDavPasswordLabel,
@@ -877,13 +895,13 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                   children: [
                     OutlinedButton.icon(
                       key: const Key('sync_webdav_test_button'),
-                      onPressed: _isBusy ? null : _handleTestWebDavConnection,
+                      onPressed: isBusy ? null : _handleTestWebDavConnection,
                       icon: const Icon(Icons.wifi_tethering_rounded, size: 18),
                       label: Text(l10n.syncTestConnectionButton),
                     ),
                     FilledButton.icon(
                       key: const Key('sync_webdav_now_button'),
-                      onPressed: _isBusy
+                      onPressed: isBusy
                           ? null
                           : () => _handleSyncNow(SyncMode.webdav),
                       icon: const Icon(Icons.sync_rounded, size: 18),
@@ -912,7 +930,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                         label: l10n.syncGDriveScopeAppData,
                         selected: prefs.googleDriveScope ==
                             GoogleDriveScope.appDataFolder,
-                        onTap: _isBusy
+                        onTap: isBusy
                             ? null
                             : () => unawaited(
                                   _handleSelectGoogleDriveScope(
@@ -928,7 +946,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                         label: l10n.syncGDriveScopeDriveFile,
                         selected: prefs.googleDriveScope ==
                             GoogleDriveScope.driveFile,
-                        onTap: _isBusy
+                        onTap: isBusy
                             ? null
                             : () => unawaited(
                                   _handleSelectGoogleDriveScope(
@@ -943,7 +961,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                 TextField(
                   key: const Key('sync_gdrive_client_id_field'),
                   controller: _gdriveClientIdController,
-                  enabled: !_isBusy,
+                  enabled: !isBusy,
                   decoration: InputDecoration(
                     labelText: l10n.syncGDriveClientIdLabel,
                     hintText: l10n.syncGDriveClientIdHint,
@@ -960,7 +978,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                 TextField(
                   key: const Key('sync_gdrive_client_secret_field'),
                   controller: _gdriveClientSecretController,
-                  enabled: !_isBusy,
+                  enabled: !isBusy,
                   obscureText: true,
                   decoration: InputDecoration(
                     labelText: l10n.syncGDriveClientSecretLabel,
@@ -1026,7 +1044,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                     if (gdriveTokens == null)
                       FilledButton.icon(
                         key: const Key('sync_gdrive_connect_button'),
-                        onPressed: _isBusy ? null : _handleConnectGoogleDrive,
+                        onPressed: isBusy ? null : _handleConnectGoogleDrive,
                         icon: const Icon(Icons.login_rounded, size: 18),
                         label: Text(l10n.syncGDriveConnectButton),
                       )
@@ -1034,20 +1052,20 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                       OutlinedButton.icon(
                         key: const Key('sync_gdrive_disconnect_button'),
                         onPressed:
-                            _isBusy ? null : _handleDisconnectGoogleDrive,
+                            isBusy ? null : _handleDisconnectGoogleDrive,
                         icon: const Icon(Icons.logout_rounded, size: 18),
                         label: Text(l10n.syncGDriveDisconnectButton),
                       ),
                     OutlinedButton.icon(
                       key: const Key('sync_gdrive_test_button'),
                       onPressed:
-                          _isBusy ? null : _handleTestGoogleDriveConnection,
+                          isBusy ? null : _handleTestGoogleDriveConnection,
                       icon: const Icon(Icons.wifi_tethering_rounded, size: 18),
                       label: Text(l10n.syncTestConnectionButton),
                     ),
                     FilledButton.icon(
                       key: const Key('sync_gdrive_now_button'),
-                      onPressed: _isBusy
+                      onPressed: isBusy
                           ? null
                           : () => _handleSyncNow(SyncMode.googleDrive),
                       icon: const Icon(Icons.sync_rounded, size: 18),
@@ -1057,7 +1075,16 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                 ),
               ],
 
-              if (_isBusy) ...[
+              if (syncRun.isRunning) ...[
+                const SizedBox(height: 14),
+                _SyncProgressPanel(
+                  key: const Key('sync_progress_indicator'),
+                  progress: syncRun.progress,
+                  isCancelling: syncRun.isCancelling,
+                  onCancel: () =>
+                      ref.read(syncRunProvider.notifier).cancelSync(),
+                ),
+              ] else if (isBusy) ...[
                 const SizedBox(height: 14),
                 const LinearProgressIndicator(),
               ],
@@ -1077,7 +1104,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
       ),
       actions: [
         FilledButton(
-          onPressed: _isBusy ? null : () => Navigator.of(context).pop(),
+          onPressed: isBusy ? null : () => Navigator.of(context).pop(),
           child: Text(l10n.commonDone),
         ),
       ],
@@ -1235,5 +1262,115 @@ class _SyncStatusBanner extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _SyncProgressPanel extends StatelessWidget {
+  const _SyncProgressPanel({
+    super.key,
+    required this.progress,
+    required this.isCancelling,
+    required this.onCancel,
+  });
+
+  final SyncProgress? progress;
+  final bool isCancelling;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final subColor =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final phaseLabel = isCancelling
+        ? l10n.syncCancellingLabel
+        : _syncPhaseLabel(l10n, progress?.phase ?? SyncPhase.preparing);
+
+    final totalNb = progress?.totalNotebooks ?? 0;
+    final processedNb = progress?.processedNotebooks ?? 0;
+    final counterText = totalNb > 0
+        ? l10n.syncNotebookProgressCounter(processedNb, totalNb)
+        : null;
+    final currentTitle = progress?.currentNotebookTitle;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF131822) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isDark ? const Color(0xFF283244) : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      phaseLabel,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (counterText != null ||
+                        (currentTitle != null && currentTitle.isNotEmpty))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          [
+                            ?counterText,
+                            if (currentTitle != null &&
+                                currentTitle.isNotEmpty)
+                              currentTitle,
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, color: subColor),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                key: const Key('sync_cancel_button'),
+                onPressed: isCancelling ? null : onCancel,
+                icon: const Icon(Icons.close_rounded, size: 16),
+                label: Text(l10n.syncCancelButton),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          LinearProgressIndicator(value: progress?.fraction),
+        ],
+      ),
+    );
+  }
+}
+
+String _syncPhaseLabel(AppLocalizations l10n, SyncPhase phase) {
+  switch (phase) {
+    case SyncPhase.preparing:
+      return l10n.syncPhasePreparing;
+    case SyncPhase.scanningLocal:
+      return l10n.syncPhaseScanningLocal;
+    case SyncPhase.fetchingRemote:
+      return l10n.syncPhaseFetchingRemote;
+    case SyncPhase.syncingNotebooks:
+      return l10n.syncPhaseSyncingNotebooks;
+    case SyncPhase.finalizing:
+      return l10n.syncPhaseFinalizing;
+    case SyncPhase.cancelled:
+      return l10n.syncPhaseCancelled;
+    case SyncPhase.completed:
+      return l10n.syncPhaseCompleted;
   }
 }

@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -6,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_notes/app/app.dart';
 import 'package:ink_notes/core/ink_engine/ink_engine.dart';
+import 'package:ink_notes/core/logging/local_log_service.dart';
 import 'package:ink_notes/features/library/data/library_repository.dart';
 import 'package:ink_notes/features/library/data/local_database.dart'
     show LocalDatabase;
@@ -19,6 +22,7 @@ import 'package:ink_notes/features/sync/data/inkpack_service.dart';
 import 'package:ink_notes/features/sync/data/local_folder_sync_provider.dart';
 import 'package:ink_notes/features/sync/data/manifest_sync_engine.dart';
 import 'package:ink_notes/features/sync/data/sync_preferences_store.dart';
+import 'package:ink_notes/features/sync/domain/notebook_manifest.dart';
 import 'package:ink_notes/features/sync/domain/notebook_tombstone.dart';
 import 'package:ink_notes/features/sync/presentation/widgets/sync_settings_dialog.dart';
 import 'package:ink_notes/features/sync/state/sync_providers.dart';
@@ -907,6 +911,344 @@ void main() {
         expect(
           (await device.repo.tombstoneStore.loadAll()).containsKey(nb.id),
           isFalse,
+        );
+      },
+    );
+  });
+
+  group('Group 4: Deterministic HLC Ordering & Clock-Skew Protection', () {
+    test(
+      'HlcTimestamp serializes cleanly, breaks physical ties via logical counter & nodeId, and decodes legacy manifests/tombstones without HLC',
+      () {
+        // 1. HlcTimestamp round-trip & total order (physical -> logical -> nodeId).
+        const h1 = HlcTimestamp(physicalMs: 1700000000000, logical: 0, nodeId: 'dev-a');
+        const h2 = HlcTimestamp(physicalMs: 1700000000000, logical: 1, nodeId: 'dev-a');
+        const h3 = HlcTimestamp(physicalMs: 1700000000000, logical: 1, nodeId: 'dev-b');
+        const h4 = HlcTimestamp(physicalMs: 1700000000001, logical: 0, nodeId: 'dev-a');
+
+        expect(HlcTimestamp.tryFromJson(h2.toJson()), h2);
+        expect(h1.compareTo(h2), lessThan(0));
+        expect(h2.compareTo(h3), lessThan(0));
+        expect(h3.compareTo(h4), lessThan(0));
+
+        // 2. Monotonic tick & receive with maxPhysicalMs clamping.
+        final tickedSameMs = HlcTimestamp.tick(
+          nowUtcMs: 1700000000000,
+          nodeId: 'dev-a',
+          previous: h1,
+        );
+        expect(tickedSameMs, h2);
+
+        final tickedFutureMs = HlcTimestamp.tick(
+          nowUtcMs: 1700000005000,
+          nodeId: 'dev-a',
+          previous: h2,
+        );
+        expect(tickedFutureMs.physicalMs, 1700000005000);
+        expect(tickedFutureMs.logical, 0);
+
+        final skewedRemote = const HlcTimestamp(
+          physicalMs: 1700009999000,
+          logical: 4,
+          nodeId: 'dev-skewed',
+        );
+        final clampedReceive = HlcTimestamp.receive(
+          nowUtcMs: 1700000000000,
+          nodeId: 'dev-local',
+          remote: skewedRemote,
+          local: h1,
+          maxPhysicalMs: 1700000000000,
+        );
+        expect(clampedReceive.physicalMs, 1700000000000);
+        expect(clampedReceive.logical, 5);
+
+        // 3. Backwards-compatible decoding of legacy manifest JSON (no hlc/revision).
+        final legacyManifestJson = jsonEncode(<String, Object?>{
+          'schemaVersion': 1,
+          'notebookId': 'nb-legacy-1',
+          'title': 'Legacy Notes',
+          'createdAt': '2025-01-01T10:00:00.000Z',
+          'updatedAt': '2025-01-01T12:00:00.000Z',
+          'pages': const <Object?>[],
+          'assetHashes': const <String, String>{},
+        });
+        final parsedLegacyManifest = NotebookManifest.decodeJson(
+          legacyManifestJson,
+        );
+        expect(parsedLegacyManifest.notebookId, 'nb-legacy-1');
+        expect(parsedLegacyManifest.hlc, isNull);
+        expect(parsedLegacyManifest.revision, isNull);
+
+        // 4. Backwards-compatible decoding of legacy tombstone JSON (no hlc).
+        final legacyTombstoneJson = jsonEncode(<String, Object?>{
+          'schemaVersion': 1,
+          'notebookId': 'nb-legacy-1',
+          'deletedAtUtcMs': DateTime.utc(2025, 1, 1, 13, 0).millisecondsSinceEpoch,
+          'deviceId': 'old-device',
+        });
+        final parsedLegacyTombstone = NotebookTombstone.decodeJson(
+          legacyTombstoneJson,
+        );
+        expect(parsedLegacyTombstone.notebookId, 'nb-legacy-1');
+        expect(parsedLegacyTombstone.hlc, isNull);
+
+        // Fallback ordering works cleanly when comparing legacy payloads.
+        expect(
+          NotebookManifest.compareManifestToTombstone(
+            parsedLegacyManifest,
+            parsedLegacyTombstone,
+          ),
+          lessThan(0),
+        );
+
+        // HLC tie-breaking between equal-millisecond manifest & tombstone.
+        final equalMs = DateTime.utc(2025, 6, 1, 12, 0).millisecondsSinceEpoch;
+        final manifestTie = parsedLegacyManifest.copyWith(
+          updatedAt: DateTime.fromMillisecondsSinceEpoch(equalMs, isUtc: true),
+          hlc: HlcTimestamp(physicalMs: equalMs, logical: 2, nodeId: 'dev-a'),
+          revision: 3,
+        );
+        final tombstoneTie = NotebookTombstone(
+          notebookId: 'nb-legacy-1',
+          deletedAtUtcMs: equalMs,
+          deviceId: 'dev-b',
+          hlc: HlcTimestamp(physicalMs: equalMs, logical: 1, nodeId: 'dev-b'),
+        );
+        expect(
+          NotebookManifest.compareManifestToTombstone(manifestTie, tombstoneTie),
+          greaterThan(0),
+        );
+
+        // Re-encoding with HLC & revision round-trips losslessly.
+        final roundTrippedManifest = NotebookManifest.decodeJson(
+          manifestTie.encodeJson(),
+        );
+        expect(roundTrippedManifest.hlc, manifestTie.hlc);
+        expect(roundTrippedManifest.revision, 3);
+
+        final roundTrippedTombstone = NotebookTombstone.decodeJson(
+          tombstoneTie.encodeJson(),
+        );
+        expect(roundTrippedTombstone.hlc, tombstoneTie.hlc);
+      },
+    );
+
+    test(
+      'Future-skewed remote tombstone (>5 min ahead) emits SyncWarning + LocalLogService WARN and does NOT trash active local notebook',
+      () async {
+        final deviceB = await _TestDevice.create('inknotes_skew_tomb_b_');
+        final sharedRemoteDir = await Directory.systemTemp.createTemp(
+          'inknotes_skew_tomb_remote_',
+        );
+        final logRoot = await Directory.systemTemp.createTemp(
+          'inknotes_skew_tomb_logs_',
+        );
+        addTearDown(() async {
+          await deviceB.dispose();
+          await _deleteTempDirSafely(sharedRemoteDir);
+          await _deleteTempDirSafely(logRoot);
+        });
+
+        final fixedNow = DateTime.utc(2026, 6, 15, 12, 0, 0);
+        final logger = LocalLogService(
+          rootDirectory: logRoot,
+          clock: () => fixedNow,
+        );
+        final engine = ManifestSyncEngine(
+          repository: deviceB.repo,
+          storage: deviceB.storage,
+          clock: () => fixedNow,
+          maxClockSkew: const Duration(minutes: 5),
+          logger: logger,
+          nodeId: 'device-b',
+        );
+        final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
+
+        // Device B has an active notebook with valuable ink strokes.
+        final nb = await deviceB.repo.createNotebook(title: 'Important Thesis');
+        final page = (await deviceB.repo.getActivePages(nb.id)).single;
+        await deviceB.repo.savePageInk(
+          notebookId: nb.id,
+          pageId: page.id,
+          strokes: <Stroke>[_sampleStroke('thesis-stroke-1')],
+        );
+
+        // A remote device with a clock +20 minutes in the future uploads a
+        // tombstone for this notebook.
+        final skewedDeleteMs =
+            fixedNow.add(const Duration(minutes: 20)).millisecondsSinceEpoch;
+        final skewedTombstone = NotebookTombstone(
+          notebookId: nb.id,
+          deletedAtUtcMs: skewedDeleteMs,
+          deviceId: 'skewed-device',
+          hlc: HlcTimestamp(
+            physicalMs: skewedDeleteMs,
+            logical: 0,
+            nodeId: 'skewed-device',
+          ),
+        );
+        await provider.uploadFile(
+          NotebookTombstone.remotePathFor(nb.id),
+          Uint8List.fromList(utf8.encode(skewedTombstone.encodeJson())),
+        );
+
+        final report = await engine.syncWith(provider);
+        expect(report.hasErrors, isFalse);
+        expect(report.deletedNotebooks, 0);
+        expect(report.hasWarnings, isTrue);
+        expect(report.clockSkewWarningsCount, 1);
+        expect(
+          report.warnings.single.kind,
+          SyncWarningKind.clockSkewTombstone,
+        );
+        expect(report.warnings.single.notebookId, nb.id);
+
+        // LocalLogService recorded a WARN entry for the clock skew.
+        final logText = await logger.readLogs();
+        expect(logText, contains('[WARN]'));
+        expect(logText, contains('Clock skew detected'));
+        expect(logText, contains(nb.id));
+
+        // Active local notebook & strokes remain completely intact (NOT trashed).
+        final activeNotebooks = await deviceB.repo.getAllActiveNotebooks();
+        expect(activeNotebooks, hasLength(1));
+        expect(activeNotebooks.single.id, nb.id);
+        expect(await deviceB.repo.getTrashedNotebooks(), isEmpty);
+        final intactStrokes = await deviceB.repo.loadPageInk(
+          (await deviceB.repo.getActivePages(nb.id)).single,
+        );
+        expect(intactStrokes.map((s) => s.id), <String>['thesis-stroke-1']);
+
+        // Local tombstone store was NOT poisoned by the future-skewed tombstone.
+        expect(
+          (await deviceB.repo.tombstoneStore.loadAll()).containsKey(nb.id),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'Future-skewed remote manifest (>5 min ahead) warns, logs WARN, protects local page as conflict instead of blind overwrite, and clamps committed HLC',
+      () async {
+        final deviceA = await _TestDevice.create('inknotes_skew_mf_a_');
+        final deviceB = await _TestDevice.create('inknotes_skew_mf_b_');
+        final sharedRemoteDir = await Directory.systemTemp.createTemp(
+          'inknotes_skew_mf_remote_',
+        );
+        final logRoot = await Directory.systemTemp.createTemp(
+          'inknotes_skew_mf_logs_',
+        );
+        addTearDown(() async {
+          await deviceA.dispose();
+          await deviceB.dispose();
+          await _deleteTempDirSafely(sharedRemoteDir);
+          await _deleteTempDirSafely(logRoot);
+        });
+
+        final fixedNow = DateTime.utc(2026, 6, 15, 12, 0, 0);
+        final skewedFuture = fixedNow.add(const Duration(minutes: 30));
+
+        final loggerB = LocalLogService(
+          rootDirectory: logRoot,
+          clock: () => fixedNow,
+        );
+        final engineA = ManifestSyncEngine(
+          repository: deviceA.repo,
+          storage: deviceA.storage,
+          clock: () => fixedNow,
+          nodeId: 'device-a',
+        );
+        final engineB = ManifestSyncEngine(
+          repository: deviceB.repo,
+          storage: deviceB.storage,
+          clock: () => fixedNow,
+          maxClockSkew: const Duration(minutes: 5),
+          logger: loggerB,
+          nodeId: 'device-b',
+        );
+        final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
+
+        // 1. Create baseline notebook on A, sync to B (both at fixedNow).
+        final nb = await deviceA.repo.createNotebook(title: 'Lab Report');
+        final page = (await deviceA.repo.getActivePages(nb.id)).single;
+        await deviceA.repo.savePageInk(
+          notebookId: nb.id,
+          pageId: page.id,
+          strokes: <Stroke>[_sampleStroke('baseline-stroke')],
+        );
+        await engineA.syncWith(provider);
+        await engineB.syncWith(provider);
+
+        // 2. Device A edits the page and uploads a manifest stamped +30 minutes
+        //    in the future (simulating a severely skewed remote device).
+        await deviceA.repo.savePageInk(
+          notebookId: nb.id,
+          pageId: page.id,
+          strokes: <Stroke>[_sampleStroke('skewed-remote-stroke', x0: 90)],
+        );
+        final nbA = (await deviceA.repo.getNotebook(nb.id))!;
+        await deviceA.repo.upsertNotebookRecord(
+          nbA.copyWith(title: 'Skewed Remote Title', updatedAt: skewedFuture),
+        );
+        await engineA.syncWith(provider);
+
+        // Verify the remote manifest indeed carries the +30 min timestamp.
+        final remoteManifestBytes = await provider.downloadFile(
+          PageStorageService.relativeManifestPath(nb.id),
+        );
+        final remoteManifest = NotebookManifest.decodeJson(
+          utf8.decode(remoteManifestBytes!),
+        );
+        expect(
+          remoteManifest.maxPhysicalUtcMs,
+          greaterThanOrEqualTo(skewedFuture.millisecondsSinceEpoch - 1000),
+        );
+
+        // 3. Device B syncs -> MUST detect clock skew, log WARN, NOT overwrite
+        //    local title or local page in-place, create non-destructive
+        //    [Conflict] copy, and clamp committed HLC to <= fixedNow.
+        final reportB = await engineB.syncWith(provider);
+        expect(reportB.hasErrors, isFalse);
+        expect(reportB.hasWarnings, isTrue);
+        expect(reportB.clockSkewWarningsCount, 1);
+        expect(
+          reportB.warnings.single.kind,
+          SyncWarningKind.clockSkewManifest,
+        );
+        expect(reportB.conflictsCreated, hasLength(1));
+
+        final logText = await loggerB.readLogs();
+        expect(logText, contains('[WARN]'));
+        expect(logText, contains('Clock skew detected'));
+
+        // Local notebook title was protected against silent overwrite.
+        final nbBAfter = (await deviceB.repo.getNotebook(nb.id))!;
+        expect(nbBAfter.title, 'Lab Report');
+
+        // Local original page still contains baseline-stroke untouched, while
+        // remote strokes are preserved in the [Conflict] copy.
+        final pagesB = await deviceB.repo.getActivePages(nb.id);
+        expect(pagesB, hasLength(2));
+        final origPageB = pagesB.firstWhere((p) => p.id == page.id);
+        expect(
+          (await deviceB.repo.loadPageInk(origPageB)).map((s) => s.id),
+          <String>['baseline-stroke'],
+        );
+        final conflictPageB = pagesB.firstWhere(
+          (p) => p.id == reportB.conflictsCreated.single.conflictPageId,
+        );
+        expect(
+          (await deviceB.repo.loadPageInk(conflictPageB)).map((s) => s.id),
+          <String>['skewed-remote-stroke'],
+        );
+
+        // Committed canonical manifest HLC was clamped (not poisoned by +30m).
+        final savedState = await SyncStateStore(storage: deviceB.storage).load();
+        final committedManifest = savedState[nb.id]!;
+        expect(committedManifest.hlc, isNotNull);
+        expect(
+          committedManifest.hlc!.physicalMs,
+          lessThanOrEqualTo(fixedNow.millisecondsSinceEpoch),
         );
       },
     );

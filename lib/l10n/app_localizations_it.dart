@@ -2321,4 +2321,120 @@ class AppLocalizationsIt extends AppLocalizations {
   String settingsLogsExportError(String error) {
     return 'Impossibile esportare i log diagnostici: $error';
   }
+
+  @override
+  String get settingsVerifyLibraryButton => 'Verifica libreria';
+
+  @override
+  String get settingsRepairLibraryButton => 'Ripara libreria';
+
+  @override
+  String get settingsIntegrityScanning =>
+      'Verifica dell\'integrità della libreria in corso...';
+
+  @override
+  String get settingsIntegrityRepairing =>
+      'Riparazione non distruttiva della libreria in corso...';
+
+  @override
+  String settingsIntegrityHealthy(int notebooks, int pages) {
+    return 'Libreria integra: controllati $notebooks quaderni e $pages pagine, nessun problema trovato.';
+  }
+
+  @override
+  String settingsIntegrityIssuesFound(int count) {
+    return 'Rilevati $count problemi di integrità nella libreria:';
+  }
+
+  @override
+  String settingsIntegrityMissingFiles(int count) {
+    return 'File mancanti: $count';
+  }
+
+  @override
+  String settingsIntegrityOrphanFiles(int count) {
+    return 'File orfani: $count';
+  }
+
+  @override
+  String settingsIntegrityRecoverableCorrupt(int count) {
+    return 'Pagine danneggiate ripristinabili (.bak valido): $count';
+  }
+
+  @override
+  String settingsIntegrityUnrecoverableCorrupt(int count) {
+    return 'Pagine danneggiate non ripristinabili: $count';
+  }
+
+  @override
+  String get settingsIntegrityRepairHint =>
+      'La riparazione è non distruttiva: ripristina le pagine da .bak e sposta i file orfani in quarantena locale.';
+
+  @override
+  String settingsIntegrityRepairSummary(int restored, int quarantined) {
+    return 'Riparazione completata: $restored pagine ripristinate, $quarantined file orfani spostati in quarantena.';
+  }
+
+  @override
+  String settingsIntegrityUnresolvedNotice(int count) {
+    return '$count elementi richiedono ancora attenzione (file mancanti o danneggiati senza backup).';
+  }
+
+  @override
+  String settingsIntegrityError(String error) {
+    return 'Verifica integrità non riuscita: $error';
+  }
+
+  @override
+  String get syncCancelButton => 'Annulla';
+
+  @override
+  String get syncCancellingLabel => 'Annullamento sincronizzazione...';
+
+  @override
+  String get syncPhasePreparing => 'Preparazione sincronizzazione...';
+
+  @override
+  String get syncPhaseScanningLocal => 'Scansione quaderni locali...';
+
+  @override
+  String get syncPhaseFetchingRemote => 'Recupero modifiche remote...';
+
+  @override
+  String get syncPhaseSyncingNotebooks => 'Sincronizzazione quaderni...';
+
+  @override
+  String get syncPhaseFinalizing => 'Finalizzazione sincronizzazione...';
+
+  @override
+  String get syncPhaseCancelled => 'Sincronizzazione annullata.';
+
+  @override
+  String get syncPhaseCompleted => 'Sincronizzazione completata.';
+
+  @override
+  String syncNotebookProgressCounter(int processed, int total) {
+    return '$processed / $total quaderni';
+  }
+
+  @override
+  String get syncCancelledIntact =>
+      'Sincronizzazione annullata. I dati locali sono intatti.';
+
+  @override
+  String syncCancelledPartialSummary(int uploaded, int downloaded) {
+    return 'Sincronizzazione annullata ($uploaded caricati, $downloaded scaricati prima dell\'interruzione).';
+  }
+
+  @override
+  String syncClockSkewWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Avviso: $count elementi remoti avevano orologi molto avanti nel futuro. Le modifiche locali sono state protette.',
+      one: 'Avviso: 1 elemento remoto aveva un orologio molto avanti nel futuro. Le modifiche locali sono state protette.',
+    );
+    return '$_temp0';
+  }
 }

@@ -314,7 +314,12 @@ class LibrarySliverShell extends ConsumerWidget {
           ...notebookSlivers,
           ...folderSlivers,
         ],
-        const SliverToBoxAdapter(child: SizedBox(height: 96)),
+        SliverToBoxAdapter(
+          child: SizedBox(
+            key: const Key('library_bottom_spacer'),
+            height: 96 + MediaQuery.paddingOf(context).bottom,
+          ),
+        ),
       ],
     );
   }

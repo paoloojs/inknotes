@@ -8,6 +8,9 @@ import '../../../shared/platform/app_directories.dart';
 import '../../library/data/library_repository.dart';
 import '../../library/data/page_storage_service.dart';
 import '../../library/domain/notebook.dart';
+import 'notebook_tombstone.dart';
+
+export 'notebook_tombstone.dart' show HlcTimestamp;
 
 /// Computes the lowercase hexadecimal SHA-256 digest of [bytes].
 String computeSha256Hex(List<int> bytes) => sha256.convert(bytes).toString();
@@ -153,6 +156,8 @@ final class NotebookManifest {
     this.isPinned = false,
     required this.createdAt,
     required this.updatedAt,
+    this.hlc,
+    this.revision,
     this.pages = const <ManifestPageEntry>[],
     this.assetHashes = const <String, String>{},
   });
@@ -170,8 +175,69 @@ final class NotebookManifest {
   final bool isPinned;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final HlcTimestamp? hlc;
+  final int? revision;
   final List<ManifestPageEntry> pages;
   final Map<String, String> assetHashes;
+
+  /// Latest UTC millisecond timestamp across notebook [updatedAt] and all
+  /// page [ManifestPageEntry.updatedAt] entries (legacy wall-clock fallback).
+  int get latestTimestampUtcMs {
+    var latest = updatedAt.toUtc().millisecondsSinceEpoch;
+    for (final page in pages) {
+      final pageMs = page.updatedAt.toUtc().millisecondsSinceEpoch;
+      if (pageMs > latest) {
+        latest = pageMs;
+      }
+    }
+    return latest;
+  }
+
+  /// Maximum physical UTC millisecond timestamp claimed by this manifest across
+  /// [latestTimestampUtcMs] and optional [hlc].
+  int get maxPhysicalUtcMs {
+    final latest = latestTimestampUtcMs;
+    final hlcMs = hlc?.physicalMs;
+    if (hlcMs != null && hlcMs > latest) {
+      return hlcMs;
+    }
+    return latest;
+  }
+
+  /// Deterministic ordering between two manifests:
+  /// 1. When both carry [hlc], compares via [HlcTimestamp.compareTo]
+  ///    (`physicalMs` -> `logical` -> `nodeId`).
+  /// 2. If tied, compares monotonic [revision] when both are present.
+  /// 3. Falls back cleanly to [latestTimestampUtcMs] for legacy payloads.
+  static int compareOrder(NotebookManifest a, NotebookManifest b) {
+    final hlcCmp = HlcTimestamp.compareOptional(
+      a: a.hlc,
+      fallbackMsA: a.latestTimestampUtcMs,
+      b: b.hlc,
+      fallbackMsB: b.latestTimestampUtcMs,
+    );
+    if (hlcCmp != 0) return hlcCmp;
+    if (a.revision != null && b.revision != null) {
+      final revCmp = a.revision!.compareTo(b.revision!);
+      if (revCmp != 0) return revCmp;
+    }
+    return a.latestTimestampUtcMs.compareTo(b.latestTimestampUtcMs);
+  }
+
+  /// Deterministic ordering between a [NotebookManifest] and a
+  /// [NotebookTombstone], using HLC metadata when available and falling back
+  /// smoothly to [latestTimestampUtcMs] vs [NotebookTombstone.deletedAtUtcMs]
+  /// for legacy payloads.
+  static int compareManifestToTombstone(
+    NotebookManifest manifest,
+    NotebookTombstone tombstone,
+  ) =>
+      HlcTimestamp.compareOptional(
+        a: manifest.hlc,
+        fallbackMsA: manifest.latestTimestampUtcMs,
+        b: tombstone.hlc,
+        fallbackMsB: tombstone.deletedAtUtcMs,
+      );
 
   NotebookManifest copyWith({
     int? schemaVersion,
@@ -188,6 +254,10 @@ final class NotebookManifest {
     bool? isPinned,
     DateTime? createdAt,
     DateTime? updatedAt,
+    HlcTimestamp? hlc,
+    bool clearHlc = false,
+    int? revision,
+    bool clearRevision = false,
     List<ManifestPageEntry>? pages,
     Map<String, String>? assetHashes,
   }) =>
@@ -207,6 +277,8 @@ final class NotebookManifest {
         isPinned: isPinned ?? this.isPinned,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
+        hlc: clearHlc ? null : (hlc ?? this.hlc),
+        revision: clearRevision ? null : (revision ?? this.revision),
         pages: pages ?? this.pages,
         assetHashes: assetHashes ?? this.assetHashes,
       );
@@ -227,6 +299,8 @@ final class NotebookManifest {
       'isPinned': isPinned,
       'createdAt': createdAt.toUtc().toIso8601String(),
       'updatedAt': updatedAt.toUtc().toIso8601String(),
+      if (hlc != null) 'hlc': hlc!.toJson(),
+      if (revision != null) 'revision': revision,
       'pages': <Map<String, Object?>>[
         for (final page in pages) page.toJson(),
       ],
@@ -306,6 +380,8 @@ final class NotebookManifest {
       isPinned: (json['isPinned'] as bool?) ?? false,
       createdAt: _parseIsoDateTime(json['createdAt']),
       updatedAt: _parseIsoDateTime(json['updatedAt']),
+      hlc: HlcTimestamp.tryFromJson(json['hlc']),
+      revision: _parseOptionalNonNegativeInt(json['revision']),
       pages: pages,
       assetHashes: assetHashes,
     );
@@ -455,4 +531,13 @@ DateTime _parseIsoDateTime(Object? raw) {
     if (parsed != null) return parsed.toUtc();
   }
   return DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+}
+
+int? _parseOptionalNonNegativeInt(Object? raw) {
+  if (raw is int) return raw >= 0 ? raw : null;
+  if (raw is num && raw.isFinite) {
+    final value = raw.toInt();
+    return value >= 0 ? value : null;
+  }
+  return null;
 }

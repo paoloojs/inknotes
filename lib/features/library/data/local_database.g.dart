@@ -27,6 +27,9 @@ class $FoldersTable extends Folders with TableInfo<$FoldersTable, Folder> {
     true,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES folders (id) ON DELETE SET NULL',
+    ),
   );
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
@@ -489,6 +492,9 @@ class $NotebooksTable extends Notebooks
     true,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES folders (id) ON DELETE SET NULL',
+    ),
   );
   static const VerificationMeta _titleMeta = const VerificationMeta('title');
   @override
@@ -1265,6 +1271,9 @@ class $PagesTable extends Pages with TableInfo<$PagesTable, Page> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES notebooks (id) ON DELETE CASCADE',
+    ),
   );
   static const VerificationMeta _pageIndexMeta = const VerificationMeta(
     'pageIndex',
@@ -1977,6 +1986,30 @@ abstract class _$LocalDatabase extends GeneratedDatabase {
     notebooks,
     pages,
   ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'folders',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('folders', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'folders',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('notebooks', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'notebooks',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('pages', kind: UpdateKind.delete)],
+    ),
+  ]);
 }
 
 typedef $$FoldersTableCreateCompanionBuilder = FoldersCompanion Function({
@@ -2000,6 +2033,46 @@ typedef $$FoldersTableUpdateCompanionBuilder = FoldersCompanion Function({
   Value<int> rowid,
 });
 
+final class $$FoldersTableReferences
+    extends BaseReferences<_$LocalDatabase, $FoldersTable, Folder> {
+  $$FoldersTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $FoldersTable _parentIdTable(_$LocalDatabase db) =>
+      db.folders.createAlias('folders__parent_id__folders__id');
+
+  $$FoldersTableProcessedTableManager? get parentId {
+    final $_column = $_itemColumn<String>('parent_id');
+    if ($_column == null) return null;
+    final manager = $$FoldersTableTableManager(
+      $_db,
+      $_db.folders,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_parentIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$NotebooksTable, List<Notebook>>
+  _notebooksRefsTable(_$LocalDatabase db) => MultiTypedResultKey.fromTable(
+    db.notebooks,
+    aliasName: 'folders__id__notebooks__folder_id',
+  );
+
+  $$NotebooksTableProcessedTableManager get notebooksRefs {
+    final manager = $$NotebooksTableTableManager(
+      $_db,
+      $_db.notebooks,
+    ).filter((f) => f.folderId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_notebooksRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
 class $$FoldersTableFilterComposer
     extends Composer<_$LocalDatabase, $FoldersTable> {
   $$FoldersTableFilterComposer({
@@ -2011,11 +2084,6 @@ class $$FoldersTableFilterComposer
   });
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get parentId => $composableBuilder(
-    column: $table.parentId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2043,6 +2111,54 @@ class $$FoldersTableFilterComposer
     column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$FoldersTableFilterComposer get parentId {
+    final $$FoldersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.parentId,
+      referencedTable: $db.folders,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FoldersTableFilterComposer(
+            $db: $db,
+            $table: $db.folders,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> notebooksRefs(
+    Expression<bool> Function($$NotebooksTableFilterComposer f) f,
+  ) {
+    final $$NotebooksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.notebooks,
+      getReferencedColumn: (t) => t.folderId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NotebooksTableFilterComposer(
+            $db: $db,
+            $table: $db.notebooks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$FoldersTableOrderingComposer
@@ -2056,11 +2172,6 @@ class $$FoldersTableOrderingComposer
   });
   ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get parentId => $composableBuilder(
-    column: $table.parentId,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -2088,6 +2199,29 @@ class $$FoldersTableOrderingComposer
     column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$FoldersTableOrderingComposer get parentId {
+    final $$FoldersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.parentId,
+      referencedTable: $db.folders,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FoldersTableOrderingComposer(
+            $db: $db,
+            $table: $db.folders,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$FoldersTableAnnotationComposer
@@ -2101,9 +2235,6 @@ class $$FoldersTableAnnotationComposer
   });
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get parentId =>
-      $composableBuilder(column: $table.parentId, builder: (column) => column);
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
@@ -2119,6 +2250,54 @@ class $$FoldersTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  $$FoldersTableAnnotationComposer get parentId {
+    final $$FoldersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.parentId,
+      referencedTable: $db.folders,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FoldersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.folders,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> notebooksRefs<T extends Object>(
+    Expression<T> Function($$NotebooksTableAnnotationComposer a) f,
+  ) {
+    final $$NotebooksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.notebooks,
+      getReferencedColumn: (t) => t.folderId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NotebooksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.notebooks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$FoldersTableTableManager
@@ -2132,9 +2311,9 @@ class $$FoldersTableTableManager
           $$FoldersTableAnnotationComposer,
           $$FoldersTableCreateCompanionBuilder,
           $$FoldersTableUpdateCompanionBuilder,
-          (Folder, BaseReferences<_$LocalDatabase, $FoldersTable, Folder>),
+          (Folder, $$FoldersTableReferences),
           Folder,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool parentId, bool notebooksRefs})
         > {
   $$FoldersTableTableManager(_$LocalDatabase db, $FoldersTable table)
     : super(
@@ -2191,15 +2370,66 @@ class $$FoldersTableTableManager
               .map(
                 (e) => (
                   e.readTable<$FoldersTable, Folder>(table),
-                  BaseReferences<_$LocalDatabase, $FoldersTable, Folder>(
-                    db,
-                    table,
-                    e,
-                  ),
+                  $$FoldersTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({parentId = false, notebooksRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (notebooksRefs) db.notebooks],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (parentId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.parentId,
+                        referencedTable: $$FoldersTableReferences
+                            ._parentIdTable(db),
+                        referencedColumn: $$FoldersTableReferences
+                            ._parentIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (notebooksRefs)
+                    await $_getPrefetchedDataByColumns<
+                      Folder,
+                      $FoldersTable,
+                      Notebook,
+                      $NotebooksTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$FoldersTableReferences
+                          ._notebooksRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$FoldersTableReferences(db, table, p0).notebooksRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'folder_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
         ),
       );
 }
@@ -2214,9 +2444,9 @@ typedef $$FoldersTableProcessedTableManager =
       $$FoldersTableAnnotationComposer,
       $$FoldersTableCreateCompanionBuilder,
       $$FoldersTableUpdateCompanionBuilder,
-      (Folder, BaseReferences<_$LocalDatabase, $FoldersTable, Folder>),
+      (Folder, $$FoldersTableReferences),
       Folder,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool parentId, bool notebooksRefs})
     >;
 typedef $$NotebooksTableCreateCompanionBuilder = NotebooksCompanion Function({
   required String id,
@@ -2251,6 +2481,47 @@ typedef $$NotebooksTableUpdateCompanionBuilder = NotebooksCompanion Function({
   Value<int> rowid,
 });
 
+final class $$NotebooksTableReferences
+    extends BaseReferences<_$LocalDatabase, $NotebooksTable, Notebook> {
+  $$NotebooksTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $FoldersTable _folderIdTable(_$LocalDatabase db) =>
+      db.folders.createAlias('notebooks__folder_id__folders__id');
+
+  $$FoldersTableProcessedTableManager? get folderId {
+    final $_column = $_itemColumn<String>('folder_id');
+    if ($_column == null) return null;
+    final manager = $$FoldersTableTableManager(
+      $_db,
+      $_db.folders,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_folderIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$PagesTable, List<Page>> _pagesRefsTable(
+    _$LocalDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.pages,
+    aliasName: 'notebooks__id__pages__notebook_id',
+  );
+
+  $$PagesTableProcessedTableManager get pagesRefs {
+    final manager = $$PagesTableTableManager(
+      $_db,
+      $_db.pages,
+    ).filter((f) => f.notebookId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_pagesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
 class $$NotebooksTableFilterComposer
     extends Composer<_$LocalDatabase, $NotebooksTable> {
   $$NotebooksTableFilterComposer({
@@ -2262,11 +2533,6 @@ class $$NotebooksTableFilterComposer
   });
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get folderId => $composableBuilder(
-    column: $table.folderId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2324,6 +2590,54 @@ class $$NotebooksTableFilterComposer
     column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$FoldersTableFilterComposer get folderId {
+    final $$FoldersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.folderId,
+      referencedTable: $db.folders,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FoldersTableFilterComposer(
+            $db: $db,
+            $table: $db.folders,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> pagesRefs(
+    Expression<bool> Function($$PagesTableFilterComposer f) f,
+  ) {
+    final $$PagesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pages,
+      getReferencedColumn: (t) => t.notebookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PagesTableFilterComposer(
+            $db: $db,
+            $table: $db.pages,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$NotebooksTableOrderingComposer
@@ -2337,11 +2651,6 @@ class $$NotebooksTableOrderingComposer
   });
   ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get folderId => $composableBuilder(
-    column: $table.folderId,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -2399,6 +2708,29 @@ class $$NotebooksTableOrderingComposer
     column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$FoldersTableOrderingComposer get folderId {
+    final $$FoldersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.folderId,
+      referencedTable: $db.folders,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FoldersTableOrderingComposer(
+            $db: $db,
+            $table: $db.folders,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$NotebooksTableAnnotationComposer
@@ -2412,9 +2744,6 @@ class $$NotebooksTableAnnotationComposer
   });
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get folderId =>
-      $composableBuilder(column: $table.folderId, builder: (column) => column);
 
   GeneratedColumn<String> get title =>
       $composableBuilder(column: $table.title, builder: (column) => column);
@@ -2460,6 +2789,54 @@ class $$NotebooksTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  $$FoldersTableAnnotationComposer get folderId {
+    final $$FoldersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.folderId,
+      referencedTable: $db.folders,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FoldersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.folders,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> pagesRefs<T extends Object>(
+    Expression<T> Function($$PagesTableAnnotationComposer a) f,
+  ) {
+    final $$PagesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pages,
+      getReferencedColumn: (t) => t.notebookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PagesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.pages,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$NotebooksTableTableManager
@@ -2473,12 +2850,9 @@ class $$NotebooksTableTableManager
           $$NotebooksTableAnnotationComposer,
           $$NotebooksTableCreateCompanionBuilder,
           $$NotebooksTableUpdateCompanionBuilder,
-          (
-            Notebook,
-            BaseReferences<_$LocalDatabase, $NotebooksTable, Notebook>,
-          ),
+          (Notebook, $$NotebooksTableReferences),
           Notebook,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool folderId, bool pagesRefs})
         > {
   $$NotebooksTableTableManager(_$LocalDatabase db, $NotebooksTable table)
     : super(
@@ -2559,15 +2933,66 @@ class $$NotebooksTableTableManager
               .map(
                 (e) => (
                   e.readTable<$NotebooksTable, Notebook>(table),
-                  BaseReferences<_$LocalDatabase, $NotebooksTable, Notebook>(
-                    db,
-                    table,
-                    e,
-                  ),
+                  $$NotebooksTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({folderId = false, pagesRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (pagesRefs) db.pages],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (folderId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.folderId,
+                        referencedTable: $$NotebooksTableReferences
+                            ._folderIdTable(db),
+                        referencedColumn: $$NotebooksTableReferences
+                            ._folderIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (pagesRefs)
+                    await $_getPrefetchedDataByColumns<
+                      Notebook,
+                      $NotebooksTable,
+                      Page,
+                      $PagesTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$NotebooksTableReferences
+                          ._pagesRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$NotebooksTableReferences(db, table, p0).pagesRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'notebook_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
         ),
       );
 }
@@ -2582,9 +3007,9 @@ typedef $$NotebooksTableProcessedTableManager =
       $$NotebooksTableAnnotationComposer,
       $$NotebooksTableCreateCompanionBuilder,
       $$NotebooksTableUpdateCompanionBuilder,
-      (Notebook, BaseReferences<_$LocalDatabase, $NotebooksTable, Notebook>),
+      (Notebook, $$NotebooksTableReferences),
       Notebook,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool folderId, bool pagesRefs})
     >;
 typedef $$PagesTableCreateCompanionBuilder = PagesCompanion Function({
   required String id,
@@ -2617,6 +3042,28 @@ typedef $$PagesTableUpdateCompanionBuilder = PagesCompanion Function({
   Value<int> rowid,
 });
 
+final class $$PagesTableReferences
+    extends BaseReferences<_$LocalDatabase, $PagesTable, Page> {
+  $$PagesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $NotebooksTable _notebookIdTable(_$LocalDatabase db) =>
+      db.notebooks.createAlias('pages__notebook_id__notebooks__id');
+
+  $$NotebooksTableProcessedTableManager get notebookId {
+    final $_column = $_itemColumn<String>('notebook_id')!;
+
+    final manager = $$NotebooksTableTableManager(
+      $_db,
+      $_db.notebooks,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_notebookIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
 class $$PagesTableFilterComposer
     extends Composer<_$LocalDatabase, $PagesTable> {
   $$PagesTableFilterComposer({
@@ -2628,11 +3075,6 @@ class $$PagesTableFilterComposer
   });
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get notebookId => $composableBuilder(
-    column: $table.notebookId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2685,6 +3127,29 @@ class $$PagesTableFilterComposer
     column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$NotebooksTableFilterComposer get notebookId {
+    final $$NotebooksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.notebookId,
+      referencedTable: $db.notebooks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NotebooksTableFilterComposer(
+            $db: $db,
+            $table: $db.notebooks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$PagesTableOrderingComposer
@@ -2698,11 +3163,6 @@ class $$PagesTableOrderingComposer
   });
   ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get notebookId => $composableBuilder(
-    column: $table.notebookId,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -2755,6 +3215,29 @@ class $$PagesTableOrderingComposer
     column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$NotebooksTableOrderingComposer get notebookId {
+    final $$NotebooksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.notebookId,
+      referencedTable: $db.notebooks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NotebooksTableOrderingComposer(
+            $db: $db,
+            $table: $db.notebooks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$PagesTableAnnotationComposer
@@ -2768,11 +3251,6 @@ class $$PagesTableAnnotationComposer
   });
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get notebookId => $composableBuilder(
-    column: $table.notebookId,
-    builder: (column) => column,
-  );
 
   GeneratedColumn<int> get pageIndex =>
       $composableBuilder(column: $table.pageIndex, builder: (column) => column);
@@ -2811,6 +3289,29 @@ class $$PagesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  $$NotebooksTableAnnotationComposer get notebookId {
+    final $$NotebooksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.notebookId,
+      referencedTable: $db.notebooks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NotebooksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.notebooks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$PagesTableTableManager
@@ -2824,9 +3325,9 @@ class $$PagesTableTableManager
           $$PagesTableAnnotationComposer,
           $$PagesTableCreateCompanionBuilder,
           $$PagesTableUpdateCompanionBuilder,
-          (Page, BaseReferences<_$LocalDatabase, $PagesTable, Page>),
+          (Page, $$PagesTableReferences),
           Page,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool notebookId})
         > {
   $$PagesTableTableManager(_$LocalDatabase db, $PagesTable table)
     : super(
@@ -2903,15 +3404,49 @@ class $$PagesTableTableManager
               .map(
                 (e) => (
                   e.readTable<$PagesTable, Page>(table),
-                  BaseReferences<_$LocalDatabase, $PagesTable, Page>(
-                    db,
-                    table,
-                    e,
-                  ),
+                  $$PagesTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({notebookId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (notebookId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.notebookId,
+                        referencedTable: $$PagesTableReferences
+                            ._notebookIdTable(db),
+                        referencedColumn: $$PagesTableReferences
+                            ._notebookIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
         ),
       );
 }
@@ -2926,9 +3461,9 @@ typedef $$PagesTableProcessedTableManager =
       $$PagesTableAnnotationComposer,
       $$PagesTableCreateCompanionBuilder,
       $$PagesTableUpdateCompanionBuilder,
-      (Page, BaseReferences<_$LocalDatabase, $PagesTable, Page>),
+      (Page, $$PagesTableReferences),
       Page,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool notebookId})
     >;
 
 class $LocalDatabaseManager {

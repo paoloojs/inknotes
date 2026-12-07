@@ -7,9 +7,19 @@ import '../data/google_drive_oauth_client.dart';
 import '../data/inkpack_service.dart';
 import '../data/manifest_sync_engine.dart';
 import '../data/sync_preferences_store.dart';
+import '../domain/sync_remote_provider.dart';
 
 export '../data/google_drive_oauth_client.dart'
     show GoogleDriveScope, GoogleDriveTokens;
+export '../data/manifest_sync_engine.dart'
+    show
+        SyncCancellationToken,
+        SyncPhase,
+        SyncProgress,
+        SyncReport,
+        SyncResult,
+        SyncWarning,
+        SyncWarningKind;
 export '../data/sync_preferences_store.dart' show SyncMode, SyncPreferences;
 
 /// Portable `.inkpack` full-library export/import service.
@@ -198,4 +208,117 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
 final syncPreferencesProvider =
     NotifierProvider<SyncPreferencesNotifier, SyncPreferences>(
   SyncPreferencesNotifier.new,
+);
+
+/// Ephemeral runtime state for an active or recently finished user-triggered
+/// sync pass.
+final class SyncRunState {
+  const SyncRunState({
+    this.isRunning = false,
+    this.progress,
+    this.lastReport,
+    this.isCancelling = false,
+  });
+
+  final bool isRunning;
+  final SyncProgress? progress;
+  final SyncReport? lastReport;
+  final bool isCancelling;
+
+  SyncRunState copyWith({
+    bool? isRunning,
+    SyncProgress? progress,
+    bool clearProgress = false,
+    SyncReport? lastReport,
+    bool clearLastReport = false,
+    bool? isCancelling,
+  }) =>
+      SyncRunState(
+        isRunning: isRunning ?? this.isRunning,
+        progress: clearProgress ? null : (progress ?? this.progress),
+        lastReport: clearLastReport ? null : (lastReport ?? this.lastReport),
+        isCancelling: isCancelling ?? this.isCancelling,
+      );
+}
+
+/// Coordinates user-initiated sync execution, incremental [SyncProgress]
+/// reporting, and cooperative cancellation via [SyncCancellationToken].
+///
+/// Offline-first invariant: [build] NEVER initiates network traffic or timers.
+final class SyncRunNotifier extends Notifier<SyncRunState> {
+  SyncCancellationToken? _activeToken;
+
+  @override
+  SyncRunState build() => const SyncRunState();
+
+  /// Active [SyncProgress] snapshot while a sync pass is running, else `null`.
+  SyncProgress? get activeProgress => state.progress;
+
+  /// Whether a sync pass is currently running.
+  bool get isSyncing => state.isRunning;
+
+  /// Requests cooperative cancellation of the currently running sync pass.
+  void cancelSync() {
+    final token = _activeToken;
+    if (token == null || token.isCancelled) return;
+    token.cancel();
+    if (ref.mounted) {
+      state = state.copyWith(isCancelling: true);
+    }
+  }
+
+  /// Runs one manual sync pass against [provider], streaming [SyncProgress]
+  /// into [state] and honoring cooperative cancellation via [cancelSync].
+  Future<SyncReport> runSync(SyncRemoteProvider provider) async {
+    if (state.isRunning) {
+      throw StateError('A sync operation is already in progress.');
+    }
+
+    final engine = ref.read(manifestSyncEngineProvider);
+    final token = SyncCancellationToken();
+    _activeToken = token;
+
+    state = const SyncRunState(
+      isRunning: true,
+      progress: SyncProgress(phase: SyncPhase.preparing),
+      isCancelling: false,
+    );
+
+    try {
+      final report = await engine.syncWith(
+        provider,
+        onProgress: (progress) {
+          if (!ref.mounted) return;
+          state = state.copyWith(progress: progress);
+        },
+        cancellationToken: token,
+      );
+      if (ref.mounted) {
+        state = SyncRunState(
+          isRunning: false,
+          progress: null,
+          lastReport: report,
+          isCancelling: false,
+        );
+      }
+      return report;
+    } catch (_) {
+      if (ref.mounted) {
+        state = state.copyWith(
+          isRunning: false,
+          clearProgress: true,
+          isCancelling: false,
+        );
+      }
+      rethrow;
+    } finally {
+      if (identical(_activeToken, token)) {
+        _activeToken = null;
+      }
+    }
+  }
+}
+
+final syncRunProvider = NotifierProvider<SyncRunNotifier, SyncRunState>(
+  SyncRunNotifier.new,
 );

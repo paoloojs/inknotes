@@ -14,6 +14,8 @@ import '../../../editor/domain/stylus_gesture_policy.dart';
 import '../../../editor/state/editor_providers.dart';
 import '../../../updates/data/update_checker_service.dart';
 import '../../../updates/state/update_checker_providers.dart';
+import '../../data/library_integrity_service.dart';
+import '../../state/library_providers.dart';
 
 /// Clean Settings dialog allowing the user to switch the app ThemeMode
 /// (Dark, Light, System), app Language (System, English, Italiano), configure
@@ -27,6 +29,7 @@ class SettingsDialog extends ConsumerStatefulWidget {
     this.onLaunchReleaseUrl,
     this.logService,
     this.onExportLogs,
+    this.integrityService,
   });
 
   final VoidCallback onOpenBackups;
@@ -35,6 +38,7 @@ class SettingsDialog extends ConsumerStatefulWidget {
   final LocalLogService? logService;
   final Future<String?> Function(Uint8List bytes, String suggestedFileName)?
       onExportLogs;
+  final LibraryIntegrityService? integrityService;
 
   @override
   ConsumerState<SettingsDialog> createState() => _SettingsDialogState();
@@ -50,6 +54,82 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   bool _isExportingLogs = false;
   String? _logExportMessage;
   _LogExportBannerTone _logExportTone = _LogExportBannerTone.info;
+
+  bool _isVerifyingLibrary = false;
+  bool _isRepairingLibrary = false;
+  LibraryIntegrityReport? _integrityReport;
+  LibraryIntegrityRepairResult? _integrityRepairResult;
+  String? _integrityError;
+
+  LibraryIntegrityService _resolveIntegrityService() {
+    final injected = widget.integrityService;
+    if (injected != null) return injected;
+    return LibraryIntegrityService(
+      database: ref.read(localDatabaseProvider),
+      directories: ref.read(appDirectoriesProvider),
+      storage: ref.read(pageStorageServiceProvider),
+      logService: widget.logService ?? LocalLogService.instance,
+    );
+  }
+
+  Future<void> _handleVerifyLibrary() async {
+    if (_isVerifyingLibrary || _isRepairingLibrary) return;
+    setState(() {
+      _isVerifyingLibrary = true;
+      _integrityError = null;
+      _integrityRepairResult = null;
+    });
+    try {
+      final service = _resolveIntegrityService();
+      final report = await service.scan();
+      if (!mounted) return;
+      setState(() {
+        _integrityReport = report;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _integrityError = '$e';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isVerifyingLibrary = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _handleRepairLibrary() async {
+    if (_isVerifyingLibrary || _isRepairingLibrary) return;
+    final currentReport = _integrityReport;
+    if (currentReport == null || !currentReport.hasRepairableIssues) return;
+    setState(() {
+      _isRepairingLibrary = true;
+      _integrityError = null;
+    });
+    try {
+      final service = _resolveIntegrityService();
+      final repairResult = await service.repair(report: currentReport);
+      final updatedReport = await service.scan();
+      if (!mounted) return;
+      setState(() {
+        _integrityRepairResult = repairResult;
+        _integrityReport = updatedReport;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _integrityError = '$e';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isRepairingLibrary = false;
+        });
+      }
+    }
+  }
 
   Future<void> _handleCheckForUpdates(String currentVersion) async {
     if (_isCheckingUpdates) return;
@@ -518,11 +598,25 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                 style: TextStyle(fontSize: 11.5, color: subColor),
               ),
               const SizedBox(height: 10),
-              OutlinedButton.icon(
-                key: const Key('settings_export_logs_button'),
-                onPressed: _isExportingLogs ? null : _handleExportLogs,
-                icon: const Icon(Icons.description_outlined, size: 18),
-                label: Text(l10n.settingsExportLogsButton),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('settings_export_logs_button'),
+                    onPressed: _isExportingLogs ? null : _handleExportLogs,
+                    icon: const Icon(Icons.description_outlined, size: 18),
+                    label: Text(l10n.settingsExportLogsButton),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('settings_verify_library_button'),
+                    onPressed: (_isVerifyingLibrary || _isRepairingLibrary)
+                        ? null
+                        : _handleVerifyLibrary,
+                    icon: const Icon(Icons.verified_outlined, size: 18),
+                    label: Text(l10n.settingsVerifyLibraryButton),
+                  ),
+                ],
               ),
               if (_logExportMessage != null) ...[
                 const SizedBox(height: 10),
@@ -530,6 +624,22 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                   key: const Key('settings_export_logs_status_banner'),
                   message: _logExportMessage!,
                   tone: _logExportTone,
+                ),
+              ],
+              if (_isVerifyingLibrary ||
+                  _isRepairingLibrary ||
+                  _integrityReport != null ||
+                  _integrityRepairResult != null ||
+                  _integrityError != null) ...[
+                const SizedBox(height: 10),
+                _LibraryIntegrityBanner(
+                  key: const Key('settings_integrity_status_banner'),
+                  isScanning: _isVerifyingLibrary,
+                  isRepairing: _isRepairingLibrary,
+                  report: _integrityReport,
+                  repairResult: _integrityRepairResult,
+                  errorMessage: _integrityError,
+                  onRepair: _handleRepairLibrary,
                 ),
               ],
             ],
@@ -938,6 +1048,213 @@ class _LogExportStatusBanner extends StatelessWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LibraryIntegrityBanner extends StatelessWidget {
+  const _LibraryIntegrityBanner({
+    super.key,
+    required this.isScanning,
+    required this.isRepairing,
+    required this.report,
+    required this.repairResult,
+    required this.errorMessage,
+    required this.onRepair,
+  });
+
+  final bool isScanning;
+  final bool isRepairing;
+  final LibraryIntegrityReport? report;
+  final LibraryIntegrityRepairResult? repairResult;
+  final String? errorMessage;
+  final VoidCallback onRepair;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final strings = AppLocalizations.of(context)!;
+
+    if (isScanning || isRepairing) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF131822) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isDark ? const Color(0xFF283244) : const Color(0xFFE2E8F0),
+          ),
+        ),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                isRepairing
+                    ? strings.settingsIntegrityRepairing
+                    : strings.settingsIntegrityScanning,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? const Color(0xFFCBD5E1)
+                      : const Color(0xFF334155),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (errorMessage != null) {
+      return _LogExportStatusBanner(
+        message: strings.settingsIntegrityError(errorMessage!),
+        tone: _LogExportBannerTone.error,
+      );
+    }
+
+    final currentReport = report;
+    final currentRepair = repairResult;
+    if (currentReport == null && currentRepair == null) {
+      return const SizedBox.shrink();
+    }
+
+    final isHealthy = currentReport?.isHealthy ?? false;
+    final bg = isHealthy
+        ? (isDark ? const Color(0xFF0F291E) : const Color(0xFFECFDF5))
+        : (isDark ? const Color(0xFF2B210B) : const Color(0xFFFFFBEB));
+    final border = isHealthy
+        ? (isDark ? const Color(0xFF166534) : const Color(0xFFA7F3D0))
+        : (isDark ? const Color(0xFF92400E) : const Color(0xFFFDE68A));
+    final fg = isHealthy
+        ? (isDark ? const Color(0xFF86EFAC) : const Color(0xFF065F46))
+        : (isDark ? const Color(0xFFFCD34D) : const Color(0xFF92400E));
+    final subColor =
+        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (currentRepair != null) ...[
+            Row(
+              key: const Key('settings_integrity_repair_summary'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.build_circle_outlined,
+                  size: 17,
+                  color: fg,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        strings.settingsIntegrityRepairSummary(
+                          currentRepair.restoredPages.length,
+                          currentRepair.quarantinedOrphans.length,
+                        ),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: fg,
+                        ),
+                      ),
+                      if (currentRepair.hasUnresolvedIssues) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          strings.settingsIntegrityUnresolvedNotice(
+                            currentRepair.totalUnresolved,
+                          ),
+                          style: TextStyle(fontSize: 11.5, color: subColor),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (currentReport != null) const SizedBox(height: 8),
+          ],
+          if (currentReport != null)
+            Column(
+              key: const Key('settings_integrity_scan_summary'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      isHealthy
+                          ? Icons.check_circle_outline_rounded
+                          : Icons.warning_amber_rounded,
+                      size: 17,
+                      color: fg,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isHealthy
+                            ? strings.settingsIntegrityHealthy(
+                                currentReport.checkedNotebooks,
+                                currentReport.checkedPages,
+                              )
+                            : strings.settingsIntegrityIssuesFound(
+                                currentReport.totalIssues,
+                              ),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: fg,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (currentReport.hasIssues) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '• ${strings.settingsIntegrityMissingFiles(currentReport.missingFiles.length)}\n'
+                    '• ${strings.settingsIntegrityOrphanFiles(currentReport.orphanFiles.length)}\n'
+                    '• ${strings.settingsIntegrityRecoverableCorrupt(currentReport.recoverableCorruptPages.length)}\n'
+                    '• ${strings.settingsIntegrityUnrecoverableCorrupt(currentReport.unrecoverableCorruptPages.length)}',
+                    style: TextStyle(fontSize: 11.5, color: subColor),
+                  ),
+                ],
+                if (currentReport.hasRepairableIssues) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    strings.settingsIntegrityRepairHint,
+                    style: TextStyle(fontSize: 11, color: subColor),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    key: const Key('settings_repair_library_button'),
+                    onPressed: onRepair,
+                    icon: const Icon(Icons.healing_outlined, size: 16),
+                    label: Text(strings.settingsRepairLibraryButton),
+                  ),
+                ],
+              ],
+            ),
         ],
       ),
     );

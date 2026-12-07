@@ -17,6 +17,9 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
+env:
+  FLUTTER_VERSION: '3.50.1'
+
 jobs:
   analyze-and-test:
     name: Analyze & Test (Ubuntu)
@@ -34,6 +37,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 
@@ -61,7 +65,73 @@ jobs:
         run: flutter analyze --no-pub
 
       - name: Run unit & widget tests (with coverage)
-        run: flutter test --coverage
+        shell: bash
+        run: |
+          set -euo pipefail
+          report_file="${RUNNER_TEMP:-/tmp}/flutter-test-results.jsonl"
+          rm -f "${report_file}"
+
+          test_exit=0
+          flutter test --coverage --reporter=expanded --file-reporter="json:${report_file}" || test_exit=$?
+
+          python3 - "${report_file}" "${test_exit}" "${FLUTTER_VERSION:-unknown}" "${GITHUB_STEP_SUMMARY:-}" <<'PY'
+          import json
+          import os
+          import sys
+
+          report_path, exit_str, flutter_ver, summary_path = sys.argv[1:5]
+          exit_code = int(exit_str)
+          passed = failed = skipped = 0
+          has_report = os.path.isfile(report_path) and os.path.getsize(report_path) > 0
+
+          if has_report:
+              with open(report_path, "r", encoding="utf-8", errors="replace") as fh:
+                  for raw in fh:
+                      line = raw.strip()
+                      if not line:
+                          continue
+                      try:
+                          ev = json.loads(line)
+                      except json.JSONDecodeError:
+                          continue
+                      if ev.get("type") != "testDone":
+                          continue
+                      hidden = bool(ev.get("hidden", False))
+                      if ev.get("skipped"):
+                          if not hidden:
+                              skipped += 1
+                      elif ev.get("result") == "success":
+                          if not hidden:
+                              passed += 1
+                      else:
+                          failed += 1
+
+          total = passed + failed + skipped
+          status = "Passed" if exit_code == 0 else f"Failed (exit code {exit_code})"
+
+          if has_report:
+              print(f"Executed tests: {passed} passed, {failed} failed, {skipped} skipped ({total} total)")
+              if exit_code == 0 and total == 0:
+                  print("::warning::Test runner exited 0 but executed 0 tests.")
+          else:
+              print(f"::warning::Executed tests: unavailable (exit code {exit_code}, no JSON test report produced).")
+
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as out:
+                  out.write("## Test Execution Summary\n\n")
+                  out.write(f"- **Flutter SDK:** `{flutter_ver}` (`stable`)\n")
+                  out.write(f"- **Status:** {status}\n")
+                  if has_report:
+                      out.write(
+                          f"- **Executed tests:** `{passed}` passed, `{failed}` failed, "
+                          f"`{skipped}` skipped (`{total}` total)\n\n"
+                      )
+                  else:
+                      out.write("- **Executed tests:** unavailable (no JSON test report produced)\n\n")
+          PY
+
+          rm -f "${report_file}"
+          exit "${test_exit}"
 
       - name: Publish line-coverage summary
         if: ${{ !cancelled() }}
@@ -138,6 +208,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 
@@ -163,15 +234,53 @@ jobs:
       - name: Build Windows (debug)
         run: flutter build windows --debug
 
+  android-verify:
+    name: Verify & Build (Android Debug)
+    if: >-
+      github.event_name == 'pull_request' ||
+      github.event_name == 'push' ||
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch'
+    needs: analyze-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate localizations
+        run: flutter gen-l10n
+
+      - name: Build Android APK (debug)
+        run: flutter build apk --debug
+
   build-desktop:
     name: Build Desktop (${{ matrix.os }})
-    if: github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch'
     needs: analyze-and-test
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        # Windows debug build is covered by windows-verify on workflow_dispatch.
+        # Windows debug build is covered by windows-verify on schedule and workflow_dispatch.
         include:
           - os: ubuntu-latest
             platform: linux
@@ -191,6 +300,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 

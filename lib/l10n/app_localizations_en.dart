@@ -2307,4 +2307,118 @@ class AppLocalizationsEn extends AppLocalizations {
   String settingsLogsExportError(String error) {
     return 'Could not export diagnostic logs: $error';
   }
+
+  @override
+  String get settingsVerifyLibraryButton => 'Verify library';
+
+  @override
+  String get settingsRepairLibraryButton => 'Repair library';
+
+  @override
+  String get settingsIntegrityScanning => 'Verifying library integrity...';
+
+  @override
+  String get settingsIntegrityRepairing =>
+      'Repairing library non-destructively...';
+
+  @override
+  String settingsIntegrityHealthy(int notebooks, int pages) {
+    return 'Library healthy: checked $notebooks notebooks and $pages pages with 0 issues.';
+  }
+
+  @override
+  String settingsIntegrityIssuesFound(int count) {
+    return 'Found $count library integrity issue(s):';
+  }
+
+  @override
+  String settingsIntegrityMissingFiles(int count) {
+    return 'Missing files: $count';
+  }
+
+  @override
+  String settingsIntegrityOrphanFiles(int count) {
+    return 'Orphan files: $count';
+  }
+
+  @override
+  String settingsIntegrityRecoverableCorrupt(int count) {
+    return 'Recoverable corrupt pages (valid .bak): $count';
+  }
+
+  @override
+  String settingsIntegrityUnrecoverableCorrupt(int count) {
+    return 'Unrecoverable corrupt pages: $count';
+  }
+
+  @override
+  String get settingsIntegrityRepairHint =>
+      'Repair is non-destructive: restores pages from .bak and archives orphan files to local quarantine.';
+
+  @override
+  String settingsIntegrityRepairSummary(int restored, int quarantined) {
+    return 'Repair complete: $restored page(s) restored, $quarantined orphan file(s) archived to quarantine.';
+  }
+
+  @override
+  String settingsIntegrityUnresolvedNotice(int count) {
+    return '$count item(s) still require attention (missing or corrupt without backup).';
+  }
+
+  @override
+  String settingsIntegrityError(String error) {
+    return 'Library integrity check failed: $error';
+  }
+
+  @override
+  String get syncCancelButton => 'Cancel';
+
+  @override
+  String get syncCancellingLabel => 'Cancelling sync...';
+
+  @override
+  String get syncPhasePreparing => 'Preparing sync...';
+
+  @override
+  String get syncPhaseScanningLocal => 'Scanning local notebooks...';
+
+  @override
+  String get syncPhaseFetchingRemote => 'Fetching remote changes...';
+
+  @override
+  String get syncPhaseSyncingNotebooks => 'Syncing notebooks...';
+
+  @override
+  String get syncPhaseFinalizing => 'Finalizing sync...';
+
+  @override
+  String get syncPhaseCancelled => 'Sync cancelled.';
+
+  @override
+  String get syncPhaseCompleted => 'Sync completed.';
+
+  @override
+  String syncNotebookProgressCounter(int processed, int total) {
+    return '$processed / $total notebooks';
+  }
+
+  @override
+  String get syncCancelledIntact => 'Sync cancelled. Local data is intact.';
+
+  @override
+  String syncCancelledPartialSummary(int uploaded, int downloaded) {
+    return 'Sync cancelled ($uploaded uploaded, $downloaded downloaded before stopping).';
+  }
+
+  @override
+  String syncClockSkewWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Warning: $count remote items had clocks far in the future. Local edits were protected.',
+      one: 'Warning: 1 remote item had a clock far in the future. Local edits were protected.',
+    );
+    return '$_temp0';
+  }
 }
