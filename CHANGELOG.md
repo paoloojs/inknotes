@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-07
+
+### Added
+
+- **Local Diagnostic Logging:** Added pure-Dart, offline-first `LocalLogService` with 2×1 MiB log rotation, wired global error handlers (`FlutterError.onError`, `PlatformDispatcher.onError`, `runZonedGuarded`) in `main.dart`, and added diagnostic log export in **Settings → Diagnostics**.
+- **Library Integrity & Non-Destructive Repair:** Added offline `LibraryIntegrityService` ("Verify & repair library" in Settings) to scan SQLite vs on-disk `.ink`/`.json`/PDF/asset consistency, restore corrupt `.ink` pages from valid `.bak` snapshots, and archive orphan files to local quarantine without silent deletion.
+- **Deterministic Sync, Progress & Cancellation:** Added backwards-compatible `HlcTimestamp` and revision metadata to `NotebookManifest` and `NotebookTombstone`, clock-skew protection (> 5 min future guard with `SyncWarning` + local log warnings), and live `SyncProgress` reporting + cooperative `SyncCancellationToken` with **Cancel** button in `SyncSettingsDialog`.
+- **CI/CD & Localization:** Added Android `debug` APK builds on PRs and nightly Linux/macOS desktop builds in `.github/workflows/ci.yml` with explicit executed test counts across CI and local verify scripts, and consolidated 27 new EN/IT localization keys (700/700 parity).
+
+### Changed
+
+- **Performance & Background Isolates:** Offloaded `INK1` encode/decode + zlib (with synchronous immutable autosave snapshots and generation tracking), sync SHA-256 hashing / JSON manifest parsing, and Phase-2 vector PDF generation (`PdfExportService`) to `Isolate.run`.
+- **Streaming `.inkpack` Archives:** Refactored `InkpackService` export/import to disk streaming with 64 KiB buffers, incremental SHA-256 verification, and mid-stream enforcement of the 256 MB uncompressed safety cap.
+- **Drift Database Schema v4:** Upgraded `LocalDatabase` to `schemaVersion = 4` with real SQLite `FOREIGN KEY` constraints (`.references()`), additive v1/v2/v3 → v4 migration, and idempotent index creation (`CREATE INDEX IF NOT EXISTS`) in both `onCreate` and `onUpgrade`.
+- **Reproducible Tooling & Layout:** Pinned Flutter `3.50.1` across `.github/workflows/ci.yml` and `.github/workflows/release.yml`, and relocated `page_stroke_cache.dart` to `lib/features/editor/rendering/`.
+
+### Fixed
+
+- **Safe Sync Tombstone Handling:** Remote sync tombstones now move local notebooks to the local **Trash** (`softDeleteNotebook`) instead of permanently purging them (`purgeNotebook`), preventing irreversible data loss from clock skew.
+- **Orphan `.tmp` Recovery Hardening:** `PageStorageService.recoverOrphanTempFile` now validates `.ink.tmp` (`INK1` decoder) and `.json.tmp` files before promotion and quarantines corrupted `.tmp` files to `.corrupt.<timestamp>` while preserving primary and `.bak` files intact.
+- **Android Tablet Taskbar Insets:** `CreateSpeedDialFab` (main FAB and expanded speed-dial menu), library grid/list bottom scroll clearance (`LibrarySliverShell`), and `TrashView` now respect bottom and lateral `MediaQuery.paddingOf(context)` insets so persistent system taskbars never cover primary actions.
+- **Documentation Parity:** Aligned the palm rejection cooldown diagram to `1100 ms` in `docs/ARCHITECTURE.md` and translated remaining Italian strings in `CHANGELOG.md`.
+
 ## [0.8.0] - 2026-12-06
 
 ### Added
@@ -225,7 +248,12 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/paoloojs/inknotes/compare/v0.8.0...v0.8.1
+[0.8.0]: https://github.com/paoloojs/inknotes/compare/v0.7.2...v0.8.0
+[0.7.2]: https://github.com/paoloojs/inknotes/compare/v0.7.1...v0.7.2
+[0.7.1]: https://github.com/paoloojs/inknotes/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/paoloojs/inknotes/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/paoloojs/inknotes/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/paoloojs/inknotes/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/paoloojs/inknotes/compare/v0.3.0...v0.4.0

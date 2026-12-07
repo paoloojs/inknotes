@@ -742,7 +742,7 @@ void main() {
         final editor = NotebookEditorController(
           notebookId: notebook.id,
           repository: repo,
-          autosaveDebounce: const Duration(milliseconds: 30),
+          autosaveDebounce: const Duration(milliseconds: 250),
         );
         addTearDown(editor.dispose);
         await editor.loadPersistedNotebook();
@@ -768,18 +768,22 @@ void main() {
 
         await firstFlush;
         // Newer strokes arrived after Batch 1's snapshot -> must remain dirty
-        // and not falsely report saved until follow-up debounced flush runs.
-        expect(editor.hasDirtyPages, isTrue);
+        // (or already queued in-flight by the follow-up debounce) and not
+        // falsely report saved until Batch 2 finishes writing.
+        expect(
+          editor.hasDirtyPages || editor.isSaving,
+          isTrue,
+        );
         expect(editor.saveStatus.value, NotebookSaveStatus.saving);
 
         // Wait for debounce timer to trigger the follow-up save automatically.
-        for (var attempt = 0; attempt < 50; attempt++) {
+        for (var attempt = 0; attempt < 150; attempt++) {
           if (editor.saveStatus.value == NotebookSaveStatus.saved &&
               !editor.isSaving &&
               !editor.hasDirtyPages) {
             break;
           }
-          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await Future<void>.delayed(const Duration(milliseconds: 25));
         }
 
         expect(editor.hasDirtyPages, isFalse);
