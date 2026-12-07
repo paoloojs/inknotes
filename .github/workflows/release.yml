@@ -292,7 +292,7 @@ jobs:
           if-no-files-found: error
 
       - name: Create Draft GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           draft: true
           prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
@@ -479,7 +479,7 @@ jobs:
           if-no-files-found: error
 
       - name: Attach Android APK and unified SHA256SUMS.txt to Draft GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           draft: true
           prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
