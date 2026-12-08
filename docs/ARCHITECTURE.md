@@ -152,7 +152,7 @@ flowchart TD
     subgraph NotebookCoord["Notebook-Level Coordination (ChangeNotifier)"]
         NbCtrl["NotebookEditorController"]
         Hydr["NotebookHydrationCoordinator\n(Lazy +-2 window + cache pinning)"]
-        Auto["NotebookAutosaveCoordinator\n(350ms debounce + serialized _saveChain)"]
+        Auto["NotebookAutosaveCoordinator\n(1200ms debounce + serialized _saveChain)"]
         PdfC["NotebookPdfCoordinator\n(pdfrx lifecycle + TOC/Outline)"]
         Ops["NotebookPageOperations &\nNotebookLassoClipboard"]
     end
@@ -202,12 +202,12 @@ All user data lives locally under `<ApplicationSupportDir>/ink_notes/` (`AppDire
 
 ```mermaid
 flowchart LR
-    Editor["NotebookEditorController\n(Autosave 350ms debounce)"]
+    Editor["NotebookEditorController\n(Autosave 1200ms debounce)"]
     Prefs["EditorToolNotifier &\nThemeModeNotifier"]
     Repo["LibraryRepository"]
 
     subgraph LocalStorage["Local Storage Root (AppDirectories)"]
-        SQLite["library.sqlite\n(Drift v2: Folders, Notebooks, Pages)"]
+        SQLite["library.sqlite\n(Drift v4: Folders, Notebooks, Pages)"]
         Backups["backups/library_backup_*.sqlite\n(VACUUM INTO, 6h interval, max 5)"]
         Ink["notebooks/{id}/pages/{pageId}.ink\n(INK1 v3 binary + ZLib level 6)"]
         Sidecar["notebooks/{id}/pages/{pageId}.json\n(PageSidecarData: objects, rotation, bookmark, outline)"]
@@ -226,7 +226,7 @@ flowchart LR
 
 ### Key Persistence Guarantees
 
-- **Serialized save chain (`NotebookAutosaveCoordinator`):** Debounced ink/sidecar flushes (`350 ms`), page reordering, duplication, and `lastOpenedPageIndex` writes all queue on a single sequential `_saveChain` so concurrent edits never race on disk. If an unhydrated page becomes dirty, it hydrates and merges before writing so existing annotations are never overwritten.
+- **Serialized save chain (`NotebookAutosaveCoordinator`):** Debounced ink/sidecar flushes (`1200 ms`), page reordering, duplication, and `lastOpenedPageIndex` writes all queue on a single sequential `_saveChain` so concurrent edits never race on disk. If an unhydrated page becomes dirty, it hydrates and merges before writing so existing annotations are never overwritten.
 - **Atomic writes:** `.ink`, `.json`, `session.json`, `preferences.json`, `settings.json`, `source.pdf`, and SQLite backup snapshots are written to `<file>.tmp` with `flush: true` before replacing the target file.
 - **Self-contained notebooks:** Imported PDFs (`source.pdf`) and images (`assets/<uuid>.<ext>`) are copied into the notebook directory so moving or deleting original external files never breaks annotations.
 - **Lazy page hydration:** Opening a notebook reads only SQLite stubs and `session.json`, then hydrates `.ink` and `.json` files lazily for the active page and its `±2` neighbor window (`NotebookHydrationCoordinator`). Full-notebook PDF export and duplication force hydration transparently.

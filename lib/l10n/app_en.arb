@@ -252,6 +252,18 @@
   "trashKindFolder": "Folder",
   "trashKindNotebook": "Notebook",
   "trashKindPdfNotebook": "PDF Notebook",
+  "trashPageTitle": "Page {pageNumber}",
+  "@trashPageTitle": {
+    "placeholders": {
+      "pageNumber": {"type": "int"}
+    }
+  },
+  "trashPageFromNotebook": "From \"{notebookTitle}\"",
+  "@trashPageFromNotebook": {
+    "placeholders": {
+      "notebookTitle": {"type": "String"}
+    }
+  },
 
   "settingsTitle": "Settings",
   "settingsThemeSection": "App theme",

@@ -17,13 +17,9 @@ import 'pdf_password_store.dart';
 
 /// Sorting criteria for notebooks in the Library screen.
 enum LibrarySortOption {
-  modifiedDesc('Data di modifica'),
-  nameAsc('Nome (A-Z)'),
-  typeAsc('Tipo');
-
-  const LibrarySortOption(this.label);
-
-  final String label;
+  modifiedDesc,
+  nameAsc,
+  typeAsc,
 }
 
 /// Transactional repository coordinating Drift SQLite metadata (`folders`,
@@ -167,9 +163,11 @@ final class LibraryRepository {
       if (left.id != right.id ||
           left.kind != right.kind ||
           left.title != right.title ||
-          left.subtitle != right.subtitle ||
+          left.hasPdf != right.hasPdf ||
+          left.pageIndex != right.pageIndex ||
           left.deletedAt != right.deletedAt ||
-          left.parentNotebookId != right.parentNotebookId) {
+          left.parentNotebookId != right.parentNotebookId ||
+          left.parentNotebookTitle != right.parentNotebookTitle) {
         return false;
       }
     }
@@ -207,7 +205,6 @@ final class LibraryRepository {
             id: f.id,
             kind: TrashItemKind.folder,
             title: f.name,
-            subtitle: 'Cartella',
             deletedAt: f.deletedAt!,
           ),
         );
@@ -220,9 +217,8 @@ final class LibraryRepository {
             id: nb.id,
             kind: TrashItemKind.notebook,
             title: nb.title,
-            subtitle: nb.sourcePdfRelPath != null
-                ? 'Quaderno PDF'
-                : 'Quaderno',
+            hasPdf:
+                nb.sourcePdfRelPath != null && nb.sourcePdfRelPath!.isNotEmpty,
             deletedAt: nb.deletedAt!,
           ),
         );
@@ -238,10 +234,10 @@ final class LibraryRepository {
           TrashItem(
             id: pg.id,
             kind: TrashItemKind.page,
-            title: 'Pagina ${pg.pageIndex + 1}',
-            subtitle: 'Da "${parent.title}"',
+            pageIndex: pg.pageIndex,
             deletedAt: pg.deletedAt!,
             parentNotebookId: parent.id,
+            parentNotebookTitle: parent.title,
           ),
         );
       }

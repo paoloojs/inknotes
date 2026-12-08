@@ -149,6 +149,8 @@
   "trashKindFolder": "Cartella",
   "trashKindNotebook": "Quaderno",
   "trashKindPdfNotebook": "Quaderno PDF",
+  "trashPageTitle": "Pagina {pageNumber}",
+  "trashPageFromNotebook": "Da \"{notebookTitle}\"",
 
   "settingsTitle": "Impostazioni",
   "settingsThemeSection": "Tema applicazione",

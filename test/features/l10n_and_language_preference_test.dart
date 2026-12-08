@@ -8,8 +8,17 @@ import 'package:ink_notes/app/app.dart';
 import 'package:ink_notes/features/editor/domain/editor_tool_state.dart';
 import 'package:ink_notes/features/editor/state/editor_preferences_store.dart';
 import 'package:ink_notes/features/editor/state/editor_providers.dart';
-import 'package:ink_notes/features/library/data/local_database.dart';
+import 'package:ink_notes/features/library/data/library_repository.dart';
+import 'package:ink_notes/features/library/data/local_database.dart'
+    show LocalDatabase;
+import 'package:ink_notes/features/library/data/page_storage_service.dart';
+import 'package:ink_notes/features/library/domain/notebook.dart';
+import 'package:ink_notes/features/library/domain/page_record.dart';
+import 'package:ink_notes/features/library/presentation/widgets/trash_view.dart';
 import 'package:ink_notes/features/library/state/library_providers.dart';
+import 'package:ink_notes/l10n/app_localizations_en.dart';
+import 'package:ink_notes/l10n/app_localizations_it.dart';
+import 'package:ink_notes/l10n/l10n_helpers.dart';
 import 'package:ink_notes/shared/platform/app_directories.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -168,6 +177,223 @@ void main() {
       expect(persistedEn?.language, AppLanguage.en);
 
       // Cleanly unmount widget tree & close Drift DB.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.runAsync(widgetDb.close);
+    });
+
+    test(
+        'LibraryRepository emits structured TrashItem metadata and l10n helpers format EN/IT labels',
+        () async {
+      final db = LocalDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = LibraryRepository(
+        database: db,
+        storage: PageStorageService(directories: dirs),
+      );
+
+      final folder = await repo.createFolder(name: 'Physics');
+      await repo.softDeleteFolder(folder.id);
+
+      final standardNb = await repo.createNotebook(title: 'Calculus');
+      await repo.softDeleteNotebook(standardNb.id);
+
+      final now = DateTime(2026, 6, 1, 10, 0);
+      await repo.upsertNotebookRecord(
+        Notebook(
+          id: 'nb-pdf-trashed',
+          title: 'Lecture Slides',
+          sourcePdfRelPath: 'notebooks/nb-pdf-trashed/source.pdf',
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: now,
+        ),
+      );
+
+      final activeNb = await repo.createNotebook(title: 'Mechanics');
+      await repo.insertPage(notebookId: activeNb.id, pageIndex: 1);
+      final thirdPage =
+          await repo.insertPage(notebookId: activeNb.id, pageIndex: 2);
+      await repo.softDeletePage(thirdPage.id, activeNb.id);
+
+      final items = await repo.watchTrashItems().first;
+      expect(items.length, 4);
+
+      final folderItem =
+          items.singleWhere((i) => i.kind == TrashItemKind.folder);
+      final standardItem = items.singleWhere(
+        (i) => i.kind == TrashItemKind.notebook && !i.hasPdf,
+      );
+      final pdfItem = items.singleWhere(
+        (i) => i.kind == TrashItemKind.notebook && i.hasPdf,
+      );
+      final pageItem = items.singleWhere((i) => i.kind == TrashItemKind.page);
+
+      // Verify raw structured domain fields (zero hardcoded Italian strings).
+      expect(folderItem.title, 'Physics');
+      expect(folderItem.hasPdf, isFalse);
+      expect(standardItem.title, 'Calculus');
+      expect(standardItem.hasPdf, isFalse);
+      expect(pdfItem.title, 'Lecture Slides');
+      expect(pdfItem.hasPdf, isTrue);
+      expect(pageItem.title, isNull);
+      expect(pageItem.pageIndex, 2);
+      expect(pageItem.parentNotebookId, activeNb.id);
+      expect(pageItem.parentNotebookTitle, 'Mechanics');
+
+      final en = AppLocalizationsEn();
+      final it = AppLocalizationsIt();
+
+      // English formatting.
+      expect(localizedTrashTitle(en, folderItem), 'Physics');
+      expect(localizedTrashSubtitle(en, folderItem), 'Folder');
+      expect(localizedTrashTitle(en, standardItem), 'Calculus');
+      expect(localizedTrashSubtitle(en, standardItem), 'Notebook');
+      expect(localizedTrashTitle(en, pdfItem), 'Lecture Slides');
+      expect(localizedTrashSubtitle(en, pdfItem), 'PDF Notebook');
+      expect(localizedTrashTitle(en, pageItem), 'Page 3');
+      expect(localizedTrashSubtitle(en, pageItem), 'From "Mechanics"');
+
+      // Italian formatting.
+      expect(localizedTrashTitle(it, folderItem), 'Physics');
+      expect(localizedTrashSubtitle(it, folderItem), 'Cartella');
+      expect(localizedTrashTitle(it, standardItem), 'Calculus');
+      expect(localizedTrashSubtitle(it, standardItem), 'Quaderno');
+      expect(localizedTrashTitle(it, pdfItem), 'Lecture Slides');
+      expect(localizedTrashSubtitle(it, pdfItem), 'Quaderno PDF');
+      expect(localizedTrashTitle(it, pageItem), 'Pagina 3');
+      expect(localizedTrashSubtitle(it, pageItem), 'Da "Mechanics"');
+
+      // LibrarySortOption localization in both EN and IT.
+      expect(
+        localizedSortOptionLabel(en, LibrarySortOption.modifiedDesc),
+        'Date modified',
+      );
+      expect(
+        localizedSortOptionLabel(en, LibrarySortOption.nameAsc),
+        'Name (A-Z)',
+      );
+      expect(
+        localizedSortOptionLabel(en, LibrarySortOption.typeAsc),
+        'File type',
+      );
+      expect(
+        localizedSortOptionLabel(it, LibrarySortOption.modifiedDesc),
+        'Data di modifica',
+      );
+      expect(
+        localizedSortOptionLabel(it, LibrarySortOption.nameAsc),
+        'Nome (A-Z)',
+      );
+      expect(
+        localizedSortOptionLabel(it, LibrarySortOption.typeAsc),
+        'Tipo di file',
+      );
+    });
+
+    testWidgets(
+        'TrashView renders localized folder, notebook, PDF notebook, and page labels in EN and IT',
+        (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final widgetDb = LocalDatabase.forTesting(NativeDatabase.memory());
+      final deletedAt = DateTime(2026, 6, 1, 10, 0);
+      final sampleItems = <TrashItem>[
+        TrashItem(
+          id: 'f1',
+          kind: TrashItemKind.folder,
+          title: 'Physics',
+          deletedAt: deletedAt,
+        ),
+        TrashItem(
+          id: 'n1',
+          kind: TrashItemKind.notebook,
+          title: 'Calculus',
+          hasPdf: false,
+          deletedAt: deletedAt,
+        ),
+        TrashItem(
+          id: 'n2',
+          kind: TrashItemKind.notebook,
+          title: 'Slides',
+          hasPdf: true,
+          deletedAt: deletedAt,
+        ),
+        TrashItem(
+          id: 'p1',
+          kind: TrashItemKind.page,
+          pageIndex: 1,
+          deletedAt: deletedAt,
+          parentNotebookId: 'active-nb',
+          parentNotebookTitle: 'Mechanics',
+        ),
+      ];
+
+      final messages = <String>[];
+
+      Widget buildHarness(Locale locale) {
+        return ProviderScope(
+          overrides: [
+            appDirectoriesProvider.overrideWithValue(dirs),
+            localDatabaseProvider.overrideWithValue(widgetDb),
+            autoBackupTriggerProvider.overrideWith((_) async => null),
+          ],
+          child: InkNotesApp(
+            localeOverride: locale,
+            home: Scaffold(
+              body: TrashView(
+                trashAsync: AsyncValue.data(sampleItems),
+                formatDateTime: (_) => '2026-06-01',
+                onShowMessage: messages.add,
+              ),
+            ),
+          ),
+        );
+      }
+
+      // English locale.
+      await tester.pumpWidget(buildHarness(const Locale('en')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Physics'), findsOneWidget);
+      expect(find.text('Folder · Deleted on 2026-06-01'), findsOneWidget);
+      expect(find.text('Calculus'), findsOneWidget);
+      expect(find.text('Notebook · Deleted on 2026-06-01'), findsOneWidget);
+      expect(find.text('Slides'), findsOneWidget);
+      expect(find.text('PDF Notebook · Deleted on 2026-06-01'), findsOneWidget);
+      expect(find.text('Page 2'), findsOneWidget);
+      expect(
+        find.text('From "Mechanics" · Deleted on 2026-06-01'),
+        findsOneWidget,
+      );
+
+      // Tap Restore on the trashed page (4th item) -> localized EN message.
+      await tester.tap(find.text('Restore').last);
+      await tester.pumpAndSettle();
+      expect(messages.last, '"Page 2" restored.');
+
+      // Italian locale.
+      await tester.pumpWidget(buildHarness(const Locale('it')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cartella · Eliminato il 2026-06-01'), findsOneWidget);
+      expect(find.text('Quaderno · Eliminato il 2026-06-01'), findsOneWidget);
+      expect(
+        find.text('Quaderno PDF · Eliminato il 2026-06-01'),
+        findsOneWidget,
+      );
+      expect(find.text('Pagina 2'), findsOneWidget);
+      expect(
+        find.text('Da "Mechanics" · Eliminato il 2026-06-01'),
+        findsOneWidget,
+      );
+
+      // Tap Ripristina on the trashed page -> localized IT message.
+      await tester.tap(find.text('Ripristina').last);
+      await tester.pumpAndSettle();
+      expect(messages.last, '"Pagina 2" ripristinato.');
+
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 50));
       await tester.runAsync(widgetDb.close);

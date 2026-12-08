@@ -40,20 +40,39 @@ enum TrashItemKind {
 }
 
 /// Unified entry for the local Trash view allowing recovery or permanent purge.
+///
+/// Carries only structured domain metadata — all user-visible labels (kind
+/// badges, page titles, parent notebook attribution) are formatted in the UI
+/// layer via `AppLocalizations` (`l10n_helpers.dart`).
 final class TrashItem {
   const TrashItem({
     required this.id,
     required this.kind,
-    required this.title,
-    required this.subtitle,
     required this.deletedAt,
+    this.title,
+    this.hasPdf = false,
+    this.pageIndex,
     this.parentNotebookId,
+    this.parentNotebookTitle,
   });
 
   final String id;
   final TrashItemKind kind;
-  final String title;
-  final String subtitle;
   final DateTime deletedAt;
+
+  /// Raw user-defined name for folders and notebooks (`null` for pages, whose
+  /// display title is derived from [pageIndex] via `AppLocalizations`).
+  final String? title;
+
+  /// Whether a trashed [TrashItemKind.notebook] is backed by an imported PDF.
+  final bool hasPdf;
+
+  /// Zero-based page index for [TrashItemKind.page] items.
+  final int? pageIndex;
+
+  /// Owning active notebook ID for [TrashItemKind.page] items.
   final String? parentNotebookId;
+
+  /// Raw title of the owning active notebook for [TrashItemKind.page] items.
+  final String? parentNotebookTitle;
 }

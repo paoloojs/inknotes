@@ -88,7 +88,10 @@ jobs:
       - name: Static analysis
         run: flutter analyze --no-pub
 
-      - name: Run ink regression tests
+      - name: Run full test suite
+        run: flutter test
+
+      - name: Run ink regression tests (T0–T5)
         shell: pwsh
         run: |
           flutter test `

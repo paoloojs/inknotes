@@ -896,6 +896,18 @@ abstract class AppLocalizations {
   /// **'PDF Notebook'**
   String get trashKindPdfNotebook;
 
+  /// No description provided for @trashPageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {pageNumber}'**
+  String trashPageTitle(int pageNumber);
+
+  /// No description provided for @trashPageFromNotebook.
+  ///
+  /// In en, this message translates to:
+  /// **'From \"{notebookTitle}\"'**
+  String trashPageFromNotebook(String notebookTitle);
+
   /// No description provided for @settingsTitle.
   ///
   /// In en, this message translates to:

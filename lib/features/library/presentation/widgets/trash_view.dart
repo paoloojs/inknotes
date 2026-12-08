@@ -140,6 +140,7 @@ class TrashView extends ConsumerWidget {
                 separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   final item = items[index];
+                  final displayTitle = localizedTrashTitle(l10n, item);
                   final icon = switch (item.kind) {
                     TrashItemKind.folder => Icons.folder_outlined,
                     TrashItemKind.notebook => Icons.book_outlined,
@@ -156,7 +157,7 @@ class TrashView extends ConsumerWidget {
                     child: ListTile(
                       leading: Icon(icon, color: mutedText),
                       title: Text(
-                        item.title,
+                        displayTitle,
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: primaryText,
@@ -183,7 +184,7 @@ class TrashView extends ConsumerWidget {
                                   await repo.restorePage(item.id);
                               }
                               onShowMessage(
-                                l10n.trashRestoredMessage(item.title),
+                                l10n.trashRestoredMessage(displayTitle),
                               );
                             },
                             icon: const Icon(Icons.restore_rounded, size: 16),
@@ -202,7 +203,7 @@ class TrashView extends ConsumerWidget {
                                   await repo.purgePage(item.id);
                               }
                               onShowMessage(
-                                l10n.trashDeletedForeverMessage(item.title),
+                                l10n.trashDeletedForeverMessage(displayTitle),
                               );
                             },
                             icon: const Icon(

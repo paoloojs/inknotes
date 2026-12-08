@@ -131,15 +131,25 @@ String localizedSortOptionLabel(
       LibrarySortOption.typeAsc => l10n.sortTypeAsc,
     };
 
+String localizedTrashTitle(AppLocalizations l10n, TrashItem item) {
+  switch (item.kind) {
+    case TrashItemKind.folder:
+    case TrashItemKind.notebook:
+      return item.title ?? '';
+    case TrashItemKind.page:
+      return l10n.trashPageTitle((item.pageIndex ?? 0) + 1);
+  }
+}
+
 String localizedTrashSubtitle(AppLocalizations l10n, TrashItem item) {
   switch (item.kind) {
     case TrashItemKind.folder:
       return l10n.trashKindFolder;
     case TrashItemKind.notebook:
-      return item.subtitle.contains('PDF')
+      return item.hasPdf
           ? l10n.trashKindPdfNotebook
           : l10n.trashKindNotebook;
     case TrashItemKind.page:
-      return item.subtitle;
+      return l10n.trashPageFromNotebook(item.parentNotebookTitle ?? '');
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
@@ -36,9 +37,29 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
   WebDavSyncProvider({
     required this.config,
     this._httpClient,
-  });
+    this.connectionTimeout = defaultConnectionTimeout,
+    this.receiveTimeout = defaultReceiveTimeout,
+    this.maxBinaryResponseBytes = defaultMaxBinaryResponseBytes,
+    this.maxMetadataResponseBytes = defaultMaxMetadataResponseBytes,
+  })  : assert(connectionTimeout > Duration.zero),
+        assert(receiveTimeout > Duration.zero),
+        assert(maxBinaryResponseBytes > 0),
+        assert(maxMetadataResponseBytes > 0);
 
-  static const Duration _connectionTimeout = Duration(seconds: 15);
+  /// Default timeout for establishing a TCP/TLS connection.
+  static const Duration defaultConnectionTimeout = Duration(seconds: 15);
+
+  /// Default inactivity timeout while waiting for response headers or chunks.
+  static const Duration defaultReceiveTimeout = Duration(seconds: 60);
+
+  /// Maximum allowed response body size for binary downloads (`.ink`,
+  /// `.inkpack`, PDFs, images, etc.): 256 MB.
+  static const int defaultMaxBinaryResponseBytes = 256 * 1024 * 1024;
+
+  /// Maximum allowed response body size for XML/PROPFIND, manifests, sidecar
+  /// JSON, and status responses: 16 MB.
+  static const int defaultMaxMetadataResponseBytes = 16 * 1024 * 1024;
+
   static const String _propfindTestBody =
       '<?xml version="1.0" encoding="utf-8"?>'
       '<d:propfind xmlns:d="DAV:">'
@@ -57,6 +78,10 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
 
   final WebDavConfig config;
   final HttpClient? _httpClient;
+  final Duration connectionTimeout;
+  final Duration receiveTimeout;
+  final int maxBinaryResponseBytes;
+  final int maxMetadataResponseBytes;
 
   @override
   String get providerId => 'webdav';
@@ -147,7 +172,7 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
 
   Future<T> _withClient<T>(Future<T> Function(HttpClient client) action) async {
     final client = _httpClient ??
-        (HttpClient()..connectionTimeout = _connectionTimeout);
+        (HttpClient()..connectionTimeout = connectionTimeout);
     try {
       return await action(client);
     } finally {
@@ -165,12 +190,125 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
     }
   }
 
-  Future<Uint8List> _readResponseBytes(HttpClientResponse response) async {
-    final builder = BytesBuilder(copy: false);
-    await for (final chunk in response) {
-      builder.add(chunk);
+  int _maxResponseBytesForDownload(String normalizedPath) {
+    final lower = normalizedPath.toLowerCase();
+    if (lower.endsWith('.json') || lower.endsWith('.xml')) {
+      return maxMetadataResponseBytes;
     }
-    return builder.takeBytes();
+    return maxBinaryResponseBytes;
+  }
+
+  Future<void> _cancelResponseStream(HttpClientResponse response) async {
+    try {
+      final subscription = response.listen(
+        (_) {},
+        onError: (_) {},
+        cancelOnError: true,
+      );
+      await subscription.cancel();
+    } catch (_) {
+      // Ignore errors while tearing down a rejected response stream.
+    }
+  }
+
+  Future<Uint8List> _readResponseBytes(
+    HttpClientResponse response, {
+    required int maxBytes,
+    required Uri uri,
+  }) async {
+    final declaredLength = response.contentLength;
+    if (declaredLength > 0 && declaredLength > maxBytes) {
+      await _cancelResponseStream(response);
+      throw HttpException(
+        'WebDAV response Content-Length ($declaredLength bytes) exceeds '
+        'maximum allowed size ($maxBytes bytes)',
+        uri: uri,
+      );
+    }
+
+    final builder = BytesBuilder(copy: false);
+    var totalBytes = 0;
+    var finished = false;
+    final completer = Completer<Uint8List>();
+    late final StreamSubscription<List<int>> subscription;
+    Timer? idleTimer;
+
+    void cancelTimer() {
+      idleTimer?.cancel();
+      idleTimer = null;
+    }
+
+    Future<void> abortAndFail(Object error) async {
+      if (finished) return;
+      finished = true;
+      cancelTimer();
+      try {
+        await subscription.cancel();
+      } catch (_) {
+        // Ignore cancellation errors when aborting oversized or stalled streams.
+      }
+      if (!completer.isCompleted) {
+        completer.completeError(error);
+      }
+    }
+
+    void resetIdleTimer() {
+      idleTimer?.cancel();
+      idleTimer = Timer(receiveTimeout, () {
+        unawaited(
+          abortAndFail(
+            TimeoutException(
+              'WebDAV response body timed out after '
+              '${receiveTimeout.inMilliseconds}ms ($uri)',
+              receiveTimeout,
+            ),
+          ),
+        );
+      });
+    }
+
+    resetIdleTimer();
+    subscription = response.listen(
+      (chunk) {
+        if (finished) return;
+        if (chunk.isEmpty) return;
+        if (totalBytes + chunk.length > maxBytes) {
+          subscription.pause();
+          unawaited(
+            abortAndFail(
+              HttpException(
+                'WebDAV response body exceeded maximum allowed size '
+                '($maxBytes bytes)',
+                uri: uri,
+              ),
+            ),
+          );
+          return;
+        }
+        totalBytes += chunk.length;
+        builder.add(chunk);
+        resetIdleTimer();
+      },
+      onDone: () {
+        if (finished) return;
+        finished = true;
+        cancelTimer();
+        if (!completer.isCompleted) {
+          completer.complete(builder.takeBytes());
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (finished) return;
+        finished = true;
+        cancelTimer();
+        if (!completer.isCompleted) {
+          completer.completeError(error, stackTrace);
+        }
+      },
+      cancelOnError: true,
+    );
+
+    return completer.future;
   }
 
   Future<({int statusCode, Uint8List body})> _sendRequest(
@@ -179,8 +317,18 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
     Uri uri, {
     Map<String, String>? headers,
     List<int>? body,
+    required int maxResponseBytes,
   }) async {
-    final request = await client.openUrl(method, uri);
+    final HttpClientRequest request;
+    try {
+      request = await client.openUrl(method, uri).timeout(connectionTimeout);
+    } on TimeoutException {
+      throw TimeoutException(
+        'WebDAV connection timed out after '
+        '${connectionTimeout.inMilliseconds}ms ($method $uri)',
+        connectionTimeout,
+      );
+    }
     _applyAuthHeaders(request);
     if (headers != null) {
       for (final entry in headers.entries) {
@@ -191,8 +339,22 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
       request.contentLength = body.length;
       request.add(body);
     }
-    final response = await request.close();
-    final bytes = await _readResponseBytes(response);
+    final HttpClientResponse response;
+    try {
+      response = await request.close().timeout(receiveTimeout);
+    } on TimeoutException {
+      request.abort();
+      throw TimeoutException(
+        'WebDAV response timed out after '
+        '${receiveTimeout.inMilliseconds}ms ($method $uri)',
+        receiveTimeout,
+      );
+    }
+    final bytes = await _readResponseBytes(
+      response,
+      maxBytes: maxResponseBytes,
+      uri: uri,
+    );
     return (statusCode: response.statusCode, body: bytes);
   }
 
@@ -211,7 +373,12 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
         cumulative,
         isDirectory: true,
       );
-      final resp = await _sendRequest(client, 'MKCOL', rootUri);
+      final resp = await _sendRequest(
+        client,
+        'MKCOL',
+        rootUri,
+        maxResponseBytes: maxMetadataResponseBytes,
+      );
       lastStatus = resp.statusCode;
       if (!_isAcceptableMkcolStatus(lastStatus)) {
         throw HttpException(
@@ -229,7 +396,12 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
         cumulative,
         isDirectory: true,
       );
-      final resp = await _sendRequest(client, 'MKCOL', dirUri);
+      final resp = await _sendRequest(
+        client,
+        'MKCOL',
+        dirUri,
+        maxResponseBytes: maxMetadataResponseBytes,
+      );
       lastStatus = resp.statusCode;
       if (!_isAcceptableMkcolStatus(lastStatus)) {
         throw HttpException(
@@ -265,6 +437,7 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
             HttpHeaders.contentTypeHeader: 'application/xml; charset=utf-8',
           },
           body: propfindBytes,
+          maxResponseBytes: maxMetadataResponseBytes,
         );
 
         if (resp.statusCode == HttpStatus.ok ||
@@ -329,6 +502,7 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
           HttpHeaders.contentTypeHeader: 'application/xml; charset=utf-8',
         },
         body: propfindBytes,
+        maxResponseBytes: maxMetadataResponseBytes,
       );
 
       if (resp.statusCode == HttpStatus.notFound) {
@@ -389,6 +563,7 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
           HttpHeaders.contentTypeHeader: 'application/xml; charset=utf-8',
         },
         body: propfindBytes,
+        maxResponseBytes: maxMetadataResponseBytes,
       );
 
       if (resp.statusCode == HttpStatus.notFound) {
@@ -598,7 +773,12 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
     final fileUri = _resolveUri(baseUri, normalized, isDirectory: false);
 
     return _withClient((client) async {
-      final resp = await _sendRequest(client, 'GET', fileUri);
+      final resp = await _sendRequest(
+        client,
+        'GET',
+        fileUri,
+        maxResponseBytes: _maxResponseBytesForDownload(normalized),
+      );
       if (resp.statusCode == HttpStatus.notFound) {
         return null;
       }
@@ -639,6 +819,7 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
           HttpHeaders.contentTypeHeader: 'application/octet-stream',
         },
         body: bytes,
+        maxResponseBytes: maxMetadataResponseBytes,
       );
 
       if (resp.statusCode < 200 || resp.statusCode >= 300) {
@@ -657,7 +838,12 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
     final fileUri = _resolveUri(baseUri, normalized, isDirectory: false);
 
     await _withClient((client) async {
-      final resp = await _sendRequest(client, 'DELETE', fileUri);
+      final resp = await _sendRequest(
+        client,
+        'DELETE',
+        fileUri,
+        maxResponseBytes: maxMetadataResponseBytes,
+      );
       if (resp.statusCode == HttpStatus.ok ||
           resp.statusCode == HttpStatus.noContent ||
           resp.statusCode == HttpStatus.notFound) {

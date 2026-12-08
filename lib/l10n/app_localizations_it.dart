@@ -472,6 +472,16 @@ class AppLocalizationsIt extends AppLocalizations {
   String get trashKindPdfNotebook => 'Quaderno PDF';
 
   @override
+  String trashPageTitle(int pageNumber) {
+    return 'Pagina $pageNumber';
+  }
+
+  @override
+  String trashPageFromNotebook(String notebookTitle) {
+    return 'Da \"$notebookTitle\"';
+  }
+
+  @override
   String get settingsTitle => 'Impostazioni';
 
   @override

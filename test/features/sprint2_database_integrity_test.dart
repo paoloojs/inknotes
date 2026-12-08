@@ -9,6 +9,7 @@ import 'package:ink_notes/app/app.dart';
 import 'package:ink_notes/core/ink_engine/ink_engine.dart';
 import 'package:ink_notes/core/logging/local_log_service.dart';
 import 'package:ink_notes/features/editor/domain/page_objects.dart';
+import 'package:ink_notes/features/library/data/database_backup_service.dart';
 import 'package:ink_notes/features/library/data/library_integrity_service.dart';
 import 'package:ink_notes/features/library/data/library_repository.dart';
 import 'package:ink_notes/features/library/data/local_database.dart';
@@ -130,6 +131,40 @@ void _seedLegacySchema(dynamic rawDb, {required int version}) {
   ''');
 
   rawDb.execute('PRAGMA user_version = $version;');
+}
+
+final class _FailingVacuumInterceptor extends drift.QueryInterceptor {
+  bool failVacuumInto = true;
+  bool walCheckpointCalled = false;
+
+  @override
+  Future<void> runCustom(
+    drift.QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    final upper = statement.trim().toUpperCase();
+    if (failVacuumInto && upper.startsWith('VACUUM INTO')) {
+      throw StateError('Simulated VACUUM INTO failure');
+    }
+    if (upper.startsWith('PRAGMA WAL_CHECKPOINT')) {
+      walCheckpointCalled = true;
+    }
+    return super.runCustom(executor, statement, args);
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    drift.QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    final upper = statement.trim().toUpperCase();
+    if (upper.startsWith('PRAGMA WAL_CHECKPOINT')) {
+      walCheckpointCalled = true;
+    }
+    return super.runSelect(executor, statement, args);
+  }
 }
 
 void main() {
@@ -856,4 +891,239 @@ void main() {
       },
     );
   });
+
+  group('DatabaseBackupService wal_checkpoint & PRAGMA quick_check integrity', () {
+    late Directory tempRoot;
+    late AppDirectories dirs;
+    late LocalLogService logService;
+
+    setUp(() async {
+      tempRoot = await Directory.systemTemp.createTemp(
+        'ink_notes_backup_integrity_',
+      );
+      dirs = AppDirectories(overrideRootDir: tempRoot);
+      logService = LocalLogService(
+        rootDirectory: tempRoot,
+        clock: () => DateTime.utc(2026, 12, 8, 10, 0, 0),
+      );
+    });
+
+    tearDown(() async {
+      if (await tempRoot.exists()) {
+        await tempRoot.delete(recursive: true);
+      }
+    });
+
+    test(
+      'accepts a healthy SQLite backup passing PRAGMA quick_check',
+      () async {
+        final dbFile = await dirs.databaseFile();
+        final db = LocalDatabase.forTesting(NativeDatabase(dbFile));
+        addTearDown(db.close);
+
+        final storage = PageStorageService(directories: dirs);
+        final repo = LibraryRepository(database: db, storage: storage);
+        await repo.createNotebook(title: 'Healthy Backup Notebook');
+
+        final backupService = DatabaseBackupService(
+          database: db,
+          directories: dirs,
+          clock: () => DateTime.utc(2026, 12, 8, 10, 0, 0),
+          logService: logService,
+        );
+
+        final backup = await backupService.createBackupIfDue(force: true);
+        expect(backup, isNotNull);
+        expect(await backup!.file.exists(), isTrue);
+        expect(await backupService.validateBackupFile(backup.file), isTrue);
+
+        final validBackups = await backupService.listValidBackups();
+        expect(validBackups.map((b) => b.file.path), [backup.file.path]);
+        expect(await logService.readLogs(), isEmpty);
+      },
+    );
+
+    test(
+      'rejects and discards a corrupt backup even when SQLite 3 header bytes are valid',
+      () async {
+        final dbFile = await dirs.databaseFile();
+        final interceptor = _FailingVacuumInterceptor();
+        final db = LocalDatabase.forTesting(
+          NativeDatabase(dbFile).interceptWith(interceptor),
+        );
+        addTearDown(db.close);
+
+        // Touch the DB so schema is initialized, then point backupService at
+        // a separate directory whose library.sqlite has a valid 16-byte
+        // "SQLite format 3\0" header followed by corrupt garbage bytes.
+        await db.select(db.notebooks).get();
+
+        final corruptRoot = await Directory.systemTemp.createTemp(
+          'ink_notes_corrupt_backup_src_',
+        );
+        addTearDown(() async {
+          if (await corruptRoot.exists()) {
+            await corruptRoot.delete(recursive: true);
+          }
+        });
+        final corruptDirs = AppDirectories(overrideRootDir: corruptRoot);
+        final corruptSourceFile = await corruptDirs.databaseFile();
+        await corruptSourceFile.parent.create(recursive: true);
+
+        final sqliteHeaderBytes = <int>[
+          ...utf8.encode('SQLite format 3'),
+          0x00,
+        ];
+        final corruptPayload = <int>[
+          ...sqliteHeaderBytes,
+          ...List<int>.filled(4096 - sqliteHeaderBytes.length, 0xA5),
+        ];
+        await corruptSourceFile.writeAsBytes(corruptPayload, flush: true);
+
+        // Also plant a corrupt pre-existing snapshot with a valid SQLite header
+        // inside backupsDir to verify listValidBackups() rejects it too.
+        final backupsDir = await corruptDirs.backupsDir();
+        final plantedCorrupt = File(
+          p.join(backupsDir.path, 'library_backup_1700000000000.sqlite'),
+        );
+        await plantedCorrupt.writeAsBytes(corruptPayload, flush: true);
+
+        final backupService = DatabaseBackupService(
+          database: db,
+          directories: corruptDirs,
+          clock: () => DateTime.utc(2026, 12, 8, 10, 5, 0),
+          logService: logService,
+        );
+
+        // 1. Direct validation & listing reject the header-valid corrupt file.
+        expect(await backupService.validateBackupFile(plantedCorrupt), isFalse);
+        expect(await backupService.listValidBackups(), isEmpty);
+
+        // 2. End-to-end backup creation falls back to copying corruptSourceFile,
+        //    fails PRAGMA quick_check, deletes the temp file, and returns null.
+        final created = await backupService.createBackupIfDue(force: true);
+        expect(created, isNull);
+        expect(interceptor.walCheckpointCalled, isTrue);
+
+        // Verify no new .sqlite or .tmp file remains in backupsDir (and no lock).
+        final remainingNames = await backupsDir
+            .list()
+            .where((e) => e is File)
+            .map((e) => p.basename(e.path))
+            .toList();
+        expect(remainingNames, ['library_backup_1700000000000.sqlite']);
+
+        // Verify quick_check failure was logged to LocalLogService.
+        final logs = await logService.readLogs();
+        expect(logs, contains('DatabaseBackupService'));
+        expect(logs.toLowerCase(), contains('quickcheck'));
+      },
+    );
+
+    test(
+      'runs PRAGMA wal_checkpoint(TRUNCATE) before fallback file copy when VACUUM INTO fails',
+      () async {
+        final dbFile = await dirs.databaseFile();
+        final interceptor = _FailingVacuumInterceptor();
+        final db = LocalDatabase.forTesting(
+          NativeDatabase(
+            dbFile,
+            setup: (rawDb) {
+              rawDb.execute('PRAGMA journal_mode = WAL;');
+            },
+          ).interceptWith(interceptor),
+        );
+        addTearDown(db.close);
+
+        final storage = PageStorageService(directories: dirs);
+        final repo = LibraryRepository(database: db, storage: storage);
+        final createdNb = await repo.createNotebook(
+          title: 'WAL Checkpointed Notebook',
+        );
+
+        final backupService = DatabaseBackupService(
+          database: db,
+          directories: dirs,
+          clock: () => DateTime.utc(2026, 12, 8, 10, 10, 0),
+          logService: logService,
+        );
+
+        final backup = await backupService.createBackupIfDue(force: true);
+        expect(interceptor.walCheckpointCalled, isTrue);
+        expect(backup, isNotNull);
+        expect(await backup!.file.exists(), isTrue);
+
+        // Open the fallback backup snapshot independently and verify the
+        // WAL-committed notebook row was flushed into the copied snapshot.
+        final verifyExecutor = NativeDatabase(
+          backup.file,
+          enableMigrations: false,
+          cachePreparedStatements: false,
+          setup: (rawDb) => rawDb.execute('PRAGMA query_only = ON;'),
+        );
+        try {
+          await verifyExecutor.ensureOpen(_TestReadOnlyUser());
+          final rows = await verifyExecutor.runSelect(
+            'SELECT id FROM notebooks;',
+            const <Object?>[],
+          );
+          expect(rows.map((r) => r['id']), contains(createdNb.id));
+        } finally {
+          await verifyExecutor.close();
+        }
+      },
+    );
+
+    test(
+      'rejects a real SQLite backup whose interior B-tree page is corrupted',
+      () async {
+        final dbFile = await dirs.databaseFile();
+        final db = LocalDatabase.forTesting(NativeDatabase(dbFile));
+        addTearDown(db.close);
+
+        final storage = PageStorageService(directories: dirs);
+        final repo = LibraryRepository(database: db, storage: storage);
+        await repo.createNotebook(title: 'Intact Before Corruption');
+
+        final backupService = DatabaseBackupService(
+          database: db,
+          directories: dirs,
+          clock: () => DateTime.utc(2026, 12, 8, 10, 15, 0),
+          logService: logService,
+        );
+
+        final healthy = await backupService.createBackupIfDue(force: true);
+        expect(healthy, isNotNull);
+        final bytes = await healthy!.file.readAsBytes();
+        // Keep page 1 (including the full 100-byte SQLite header and
+        // sqlite_master) intact, but overwrite page 2's B-tree page header and
+        // cell area with invalid bytes so PRAGMA quick_check detects structural
+        // B-tree corruption.
+        expect(bytes.length, greaterThanOrEqualTo(8192));
+        final corrupted = List<int>.from(bytes);
+        for (var i = 4096; i < 8192; i++) {
+          corrupted[i] = 0xFF;
+        }
+        await healthy.file.writeAsBytes(corrupted, flush: true);
+
+        expect(await backupService.validateBackupFile(healthy.file), isFalse);
+        expect(await backupService.listValidBackups(), isEmpty);
+        expect(
+          (await logService.readLogs()).toLowerCase(),
+          anyOf(contains('quick_check'), contains('quickcheck')),
+        );
+      },
+    );
+  });
+}
+
+final class _TestReadOnlyUser implements drift.QueryExecutorUser {
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  Future<void> beforeOpen(
+    drift.QueryExecutor executor,
+    drift.OpeningDetails details,
+  ) async {}
 }
