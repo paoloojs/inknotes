@@ -23,6 +23,7 @@ class CanvasLassoToolbarOverlay extends StatelessWidget {
     this.onLassoScreenshot,
     this.onLassoCopied,
     this.onLassoCut,
+    this.onLassoSaveToElements,
   });
 
   final NotebookEditorController notebook;
@@ -33,6 +34,7 @@ class CanvasLassoToolbarOverlay extends StatelessWidget {
   final void Function(EditorPageSession page, Rect2D bounds)? onLassoScreenshot;
   final VoidCallback? onLassoCopied;
   final VoidCallback? onLassoCut;
+  final ValueChanged<EditorPageSession>? onLassoSaveToElements;
 
   @override
   Widget build(BuildContext context) {
@@ -94,6 +96,9 @@ class CanvasLassoToolbarOverlay extends StatelessWidget {
                 },
                 onPaste: notebook.pasteLassoToCurrentPage,
                 onDelete: cc.deleteLassoSelection,
+                onSaveToElements: onLassoSaveToElements == null
+                    ? null
+                    : () => onLassoSaveToElements!(activePage),
               ),
             );
           },

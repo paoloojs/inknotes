@@ -201,7 +201,8 @@ abstract final class PdfRasterRenderer {
         isDarkBackground: isDarkSurface,
       );
 
-      // 6-7. Shapes, text boxes, sticky notes, equations, and study tapes.
+      // 6-7. Shapes, text boxes, sticky notes, equations, study tapes, and
+      //      internal hyperlink pills.
       for (final obj in sortedObjects) {
         switch (obj) {
           case ShapePageObject shape:
@@ -225,6 +226,8 @@ abstract final class PdfRasterRenderer {
             _paintRasterEquationObject(canvas, eq, isDarkSurface);
           case TapePageObject tape:
             _paintRasterTapeObject(canvas, tape);
+          case InternalLinkPageObject link:
+            _paintRasterInternalLinkObject(canvas, link, isDarkSurface);
           case ImagePageObject _:
             break;
         }
@@ -255,7 +258,7 @@ abstract final class PdfRasterRenderer {
     PageObject obj,
     VoidCallback draw,
   ) {
-    if (obj.rotationRadians.abs() <= 1e-6) {
+    if (!obj.rotationRadians.isFinite || obj.rotationRadians.abs() <= 1e-6) {
       draw();
       return;
     }
@@ -456,5 +459,208 @@ abstract final class PdfRasterRenderer {
           ..strokeCap = StrokeCap.round,
       );
     });
+  }
+
+  static void _paintRasterInternalLinkObject(
+    Canvas canvas,
+    InternalLinkPageObject link,
+    bool isDarkBackground,
+  ) {
+    if (!link.x.isFinite ||
+        !link.y.isFinite ||
+        !link.width.isFinite ||
+        !link.height.isFinite ||
+        link.width <= 1.0 ||
+        link.height <= 1.0) {
+      return;
+    }
+
+    _withRasterObjectRotation(canvas, link, () {
+      final rect = Rect.fromLTWH(link.x, link.y, link.width, link.height);
+      final maxR = math.min(
+        10.0,
+        math.min(link.width * 0.48, link.height * 0.48),
+      );
+      final radius = Radius.circular(math.max(0.5, maxR));
+      final rrect = RRect.fromRectAndRadius(rect, radius);
+
+      final accentColor = Color(link.colorArgb | 0xFF000000);
+      final fgColor = _resolveRasterLinkForegroundColor(
+        accentColor,
+        isDarkBackground: isDarkBackground,
+      );
+
+      // 1. Translucent tinted fill.
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..color = accentColor.withValues(
+            alpha: isDarkBackground ? 0.22 : 0.12,
+          ),
+      );
+
+      // 2. Crisp rounded border.
+      final borderW = math
+          .min(1.2, math.min(link.width, link.height) * 0.15)
+          .clamp(0.5, 1.2);
+      if (link.width > borderW + 0.5 && link.height > borderW + 0.5) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            rect.deflate(borderW * 0.5),
+            Radius.circular(math.max(0.25, radius.x - borderW * 0.5)),
+          ),
+          Paint()
+            ..color = accentColor.withValues(
+              alpha: isDarkBackground ? 0.78 : 0.65,
+            )
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = borderW,
+        );
+      }
+
+      canvas.save();
+      canvas.clipRRect(rrect);
+
+      final padX = math.min(8.0, link.width * 0.12);
+      var textLeft = link.x + padX;
+
+      // 3. Vector link-jump arrow accent badge on the left when space permits.
+      if (link.width >= 18.0 && link.height >= 10.0) {
+        final iconR = math.min(
+          8.5,
+          math.min(link.height * 0.30, link.width * 0.22),
+        );
+        final iconCenter = Offset(link.x + padX + iconR, link.y + link.height * 0.5);
+        canvas.drawCircle(
+          iconCenter,
+          iconR,
+          Paint()
+            ..color = accentColor.withValues(
+              alpha: isDarkBackground ? 0.30 : 0.18,
+            ),
+        );
+
+        // North-east jump arrow (Flutter Canvas +Y points downward).
+        final d = iconR * 0.42;
+        final arrowPaint = Paint()
+          ..color = fgColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(0.75, iconR * 0.18)
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round;
+        final arrowPath = Path()
+          ..moveTo(iconCenter.dx - d, iconCenter.dy + d)
+          ..lineTo(iconCenter.dx + d, iconCenter.dy - d)
+          ..moveTo(iconCenter.dx - d * 0.1, iconCenter.dy - d)
+          ..lineTo(iconCenter.dx + d, iconCenter.dy - d)
+          ..lineTo(iconCenter.dx + d, iconCenter.dy + d * 0.1);
+        canvas.drawPath(arrowPath, arrowPaint);
+
+        textLeft = iconCenter.dx + iconR + math.min(6.0, link.width * 0.06);
+      }
+
+      // 4. Primary label + optional subtle cross-notebook subtitle.
+      final availW = (link.x + link.width - padX) - textLeft;
+      if (availW >= 6.0 && link.height >= 8.0) {
+        final primaryText = formatInternalLinkPdfLabel(link);
+        final subtitleText = formatInternalLinkPdfSubtitle(link);
+        final showSubtitle = subtitleText != null &&
+            subtitleText.isNotEmpty &&
+            link.height >= 34.0 &&
+            availW >= 24.0;
+
+        if (showSubtitle) {
+          final primarySize = math.min(11.0, math.max(7.0, link.height * 0.27));
+          final subSize = math.min(8.5, math.max(6.0, primarySize * 0.78));
+          final primaryPainter = TextPainter(
+            text: TextSpan(
+              text: primaryText,
+              style: TextStyle(
+                fontSize: primarySize,
+                fontWeight: FontWeight.w700,
+                color: fgColor,
+                height: 1.15,
+              ),
+            ),
+            maxLines: 1,
+            ellipsis: '…',
+            textDirection: TextDirection.ltr,
+          )..layout(maxWidth: availW);
+
+          final subPainter = TextPainter(
+            text: TextSpan(
+              text: subtitleText,
+              style: TextStyle(
+                fontSize: subSize,
+                fontWeight: FontWeight.w500,
+                color: fgColor.withValues(alpha: 0.74),
+                height: 1.15,
+              ),
+            ),
+            maxLines: 1,
+            ellipsis: '…',
+            textDirection: TextDirection.ltr,
+          )..layout(maxWidth: availW);
+
+          const gap = 1.0;
+          final totalH = primaryPainter.height + gap + subPainter.height;
+          final topY = link.y + (link.height - totalH) * 0.5;
+          primaryPainter.paint(canvas, Offset(textLeft, topY));
+          subPainter.paint(
+            canvas,
+            Offset(textLeft, topY + primaryPainter.height + gap),
+          );
+        } else {
+          final fontSize = math.min(11.5, math.max(6.5, link.height * 0.38));
+          final painter = TextPainter(
+            text: TextSpan(
+              text: primaryText,
+              style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: FontWeight.w700,
+                color: fgColor,
+              ),
+            ),
+            maxLines: 1,
+            ellipsis: '…',
+            textDirection: TextDirection.ltr,
+          )..layout(maxWidth: availW);
+          painter.paint(
+            canvas,
+            Offset(textLeft, link.y + (link.height - painter.height) * 0.5),
+          );
+        }
+      }
+
+      canvas.restore();
+    });
+  }
+
+  static Color _resolveRasterLinkForegroundColor(
+    Color accentColor, {
+    required bool isDarkBackground,
+  }) {
+    final r = accentColor.r;
+    final g = accentColor.g;
+    final b = accentColor.b;
+    final luminance = 0.299 * r + 0.587 * g + 0.114 * b;
+    if (isDarkBackground) {
+      final mix = luminance < 0.55 ? 0.58 : 0.25;
+      return Color.from(
+        alpha: 1.0,
+        red: r + (0.97 - r) * mix,
+        green: g + (0.98 - g) * mix,
+        blue: b + (0.99 - b) * mix,
+      );
+    }
+    if (luminance > 0.72) {
+      return Color.from(
+        alpha: 1.0,
+        red: r * 0.45,
+        green: g * 0.45,
+        blue: b * 0.45,
+      );
+    }
+    return accentColor;
   }
 }

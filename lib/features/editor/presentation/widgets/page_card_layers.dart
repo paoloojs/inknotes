@@ -66,6 +66,9 @@ class PageCardLayers extends StatelessWidget {
     this.onActivatePage,
     this.onSelectObject,
     this.onEditEquation,
+    this.onFollowInternalLink,
+    this.onEditInternalLink,
+    this.onSaveObjectAsElement,
     this.activeOverlay,
   });
 
@@ -84,6 +87,10 @@ class PageCardLayers extends StatelessWidget {
   final ValueChanged<String?>? onSelectObject;
   final void Function(EditorPageSession page, EquationPageObject eq)?
       onEditEquation;
+  final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
+  final void Function(EditorPageSession page, InternalLinkPageObject link)?
+      onEditInternalLink;
+  final ValueChanged<PageObject>? onSaveObjectAsElement;
   final Widget? activeOverlay;
 
   @override
@@ -223,6 +230,11 @@ class PageCardLayers extends StatelessWidget {
                   onEditEquation: onEditEquation == null
                       ? null
                       : (eq) => onEditEquation!(page, eq),
+                  onFollowInternalLink: onFollowInternalLink,
+                  onEditInternalLink: onEditInternalLink == null
+                      ? null
+                      : (link) => onEditInternalLink!(page, link),
+                  onSaveObjectAsElement: onSaveObjectAsElement,
                   onToggleTape: (tape) =>
                       page.toggleStudyTapeRevealed(tape.id),
                 ),

@@ -38,7 +38,11 @@ class PageCanvasView extends ConsumerStatefulWidget {
     this.onLassoScreenshot,
     this.onLassoCopied,
     this.onLassoCut,
+    this.onLassoSaveToElements,
     this.onEditEquation,
+    this.onFollowInternalLink,
+    this.onEditInternalLink,
+    this.onSaveObjectAsElement,
     this.stylusSideButtonController,
     this.onMultiFingerUndo,
     this.onMultiFingerRedo,
@@ -54,8 +58,13 @@ class PageCanvasView extends ConsumerStatefulWidget {
   final void Function(EditorPageSession page, Rect2D bounds)? onLassoScreenshot;
   final VoidCallback? onLassoCopied;
   final VoidCallback? onLassoCut;
+  final ValueChanged<EditorPageSession>? onLassoSaveToElements;
   final void Function(EditorPageSession page, EquationPageObject eq)?
       onEditEquation;
+  final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
+  final void Function(EditorPageSession page, InternalLinkPageObject link)?
+      onEditInternalLink;
+  final ValueChanged<PageObject>? onSaveObjectAsElement;
   final StylusSideButtonController? stylusSideButtonController;
   final VoidCallback? onMultiFingerUndo;
   final VoidCallback? onMultiFingerRedo;
@@ -320,6 +329,9 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
         },
         onSelectObject: widget.onSelectObject,
         onEditEquation: widget.onEditEquation,
+        onFollowInternalLink: widget.onFollowInternalLink,
+        onEditInternalLink: widget.onEditInternalLink,
+        onSaveObjectAsElement: widget.onSaveObjectAsElement,
         activeOverlay: widget.zoomboxController != null && isActive
             ? ZoomboxOverlay(
                 controller: widget.zoomboxController!,
@@ -447,6 +459,9 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
               selectedObjectId: widget.selectedObjectId,
               onSelectObject: widget.onSelectObject,
               onEditEquation: widget.onEditEquation,
+              onFollowInternalLink: widget.onFollowInternalLink,
+              onEditInternalLink: widget.onEditInternalLink,
+              onSaveObjectAsElement: widget.onSaveObjectAsElement,
             );
           } else {
             // Culled page stack rebuilds ONLY when layout changes or pan/zoom
@@ -540,6 +555,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                   onLassoScreenshot: widget.onLassoScreenshot,
                   onLassoCopied: widget.onLassoCopied,
                   onLassoCut: widget.onLassoCut,
+                  onLassoSaveToElements: widget.onLassoSaveToElements,
                 ),
 
               // Interactive Polyline draft floating action pill (zero setState()).

@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import 'package:pdfrx/pdfrx.dart';
 
+import '../../library/data/library_repository.dart';
+import '../../library/domain/notebook.dart';
 import '../state/notebook_editor_controller.dart';
 import 'page_model.dart';
 import 'page_objects.dart';
@@ -317,5 +320,257 @@ final class NotebookSearchService {
     final snippet = '$prefix${text.substring(start, end)}$suffix';
     final relStart = (matchIndex - start) + prefix.length;
     return (snippet, relStart);
+  }
+}
+
+/// Snapshot of a page visited before following an internal hyperlink, stored
+/// in [NotebookEditorController.navigationHistory] for back-stack navigation.
+final class NavigationHistoryEntry {
+  const NavigationHistoryEntry({
+    required this.pageId,
+    required this.pageIndex,
+    this.notebookId,
+    this.label,
+  });
+
+  final String pageId;
+  final int pageIndex;
+  final String? notebookId;
+  final String? label;
+}
+
+/// Failure cause returned inside [InternalLinkBroken] when a hyperlink target
+/// cannot be resolved.
+enum InternalLinkFailureReason {
+  notebookNotFound,
+  notebookInTrash,
+  pageNotFound,
+  pageInTrash,
+  invalidTarget,
+}
+
+/// Typed outcome of resolving an [InternalLinkPageObject].
+sealed class InternalLinkResolutionResult {
+  const InternalLinkResolutionResult();
+}
+
+/// Resolved destination inside the currently open notebook.
+final class InternalLinkSameNotebookJump extends InternalLinkResolutionResult {
+  const InternalLinkSameNotebookJump({
+    required this.targetPageIndex,
+    required this.targetPageId,
+  });
+
+  final int targetPageIndex;
+  final String targetPageId;
+}
+
+/// Resolved destination inside a different active local notebook.
+final class InternalLinkCrossNotebookJump extends InternalLinkResolutionResult {
+  const InternalLinkCrossNotebookJump({
+    required this.targetNotebookId,
+    required this.targetNotebookTitle,
+    required this.targetNotebookType,
+    required this.targetPageId,
+    required this.targetPageIndex,
+  });
+
+  final String targetNotebookId;
+  final String targetNotebookTitle;
+  final NotebookType targetNotebookType;
+  final String targetPageId;
+  final int targetPageIndex;
+}
+
+/// Broken or unreachable hyperlink destination.
+final class InternalLinkBroken extends InternalLinkResolutionResult {
+  const InternalLinkBroken({
+    required this.reason,
+    this.targetNotebookId,
+    this.targetPageId,
+  });
+
+  final InternalLinkFailureReason reason;
+  final String? targetNotebookId;
+  final String? targetPageId;
+}
+
+/// Pure resolution engine for same-notebook and cross-notebook
+/// [InternalLinkPageObject] targets.
+abstract final class InternalLinkResolver {
+  static Future<InternalLinkResolutionResult> resolve({
+    required InternalLinkPageObject link,
+    required String? currentNotebookId,
+    required List<EditorPageSession> currentPages,
+    LibraryRepository? repository,
+  }) async {
+    final trimmedPageId = link.targetPageId?.trim();
+    final targetPageId =
+        (trimmedPageId != null && trimmedPageId.isNotEmpty)
+            ? trimmedPageId
+            : null;
+    final targetPageIndex = link.targetPageIndex;
+
+    if (targetPageId == null && targetPageIndex == null) {
+      return InternalLinkBroken(
+        reason: InternalLinkFailureReason.invalidTarget,
+        targetNotebookId: link.targetNotebookId,
+        targetPageId: link.targetPageId,
+      );
+    }
+
+    if (link.isSameNotebook(currentNotebookId)) {
+      if (targetPageId != null) {
+        for (var i = 0; i < currentPages.length; i++) {
+          final page = currentPages[i];
+          if (page.id == targetPageId) {
+            if (page.deletedAt == null) {
+              return InternalLinkSameNotebookJump(
+                targetPageIndex: i,
+                targetPageId: page.id,
+              );
+            }
+            return InternalLinkBroken(
+              reason: InternalLinkFailureReason.pageInTrash,
+              targetNotebookId: currentNotebookId ?? link.targetNotebookId,
+              targetPageId: targetPageId,
+            );
+          }
+        }
+
+        if (repository != null && currentNotebookId != null) {
+          final isTrashed = await _isPageInTrash(
+            repository: repository,
+            notebookId: currentNotebookId,
+            pageId: targetPageId,
+          );
+          if (isTrashed) {
+            return InternalLinkBroken(
+              reason: InternalLinkFailureReason.pageInTrash,
+              targetNotebookId: currentNotebookId,
+              targetPageId: targetPageId,
+            );
+          }
+        }
+
+        return InternalLinkBroken(
+          reason: InternalLinkFailureReason.pageNotFound,
+          targetNotebookId: currentNotebookId ?? link.targetNotebookId,
+          targetPageId: targetPageId,
+        );
+      }
+
+      final idx = targetPageIndex!;
+      if (idx >= 0 && idx < currentPages.length) {
+        final page = currentPages[idx];
+        if (page.deletedAt == null) {
+          return InternalLinkSameNotebookJump(
+            targetPageIndex: idx,
+            targetPageId: page.id,
+          );
+        }
+        return InternalLinkBroken(
+          reason: InternalLinkFailureReason.pageInTrash,
+          targetNotebookId: currentNotebookId ?? link.targetNotebookId,
+          targetPageId: page.id,
+        );
+      }
+
+      return InternalLinkBroken(
+        reason: InternalLinkFailureReason.pageNotFound,
+        targetNotebookId: currentNotebookId ?? link.targetNotebookId,
+      );
+    }
+
+    final targetNotebookId = link.targetNotebookId?.trim();
+    if (targetNotebookId == null || targetNotebookId.isEmpty) {
+      return InternalLinkBroken(
+        reason: InternalLinkFailureReason.invalidTarget,
+        targetNotebookId: link.targetNotebookId,
+        targetPageId: targetPageId,
+      );
+    }
+
+    if (repository == null) {
+      return InternalLinkBroken(
+        reason: InternalLinkFailureReason.notebookNotFound,
+        targetNotebookId: targetNotebookId,
+        targetPageId: targetPageId,
+      );
+    }
+
+    final notebook = await repository.getNotebook(targetNotebookId);
+    if (notebook == null) {
+      return InternalLinkBroken(
+        reason: InternalLinkFailureReason.notebookNotFound,
+        targetNotebookId: targetNotebookId,
+        targetPageId: targetPageId,
+      );
+    }
+    if (notebook.isDeleted) {
+      return InternalLinkBroken(
+        reason: InternalLinkFailureReason.notebookInTrash,
+        targetNotebookId: targetNotebookId,
+        targetPageId: targetPageId,
+      );
+    }
+
+    final activePages = await repository.getActivePages(targetNotebookId);
+    if (targetPageId != null) {
+      for (var i = 0; i < activePages.length; i++) {
+        if (activePages[i].id == targetPageId) {
+          return InternalLinkCrossNotebookJump(
+            targetNotebookId: notebook.id,
+            targetNotebookTitle: notebook.title,
+            targetNotebookType: notebook.notebookType,
+            targetPageId: activePages[i].id,
+            targetPageIndex: i,
+          );
+        }
+      }
+
+      final isTrashed = await _isPageInTrash(
+        repository: repository,
+        notebookId: targetNotebookId,
+        pageId: targetPageId,
+      );
+      return InternalLinkBroken(
+        reason: isTrashed
+            ? InternalLinkFailureReason.pageInTrash
+            : InternalLinkFailureReason.pageNotFound,
+        targetNotebookId: targetNotebookId,
+        targetPageId: targetPageId,
+      );
+    }
+
+    final idx = targetPageIndex!;
+    if (idx >= 0 && idx < activePages.length) {
+      return InternalLinkCrossNotebookJump(
+        targetNotebookId: notebook.id,
+        targetNotebookTitle: notebook.title,
+        targetNotebookType: notebook.notebookType,
+        targetPageId: activePages[idx].id,
+        targetPageIndex: idx,
+      );
+    }
+
+    return InternalLinkBroken(
+      reason: InternalLinkFailureReason.pageNotFound,
+      targetNotebookId: targetNotebookId,
+    );
+  }
+
+  static Future<bool> _isPageInTrash({
+    required LibraryRepository repository,
+    required String notebookId,
+    required String pageId,
+  }) async {
+    final db = repository.database;
+    final row = await (db.select(db.pages)
+          ..where(
+            (pg) => pg.id.equals(pageId) & pg.notebookId.equals(notebookId),
+          ))
+        .getSingleOrNull();
+    return row != null && row.deletedAt != null;
   }
 }

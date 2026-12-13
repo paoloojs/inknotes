@@ -7,16 +7,20 @@ import '../../../../core/ink_engine/ink_engine.dart';
 import '../../../editor/domain/latex_engine.dart';
 import '../../../editor/domain/page_objects.dart';
 import '../../../editor/rendering/shape_geometry.dart';
+import 'pdf_export_dto.dart';
 import 'pdf_latex_renderer.dart';
 
 /// Pure-Dart vector PDF renderer for page objects (2D/3D/STEM shapes, images,
-/// sticky notes, text boxes, LaTeX equations, and active-recall study tapes).
+/// sticky notes, text boxes, LaTeX equations, active-recall study tapes, and
+/// internal hyperlink pills).
 abstract final class PdfObjectsRenderer {
   /// Wraps [child] in a centered PDF rotation matching Flutter's clockwise
   /// [rotationRadians] convention (PDF's +Y axis points upward, so clockwise
   /// screen rotation is `-rotationRadians`).
   static pw.Widget maybeRotateWidget(double rotationRadians, pw.Widget child) {
-    if (rotationRadians.abs() <= 1e-6) return child;
+    if (!rotationRadians.isFinite || rotationRadians.abs() <= 1e-6) {
+      return child;
+    }
     return pw.Transform.rotate(
       angle: -rotationRadians,
       alignment: pw.Alignment.center,
@@ -142,6 +146,7 @@ abstract final class PdfObjectsRenderer {
     required PdfPoint size,
     required PdfFont romanFont,
     required PdfFont italicFont,
+    PdfFont? mathFont,
     required bool isDarkSurface,
   }) {
     final trimmed = eq.latex.trim();
@@ -160,6 +165,7 @@ abstract final class PdfObjectsRenderer {
       fontSize: eq.fontSizePt,
       romanFont: romanFont,
       italicFont: italicFont,
+      mathFont: mathFont,
     );
     if (layout.width <= 0.0 || layout.height <= 0.0) return;
 
@@ -174,6 +180,7 @@ abstract final class PdfObjectsRenderer {
         fontSize: math.max(4.0, eq.fontSizePt * scale),
         romanFont: romanFont,
         italicFont: italicFont,
+        mathFont: mathFont,
       );
     }
 
@@ -312,6 +319,257 @@ abstract final class PdfObjectsRenderer {
     canvas.restoreContext();
   }
 
+  /// Paints an [InternalLinkPageObject] pill/badge onto [canvas] inside its
+  /// local [size] box. Strictly pure-Dart and resilient to empty labels,
+  /// non-ASCII text, tiny dimensions, and light/dark paper surfaces.
+  static void paintInternalLinkObject(
+    PdfGraphics canvas,
+    InternalLinkPageObject link, {
+    required PdfPoint size,
+    required PdfFont? labelFont,
+    PdfFont? subtitleFont,
+    required bool isDarkSurface,
+  }) {
+    if (!size.x.isFinite ||
+        !size.y.isFinite ||
+        size.x <= 1.0 ||
+        size.y <= 1.0) {
+      return;
+    }
+
+    final maxR = math.min(10.0, math.min(size.x * 0.48, size.y * 0.48));
+    final radius = math.max(0.5, maxR);
+    final accentColor = PdfColor.fromInt(link.colorArgb | 0xFF000000);
+    final fgColor = _resolveLinkForegroundColor(
+      link.colorArgb,
+      isDarkSurface: isDarkSurface,
+    );
+
+    canvas.saveContext();
+
+    // 1. Light translucent tinted background pill.
+    canvas.saveContext();
+    canvas.setGraphicState(
+      PdfGraphicState(fillOpacity: isDarkSurface ? 0.22 : 0.12),
+    );
+    canvas.setFillColor(accentColor);
+    canvas.drawRRect(0.0, 0.0, size.x, size.y, radius, radius);
+    canvas.fillPath();
+    canvas.restoreContext();
+
+    // 2. Crisp rounded accent border.
+    final borderW =
+        math.min(1.2, math.min(size.x, size.y) * 0.15).clamp(0.5, 1.2);
+    final halfBorder = borderW * 0.5;
+    if (size.x > borderW + 0.5 && size.y > borderW + 0.5) {
+      canvas.saveContext();
+      canvas.setGraphicState(
+        PdfGraphicState(strokeOpacity: isDarkSurface ? 0.78 : 0.65),
+      );
+      canvas.setStrokeColor(accentColor);
+      canvas.setLineWidth(borderW);
+      final innerR = math.max(0.25, radius - halfBorder);
+      canvas.drawRRect(
+        halfBorder,
+        halfBorder,
+        size.x - borderW,
+        size.y - borderW,
+        innerR,
+        innerR,
+      );
+      canvas.strokePath();
+      canvas.restoreContext();
+    }
+
+    // Clip interior icon and text strictly within the pill bounds.
+    canvas.drawRRect(0.0, 0.0, size.x, size.y, radius, radius);
+    canvas.clipPath();
+
+    final padX = math.min(8.0, size.x * 0.12);
+    var textLeft = padX;
+
+    // 3. Vector link-jump arrow accent badge on the left when space permits.
+    if (size.x >= 18.0 && size.y >= 10.0) {
+      final iconR = math.min(8.5, math.min(size.y * 0.30, size.x * 0.22));
+      final iconCx = padX + iconR;
+      final iconCy = size.y * 0.5;
+
+      canvas.saveContext();
+      canvas.setGraphicState(
+        PdfGraphicState(fillOpacity: isDarkSurface ? 0.30 : 0.18),
+      );
+      canvas.setFillColor(accentColor);
+      canvas.drawRRect(
+        iconCx - iconR,
+        iconCy - iconR,
+        iconR * 2.0,
+        iconR * 2.0,
+        iconR,
+        iconR,
+      );
+      canvas.fillPath();
+      canvas.restoreContext();
+
+      // North-east jump arrow (PDF +Y points upward).
+      final d = iconR * 0.42;
+      canvas.saveContext();
+      canvas.setStrokeColor(fgColor);
+      canvas.setLineWidth(math.max(0.75, iconR * 0.18));
+      canvas.setLineCap(PdfLineCap.round);
+      canvas.setLineJoin(PdfLineJoin.round);
+      canvas.moveTo(iconCx - d, iconCy - d);
+      canvas.lineTo(iconCx + d, iconCy + d);
+      canvas.moveTo(iconCx - d * 0.1, iconCy + d);
+      canvas.lineTo(iconCx + d, iconCy + d);
+      canvas.lineTo(iconCx + d, iconCy - d * 0.1);
+      canvas.strokePath();
+      canvas.restoreContext();
+
+      textLeft = iconCx + iconR + math.min(6.0, size.x * 0.06);
+    }
+
+    // 4. Sanitized primary label (+ optional subtle cross-notebook subtitle).
+    final availW = size.x - textLeft - padX;
+    if (labelFont != null && availW >= 6.0 && size.y >= 8.0) {
+      final rawLabel = formatInternalLinkPdfLabel(link);
+      var cleanLabel = PdfLatexRenderer.sanitizeWinAnsi(rawLabel).trim();
+      if (cleanLabel.isEmpty) {
+        final pageIdx = link.targetPageIndex;
+        cleanLabel = (pageIdx != null && pageIdx >= 0)
+            ? 'Page ${pageIdx + 1}'
+            : 'Link';
+      }
+
+      final rawSubtitle = formatInternalLinkPdfSubtitle(link);
+      final cleanSubtitle = rawSubtitle == null
+          ? ''
+          : PdfLatexRenderer.sanitizeWinAnsi(rawSubtitle).trim();
+      final showSubtitle =
+          cleanSubtitle.isNotEmpty && size.y >= 34.0 && availW >= 24.0;
+
+      if (showSubtitle) {
+        final primarySize = math.min(11.0, math.max(7.0, size.y * 0.27));
+        final subSize = math.min(8.5, math.max(6.0, primarySize * 0.78));
+        final fittedPrimary = _truncateToWidth(
+          cleanLabel,
+          font: labelFont,
+          fontSize: primarySize,
+          maxWidth: availW,
+        );
+        final activeSubFont = subtitleFont ?? labelFont;
+        final fittedSub = _truncateToWidth(
+          cleanSubtitle,
+          font: activeSubFont,
+          fontSize: subSize,
+          maxWidth: availW,
+        );
+
+        if (fittedPrimary.isNotEmpty) {
+          final pMetrics = labelFont.stringMetrics(fittedPrimary) * primarySize;
+          final sMetrics = activeSubFont.stringMetrics(
+                fittedSub.isEmpty ? 'A' : fittedSub,
+              ) *
+              subSize;
+          const lineGap = 1.5;
+          final pHeight = math.max(primarySize * 0.72, pMetrics.ascent);
+          final sHeight = math.max(subSize * 0.72, sMetrics.ascent);
+          final blockH = pHeight + lineGap + sHeight;
+          final blockBottom = (size.y - blockH) * 0.5;
+          final subY = blockBottom - sMetrics.descent * 0.3;
+          final primaryY = blockBottom + sHeight + lineGap;
+
+          canvas.setFillColor(fgColor);
+          canvas.drawString(
+            labelFont,
+            primarySize,
+            fittedPrimary,
+            textLeft,
+            primaryY,
+          );
+
+          if (fittedSub.isNotEmpty) {
+            canvas.saveContext();
+            canvas.setGraphicState(const PdfGraphicState(fillOpacity: 0.74));
+            canvas.setFillColor(fgColor);
+            canvas.drawString(
+              activeSubFont,
+              subSize,
+              fittedSub,
+              textLeft,
+              subY,
+            );
+            canvas.restoreContext();
+          }
+        }
+      } else {
+        final fontSize = math.min(11.5, math.max(6.5, size.y * 0.38));
+        final fitted = _truncateToWidth(
+          cleanLabel,
+          font: labelFont,
+          fontSize: fontSize,
+          maxWidth: availW,
+        );
+        if (fitted.isNotEmpty) {
+          final metrics = labelFont.stringMetrics(fitted) * fontSize;
+          final textY = (size.y - (metrics.ascent + metrics.descent)) * 0.5;
+          canvas.setFillColor(fgColor);
+          canvas.drawString(labelFont, fontSize, fitted, textLeft, textY);
+        }
+      }
+    }
+
+    canvas.restoreContext();
+  }
+
+  static PdfColor _resolveLinkForegroundColor(
+    int colorArgb, {
+    required bool isDarkSurface,
+  }) {
+    final rgb = colorArgb & 0x00FFFFFF;
+    final r = ((rgb >> 16) & 0xFF) / 255.0;
+    final g = ((rgb >> 8) & 0xFF) / 255.0;
+    final b = (rgb & 0xFF) / 255.0;
+    final luminance = 0.299 * r + 0.587 * g + 0.114 * b;
+    if (isDarkSurface) {
+      final mix = luminance < 0.55 ? 0.58 : 0.25;
+      return PdfColor(
+        r + (0.97 - r) * mix,
+        g + (0.98 - g) * mix,
+        b + (0.99 - b) * mix,
+      );
+    }
+    if (luminance > 0.72) {
+      return PdfColor(r * 0.45, g * 0.45, b * 0.45);
+    }
+    return PdfColor(r, g, b);
+  }
+
+  static String _truncateToWidth(
+    String text, {
+    required PdfFont font,
+    required double fontSize,
+    required double maxWidth,
+  }) {
+    if (text.isEmpty || maxWidth <= 0.0 || !maxWidth.isFinite) return '';
+    if (font.stringMetrics(text).width * fontSize <= maxWidth) return text;
+    const ellipsis = '...';
+    final ellipsisW = font.stringMetrics(ellipsis).width * fontSize;
+    if (ellipsisW >= maxWidth) return '';
+    var lo = 0;
+    var hi = text.length;
+    while (lo < hi) {
+      final mid = (lo + hi + 1) >> 1;
+      final candidate = '${text.substring(0, mid)}$ellipsis';
+      if (font.stringMetrics(candidate).width * fontSize <= maxWidth) {
+        lo = mid;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    if (lo <= 0) return '';
+    return '${text.substring(0, lo).trimRight()}$ellipsis';
+  }
+
   /// Builds the positioned `package:pdf` widget for a non-shape [PageObject],
   /// honoring universal [PageObject.rotationRadians], or `null` if [obj] is
   /// drawn on the vector canvas pass or has no renderable content.
@@ -320,7 +578,10 @@ abstract final class PdfObjectsRenderer {
     required Map<String, pw.MemoryImage> pdfImages,
     required PdfFont? eqRomanFont,
     required PdfFont? eqItalicFont,
+    PdfFont? eqMathFont,
     required PdfFont? tapeLabelFont,
+    PdfFont? linkLabelFont,
+    PdfFont? linkSubtitleFont,
     required bool isDarkSurface,
   }) {
     if (obj is ImagePageObject && pdfImages.containsKey(obj.id)) {
@@ -426,6 +687,7 @@ abstract final class PdfObjectsRenderer {
                 size: size,
                 romanFont: eqRomanFont,
                 italicFont: eqItalicFont,
+                mathFont: eqMathFont,
                 isDarkSurface: isDarkSurface,
               );
             },
@@ -448,6 +710,37 @@ abstract final class PdfObjectsRenderer {
                 obj,
                 size: size,
                 labelFont: tapeLabelFont,
+              );
+            },
+          ),
+        ),
+      );
+    }
+
+    if (obj is InternalLinkPageObject) {
+      if (!obj.x.isFinite ||
+          !obj.y.isFinite ||
+          !obj.width.isFinite ||
+          !obj.height.isFinite ||
+          obj.width <= 0.0 ||
+          obj.height <= 0.0) {
+        return null;
+      }
+      return pw.Positioned(
+        left: obj.x,
+        top: obj.y,
+        child: maybeRotateWidget(
+          obj.rotationRadians,
+          pw.CustomPaint(
+            size: PdfPoint(obj.width, obj.height),
+            painter: (PdfGraphics canvas, PdfPoint size) {
+              paintInternalLinkObject(
+                canvas,
+                obj,
+                size: size,
+                labelFont: linkLabelFont,
+                subtitleFont: linkSubtitleFont,
+                isDarkSurface: isDarkSurface,
               );
             },
           ),

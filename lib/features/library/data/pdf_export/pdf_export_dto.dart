@@ -25,6 +25,7 @@ final class PdfBuildPayloadDto {
     required this.whiteboardTileHeightPt,
     required this.whiteboardTileOverlapPt,
     required this.pages,
+    this.mathFontBytes,
   });
 
   final String title;
@@ -36,6 +37,10 @@ final class PdfBuildPayloadDto {
   final double whiteboardTileHeightPt;
   final double whiteboardTileOverlapPt;
   final List<PreparedPdfPageDto> pages;
+
+  /// Optional TrueType math font bytes (e.g. `STIXTwoMath-Regular.ttf`)
+  /// preloaded on the main isolate for full Unicode LaTeX glyph rendering.
+  final Uint8List? mathFontBytes;
 }
 
 sealed class PreparedPdfPageDto {
@@ -98,6 +103,12 @@ Rect2D? computePdfContentBounds({
   var hasAny = false;
 
   void include(Rect2D r) {
+    if (!r.left.isFinite ||
+        !r.top.isFinite ||
+        !r.right.isFinite ||
+        !r.bottom.isFinite) {
+      return;
+    }
     hasAny = true;
     if (r.left < minX) minX = r.left;
     if (r.top < minY) minY = r.top;
@@ -114,6 +125,37 @@ Rect2D? computePdfContentBounds({
   }
   if (!hasAny) return null;
   return Rect2D(minX, minY, maxX, maxY);
+}
+
+/// Formats a human-readable primary label for an [InternalLinkPageObject]
+/// during PDF export, falling back gracefully when [link.label] is blank.
+String formatInternalLinkPdfLabel(InternalLinkPageObject link) {
+  final trimmed = link.label.trim();
+  if (trimmed.isNotEmpty) return trimmed;
+  final pageIdx = link.targetPageIndex;
+  if (pageIdx != null && pageIdx >= 0) {
+    return 'Page ${pageIdx + 1}';
+  }
+  final notebookTitle = link.targetNotebookTitle?.trim();
+  if (notebookTitle != null && notebookTitle.isNotEmpty) {
+    return notebookTitle;
+  }
+  return 'Link';
+}
+
+/// Formats an optional subtle secondary subtitle for cross-notebook
+/// [InternalLinkPageObject] pills during PDF export, or `null` when not
+/// applicable (same-notebook link or redundant with the primary label).
+String? formatInternalLinkPdfSubtitle(InternalLinkPageObject link) {
+  final notebookTitle = link.targetNotebookTitle?.trim();
+  if (notebookTitle == null || notebookTitle.isEmpty) return null;
+  final primary = formatInternalLinkPdfLabel(link);
+  if (primary == notebookTitle) return null;
+  final pageIdx = link.targetPageIndex;
+  if (pageIdx != null && pageIdx >= 0 && primary != 'Page ${pageIdx + 1}') {
+    return '$notebookTitle \u00B7 p.${pageIdx + 1}';
+  }
+  return notebookTitle;
 }
 
 /// Transforms [objects] according to [mode] for Study Tape export.

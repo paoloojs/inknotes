@@ -74,6 +74,17 @@ List<LatexNode> _collectNodes(LatexNode node) {
       if (superscript != null) out.addAll(_collectNodes(superscript));
     case LatexDelimitedNode(:final body):
       out.addAll(_collectNodes(body));
+    case LatexMatrixNode(:final rows):
+      for (final row in rows) {
+        for (final cell in row) {
+          out.addAll(_collectNodes(cell));
+        }
+      }
+    case LatexAccentNode(:final body):
+      out.addAll(_collectNodes(body));
+    case LatexBinomNode(:final top, :final bottom):
+      out.addAll(_collectNodes(top));
+      out.addAll(_collectNodes(bottom));
     case LatexTextNode():
     case LatexSpaceNode():
       break;
@@ -283,6 +294,425 @@ void main() {
         expect(LatexEngine.parse('').children, isEmpty);
         expect(LatexEngine.toPlainText(''), isEmpty);
         expect(LatexEngine.toPlainText(r'\unknownxyz'), contains('unknownxyz'));
+      },
+    );
+
+    test(
+      '1d. Parses matrix and cases environments (including nested environments, trailing \\\\, and empty cells) into LatexMatrixNode',
+      () {
+        // Verify enum delimiter & alignment metadata.
+        expect(LatexMatrixKind.plain.leftDelimiter, '');
+        expect(LatexMatrixKind.plain.rightDelimiter, '');
+        expect(LatexMatrixKind.plain.isCases, isFalse);
+        expect(LatexMatrixKind.parens.leftDelimiter, '(');
+        expect(LatexMatrixKind.parens.rightDelimiter, ')');
+        expect(LatexMatrixKind.parens.isCases, isFalse);
+        expect(LatexMatrixKind.brackets.leftDelimiter, '[');
+        expect(LatexMatrixKind.brackets.rightDelimiter, ']');
+        expect(LatexMatrixKind.brackets.isCases, isFalse);
+        expect(LatexMatrixKind.pipes.leftDelimiter, '|');
+        expect(LatexMatrixKind.pipes.rightDelimiter, '|');
+        expect(LatexMatrixKind.pipes.isCases, isFalse);
+        expect(LatexMatrixKind.cases.leftDelimiter, '{');
+        expect(LatexMatrixKind.cases.rightDelimiter, '');
+        expect(LatexMatrixKind.cases.isCases, isTrue);
+
+        // Plain matrix
+        final plainAst =
+            LatexEngine.parse(r'\begin{matrix} 1 & 2 \\ 3 & 4 \end{matrix}');
+        final plainMatrix = plainAst.children.single as LatexMatrixNode;
+        expect(plainMatrix.kind, LatexMatrixKind.plain);
+        expect(plainMatrix.rows, hasLength(2));
+        expect(plainMatrix.rows[0], hasLength(2));
+        expect(plainMatrix.rows[1], hasLength(2));
+        expect((plainMatrix.rows[0][0] as LatexTextNode).text, '1');
+        expect((plainMatrix.rows[1][1] as LatexTextNode).text, '4');
+        expect(
+          LatexEngine.toPlainText(r'\begin{matrix} 1 & 2 \\ 3 & 4 \end{matrix}'),
+          '1, 2; 3, 4',
+        );
+
+        // Parenthesized matrix with trailing \\
+        final pmatrixAst = LatexEngine.parse(
+          r'\begin{pmatrix} a & b \\ c & d \\ \end{pmatrix}',
+        );
+        final pmatrix = pmatrixAst.children.single as LatexMatrixNode;
+        expect(pmatrix.kind, LatexMatrixKind.parens);
+        expect(pmatrix.rows, hasLength(2));
+        expect(
+          LatexEngine.toPlainText(
+            r'\begin{pmatrix} a & b \\ c & d \\ \end{pmatrix}',
+          ),
+          '(a, b; c, d)',
+        );
+
+        // Bracketed & determinant pipe matrices
+        final bmatrix = LatexEngine.parse(
+          r'\begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}',
+        ).children.single as LatexMatrixNode;
+        expect(bmatrix.kind, LatexMatrixKind.brackets);
+        expect(
+          LatexEngine.toPlainText(
+            r'\begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}',
+          ),
+          '[1, 0; 0, 1]',
+        );
+
+        final vmatrix = LatexEngine.parse(
+          r'\begin{vmatrix} a & b \\ c & d \end{vmatrix}',
+        ).children.single as LatexMatrixNode;
+        expect(vmatrix.kind, LatexMatrixKind.pipes);
+        expect(
+          LatexEngine.toPlainText(
+            r'\begin{vmatrix} a & b \\ c & d \end{vmatrix}',
+          ),
+          '|a, b; c, d|',
+        );
+
+        // Piecewise cases environment
+        final casesAst = LatexEngine.parse(
+          r'f(x) = \begin{cases} x^2 & x \ge 0 \\ -x & x < 0 \end{cases}',
+        );
+        final casesNode =
+            casesAst.children.whereType<LatexMatrixNode>().single;
+        expect(casesNode.kind, LatexMatrixKind.cases);
+        expect(casesNode.rows, hasLength(2));
+        expect(casesNode.rows[0], hasLength(2));
+        expect(casesNode.rows[1], hasLength(2));
+        expect(
+          LatexEngine.toPlainText(
+            r'\begin{cases} x^2 & x \ge 0 \\ -x & x < 0 \end{cases}',
+          ),
+          '{x^2, x ≥ 0; -x, x < 0}',
+        );
+
+        // Nested matrix inside matrix cell
+        final nestedAst = LatexEngine.parse(
+          r'\begin{pmatrix} a & \begin{bmatrix} 1 \\ 2 \end{bmatrix} \\ c & d \end{pmatrix}',
+        );
+        final outer = nestedAst.children.single as LatexMatrixNode;
+        expect(outer.kind, LatexMatrixKind.parens);
+        expect(outer.rows, hasLength(2));
+        expect(outer.rows[0][1], isA<LatexMatrixNode>());
+        final inner = outer.rows[0][1] as LatexMatrixNode;
+        expect(inner.kind, LatexMatrixKind.brackets);
+        expect(inner.rows, hasLength(2));
+        expect((inner.rows[0][0] as LatexTextNode).text, '1');
+        expect((inner.rows[1][0] as LatexTextNode).text, '2');
+        expect(
+          LatexEngine.toPlainText(
+            r'\begin{pmatrix} a & \begin{bmatrix} 1 \\ 2 \end{bmatrix} \\ c & d \end{pmatrix}',
+          ),
+          '(a, [1; 2]; c, d)',
+        );
+
+        // Intentional empty cells preserved; completely empty matrix has 0 rows
+        final sparse = LatexEngine.parse(
+          r'\begin{pmatrix} a & \\ & d \end{pmatrix}',
+        ).children.single as LatexMatrixNode;
+        expect(sparse.rows, hasLength(2));
+        expect(sparse.rows[0], hasLength(2));
+        expect(sparse.rows[1], hasLength(2));
+        expect((sparse.rows[0][1] as LatexGroupNode).children, isEmpty);
+        expect((sparse.rows[1][0] as LatexGroupNode).children, isEmpty);
+
+        final emptyMatrix = LatexEngine.parse(
+          r'\begin{pmatrix}\end{pmatrix}',
+        ).children.single as LatexMatrixNode;
+        expect(emptyMatrix.rows, isEmpty);
+
+        // Value equality & hashCode
+        final p1 = LatexEngine.parse(
+          r'\begin{pmatrix} a & b \\ c & d \end{pmatrix}',
+        ).children.single as LatexMatrixNode;
+        final p2 = LatexEngine.parse(
+          r'\begin{pmatrix} a & b \\ c & d \end{pmatrix}',
+        ).children.single as LatexMatrixNode;
+        expect(p1, equals(p2));
+        expect(p1.hashCode, equals(p2.hashCode));
+        expect(p1, isNot(equals(vmatrix)));
+      },
+    );
+
+    test(
+      '1e. Parses mathematical accents (\\vec, \\hat, \\overline, \\bar, \\dot, \\ddot, \\tilde) with braced and unbraced arguments',
+      () {
+        const cases = <(String, LatexAccentKind, String)>[
+          (r'\vec{x}', LatexAccentKind.vec, 'vec(x)'),
+          (r'\vec x', LatexAccentKind.vec, 'vec(x)'),
+          (r'\hat{n}', LatexAccentKind.hat, 'hat(n)'),
+          (r'\hat\theta', LatexAccentKind.hat, 'hat(θ)'),
+          (r'\overline{AB}', LatexAccentKind.overline, 'overline(AB)'),
+          (r'\bar{x}', LatexAccentKind.bar, 'bar(x)'),
+          (r'\dot{q}', LatexAccentKind.dot, 'dot(q)'),
+          (r'\ddot{q}', LatexAccentKind.ddot, 'ddot(q)'),
+          (r'\tilde{f}', LatexAccentKind.tilde, 'tilde(f)'),
+          (r'\widehat{x}', LatexAccentKind.hat, 'hat(x)'),
+          (r'\widetilde{y}', LatexAccentKind.tilde, 'tilde(y)'),
+          (r'\overrightarrow{AB}', LatexAccentKind.vec, 'vec(AB)'),
+        ];
+
+        for (final (src, expectedKind, expectedPlain) in cases) {
+          final ast = LatexEngine.parse(src);
+          expect(ast.children, hasLength(1), reason: 'Input: $src');
+          final accent = ast.children.single as LatexAccentNode;
+          expect(accent.kind, expectedKind, reason: 'Input: $src');
+          expect(LatexEngine.toPlainText(src), expectedPlain);
+        }
+
+        // Script attached to accented base (e.g. `\vec{v}_i^2`)
+        final scriptedAccent = LatexEngine.parse(r'\vec{v}_i^2');
+        final scriptNode = scriptedAccent.children.single as LatexScriptNode;
+        expect(scriptNode.stackLimits, isFalse);
+        expect(scriptNode.base, isA<LatexAccentNode>());
+        expect((scriptNode.base as LatexAccentNode).kind, LatexAccentKind.vec);
+        expect(LatexEngine.toPlainText(r'\vec{v}_i^2'), 'vec(v)_i^2');
+
+        // Nested accents (`\overline{\vec{x}}`)
+        final nested = LatexEngine.parse(r'\overline{\vec{x}}')
+            .children
+            .single as LatexAccentNode;
+        expect(nested.kind, LatexAccentKind.overline);
+        expect(nested.body, isA<LatexAccentNode>());
+        expect((nested.body as LatexAccentNode).kind, LatexAccentKind.vec);
+        expect(LatexEngine.toPlainText(r'\overline{\vec{x}}'), 'overline(vec(x))');
+
+        // Equality & hashCode
+        const a1 = LatexAccentNode(
+          kind: LatexAccentKind.vec,
+          body: LatexTextNode('x', isMathItalic: true),
+        );
+        final a2 = LatexEngine.parse(r'\vec x').children.single;
+        expect(a1, equals(a2));
+        expect(a1.hashCode, equals(a2.hashCode));
+      },
+    );
+
+    test(
+      '1f. Parses \\binom{n}{k} into LatexBinomNode and \\mathbb{...} into upright blackboard-bold Unicode glyphs',
+      () {
+        // \binom{n}{k} and unbraced \binom nk
+        final binomAst = LatexEngine.parse(r'\binom{n}{k}');
+        final binom = binomAst.children.single as LatexBinomNode;
+        expect((binom.top as LatexTextNode).text, 'n');
+        expect((binom.bottom as LatexTextNode).text, 'k');
+        expect(LatexEngine.toPlainText(r'\binom{n}{k}'), 'binom(n, k)');
+
+        final unbracedBinom =
+            LatexEngine.parse(r'\binom nk').children.single as LatexBinomNode;
+        expect(unbracedBinom, equals(binom));
+        expect(unbracedBinom.hashCode, equals(binom.hashCode));
+
+        final dbinom = LatexEngine.parse(r'\dbinom{n+1}{k-1}')
+            .children
+            .single as LatexBinomNode;
+        expect(
+          LatexEngine.toPlainText(r'\dbinom{n+1}{k-1}'),
+          'binom(n + 1, k - 1)',
+        );
+        expect(dbinom.top, isA<LatexGroupNode>());
+
+        // \mathbb standard sets
+        const expectedSets = <String, String>{
+          'R': 'ℝ',
+          'N': 'ℕ',
+          'Z': 'ℤ',
+          'Q': 'ℚ',
+          'C': 'ℂ',
+          'H': 'ℍ',
+          'P': 'ℙ',
+        };
+        for (final entry in expectedSets.entries) {
+          expect(LatexEngine.blackboardBoldMap[entry.key], entry.value);
+          final parsed = LatexEngine.parse('\\mathbb{${entry.key}}');
+          final leaf = parsed.children.single as LatexTextNode;
+          expect(leaf.text, entry.value);
+          expect(leaf.isMathItalic, isFalse);
+          expect(LatexEngine.toPlainText('\\mathbb{${entry.key}}'), entry.value);
+        }
+
+        // Unbraced \mathbb R and scripted \mathbb{R}^3
+        final unbracedSet =
+            LatexEngine.parse(r'\mathbb R').children.single as LatexTextNode;
+        expect(unbracedSet.text, 'ℝ');
+        expect(unbracedSet.isMathItalic, isFalse);
+
+        final r3 = LatexEngine.parse(r'\mathbb{R}^3')
+            .children
+            .single as LatexScriptNode;
+        expect((r3.base as LatexTextNode).text, 'ℝ');
+        expect((r3.base as LatexTextNode).isMathItalic, isFalse);
+        expect((r3.superscript as LatexTextNode).text, '3');
+        expect(r3.stackLimits, isFalse);
+        expect(LatexEngine.toPlainText(r'x \in \mathbb{R}^3'), 'x ∈ ℝ^3');
+
+        // Fallback on unmapped characters and empty argument
+        final unmapped =
+            LatexEngine.parse(r'\mathbb{K}').children.single as LatexTextNode;
+        expect(unmapped.text, 'K');
+        expect(unmapped.isMathItalic, isFalse);
+
+        final emptyBb =
+            LatexEngine.parse(r'\mathbb{}').children.single as LatexTextNode;
+        expect(emptyBb.text, '');
+        expect(emptyBb.isMathItalic, isFalse);
+      },
+    );
+
+    test(
+      '1g. Sets LatexScriptNode.stackLimits for large operators, limit functions, and \\limits / \\nolimits overrides',
+      () {
+        const stackedExprs = <String>[
+          r'\sum_{i=1}^{n} a_i',
+          r'\prod_{k=1}^{m} k',
+          r'\int_{0}^{\infty} e^{-x}\,dx',
+          r'\iint_{D} f(x,y)\,dA',
+          r'\oint_{C} \vec{F} \cdot d\vec{r}',
+          r'\lim_{x \to 0} \frac{\sin x}{x}',
+          r'\limsup_{n \to \infty} x_n',
+          r'\liminf_{n \to \infty} x_n',
+          r'\sup_{x \in A} f(x)',
+          r'\inf_{x \in A} f(x)',
+          r'\max_{1 \le i \le n} a_i',
+          r'\min_{x \in \mathbb{R}} g(x)',
+        ];
+
+        for (final src in stackedExprs) {
+          final ast = LatexEngine.parse(src);
+          final first = ast.children.first as LatexScriptNode;
+          expect(
+            first.stackLimits,
+            isTrue,
+            reason: 'Expected stackLimits=true for: $src',
+          );
+        }
+
+        // Plain-text spacing after stacked limit functions & large operators
+        expect(
+          LatexEngine.toPlainText(r'\sum_{i=1}^{n} a_i'),
+          '∑_(i = 1)^n a_i',
+        );
+        expect(
+          LatexEngine.toPlainText(r'\lim_{x \to 0} f(x)'),
+          'lim_(x → 0) f(x)',
+        );
+
+        // Regular bases remain inline (stackLimits == false)
+        final regularScript =
+            LatexEngine.parse(r'x_i^2').children.single as LatexScriptNode;
+        expect(regularScript.stackLimits, isFalse);
+        final sinSq =
+            LatexEngine.parse(r'\sin^2(x)').children.first as LatexScriptNode;
+        expect(sinSq.stackLimits, isFalse);
+
+        // Explicit \nolimits overrides large operator default
+        final noLimitsSum = LatexEngine.parse(r'\sum\nolimits_{i=1}^{n}')
+            .children
+            .single as LatexScriptNode;
+        expect(noLimitsSum.stackLimits, isFalse);
+        expect(noLimitsSum.subscript, isNotNull);
+        expect(noLimitsSum.superscript, isNotNull);
+
+        // Explicit \limits forces stacked limits on arbitrary base
+        final forcedLimits = LatexEngine.parse(r'f\limits_a^b')
+            .children
+            .single as LatexScriptNode;
+        expect(forcedLimits.stackLimits, isTrue);
+
+        // Equality & hashCode distinguish stackLimits
+        final stackedSum = LatexEngine.parse(r'\sum_{i=1}^{n}')
+            .children
+            .single as LatexScriptNode;
+        expect(stackedSum, isNot(equals(noLimitsSum)));
+      },
+    );
+
+    test(
+      '1h. Resilient fallback on malformed matrices, mismatched/orphan \\end, unknown environments, accents, \\binom, and \\mathbb',
+      () {
+        const malformedSprint4A = <String>[
+          r'\begin{pmatrix} a & b',
+          r'\begin{pmatrix} a &',
+          r'\begin{pmatrix} a & b \\',
+          r'\begin{pmatrix',
+          r'\begin',
+          r'\begin{} a \end{}',
+          r'\end{pmatrix}',
+          r'\end{pmatrix',
+          r'\end',
+          r'\begin{pmatrix} a & b \end{bmatrix}',
+          r'\begin{pmatrix} \begin{bmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}',
+          r'\begin{foo} a + b \end{foo}',
+          r'\begin{foo} a + b',
+          r'a & b',
+          r'a \\ b',
+          r'&',
+          r'\\',
+          r'\vec',
+          r'\vec{',
+          r'\hat',
+          r'\overline{',
+          r'\binom',
+          r'\binom{n}',
+          r'\binom{n}{',
+          r'\mathbb',
+          r'\mathbb{',
+          r'\mathbb{R',
+          r'\limits',
+          r'\nolimits',
+          r'\begin{pmatrix} \vec & \binom{n} \\ \mathbb & \left( a \end{pmatrix}',
+        ];
+
+        for (final raw in malformedSprint4A) {
+          late LatexGroupNode ast;
+          late String plain;
+          expect(
+            () {
+              ast = LatexEngine.parse(raw);
+              plain = LatexEngine.toPlainText(raw);
+            },
+            returnsNormally,
+            reason: 'LatexEngine must never throw on malformed input: "$raw"',
+          );
+          expect(ast, isA<LatexGroupNode>());
+          expect(plain, isA<String>());
+        }
+
+        // Unclosed pmatrix still preserves parsed cells
+        final unclosed = LatexEngine.parse(r'\begin{pmatrix} a & b')
+            .children
+            .single as LatexMatrixNode;
+        expect(unclosed.kind, LatexMatrixKind.parens);
+        expect(unclosed.rows, hasLength(1));
+        expect(unclosed.rows.single, hasLength(2));
+
+        // Mismatched \end closes gracefully without leaking trailing tokens
+        final mismatched = LatexEngine.parse(
+          r'\begin{pmatrix} a & b \end{bmatrix}',
+        );
+        expect(mismatched.children, hasLength(1));
+        expect(mismatched.children.single, isA<LatexMatrixNode>());
+
+        // Inner unclosed environment does not steal outer \end{pmatrix}
+        final innerUnclosed = LatexEngine.parse(
+          r'\begin{pmatrix} \begin{bmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}',
+        );
+        expect(innerUnclosed.children, hasLength(1));
+        final outerMat = innerUnclosed.children.single as LatexMatrixNode;
+        expect(outerMat.kind, LatexMatrixKind.parens);
+        expect(outerMat.rows.single.single, isA<LatexMatrixNode>());
+        expect(
+          (outerMat.rows.single.single as LatexMatrixNode).kind,
+          LatexMatrixKind.brackets,
+        );
+
+        // Unknown environment preserves inner math cleanly
+        expect(LatexEngine.toPlainText(r'\begin{foo} a + b \end{foo}'), 'a + b');
+
+        // Deeply nested environments hit _maxDepth safely without stack overflow
+        final deepOpen = List<String>.filled(80, r'\begin{pmatrix}').join();
+        final deepClose = List<String>.filled(80, r'\end{pmatrix}').join();
+        expect(() => LatexEngine.parse('${deepOpen}x$deepClose'), returnsNormally);
       },
     );
   });

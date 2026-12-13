@@ -3,6 +3,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
@@ -24,6 +25,32 @@ final class PdfExportService {
 
   /// Margin in PostScript points added around whiteboard content bounds on export.
   static const double whiteboardExportMarginPt = kWhiteboardExportMarginPt;
+
+  /// Asset path of the bundled TrueType mathematical font embedded in vector
+  /// PDFs that contain LaTeX equation objects.
+  static const String bundledMathFontAsset =
+      'assets/fonts/STIXTwoMath-Regular.ttf';
+
+  static Uint8List? _cachedMathFontBytes;
+
+  /// Loads [bundledMathFontAsset] on the main isolate and caches its bytes in
+  /// memory. Safely returns `null` in headless or test environments where the
+  /// Flutter asset bundle is unavailable.
+  static Future<Uint8List?> loadBundledMathFontBytes() async {
+    final cached = _cachedMathFontBytes;
+    if (cached != null) return cached;
+    try {
+      final data = await rootBundle.load(bundledMathFontAsset);
+      if (data.lengthInBytes <= 0) return null;
+      final bytes = Uint8List.fromList(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      );
+      _cachedMathFontBytes = bytes;
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Normalizes an unbounded whiteboard [page] into a tight bounding-box PDF
   /// page with [marginPt] padding on each side, translating all strokes and
@@ -74,6 +101,7 @@ final class PdfExportService {
     required String title,
     required List<ExportablePageData> pages,
     PdfExportOptions options = const PdfExportOptions(),
+    Uint8List? mathFontBytesOverride,
   }) async {
     final preparedPages = <PreparedPdfPageDto>[];
 
@@ -132,6 +160,21 @@ final class PdfExportService {
       preparedPages.add(await _prepareVectorPageDto(rawPage));
     }
 
+    final hasVectorEquations = preparedPages.any(
+      (page) =>
+          page is VectorPdfPageDto &&
+          page.objects.any((o) => o is EquationPageObject),
+    );
+    Uint8List? mathFontBytes;
+    if (hasVectorEquations) {
+      if (mathFontBytesOverride != null) {
+        mathFontBytes =
+            mathFontBytesOverride.isEmpty ? null : mathFontBytesOverride;
+      } else {
+        mathFontBytes = await loadBundledMathFontBytes();
+      }
+    }
+
     final payload = PdfBuildPayloadDto(
       title: title,
       includeTemplate: options.includeTemplate,
@@ -142,6 +185,7 @@ final class PdfExportService {
       whiteboardTileHeightPt: options.whiteboardTileFormat.height,
       whiteboardTileOverlapPt: options.whiteboardTileOverlapPt,
       pages: List<PreparedPdfPageDto>.unmodifiable(preparedPages),
+      mathFontBytes: mathFontBytes,
     );
 
     return _runBuildPdfBytesIsolate(payload);

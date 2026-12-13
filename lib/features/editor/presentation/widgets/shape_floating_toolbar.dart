@@ -25,12 +25,14 @@ class ShapeFloatingToolbar extends StatefulWidget {
     required this.onUpdate,
     required this.onDuplicate,
     required this.onDelete,
+    this.onSaveAsElement,
   });
 
   final ShapePageObject shape;
   final ValueChanged<ShapePageObject> onUpdate;
   final VoidCallback onDuplicate;
   final VoidCallback onDelete;
+  final VoidCallback? onSaveAsElement;
 
   @override
   State<ShapeFloatingToolbar> createState() => _ShapeFloatingToolbarState();
@@ -317,6 +319,19 @@ class _ShapeFloatingToolbarState extends State<ShapeFloatingToolbar> {
                         : l10n.shapePolylineClosed,
                     active: shape.polylineClosed,
                     onTap: _togglePolylineClosed,
+                  ),
+
+                // 6c. Save to Elements
+                if (widget.onSaveAsElement != null)
+                  Semantics(
+                    button: true,
+                    label: l10n.elementsSaveAction,
+                    child: _ShapeBarIconButton(
+                      key: const Key('object_save_to_elements_button'),
+                      icon: Icons.bookmark_add_outlined,
+                      tooltip: l10n.elementsSaveAction,
+                      onTap: widget.onSaveAsElement!,
+                    ),
                   ),
 
                 // 7. Delete

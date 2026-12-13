@@ -2447,4 +2447,167 @@ class AppLocalizationsIt extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get toolbarElementsTooltip => 'Libreria Elementi';
+
+  @override
+  String get elementsLibraryTitle => 'Libreria Elementi';
+
+  @override
+  String get elementsSearchHint => 'Cerca elementi o tag...';
+
+  @override
+  String get elementsCategoryAll => 'Tutti';
+
+  @override
+  String get elementsCategoryGeneral => 'Generale';
+
+  @override
+  String get elementsEmptyTitle => 'Nessun elemento salvato';
+
+  @override
+  String get elementsEmptyHint =>
+      'Seleziona tratti o oggetti con il Lazo o dal menu oggetto e tocca Salva negli elementi.';
+
+  @override
+  String get elementsNoSearchResults =>
+      'Nessun elemento corrisponde alla ricerca';
+
+  @override
+  String get elementsSaveAction => 'Salva negli elementi';
+
+  @override
+  String get elementsSaveDialogTitle => 'Salva negli elementi';
+
+  @override
+  String get elementsTitleFieldLabel => 'Titolo';
+
+  @override
+  String get elementsTitleFieldHint => 'es. Amplificatore, Assi Cartesiani...';
+
+  @override
+  String get elementsCategoryFieldLabel => 'Categoria';
+
+  @override
+  String get elementsCategoryFieldHint => 'es. Circuiti, Matematica, Diagrammi';
+
+  @override
+  String get elementsTagsFieldLabel => 'Tag (separati da virgola)';
+
+  @override
+  String get elementsTagsFieldHint => 'es. stem, fisica, vettore';
+
+  @override
+  String elementsSavedMessage(String title) {
+    return 'Salvato \"$title\" nella Libreria Elementi';
+  }
+
+  @override
+  String elementsInsertedMessage(String title) {
+    return 'Inserito \"$title\"';
+  }
+
+  @override
+  String get elementsRenameAction => 'Rinomina';
+
+  @override
+  String get elementsRenameDialogTitle => 'Rinomina elemento';
+
+  @override
+  String get elementsDeleteAction => 'Elimina';
+
+  @override
+  String get elementsDeleteConfirmTitle => 'Eliminare elemento?';
+
+  @override
+  String elementsDeleteConfirmBody(String title) {
+    return 'Rimuovere \"$title\" dalla Libreria Elementi locale?';
+  }
+
+  @override
+  String elementsCountSummary(int strokes, int objects) {
+    return '$strokes tratti · $objects oggetti';
+  }
+
+  @override
+  String get toolbarInternalLinkTooltip => 'Inserisci collegamento interno';
+
+  @override
+  String get internalLinkCreateTitle => 'Inserisci collegamento interno';
+
+  @override
+  String get internalLinkEditTitle => 'Modifica collegamento interno';
+
+  @override
+  String get internalLinkLabelField => 'Etichetta collegamento';
+
+  @override
+  String get internalLinkLabelHint => 'es. Vedi Teorema 2';
+
+  @override
+  String get internalLinkTargetNotebookField => 'Quaderno di destinazione';
+
+  @override
+  String get internalLinkCurrentNotebookOption => 'Quaderno corrente';
+
+  @override
+  String get internalLinkTargetPageField => 'Pagina di destinazione';
+
+  @override
+  String internalLinkPageOption(int number) {
+    return 'Pagina $number';
+  }
+
+  @override
+  String internalLinkPageOptionWithTitle(int number, String title) {
+    return 'Pagina $number — $title';
+  }
+
+  @override
+  String get internalLinkColorLabel => 'Colore badge';
+
+  @override
+  String get internalLinkInsertAction => 'Inserisci collegamento';
+
+  @override
+  String get internalLinkSaveAction => 'Salva collegamento';
+
+  @override
+  String internalLinkDefaultLabel(int number) {
+    return 'Pagina $number';
+  }
+
+  @override
+  String internalLinkFollowTooltip(String label) {
+    return 'Apri collegamento: $label';
+  }
+
+  @override
+  String internalLinkBackPillLabel(int page) {
+    return 'Torna a pag. $page';
+  }
+
+  @override
+  String get internalLinkBackPillTooltip => 'Torna alla pagina precedente';
+
+  @override
+  String get internalLinkBrokenNotebookNotFound =>
+      'Il quaderno collegato non esiste più.';
+
+  @override
+  String get internalLinkBrokenNotebookInTrash =>
+      'Il quaderno collegato è nel Cestino.';
+
+  @override
+  String get internalLinkBrokenPageNotFound =>
+      'La pagina collegata non esiste più.';
+
+  @override
+  String get internalLinkBrokenPageInTrash =>
+      'La pagina collegata è nel Cestino.';
+
+  @override
+  String get internalLinkBrokenInvalidTarget =>
+      'Questo collegamento interno non ha una destinazione valida.';
 }

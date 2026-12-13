@@ -14,12 +14,18 @@ class ObjectMiniToolbar extends StatelessWidget {
     required this.onUpdate,
     required this.onDelete,
     this.onEditEquation,
+    this.onFollowInternalLink,
+    this.onEditInternalLink,
+    this.onSaveAsElement,
   });
 
   final PageObject object;
   final ValueChanged<PageObject> onUpdate;
   final VoidCallback onDelete;
   final VoidCallback? onEditEquation;
+  final VoidCallback? onFollowInternalLink;
+  final VoidCallback? onEditInternalLink;
+  final VoidCallback? onSaveAsElement;
 
   @override
   Widget build(BuildContext context) {
@@ -225,6 +231,73 @@ class ObjectMiniToolbar extends StatelessWidget {
                     ),
                   ),
               ],
+              if (obj is InternalLinkPageObject) ...[
+                if (onFollowInternalLink != null)
+                  Semantics(
+                    button: true,
+                    label: l10n.internalLinkFollowTooltip(
+                      obj.label.trim().isEmpty
+                          ? l10n.internalLinkDefaultLabel(
+                              (obj.targetPageIndex ?? 0) + 1,
+                            )
+                          : obj.label.trim(),
+                    ),
+                    child: _MiniBtn(
+                      key: ValueKey('object_follow_link_btn_${obj.id}'),
+                      icon: Icons.open_in_new_rounded,
+                      tooltip: l10n.internalLinkFollowTooltip(
+                        obj.label.trim().isEmpty
+                            ? l10n.internalLinkDefaultLabel(
+                                (obj.targetPageIndex ?? 0) + 1,
+                              )
+                            : obj.label.trim(),
+                      ),
+                      onTap: onFollowInternalLink!,
+                    ),
+                  ),
+                if (onEditInternalLink != null)
+                  Semantics(
+                    button: true,
+                    label: l10n.internalLinkEditTitle,
+                    child: _MiniBtn(
+                      key: ValueKey('object_edit_link_btn_${obj.id}'),
+                      icon: Icons.edit_outlined,
+                      tooltip: l10n.internalLinkEditTitle,
+                      onTap: onEditInternalLink!,
+                    ),
+                  ),
+                for (final colorArgb in InternalLinkPageObject.palette)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onUpdate(obj.copyWith(colorArgb: colorArgb)),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        color: Color(colorArgb),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: obj.colorArgb == colorArgb
+                              ? Colors.white
+                              : const Color(0xFF64748B),
+                          width: obj.colorArgb == colorArgb ? 2.0 : 1.0,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+              if (onSaveAsElement != null)
+                Semantics(
+                  button: true,
+                  label: l10n.elementsSaveAction,
+                  child: _MiniBtn(
+                    key: const Key('object_save_to_elements_button'),
+                    icon: Icons.bookmark_add_outlined,
+                    tooltip: l10n.elementsSaveAction,
+                    onTap: onSaveAsElement!,
+                  ),
+                ),
               _MiniBtn(
                 key: ValueKey('object_lock_btn_${obj.id}'),
                 icon: Icons.lock_outline_rounded,

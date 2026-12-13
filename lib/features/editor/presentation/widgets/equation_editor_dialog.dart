@@ -57,6 +57,55 @@ class EquationEditorDialog extends StatefulWidget {
 class _EquationEditorDialogState extends State<EquationEditorDialog> {
   static const List<double> _fontSizePresets = <double>[16, 20, 24, 30, 36];
 
+  static const List<LatexStemChip> _extraStemChips = <LatexStemChip>[
+    LatexStemChip(
+      id: 'matrix',
+      label: '(2×2)',
+      snippet: r'\begin{pmatrix} a & b \\ c & d \end{pmatrix}',
+    ),
+    LatexStemChip(
+      id: 'vec',
+      label: 'x\u20D7',
+      snippet: r'\vec{}',
+      cursorBackOffset: 1,
+    ),
+    LatexStemChip(
+      id: 'binom',
+      label: '(ⁿₖ)',
+      snippet: r'\binom{}{}',
+      cursorBackOffset: 3,
+    ),
+    LatexStemChip(
+      id: 'sum_limits',
+      label: '∑ᵢⁿ',
+      snippet: r'\sum_{}^{}',
+      cursorBackOffset: 4,
+    ),
+    LatexStemChip(
+      id: 'mathbb_r',
+      label: 'ℝ',
+      snippet: r'\mathbb{R}',
+    ),
+  ];
+
+  static final List<LatexStemChip> _stemChips = _mergeStemChips();
+
+  static List<LatexStemChip> _mergeStemChips() {
+    final seen = <String>{};
+    final result = <LatexStemChip>[];
+    for (final chip in LatexEngine.stemChips) {
+      if (seen.add(chip.id)) {
+        result.add(chip);
+      }
+    }
+    for (final chip in _extraStemChips) {
+      if (seen.add(chip.id)) {
+        result.add(chip);
+      }
+    }
+    return List<LatexStemChip>.unmodifiable(result);
+  }
+
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
   late int _colorArgb;
@@ -324,7 +373,7 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        for (final chip in LatexEngine.stemChips)
+                        for (final chip in _stemChips)
                           _StemQuickChip(
                             key: Key('equation_chip_${chip.id}'),
                             label: chip.label,
@@ -471,6 +520,7 @@ class _StemQuickChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
+              fontFamilyFallback: const <String>['InkNotesMath'],
               color: fg,
             ),
           ),

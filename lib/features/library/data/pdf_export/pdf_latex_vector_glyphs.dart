@@ -3,14 +3,17 @@ import 'dart:math' as math;
 import 'package:pdf/pdf.dart';
 
 /// Pure-vector PDF stroke glyph definitions for non-WinAnsi mathematical
-/// operators & symbols (`∑`, `∏`, `∫`, `∞`, `≤`, `≥`, `≠`, `≈`, `→`, `←`, `↔`,
-/// `⇒`, `⇔`, `√`, `Δ`, `∇`, `π`, `θ`, `∅`, `⊥`, `∠`, `∈`, `∉`, `∪`, `∩`, `⊂`,
-/// `⊆`, `∀`, `∃`).
+/// operators & symbols (`∑`, `∏`, `∫`, `∬`, `∮`, `∞`, `≤`, `≥`, `≠`, `≈`,
+/// `→`, `←`, `↔`, `⇒`, `⇔`, `√`, `Δ`, `∇`, `π`, `θ`, `∅`, `⊥`, `∠`, `∈`,
+/// `∉`, `∪`, `∩`, `⊂`, `⊆`, `∀`, `∃`, and blackboard-bold `ℝ`, `ℕ`, `ℤ`,
+/// `ℚ`, `ℂ`, `ℍ`, `ℙ`).
 abstract final class PdfLatexVectorGlyphs {
   static const Set<String> _supported = <String>{
     '∑',
     '∏',
     '∫',
+    '∬',
+    '∮',
     '∞',
     '≤',
     '≥',
@@ -37,6 +40,13 @@ abstract final class PdfLatexVectorGlyphs {
     '⊆',
     '∀',
     '∃',
+    'ℝ',
+    'ℕ',
+    'ℤ',
+    'ℚ',
+    'ℂ',
+    'ℍ',
+    'ℙ',
   };
 
   static bool isSupported(String symbol) => _supported.contains(symbol);
@@ -47,6 +57,9 @@ abstract final class PdfLatexVectorGlyphs {
     return switch (symbol) {
       '∑' || '∏' => (0.78, 0.90, 0.28),
       '∫' => (0.48, 0.96, 0.34),
+      '∬' => (0.82, 0.96, 0.34),
+      '∮' => (0.60, 0.96, 0.34),
+      'ℝ' || 'ℕ' || 'ℤ' || 'ℚ' || 'ℂ' || 'ℍ' || 'ℙ' => (0.72, 0.78, 0.12),
       '∞' => (0.90, 0.56, 0.14),
       '→' || '←' || '↔' || '⇒' || '⇔' => (0.88, 0.62, 0.16),
       '≤' || '≥' || '≠' || '≈' => (0.64, 0.68, 0.18),
@@ -105,23 +118,15 @@ abstract final class PdfLatexVectorGlyphs {
         canvas.lineTo(r - w * 0.22, py(b));
         canvas.strokePath();
       case '∫':
-        canvas.moveTo(r, py(t + h * 0.06));
-        canvas.curveTo(
-          mx + w * 0.05,
-          py(t - h * 0.04),
-          mx + w * 0.10,
-          py(t + h * 0.22),
-          mx,
-          py(my),
-        );
-        canvas.curveTo(
-          mx - w * 0.10,
-          py(b - h * 0.22),
-          mx - w * 0.05,
-          py(b + h * 0.04),
-          l,
-          py(b - h * 0.06),
-        );
+        _paintIntegral(canvas, l, r, t, b, py);
+      case '∬':
+        final halfW = w * 0.44;
+        _paintIntegral(canvas, l, l + halfW, t, b, py);
+        _paintIntegral(canvas, r - halfW, r, t, b, py);
+      case '∮':
+        _paintIntegral(canvas, l, r, t, b, py);
+        final loopR = math.min(w * 0.30, fontSize * 0.16);
+        canvas.drawEllipse(mx, py(my), loopR, loopR);
         canvas.strokePath();
       case '∞':
         final cy = baselineTopDownY - fontSize * 0.26;
@@ -364,8 +369,139 @@ abstract final class PdfLatexVectorGlyphs {
         canvas.moveTo(l + w * 0.10, py(my));
         canvas.lineTo(r, py(my));
         canvas.strokePath();
+      case 'ℝ':
+        final stem2 = l + w * 0.19;
+        final baseY = baselineTopDownY;
+        final bowlBot = t + (baseY - t) * 0.52;
+        canvas.moveTo(l, py(t));
+        canvas.lineTo(l, py(baseY));
+        canvas.moveTo(stem2, py(t));
+        canvas.lineTo(stem2, py(baseY));
+        canvas.moveTo(l, py(t));
+        canvas.lineTo(l + w * 0.62, py(t));
+        canvas.curveTo(
+          r + w * 0.04,
+          py(t),
+          r + w * 0.04,
+          py(bowlBot),
+          l + w * 0.62,
+          py(bowlBot),
+        );
+        canvas.lineTo(stem2, py(bowlBot));
+        canvas.moveTo(l + w * 0.48, py(bowlBot));
+        canvas.lineTo(r, py(baseY));
+        canvas.strokePath();
+      case 'ℕ':
+        final baseY = baselineTopDownY;
+        canvas.moveTo(l, py(baseY));
+        canvas.lineTo(l, py(t));
+        canvas.lineTo(r - w * 0.16, py(baseY));
+        canvas.moveTo(l + w * 0.16, py(t));
+        canvas.lineTo(r, py(baseY));
+        canvas.lineTo(r, py(t));
+        canvas.strokePath();
+      case 'ℤ':
+        final baseY = baselineTopDownY;
+        canvas.moveTo(l, py(t));
+        canvas.lineTo(r, py(t));
+        canvas.lineTo(l + w * 0.18, py(baseY));
+        canvas.moveTo(r - w * 0.18, py(t));
+        canvas.lineTo(l, py(baseY));
+        canvas.lineTo(r, py(baseY));
+        canvas.strokePath();
+      case 'ℚ':
+        final baseY = baselineTopDownY;
+        final cy = (t + baseY) * 0.5;
+        final rx = w * 0.46;
+        final ry = (baseY - t) * 0.49;
+        canvas.drawEllipse(mx, py(cy), rx, ry);
+        canvas.moveTo(l + w * 0.24, py(t + (baseY - t) * 0.16));
+        canvas.lineTo(l + w * 0.24, py(baseY - (baseY - t) * 0.16));
+        canvas.moveTo(mx + w * 0.08, py(cy + ry * 0.35));
+        canvas.lineTo(r, py(baseY + (baseY - t) * 0.10));
+        canvas.strokePath();
+      case 'ℂ':
+        final baseY = baselineTopDownY;
+        final spanH = baseY - t;
+        canvas.moveTo(r, py(t + spanH * 0.14));
+        canvas.curveTo(
+          l - w * 0.08,
+          py(t - spanH * 0.08),
+          l - w * 0.08,
+          py(baseY + spanH * 0.08),
+          r,
+          py(baseY - spanH * 0.14),
+        );
+        canvas.moveTo(l + w * 0.26, py(t + spanH * 0.10));
+        canvas.lineTo(l + w * 0.26, py(baseY - spanH * 0.10));
+        canvas.strokePath();
+      case 'ℍ':
+        final baseY = baselineTopDownY;
+        final barY = (t + baseY) * 0.5;
+        final stem2 = l + w * 0.19;
+        canvas.moveTo(l, py(t));
+        canvas.lineTo(l, py(baseY));
+        canvas.moveTo(stem2, py(t));
+        canvas.lineTo(stem2, py(baseY));
+        canvas.moveTo(r, py(t));
+        canvas.lineTo(r, py(baseY));
+        canvas.moveTo(stem2, py(barY));
+        canvas.lineTo(r, py(barY));
+        canvas.strokePath();
+      case 'ℙ':
+        final stem2 = l + w * 0.19;
+        final baseY = baselineTopDownY;
+        final bowlBot = t + (baseY - t) * 0.54;
+        canvas.moveTo(l, py(t));
+        canvas.lineTo(l, py(baseY));
+        canvas.moveTo(stem2, py(t));
+        canvas.lineTo(stem2, py(baseY));
+        canvas.moveTo(l, py(t));
+        canvas.lineTo(l + w * 0.62, py(t));
+        canvas.curveTo(
+          r + w * 0.04,
+          py(t),
+          r + w * 0.04,
+          py(bowlBot),
+          l + w * 0.62,
+          py(bowlBot),
+        );
+        canvas.lineTo(stem2, py(bowlBot));
+        canvas.strokePath();
     }
 
     canvas.restoreContext();
+  }
+
+  static void _paintIntegral(
+    PdfGraphics canvas,
+    double l,
+    double r,
+    double t,
+    double b,
+    double Function(double) py,
+  ) {
+    final mx = (l + r) * 0.5;
+    final my = (t + b) * 0.5;
+    final w = r - l;
+    final h = b - t;
+    canvas.moveTo(r, py(t + h * 0.06));
+    canvas.curveTo(
+      mx + w * 0.05,
+      py(t - h * 0.04),
+      mx + w * 0.10,
+      py(t + h * 0.22),
+      mx,
+      py(my),
+    );
+    canvas.curveTo(
+      mx - w * 0.10,
+      py(b - h * 0.22),
+      mx - w * 0.05,
+      py(b + h * 0.04),
+      l,
+      py(b - h * 0.06),
+    );
+    canvas.strokePath();
   }
 }

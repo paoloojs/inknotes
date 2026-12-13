@@ -47,6 +47,8 @@ class EditorToolbar extends ConsumerStatefulWidget {
     this.onFitToContent,
     this.onToggleMinimap,
     this.onInsertEquation,
+    this.onOpenElements,
+    this.onInsertInternalLink,
     this.isZoomboxEnabled = false,
     this.onToggleZoombox,
     this.effectiveLayoutMode = EditorPageLayoutMode.singlePage,
@@ -74,6 +76,8 @@ class EditorToolbar extends ConsumerStatefulWidget {
   final VoidCallback? onFitToContent;
   final VoidCallback? onToggleMinimap;
   final VoidCallback? onInsertEquation;
+  final VoidCallback? onOpenElements;
+  final VoidCallback? onInsertInternalLink;
   final bool isZoomboxEnabled;
   final VoidCallback? onToggleZoombox;
   final EditorPageLayoutMode effectiveLayoutMode;
@@ -230,6 +234,18 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                   : () {
                       _closeAllPopovers();
                       widget.onInsertEquation!();
+                    },
+              onOpenElements: widget.onOpenElements == null
+                  ? null
+                  : () {
+                      _closeAllPopovers();
+                      widget.onOpenElements!();
+                    },
+              onInsertInternalLink: widget.onInsertInternalLink == null
+                  ? null
+                  : () {
+                      _closeAllPopovers();
+                      widget.onInsertInternalLink!();
                     },
               onResetZoom: widget.onResetZoom,
             );

@@ -37,6 +37,9 @@ class TwoPageSpreadView extends ConsumerStatefulWidget {
     this.selectedObjectId,
     this.onSelectObject,
     this.onEditEquation,
+    this.onFollowInternalLink,
+    this.onEditInternalLink,
+    this.onSaveObjectAsElement,
     this.stylusSideButtonController,
     this.onMultiFingerUndo,
     this.onMultiFingerRedo,
@@ -51,6 +54,10 @@ class TwoPageSpreadView extends ConsumerStatefulWidget {
   final ValueChanged<String?>? onSelectObject;
   final void Function(EditorPageSession page, EquationPageObject eq)?
       onEditEquation;
+  final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
+  final void Function(EditorPageSession page, InternalLinkPageObject link)?
+      onEditInternalLink;
+  final ValueChanged<PageObject>? onSaveObjectAsElement;
   final StylusSideButtonController? stylusSideButtonController;
   final VoidCallback? onMultiFingerUndo;
   final VoidCallback? onMultiFingerRedo;
@@ -335,6 +342,9 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                           onClaimPointer: _inputRouter.claimObjectPointer,
                           onSelectObject: widget.onSelectObject,
                           onEditEquation: widget.onEditEquation,
+                          onFollowInternalLink: widget.onFollowInternalLink,
+                          onEditInternalLink: widget.onEditInternalLink,
+                          onSaveObjectAsElement: widget.onSaveObjectAsElement,
                           activePageOverlayBuilder:
                               widget.activePageOverlayBuilder,
                         ),
@@ -364,6 +374,9 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                             onClaimPointer: _inputRouter.claimObjectPointer,
                             onSelectObject: widget.onSelectObject,
                             onEditEquation: widget.onEditEquation,
+                            onFollowInternalLink: widget.onFollowInternalLink,
+                            onEditInternalLink: widget.onEditInternalLink,
+                            onSaveObjectAsElement: widget.onSaveObjectAsElement,
                             activePageOverlayBuilder:
                                 widget.activePageOverlayBuilder,
                           ),

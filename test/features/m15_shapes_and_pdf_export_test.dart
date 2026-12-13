@@ -16,6 +16,7 @@ import 'package:ink_notes/features/editor/rendering/shape_geometry.dart';
 import 'package:ink_notes/features/library/data/library_repository.dart';
 import 'package:ink_notes/features/library/data/local_database.dart';
 import 'package:ink_notes/features/library/data/page_storage_service.dart';
+import 'package:ink_notes/features/library/data/pdf_export/pdf_export_dto.dart';
 import 'package:ink_notes/features/library/data/pdf_export_service.dart';
 import 'package:ink_notes/features/library/presentation/library_screen.dart';
 import 'package:ink_notes/features/library/presentation/widgets/export_pdf_dialog.dart';
@@ -1337,6 +1338,481 @@ void main() {
         final diskPageCount =
             RegExp(r'/Type\s*/Page(?![sA-Za-z])').allMatches(diskLatin1).length;
         expect(diskPageCount, 3);
+      },
+    );
+
+    test(
+      '4f. Vector PDF export renders all Sprint 4A STEM equations (matrices, cases, accents, binom, mathbb, stacked limits) with embedded STIX Two Math TTF and in Type-1 fallback mode',
+      () async {
+        final mathFontFile = File(PdfExportService.bundledMathFontAsset);
+        expect(
+          mathFontFile.existsSync(),
+          isTrue,
+          reason: 'Bundled math font asset must exist at '
+              '${PdfExportService.bundledMathFontAsset}',
+        );
+        final mathFontBytes = await mathFontFile.readAsBytes();
+        expect(mathFontBytes.length, greaterThan(10000));
+
+        const stemEquations = <EquationPageObject>[
+          EquationPageObject(
+            id: 'eq_matrix_plain',
+            x: 36.0,
+            y: 36.0,
+            width: 150.0,
+            height: 70.0,
+            latex: r'\begin{matrix} a & b \\ c & d \end{matrix}',
+            fontSizePt: 18.0,
+          ),
+          EquationPageObject(
+            id: 'eq_pmatrix',
+            x: 200.0,
+            y: 36.0,
+            width: 170.0,
+            height: 70.0,
+            latex: r'A = \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}',
+            fontSizePt: 18.0,
+          ),
+          EquationPageObject(
+            id: 'eq_bmatrix',
+            x: 384.0,
+            y: 36.0,
+            width: 175.0,
+            height: 70.0,
+            latex: r'B = \begin{bmatrix} \alpha & 0 \\ 0 & \beta \end{bmatrix}',
+            fontSizePt: 18.0,
+          ),
+          EquationPageObject(
+            id: 'eq_vmatrix',
+            x: 36.0,
+            y: 120.0,
+            width: 210.0,
+            height: 70.0,
+            latex: r'\det A = \begin{vmatrix} a & b \\ c & d \end{vmatrix}',
+            fontSizePt: 18.0,
+          ),
+          EquationPageObject(
+            id: 'eq_cases',
+            x: 260.0,
+            y: 120.0,
+            width: 300.0,
+            height: 80.0,
+            latex: r'f(x) = \begin{cases} x^2 & x \ge 0 \\ -x & x < 0 \end{cases}',
+            fontSizePt: 18.0,
+          ),
+          EquationPageObject(
+            id: 'eq_accents',
+            x: 36.0,
+            y: 220.0,
+            width: 520.0,
+            height: 64.0,
+            latex:
+                r'\vec{F} + \hat{u} + \overline{AB} + \bar{x} + \dot{q} + \ddot{q} + \tilde{\psi}',
+            fontSizePt: 20.0,
+          ),
+          EquationPageObject(
+            id: 'eq_binom',
+            x: 36.0,
+            y: 300.0,
+            width: 240.0,
+            height: 74.0,
+            latex: r'(a + b)^n = \sum_{k=0}^{n} \binom{n}{k} a^{n-k} b^k',
+            fontSizePt: 18.0,
+          ),
+          EquationPageObject(
+            id: 'eq_mathbb',
+            x: 290.0,
+            y: 300.0,
+            width: 270.0,
+            height: 64.0,
+            latex:
+                r'\mathbb{N} \subset \mathbb{Z} \subset \mathbb{Q} \subset \mathbb{R} \subset \mathbb{C}',
+            fontSizePt: 18.0,
+          ),
+          EquationPageObject(
+            id: 'eq_sum_prod',
+            x: 36.0,
+            y: 390.0,
+            width: 520.0,
+            height: 92.0,
+            latex:
+                r'\sum_{i=1}^{n} i^2 = \frac{n(n+1)(2n+1)}{6}, \quad \prod_{k=1}^{m} k = m!',
+            fontSizePt: 18.0,
+          ),
+          EquationPageObject(
+            id: 'eq_int_lim',
+            x: 36.0,
+            y: 500.0,
+            width: 520.0,
+            height: 92.0,
+            latex:
+                r'\int_{0}^{\infty} e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}, \quad \lim_{x \to 0} \frac{\sin x}{x} = 1',
+            fontSizePt: 18.0,
+          ),
+        ];
+
+        const blankPage = ExportablePageData(
+          widthPt: 595.0,
+          heightPt: 842.0,
+          style: PageStyle(template: PaperTemplate.blank),
+          strokes: <Stroke>[],
+        );
+
+        const stemEquationsPage = ExportablePageData(
+          widthPt: 595.0,
+          heightPt: 842.0,
+          style: PageStyle(template: PaperTemplate.blank),
+          strokes: <Stroke>[],
+          objects: stemEquations,
+        );
+
+        const exporter = PdfExportService();
+        final blankBytes = await exporter.buildPdfBytes(
+          title: 'Blank Reference',
+          pages: const <ExportablePageData>[blankPage],
+        );
+
+        // 1. Export with real bundled STIX Two Math TrueType font bytes across
+        //    two pages to exercise TrueType embedding & per-document font reuse
+        //    inside Isolate.run.
+        final ttfBytes = await exporter.buildPdfBytes(
+          title: 'Sprint 4A STEM Equations (STIX Two Math)',
+          pages: const <ExportablePageData>[
+            stemEquationsPage,
+            stemEquationsPage,
+          ],
+          mathFontBytesOverride: mathFontBytes,
+        );
+        expect(ttfBytes, isNotEmpty);
+        expect(String.fromCharCodes(ttfBytes.take(5)), '%PDF-');
+        final ttfLatin1 = latin1.decode(ttfBytes, allowInvalid: true);
+        expect(ttfLatin1.trimRight().endsWith('%%EOF'), isTrue);
+        expect(ttfBytes.length, greaterThan(blankBytes.length + 5000));
+        expect(
+          ttfLatin1.contains('/FontFile2') || ttfLatin1.contains('/CIDFontType2'),
+          isTrue,
+          reason: 'Expected embedded TrueType math font streams in PDF output',
+        );
+        final ttfPageCount =
+            RegExp(r'/Type\s*/Page(?![sA-Za-z])').allMatches(ttfLatin1).length;
+        expect(ttfPageCount, 2);
+
+        // 2. Export in pure Type-1 + vector-glyph fallback mode (no bundled
+        //    font bytes, passing empty override -> null inside isolate).
+        final fallbackBytes = await exporter.buildPdfBytes(
+          title: 'Sprint 4A STEM Equations (Fallback)',
+          pages: const <ExportablePageData>[stemEquationsPage],
+          mathFontBytesOverride: Uint8List(0),
+        );
+        expect(fallbackBytes, isNotEmpty);
+        expect(String.fromCharCodes(fallbackBytes.take(5)), '%PDF-');
+        final fallbackLatin1 = latin1.decode(fallbackBytes, allowInvalid: true);
+        expect(fallbackLatin1.trimRight().endsWith('%%EOF'), isTrue);
+        expect(fallbackBytes.length, greaterThan(blankBytes.length));
+        expect(
+          fallbackLatin1.contains('/FontFile2'),
+          isFalse,
+          reason: 'Fallback export must not embed a TrueType font stream',
+        );
+        expect(ttfBytes.length, greaterThan(fallbackBytes.length));
+
+        // 3. Corrupted font bytes must fall back gracefully to Type-1/vector
+        //    paths without throwing inside Isolate.run.
+        final corruptFallbackBytes = await exporter.buildPdfBytes(
+          title: 'Sprint 4A STEM Equations (Corrupt Font Fallback)',
+          pages: const <ExportablePageData>[stemEquationsPage],
+          mathFontBytesOverride: Uint8List.fromList(const <int>[1, 2, 3, 4]),
+        );
+        expect(corruptFallbackBytes, isNotEmpty);
+        expect(String.fromCharCodes(corruptFallbackBytes.take(5)), '%PDF-');
+        final corruptLatin1 =
+            latin1.decode(corruptFallbackBytes, allowInvalid: true);
+        expect(corruptLatin1.trimRight().endsWith('%%EOF'), isTrue);
+        expect(corruptFallbackBytes.length, greaterThan(blankBytes.length));
+      },
+    );
+
+    test(
+      '4g. M20.4 Vector PDF export renders InternalLinkPageObject pills (same-notebook, cross-notebook empty label, Unicode, tiny, rotated) and includes them in whiteboard bounds & tiling',
+      () async {
+        // Verify fallback label & subtitle helpers.
+        const namedSameNotebookLink = InternalLinkPageObject(
+          id: 'link_same_named',
+          x: 48.0,
+          y: 64.0,
+          width: 190.0,
+          height: 38.0,
+          targetPageId: 'page_4',
+          targetPageIndex: 3,
+          label: 'Theorem α → β 🚀',
+          colorArgb: 0xFF2563EB,
+        );
+        const unnamedCrossNotebookLink = InternalLinkPageObject(
+          id: 'link_cross_empty',
+          x: 280.0,
+          y: 120.0,
+          width: 210.0,
+          height: 46.0,
+          rotationRadians: 0.35,
+          targetNotebookId: 'nb_calc_2',
+          targetPageId: 'page_12',
+          targetPageIndex: 11,
+          label: '   ',
+          colorArgb: 0xFF7C3AED,
+          targetNotebookTitle: 'Calculus II',
+        );
+        const namedCrossNotebookLink = InternalLinkPageObject(
+          id: 'link_cross_named',
+          x: 48.0,
+          y: 190.0,
+          width: 220.0,
+          height: 48.0,
+          targetNotebookId: 'nb_physics',
+          targetPageId: 'page_2',
+          targetPageIndex: 1,
+          label: 'Maxwell Equations',
+          colorArgb: 0xFF0D9488,
+          targetNotebookTitle: 'Electromagnetism',
+        );
+        const tinyRotatedFallbackLink = InternalLinkPageObject(
+          id: 'link_tiny_extreme',
+          x: 340.0,
+          y: 220.0,
+          width: 4.0,
+          height: 4.0,
+          rotationRadians: 42.5,
+          label: '',
+          colorArgb: 0xFFFDE047,
+        );
+
+        expect(
+          formatInternalLinkPdfLabel(namedSameNotebookLink),
+          'Theorem α → β 🚀',
+        );
+        expect(formatInternalLinkPdfSubtitle(namedSameNotebookLink), isNull);
+
+        expect(
+          formatInternalLinkPdfLabel(unnamedCrossNotebookLink),
+          'Page 12',
+        );
+        expect(
+          formatInternalLinkPdfSubtitle(unnamedCrossNotebookLink),
+          'Calculus II',
+        );
+
+        expect(
+          formatInternalLinkPdfLabel(namedCrossNotebookLink),
+          'Maxwell Equations',
+        );
+        expect(
+          formatInternalLinkPdfSubtitle(namedCrossNotebookLink),
+          'Electromagnetism \u00B7 p.2',
+        );
+
+        expect(formatInternalLinkPdfLabel(tinyRotatedFallbackLink), 'Link');
+        expect(formatInternalLinkPdfSubtitle(tinyRotatedFallbackLink), isNull);
+
+        // 1. Vector PDF export on both light and dark surfaces in Isolate.run.
+        const blankPage = ExportablePageData(
+          widthPt: 595.0,
+          heightPt: 842.0,
+          style: PageStyle(template: PaperTemplate.blank),
+          strokes: <Stroke>[],
+        );
+        const linksLightPage = ExportablePageData(
+          widthPt: 595.0,
+          heightPt: 842.0,
+          style: PageStyle(template: PaperTemplate.blank),
+          strokes: <Stroke>[],
+          objects: <PageObject>[
+            namedSameNotebookLink,
+            unnamedCrossNotebookLink,
+            namedCrossNotebookLink,
+            tinyRotatedFallbackLink,
+          ],
+        );
+        const linksDarkPage = ExportablePageData(
+          widthPt: 595.0,
+          heightPt: 842.0,
+          style: PageStyle(
+            template: PaperTemplate.blank,
+            background: PageBackground.dark,
+          ),
+          strokes: <Stroke>[],
+          objects: <PageObject>[
+            namedSameNotebookLink,
+            unnamedCrossNotebookLink,
+            namedCrossNotebookLink,
+          ],
+        );
+
+        const exporter = PdfExportService();
+        final blankBytes = await exporter.buildPdfBytes(
+          title: 'Blank Reference',
+          pages: const <ExportablePageData>[blankPage],
+        );
+        final linkBytes = await exporter.buildPdfBytes(
+          title: 'Internal Links Export',
+          pages: const <ExportablePageData>[linksLightPage, linksDarkPage],
+        );
+
+        expect(linkBytes, isNotEmpty);
+        expect(String.fromCharCodes(linkBytes.take(5)), '%PDF-');
+        final linkLatin1 = latin1.decode(linkBytes, allowInvalid: true);
+        expect(linkLatin1.trimRight().endsWith('%%EOF'), isTrue);
+        expect(linkBytes.length, greaterThan(blankBytes.length));
+        final pageCount =
+            RegExp(r'/Type\s*/Page(?![sA-Za-z])').allMatches(linkLatin1).length;
+        expect(pageCount, 2);
+
+        // 2. Whiteboard content-bounds calculation, normalization, and tiling.
+        const negativeLink = InternalLinkPageObject(
+          id: 'wb_link_neg',
+          x: -240.0,
+          y: -180.0,
+          width: 180.0,
+          height: 40.0,
+          rotationRadians: 0.25,
+          targetNotebookId: 'nb_other',
+          targetPageId: 'p_9',
+          targetPageIndex: 8,
+          label: 'Origin Ref',
+          targetNotebookTitle: 'Mechanics',
+        );
+        const farLink = InternalLinkPageObject(
+          id: 'wb_link_far',
+          x: 1100.0,
+          y: 1360.0,
+          width: 160.0,
+          height: 36.0,
+          targetPageId: 'p_2',
+          targetPageIndex: 1,
+          label: '',
+        );
+
+        final computedBounds = computePdfContentBounds(
+          strokes: const <Stroke>[],
+          objects: const <PageObject>[negativeLink, farLink],
+        );
+        expect(computedBounds, isNotNull);
+        expect(
+          computedBounds!.left,
+          closeTo(negativeLink.rotatedBounds.left, 1e-6),
+        );
+        expect(
+          computedBounds.top,
+          closeTo(negativeLink.rotatedBounds.top, 1e-6),
+        );
+        expect(
+          computedBounds.right,
+          closeTo(farLink.rotatedBounds.right, 1e-6),
+        );
+        expect(
+          computedBounds.bottom,
+          closeTo(farLink.rotatedBounds.bottom, 1e-6),
+        );
+
+        const wbPage = ExportablePageData(
+          widthPt: 2000.0,
+          heightPt: 2000.0,
+          style: PageStyle(template: PaperTemplate.grid),
+          strokes: <Stroke>[],
+          objects: <PageObject>[negativeLink, farLink],
+          isWhiteboard: true,
+        );
+
+        final preparedWb = PdfExportService.prepareWhiteboardPageForExport(
+          wbPage,
+        );
+        expect(preparedWb.objects, hasLength(2));
+        final shiftedNeg = preparedWb.objects[0] as InternalLinkPageObject;
+        expect(shiftedNeg.targetNotebookId, 'nb_other');
+        expect(shiftedNeg.targetPageId, 'p_9');
+        expect(shiftedNeg.targetPageIndex, 8);
+        expect(shiftedNeg.label, 'Origin Ref');
+        expect(shiftedNeg.targetNotebookTitle, 'Mechanics');
+        expect(shiftedNeg.rotationRadians, closeTo(0.25, 1e-6));
+        expect(shiftedNeg.x, greaterThanOrEqualTo(0.0));
+        expect(shiftedNeg.y, greaterThanOrEqualTo(0.0));
+
+        final tiledWb = PdfExportService.tileWhiteboardPageForExport(wbPage);
+        expect(tiledWb.length, 2);
+        final tiledLinkIds = <String>{
+          for (final tile in tiledWb)
+            for (final obj in tile.objects)
+              if (obj is InternalLinkPageObject) obj.id,
+        };
+        expect(tiledLinkIds, containsAll(<String>['wb_link_neg', 'wb_link_far']));
+
+        final wbPdfBytes = await exporter.buildPdfBytes(
+          title: 'Whiteboard Links',
+          pages: const <ExportablePageData>[wbPage],
+          options: const PdfExportOptions(whiteboardMultiPageTiling: true),
+        );
+        expect(wbPdfBytes, isNotEmpty);
+        expect(String.fromCharCodes(wbPdfBytes.take(5)), '%PDF-');
+      },
+    );
+
+    testWidgets(
+      '4h. M20.4 Rasterized PDF export renders InternalLinkPageObject pills cleanly without throwing',
+      (tester) async {
+        const rasterLinksPage = ExportablePageData(
+          widthPt: 595.0,
+          heightPt: 842.0,
+          style: PageStyle(template: PaperTemplate.blank),
+          strokes: <Stroke>[],
+          objects: <PageObject>[
+            InternalLinkPageObject(
+              id: 'raster_link_same',
+              x: 60.0,
+              y: 80.0,
+              width: 180.0,
+              height: 36.0,
+              targetPageId: 'p1',
+              targetPageIndex: 0,
+              label: 'Summary',
+              colorArgb: 0xFF2563EB,
+            ),
+            InternalLinkPageObject(
+              id: 'raster_link_cross',
+              x: 60.0,
+              y: 160.0,
+              width: 210.0,
+              height: 46.0,
+              rotationRadians: -0.2,
+              targetNotebookId: 'nb_2',
+              targetPageId: 'p5',
+              targetPageIndex: 4,
+              label: '',
+              colorArgb: 0xFF0D9488,
+              targetNotebookTitle: 'Signals & Systems',
+            ),
+            InternalLinkPageObject(
+              id: 'raster_link_tiny',
+              x: 320.0,
+              y: 160.0,
+              width: 3.0,
+              height: 3.0,
+              label: '',
+            ),
+          ],
+        );
+
+        final bytes = await tester.runAsync(
+          () => const PdfExportService().buildPdfBytes(
+            title: 'Rasterized Links Export',
+            pages: const <ExportablePageData>[rasterLinksPage],
+            options: const PdfExportOptions(
+              rasterizePages: true,
+              rasterDpi: 96.0,
+            ),
+          ),
+        );
+
+        expect(bytes, isNotNull);
+        expect(bytes!, isNotEmpty);
+        expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
       },
     );
   });

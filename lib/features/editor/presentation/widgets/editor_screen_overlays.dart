@@ -133,6 +133,8 @@ class EditorTopBarOverlay extends StatelessWidget {
     required this.onImportPdf,
     required this.onInsertImage,
     required this.onInsertEquation,
+    this.onOpenElements,
+    this.onInsertInternalLink,
     required this.onEditCurrentPageTemplate,
     required this.onExportCurrentPagePdf,
     required this.onExportPdf,
@@ -163,6 +165,8 @@ class EditorTopBarOverlay extends StatelessWidget {
   final VoidCallback onImportPdf;
   final VoidCallback onInsertImage;
   final VoidCallback onInsertEquation;
+  final VoidCallback? onOpenElements;
+  final VoidCallback? onInsertInternalLink;
   final VoidCallback onEditCurrentPageTemplate;
   final VoidCallback onExportCurrentPagePdf;
   final VoidCallback onExportPdf;
@@ -212,6 +216,8 @@ class EditorTopBarOverlay extends StatelessWidget {
                 onImportPdf: onImportPdf,
                 onInsertImage: onInsertImage,
                 onInsertEquation: onInsertEquation,
+                onOpenElements: onOpenElements,
+                onInsertInternalLink: onInsertInternalLink,
                 onEditCurrentPageTemplate: onEditCurrentPageTemplate,
                 onExportCurrentPagePdf: onExportCurrentPagePdf,
                 onExportPdf: onExportPdf,
@@ -233,6 +239,103 @@ class EditorTopBarOverlay extends StatelessWidget {
                     : onTogglePageLayoutMode,
                 onPreviousPage: onPreviousPage,
                 onNextPage: onNextPage,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Floating back-navigation pill shown after following an internal hyperlink,
+/// allowing one-tap return to the previous page in [NotebookEditorController].
+class EditorInternalLinkBackOverlay extends StatelessWidget {
+  const EditorInternalLinkBackOverlay({
+    super.key,
+    required this.notebookController,
+    required this.onNavigateBack,
+  });
+
+  final NotebookEditorController notebookController;
+  final VoidCallback onNavigateBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final isCompact = MediaQuery.sizeOf(context).width <
+        EditorToolbar.compactSplitWidthThreshold;
+    return Positioned(
+      top: isCompact ? 108 : 72,
+      left: 16,
+      child: ListenableBuilder(
+        listenable: notebookController,
+        builder: (context, _) {
+          if (!notebookController.canNavigateBack) {
+            return const SizedBox.shrink();
+          }
+          final l10n = AppLocalizations.of(context)!;
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          final entry = notebookController.lastNavigationEntry;
+          final backLabel = l10n.internalLinkBackPillLabel(
+            (entry?.pageIndex ?? 0) + 1,
+          );
+          final bg = isDark
+              ? const Color(0xFF1E293B).withValues(alpha: 0.96)
+              : Colors.white.withValues(alpha: 0.96);
+          final border =
+              isDark ? const Color(0xFF3B82F6) : const Color(0xFF93C5FD);
+          final fg =
+              isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8);
+
+          return Semantics(
+            container: true,
+            button: true,
+            enabled: true,
+            label: backLabel,
+            tooltip: l10n.internalLinkBackPillTooltip,
+            onTap: onNavigateBack,
+            excludeSemantics: true,
+            child: Tooltip(
+              message: l10n.internalLinkBackPillTooltip,
+              child: Material(
+                key: const Key('internal_link_back_pill'),
+                color: bg,
+                elevation: 6,
+                shadowColor:
+                    Colors.black.withValues(alpha: isDark ? 0.40 : 0.14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: BorderSide(color: border, width: 1.2),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onNavigateBack,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.arrow_back_rounded,
+                          size: 15,
+                          color: fg,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          backLabel,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: fg,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           );

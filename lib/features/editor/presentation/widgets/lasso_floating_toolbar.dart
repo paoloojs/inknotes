@@ -24,6 +24,7 @@ class LassoFloatingToolbar extends StatefulWidget {
     required this.onCopy,
     required this.onPaste,
     required this.onDelete,
+    this.onSaveToElements,
   });
 
   final AdvancedLassoSelection selection;
@@ -36,6 +37,7 @@ class LassoFloatingToolbar extends StatefulWidget {
   final VoidCallback onCopy;
   final VoidCallback onPaste;
   final VoidCallback onDelete;
+  final VoidCallback? onSaveToElements;
 
   static const double estimatedWidth = 360.0;
   static const double estimatedHeight = 44.0;
@@ -212,6 +214,17 @@ class _LassoFloatingToolbarState extends State<LassoFloatingToolbar> {
                     tooltip: l10n.lassoActionScreenshot,
                     onTap: widget.onScreenshot,
                   ),
+                  if (widget.onSaveToElements != null)
+                    Semantics(
+                      button: true,
+                      label: l10n.elementsSaveAction,
+                      child: _LassoActionBtn(
+                        key: const Key('lasso_save_to_elements_button'),
+                        icon: Icons.bookmark_add_outlined,
+                        tooltip: l10n.elementsSaveAction,
+                        onTap: widget.onSaveToElements!,
+                      ),
+                    ),
                   _ToolbarSep(),
                   if (canMutate)
                     _LassoActionBtn(

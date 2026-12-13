@@ -57,6 +57,7 @@ final class LassoFilterConfig {
         StickyNotePageObject _ => includeStickyNotes,
         EquationPageObject _ => includeText,
         TapePageObject _ => includeStickyNotes || includeShapes,
+        InternalLinkPageObject _ => includeText || includeShapes,
       };
 
   @override
@@ -485,6 +486,13 @@ abstract final class AdvancedLassoEngine {
           rotationRadians: nextRotation,
         ),
       TapePageObject tape => tape.copyWith(
+          x: newX,
+          y: newY,
+          width: newW,
+          height: newH,
+          rotationRadians: nextRotation,
+        ),
+      InternalLinkPageObject link => link.copyWith(
           x: newX,
           y: newY,
           width: newW,

@@ -27,6 +27,25 @@ Future<Uint8List> buildPdfBytesInIsolate(
     payload.whiteboardTileHeightPt,
   );
 
+  //Lazily create a single shared TrueType math font per PDF document so
+  //multi-page notebooks embed the STIX Two Math subset only once.
+  pw.Font? sharedMathTtfFont;
+  var mathFontLoadFailed = false;
+
+  PdfFont? resolveMathFont(pw.Context context) {
+    if (mathFontLoadFailed) return null;
+    final bytes = payload.mathFontBytes;
+    if (bytes == null || bytes.isEmpty) return null;
+    try {
+      sharedMathTtfFont ??= pw.Font.ttf(ByteData.sublistView(bytes));
+      return sharedMathTtfFont!.getFont(context);
+    } catch (_) {
+      mathFontLoadFailed = true;
+      sharedMathTtfFont = null;
+      return null;
+    }
+  }
+
   for (final preparedPage in payload.pages) {
     switch (preparedPage) {
       case RasterizedPdfPageDto rasterPage:
@@ -66,7 +85,12 @@ Future<Uint8List> buildPdfBytesInIsolate(
             : <VectorPdfPageDto>[vectorPage];
 
         for (final page in expandedPages) {
-          _addVectorPdfPage(doc, page, payload);
+          _addVectorPdfPage(
+            doc,
+            page,
+            payload,
+            resolveMathFont: resolveMathFont,
+          );
         }
     }
   }
@@ -77,8 +101,9 @@ Future<Uint8List> buildPdfBytesInIsolate(
 void _addVectorPdfPage(
   pw.Document doc,
   VectorPdfPageDto page,
-  PdfBuildPayloadDto payload,
-) {
+  PdfBuildPayloadDto payload, {
+  required PdfFont? Function(pw.Context context) resolveMathFont,
+}) {
   final pageFormat = PdfPageFormat(
     page.widthPt,
     page.heightPt,
@@ -124,12 +149,20 @@ void _addVectorPdfPage(
               !o.isRevealed &&
               (o.label?.trim().isNotEmpty ?? false),
         );
+        final hasInternalLinks =
+            sortedObjects.any((o) => o is InternalLinkPageObject);
+        final eqMathFont = hasEquations ? resolveMathFont(context) : null;
         final eqRomanFont =
             hasEquations ? pw.Font.times().getFont(context) : null;
         final eqItalicFont =
             hasEquations ? pw.Font.timesItalic().getFont(context) : null;
-        final tapeLabelFont =
-            hasTapeLabels ? pw.Font.helvetica().getFont(context) : null;
+        final helveticaFont = (hasTapeLabels || hasInternalLinks)
+            ? pw.Font.helvetica().getFont(context)
+            : null;
+        final tapeLabelFont = hasTapeLabels ? helveticaFont : null;
+        final linkLabelFont =
+            hasInternalLinks ? pw.Font.helveticaBold().getFont(context) : null;
+        final linkSubtitleFont = hasInternalLinks ? helveticaFont : null;
         return pw.Stack(
           overflow: pw.Overflow.clip,
           children: [
@@ -200,15 +233,19 @@ void _addVectorPdfPage(
               ),
             ),
 
-            // 6. Persisted images, sticky notes, text boxes, equations, and
-            //    study tapes (all honoring universal [PageObject.rotationRadians]).
+            // 6. Persisted images, sticky notes, text boxes, equations, study
+            //    tapes, and internal hyperlink pills (all honoring universal
+            //    [PageObject.rotationRadians]).
             for (final obj in sortedObjects)
               ?PdfObjectsRenderer.buildPositionedObjectWidget(
                 obj,
                 pdfImages: pdfImages,
                 eqRomanFont: eqRomanFont,
                 eqItalicFont: eqItalicFont,
+                eqMathFont: eqMathFont,
                 tapeLabelFont: tapeLabelFont,
+                linkLabelFont: linkLabelFont,
+                linkSubtitleFont: linkSubtitleFont,
                 isDarkSurface: isDarkSurface,
               ),
           ],

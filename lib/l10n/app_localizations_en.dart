@@ -2431,4 +2431,164 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get toolbarElementsTooltip => 'Elements Library';
+
+  @override
+  String get elementsLibraryTitle => 'Elements Library';
+
+  @override
+  String get elementsSearchHint => 'Search elements or tags...';
+
+  @override
+  String get elementsCategoryAll => 'All';
+
+  @override
+  String get elementsCategoryGeneral => 'General';
+
+  @override
+  String get elementsEmptyTitle => 'No saved elements yet';
+
+  @override
+  String get elementsEmptyHint =>
+      'Select strokes or objects with the Lasso or object menu and tap Save to Elements.';
+
+  @override
+  String get elementsNoSearchResults => 'No elements match your search';
+
+  @override
+  String get elementsSaveAction => 'Save to Elements';
+
+  @override
+  String get elementsSaveDialogTitle => 'Save to Elements';
+
+  @override
+  String get elementsTitleFieldLabel => 'Title';
+
+  @override
+  String get elementsTitleFieldHint => 'e.g. Op-Amp, Cartesian Axes...';
+
+  @override
+  String get elementsCategoryFieldLabel => 'Category';
+
+  @override
+  String get elementsCategoryFieldHint => 'e.g. Circuits, Math, Diagrams';
+
+  @override
+  String get elementsTagsFieldLabel => 'Tags (comma-separated)';
+
+  @override
+  String get elementsTagsFieldHint => 'e.g. stem, physics, vector';
+
+  @override
+  String elementsSavedMessage(String title) {
+    return 'Saved \"$title\" to Elements Library';
+  }
+
+  @override
+  String elementsInsertedMessage(String title) {
+    return 'Inserted \"$title\"';
+  }
+
+  @override
+  String get elementsRenameAction => 'Rename';
+
+  @override
+  String get elementsRenameDialogTitle => 'Rename element';
+
+  @override
+  String get elementsDeleteAction => 'Delete';
+
+  @override
+  String get elementsDeleteConfirmTitle => 'Delete element?';
+
+  @override
+  String elementsDeleteConfirmBody(String title) {
+    return 'Remove \"$title\" from your local Elements Library?';
+  }
+
+  @override
+  String elementsCountSummary(int strokes, int objects) {
+    return '$strokes strokes · $objects objects';
+  }
+
+  @override
+  String get toolbarInternalLinkTooltip => 'Insert internal link';
+
+  @override
+  String get internalLinkCreateTitle => 'Insert internal link';
+
+  @override
+  String get internalLinkEditTitle => 'Edit internal link';
+
+  @override
+  String get internalLinkLabelField => 'Link label';
+
+  @override
+  String get internalLinkLabelHint => 'e.g. See Theorem 2';
+
+  @override
+  String get internalLinkTargetNotebookField => 'Target notebook';
+
+  @override
+  String get internalLinkCurrentNotebookOption => 'Current notebook';
+
+  @override
+  String get internalLinkTargetPageField => 'Target page';
+
+  @override
+  String internalLinkPageOption(int number) {
+    return 'Page $number';
+  }
+
+  @override
+  String internalLinkPageOptionWithTitle(int number, String title) {
+    return 'Page $number — $title';
+  }
+
+  @override
+  String get internalLinkColorLabel => 'Badge color';
+
+  @override
+  String get internalLinkInsertAction => 'Insert link';
+
+  @override
+  String get internalLinkSaveAction => 'Save link';
+
+  @override
+  String internalLinkDefaultLabel(int number) {
+    return 'Page $number';
+  }
+
+  @override
+  String internalLinkFollowTooltip(String label) {
+    return 'Open link: $label';
+  }
+
+  @override
+  String internalLinkBackPillLabel(int page) {
+    return 'Back to p. $page';
+  }
+
+  @override
+  String get internalLinkBackPillTooltip => 'Return to previous page';
+
+  @override
+  String get internalLinkBrokenNotebookNotFound =>
+      'Linked notebook no longer exists.';
+
+  @override
+  String get internalLinkBrokenNotebookInTrash =>
+      'Linked notebook is in the Trash.';
+
+  @override
+  String get internalLinkBrokenPageNotFound => 'Linked page no longer exists.';
+
+  @override
+  String get internalLinkBrokenPageInTrash => 'Linked page is in the Trash.';
+
+  @override
+  String get internalLinkBrokenInvalidTarget =>
+      'This internal link has no valid target.';
 }

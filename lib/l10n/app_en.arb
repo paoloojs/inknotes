@@ -1318,5 +1318,100 @@
     "placeholders": {
       "count": {"type": "int"}
     }
-  }
+  },
+
+  "toolbarElementsTooltip": "Elements Library",
+  "elementsLibraryTitle": "Elements Library",
+  "elementsSearchHint": "Search elements or tags...",
+  "elementsCategoryAll": "All",
+  "elementsCategoryGeneral": "General",
+  "elementsEmptyTitle": "No saved elements yet",
+  "elementsEmptyHint": "Select strokes or objects with the Lasso or object menu and tap Save to Elements.",
+  "elementsNoSearchResults": "No elements match your search",
+  "elementsSaveAction": "Save to Elements",
+  "elementsSaveDialogTitle": "Save to Elements",
+  "elementsTitleFieldLabel": "Title",
+  "elementsTitleFieldHint": "e.g. Op-Amp, Cartesian Axes...",
+  "elementsCategoryFieldLabel": "Category",
+  "elementsCategoryFieldHint": "e.g. Circuits, Math, Diagrams",
+  "elementsTagsFieldLabel": "Tags (comma-separated)",
+  "elementsTagsFieldHint": "e.g. stem, physics, vector",
+  "elementsSavedMessage": "Saved \"{title}\" to Elements Library",
+  "@elementsSavedMessage": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "elementsInsertedMessage": "Inserted \"{title}\"",
+  "@elementsInsertedMessage": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "elementsRenameAction": "Rename",
+  "elementsRenameDialogTitle": "Rename element",
+  "elementsDeleteAction": "Delete",
+  "elementsDeleteConfirmTitle": "Delete element?",
+  "elementsDeleteConfirmBody": "Remove \"{title}\" from your local Elements Library?",
+  "@elementsDeleteConfirmBody": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "elementsCountSummary": "{strokes} strokes · {objects} objects",
+  "@elementsCountSummary": {
+    "placeholders": {
+      "strokes": {"type": "int"},
+      "objects": {"type": "int"}
+    }
+  },
+
+  "toolbarInternalLinkTooltip": "Insert internal link",
+  "internalLinkCreateTitle": "Insert internal link",
+  "internalLinkEditTitle": "Edit internal link",
+  "internalLinkLabelField": "Link label",
+  "internalLinkLabelHint": "e.g. See Theorem 2",
+  "internalLinkTargetNotebookField": "Target notebook",
+  "internalLinkCurrentNotebookOption": "Current notebook",
+  "internalLinkTargetPageField": "Target page",
+  "internalLinkPageOption": "Page {number}",
+  "@internalLinkPageOption": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "internalLinkPageOptionWithTitle": "Page {number} — {title}",
+  "@internalLinkPageOptionWithTitle": {
+    "placeholders": {
+      "number": {"type": "int"},
+      "title": {"type": "String"}
+    }
+  },
+  "internalLinkColorLabel": "Badge color",
+  "internalLinkInsertAction": "Insert link",
+  "internalLinkSaveAction": "Save link",
+  "internalLinkDefaultLabel": "Page {number}",
+  "@internalLinkDefaultLabel": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "internalLinkFollowTooltip": "Open link: {label}",
+  "@internalLinkFollowTooltip": {
+    "placeholders": {
+      "label": {"type": "String"}
+    }
+  },
+  "internalLinkBackPillLabel": "Back to p. {page}",
+  "@internalLinkBackPillLabel": {
+    "placeholders": {
+      "page": {"type": "int"}
+    }
+  },
+  "internalLinkBackPillTooltip": "Return to previous page",
+  "internalLinkBrokenNotebookNotFound": "Linked notebook no longer exists.",
+  "internalLinkBrokenNotebookInTrash": "Linked notebook is in the Trash.",
+  "internalLinkBrokenPageNotFound": "Linked page no longer exists.",
+  "internalLinkBrokenPageInTrash": "Linked page is in the Trash.",
+  "internalLinkBrokenInvalidTarget": "This internal link has no valid target."
 }

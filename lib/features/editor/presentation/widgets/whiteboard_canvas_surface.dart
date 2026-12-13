@@ -36,6 +36,9 @@ class WhiteboardCanvasSurface extends StatelessWidget {
     this.selectedObjectId,
     this.onSelectObject,
     this.onEditEquation,
+    this.onFollowInternalLink,
+    this.onEditInternalLink,
+    this.onSaveObjectAsElement,
   });
 
   final NotebookEditorController notebook;
@@ -51,6 +54,10 @@ class WhiteboardCanvasSurface extends StatelessWidget {
   final ValueChanged<String?>? onSelectObject;
   final void Function(EditorPageSession page, EquationPageObject eq)?
       onEditEquation;
+  final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
+  final void Function(EditorPageSession page, InternalLinkPageObject link)?
+      onEditInternalLink;
+  final ValueChanged<PageObject>? onSaveObjectAsElement;
 
   @override
   Widget build(BuildContext context) {
@@ -212,6 +219,11 @@ class WhiteboardCanvasSurface extends StatelessWidget {
                         onEditEquation: onEditEquation == null
                             ? null
                             : (eq) => onEditEquation!(activePage, eq),
+                        onFollowInternalLink: onFollowInternalLink,
+                        onEditInternalLink: onEditInternalLink == null
+                            ? null
+                            : (link) => onEditInternalLink!(activePage, link),
+                        onSaveObjectAsElement: onSaveObjectAsElement,
                         onToggleTape: (tape) =>
                             activePage.toggleStudyTapeRevealed(tape.id),
                       ),

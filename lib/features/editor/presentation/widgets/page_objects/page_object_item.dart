@@ -32,6 +32,8 @@ class PageObjectItem extends StatefulWidget {
     this.onClaimPointer,
     this.onEditEquation,
     this.onToggleTape,
+    this.onFollowInternalLink,
+    this.onEditInternalLink,
     this.interactive = true,
   });
 
@@ -45,6 +47,8 @@ class PageObjectItem extends StatefulWidget {
   final ValueChanged<int>? onClaimPointer;
   final ValueChanged<EquationPageObject>? onEditEquation;
   final ValueChanged<TapePageObject>? onToggleTape;
+  final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
+  final ValueChanged<InternalLinkPageObject>? onEditInternalLink;
   final bool interactive;
   final VoidCallback onSelect;
   final VoidCallback onDragStart;
@@ -220,6 +224,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
       StickyNotePageObject sticky => _buildStickyNote(sticky),
       EquationPageObject eq => _buildEquation(eq),
       TapePageObject tape => _buildStudyTape(tape),
+      InternalLinkPageObject link => _buildInternalLink(link),
     };
 
     final showSelectionChrome = widget.isSelected && widget.interactive;
@@ -301,8 +306,72 @@ class _PageObjectItemState extends State<PageObjectItem> {
             ),
           ),
         );
+      } else if (obj is InternalLinkPageObject) {
+        // Internal hyperlink pill stays tappable to navigate even in Read-Only
+        // mode or when a drawing tool is active, claiming the pointer so ink
+        // or canvas pan never initiates underneath it.
+        interactiveChild = Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              key: ValueKey('internal_link_tap_${obj.id}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => widget.onFollowInternalLink?.call(obj),
+              child: decorated,
+            ),
+          ),
+        );
       } else {
         interactiveChild = IgnorePointer(child: decorated);
+      }
+    } else if (obj is InternalLinkPageObject) {
+      if (obj.isLocked) {
+        interactiveChild = Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              key: ValueKey('internal_link_tap_${obj.id}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                widget.onSelect();
+                widget.onFollowInternalLink?.call(obj);
+              },
+              child: decorated,
+            ),
+          ),
+        );
+      } else {
+        interactiveChild = Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+          child: MouseRegion(
+            cursor: widget.isSelected
+                ? SystemMouseCursors.grab
+                : SystemMouseCursors.click,
+            child: GestureDetector(
+              key: ValueKey('internal_link_tap_${obj.id}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                if (!widget.isSelected) {
+                  widget.onFollowInternalLink?.call(obj);
+                } else {
+                  widget.onSelect();
+                }
+              },
+              onLongPress: widget.onSelect,
+              onDoubleTap: () => widget.onEditInternalLink?.call(obj),
+              onPanStart: _handleDragStart,
+              onPanUpdate: _handleDragUpdate,
+              onPanEnd: _handleDragEnd,
+              onPanCancel: _handleDragEnd,
+              child: decorated,
+            ),
+          ),
+        );
       }
     } else if (obj is TapePageObject) {
       if (obj.isLocked) {
@@ -715,6 +784,105 @@ class _PageObjectItemState extends State<PageObjectItem> {
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildInternalLink(InternalLinkPageObject link) {
+    final l10n = AppLocalizations.of(context)!;
+    final accent = Color(link.colorArgb);
+    final isDarkPaper = widget.page.isDarkBackground;
+    final displayLabel = link.label.trim().isNotEmpty
+        ? link.label.trim()
+        : l10n.internalLinkDefaultLabel((link.targetPageIndex ?? 0) + 1);
+    final subtitle = link.targetNotebookTitle?.trim();
+    final isCrossNotebook =
+        link.targetNotebookId != null && (subtitle != null && subtitle.isNotEmpty);
+    final fg = isDarkPaper
+        ? Color.lerp(accent, Colors.white, 0.55)!
+        : Color.lerp(accent, const Color(0xFF0F172A), 0.22)!;
+    final showSubtitle = isCrossNotebook && link.height >= 44.0;
+
+    final badge = Container(
+      key: ValueKey('internal_link_badge_${link.id}'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: isDarkPaper ? 0.24 : 0.12),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: accent.withValues(alpha: 0.74),
+          width: 1.4,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: accent.withValues(alpha: isDarkPaper ? 0.16 : 0.08),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isCrossNotebook ? Icons.open_in_new_rounded : Icons.link_rounded,
+            size: 15,
+            color: fg,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  displayLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: fg,
+                    height: 1.15,
+                  ),
+                ),
+                if (showSubtitle)
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w500,
+                      color: fg.withValues(alpha: 0.78),
+                      height: 1.15,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
+          Icon(
+            Icons.arrow_forward_ios_rounded,
+            size: 11,
+            color: fg.withValues(alpha: 0.75),
+          ),
+        ],
+      ),
+    );
+
+    if (widget.isThumbnail) {
+      return badge;
+    }
+
+    final tooltip = l10n.internalLinkFollowTooltip(displayLabel);
+    return Semantics(
+      container: true,
+      button: true,
+      label: tooltip,
+      tooltip: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        child: badge,
+      ),
     );
   }
 }

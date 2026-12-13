@@ -137,6 +137,8 @@ abstract final class LassoScreenshotService {
             _paintEquationObject(canvas, eq, page.isDarkBackground);
           case TapePageObject tape:
             _paintTapeObject(canvas, tape);
+          case InternalLinkPageObject link:
+            _paintInternalLinkObject(canvas, link, page.isDarkBackground);
           case ImagePageObject _:
             break;
         }
@@ -363,6 +365,62 @@ abstract final class LassoScreenshotService {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.3
           ..strokeCap = StrokeCap.round,
+      );
+    });
+  }
+
+  static void _paintInternalLinkObject(
+    Canvas canvas,
+    InternalLinkPageObject link,
+    bool isDarkBackground,
+  ) {
+    _withObjectRotation(canvas, link, () {
+      final rect = Rect.fromLTWH(link.x, link.y, link.width, link.height);
+      final radius = Radius.circular(
+        math.min(10.0, math.min(link.width, link.height) * 0.45),
+      );
+      final rrect = RRect.fromRectAndRadius(rect, radius);
+      final accent = Color(link.colorArgb);
+
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..color = accent.withValues(alpha: isDarkBackground ? 0.24 : 0.13),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect.deflate(0.75), radius),
+        Paint()
+          ..color = accent.withValues(alpha: 0.78)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..isAntiAlias = true,
+      );
+
+      final label = link.label.trim().isNotEmpty
+          ? link.label.trim()
+          : 'Page ${(link.targetPageIndex ?? 0) + 1}';
+      final fg = isDarkBackground
+          ? Color.lerp(accent, Colors.white, 0.55)!
+          : Color.lerp(accent, const Color(0xFF0F172A), 0.25)!;
+      final painter = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: fg,
+          ),
+        ),
+        maxLines: 1,
+        ellipsis: '…',
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: math.max(8.0, link.width - 20.0));
+      painter.paint(
+        canvas,
+        Offset(
+          link.x + 10.0,
+          link.y + (link.height - painter.height) * 0.5,
+        ),
       );
     });
   }

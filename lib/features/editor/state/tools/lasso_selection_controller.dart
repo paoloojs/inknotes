@@ -252,6 +252,11 @@ final class LassoSelectionController {
         afterObjects.add(
           o.copyWith(colorArgb: colorArgb),
         );
+      } else if (o is InternalLinkPageObject) {
+        beforeObjects.add(o);
+        afterObjects.add(
+          o.copyWith(colorArgb: colorArgb),
+        );
       }
     }
 

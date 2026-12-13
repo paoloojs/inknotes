@@ -13,6 +13,7 @@ import '../../library/state/library_providers.dart';
 import '../domain/editor_tool_state.dart';
 import '../domain/notebook_navigation.dart';
 import '../domain/page_model.dart';
+import '../domain/page_objects.dart';
 import '../state/editor_providers.dart';
 import '../state/notebook_editor_controller.dart';
 import '../state/page_layout_mode.dart';
@@ -41,6 +42,8 @@ class EditorScreen extends ConsumerStatefulWidget {
     super.key,
     this.notebookId,
     this.initialNotebookType = NotebookType.notebook,
+    this.initialPageId,
+    this.initialPageIndex,
   });
 
   /// When non-null, loads and persists the notebook via [libraryRepositoryProvider].
@@ -50,6 +53,13 @@ class EditorScreen extends ConsumerStatefulWidget {
   /// Initial document mode (`notebook` or `whiteboard`) used for standalone
   /// sessions and before persisted metadata loads from disk.
   final NotebookType initialNotebookType;
+
+  /// Optional stable page ID to open directly on (e.g. from cross-notebook
+  /// internal link navigation).
+  final String? initialPageId;
+
+  /// Optional 0-based page index fallback when opening directly on a page.
+  final int? initialPageIndex;
 
   @override
   ConsumerState<EditorScreen> createState() => _EditorScreenState();
@@ -172,7 +182,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   Future<void> _loadPersistedNotebook() async {
-    await _notebookController.loadPersistedNotebook();
+    await _notebookController.loadPersistedNotebook(
+      initialPageId: widget.initialPageId,
+      initialPageIndex: widget.initialPageIndex,
+    );
     if (!mounted || !_notebookController.pdfUnlockCancelled) return;
     final l10n = AppLocalizations.of(context);
     if (l10n != null) {
@@ -526,6 +539,49 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     Navigator.of(context).maybePop();
   }
 
+  Future<void> _handleFollowInternalLink(InternalLinkPageObject link) async {
+    final result = await _notebookController.followInternalLink(link);
+    if (!mounted) return;
+    switch (result) {
+      case InternalLinkSameNotebookJump():
+        // NotebookEditorController.followInternalLink already selected the
+        // target page and bumped navigationRevision; viewport scrolls smoothly.
+        break;
+      case InternalLinkCrossNotebookJump(
+          :final targetNotebookId,
+          :final targetNotebookType,
+          :final targetPageId,
+          :final targetPageIndex,
+        ):
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => EditorScreen(
+              notebookId: targetNotebookId,
+              initialNotebookType: targetNotebookType,
+              initialPageId: targetPageId,
+              initialPageIndex: targetPageIndex,
+            ),
+          ),
+        );
+      case InternalLinkBroken(:final reason):
+        final l10n = AppLocalizations.of(context);
+        if (l10n == null) return;
+        final message = switch (reason) {
+          InternalLinkFailureReason.notebookNotFound =>
+            l10n.internalLinkBrokenNotebookNotFound,
+          InternalLinkFailureReason.notebookInTrash =>
+            l10n.internalLinkBrokenNotebookInTrash,
+          InternalLinkFailureReason.pageNotFound =>
+            l10n.internalLinkBrokenPageNotFound,
+          InternalLinkFailureReason.pageInTrash =>
+            l10n.internalLinkBrokenPageInTrash,
+          InternalLinkFailureReason.invalidTarget =>
+            l10n.internalLinkBrokenInvalidTarget,
+        };
+        _showMessage(message);
+    }
+  }
+
   Offset _computeVisiblePageCenter(EditorPageSession page) {
     final viewport = _canvasKey.currentState?.viewportController;
     if (viewport != null &&
@@ -674,6 +730,18 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                             onEditEquation: (page, eq) => unawaited(
                               _documentActions.handleEditEquation(page, eq),
                             ),
+                            onFollowInternalLink: (link) => unawaited(
+                              _handleFollowInternalLink(link),
+                            ),
+                            onEditInternalLink: (page, link) => unawaited(
+                              _documentActions.handleEditInternalLink(
+                                page,
+                                link,
+                              ),
+                            ),
+                            onSaveObjectAsElement: (obj) => unawaited(
+                              _documentActions.handleSaveObjectAsElement(obj),
+                            ),
                             stylusSideButtonController:
                                 _stylusSideButtonController,
                             onMultiFingerUndo: _handleMultiFingerUndo,
@@ -710,8 +778,23 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                               _showMessage(l10n.lassoCutMessage);
                             }
                           },
+                          onLassoSaveToElements: (page) => unawaited(
+                            _documentActions.handleSaveLassoAsElement(page),
+                          ),
                           onEditEquation: (page, eq) => unawaited(
                             _documentActions.handleEditEquation(page, eq),
+                          ),
+                          onFollowInternalLink: (link) => unawaited(
+                            _handleFollowInternalLink(link),
+                          ),
+                          onEditInternalLink: (page, link) => unawaited(
+                            _documentActions.handleEditInternalLink(
+                              page,
+                              link,
+                            ),
+                          ),
+                          onSaveObjectAsElement: (obj) => unawaited(
+                            _documentActions.handleSaveObjectAsElement(obj),
                           ),
                           stylusSideButtonController:
                               _stylusSideButtonController,
@@ -749,6 +832,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                     onInsertImage: _documentActions.handleInsertImage,
                     onInsertEquation: () =>
                         unawaited(_documentActions.handleInsertEquation()),
+                    onOpenElements: () =>
+                        unawaited(_documentActions.handleOpenElementsLibrary()),
+                    onInsertInternalLink: () =>
+                        unawaited(_documentActions.handleInsertInternalLink()),
                     onEditCurrentPageTemplate: () =>
                         _documentActions.handleEditPageTemplate(
                       _notebookController.currentPageIndex,
@@ -782,6 +869,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                         ),
                       ),
                     ),
+                  ),
+
+                  // Floating internal-link back-navigation pill
+                  EditorInternalLinkBackOverlay(
+                    notebookController: _notebookController,
+                    onNavigateBack: _notebookController.navigateBack,
                   ),
 
                   // Floating async in-notebook search bar (Ctrl+F)

@@ -78,6 +78,9 @@ final class NotebookEditorController extends ChangeNotifier {
   /// lazily (`±2` window).
   static const int lazyHydrationRadius = 2;
 
+  /// Maximum depth of the internal-link navigation back-stack.
+  static const int maxNavigationHistoryLength = 50;
+
   final String? notebookId;
   final LibraryRepository? _repository;
   final PdfPasswordStore? _pdfPasswordStore;
@@ -91,6 +94,8 @@ final class NotebookEditorController extends ChangeNotifier {
   NotebookType _notebookType;
   PageStyle _defaultStyle;
   final List<EditorPageSession> _pages = <EditorPageSession>[];
+  final List<NavigationHistoryEntry> _navigationHistory =
+      <NavigationHistoryEntry>[];
 
   String title;
   int _currentPageIndex = 0;
@@ -134,6 +139,11 @@ final class NotebookEditorController extends ChangeNotifier {
   int get bookmarkedCount => _pages.where((pg) => pg.isBookmarked).length;
   int get hydratedPageCount => _pages.where((pg) => pg.isHydrated).length;
   bool get hasAnyPdfPages => _pages.any((pg) => pg.hasPdf);
+  List<NavigationHistoryEntry> get navigationHistory =>
+      List<NavigationHistoryEntry>.unmodifiable(_navigationHistory);
+  bool get canNavigateBack => _navigationHistory.isNotEmpty;
+  NavigationHistoryEntry? get lastNavigationEntry =>
+      _navigationHistory.isEmpty ? null : _navigationHistory.last;
 
   /// Computes the tight union bounds of all strokes and objects on the active
   /// page (or `null` when empty or no pages exist).
@@ -185,8 +195,12 @@ final class NotebookEditorController extends ChangeNotifier {
 
   /// Loads persisted notebook metadata, local `source.pdf`, and lightweight page
   /// stubs instantly; hydrates `.ink` and `.json` sidecars lazily ONLY for the
-  /// active page and its adjacent `±2` window, restoring `lastOpenedPageIndex`.
-  Future<void> loadPersistedNotebook() async {
+  /// active page and its adjacent `±2` window, restoring `lastOpenedPageIndex`
+  /// (or landing directly on [initialPageId] / [initialPageIndex] when supplied).
+  Future<void> loadPersistedNotebook({
+    String? initialPageId,
+    int? initialPageIndex,
+  }) async {
     final repo = _repository;
     final nbId = notebookId;
     if (repo == null || nbId == null) return;
@@ -214,7 +228,20 @@ final class NotebookEditorController extends ChangeNotifier {
         _attachPage(session);
       }
 
-      _currentPageIndex = loaded.savedPageIndex.clamp(0, _pages.length - 1);
+      var resolvedInitialIndex = loaded.savedPageIndex;
+      final trimmedInitialPageId = initialPageId?.trim();
+      if (trimmedInitialPageId != null && trimmedInitialPageId.isNotEmpty) {
+        final byId = _pages.indexWhere((pg) => pg.id == trimmedInitialPageId);
+        if (byId != -1) {
+          resolvedInitialIndex = byId;
+        } else if (initialPageIndex != null) {
+          resolvedInitialIndex = initialPageIndex;
+        }
+      } else if (initialPageIndex != null) {
+        resolvedInitialIndex = initialPageIndex;
+      }
+
+      _currentPageIndex = resolvedInitialIndex.clamp(0, _pages.length - 1);
       _autosave.setLastSavedPageIndex(_currentPageIndex);
 
       // Hydrate active page + adjacent ±2 pages before presenting the editor.
@@ -342,6 +369,106 @@ final class NotebookEditorController extends ChangeNotifier {
     }
     selectPage(oneBasedPageNumber - 1);
     return true;
+  }
+
+  /// Clears the internal-link navigation back-stack.
+  void clearNavigationHistory() {
+    if (_navigationHistory.isEmpty) return;
+    _navigationHistory.clear();
+    notifyListeners();
+  }
+
+  /// Navigates back to the most recent valid page stored in
+  /// [navigationHistory] without pushing onto the back-stack.
+  ///
+  /// Skips entries whose target page was deleted and returns `false` if no
+  /// valid history target remains.
+  bool navigateBack() {
+    if (_navigationHistory.isEmpty) return false;
+    var poppedAny = false;
+    while (_navigationHistory.isNotEmpty) {
+      final entry = _navigationHistory.removeLast();
+      poppedAny = true;
+
+      int? resolvedIndex;
+      if (entry.pageId.isNotEmpty) {
+        final idx = _pages.indexWhere(
+          (pg) => pg.id == entry.pageId && pg.deletedAt == null,
+        );
+        if (idx != -1) {
+          resolvedIndex = idx;
+        }
+      } else if (entry.pageIndex >= 0 &&
+          entry.pageIndex < _pages.length &&
+          _pages[entry.pageIndex].deletedAt == null) {
+        resolvedIndex = entry.pageIndex;
+      }
+
+      if (resolvedIndex != null) {
+        selectPage(resolvedIndex);
+        return true;
+      }
+    }
+
+    if (poppedAny) {
+      notifyListeners();
+    }
+    return false;
+  }
+
+  /// Resolves and follows an [InternalLinkPageObject].
+  ///
+  /// For same-notebook targets, pushes the current page onto
+  /// [navigationHistory] and selects the destination page. For cross-notebook
+  /// targets, flushes pending saves and returns [InternalLinkCrossNotebookJump]
+  /// so the caller can open the target notebook. Broken targets return
+  /// [InternalLinkBroken] without mutating state.
+  Future<InternalLinkResolutionResult> followInternalLink(
+    InternalLinkPageObject link,
+  ) async {
+    final result = await InternalLinkResolver.resolve(
+      link: link,
+      currentNotebookId: notebookId,
+      currentPages: _pages,
+      repository: _repository,
+    );
+    if (_isDisposed) return result;
+
+    switch (result) {
+      case InternalLinkSameNotebookJump(:final targetPageIndex):
+        if (hasPages &&
+            targetPageIndex >= 0 &&
+            targetPageIndex < _pages.length &&
+            targetPageIndex != _currentPageIndex) {
+          _pushNavigationHistory(
+            NavigationHistoryEntry(
+              pageId: currentPage.id,
+              pageIndex: _currentPageIndex,
+              notebookId: notebookId,
+              label: currentPage.outlineTitle,
+            ),
+          );
+          selectPage(targetPageIndex);
+        }
+        return result;
+      case InternalLinkCrossNotebookJump():
+        if (isPersistent) {
+          await flushPendingSaves();
+        }
+        return result;
+      case InternalLinkBroken():
+        return result;
+    }
+  }
+
+  void _pushNavigationHistory(NavigationHistoryEntry entry) {
+    _navigationHistory.add(entry);
+    if (_navigationHistory.length > maxNavigationHistoryLength) {
+      _navigationHistory.removeRange(
+        0,
+        _navigationHistory.length - maxNavigationHistoryLength,
+      );
+    }
   }
 
   /// Inserts a new vector page at an explicit [insertIndex] (or relative to
@@ -699,6 +826,7 @@ final class NotebookEditorController extends ChangeNotifier {
       page.dispose();
     }
     _pages.clear();
+    _navigationHistory.clear();
 
     _pdf.dispose();
     saveStatus.dispose();

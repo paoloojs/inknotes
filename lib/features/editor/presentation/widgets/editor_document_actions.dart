@@ -8,6 +8,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../core/ink_engine/ink_engine.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../elements/domain/reusable_element.dart';
+import '../../../elements/state/elements_providers.dart';
 import '../../../library/data/pdf_export_service.dart';
 import '../../../library/presentation/widgets/export_pdf_dialog.dart';
 import '../../../library/state/library_providers.dart';
@@ -17,6 +19,8 @@ import '../../rendering/lasso_screenshot_service.dart';
 import '../../rendering/latex_painter.dart';
 import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
+import 'create_internal_link_dialog.dart';
+import 'elements_library_panel.dart';
 import 'equation_editor_dialog.dart';
 import 'page_template_dialog.dart';
 
@@ -169,6 +173,230 @@ class EditorDocumentActions {
         colorFollowsTheme: result.colorFollowsTheme,
         fontSizePt: result.fontSizePt,
         width: nextW,
+        height: nextH,
+      ),
+    );
+  }
+
+  Future<void> handleSaveLassoAsElement(EditorPageSession page) async {
+    if (isReadOnly()) return;
+    final cc = page.canvasController;
+    final sel = cc.advancedLassoSelection;
+    if (sel.isEmpty) return;
+
+    final strokes = <Stroke>[
+      for (final id in sel.strokeIds) ?cc.document.strokeById(id),
+    ];
+    final objects = <PageObject>[
+      for (final id in sel.objectIds)
+        if (page.objectById(id) case final obj?) obj.copyWithLocked(false),
+    ];
+    if (strokes.isEmpty && objects.isEmpty) return;
+
+    final result = await showSaveElementDialog(
+      getContext(),
+      existingCategories: ref.read(elementsCategoriesProvider),
+    );
+    if (!isMounted() || result == null) return;
+
+    final element = ReusableElement.fromSelection(
+      id: _uuid.v4(),
+      title: result.title,
+      category: result.category,
+      tags: result.tags,
+      strokes: strokes,
+      objects: objects,
+    );
+    final saved =
+        await ref.read(elementsListProvider.notifier).saveElement(element);
+    if (!isMounted()) return;
+    final l10n = AppLocalizations.of(getContext());
+    if (l10n != null) {
+      showMessage(l10n.elementsSavedMessage(saved.title));
+    }
+  }
+
+  Future<void> handleSaveObjectAsElement(PageObject object) async {
+    if (isReadOnly()) return;
+    final result = await showSaveElementDialog(
+      getContext(),
+      existingCategories: ref.read(elementsCategoriesProvider),
+    );
+    if (!isMounted() || result == null) return;
+
+    final element = ReusableElement.fromSelection(
+      id: _uuid.v4(),
+      title: result.title,
+      category: result.category,
+      tags: result.tags,
+      objects: <PageObject>[object.copyWithLocked(false)],
+    );
+    final saved =
+        await ref.read(elementsListProvider.notifier).saveElement(element);
+    if (!isMounted()) return;
+    final l10n = AppLocalizations.of(getContext());
+    if (l10n != null) {
+      showMessage(l10n.elementsSavedMessage(saved.title));
+    }
+  }
+
+  Future<void> handleOpenElementsLibrary() async {
+    if (isReadOnly() || !notebookController.hasPages) return;
+    await showElementsLibraryPanel(
+      getContext(),
+      onSelectElement: insertElementOnCurrentPage,
+    );
+  }
+
+  /// Stamps [element] centered on the visible viewport of the active page as a
+  /// SINGLE atomic Undo/Redo step in [InkCommandStack].
+  void insertElementOnCurrentPage(ReusableElement element) {
+    if (isReadOnly() || !notebookController.hasPages || element.isEmpty) return;
+    final page = notebookController.currentPage;
+    final cc = page.canvasController;
+    final rawCenter = computeVisiblePageCenter(page);
+
+    var cx = rawCenter.dx;
+    var cy = rawCenter.dy;
+    if (!page.isWhiteboard) {
+      final halfW = element.width * 0.5;
+      final halfH = element.height * 0.5;
+      final minCx = math.min(page.width * 0.5, 8.0 + halfW);
+      final maxCx = math.max(page.width * 0.5, page.width - 8.0 - halfW);
+      final minCy = math.min(page.height * 0.5, 8.0 + halfH);
+      final maxCy = math.max(page.height * 0.5, page.height - 8.0 - halfH);
+      cx = cx.clamp(minCx, maxCx).toDouble();
+      cy = cy.clamp(minCy, maxCy).toDouble();
+    }
+
+    final instantiated = element.instantiateAt(
+      center: Vec2(cx, cy),
+      startZIndex: page.nextObjectZIndex(),
+    );
+    final insertedStrokes = <Stroke>[
+      for (final s in instantiated.strokes)
+        s.copyWith(zIndex: cc.document.allocateZIndex()),
+    ];
+    final insertedObjects = instantiated.objects;
+    if (insertedStrokes.isEmpty && insertedObjects.isEmpty) return;
+
+    final insertedStrokeIds = <String>[for (final s in insertedStrokes) s.id];
+    final insertedObjectIds = <String>[for (final o in insertedObjects) o.id];
+
+    cc.clearLassoSelection();
+    cc.document.executeCustomAction(
+      onApply: () {
+        if (insertedStrokes.isNotEmpty) {
+          cc.document.insertStrokesInternal(insertedStrokes);
+        }
+        if (insertedObjects.isNotEmpty) {
+          page.restoreObjects(insertedObjects);
+        }
+      },
+      onRevert: () {
+        if (insertedStrokeIds.isNotEmpty) {
+          cc.document.removeStrokeIdsInternal(insertedStrokeIds);
+        }
+        if (insertedObjectIds.isNotEmpty) {
+          page.removeObjectsByIds(insertedObjectIds);
+        }
+      },
+    );
+
+    cc.diagnostics.value = cc.diagnostics.value.copyWith(
+      strokeCount: cc.document.strokeCount,
+      cacheRebuilds: cc.inkCache.rebuildCount + 1,
+    );
+    cc.bumpCommittedLayer();
+    cc.notifyToolbar();
+
+    if (isMounted()) {
+      final l10n = AppLocalizations.of(getContext());
+      if (l10n != null) {
+        showMessage(l10n.elementsInsertedMessage(element.title));
+      }
+    }
+  }
+
+  Future<void> handleInsertInternalLink() async {
+    if (isReadOnly() || !notebookController.hasPages) return;
+    final page = notebookController.currentPage;
+    final repository = notebookController.isPersistent
+        ? ref.read(libraryRepositoryProvider)
+        : null;
+    final result = await showCreateInternalLinkDialog(
+      getContext(),
+      notebookController: notebookController,
+      repository: repository,
+    );
+    if (!isMounted() || result == null) return;
+
+    final hasSubtitle = result.targetNotebookTitle != null &&
+        result.targetNotebookTitle!.trim().isNotEmpty;
+    final estimatedLabelWidth = result.label.length * 7.8 + 56.0;
+    final boxW = estimatedLabelWidth.clamp(132.0, 260.0).toDouble();
+    final boxH = hasSubtitle ? 48.0 : 36.0;
+    final center = computeVisiblePageCenter(page);
+
+    final double x;
+    final double y;
+    if (page.isWhiteboard) {
+      x = center.dx - boxW * 0.5;
+      y = center.dy - boxH * 0.5;
+    } else {
+      final maxX = math.max(16.0, page.width - boxW - 16.0);
+      final maxY = math.max(16.0, page.height - boxH - 16.0);
+      x = (center.dx - boxW * 0.5).clamp(16.0, maxX).toDouble();
+      y = (center.dy - boxH * 0.5).clamp(16.0, maxY).toDouble();
+    }
+
+    final link = InternalLinkPageObject(
+      id: _uuid.v4(),
+      x: x,
+      y: y,
+      width: boxW,
+      height: boxH,
+      zIndex: page.nextObjectZIndex(),
+      targetNotebookId: result.targetNotebookId,
+      targetNotebookTitle: result.targetNotebookTitle,
+      targetPageId: result.targetPageId,
+      targetPageIndex: result.targetPageIndex,
+      label: result.label,
+      colorArgb: result.colorArgb,
+    );
+    page.addObjectUndoable(link);
+  }
+
+  Future<void> handleEditInternalLink(
+    EditorPageSession page,
+    InternalLinkPageObject link,
+  ) async {
+    if (isReadOnly() || link.isLocked) return;
+    final repository = notebookController.isPersistent
+        ? ref.read(libraryRepositoryProvider)
+        : null;
+    final result = await showCreateInternalLinkDialog(
+      getContext(),
+      notebookController: notebookController,
+      repository: repository,
+      initialLink: link,
+    );
+    if (!isMounted() || result == null) return;
+
+    final hasSubtitle = result.targetNotebookTitle != null &&
+        result.targetNotebookTitle!.trim().isNotEmpty;
+    final nextH = hasSubtitle ? math.max(link.height, 48.0) : link.height;
+
+    page.updateObjectUndoable(
+      link.copyWith(
+        targetNotebookId: result.targetNotebookId,
+        clearTargetNotebookId: result.targetNotebookId == null,
+        targetNotebookTitle: result.targetNotebookTitle,
+        clearTargetNotebookTitle: result.targetNotebookTitle == null,
+        targetPageId: result.targetPageId,
+        targetPageIndex: result.targetPageIndex,
+        label: result.label,
+        colorArgb: result.colorArgb,
         height: nextH,
       ),
     );

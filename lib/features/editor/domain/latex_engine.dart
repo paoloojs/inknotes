@@ -115,16 +115,24 @@ final class LatexSqrtNode extends LatexNode {
 }
 
 /// Base expression with optional superscript and/or subscript (`base^sup_sub`).
+///
+/// When [stackLimits] is `true` (automatically enabled for display-style large
+/// operators such as `\sum`, `\prod`, `\int`, `\iint`, `\oint` and limit
+/// functions such as `\lim`, `\limsup`, `\liminf`, `\sup`, `\inf`, `\max`,
+/// `\min`, or toggled explicitly via `\limits` / `\nolimits`), renderers stack
+/// [superscript] above and [subscript] below [base].
 final class LatexScriptNode extends LatexNode {
   const LatexScriptNode({
     required this.base,
     this.superscript,
     this.subscript,
+    this.stackLimits = false,
   });
 
   final LatexNode base;
   final LatexNode? superscript;
   final LatexNode? subscript;
+  final bool stackLimits;
 
   @override
   bool operator ==(Object other) =>
@@ -132,14 +140,15 @@ final class LatexScriptNode extends LatexNode {
       (other is LatexScriptNode &&
           base == other.base &&
           superscript == other.superscript &&
-          subscript == other.subscript);
+          subscript == other.subscript &&
+          stackLimits == other.stackLimits);
 
   @override
-  int get hashCode => Object.hash(base, superscript, subscript);
+  int get hashCode => Object.hash(base, superscript, subscript, stackLimits);
 
   @override
   String toString() =>
-      'LatexScriptNode(base=$base, sup=$superscript, sub=$subscript)';
+      'LatexScriptNode(base=$base, sup=$superscript, sub=$subscript, stackLimits=$stackLimits)';
 }
 
 /// Stretchy delimited expression (`\left( body \right)`).
@@ -185,6 +194,122 @@ final class LatexSpaceNode extends LatexNode {
 
   @override
   String toString() => 'LatexSpaceNode($emWidth)';
+}
+
+/// Matrix or piecewise-cases environment variant.
+enum LatexMatrixKind {
+  plain(leftDelimiter: '', rightDelimiter: '', isCases: false),
+  parens(leftDelimiter: '(', rightDelimiter: ')', isCases: false),
+  brackets(leftDelimiter: '[', rightDelimiter: ']', isCases: false),
+  pipes(leftDelimiter: '|', rightDelimiter: '|', isCases: false),
+  cases(leftDelimiter: '{', rightDelimiter: '', isCases: true);
+
+  const LatexMatrixKind({
+    required this.leftDelimiter,
+    required this.rightDelimiter,
+    required this.isCases,
+  });
+
+  final String leftDelimiter;
+  final String rightDelimiter;
+  final bool isCases;
+}
+
+/// Matrix or piecewise-cases environment node (`\begin{pmatrix}...\end{pmatrix}`,
+/// `\begin{bmatrix}...\end{bmatrix}`, `\begin{vmatrix}...\end{vmatrix}`,
+/// `\begin{matrix}...\end{matrix}`, `\begin{cases}...\end{cases}`).
+final class LatexMatrixNode extends LatexNode {
+  const LatexMatrixNode({
+    required this.kind,
+    required this.rows,
+  });
+
+  final LatexMatrixKind kind;
+  final List<List<LatexNode>> rows;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! LatexMatrixNode ||
+        kind != other.kind ||
+        rows.length != other.rows.length) {
+      return false;
+    }
+    for (var r = 0; r < rows.length; r++) {
+      final rowA = rows[r];
+      final rowB = other.rows[r];
+      if (rowA.length != rowB.length) return false;
+      for (var c = 0; c < rowA.length; c++) {
+        if (rowA[c] != rowB[c]) return false;
+      }
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        kind,
+        Object.hashAll(rows.map(Object.hashAll)),
+      );
+
+  @override
+  String toString() => 'LatexMatrixNode(kind=$kind, rows=$rows)';
+}
+
+/// Mathematical accent / over-decoration variant.
+enum LatexAccentKind {
+  vec,
+  hat,
+  overline,
+  bar,
+  dot,
+  ddot,
+  tilde,
+}
+
+/// Accented or over-decorated expression (`\vec{x}`, `\hat{x}`, `\overline{x}`,
+/// `\bar{x}`, `\dot{x}`, `\ddot{x}`, `\tilde{x}`).
+final class LatexAccentNode extends LatexNode {
+  const LatexAccentNode({
+    required this.kind,
+    required this.body,
+  });
+
+  final LatexAccentKind kind;
+  final LatexNode body;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LatexAccentNode && kind == other.kind && body == other.body);
+
+  @override
+  int get hashCode => Object.hash(kind, body);
+
+  @override
+  String toString() => 'LatexAccentNode(kind=$kind, body=$body)';
+}
+
+/// Binomial coefficient node (`\binom{top}{bottom}`).
+final class LatexBinomNode extends LatexNode {
+  const LatexBinomNode({
+    required this.top,
+    required this.bottom,
+  });
+
+  final LatexNode top;
+  final LatexNode bottom;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LatexBinomNode && top == other.top && bottom == other.bottom);
+
+  @override
+  int get hashCode => Object.hash(top, bottom);
+
+  @override
+  String toString() => 'LatexBinomNode($top, $bottom)';
 }
 
 /// Quick-insert STEM snippet chip displayed in the LaTeX equation editor.
@@ -312,12 +437,27 @@ abstract final class LatexEngine {
     'ln',
     'exp',
     'lim',
+    'limsup',
+    'liminf',
+    'sup',
+    'inf',
     'max',
     'min',
     'det',
     'arg',
     'gcd',
     'mod',
+  };
+
+  /// Standard blackboard-bold (`\mathbb{...}`) Unicode glyph mappings.
+  static const Map<String, String> blackboardBoldMap = <String, String>{
+    'C': 'ℂ',
+    'H': 'ℍ',
+    'N': 'ℕ',
+    'P': 'ℙ',
+    'Q': 'ℚ',
+    'R': 'ℝ',
+    'Z': 'ℤ',
   };
 
   static const List<LatexStemChip> stemChips = <LatexStemChip>[
@@ -482,6 +622,29 @@ abstract final class LatexEngine {
     '∏',
   };
 
+  static const Set<String> _limitFunctionNames = <String>{
+    'lim',
+    'limsup',
+    'liminf',
+    'sup',
+    'inf',
+    'max',
+    'min',
+  };
+
+  /// Returns whether [base] defaults to stacked display-style limits (above and
+  /// below) when paired with subscripts or superscripts.
+  static bool supportsStackedLimits(LatexNode base) {
+    if (base is! LatexTextNode) return false;
+    if (base.isOperator && _largeOperatorChars.contains(base.text)) {
+      return true;
+    }
+    if (base.isFunction && _limitFunctionNames.contains(base.text)) {
+      return true;
+    }
+    return false;
+  }
+
   /// Parses [input] into an immutable [LatexGroupNode] AST.
   ///
   /// Strictly resilient: never throws on malformed, truncated, deeply nested,
@@ -558,6 +721,31 @@ abstract final class LatexEngine {
 
       case LatexSpaceNode():
         return ' ';
+
+      case LatexMatrixNode(:final kind, :final rows):
+        final rowTexts = <String>[];
+        for (final row in rows) {
+          final cellTexts = row.map((cell) => _flattenNode(cell).trim());
+          rowTexts.add(cellTexts.join(', '));
+        }
+        final inner = rowTexts.join('; ');
+        return switch (kind) {
+          LatexMatrixKind.plain => inner,
+          LatexMatrixKind.parens => '($inner)',
+          LatexMatrixKind.brackets => '[$inner]',
+          LatexMatrixKind.pipes => '|$inner|',
+          LatexMatrixKind.cases => '{$inner}',
+        };
+
+      case LatexAccentNode(:final kind, :final body):
+        final bodyText = _flattenNode(body).trim();
+        if (bodyText.isEmpty) return kind.name;
+        return '${kind.name}($bodyText)';
+
+      case LatexBinomNode(:final top, :final bottom):
+        final topText = _flattenNode(top).trim();
+        final bottomText = _flattenNode(bottom).trim();
+        return 'binom($topText, $bottomText)';
     }
   }
 
@@ -619,13 +807,16 @@ abstract final class LatexEngine {
       final text = _flattenNode(node);
       buf.write(text);
 
-      // Add a space after a scripted large operator (e.g. \sum_{i=1}^n x_i).
-      if (node is LatexScriptNode &&
-          node.base is LatexTextNode &&
-          _largeOperatorChars.contains((node.base as LatexTextNode).text) &&
-          next != null &&
-          next is! LatexSpaceNode) {
-        buf.write(' ');
+      // Add a space after a scripted large operator or limit function
+      // (e.g. `\sum_{i=1}^n x_i`, `\lim_{x \to 0} f(x)`).
+      if (node is LatexScriptNode && next != null && next is! LatexSpaceNode) {
+        if (supportsStackedLimits(node.base)) {
+          buf.write(' ');
+        } else if (node.base is LatexTextNode &&
+            (node.base as LatexTextNode).isFunction &&
+            !_startsWithOpeningPunctuation(next)) {
+          buf.write(' ');
+        }
       }
     }
     return buf.toString();
@@ -680,8 +871,12 @@ final class _LatexParser {
 
   final String _input;
   int _pos = 0;
+  final List<String> _envStack = <String>[];
+  int _matrixEnvDepth = 0;
 
   bool get _isAtEnd => _pos >= _input.length;
+
+  bool get _inMatrixEnvironment => _matrixEnvDepth > 0;
 
   int get _peekCodeUnit => _input.codeUnitAt(_pos);
 
@@ -702,6 +897,8 @@ final class _LatexParser {
     required bool stopAtCloseBrace,
     required bool stopAtRightCommand,
     required bool stopAtCloseBracket,
+    bool stopAtMatrixSeparators = false,
+    bool stopAtEndCommand = false,
   }) {
     final nodes = <LatexNode>[];
 
@@ -719,6 +916,12 @@ final class _LatexParser {
         break;
       }
       if (stopAtRightCommand && _lookingAtCommand('right')) {
+        break;
+      }
+      if (stopAtMatrixSeparators && (ch == '&' || _lookingAtRowBreak())) {
+        break;
+      }
+      if (stopAtEndCommand && _lookingAtCommand('end')) {
         break;
       }
 
@@ -758,7 +961,13 @@ final class _LatexParser {
     final ch = _peekChar;
     _pos++;
     _skipWhitespace();
-    if (_isAtEnd || _peekChar == '}' || _peekChar == ']') {
+    if (_isAtEnd ||
+        _peekChar == '}' ||
+        _peekChar == ']' ||
+        (_inMatrixEnvironment &&
+            (_peekChar == '&' ||
+                _lookingAtRowBreak() ||
+                _lookingAtCommand('end')))) {
       return LatexTextNode(ch);
     }
     final arg = _parseArgument(depth + 1);
@@ -772,12 +981,16 @@ final class _LatexParser {
     var currentBase = base;
     LatexNode? superscript;
     LatexNode? subscript;
+    bool? explicitStackLimits;
 
     // If base was already a script node from bare script, merge cleanly.
     if (currentBase is LatexScriptNode &&
         (currentBase.superscript == null || currentBase.subscript == null)) {
       superscript = currentBase.superscript;
       subscript = currentBase.subscript;
+      if (currentBase.stackLimits) {
+        explicitStackLimits = true;
+      }
       currentBase = currentBase.base;
     }
 
@@ -789,6 +1002,17 @@ final class _LatexParser {
         break;
       }
 
+      if (_lookingAtCommand('limits')) {
+        _pos += 7; // consume `\limits`
+        explicitStackLimits = true;
+        continue;
+      }
+      if (_lookingAtCommand('nolimits')) {
+        _pos += 9; // consume `\nolimits`
+        explicitStackLimits = false;
+        continue;
+      }
+
       final ch = _peekChar;
       if (ch == '^') {
         _pos++;
@@ -797,11 +1021,15 @@ final class _LatexParser {
           superscript = arg;
         } else {
           // Malformed double superscript (e.g. `x^2^3`): wrap cleanly.
+          final stack = explicitStackLimits ??
+              LatexEngine.supportsStackedLimits(currentBase);
           currentBase = LatexScriptNode(
             base: currentBase,
             superscript: superscript,
             subscript: subscript,
+            stackLimits: stack,
           );
+          explicitStackLimits = null;
           superscript = arg;
           subscript = null;
         }
@@ -812,11 +1040,15 @@ final class _LatexParser {
           subscript = arg;
         } else {
           // Malformed double subscript (e.g. `x_a_b`): wrap cleanly.
+          final stack = explicitStackLimits ??
+              LatexEngine.supportsStackedLimits(currentBase);
           currentBase = LatexScriptNode(
             base: currentBase,
             superscript: superscript,
             subscript: subscript,
+            stackLimits: stack,
           );
+          explicitStackLimits = null;
           superscript = null;
           subscript = arg;
         }
@@ -827,10 +1059,13 @@ final class _LatexParser {
     }
 
     if (superscript != null || subscript != null) {
+      final stack = explicitStackLimits ??
+          LatexEngine.supportsStackedLimits(currentBase);
       return LatexScriptNode(
         base: currentBase,
         superscript: superscript,
         subscript: subscript,
+        stackLimits: stack,
       );
     }
     return currentBase;
@@ -931,8 +1166,11 @@ final class _LatexParser {
       return LatexGroupNode(List<LatexNode>.unmodifiable(children));
     }
 
-    // Unexpected closing brace / bracket when argument is missing
-    if (ch == '}' || ch == ']') {
+    // Unexpected closing brace / bracket or matrix boundary when argument is missing
+    if (ch == '}' ||
+        ch == ']' ||
+        (_inMatrixEnvironment &&
+            (ch == '&' || _lookingAtRowBreak() || _lookingAtCommand('end')))) {
       return const LatexTextNode('');
     }
 
@@ -1002,6 +1240,77 @@ final class _LatexParser {
           numerator: numerator,
           denominator: denominator,
         );
+
+      case 'binom':
+      case 'dbinom':
+      case 'tbinom':
+        final top = _parseArgument(depth + 1);
+        final bottom = _parseArgument(depth + 1);
+        return LatexBinomNode(top: top, bottom: bottom);
+
+      case 'vec':
+      case 'overrightarrow':
+        return LatexAccentNode(
+          kind: LatexAccentKind.vec,
+          body: _parseArgument(depth + 1),
+        );
+
+      case 'hat':
+      case 'widehat':
+        return LatexAccentNode(
+          kind: LatexAccentKind.hat,
+          body: _parseArgument(depth + 1),
+        );
+
+      case 'overline':
+        return LatexAccentNode(
+          kind: LatexAccentKind.overline,
+          body: _parseArgument(depth + 1),
+        );
+
+      case 'bar':
+        return LatexAccentNode(
+          kind: LatexAccentKind.bar,
+          body: _parseArgument(depth + 1),
+        );
+
+      case 'dot':
+        return LatexAccentNode(
+          kind: LatexAccentKind.dot,
+          body: _parseArgument(depth + 1),
+        );
+
+      case 'ddot':
+        return LatexAccentNode(
+          kind: LatexAccentKind.ddot,
+          body: _parseArgument(depth + 1),
+        );
+
+      case 'tilde':
+      case 'widetilde':
+        return LatexAccentNode(
+          kind: LatexAccentKind.tilde,
+          body: _parseArgument(depth + 1),
+        );
+
+      case 'mathbb':
+        return _parseBlackboardBold();
+
+      case 'begin':
+        return _parseBeginEnvironment(depth);
+
+      case 'end':
+        final parsed = _readBracedEnvName();
+        if (parsed.name == null) {
+          return const LatexTextNode(r'\end');
+        }
+        return LatexTextNode(
+          parsed.closed ? '\\end{${parsed.name}}' : '\\end{${parsed.name}',
+        );
+
+      case 'limits':
+      case 'nolimits':
+        return const LatexTextNode('');
 
       case 'sqrt':
         return _parseSqrt(depth);
@@ -1081,6 +1390,8 @@ final class _LatexParser {
       stopAtCloseBrace: false,
       stopAtRightCommand: true,
       stopAtCloseBracket: false,
+      stopAtMatrixSeparators: _inMatrixEnvironment,
+      stopAtEndCommand: _inMatrixEnvironment,
     );
 
     var rightDelim = '';
@@ -1221,6 +1532,257 @@ final class _LatexParser {
       isFunction: isFunction,
     );
   }
+
+  LatexNode _parseBlackboardBold() {
+    _skipWhitespace();
+    if (_isAtEnd) {
+      return const LatexTextNode('', isMathItalic: false);
+    }
+
+    final ch = _peekChar;
+    if (ch == '}' ||
+        ch == ']' ||
+        (_inMatrixEnvironment &&
+            (ch == '&' || _lookingAtRowBreak() || _lookingAtCommand('end')))) {
+      return const LatexTextNode('', isMathItalic: false);
+    }
+
+    String raw;
+    if (ch == '{') {
+      _pos++; // consume `{`
+      final buf = StringBuffer();
+      var braceDepth = 1;
+      while (!_isAtEnd && braceDepth > 0) {
+        final cur = _peekChar;
+        if (cur == '{') {
+          braceDepth++;
+          buf.write(cur);
+          _pos++;
+        } else if (cur == '}') {
+          braceDepth--;
+          if (braceDepth > 0) {
+            buf.write(cur);
+          }
+          _pos++;
+        } else {
+          buf.write(cur);
+          _pos++;
+        }
+      }
+      raw = buf.toString().trim();
+    } else {
+      _pos++;
+      raw = ch;
+    }
+
+    if (raw.isEmpty) {
+      return const LatexTextNode('', isMathItalic: false);
+    }
+
+    final mapped = StringBuffer();
+    for (final rune in raw.runes) {
+      final char = String.fromCharCode(rune);
+      mapped.write(LatexEngine.blackboardBoldMap[char] ?? char);
+    }
+    return LatexTextNode(mapped.toString(), isMathItalic: false);
+  }
+
+  LatexNode _parseBeginEnvironment(int depth) {
+    final parsed = _readBracedEnvName();
+    if (parsed.name == null) {
+      return const LatexTextNode(r'\begin');
+    }
+    if (!parsed.closed) {
+      return LatexTextNode('\\begin{${parsed.name}');
+    }
+    final envName = parsed.name!;
+    final matrixKind = _matrixKindForEnvironment(envName);
+    if (matrixKind != null) {
+      return _parseMatrixEnvironment(matrixKind, envName, depth);
+    }
+    return _parseUnknownEnvironment(envName, depth);
+  }
+
+  LatexNode _parseMatrixEnvironment(
+    LatexMatrixKind kind,
+    String envName,
+    int depth,
+  ) {
+    _envStack.add(envName);
+    _matrixEnvDepth++;
+    try {
+      final rows = <List<LatexNode>>[];
+      var currentRow = <LatexNode>[];
+
+      while (!_isAtEnd) {
+        final cellStart = _pos;
+        final cellChildren = _parseSequence(
+          depth: depth + 1,
+          stopAtCloseBrace: false,
+          stopAtRightCommand: false,
+          stopAtCloseBracket: false,
+          stopAtMatrixSeparators: true,
+          stopAtEndCommand: true,
+        );
+
+        final cellNode = _collapseNodes(cellChildren);
+        final cellIsEmpty = cellChildren.isEmpty;
+
+        _skipWhitespace();
+        if (_isAtEnd) {
+          if (currentRow.isNotEmpty || !cellIsEmpty) {
+            currentRow.add(cellNode);
+            rows.add(List<LatexNode>.unmodifiable(currentRow));
+            currentRow = <LatexNode>[];
+          }
+          break;
+        }
+
+        if (_peekChar == '&') {
+          _pos++;
+          currentRow.add(cellNode);
+          continue;
+        }
+
+        if (_lookingAtRowBreak()) {
+          _pos += 2; // consume `\\`
+          currentRow.add(cellNode);
+          rows.add(List<LatexNode>.unmodifiable(currentRow));
+          currentRow = <LatexNode>[];
+          continue;
+        }
+
+        if (_lookingAtCommand('end')) {
+          final endInfo = _peekEndCommand();
+          final endName = endInfo.name;
+          final matchesOuter = endName != null &&
+              endName != envName &&
+              _envStack.length > 1 &&
+              _envStack.sublist(0, _envStack.length - 1).contains(endName);
+          if (!matchesOuter) {
+            _pos = endInfo.endPos;
+          }
+          if (currentRow.isNotEmpty || !cellIsEmpty) {
+            currentRow.add(cellNode);
+            rows.add(List<LatexNode>.unmodifiable(currentRow));
+            currentRow = <LatexNode>[];
+          }
+          break;
+        }
+
+        if (_pos == cellStart) {
+          break;
+        }
+      }
+
+      if (currentRow.isNotEmpty) {
+        currentRow.add(const LatexGroupNode(<LatexNode>[]));
+        rows.add(List<LatexNode>.unmodifiable(currentRow));
+      }
+
+      return LatexMatrixNode(
+        kind: kind,
+        rows: List<List<LatexNode>>.unmodifiable(rows),
+      );
+    } finally {
+      _matrixEnvDepth--;
+      _envStack.removeLast();
+    }
+  }
+
+  LatexNode _parseUnknownEnvironment(String envName, int depth) {
+    _envStack.add(envName);
+    try {
+      final children = _parseSequence(
+        depth: depth + 1,
+        stopAtCloseBrace: false,
+        stopAtRightCommand: false,
+        stopAtCloseBracket: false,
+        stopAtMatrixSeparators: false,
+        stopAtEndCommand: true,
+      );
+      _skipWhitespace();
+      if (!_isAtEnd && _lookingAtCommand('end')) {
+        final endInfo = _peekEndCommand();
+        final endName = endInfo.name;
+        final matchesOuter = endName != null &&
+            endName != envName &&
+            _envStack.length > 1 &&
+            _envStack.sublist(0, _envStack.length - 1).contains(endName);
+        if (!matchesOuter) {
+          _pos = endInfo.endPos;
+        }
+      }
+      return LatexGroupNode(List<LatexNode>.unmodifiable(children));
+    } finally {
+      _envStack.removeLast();
+    }
+  }
+
+  ({String? name, bool closed}) _readBracedEnvName() {
+    final savedPos = _pos;
+    _skipWhitespace();
+    if (_isAtEnd || _peekChar != '{') {
+      _pos = savedPos;
+      return (name: null, closed: false);
+    }
+    _pos++; // consume `{`
+    final start = _pos;
+    while (!_isAtEnd && _peekChar != '}') {
+      _pos++;
+    }
+    final raw = _input.substring(start, _pos).trim();
+    if (!_isAtEnd && _peekChar == '}') {
+      _pos++; // consume `}`
+      return (name: raw, closed: true);
+    }
+    return (name: raw, closed: false);
+  }
+
+  ({String? name, int endPos}) _peekEndCommand() {
+    var i = _pos + 4; // skip `\end`
+    while (i < _input.length) {
+      final c = _input.codeUnitAt(i);
+      if (c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D) {
+        i++;
+      } else {
+        break;
+      }
+    }
+    if (i >= _input.length || _input[i] != '{') {
+      return (name: null, endPos: _pos + 4);
+    }
+    i++; // skip `{`
+    final start = i;
+    while (i < _input.length && _input[i] != '}') {
+      i++;
+    }
+    final name = _input.substring(start, i).trim();
+    if (i < _input.length && _input[i] == '}') {
+      i++; // skip `}`
+    }
+    return (name: name, endPos: i);
+  }
+
+  static LatexMatrixKind? _matrixKindForEnvironment(String name) =>
+      switch (name) {
+        'matrix' => LatexMatrixKind.plain,
+        'pmatrix' => LatexMatrixKind.parens,
+        'bmatrix' => LatexMatrixKind.brackets,
+        'vmatrix' => LatexMatrixKind.pipes,
+        'cases' => LatexMatrixKind.cases,
+        _ => null,
+      };
+
+  static LatexNode _collapseNodes(List<LatexNode> children) {
+    if (children.length == 1) return children.first;
+    return LatexGroupNode(List<LatexNode>.unmodifiable(children));
+  }
+
+  bool _lookingAtRowBreak() =>
+      _pos + 1 < _input.length &&
+      _input.codeUnitAt(_pos) == 0x5C /* \ */ &&
+      _input.codeUnitAt(_pos + 1) == 0x5C /* \ */;
 
   bool _lookingAtCommand(String commandName) {
     final needed = 1 + commandName.length;

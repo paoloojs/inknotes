@@ -10,15 +10,25 @@ import '../domain/latex_engine.dart';
 /// Builds an explicit typographic box tree (`width`, `ascent`, `descent`) with
 /// accurate baseline metrics via [TextPainter] and crisp vector geometry for
 /// fraction bars, radical hooks + overbars, stacked superscripts/subscripts,
-/// and height-matched scaled delimiters.
+/// matrices/cases, mathematical accents, binomials, and height-matched scaled
+/// delimiters.
 abstract final class LatexCanvasRenderer {
-  static const String _mathFontFamily = 'Georgia';
+  static const String _mathFontFamily = 'InkNotesMath';
   static const List<String> _mathFontFallback = <String>[
+    'Georgia',
     'Times New Roman',
     'DejaVu Serif',
     'Noto Serif',
     'serif',
   ];
+
+  static const Set<String> _largeOperatorChars = <String>{
+    '∑',
+    '∫',
+    '∬',
+    '∮',
+    '∏',
+  };
 
   /// Measures the natural typographic size of [latex] at [fontSize] (in
   /// logical pixels / PostScript points).
@@ -123,6 +133,21 @@ abstract final class LatexCanvasRenderer {
           ascent: fontSize * 0.72,
           descent: fontSize * 0.22,
         ),
+      LatexMatrixNode matrix => _layoutMatrix(
+          matrix,
+          fontSize: fontSize,
+          color: color,
+        ),
+      LatexAccentNode accent => _layoutAccent(
+          accent,
+          fontSize: fontSize,
+          color: color,
+        ),
+      LatexBinomNode binom => _layoutBinom(
+          binom,
+          fontSize: fontSize,
+          color: color,
+        ),
     };
   }
 
@@ -174,6 +199,7 @@ abstract final class LatexCanvasRenderer {
     required double fontSize,
     required Color color,
     required bool isLeadingInGroup,
+    bool suppressPadding = false,
   }) {
     if (node.text.isEmpty) {
       return _SpaceBox(
@@ -207,28 +233,33 @@ abstract final class LatexCanvasRenderer {
 
     var leftPad = 0.0;
     var rightPad = 0.0;
-    if (node.isOperator) {
-      final trimmed = node.text.trim();
-      if (trimmed == ',' || trimmed == ';') {
-        rightPad = fontSize * 0.16;
-      } else if (trimmed == '!' || trimmed == '′') {
-        rightPad = fontSize * 0.06;
-      } else if (isLeadingInGroup &&
-          (trimmed == '-' || trimmed == '−' || trimmed == '+' || trimmed == '±')) {
-        // Unary prefix sign sits tight against its operand.
-        leftPad = fontSize * 0.04;
-        rightPad = fontSize * 0.06;
-      } else {
-        leftPad = fontSize * 0.18;
-        rightPad = fontSize * 0.18;
+    if (!suppressPadding) {
+      if (node.isOperator) {
+        final trimmed = node.text.trim();
+        if (trimmed == ',' || trimmed == ';') {
+          rightPad = fontSize * 0.16;
+        } else if (trimmed == '!' || trimmed == '′') {
+          rightPad = fontSize * 0.06;
+        } else if (isLeadingInGroup &&
+            (trimmed == '-' ||
+                trimmed == '−' ||
+                trimmed == '+' ||
+                trimmed == '±')) {
+          // Unary prefix sign sits tight against its operand.
+          leftPad = fontSize * 0.04;
+          rightPad = fontSize * 0.06;
+        } else {
+          leftPad = fontSize * 0.18;
+          rightPad = fontSize * 0.18;
+        }
+      } else if (node.isFunction) {
+        leftPad = isLeadingInGroup ? 0.0 : fontSize * 0.06;
+        rightPad = fontSize * 0.14;
+      } else if (node.isMathItalic) {
+        // Subtle italic correction prevents slanted ascenders colliding with
+        // adjacent superscripts or closing delimiters.
+        rightPad = fontSize * 0.04;
       }
-    } else if (node.isFunction) {
-      leftPad = isLeadingInGroup ? 0.0 : fontSize * 0.06;
-      rightPad = fontSize * 0.14;
-    } else if (node.isMathItalic) {
-      // Subtle italic correction prevents slanted ascenders colliding with
-      // adjacent superscripts or closing delimiters.
-      rightPad = fontSize * 0.04;
     }
 
     return _TextBox(
@@ -348,6 +379,11 @@ abstract final class LatexCanvasRenderer {
     required double fontSize,
     required Color color,
   }) {
+    if (node.stackLimits &&
+        (node.superscript != null || node.subscript != null)) {
+      return _layoutStackedScript(node, fontSize: fontSize, color: color);
+    }
+
     final baseBox = _layoutNode(node.base, fontSize: fontSize, color: color);
     final scriptSize = math.max(6.0, fontSize * 0.68);
     final supBox = node.superscript != null
@@ -396,6 +432,265 @@ abstract final class LatexCanvasRenderer {
       width: baseBox.width + gap + scriptsWidth + trailingPad,
       ascent: ascent,
       descent: descent,
+    );
+  }
+
+  static _MathBox _layoutStackedScript(
+    LatexScriptNode node, {
+    required double fontSize,
+    required Color color,
+  }) {
+    final baseNode = node.base;
+    final isLargeOp = baseNode is LatexTextNode &&
+        _largeOperatorChars.contains(baseNode.text);
+    final baseFontSize = isLargeOp ? fontSize * 1.38 : fontSize;
+    final baseBox = baseNode is LatexTextNode
+        ? _layoutText(
+            baseNode,
+            fontSize: baseFontSize,
+            color: color,
+            isLeadingInGroup: true,
+            suppressPadding: true,
+          )
+        : _layoutNode(baseNode, fontSize: baseFontSize, color: color);
+
+    final scriptSize = math.max(6.0, fontSize * 0.64);
+    final supBox = node.superscript != null
+        ? _layoutNode(node.superscript!, fontSize: scriptSize, color: color)
+        : null;
+    final subBox = node.subscript != null
+        ? _layoutNode(node.subscript!, fontSize: scriptSize, color: color)
+        : null;
+
+    final mathAxis = fontSize * 0.30;
+    final baseMidAbove = (baseBox.ascent - baseBox.descent) * 0.5;
+    final baseDrop = isLargeOp ? (baseMidAbove - mathAxis) : 0.0;
+    final baseTopAbove = baseBox.ascent - baseDrop;
+    final baseBottomBelow = baseBox.descent + baseDrop;
+
+    final limitGap = math.max(1.5, fontSize * (isLargeOp ? 0.06 : 0.08));
+    final supShift =
+        supBox != null ? baseTopAbove + limitGap + supBox.descent : 0.0;
+    final subShift =
+        subBox != null ? baseBottomBelow + limitGap + subBox.ascent : 0.0;
+
+    final ascent = supBox != null
+        ? supShift + supBox.ascent
+        : math.max(fontSize * 0.72, baseTopAbove);
+    final descent = subBox != null
+        ? subShift + subBox.descent
+        : math.max(fontSize * 0.22, baseBottomBelow);
+
+    final contentW = math.max(
+      baseBox.width,
+      math.max(supBox?.width ?? 0.0, subBox?.width ?? 0.0),
+    );
+    final leftPad = isLargeOp ? fontSize * 0.14 : fontSize * 0.08;
+    final rightPad = isLargeOp ? fontSize * 0.16 : fontSize * 0.14;
+
+    return _StackedScriptBox(
+      base: baseBox,
+      superscript: supBox,
+      subscript: subBox,
+      leftPad: leftPad,
+      contentW: contentW,
+      baseDrop: baseDrop,
+      supShift: supShift,
+      subShift: subShift,
+      width: leftPad + contentW + rightPad,
+      ascent: ascent,
+      descent: descent,
+    );
+  }
+
+  static _MathBox _layoutMatrix(
+    LatexMatrixNode node, {
+    required double fontSize,
+    required Color color,
+  }) {
+    final rowBoxes = <List<_MathBox>>[
+      for (final row in node.rows)
+        <_MathBox>[
+          for (final cell in row)
+            _layoutNode(cell, fontSize: fontSize, color: color),
+        ],
+    ];
+
+    var colCount = 0;
+    for (final row in rowBoxes) {
+      if (row.length > colCount) colCount = row.length;
+    }
+
+    final colGap = node.kind.isCases ? fontSize * 0.90 : fontSize * 0.65;
+    final rowGap = math.max(3.0, fontSize * 0.24);
+    final hasDelims = node.kind.leftDelimiter.isNotEmpty ||
+        node.kind.rightDelimiter.isNotEmpty;
+
+    final List<double> colWidths;
+    final List<double> rowAscents;
+    final List<double> rowDescents;
+    double contentW;
+    double contentH;
+
+    if (rowBoxes.isEmpty || colCount == 0) {
+      colWidths = const <double>[];
+      rowAscents = const <double>[];
+      rowDescents = const <double>[];
+      contentW = hasDelims ? fontSize * 0.36 : 0.0;
+      contentH = fontSize * 0.94;
+    } else {
+      colWidths = List<double>.filled(colCount, 0.0);
+      rowAscents = List<double>.filled(rowBoxes.length, fontSize * 0.72);
+      rowDescents = List<double>.filled(rowBoxes.length, fontSize * 0.22);
+
+      for (var r = 0; r < rowBoxes.length; r++) {
+        final row = rowBoxes[r];
+        for (var c = 0; c < row.length; c++) {
+          final cell = row[c];
+          if (cell.width > colWidths[c]) colWidths[c] = cell.width;
+          if (cell.ascent > rowAscents[r]) rowAscents[r] = cell.ascent;
+          if (cell.descent > rowDescents[r]) rowDescents[r] = cell.descent;
+        }
+      }
+
+      contentW = colWidths.fold(0.0, (a, b) => a + b) +
+          colGap * math.max(0, colCount - 1);
+      if (contentW <= 0.0 && hasDelims) {
+        contentW = fontSize * 0.36;
+      }
+
+      contentH = 0.0;
+      for (var r = 0; r < rowBoxes.length; r++) {
+        contentH += rowAscents[r] + rowDescents[r];
+      }
+      contentH += rowGap * math.max(0, rowBoxes.length - 1);
+    }
+
+    final mathAxis = fontSize * 0.30;
+    final padY = fontSize * 0.12;
+    final totalH = math.max(contentH + padY * 2.0, fontSize * 1.04);
+    final topExtent = totalH * 0.5 + mathAxis;
+    final bottomExtent = math.max(fontSize * 0.22, totalH * 0.5 - mathAxis);
+    final delimHeight = topExtent + bottomExtent;
+
+    final leftDelim = node.kind.leftDelimiter;
+    final rightDelim = node.kind.rightDelimiter;
+    final leftW = _delimiterWidth(leftDelim, fontSize, delimHeight);
+    final rightW = _delimiterWidth(rightDelim, fontSize, delimHeight);
+    final innerGap = fontSize * 0.14;
+    final leftGap = leftW > 0.0 ? innerGap : 0.0;
+    final rightGap = rightW > 0.0 ? innerGap : 0.0;
+    final outerPad = hasDelims ? fontSize * 0.05 : 0.0;
+
+    return _MatrixBox(
+      rows: rowBoxes,
+      colWidths: colWidths,
+      rowAscents: rowAscents,
+      rowDescents: rowDescents,
+      colGap: colGap,
+      rowGap: rowGap,
+      isCases: node.kind.isCases,
+      leftDelimiter: leftDelim,
+      rightDelimiter: rightDelim,
+      color: color,
+      fontSize: fontSize,
+      mathAxis: mathAxis,
+      contentW: contentW,
+      contentH: contentH,
+      leftW: leftW,
+      rightW: rightW,
+      leftGap: leftGap,
+      rightGap: rightGap,
+      outerPad: outerPad,
+      topExtent: topExtent,
+      bottomExtent: bottomExtent,
+      width: outerPad + leftW + leftGap + contentW + rightGap + rightW + outerPad,
+      ascent: topExtent,
+      descent: bottomExtent,
+    );
+  }
+
+  static _MathBox _layoutAccent(
+    LatexAccentNode node, {
+    required double fontSize,
+    required Color color,
+  }) {
+    final bodyBox = _layoutNode(node.body, fontSize: fontSize, color: color);
+    final totalW = math.max(bodyBox.width, fontSize * 0.45);
+    final accentGap = math.max(1.2, fontSize * 0.06);
+    final accentHeight = switch (node.kind) {
+      LatexAccentKind.vec => math.max(3.6, fontSize * 0.22),
+      LatexAccentKind.hat => math.max(3.2, fontSize * 0.20),
+      LatexAccentKind.overline => math.max(1.8, fontSize * 0.10),
+      LatexAccentKind.bar => math.max(1.8, fontSize * 0.10),
+      LatexAccentKind.dot => math.max(2.6, fontSize * 0.14),
+      LatexAccentKind.ddot => math.max(2.6, fontSize * 0.14),
+      LatexAccentKind.tilde => math.max(3.0, fontSize * 0.18),
+    };
+    final topPad = fontSize * 0.04;
+
+    return _AccentBox(
+      kind: node.kind,
+      body: bodyBox,
+      color: color,
+      fontSize: fontSize,
+      accentGap: accentGap,
+      accentHeight: accentHeight,
+      width: totalW,
+      ascent: bodyBox.ascent + accentGap + accentHeight + topPad,
+      descent: bodyBox.descent,
+    );
+  }
+
+  static _MathBox _layoutBinom(
+    LatexBinomNode node, {
+    required double fontSize,
+    required Color color,
+  }) {
+    final childSize = math.max(6.0, fontSize * 0.82);
+    final topBox = _layoutNode(node.top, fontSize: childSize, color: color);
+    final bottomBox =
+        _layoutNode(node.bottom, fontSize: childSize, color: color);
+
+    final mathAxis = fontSize * 0.30;
+    final gap = math.max(2.5, fontSize * 0.22);
+    final halfGap = gap * 0.5;
+    final topShiftUp = mathAxis + halfGap + topBox.descent;
+    final bottomShiftDown = -mathAxis + halfGap + bottomBox.ascent;
+
+    final padY = fontSize * 0.10;
+    final rawTopAbove = topShiftUp + topBox.ascent + padY;
+    final rawBottomBelow =
+        math.max(fontSize * 0.26, bottomShiftDown + bottomBox.descent + padY);
+    final halfSpan = math.max(rawTopAbove - mathAxis, rawBottomBelow + mathAxis);
+    final topExtent = halfSpan + mathAxis;
+    final bottomExtent = math.max(fontSize * 0.22, halfSpan - mathAxis);
+    final delimHeight = topExtent + bottomExtent;
+
+    final leftW = _delimiterWidth('(', fontSize, delimHeight);
+    final rightW = _delimiterWidth(')', fontSize, delimHeight);
+    final innerGap = fontSize * 0.10;
+    final outerPad = fontSize * 0.05;
+    final innerW =
+        math.max(math.max(topBox.width, bottomBox.width), fontSize * 0.35);
+
+    return _BinomBox(
+      top: topBox,
+      bottom: bottomBox,
+      color: color,
+      fontSize: fontSize,
+      topShiftUp: topShiftUp,
+      bottomShiftDown: bottomShiftDown,
+      innerW: innerW,
+      leftW: leftW,
+      rightW: rightW,
+      innerGap: innerGap,
+      outerPad: outerPad,
+      topExtent: topExtent,
+      bottomExtent: bottomExtent,
+      width: outerPad + leftW + innerGap + innerW + innerGap + rightW + outerPad,
+      ascent: topExtent,
+      descent: bottomExtent,
     );
   }
 
@@ -901,5 +1196,324 @@ final class _DelimitedBox extends _MathBox {
           canvas.restore();
         }
     }
+  }
+}
+
+final class _StackedScriptBox extends _MathBox {
+  const _StackedScriptBox({
+    required this.base,
+    required this.superscript,
+    required this.subscript,
+    required this.leftPad,
+    required this.contentW,
+    required this.baseDrop,
+    required this.supShift,
+    required this.subShift,
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  final _MathBox base;
+  final _MathBox? superscript;
+  final _MathBox? subscript;
+  final double leftPad;
+  final double contentW;
+  final double baseDrop;
+  final double supShift;
+  final double subShift;
+
+  @override
+  void paint(Canvas canvas, Offset baselineOrigin) {
+    final contentLeft = baselineOrigin.dx + leftPad;
+    final baseX = contentLeft + (contentW - base.width) * 0.5;
+    base.paint(canvas, Offset(baseX, baselineOrigin.dy + baseDrop));
+
+    if (superscript != null) {
+      final supX = contentLeft + (contentW - superscript!.width) * 0.5;
+      superscript!.paint(canvas, Offset(supX, baselineOrigin.dy - supShift));
+    }
+    if (subscript != null) {
+      final subX = contentLeft + (contentW - subscript!.width) * 0.5;
+      subscript!.paint(canvas, Offset(subX, baselineOrigin.dy + subShift));
+    }
+  }
+}
+
+final class _MatrixBox extends _MathBox {
+  const _MatrixBox({
+    required this.rows,
+    required this.colWidths,
+    required this.rowAscents,
+    required this.rowDescents,
+    required this.colGap,
+    required this.rowGap,
+    required this.isCases,
+    required this.leftDelimiter,
+    required this.rightDelimiter,
+    required this.color,
+    required this.fontSize,
+    required this.mathAxis,
+    required this.contentW,
+    required this.contentH,
+    required this.leftW,
+    required this.rightW,
+    required this.leftGap,
+    required this.rightGap,
+    required this.outerPad,
+    required this.topExtent,
+    required this.bottomExtent,
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  final List<List<_MathBox>> rows;
+  final List<double> colWidths;
+  final List<double> rowAscents;
+  final List<double> rowDescents;
+  final double colGap;
+  final double rowGap;
+  final bool isCases;
+  final String leftDelimiter;
+  final String rightDelimiter;
+  final Color color;
+  final double fontSize;
+  final double mathAxis;
+  final double contentW;
+  final double contentH;
+  final double leftW;
+  final double rightW;
+  final double leftGap;
+  final double rightGap;
+  final double outerPad;
+  final double topExtent;
+  final double bottomExtent;
+
+  @override
+  void paint(Canvas canvas, Offset baselineOrigin) {
+    final topY = baselineOrigin.dy - topExtent;
+    final bottomY = baselineOrigin.dy + bottomExtent;
+    final leftStart = baselineOrigin.dx + outerPad;
+
+    if (leftW > 0.0) {
+      _DelimitedBox._paintDelimiter(
+        canvas,
+        symbol: leftDelimiter.trim(),
+        rect: Rect.fromLTRB(leftStart, topY, leftStart + leftW, bottomY),
+        color: color,
+        fontSize: fontSize,
+      );
+    }
+
+    final contentLeft = leftStart + leftW + leftGap;
+    var rowTop = (baselineOrigin.dy - mathAxis) - contentH * 0.5;
+    for (var r = 0; r < rows.length; r++) {
+      final row = rows[r];
+      final rowBaselineY = rowTop + rowAscents[r];
+      var colX = contentLeft;
+      for (var c = 0; c < row.length; c++) {
+        final cell = row[c];
+        final cellX =
+            isCases ? colX : colX + (colWidths[c] - cell.width) * 0.5;
+        cell.paint(canvas, Offset(cellX, rowBaselineY));
+        colX += colWidths[c] + colGap;
+      }
+      rowTop += rowAscents[r] + rowDescents[r] + rowGap;
+    }
+
+    if (rightW > 0.0) {
+      final rightX = contentLeft + contentW + rightGap;
+      _DelimitedBox._paintDelimiter(
+        canvas,
+        symbol: rightDelimiter.trim(),
+        rect: Rect.fromLTRB(rightX, topY, rightX + rightW, bottomY),
+        color: color,
+        fontSize: fontSize,
+      );
+    }
+  }
+}
+
+final class _AccentBox extends _MathBox {
+  const _AccentBox({
+    required this.kind,
+    required this.body,
+    required this.color,
+    required this.fontSize,
+    required this.accentGap,
+    required this.accentHeight,
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  final LatexAccentKind kind;
+  final _MathBox body;
+  final Color color;
+  final double fontSize;
+  final double accentGap;
+  final double accentHeight;
+
+  @override
+  void paint(Canvas canvas, Offset baselineOrigin) {
+    final bodyX = baselineOrigin.dx + (width - body.width) * 0.5;
+    body.paint(canvas, Offset(bodyX, baselineOrigin.dy));
+
+    final centerX = baselineOrigin.dx + width * 0.5;
+    final accentBottomY = baselineOrigin.dy - body.ascent - accentGap;
+    final accentTopY = accentBottomY - accentHeight;
+    final accentMidY = (accentTopY + accentBottomY) * 0.5;
+    final strokeW = math.max(1.0, fontSize * 0.058);
+
+    final strokePaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeW
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..isAntiAlias = true;
+
+    final fillPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+
+    switch (kind) {
+      case LatexAccentKind.vec:
+        final arrowW = math.max(fontSize * 0.48, width * 0.88);
+        final x0 = centerX - arrowW * 0.5;
+        final x1 = centerX + arrowW * 0.5;
+        final headLen = math.min(arrowW * 0.38, math.max(2.6, fontSize * 0.16));
+        final headHalfH = math.max(1.8, accentHeight * 0.44);
+        canvas.drawLine(
+          Offset(x0, accentMidY),
+          Offset(x1, accentMidY),
+          strokePaint,
+        );
+        final headPath = Path()
+          ..moveTo(x1 - headLen, accentMidY - headHalfH)
+          ..lineTo(x1, accentMidY)
+          ..lineTo(x1 - headLen, accentMidY + headHalfH);
+        canvas.drawPath(headPath, strokePaint);
+
+      case LatexAccentKind.hat:
+        final hatW = math.max(fontSize * 0.38, width * 0.80);
+        final x0 = centerX - hatW * 0.5;
+        final x1 = centerX + hatW * 0.5;
+        final hatPath = Path()
+          ..moveTo(x0, accentBottomY)
+          ..lineTo(centerX, accentTopY)
+          ..lineTo(x1, accentBottomY);
+        canvas.drawPath(hatPath, strokePaint);
+
+      case LatexAccentKind.overline:
+        canvas.drawLine(
+          Offset(baselineOrigin.dx, accentMidY),
+          Offset(baselineOrigin.dx + width, accentMidY),
+          strokePaint,
+        );
+
+      case LatexAccentKind.bar:
+        final barW = math.max(fontSize * 0.34, width * 0.68);
+        canvas.drawLine(
+          Offset(centerX - barW * 0.5, accentMidY),
+          Offset(centerX + barW * 0.5, accentMidY),
+          strokePaint,
+        );
+
+      case LatexAccentKind.dot:
+        final r = math.max(1.1, fontSize * 0.065);
+        canvas.drawCircle(Offset(centerX, accentMidY), r, fillPaint);
+
+      case LatexAccentKind.ddot:
+        final r = math.max(1.05, fontSize * 0.06);
+        final dx = math.max(r * 2.1, fontSize * 0.13);
+        canvas.drawCircle(Offset(centerX - dx, accentMidY), r, fillPaint);
+        canvas.drawCircle(Offset(centerX + dx, accentMidY), r, fillPaint);
+
+      case LatexAccentKind.tilde:
+        final tildeW = math.max(fontSize * 0.42, width * 0.80);
+        final x0 = centerX - tildeW * 0.5;
+        final x1 = centerX + tildeW * 0.5;
+        final amp = math.max(1.6, accentHeight * 0.48);
+        final tildePath = Path()
+          ..moveTo(x0, accentMidY + amp * 0.25)
+          ..cubicTo(
+            x0 + tildeW * 0.25,
+            accentMidY - amp * 1.55,
+            x0 + tildeW * 0.75,
+            accentMidY + amp * 1.55,
+            x1,
+            accentMidY - amp * 0.25,
+          );
+        canvas.drawPath(tildePath, strokePaint);
+    }
+  }
+}
+
+final class _BinomBox extends _MathBox {
+  const _BinomBox({
+    required this.top,
+    required this.bottom,
+    required this.color,
+    required this.fontSize,
+    required this.topShiftUp,
+    required this.bottomShiftDown,
+    required this.innerW,
+    required this.leftW,
+    required this.rightW,
+    required this.innerGap,
+    required this.outerPad,
+    required this.topExtent,
+    required this.bottomExtent,
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  final _MathBox top;
+  final _MathBox bottom;
+  final Color color;
+  final double fontSize;
+  final double topShiftUp;
+  final double bottomShiftDown;
+  final double innerW;
+  final double leftW;
+  final double rightW;
+  final double innerGap;
+  final double outerPad;
+  final double topExtent;
+  final double bottomExtent;
+
+  @override
+  void paint(Canvas canvas, Offset baselineOrigin) {
+    final topY = baselineOrigin.dy - topExtent;
+    final bottomY = baselineOrigin.dy + bottomExtent;
+    final leftStart = baselineOrigin.dx + outerPad;
+
+    _DelimitedBox._paintDelimiter(
+      canvas,
+      symbol: '(',
+      rect: Rect.fromLTRB(leftStart, topY, leftStart + leftW, bottomY),
+      color: color,
+      fontSize: fontSize,
+    );
+
+    final innerLeft = leftStart + leftW + innerGap;
+    final topX = innerLeft + (innerW - top.width) * 0.5;
+    top.paint(canvas, Offset(topX, baselineOrigin.dy - topShiftUp));
+
+    final bottomX = innerLeft + (innerW - bottom.width) * 0.5;
+    bottom.paint(canvas, Offset(bottomX, baselineOrigin.dy + bottomShiftDown));
+
+    final rightStart = innerLeft + innerW + innerGap;
+    _DelimitedBox._paintDelimiter(
+      canvas,
+      symbol: ')',
+      rect: Rect.fromLTRB(rightStart, topY, rightStart + rightW, bottomY),
+      color: color,
+      fontSize: fontSize,
+    );
   }
 }

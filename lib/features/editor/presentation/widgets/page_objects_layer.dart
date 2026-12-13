@@ -38,6 +38,9 @@ class PageObjectsLayer extends StatefulWidget {
     this.onTextChanged,
     this.onEditEquation,
     this.onToggleTape,
+    this.onFollowInternalLink,
+    this.onEditInternalLink,
+    this.onSaveObjectAsElement,
     this.isThumbnail = false,
     this.renderImageRasters = true,
   });
@@ -75,6 +78,15 @@ class PageObjectsLayer extends StatefulWidget {
 
   /// Called when the user taps a [TapePageObject] to toggle reveal/hide.
   final ValueChanged<TapePageObject>? onToggleTape;
+
+  /// Called when the user activates an [InternalLinkPageObject] to navigate.
+  final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
+
+  /// Called when the user requests editing an [InternalLinkPageObject].
+  final ValueChanged<InternalLinkPageObject>? onEditInternalLink;
+
+  /// Called when the user taps "Save to Elements" on a selected [PageObject].
+  final ValueChanged<PageObject>? onSaveObjectAsElement;
 
   final bool isThumbnail;
 
@@ -118,12 +130,13 @@ class PageObjectsLayer extends StatefulWidget {
     final estWidth = obj.isLocked
         ? 44.0
         : switch (obj) {
-            ShapePageObject _ => 256.0,
-            TextPageObject _ => 288.0,
-            StickyNotePageObject _ => 204.0,
-            ImagePageObject _ => 72.0,
-            EquationPageObject _ => 176.0,
-            TapePageObject _ => 210.0,
+            ShapePageObject _ => 284.0,
+            TextPageObject _ => 312.0,
+            StickyNotePageObject _ => 228.0,
+            ImagePageObject _ => 104.0,
+            EquationPageObject _ => 204.0,
+            TapePageObject _ => 234.0,
+            InternalLinkPageObject _ => 256.0,
           };
     const estHeight = 36.0;
     final bounds = obj.rotatedBounds;
@@ -390,7 +403,7 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
     final minW = obj is ShapePageObject ? 32.0 : 48.0;
     final minH = obj is TextPageObject || obj is StickyNotePageObject
         ? 44.0
-        : (obj is TapePageObject ? 24.0 : 32.0);
+        : (obj is TapePageObject || obj is InternalLinkPageObject ? 24.0 : 32.0);
     final isUnbounded = widget.page.isWhiteboard;
     final nextW = isUnbounded
         ? math.max(minW, obj.width + sx * localDx)
@@ -755,6 +768,8 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                     PageObjectsLayer.tapRegionGroupIdFor(obj.id),
                 onClaimPointer: widget.onClaimPointer,
                 onEditEquation: widget.onEditEquation,
+                onFollowInternalLink: widget.onFollowInternalLink,
+                onEditInternalLink: widget.onEditInternalLink,
                 onToggleTape: (tape) {
                   final handler = widget.onToggleTape;
                   if (handler != null) {
@@ -809,6 +824,13 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                                       _duplicateShape(activeObj),
                                   onDelete: () =>
                                       widget.onDeleteObject(activeObj.id),
+                                  onSaveAsElement:
+                                      widget.onSaveObjectAsElement == null
+                                          ? null
+                                          : () => widget
+                                              .onSaveObjectAsElement!(
+                                              activeObj,
+                                            ),
                                 )
                               : ObjectMiniToolbar(
                                   object: activeObj,
@@ -820,6 +842,29 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                                           ? () => widget.onEditEquation
                                               ?.call(activeObj)
                                           : null,
+                                  onFollowInternalLink:
+                                      activeObj is InternalLinkPageObject &&
+                                              widget.onFollowInternalLink !=
+                                                  null
+                                          ? () => widget
+                                              .onFollowInternalLink!(
+                                              activeObj,
+                                            )
+                                          : null,
+                                  onEditInternalLink:
+                                      activeObj is InternalLinkPageObject &&
+                                              widget.onEditInternalLink != null
+                                          ? () => widget.onEditInternalLink!(
+                                                activeObj,
+                                              )
+                                          : null,
+                                  onSaveAsElement:
+                                      widget.onSaveObjectAsElement == null
+                                          ? null
+                                          : () => widget
+                                              .onSaveObjectAsElement!(
+                                              activeObj,
+                                            ),
                                 ),
                         ),
                       ),
@@ -847,7 +892,10 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
           }
 
           final hasStudyTape = objects.any((o) => o is TapePageObject);
-          final ignoreWholeStack = !widget.interactive && !hasStudyTape;
+          final hasInternalLinks =
+              objects.any((o) => o is InternalLinkPageObject);
+          final ignoreWholeStack =
+              !widget.interactive && !hasStudyTape && !hasInternalLinks;
           if (!ignoreWholeStack) {
             return stack;
           }

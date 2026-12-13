@@ -4318,6 +4318,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Warning: 1 remote item had a clock far in the future. Local edits were protected.} other{Warning: {count} remote items had clocks far in the future. Local edits were protected.}}'**
   String syncClockSkewWarning(int count);
+
+  /// No description provided for @toolbarElementsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Elements Library'**
+  String get toolbarElementsTooltip;
+
+  /// No description provided for @elementsLibraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Elements Library'**
+  String get elementsLibraryTitle;
+
+  /// No description provided for @elementsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search elements or tags...'**
+  String get elementsSearchHint;
+
+  /// No description provided for @elementsCategoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get elementsCategoryAll;
+
+  /// No description provided for @elementsCategoryGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get elementsCategoryGeneral;
+
+  /// No description provided for @elementsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved elements yet'**
+  String get elementsEmptyTitle;
+
+  /// No description provided for @elementsEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select strokes or objects with the Lasso or object menu and tap Save to Elements.'**
+  String get elementsEmptyHint;
+
+  /// No description provided for @elementsNoSearchResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No elements match your search'**
+  String get elementsNoSearchResults;
+
+  /// No description provided for @elementsSaveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Elements'**
+  String get elementsSaveAction;
+
+  /// No description provided for @elementsSaveDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Elements'**
+  String get elementsSaveDialogTitle;
+
+  /// No description provided for @elementsTitleFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get elementsTitleFieldLabel;
+
+  /// No description provided for @elementsTitleFieldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Op-Amp, Cartesian Axes...'**
+  String get elementsTitleFieldHint;
+
+  /// No description provided for @elementsCategoryFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get elementsCategoryFieldLabel;
+
+  /// No description provided for @elementsCategoryFieldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Circuits, Math, Diagrams'**
+  String get elementsCategoryFieldHint;
+
+  /// No description provided for @elementsTagsFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags (comma-separated)'**
+  String get elementsTagsFieldLabel;
+
+  /// No description provided for @elementsTagsFieldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. stem, physics, vector'**
+  String get elementsTagsFieldHint;
+
+  /// No description provided for @elementsSavedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved \"{title}\" to Elements Library'**
+  String elementsSavedMessage(String title);
+
+  /// No description provided for @elementsInsertedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Inserted \"{title}\"'**
+  String elementsInsertedMessage(String title);
+
+  /// No description provided for @elementsRenameAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get elementsRenameAction;
+
+  /// No description provided for @elementsRenameDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename element'**
+  String get elementsRenameDialogTitle;
+
+  /// No description provided for @elementsDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get elementsDeleteAction;
+
+  /// No description provided for @elementsDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete element?'**
+  String get elementsDeleteConfirmTitle;
+
+  /// No description provided for @elementsDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove \"{title}\" from your local Elements Library?'**
+  String elementsDeleteConfirmBody(String title);
+
+  /// No description provided for @elementsCountSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{strokes} strokes · {objects} objects'**
+  String elementsCountSummary(int strokes, int objects);
+
+  /// No description provided for @toolbarInternalLinkTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert internal link'**
+  String get toolbarInternalLinkTooltip;
+
+  /// No description provided for @internalLinkCreateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert internal link'**
+  String get internalLinkCreateTitle;
+
+  /// No description provided for @internalLinkEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit internal link'**
+  String get internalLinkEditTitle;
+
+  /// No description provided for @internalLinkLabelField.
+  ///
+  /// In en, this message translates to:
+  /// **'Link label'**
+  String get internalLinkLabelField;
+
+  /// No description provided for @internalLinkLabelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. See Theorem 2'**
+  String get internalLinkLabelHint;
+
+  /// No description provided for @internalLinkTargetNotebookField.
+  ///
+  /// In en, this message translates to:
+  /// **'Target notebook'**
+  String get internalLinkTargetNotebookField;
+
+  /// No description provided for @internalLinkCurrentNotebookOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Current notebook'**
+  String get internalLinkCurrentNotebookOption;
+
+  /// No description provided for @internalLinkTargetPageField.
+  ///
+  /// In en, this message translates to:
+  /// **'Target page'**
+  String get internalLinkTargetPageField;
+
+  /// No description provided for @internalLinkPageOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {number}'**
+  String internalLinkPageOption(int number);
+
+  /// No description provided for @internalLinkPageOptionWithTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {number} — {title}'**
+  String internalLinkPageOptionWithTitle(int number, String title);
+
+  /// No description provided for @internalLinkColorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Badge color'**
+  String get internalLinkColorLabel;
+
+  /// No description provided for @internalLinkInsertAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert link'**
+  String get internalLinkInsertAction;
+
+  /// No description provided for @internalLinkSaveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save link'**
+  String get internalLinkSaveAction;
+
+  /// No description provided for @internalLinkDefaultLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {number}'**
+  String internalLinkDefaultLabel(int number);
+
+  /// No description provided for @internalLinkFollowTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Open link: {label}'**
+  String internalLinkFollowTooltip(String label);
+
+  /// No description provided for @internalLinkBackPillLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to p. {page}'**
+  String internalLinkBackPillLabel(int page);
+
+  /// No description provided for @internalLinkBackPillTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to previous page'**
+  String get internalLinkBackPillTooltip;
+
+  /// No description provided for @internalLinkBrokenNotebookNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked notebook no longer exists.'**
+  String get internalLinkBrokenNotebookNotFound;
+
+  /// No description provided for @internalLinkBrokenNotebookInTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked notebook is in the Trash.'**
+  String get internalLinkBrokenNotebookInTrash;
+
+  /// No description provided for @internalLinkBrokenPageNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked page no longer exists.'**
+  String get internalLinkBrokenPageNotFound;
+
+  /// No description provided for @internalLinkBrokenPageInTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked page is in the Trash.'**
+  String get internalLinkBrokenPageInTrash;
+
+  /// No description provided for @internalLinkBrokenInvalidTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'This internal link has no valid target.'**
+  String get internalLinkBrokenInvalidTarget;
 }
 
 class _AppLocalizationsDelegate

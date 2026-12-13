@@ -35,6 +35,9 @@ class SpreadPageCard extends StatelessWidget {
     this.selectedObjectId,
     this.onSelectObject,
     this.onEditEquation,
+    this.onFollowInternalLink,
+    this.onEditInternalLink,
+    this.onSaveObjectAsElement,
     this.activePageOverlayBuilder,
   });
 
@@ -54,6 +57,10 @@ class SpreadPageCard extends StatelessWidget {
   final ValueChanged<String?>? onSelectObject;
   final void Function(EditorPageSession page, EquationPageObject eq)?
       onEditEquation;
+  final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
+  final void Function(EditorPageSession page, InternalLinkPageObject link)?
+      onEditInternalLink;
+  final ValueChanged<PageObject>? onSaveObjectAsElement;
   final Widget? Function(EditorPageSession page, Size pageSize)?
       activePageOverlayBuilder;
 
@@ -110,6 +117,9 @@ class SpreadPageCard extends StatelessWidget {
               },
               onSelectObject: onSelectObject,
               onEditEquation: onEditEquation,
+              onFollowInternalLink: onFollowInternalLink,
+              onEditInternalLink: onEditInternalLink,
+              onSaveObjectAsElement: onSaveObjectAsElement,
               activeOverlay: activeOverlay,
             ),
 

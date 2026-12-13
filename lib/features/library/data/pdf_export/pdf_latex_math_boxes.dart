@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:pdf/pdf.dart';
 
+import '../../../editor/domain/latex_engine.dart';
 import 'pdf_latex_vector_glyphs.dart';
 
 /// Base layout box for vector PDF LaTeX equation rendering.
@@ -221,6 +222,395 @@ final class PdfFractionBox extends PdfMathBox {
   }
 }
 
+/// Display-style stacked-limit script box (`\sum_{i=1}^{n}`, `\prod`, `\int`,
+/// `\lim_{x \to 0}`), centering [superscript] above and [subscript] below
+/// [base].
+final class PdfStackedScriptBox extends PdfMathBox {
+  const PdfStackedScriptBox({
+    required this.base,
+    required this.superscript,
+    required this.subscript,
+    required this.sidePad,
+    required this.contentWidth,
+    required this.supShift,
+    required this.subShift,
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  final PdfMathBox base;
+  final PdfMathBox? superscript;
+  final PdfMathBox? subscript;
+  final double sidePad;
+  final double contentWidth;
+  final double supShift;
+  final double subShift;
+
+  @override
+  void paint(
+    PdfGraphics canvas, {
+    required double originX,
+    required double baselineTopDownY,
+    required double boxHeight,
+    required PdfColor color,
+  }) {
+    final contentStartX = originX + sidePad;
+    base.paint(
+      canvas,
+      originX: contentStartX + (contentWidth - base.width) * 0.5,
+      baselineTopDownY: baselineTopDownY,
+      boxHeight: boxHeight,
+      color: color,
+    );
+    if (superscript != null) {
+      superscript!.paint(
+        canvas,
+        originX: contentStartX + (contentWidth - superscript!.width) * 0.5,
+        baselineTopDownY: baselineTopDownY - supShift,
+        boxHeight: boxHeight,
+        color: color,
+      );
+    }
+    if (subscript != null) {
+      subscript!.paint(
+        canvas,
+        originX: contentStartX + (contentWidth - subscript!.width) * 0.5,
+        baselineTopDownY: baselineTopDownY + subShift,
+        boxHeight: boxHeight,
+        color: color,
+      );
+    }
+  }
+}
+
+/// Matrix or piecewise-cases environment box (`matrix`, `pmatrix`, `bmatrix`,
+/// `vmatrix`, `cases`) vertically centered on the math axis with scaled vector
+/// delimiters.
+final class PdfMatrixBox extends PdfMathBox {
+  const PdfMatrixBox({
+    required this.rows,
+    required this.colWidths,
+    required this.rowAscents,
+    required this.rowDescents,
+    required this.colGap,
+    required this.rowGap,
+    required this.gridWidth,
+    required this.gridTopAboveBaseline,
+    required this.leftDelimiter,
+    required this.rightDelimiter,
+    required this.leftW,
+    required this.rightW,
+    required this.innerGap,
+    required this.outerPad,
+    required this.topExtent,
+    required this.bottomExtent,
+    required this.alignLeft,
+    required this.fontSize,
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  final List<List<PdfMathBox>> rows;
+  final List<double> colWidths;
+  final List<double> rowAscents;
+  final List<double> rowDescents;
+  final double colGap;
+  final double rowGap;
+  final double gridWidth;
+  final double gridTopAboveBaseline;
+  final String leftDelimiter;
+  final String rightDelimiter;
+  final double leftW;
+  final double rightW;
+  final double innerGap;
+  final double outerPad;
+  final double topExtent;
+  final double bottomExtent;
+  final bool alignLeft;
+  final double fontSize;
+
+  @override
+  void paint(
+    PdfGraphics canvas, {
+    required double originX,
+    required double baselineTopDownY,
+    required double boxHeight,
+    required PdfColor color,
+  }) {
+    final topY = baselineTopDownY - topExtent;
+    final bottomY = baselineTopDownY + bottomExtent;
+    final leftStart = originX + outerPad;
+
+    if (leftW > 0.0) {
+      PdfDelimitedBox.paintDelimiter(
+        canvas,
+        symbol: leftDelimiter,
+        leftX: leftStart,
+        rightX: leftStart + leftW,
+        topY: topY,
+        bottomY: bottomY,
+        boxHeight: boxHeight,
+        fontSize: fontSize,
+        color: color,
+      );
+    }
+
+    final gridStartX = leftStart + leftW + (leftW > 0.0 ? innerGap : 0.0);
+    var rowTopY = baselineTopDownY - gridTopAboveBaseline;
+    for (var r = 0; r < rows.length; r++) {
+      final row = rows[r];
+      final rowBaselineY = rowTopY + rowAscents[r];
+      var colX = gridStartX;
+      for (var c = 0; c < row.length && c < colWidths.length; c++) {
+        final cell = row[c];
+        final cellX = alignLeft
+            ? colX
+            : colX + (colWidths[c] - cell.width) * 0.5;
+        cell.paint(
+          canvas,
+          originX: cellX,
+          baselineTopDownY: rowBaselineY,
+          boxHeight: boxHeight,
+          color: color,
+        );
+        colX += colWidths[c] + colGap;
+      }
+      rowTopY += rowAscents[r] + rowDescents[r] + rowGap;
+    }
+
+    if (rightW > 0.0) {
+      final rightStart = gridStartX + gridWidth + innerGap;
+      PdfDelimitedBox.paintDelimiter(
+        canvas,
+        symbol: rightDelimiter,
+        leftX: rightStart,
+        rightX: rightStart + rightW,
+        topY: topY,
+        bottomY: bottomY,
+        boxHeight: boxHeight,
+        fontSize: fontSize,
+        color: color,
+      );
+    }
+  }
+}
+
+/// Binomial coefficient box (`\binom{top}{bottom}`): vertical stack without a
+/// fraction bar enclosed in height-matched vector parentheses.
+final class PdfBinomBox extends PdfMathBox {
+  const PdfBinomBox({
+    required this.topBox,
+    required this.bottomBox,
+    required this.contentWidth,
+    required this.topShiftUp,
+    required this.bottomShiftDown,
+    required this.delimW,
+    required this.innerGap,
+    required this.outerPad,
+    required this.topExtent,
+    required this.bottomExtent,
+    required this.fontSize,
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  final PdfMathBox topBox;
+  final PdfMathBox bottomBox;
+  final double contentWidth;
+  final double topShiftUp;
+  final double bottomShiftDown;
+  final double delimW;
+  final double innerGap;
+  final double outerPad;
+  final double topExtent;
+  final double bottomExtent;
+  final double fontSize;
+
+  @override
+  void paint(
+    PdfGraphics canvas, {
+    required double originX,
+    required double baselineTopDownY,
+    required double boxHeight,
+    required PdfColor color,
+  }) {
+    final topY = baselineTopDownY - topExtent;
+    final bottomY = baselineTopDownY + bottomExtent;
+    final leftStart = originX + outerPad;
+
+    PdfDelimitedBox.paintDelimiter(
+      canvas,
+      symbol: '(',
+      leftX: leftStart,
+      rightX: leftStart + delimW,
+      topY: topY,
+      bottomY: bottomY,
+      boxHeight: boxHeight,
+      fontSize: fontSize,
+      color: color,
+    );
+
+    final contentStartX = leftStart + delimW + innerGap;
+    topBox.paint(
+      canvas,
+      originX: contentStartX + (contentWidth - topBox.width) * 0.5,
+      baselineTopDownY: baselineTopDownY - topShiftUp,
+      boxHeight: boxHeight,
+      color: color,
+    );
+    bottomBox.paint(
+      canvas,
+      originX: contentStartX + (contentWidth - bottomBox.width) * 0.5,
+      baselineTopDownY: baselineTopDownY + bottomShiftDown,
+      boxHeight: boxHeight,
+      color: color,
+    );
+
+    final rightStart = contentStartX + contentWidth + innerGap;
+    PdfDelimitedBox.paintDelimiter(
+      canvas,
+      symbol: ')',
+      leftX: rightStart,
+      rightX: rightStart + delimW,
+      topY: topY,
+      bottomY: bottomY,
+      boxHeight: boxHeight,
+      fontSize: fontSize,
+      color: color,
+    );
+  }
+}
+
+/// Vector mathematical over-accent box (`\vec`, `\hat`, `\overline`, `\bar`,
+/// `\dot`, `\ddot`, `\tilde`).
+final class PdfAccentBox extends PdfMathBox {
+  const PdfAccentBox({
+    required this.kind,
+    required this.body,
+    required this.fontSize,
+    required this.strokeW,
+    required this.anchorTopAboveBaseline,
+    required this.gap,
+    required this.accentSpanWidth,
+    required super.width,
+    required super.ascent,
+    required super.descent,
+  });
+
+  final LatexAccentKind kind;
+  final PdfMathBox body;
+  final double fontSize;
+  final double strokeW;
+  final double anchorTopAboveBaseline;
+  final double gap;
+  final double accentSpanWidth;
+
+  @override
+  void paint(
+    PdfGraphics canvas, {
+    required double originX,
+    required double baselineTopDownY,
+    required double boxHeight,
+    required PdfColor color,
+  }) {
+    final bodyX = originX + (width - body.width) * 0.5;
+    body.paint(
+      canvas,
+      originX: bodyX,
+      baselineTopDownY: baselineTopDownY,
+      boxHeight: boxHeight,
+      color: color,
+    );
+
+    final cx = originX + width * 0.5;
+    final accentBottomY = baselineTopDownY - anchorTopAboveBaseline - gap;
+    final ax0 = cx - accentSpanWidth * 0.5;
+    final ax1 = cx + accentSpanWidth * 0.5;
+    double py(double y) => boxHeight - y;
+
+    canvas.saveContext();
+    canvas.setStrokeColor(color);
+    canvas.setFillColor(color);
+    canvas.setLineWidth(strokeW);
+    canvas.setLineCap(PdfLineCap.round);
+    canvas.setLineJoin(PdfLineJoin.round);
+
+    switch (kind) {
+      case LatexAccentKind.overline:
+      case LatexAccentKind.bar:
+        final y = accentBottomY - strokeW * 0.5;
+        canvas.moveTo(ax0, py(y));
+        canvas.lineTo(ax1, py(y));
+        canvas.strokePath();
+
+      case LatexAccentKind.vec:
+        final headLen = math.min(
+          accentSpanWidth * 0.36,
+          math.max(2.2, fontSize * 0.16),
+        );
+        final headHalfH = math.max(1.5, fontSize * 0.10);
+        final shaftY = accentBottomY - headHalfH;
+        canvas.moveTo(ax0, py(shaftY));
+        canvas.lineTo(ax1, py(shaftY));
+        canvas.moveTo(ax1 - headLen, py(shaftY - headHalfH));
+        canvas.lineTo(ax1, py(shaftY));
+        canvas.lineTo(ax1 - headLen, py(shaftY + headHalfH));
+        canvas.strokePath();
+
+      case LatexAccentKind.hat:
+        final hatH = math.max(2.2, fontSize * 0.17);
+        final yBot = accentBottomY;
+        final yTop = accentBottomY - hatH;
+        canvas.moveTo(ax0, py(yBot));
+        canvas.lineTo(cx, py(yTop));
+        canvas.lineTo(ax1, py(yBot));
+        canvas.strokePath();
+
+      case LatexAccentKind.dot:
+        final r = math.max(0.95, fontSize * 0.068);
+        final dotCy = accentBottomY - r;
+        canvas.drawEllipse(cx, py(dotCy), r, r);
+        canvas.fillPath();
+
+      case LatexAccentKind.ddot:
+        final r = math.max(0.90, fontSize * 0.064);
+        final dx = math.max(r * 1.9, fontSize * 0.11);
+        final dotCy = accentBottomY - r;
+        canvas.drawEllipse(cx - dx, py(dotCy), r, r);
+        canvas.fillPath();
+        canvas.drawEllipse(cx + dx, py(dotCy), r, r);
+        canvas.fillPath();
+
+      case LatexAccentKind.tilde:
+        final amp = math.max(1.4, fontSize * 0.085);
+        final midY = accentBottomY - amp;
+        canvas.moveTo(ax0, py(midY + amp * 0.35));
+        canvas.curveTo(
+          ax0 + accentSpanWidth * 0.25,
+          py(midY - amp * 1.6),
+          cx - accentSpanWidth * 0.08,
+          py(midY - amp * 1.6),
+          cx,
+          py(midY),
+        );
+        canvas.curveTo(
+          cx + accentSpanWidth * 0.08,
+          py(midY + amp * 1.6),
+          ax1 - accentSpanWidth * 0.25,
+          py(midY + amp * 1.6),
+          ax1,
+          py(midY - amp * 0.35),
+        );
+        canvas.strokePath();
+    }
+
+    canvas.restoreContext();
+  }
+}
+
 final class PdfSqrtBox extends PdfMathBox {
   const PdfSqrtBox({
     required this.radicand,
@@ -403,7 +793,7 @@ final class PdfDelimitedBox extends PdfMathBox {
     final bottomY = baselineTopDownY + bottomExtent;
 
     if (leftW > 0.0) {
-      _paintDelimiter(
+      paintDelimiter(
         canvas,
         symbol: left.trim(),
         leftX: originX,
@@ -427,7 +817,7 @@ final class PdfDelimitedBox extends PdfMathBox {
 
     if (rightW > 0.0) {
       final rightStart = bodyX + body.width + rightGap;
-      _paintDelimiter(
+      paintDelimiter(
         canvas,
         symbol: right.trim(),
         leftX: rightStart,
@@ -441,7 +831,9 @@ final class PdfDelimitedBox extends PdfMathBox {
     }
   }
 
-  static void _paintDelimiter(
+  /// Paints a stretchy mathematical delimiter (`(`, `)`, `[`, `]`, `{`, `}`,
+  /// `|`, `||`, `⟨`, `⟩`) spanning `[topY, bottomY]` in top-down coordinates.
+  static void paintDelimiter(
     PdfGraphics canvas, {
     required String symbol,
     required double leftX,

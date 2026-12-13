@@ -556,6 +556,23 @@ final class _MinimapCache {
               ..style = PaintingStyle.stroke
               ..strokeWidth = 0.75 * invScale,
           );
+        case InternalLinkPageObject link:
+          final linkColor = Color(link.colorArgb);
+          final rr = RRect.fromRectAndRadius(
+            r,
+            Radius.circular(2.0 * invScale),
+          );
+          picCanvas.drawRRect(
+            rr,
+            Paint()..color = linkColor.withValues(alpha: 0.30),
+          );
+          picCanvas.drawRRect(
+            rr,
+            Paint()
+              ..color = linkColor.withValues(alpha: 0.92)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 0.85 * invScale,
+          );
       }
     }
 

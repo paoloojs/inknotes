@@ -40,6 +40,8 @@ class ToolbarCenterTools extends StatelessWidget {
     required this.onInsertImageTap,
     required this.onResetZoom,
     this.onInsertEquation,
+    this.onOpenElements,
+    this.onInsertInternalLink,
     this.showUndoRedo = true,
   });
 
@@ -63,6 +65,8 @@ class ToolbarCenterTools extends StatelessWidget {
   final VoidCallback onInsertImageTap;
   final VoidCallback onResetZoom;
   final VoidCallback? onInsertEquation;
+  final VoidCallback? onOpenElements;
+  final VoidCallback? onInsertInternalLink;
   final bool showUndoRedo;
 
   @override
@@ -294,6 +298,22 @@ class ToolbarCenterTools extends StatelessWidget {
             isDark: isDark,
             onTap: () => onSelectNonPenMode(EditorActiveMode.studyTape),
           ),
+        ),
+        ToolbarIconAction(
+          key: const Key('toolbar_elements_button'),
+          icon: Icons.auto_awesome_mosaic_outlined,
+          tooltip: l10n.toolbarElementsTooltip,
+          enabled: !state.readOnlyMode,
+          isDark: isDark,
+          onTap: onOpenElements ?? () {},
+        ),
+        ToolbarIconAction(
+          key: const Key('toolbar_insert_link_button'),
+          icon: Icons.add_link_rounded,
+          tooltip: l10n.toolbarInternalLinkTooltip,
+          enabled: !state.readOnlyMode,
+          isDark: isDark,
+          onTap: onInsertInternalLink ?? () {},
         ),
 
         if (notebook.hasLassoClipboard)
