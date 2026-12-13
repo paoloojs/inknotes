@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-13
+
+### Added
+
+- **Reusable Elements Library (M20):** save lasso selections, LaTeX equations, and STEM shapes as reusable local elements (`<supportDir>/elements/` with atomic writes), search/filter by category, and insert onto any page with unified `InkCommandStack` Undo/Redo.
+- **Internal Hyperlinks (M20):** create backward-compatible internal links (`InternalLinkPageObject`) to pages within the same notebook or across notebooks, with navigation back-stack, floating Back pill, broken-link detection, and vector/raster PDF export parity.
+- **Bundled STIX Two Math & Extended STEM LaTeX:** bundled `STIXTwoMath-Regular.ttf` (SIL OFL 1.1) with isolate-safe Phase-1 PDF loading; added matrices/environments (`matrix`, `pmatrix`, `bmatrix`, `vmatrix`, `cases`), math accents (`\vec`, `\hat`, `\overline`, `\bar`, `\dot`, `\ddot`, `\tilde`), `\binom`, `\mathbb` glyphs, stacked display-style limits on large operators, and quick-insert STEM presets with full Canvas ↔ PDF parity.
+- 48 new EN/IT localization keys (748/748 parity) and 47 new tests (503/503 total).
+
+### Changed
+
+- Hardened `WebDavSyncProvider` with response size caps (256 MB binary / 16 MB XML) and receive timeouts.
+- Hardened `DatabaseBackupService` with `PRAGMA wal_checkpoint(TRUNCATE)` on fallback and `PRAGMA quick_check` validation before accepting backups.
+- Enabled the full `flutter test` suite in `.github/workflows/release.yml` and aligned `README.md`, `docs/ARCHITECTURE.md`, and `AGENTS.md`.
+
+### Fixed
+
+- Removed hardcoded Italian strings from `LibraryRepository` / `TrashItem`, delegating all user-facing strings to `AppLocalizations`.
+
 ## [0.8.2] - 2026-12-07
 
 ### Added
@@ -265,7 +284,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/paoloojs/inknotes/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/paoloojs/inknotes/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/paoloojs/inknotes/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/paoloojs/inknotes/compare/v0.7.2...v0.8.0
