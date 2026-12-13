@@ -71,6 +71,8 @@ class TwoPageSpreadView extends ConsumerStatefulWidget {
 class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
   late final TwoPageSpreadCamera _camera;
   late final TwoPageSpreadInputRouter _inputRouter;
+  final CrossPageLassoOverlayController _crossPageLasso =
+      CrossPageLassoOverlayController();
   StylusSideButtonController? _ownedStylusSideButtonController;
 
   bool _initializedViewport = false;
@@ -118,6 +120,7 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
   @override
   void dispose() {
     widget.zoomNotifier.removeListener(_onExternalZoomChanged);
+    _crossPageLasso.dispose();
     _inputRouter.dispose();
     for (final page in _notebook.pages) {
       page.canvasController.inkCache.strokeRasterCache.cancelPendingDebounce();
@@ -176,6 +179,11 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
       }
     }
   }
+
+  List<PageSlot> _currentSpreadSlots() => <PageSlot>[
+        ?_camera.leftSlot,
+        ?_camera.rightSlot,
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -290,6 +298,15 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                 );
           _camera.leftSlot = leftSlot;
           _camera.rightSlot = rightSlot;
+          _crossPageLasso.syncBindings(
+            notebook: _notebook,
+            slotsProvider: _currentSpreadSlots,
+            pages: <EditorPageSession>[
+              leftPage,
+              ?rightPage,
+            ],
+            enabled: !_notebook.isWhiteboard,
+          );
 
           return LayoutBuilder(
             builder: (context, constraints) {
@@ -407,14 +424,44 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                   child: Container(
                     color: Theme.of(context).scaffoldBackgroundColor,
                     child: ClipRect(
-                      child: ValueListenableBuilder<Matrix4>(
-                        valueListenable: _camera.transformNotifier,
-                        child: spreadContent,
-                        builder: (context, matrix, child) => Transform(
-                          transform: matrix,
-                          alignment: Alignment.topLeft,
-                          child: child,
-                        ),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ValueListenableBuilder<Matrix4>(
+                            valueListenable: _camera.transformNotifier,
+                            child: spreadContent,
+                            builder: (context, matrix, child) => Transform(
+                              transform: matrix,
+                              alignment: Alignment.topLeft,
+                              child: child,
+                            ),
+                          ),
+                          ValueListenableBuilder<bool>(
+                            valueListenable: _crossPageLasso.isActive,
+                            builder: (context, isActive, _) {
+                              if (!isActive) return const SizedBox.shrink();
+                              return IgnorePointer(
+                                child: RepaintBoundary(
+                                  child: CustomPaint(
+                                    key: const Key(
+                                      'spread_cross_page_lasso_overlay',
+                                    ),
+                                    size: size,
+                                    painter: CrossPageLassoOverlayPainter(
+                                      dragStateListenable:
+                                          _crossPageLasso.dragState,
+                                      transformListenable:
+                                          _camera.transformNotifier,
+                                      transformProvider: () =>
+                                          _camera.transformNotifier.value,
+                                      slotsProvider: _currentSpreadSlots,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                       ),
                     ),
                   ),

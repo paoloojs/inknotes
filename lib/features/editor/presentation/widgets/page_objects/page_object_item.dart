@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/app_localizations.dart';
@@ -61,10 +62,26 @@ class PageObjectItem extends StatefulWidget {
 }
 
 class _PageObjectItemState extends State<PageObjectItem> {
+  static const double _dragBarStartSlopPx = 1.5;
+  static const double _lockedTapMaxDriftPx = 24.0;
+
   TextEditingController? _textController;
   FocusNode? _focusNode;
   File? _resolvedImageFile;
   String? _resolvedImageKey;
+
+  // Raw pointer tracking for stylus-safe tap-to-select & drag without
+  // Flutter's 36px stylus kPanSlop dead zone or TapGestureRecognizer
+  // buttons==0 rejection on Android tablets.
+  int? _itemPointerId;
+  Offset? _itemDownGlobalPos;
+  Offset _itemPendingLocalDelta = Offset.zero;
+  bool _itemDragStarted = false;
+  bool _itemAllowsDrag = false;
+
+  int? _dragBarPointerId;
+  Offset _dragBarPendingLocalDelta = Offset.zero;
+  bool _dragBarStarted = false;
 
   bool get _supportsTextEditing =>
       !widget.object.isLocked &&
@@ -84,6 +101,10 @@ class _PageObjectItemState extends State<PageObjectItem> {
   @override
   void didUpdateWidget(covariant PageObjectItem oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.object.id != widget.object.id ||
+        (!oldWidget.object.isLocked && widget.object.isLocked)) {
+      _cancelActivePointerTracking();
+    }
     _syncTextController();
     _loadImageIfNeeded();
     if (!oldWidget.isSelected &&
@@ -91,6 +112,153 @@ class _PageObjectItemState extends State<PageObjectItem> {
         !widget.isThumbnail &&
         _supportsTextEditing) {
       _requestTextFocusPostFrame();
+    }
+  }
+
+  void _cancelActivePointerTracking() {
+    final wasDragging = _itemDragStarted || _dragBarStarted;
+    _itemPointerId = null;
+    _itemDownGlobalPos = null;
+    _itemPendingLocalDelta = Offset.zero;
+    _itemDragStarted = false;
+    _itemAllowsDrag = false;
+    _dragBarPointerId = null;
+    _dragBarPendingLocalDelta = Offset.zero;
+    _dragBarStarted = false;
+    if (wasDragging) {
+      widget.onDragEnd();
+    }
+  }
+
+  static bool _isAllowedPrimaryPointer(PointerDownEvent event) =>
+      event.kind != PointerDeviceKind.mouse ||
+      (event.buttons & kPrimaryMouseButton) != 0;
+
+  void _handleItemPointerDown(
+    PointerDownEvent event, {
+    required bool allowDrag,
+  }) {
+    if (!_isAllowedPrimaryPointer(event)) return;
+    widget.onClaimPointer?.call(event.pointer);
+    if (_itemPointerId != null) return;
+    _itemPointerId = event.pointer;
+    _itemDownGlobalPos = event.position;
+    _itemPendingLocalDelta = Offset.zero;
+    _itemDragStarted = false;
+    _itemAllowsDrag = allowDrag;
+  }
+
+  void _handleItemPointerMove(PointerMoveEvent event) {
+    if (event.pointer != _itemPointerId || _itemDownGlobalPos == null) return;
+    final globalDist = (event.position - _itemDownGlobalPos!).distance;
+    if (!_itemAllowsDrag) {
+      if (globalDist > _lockedTapMaxDriftPx) {
+        _itemPointerId = null;
+        _itemDownGlobalPos = null;
+        _itemPendingLocalDelta = Offset.zero;
+      }
+      return;
+    }
+    _itemPendingLocalDelta += event.localDelta;
+    final dragThreshold =
+        event.kind == PointerDeviceKind.mouse ? 4.0 : 12.0;
+    if (!_itemDragStarted) {
+      if (globalDist < dragThreshold) return;
+      _itemDragStarted = true;
+      widget.onSelect();
+      widget.onDragStart();
+      _moveBy(_itemPendingLocalDelta);
+      _itemPendingLocalDelta = Offset.zero;
+      return;
+    }
+    _moveBy(event.localDelta);
+  }
+
+  void _handleItemPointerUp(PointerUpEvent event) {
+    if (event.pointer != _itemPointerId) return;
+    final wasDragging = _itemDragStarted;
+    final start = _itemDownGlobalPos;
+    final allowsDrag = _itemAllowsDrag;
+    _itemPointerId = null;
+    _itemDownGlobalPos = null;
+    _itemPendingLocalDelta = Offset.zero;
+    _itemDragStarted = false;
+    _itemAllowsDrag = false;
+    if (wasDragging) {
+      widget.onDragEnd();
+      return;
+    }
+    if (allowsDrag ||
+        start == null ||
+        (event.position - start).distance <= _lockedTapMaxDriftPx) {
+      widget.onSelect();
+      if (widget.isSelected &&
+          _supportsTextEditing &&
+          _focusNode != null &&
+          !_focusNode!.hasFocus) {
+        _focusNode!.requestFocus();
+      }
+    }
+  }
+
+  void _handleItemPointerCancel(PointerCancelEvent event) {
+    if (event.pointer != _itemPointerId) return;
+    final wasDragging = _itemDragStarted;
+    _itemPointerId = null;
+    _itemDownGlobalPos = null;
+    _itemPendingLocalDelta = Offset.zero;
+    _itemDragStarted = false;
+    _itemAllowsDrag = false;
+    if (wasDragging) {
+      widget.onDragEnd();
+    }
+  }
+
+  void _handleDragBarPointerDown(PointerDownEvent event) {
+    if (!_isAllowedPrimaryPointer(event)) return;
+    widget.onClaimPointer?.call(event.pointer);
+    if (_dragBarPointerId != null) return;
+    _dragBarPointerId = event.pointer;
+    _dragBarPendingLocalDelta = Offset.zero;
+    _dragBarStarted = false;
+  }
+
+  void _handleDragBarPointerMove(PointerMoveEvent event) {
+    if (event.pointer != _dragBarPointerId) return;
+    if (!_dragBarStarted) {
+      _dragBarPendingLocalDelta += event.localDelta;
+      if (_dragBarPendingLocalDelta.distance < _dragBarStartSlopPx) return;
+      _dragBarStarted = true;
+      widget.onSelect();
+      widget.onDragStart();
+      _moveBy(_dragBarPendingLocalDelta);
+      _dragBarPendingLocalDelta = Offset.zero;
+      return;
+    }
+    _moveBy(event.localDelta);
+  }
+
+  void _handleDragBarPointerUp(PointerUpEvent event) {
+    if (event.pointer != _dragBarPointerId) return;
+    final wasDragging = _dragBarStarted;
+    _dragBarPointerId = null;
+    _dragBarPendingLocalDelta = Offset.zero;
+    _dragBarStarted = false;
+    if (wasDragging) {
+      widget.onDragEnd();
+    } else {
+      widget.onSelect();
+    }
+  }
+
+  void _handleDragBarPointerCancel(PointerCancelEvent event) {
+    if (event.pointer != _dragBarPointerId) return;
+    final wasDragging = _dragBarStarted;
+    _dragBarPointerId = null;
+    _dragBarPendingLocalDelta = Offset.zero;
+    _dragBarStarted = false;
+    if (wasDragging) {
+      widget.onDragEnd();
     }
   }
 
@@ -415,27 +583,29 @@ class _PageObjectItemState extends State<PageObjectItem> {
       }
     } else if (obj.isLocked) {
       interactiveChild = Listener(
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (e) => _handleItemPointerDown(e, allowDrag: false),
+        onPointerMove: _handleItemPointerMove,
+        onPointerUp: _handleItemPointerUp,
+        onPointerCancel: _handleItemPointerCancel,
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onSelect,
-            child: decorated,
-          ),
+          child: decorated,
         ),
       );
     } else if (useDedicatedDragHandle) {
       interactiveChild = Listener(
-        behavior: HitTestBehavior.translucent,
+        behavior: HitTestBehavior.opaque,
         onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+        onPointerMove: _handleItemPointerMove,
+        onPointerUp: _handleItemPointerUp,
+        onPointerCancel: _handleItemPointerCancel,
         child: TapRegion(
           groupId: widget.tapRegionGroupId,
           child: decorated,
         ),
       );
-    } else {
+    } else if (obj is EquationPageObject) {
       interactiveChild = Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
@@ -444,15 +614,25 @@ class _PageObjectItemState extends State<PageObjectItem> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.onSelect,
-            onDoubleTap: obj is EquationPageObject
-                ? () => widget.onEditEquation?.call(obj)
-                : null,
+            onDoubleTap: () => widget.onEditEquation?.call(obj),
             onPanStart: _handleDragStart,
             onPanUpdate: _handleDragUpdate,
             onPanEnd: _handleDragEnd,
             onPanCancel: _handleDragEnd,
             child: decorated,
           ),
+        ),
+      );
+    } else {
+      interactiveChild = Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (e) => _handleItemPointerDown(e, allowDrag: true),
+        onPointerMove: _handleItemPointerMove,
+        onPointerUp: _handleItemPointerUp,
+        onPointerCancel: _handleItemPointerCancel,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.grab,
+          child: decorated,
         ),
       );
     }
@@ -510,25 +690,29 @@ class _PageObjectItemState extends State<PageObjectItem> {
       children: [
         // Dedicated top drag handle so moving a selected TextBox never competes
         // with TextField focus, caret placement, or text selection.
-        MouseRegion(
-          cursor: SystemMouseCursors.grab,
-          child: GestureDetector(
-            key: ValueKey('drag_handle_${textObj.id}'),
-            behavior: HitTestBehavior.opaque,
-            onPanStart: _handleDragStart,
-            onPanUpdate: _handleDragUpdate,
-            onPanEnd: _handleDragEnd,
-            onPanCancel: _handleDragEnd,
-            child: Container(
-              height: 13,
-              color: const Color(0xFF2563EB).withValues(alpha: 0.08),
-              alignment: Alignment.center,
+        Focus(
+          canRequestFocus: false,
+          descendantsAreFocusable: false,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.grab,
+            child: Listener(
+              key: ValueKey('drag_handle_${textObj.id}'),
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: _handleDragBarPointerDown,
+              onPointerMove: _handleDragBarPointerMove,
+              onPointerUp: _handleDragBarPointerUp,
+              onPointerCancel: _handleDragBarPointerCancel,
               child: Container(
-                width: 26,
-                height: 3,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(2),
+                height: 18,
+                color: const Color(0xFF2563EB).withValues(alpha: 0.08),
+                alignment: Alignment.center,
+                child: Container(
+                  width: 28,
+                  height: 3.5,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2563EB).withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
             ),
@@ -538,8 +722,10 @@ class _PageObjectItemState extends State<PageObjectItem> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(6, 3, 6, 4),
             child: TextField(
+              groupId: widget.tapRegionGroupId,
               controller: _textController,
               focusNode: _focusNode,
+              stylusHandwritingEnabled: false,
               maxLines: null,
               expands: true,
               textAlign: align,
@@ -552,6 +738,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
                 }
               },
               onTapOutside: (_) {},
+              onTapUpOutside: (_) {},
               decoration: _transparentTextFieldDecoration(
                 hintText: l10n.objectTextHint,
                 hintStyle: style.copyWith(
@@ -653,16 +840,20 @@ class _PageObjectItemState extends State<PageObjectItem> {
         children: [
           // Top sticky strip doubles as dedicated drag bar when selected.
           if (widget.isSelected && !widget.isThumbnail && !sticky.isLocked)
-            MouseRegion(
-              cursor: SystemMouseCursors.grab,
-              child: GestureDetector(
-                key: ValueKey('drag_handle_${sticky.id}'),
-                behavior: HitTestBehavior.opaque,
-                onPanStart: _handleDragStart,
-                onPanUpdate: _handleDragUpdate,
-                onPanEnd: _handleDragEnd,
-                onPanCancel: _handleDragEnd,
-                child: topBar,
+            Focus(
+              canRequestFocus: false,
+              descendantsAreFocusable: false,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: Listener(
+                  key: ValueKey('drag_handle_${sticky.id}'),
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: _handleDragBarPointerDown,
+                  onPointerMove: _handleDragBarPointerMove,
+                  onPointerUp: _handleDragBarPointerUp,
+                  onPointerCancel: _handleDragBarPointerCancel,
+                  child: topBar,
+                ),
               ),
             )
           else
@@ -680,8 +871,10 @@ class _PageObjectItemState extends State<PageObjectItem> {
                           : textStyle,
                     )
                   : TextField(
+                      groupId: widget.tapRegionGroupId,
                       controller: _textController,
                       focusNode: _focusNode,
+                      stylusHandwritingEnabled: false,
                       maxLines: null,
                       expands: true,
                       style: textStyle,
@@ -693,6 +886,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
                         }
                       },
                       onTapOutside: (_) {},
+                      onTapUpOutside: (_) {},
                       decoration: _transparentTextFieldDecoration(
                         hintText: l10n.objectStickyHint,
                         hintStyle: textStyle.copyWith(

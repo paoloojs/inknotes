@@ -8,8 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_notes/app/app.dart';
 import 'package:ink_notes/core/ink_engine/ink_engine.dart';
 import 'package:ink_notes/features/editor/domain/editor_tool_state.dart';
+import 'package:ink_notes/features/editor/domain/page_objects.dart';
 import 'package:ink_notes/features/editor/presentation/editor_screen.dart';
 import 'package:ink_notes/features/editor/presentation/widgets/page_canvas_view.dart';
+import 'package:ink_notes/features/editor/presentation/widgets/page_objects_layer.dart';
 import 'package:ink_notes/features/editor/presentation/widgets/toolbar_action_buttons.dart';
 import 'package:ink_notes/features/editor/rendering/input_router.dart';
 import 'package:ink_notes/features/editor/state/editor_preferences_store.dart';
@@ -1425,6 +1427,391 @@ void main() {
         } finally {
           semanticsHandle.dispose();
         }
+      },
+    );
+  });
+
+  group('Android Tablet Stylus: TextPageObject Selection, MiniToolbar & Handles',
+      () {
+    Future<void> stylusTapAt(
+      WidgetTester tester,
+      Offset position, {
+      int buttons = kStylusContact,
+      Offset jitter = Offset.zero,
+    }) async {
+      final gesture = await tester.createGesture(
+        kind: PointerDeviceKind.stylus,
+        buttons: buttons,
+      );
+      await gesture.down(position);
+      await tester.pump();
+      if (jitter != Offset.zero) {
+        await gesture.moveBy(jitter);
+        await tester.pump();
+      }
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    testWidgets(
+      'tapping an existing TextPageObject with stylus while Text tool is active selects & focuses it without spawning a duplicate',
+      (tester) async {
+        final tempDir = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('inknotes_stylus_txt_sel_'),
+        );
+        addTearDown(() async {
+          await tester.runAsync(() async {
+            if (tempDir != null && await tempDir.exists()) {
+              await tempDir.delete(recursive: true);
+            }
+          });
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            appDirectoriesProvider.overrideWithValue(
+              AppDirectories(overrideRootDir: tempDir),
+            ),
+            screenWakeLockServiceProvider.overrideWithValue(
+              const NoopScreenWakeLockService(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const InkNotesApp(home: EditorScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final canvasState = tester.state<PageCanvasViewState>(
+          find.byType(PageCanvasView),
+        );
+        final page = canvasState.widget.notebookController.currentPage;
+
+        const existing = TextPageObject(
+          id: 'stylus-text-1',
+          x: 160,
+          y: 220,
+          width: 220,
+          height: 76,
+          text: 'Existing note',
+        );
+        page.addObject(existing);
+        container
+            .read(editorToolProvider.notifier)
+            .selectMode(EditorActiveMode.textBox);
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).flushSave(),
+        );
+        await tester.pump();
+
+        expect(page.objects.whereType<TextPageObject>().length, 1);
+        expect(find.byType(TextField), findsNothing);
+
+        // Tap the existing unselected TextPageObject with an Android stylus
+        // (buttons: 0 simulates Android active-stylus ACTION_DOWN with no side
+        // button bit set, plus small natural tip jitter).
+        final existingCenter = tester.getCenter(
+          find.byKey(const ValueKey('obj_stylus-text-1')),
+        );
+        await stylusTapAt(
+          tester,
+          existingCenter,
+          buttons: 0,
+          jitter: const Offset(3, 2),
+        );
+
+        expect(page.objects.whereType<TextPageObject>().length, 1);
+        expect(find.byType(TextField), findsOneWidget);
+        final tf = tester.widget<TextField>(find.byType(TextField));
+        expect(tf.focusNode?.hasFocus, isTrue);
+        expect(tf.stylusHandwritingEnabled, isFalse);
+        expect(
+          tf.groupId,
+          equals(PageObjectsLayer.tapRegionGroupIdFor(existing.id)),
+        );
+
+        // Tapping again inside the already-selected TextPageObject with stylus
+        // still keeps exactly 1 TextPageObject and preserves focus.
+        await stylusTapAt(
+          tester,
+          existingCenter + const Offset(12, 8),
+          buttons: kStylusContact,
+        );
+        expect(page.objects.whereType<TextPageObject>().length, 1);
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).focusNode?.hasFocus,
+          isTrue,
+        );
+
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).flushSave(),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
+
+    testWidgets(
+      'tapping +, -, B, I on ObjectMiniToolbar with stylus while TextField is focused updates formatting and preserves text & focus',
+      (tester) async {
+        final tempDir = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('inknotes_stylus_toolbar_'),
+        );
+        addTearDown(() async {
+          await tester.runAsync(() async {
+            if (tempDir != null && await tempDir.exists()) {
+              await tempDir.delete(recursive: true);
+            }
+          });
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            appDirectoriesProvider.overrideWithValue(
+              AppDirectories(overrideRootDir: tempDir),
+            ),
+            screenWakeLockServiceProvider.overrideWithValue(
+              const NoopScreenWakeLockService(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const InkNotesApp(home: EditorScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(EditorScreen)),
+        )!;
+        final canvasState = tester.state<PageCanvasViewState>(
+          find.byType(PageCanvasView),
+        );
+        final page = canvasState.widget.notebookController.currentPage;
+
+        const textBox = TextPageObject(
+          id: 'stylus-text-fmt',
+          x: 160,
+          y: 260,
+          width: 240,
+          height: 84,
+          text: '',
+          fontSize: 16,
+        );
+        page.addObject(textBox);
+        container
+            .read(editorToolProvider.notifier)
+            .selectMode(EditorActiveMode.textBox);
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).flushSave(),
+        );
+        await tester.pump();
+
+        // Select via stylus tap and type text into the focused TextField.
+        await stylusTapAt(
+          tester,
+          tester.getCenter(find.byKey(const ValueKey('obj_stylus-text-fmt'))),
+        );
+        final tfFinder = find.byType(TextField);
+        expect(tfFinder, findsOneWidget);
+        await tester.enterText(tfFinder, 'Maxwell Equations');
+        await tester.pump();
+        expect(
+          tester.widget<TextField>(tfFinder).focusNode?.hasFocus,
+          isTrue,
+        );
+
+        // Tap '+' with stylus (buttons: 0) -> fontSize 16 -> 18, keeps focus.
+        await stylusTapAt(
+          tester,
+          tester.getCenter(find.byTooltip(l10n.objectFontIncrease)),
+          buttons: 0,
+        );
+        var updated = page.objectById(textBox.id)! as TextPageObject;
+        expect(updated.fontSize, 18.0);
+        expect(updated.text, 'Maxwell Equations');
+        expect(find.text('18'), findsOneWidget);
+        expect(
+          tester.widget<TextField>(tfFinder).focusNode?.hasFocus,
+          isTrue,
+        );
+
+        // Tap 'B' (Bold) with stylus -> isBold true, preserves text & focus.
+        await stylusTapAt(
+          tester,
+          tester.getCenter(find.byTooltip(l10n.objectBold)),
+          buttons: kStylusContact,
+          jitter: const Offset(2, -2),
+        );
+        updated = page.objectById(textBox.id)! as TextPageObject;
+        expect(updated.isBold, isTrue);
+        expect(updated.text, 'Maxwell Equations');
+        expect(
+          tester.widget<TextField>(tfFinder).focusNode?.hasFocus,
+          isTrue,
+        );
+
+        // Tap 'I' (Italic) with stylus -> isItalic true, preserves text & focus.
+        await stylusTapAt(
+          tester,
+          tester.getCenter(find.byTooltip(l10n.objectItalic)),
+          buttons: 0,
+        );
+        updated = page.objectById(textBox.id)! as TextPageObject;
+        expect(updated.isItalic, isTrue);
+        expect(updated.text, 'Maxwell Equations');
+        expect(
+          tester.widget<TextField>(tfFinder).focusNode?.hasFocus,
+          isTrue,
+        );
+
+        // Tap '-' with stylus -> fontSize 18 -> 16, still 1 object & focused.
+        await stylusTapAt(
+          tester,
+          tester.getCenter(find.byTooltip(l10n.objectFontDecrease)),
+          buttons: kStylusContact,
+        );
+        updated = page.objectById(textBox.id)! as TextPageObject;
+        expect(updated.fontSize, 16.0);
+        expect(updated.text, 'Maxwell Equations');
+        expect(page.objects.whereType<TextPageObject>().length, 1);
+        expect(
+          tester.widget<TextField>(tfFinder).focusNode?.hasFocus,
+          isTrue,
+        );
+
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).flushSave(),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
+
+    testWidgets(
+      'dragging TextPageObject resize handle with stylus while editing resizes cleanly, preserves text & focus, and spawns no duplicate',
+      (tester) async {
+        final tempDir = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('inknotes_stylus_resize_'),
+        );
+        addTearDown(() async {
+          await tester.runAsync(() async {
+            if (tempDir != null && await tempDir.exists()) {
+              await tempDir.delete(recursive: true);
+            }
+          });
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            appDirectoriesProvider.overrideWithValue(
+              AppDirectories(overrideRootDir: tempDir),
+            ),
+            screenWakeLockServiceProvider.overrideWithValue(
+              const NoopScreenWakeLockService(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const InkNotesApp(home: EditorScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final canvasState = tester.state<PageCanvasViewState>(
+          find.byType(PageCanvasView),
+        );
+        final page = canvasState.widget.notebookController.currentPage;
+
+        const textBox = TextPageObject(
+          id: 'stylus-text-resize',
+          x: 140,
+          y: 220,
+          width: 200,
+          height: 76,
+          text: 'Keep this text',
+        );
+        page.addObject(textBox);
+        container
+            .read(editorToolProvider.notifier)
+            .selectMode(EditorActiveMode.textBox);
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).flushSave(),
+        );
+        await tester.pump();
+
+        // Select via stylus tap so TextField is actively focused/editing.
+        await stylusTapAt(
+          tester,
+          tester.getCenter(find.byKey(const ValueKey('obj_stylus-text-resize'))),
+        );
+        final tfFinder = find.byType(TextField);
+        expect(tfFinder, findsOneWidget);
+        expect(
+          tester.widget<TextField>(tfFinder).focusNode?.hasFocus,
+          isTrue,
+        );
+
+        final resizeHandleFinder = find.byKey(
+          const ValueKey('resize_handle_stylus-text-resize'),
+        );
+        expect(resizeHandleFinder, findsOneWidget);
+
+        // Drag the resize handle by 24x20 screen px with stylus (note: < 36px
+        // Flutter kPanSlop for stylus, which previously failed to start!).
+        final handleCenter = tester.getCenter(resizeHandleFinder);
+        final resizeGesture = await tester.createGesture(
+          kind: PointerDeviceKind.stylus,
+          buttons: 0,
+        );
+        await resizeGesture.down(handleCenter);
+        await tester.pump();
+        await resizeGesture.moveBy(const Offset(12, 10));
+        await tester.pump();
+        await resizeGesture.moveBy(const Offset(12, 10));
+        await tester.pump();
+        await resizeGesture.up();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        final resized = page.objectById(textBox.id)! as TextPageObject;
+        expect(resized.width, greaterThan(textBox.width + 15.0));
+        expect(resized.height, greaterThan(textBox.height + 12.0));
+        expect(resized.text, 'Keep this text');
+        expect(page.objects.whereType<TextPageObject>().length, 1);
+        expect(
+          tester.widget<TextField>(tfFinder).focusNode?.hasFocus,
+          isTrue,
+        );
+
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).flushSave(),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
       },
     );
   });

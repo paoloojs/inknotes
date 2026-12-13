@@ -1,15 +1,26 @@
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/ink_engine/ink_engine.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../domain/advanced_lasso.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
 import '../../rendering/page_canvas_painters.dart';
 import '../../rendering/paper_template_painter.dart';
 import '../../rendering/pdf_page_layer.dart';
+import '../../rendering/shape_object_painter.dart';
 import '../../rendering/space_cut_overlay_painter.dart';
+import '../../state/canvas_host.dart';
+import '../../state/notebook_editor_controller.dart';
+import '../../state/tools/lasso_selection_controller.dart';
+import '../../state/viewport_controller.dart';
 import 'geometry_tool_overlay.dart';
 import 'page_objects_layer.dart';
 
@@ -241,19 +252,11 @@ class PageCardLayers extends StatelessWidget {
               ),
 
               // Layer 3: 120Hz active pen stroke / shape preview /
-              // eraser / lasso overlay isolated in its own RepaintBoundary
-              RepaintBoundary(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    size: pageSize,
-                    painter: ActiveOverlayPainter(
-                      controller: page.canvasController,
-                      isDarkBackground: page.isDarkBackground,
-                      includeHighlighter: false,
-                    ),
-                  ),
-                ),
-              ),
+              // eraser / lasso overlay isolated in its own RepaintBoundary.
+              // Hidden (zero paint cost) on the source page ONLY while the
+              // floating CrossPageLassoOverlayPainter renders that page's drag
+              // unclipped above all page cards.
+              _buildActiveOverlayLayer(pageSize),
 
               // Layer 3a: Live SpaceCut drag overlay & shifted strokes preview
               RepaintBoundary(
@@ -313,4 +316,699 @@ class PageCardLayers extends StatelessWidget {
       ),
     );
   }
+
+  Widget _buildActiveOverlayLayer(Size pageSize) {
+    final activeOverlayChild = RepaintBoundary(
+      child: IgnorePointer(
+        child: CustomPaint(
+          size: pageSize,
+          painter: ActiveOverlayPainter(
+            controller: page.canvasController,
+            isDarkBackground: page.isDarkBackground,
+            includeHighlighter: false,
+          ),
+        ),
+      ),
+    );
+
+    final overlayActiveListenable =
+        CrossPageLassoRegistry.overlayActiveListenableFor(
+      page.canvasController,
+    );
+    if (overlayActiveListenable == null) {
+      return activeOverlayChild;
+    }
+
+    return ValueListenableBuilder<bool>(
+      valueListenable: overlayActiveListenable,
+      child: activeOverlayChild,
+      builder: (context, isCrossPageDragActive, child) {
+        final suppressed = isCrossPageDragActive &&
+            CrossPageLassoRegistry.isOverlayPainting(page.canvasController);
+        return Visibility(
+          visible: !suppressed,
+          maintainState: true,
+          maintainAnimation: true,
+          maintainSize: true,
+          child: child!,
+        );
+      },
+    );
+  }
+}
+
+/// Coordinates cross-page Lasso drag preview state (`ValueNotifier`-driven,
+/// zero `setState`) and drop-target resolution for multi-page canvas views
+/// (`PageCanvasView` and `TwoPageSpreadView`).
+final class CrossPageLassoOverlayController {
+  final ValueNotifier<CrossPageLassoDragState?> dragState =
+      ValueNotifier<CrossPageLassoDragState?>(null);
+  final ValueNotifier<bool> isActive = ValueNotifier<bool>(false);
+
+  final Set<CanvasHost> _boundHosts = <CanvasHost>{};
+  bool _disposed = false;
+
+  static Rect2D _rectToRect2D(Rect r) =>
+      Rect2D(r.left, r.top, r.right, r.bottom);
+
+  static Transform2D _slotPageToWorld(PageSlot slot) =>
+      CrossPageLassoGeometry.pageToWorldTransform(
+        slotRect: _rectToRect2D(slot.rect),
+        pageWidth: slot.page.width,
+        pageHeight: slot.page.height,
+        rotationQuarterTurns: slot.page.rotationQuarterTurns,
+      );
+
+  static Transform2D _slotWorldToPage(PageSlot slot) =>
+      CrossPageLassoGeometry.worldToPageTransform(
+        slotRect: _rectToRect2D(slot.rect),
+        pageWidth: slot.page.width,
+        pageHeight: slot.page.height,
+        rotationQuarterTurns: slot.page.rotationQuarterTurns,
+      );
+
+  static PageSlot? _findSlotForHost(List<PageSlot> slots, CanvasHost host) {
+    for (final slot in slots) {
+      if (identical(slot.page.canvasController, host)) return slot;
+    }
+    return null;
+  }
+
+  static PageSlot? _findSlotByIndex(List<PageSlot> slots, int index) {
+    for (final slot in slots) {
+      if (slot.index == index) return slot;
+    }
+    return null;
+  }
+
+  /// Registers cross-page Lasso bindings for all pages in [notebook] (or the
+  /// specified [pages] subset). Safe to call repeatedly whenever page list or
+  /// layout mode changes.
+  void syncBindings({
+    required NotebookEditorController notebook,
+    required List<PageSlot> Function() slotsProvider,
+    Iterable<EditorPageSession>? pages,
+    bool enabled = true,
+  }) {
+    if (_disposed) return;
+    final targetPages = pages ?? notebook.pages;
+    final nextHosts = <CanvasHost>{};
+
+    for (final page in targetPages) {
+      final host = page.canvasController;
+      nextHosts.add(host);
+      final overlayEnabled = enabled && !page.isWhiteboard;
+      CrossPageLassoRegistry.bind(
+        host,
+        CrossPageLassoHostBinding(
+          owner: this,
+          isWhiteboard: page.isWhiteboard,
+          isOverlayActive: overlayEnabled,
+          overlayActiveListenable: overlayEnabled ? isActive : null,
+          onDragStateChanged: overlayEnabled
+              ? (state) => _handleDragStateChanged(state, slotsProvider)
+              : null,
+          onResolveDropTransfer: overlayEnabled
+              ? ({
+                  required Rect2D initialBounds,
+                  required Vec2 dragDelta,
+                  required List<Stroke> originalStrokes,
+                  required List<PageObject> originalObjects,
+                }) =>
+                    _resolveDropTransfer(
+                      notebook: notebook,
+                      sourceHost: host,
+                      slotsProvider: slotsProvider,
+                      initialBounds: initialBounds,
+                      dragDelta: dragDelta,
+                      originalStrokes: originalStrokes,
+                      originalObjects: originalObjects,
+                    )
+              : null,
+        ),
+      );
+    }
+
+    for (final oldHost in _boundHosts.difference(nextHosts)) {
+      CrossPageLassoRegistry.unbind(oldHost, owner: this);
+    }
+    _boundHosts
+      ..clear()
+      ..addAll(nextHosts);
+  }
+
+  void _handleDragStateChanged(
+    CrossPageLassoDragState? state,
+    List<PageSlot> Function() slotsProvider,
+  ) {
+    if (_disposed) return;
+    if (state == null) {
+      if (dragState.value != null) {
+        dragState.value = null;
+      }
+      if (isActive.value) {
+        isActive.value = false;
+      }
+      return;
+    }
+
+    int? hoveredTarget;
+    final slots = slotsProvider();
+    final sourceSlot = _findSlotForHost(slots, state.sourceHost);
+    if (sourceSlot != null && !state.selectionBounds.isEmpty) {
+      final draggedWorldBounds = CrossPageLassoGeometry.transformRectBounds(
+        pageRect: state.selectionBounds,
+        transform: state.liveTransform.compose(_slotPageToWorld(sourceSlot)),
+      );
+      final resolvedIdx = CrossPageLassoGeometry.resolveTargetSlotIndex(
+        sourceIndex: sourceSlot.index,
+        draggedWorldBounds: draggedWorldBounds,
+        candidates: <({int index, Rect2D rect})>[
+          for (final s in slots) (index: s.index, rect: _rectToRect2D(s.rect)),
+        ],
+      );
+      if (resolvedIdx != null && resolvedIdx != sourceSlot.index) {
+        hoveredTarget = resolvedIdx;
+      }
+    }
+
+    dragState.value = state.copyWith(
+      hoveredTargetPageIndex: hoveredTarget,
+      clearHoveredTarget: hoveredTarget == null,
+    );
+    if (!isActive.value) {
+      isActive.value = true;
+    }
+  }
+
+  bool _resolveDropTransfer({
+    required NotebookEditorController notebook,
+    required CanvasHost sourceHost,
+    required List<PageSlot> Function() slotsProvider,
+    required Rect2D initialBounds,
+    required Vec2 dragDelta,
+    required List<Stroke> originalStrokes,
+    required List<PageObject> originalObjects,
+  }) {
+    if (_disposed || initialBounds.isEmpty) return false;
+    final slots = slotsProvider();
+    final sourceSlot = _findSlotForHost(slots, sourceHost);
+    if (sourceSlot == null) return false;
+
+    final liveTranslation = Transform2D.translation(dragDelta.x, dragDelta.y);
+    final sourceToWorld = _slotPageToWorld(sourceSlot);
+    final draggedWorldBounds = CrossPageLassoGeometry.transformRectBounds(
+      pageRect: initialBounds,
+      transform: liveTranslation.compose(sourceToWorld),
+    );
+
+    final targetIndex = CrossPageLassoGeometry.resolveTargetSlotIndex(
+      sourceIndex: sourceSlot.index,
+      draggedWorldBounds: draggedWorldBounds,
+      candidates: <({int index, Rect2D rect})>[
+        for (final s in slots) (index: s.index, rect: _rectToRect2D(s.rect)),
+      ],
+    );
+    if (targetIndex == null || targetIndex == sourceSlot.index) {
+      return false;
+    }
+
+    final targetSlot = _findSlotByIndex(slots, targetIndex);
+    if (targetSlot == null) return false;
+
+    final sourceToTarget = liveTranslation
+        .compose(sourceToWorld)
+        .compose(_slotWorldToPage(targetSlot));
+
+    return notebook.transferLassoSelectionAcrossPages(
+      sourcePageIndex: sourceSlot.index,
+      targetPageIndex: targetSlot.index,
+      sourceToTargetTransform: sourceToTarget,
+      originalStrokesOverride: originalStrokes,
+      originalObjectsOverride: originalObjects,
+    );
+  }
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    for (final host in _boundHosts) {
+      CrossPageLassoRegistry.unbind(host, owner: this);
+    }
+    _boundHosts.clear();
+    dragState.dispose();
+    isActive.dispose();
+  }
+}
+
+/// Viewport-sized floating painter rendering an active Lasso translation drag
+/// **above all page cards** (unclipped by source page `ClipRect`) in world/strip
+/// or two-page spread coordinates.
+///
+/// Replays the source page's cached `ui.Picture` (`obtainLassoPicture`) in O(1)
+/// per frame with zero committed-layer repaints and zero `setState()`.
+final class CrossPageLassoOverlayPainter extends CustomPainter {
+  CrossPageLassoOverlayPainter({
+    required this.dragStateListenable,
+    required this.transformListenable,
+    required this.transformProvider,
+    required this.slotsProvider,
+  }) : super(
+          repaint: Listenable.merge(<Listenable>[
+            dragStateListenable,
+            transformListenable,
+          ]),
+        );
+
+  final ValueListenable<CrossPageLassoDragState?> dragStateListenable;
+  final Listenable transformListenable;
+  final Matrix4 Function() transformProvider;
+  final List<PageSlot> Function() slotsProvider;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final state = dragStateListenable.value;
+    if (state == null) return;
+
+    final slots = slotsProvider();
+    PageSlot? sourceSlot;
+    PageSlot? hoveredTargetSlot;
+    for (final slot in slots) {
+      if (identical(slot.page.canvasController, state.sourceHost)) {
+        sourceSlot = slot;
+      }
+      if (state.hoveredTargetPageIndex != null &&
+          slot.index == state.hoveredTargetPageIndex) {
+        hoveredTargetSlot = slot;
+      }
+    }
+    if (sourceSlot == null) return;
+
+    final zoom = state.zoomHint.clamp(0.5, 3.0);
+    final pageToWorld = CrossPageLassoGeometry.pageToWorldTransform(
+      slotRect: Rect2D(
+        sourceSlot.rect.left,
+        sourceSlot.rect.top,
+        sourceSlot.rect.right,
+        sourceSlot.rect.bottom,
+      ),
+      pageWidth: sourceSlot.page.width,
+      pageHeight: sourceSlot.page.height,
+      rotationQuarterTurns: sourceSlot.page.rotationQuarterTurns,
+    );
+    final combinedMatrix =
+        _transform2DToMatrix4(state.liveTransform.compose(pageToWorld));
+
+    canvas.save();
+    canvas.transform(transformProvider().storage);
+
+    // 1. Subtle drop-target highlight when hovering over a different page.
+    if (hoveredTargetSlot != null) {
+      const targetAccent = Color(0xFF2563EB);
+      canvas.drawRect(
+        hoveredTargetSlot.rect,
+        Paint()
+          ..color = targetAccent.withValues(alpha: 0.05)
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawRect(
+        hoveredTargetSlot.rect,
+        Paint()
+          ..color = targetAccent.withValues(alpha: 0.72)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (2.5 / zoom).clamp(1.2, 4.5),
+      );
+    }
+
+    // 2. Dragged PageObjects outside the source page's ClipRect (inside the
+    //    source page, PageObjectsLayer already renders the live widgets).
+    if (state.draggedObjects.isNotEmpty) {
+      canvas.save();
+      canvas.clipRect(sourceSlot.rect, clipOp: ui.ClipOp.difference);
+      canvas.transform(combinedMatrix);
+      final isDarkBg = sourceSlot.page.isDarkBackground;
+      for (final obj in state.draggedObjects) {
+        _paintFloatingPageObjectPreview(
+          canvas,
+          obj,
+          isDarkBackground: isDarkBg,
+        );
+      }
+      canvas.restore();
+    }
+
+    // 3. Dragged strokes (O(1) cached ui.Picture) + selection dashed frame
+    //    painted unclipped above all pages.
+    canvas.save();
+    canvas.transform(combinedMatrix);
+
+    if (state.draggedStrokes.isNotEmpty) {
+      final lassoPicture = state.sourceHost.inkCache.obtainLassoPicture(
+        state.draggedStrokes,
+        isDarkBackground: sourceSlot.page.isDarkBackground,
+      );
+      canvas.drawPicture(lassoPicture);
+    }
+
+    if (!state.selectionBounds.isEmpty) {
+      _paintSelectionFrame(canvas, state, zoom: zoom);
+    }
+
+    canvas.restore();
+    canvas.restore();
+  }
+
+  static void _paintSelectionFrame(
+    Canvas canvas,
+    CrossPageLassoDragState state, {
+    required double zoom,
+  }) {
+    final isAllLocked =
+        state.allObjectsLocked && state.draggedStrokes.isEmpty;
+    final accentColor = isAllLocked
+        ? const Color(0xFFF59E0B)
+        : const Color(0xFF2563EB);
+    final frame = AdvancedLassoEngine.selectionFrameRect(state.selectionBounds);
+    final rect = Rect.fromLTRB(frame.left, frame.top, frame.right, frame.bottom);
+    final boxPath = ui.Path()
+      ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(6)));
+
+    canvas.drawPath(
+      boxPath,
+      Paint()
+        ..color = accentColor.withValues(alpha: 0.06)
+        ..style = PaintingStyle.fill,
+    );
+    _drawDashedPath(
+      canvas,
+      boxPath,
+      Paint()
+        ..color = accentColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = (1.4 / zoom).clamp(0.8, 2.5)
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+    final handleRadius = AdvancedLassoEngine.handleVisualRadiusForZoom(zoom);
+    final handleStroke = (1.8 / zoom).clamp(0.8, 3.0);
+
+    for (final corner in const <LassoHandleKind>[
+      LassoHandleKind.topLeft,
+      LassoHandleKind.topRight,
+      LassoHandleKind.bottomRight,
+      LassoHandleKind.bottomLeft,
+    ]) {
+      final pos = AdvancedLassoEngine.handlePosition(
+        state.selectionBounds,
+        corner,
+        zoom: zoom,
+      );
+      _drawHandleDot(
+        canvas,
+        Offset(pos.x, pos.y),
+        radius: handleRadius,
+        fill: accentColor,
+        border: Colors.white,
+        strokeWidth: handleStroke,
+      );
+    }
+
+    if (state.hasLockedObjects) {
+      _drawHandleDot(
+        canvas,
+        Offset(frame.right, frame.top),
+        radius: handleRadius * 1.25,
+        fill: const Color(0xFFF59E0B),
+        border: Colors.white,
+        strokeWidth: handleStroke * 0.85,
+      );
+    }
+  }
+
+  static void _paintFloatingPageObjectPreview(
+    Canvas canvas,
+    PageObject obj, {
+    required bool isDarkBackground,
+  }) {
+    final rect = Rect.fromLTWH(obj.x, obj.y, obj.width, obj.height);
+    if (obj is ShapePageObject) {
+      ShapeVectorPainter.drawShapeObject(
+        canvas,
+        obj,
+        bounds: rect,
+        isDarkBackground: isDarkBackground,
+        applyRotation: true,
+      );
+      return;
+    }
+
+    canvas.save();
+    if (obj.rotationRadians != 0.0) {
+      final c = rect.center;
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(obj.rotationRadians);
+      canvas.translate(-c.dx, -c.dy);
+    }
+
+    switch (obj) {
+      case ShapePageObject _:
+        break;
+      case TextPageObject t:
+        final color = Color(t.resolvedColorArgb(isDarkBackground: isDarkBackground));
+        final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(4));
+        canvas.drawRRect(
+          rrect,
+          Paint()
+            ..color = color.withValues(alpha: 0.06)
+            ..style = PaintingStyle.fill,
+        );
+        canvas.drawRRect(
+          rrect,
+          Paint()
+            ..color = color.withValues(alpha: 0.35)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.0,
+        );
+        if (t.text.isNotEmpty) {
+          final tp = TextPainter(
+            text: TextSpan(
+              text: t.text,
+              style: TextStyle(
+                color: color,
+                fontSize: t.fontSize,
+                fontWeight: t.isBold ? FontWeight.w700 : FontWeight.w400,
+                fontStyle: t.isItalic ? FontStyle.italic : FontStyle.normal,
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+            textAlign: switch (t.align) {
+              TextObjectAlign.left => TextAlign.left,
+              TextObjectAlign.center => TextAlign.center,
+              TextObjectAlign.right => TextAlign.right,
+            },
+          )..layout(maxWidth: math.max(8.0, rect.width - 12.0));
+          canvas.save();
+          canvas.clipRect(rect);
+          tp.paint(canvas, Offset(rect.left + 6.0, rect.top + 6.0));
+          canvas.restore();
+        }
+      case StickyNotePageObject sn:
+        final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(8));
+        canvas.drawRRect(
+          rrect,
+          Paint()..color = Color(sn.noteColor.fillArgb),
+        );
+        canvas.drawRRect(
+          rrect,
+          Paint()
+            ..color = Color(sn.noteColor.borderArgb)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5,
+        );
+        if (sn.text.isNotEmpty) {
+          final tp = TextPainter(
+            text: TextSpan(
+              text: sn.text,
+              style: TextStyle(
+                color: const Color(0xFF1E293B),
+                fontSize: sn.fontSize,
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout(maxWidth: math.max(8.0, rect.width - 16.0));
+          canvas.save();
+          canvas.clipRect(rect);
+          tp.paint(canvas, Offset(rect.left + 8.0, rect.top + 8.0));
+          canvas.restore();
+        }
+      case ImagePageObject _:
+        final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
+        canvas.drawRRect(
+          rrect,
+          Paint()
+            ..color = const Color(0xFF2563EB).withValues(alpha: 0.12)
+            ..style = PaintingStyle.fill,
+        );
+        canvas.drawRRect(
+          rrect,
+          Paint()
+            ..color = const Color(0xFF2563EB).withValues(alpha: 0.7)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5,
+        );
+      case EquationPageObject eq:
+        final color = Color(eq.resolvedColorArgb(isDarkBackground: isDarkBackground));
+        final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
+        canvas.drawRRect(
+          rrect,
+          Paint()
+            ..color = color.withValues(alpha: 0.08)
+            ..style = PaintingStyle.fill,
+        );
+        canvas.drawRRect(
+          rrect,
+          Paint()
+            ..color = color.withValues(alpha: 0.45)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.0,
+        );
+        if (eq.latex.isNotEmpty) {
+          final tp = TextPainter(
+            text: TextSpan(
+              text: eq.latex,
+              style: TextStyle(
+                color: color,
+                fontSize: (eq.fontSizePt * 0.72).clamp(10.0, 26.0),
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+            maxLines: 2,
+          )..layout(maxWidth: math.max(8.0, rect.width - 12.0));
+          canvas.save();
+          canvas.clipRect(rect);
+          tp.paint(
+            canvas,
+            Offset(
+              rect.left + math.max(6.0, (rect.width - tp.width) * 0.5),
+              rect.top + math.max(4.0, (rect.height - tp.height) * 0.5),
+            ),
+          );
+          canvas.restore();
+        }
+      case TapePageObject tape:
+        final color = Color(tape.colorArgb);
+        final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(4));
+        canvas.drawRRect(
+          rrect,
+          Paint()
+            ..color = color.withValues(alpha: tape.isRevealed ? 0.22 : 0.92)
+            ..style = PaintingStyle.fill,
+        );
+        canvas.drawRRect(
+          rrect,
+          Paint()
+            ..color = color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5,
+        );
+      case InternalLinkPageObject link:
+        final color = Color(link.colorArgb);
+        final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(14));
+        canvas.drawRRect(
+          rrect,
+          Paint()
+            ..color = color.withValues(alpha: 0.14)
+            ..style = PaintingStyle.fill,
+        );
+        canvas.drawRRect(
+          rrect,
+          Paint()
+            ..color = color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4,
+        );
+        if (link.label.isNotEmpty) {
+          final tp = TextPainter(
+            text: TextSpan(
+              text: link.label,
+              style: TextStyle(
+                color: color,
+                fontSize: 12.0,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+            maxLines: 1,
+          )..layout(maxWidth: math.max(8.0, rect.width - 16.0));
+          canvas.save();
+          canvas.clipRect(rect);
+          tp.paint(
+            canvas,
+            Offset(
+              rect.left + 8.0,
+              rect.top + math.max(2.0, (rect.height - tp.height) * 0.5),
+            ),
+          );
+          canvas.restore();
+        }
+    }
+
+    canvas.restore();
+  }
+
+  static Float64List _transform2DToMatrix4(Transform2D t) =>
+      Float64List.fromList(<double>[
+        t.a, t.b, 0.0, 0.0,
+        t.c, t.d, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0,
+        t.tx, t.ty, 0.0, 1.0,
+      ]);
+
+  static void _drawHandleDot(
+    Canvas canvas,
+    Offset center, {
+    required double radius,
+    required Color fill,
+    required Color border,
+    required double strokeWidth,
+  }) {
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = fill
+        ..style = PaintingStyle.fill
+        ..isAntiAlias = true,
+    );
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = border
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..isAntiAlias = true,
+    );
+  }
+
+  static void _drawDashedPath(Canvas canvas, ui.Path source, Paint paint) {
+    const dashLen = 6.0;
+    const gapLen = 4.0;
+    for (final metric in source.computeMetrics()) {
+      var dist = 0.0;
+      while (dist < metric.length) {
+        final end = (dist + dashLen).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(dist, end), paint);
+        dist += dashLen + gapLen;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CrossPageLassoOverlayPainter oldDelegate) =>
+      oldDelegate.dragStateListenable != dragStateListenable ||
+      oldDelegate.transformListenable != transformListenable ||
+      oldDelegate.slotsProvider != slotsProvider;
 }

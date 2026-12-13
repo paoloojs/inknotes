@@ -106,6 +106,7 @@ final class LassoGestureSession implements GestureSession {
       _subState == _LassoSubState.rotate;
 
   void clearVisualPreview() {
+    CrossPageLassoRegistry.clearDragState(host);
     _trail.clear();
     _rectPreview = null;
     _drawStartPos = null;
@@ -154,6 +155,7 @@ final class LassoGestureSession implements GestureSession {
       case _LassoSubState.drag:
       case _LassoSubState.resize:
       case _LassoSubState.rotate:
+        CrossPageLassoRegistry.clearDragState(host);
         if (_transformOriginalObjects.isNotEmpty) {
           host.pageObjects.onUpdateObjectsForLasso
               ?.call(_transformOriginalObjects);
@@ -201,6 +203,10 @@ final class LassoGestureSession implements GestureSession {
         for (final id in currentSel.objectIds)
           if (objectsById[id] case final obj? when !obj.isLocked) obj,
       ];
+    }
+
+    if (subState == _LassoSubState.drag) {
+      _notifyCrossPageDragOverlay();
     }
 
     host.bumpCommittedLayer();
@@ -278,7 +284,28 @@ final class LassoGestureSession implements GestureSession {
     _dragDelta = pagePos - start;
     _liveTransform = Transform2D.translation(_dragDelta.x, _dragDelta.y);
     _applyLiveObjectsTransform();
+    _notifyCrossPageDragOverlay();
     host.notifyActiveLayer();
+  }
+
+  void _notifyCrossPageDragOverlay() {
+    if (_subState != _LassoSubState.drag) return;
+    final currentSel = selectionController.selection;
+    if (currentSel.isEmpty) return;
+    CrossPageLassoRegistry.notifyDragState(
+      host,
+      CrossPageLassoDragState(
+        sourceHost: host,
+        selectionBounds: _transformInitialBounds,
+        dragDelta: _dragDelta,
+        liveTransform: _liveTransform,
+        draggedStrokes: _transformOriginalStrokes,
+        draggedObjects: _transformOriginalObjects,
+        zoomHint: selectionController.zoomHint,
+        hasLockedObjects: currentSel.hasLockedObjects,
+        allObjectsLocked: currentSel.allObjectsLocked,
+      ),
+    );
   }
 
   void _updateResize(Vec2 pagePos) {
@@ -317,16 +344,14 @@ final class LassoGestureSession implements GestureSession {
   }
 
   void _finishTransform() {
-    final matrix = _liveTransform;
+    final subState = _subState;
+    var effectiveMatrix = _liveTransform;
+    final delta = _dragDelta;
+    final initialBounds = _transformInitialBounds;
     final origStrokes = _transformOriginalStrokes;
     final origObjects = _transformOriginalObjects;
 
-    final isIdentity = (matrix.a - 1.0).abs() < 1e-4 &&
-        matrix.b.abs() < 1e-4 &&
-        matrix.c.abs() < 1e-4 &&
-        (matrix.d - 1.0).abs() < 1e-4 &&
-        matrix.tx.abs() < 0.25 &&
-        matrix.ty.abs() < 0.25;
+    CrossPageLassoRegistry.clearDragState(host);
 
     _hiddenStrokeIds.clear();
     _transformOriginalStrokes = const <Stroke>[];
@@ -337,19 +362,54 @@ final class LassoGestureSession implements GestureSession {
     _dragDelta = Vec2.zero;
     _liveRotationDegrees = null;
 
+    if (subState == _LassoSubState.drag &&
+        (origStrokes.isNotEmpty || origObjects.isNotEmpty)) {
+      final binding = CrossPageLassoRegistry.bindingFor(host);
+      final transferred = binding?.onResolveDropTransfer?.call(
+            initialBounds: initialBounds,
+            dragDelta: delta,
+            originalStrokes: origStrokes,
+            originalObjects: origObjects,
+          ) ??
+          false;
+      if (transferred) {
+        host.inkCache.releaseLassoPicture();
+        return;
+      }
+
+      if (!(binding?.isWhiteboard ?? false) && !initialBounds.isEmpty) {
+        final safeDelta = CrossPageLassoGeometry.clampOutOfBoundsDragDelta(
+          initialBounds: initialBounds,
+          dragDelta: delta,
+          pageWidth: host.document.pageWidth,
+          pageHeight: host.document.pageHeight,
+        );
+        if (safeDelta != delta) {
+          effectiveMatrix = Transform2D.translation(safeDelta.x, safeDelta.y);
+        }
+      }
+    }
+
+    final isIdentity = (effectiveMatrix.a - 1.0).abs() < 1e-4 &&
+        effectiveMatrix.b.abs() < 1e-4 &&
+        effectiveMatrix.c.abs() < 1e-4 &&
+        (effectiveMatrix.d - 1.0).abs() < 1e-4 &&
+        effectiveMatrix.tx.abs() < 0.25 &&
+        effectiveMatrix.ty.abs() < 0.25;
+
     if (!isIdentity && (origStrokes.isNotEmpty || origObjects.isNotEmpty)) {
       if (origObjects.isEmpty) {
         host.document.transformStrokes(
           origStrokes.map((s) => s.id),
-          matrix,
+          effectiveMatrix,
         );
       } else {
         final afterStrokes = <Stroke>[
-          for (final s in origStrokes) s.transformed(matrix),
+          for (final s in origStrokes) s.transformed(effectiveMatrix),
         ];
         final afterObjects = <PageObject>[
           for (final o in origObjects)
-            AdvancedLassoEngine.transformPageObject(o, matrix),
+            AdvancedLassoEngine.transformPageObject(o, effectiveMatrix),
         ];
         // Apply final stroke & object transforms atomically in one Undo/Redo step.
         if (afterStrokes.isNotEmpty) {

@@ -78,6 +78,8 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     with TickerProviderStateMixin {
   late final ViewportController _viewport;
   late final InputRouter _inputRouter;
+  final CrossPageLassoOverlayController _crossPageLasso =
+      CrossPageLassoOverlayController();
   final ValueNotifier<int> _cullingVersion = ValueNotifier<int>(0);
   Set<String> _lastRenderedSlotIds = const <String>{};
   final Set<int> _activeTouchPointers = <int>{};
@@ -120,6 +122,27 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     _inputRouter.activeGesturePageId.addListener(_onActiveGesturePageChanged);
     _inputRouter.isMousePanning.addListener(_onMousePanningChanged);
     widget.zoomNotifier.addListener(_onZoomChanged);
+    _notebook.addListener(_syncCrossPageLassoBindings);
+    _syncCrossPageLassoBindings();
+  }
+
+  void _syncCrossPageLassoBindings() {
+    _crossPageLasso.syncBindings(
+      notebook: _notebook,
+      slotsProvider: () => _viewport.layout.slots,
+      enabled: !_notebook.isWhiteboard,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant PageCanvasView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.notebookController != widget.notebookController) {
+      oldWidget.notebookController
+          .removeListener(_syncCrossPageLassoBindings);
+      widget.notebookController.addListener(_syncCrossPageLassoBindings);
+      _syncCrossPageLassoBindings();
+    }
   }
 
   void _onViewportCullingChanged() {
@@ -240,6 +263,8 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
         .removeListener(_onViewportInteractingChanged);
     _inputRouter.activeGesturePageId.removeListener(_onActiveGesturePageChanged);
     _inputRouter.isMousePanning.removeListener(_onMousePanningChanged);
+    _notebook.removeListener(_syncCrossPageLassoBindings);
+    _crossPageLasso.dispose();
     _cullingVersion.dispose();
     widget.zoomNotifier.removeListener(_onZoomChanged);
     for (final page in _notebook.pages) {
@@ -506,14 +531,40 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
             canvasSurface = Container(
               color: Theme.of(context).scaffoldBackgroundColor,
               child: ClipRect(
-                child: ListenableBuilder(
-                  listenable: _viewport,
-                  child: stripContent,
-                  builder: (context, child) => Transform(
-                    transform: _viewport.transformMatrix,
-                    alignment: Alignment.topLeft,
-                    child: child,
-                  ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ListenableBuilder(
+                      listenable: _viewport,
+                      child: stripContent,
+                      builder: (context, child) => Transform(
+                        transform: _viewport.transformMatrix,
+                        alignment: Alignment.topLeft,
+                        child: child,
+                      ),
+                    ),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: _crossPageLasso.isActive,
+                      builder: (context, isActive, _) {
+                        if (!isActive) return const SizedBox.shrink();
+                        return IgnorePointer(
+                          child: RepaintBoundary(
+                            child: CustomPaint(
+                              key: const Key('cross_page_lasso_overlay'),
+                              size: size,
+                              painter: CrossPageLassoOverlayPainter(
+                                dragStateListenable: _crossPageLasso.dragState,
+                                transformListenable: _viewport,
+                                transformProvider: () =>
+                                    _viewport.transformMatrix,
+                                slotsProvider: () => _viewport.layout.slots,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
               ),
             );

@@ -20,6 +20,7 @@ import 'notebook/notebook_autosave_coordinator.dart';
 import 'notebook/notebook_hydration_coordinator.dart';
 import 'notebook/notebook_page_operations.dart';
 import 'notebook/notebook_pdf_coordinator.dart';
+import 'tools/lasso_selection_controller.dart';
 
 export 'notebook/notebook_autosave_coordinator.dart' show NotebookSaveStatus;
 export 'notebook/notebook_hydration_coordinator.dart'
@@ -192,6 +193,212 @@ final class NotebookEditorController extends ChangeNotifier {
     notifyListeners();
     return true;
   }
+
+  /// Atomically transfers the active Lasso selection (strokes and unlocked
+  /// [PageObject]s) from [sourcePageIndex] to [targetPageIndex] using
+  /// [sourceToTargetTransform] (or a pure translation [targetOffset] when
+  /// omitted), clamping the landed bounds safely inside non-whiteboard target
+  /// pages.
+  ///
+  /// Locked objects remain untouched on the source page. Both source and target
+  /// pages record single atomic Undo/Redo entries, bump their ink/sidecar
+  /// revisions for autosave, and [targetPageIndex] becomes active with the
+  /// transferred elements immediately selected (without triggering a jarring
+  /// scroll jump).
+  bool transferLassoSelectionAcrossPages({
+    required int sourcePageIndex,
+    required int targetPageIndex,
+    Transform2D? sourceToTargetTransform,
+    Vec2 targetOffset = Vec2.zero,
+    List<Stroke>? originalStrokesOverride,
+    List<PageObject>? originalObjectsOverride,
+  }) {
+    if (sourcePageIndex < 0 ||
+        sourcePageIndex >= _pages.length ||
+        targetPageIndex < 0 ||
+        targetPageIndex >= _pages.length ||
+        sourcePageIndex == targetPageIndex) {
+      return false;
+    }
+
+    final sourcePage = _pages[sourcePageIndex];
+    final targetPage = _pages[targetPageIndex];
+    final sourceCc = sourcePage.canvasController;
+    final targetCc = targetPage.canvasController;
+    final sourceDoc = sourceCc.document;
+    final targetDoc = targetCc.document;
+
+    final origStrokes = <Stroke>[];
+    if (originalStrokesOverride != null) {
+      for (final s in originalStrokesOverride) {
+        if (sourceDoc.strokeById(s.id) != null) {
+          origStrokes.add(s);
+        }
+      }
+    } else {
+      for (final id in sourceCc.advancedLassoSelection.strokeIds) {
+        final s = sourceDoc.strokeById(id);
+        if (s != null) origStrokes.add(s);
+      }
+    }
+
+    final origObjects = <PageObject>[];
+    if (originalObjectsOverride != null) {
+      for (final o in originalObjectsOverride) {
+        if (!o.isLocked && sourcePage.objectById(o.id) != null) {
+          origObjects.add(o);
+        }
+      }
+    } else {
+      for (final id in sourceCc.advancedLassoSelection.objectIds) {
+        final o = sourcePage.objectById(id);
+        if (o != null && !o.isLocked) origObjects.add(o);
+      }
+    }
+
+    if (origStrokes.isEmpty && origObjects.isEmpty) return false;
+
+    origStrokes.sort((a, b) => a.zIndex.compareTo(b.zIndex));
+    origObjects.sort((a, b) => a.zIndex.compareTo(b.zIndex));
+
+    final baseTransform = sourceToTargetTransform ??
+        Transform2D.translation(targetOffset.x, targetOffset.y);
+
+    var landedBounds = Rect2D.empty;
+    for (final s in origStrokes) {
+      landedBounds = landedBounds.union(s.transformed(baseTransform).bounds);
+    }
+    for (final o in origObjects) {
+      landedBounds = landedBounds.union(
+        AdvancedLassoEngine.transformPageObject(o, baseTransform).rotatedBounds,
+      );
+    }
+
+    var finalTransform = baseTransform;
+    if (!targetPage.isWhiteboard && !landedBounds.isEmpty) {
+      final clampFix = CrossPageLassoGeometry.clampBoundsDeltaInsidePage(
+        bounds: landedBounds,
+        pageWidth: targetPage.width,
+        pageHeight: targetPage.height,
+      );
+      if (clampFix != Vec2.zero) {
+        finalTransform = baseTransform.compose(
+          Transform2D.translation(clampFix.x, clampFix.y),
+        );
+      }
+    }
+
+    if (!targetPage.isHydrated) {
+      unawaited(ensurePageLoaded(targetPageIndex));
+    }
+
+    final transferredStrokes = <Stroke>[
+      for (final s in origStrokes)
+        s.transformed(finalTransform).copyWith(
+              id: targetDoc.strokeById(s.id) == null ? s.id : _uuid.v4(),
+              zIndex: targetDoc.allocateZIndex(),
+            ),
+    ];
+
+    var nextObjZ = targetPage.nextObjectZIndex();
+    final transferredObjects = <PageObject>[
+      for (final o in origObjects)
+        _copyPageObjectWithIdAndZIndex(
+          AdvancedLassoEngine.transformPageObject(
+            o.copyWithLocked(false),
+            finalTransform,
+          ),
+          id: targetPage.objectById(o.id) == null ? o.id : _uuid.v4(),
+          zIndex: nextObjZ++,
+        ),
+    ];
+
+    final sourceStrokeIds = <String>[for (final s in origStrokes) s.id];
+    final sourceObjectIds = <String>[for (final o in origObjects) o.id];
+    final targetStrokeIds = <String>[for (final s in transferredStrokes) s.id];
+    final targetObjectIds = <String>[for (final o in transferredObjects) o.id];
+
+    // 1. Clear source selection and remove strokes + unlocked objects in ONE
+    //    atomic Undo/Redo step (reverting restores exact pre-drag snapshots).
+    sourceCc.clearLassoSelection();
+    if (origObjects.isEmpty) {
+      sourceDoc.removeStrokes(sourceStrokeIds);
+    } else {
+      final restoredSourceObjects = List<PageObject>.unmodifiable(origObjects);
+      sourceDoc.removeStrokesWithCustomAction(
+        strokeIds: sourceStrokeIds,
+        onApply: () {
+          sourcePage.removeObjectsByIds(sourceObjectIds);
+        },
+        onRevert: () {
+          sourcePage.restoreObjects(restoredSourceObjects);
+        },
+      );
+    }
+    sourceCc.diagnostics.value = sourceCc.diagnostics.value.copyWith(
+      strokeCount: sourceDoc.strokeCount,
+      cacheRebuilds: sourceCc.inkCache.rebuildCount + 1,
+    );
+    sourceCc.bumpCommittedLayer();
+    sourceCc.notifyActiveLayer();
+    sourceCc.notifyToolbar();
+
+    // 2. Insert transformed strokes + objects onto target page in ONE atomic
+    //    Undo/Redo step and activate the transferred Lasso selection.
+    targetDoc.executeCustomAction(
+      onApply: () {
+        if (transferredStrokes.isNotEmpty) {
+          targetDoc.insertStrokesInternal(transferredStrokes);
+        }
+        if (transferredObjects.isNotEmpty) {
+          targetPage.restoreObjects(transferredObjects);
+        }
+      },
+      onRevert: () {
+        if (targetStrokeIds.isNotEmpty) {
+          targetDoc.removeStrokeIdsInternal(targetStrokeIds);
+        }
+        if (targetObjectIds.isNotEmpty) {
+          targetPage.removeObjectsByIds(targetObjectIds);
+        }
+      },
+    );
+    targetCc.setLassoSelection(
+      strokeIds: targetStrokeIds,
+      objectIds: targetObjectIds,
+    );
+    targetCc.diagnostics.value = targetCc.diagnostics.value.copyWith(
+      strokeCount: targetDoc.strokeCount,
+      cacheRebuilds: targetCc.inkCache.rebuildCount + 1,
+    );
+    targetCc.bumpCommittedLayer();
+    targetCc.notifyToolbar();
+
+    // 3. Switch active page smoothly without jumping the camera or flushing
+    //    the newly dirtied pages prematurely.
+    if (_currentPageIndex != targetPageIndex) {
+      _currentPageIndex = targetPageIndex;
+      _autosave.persistLastOpenedPageIndexIfChanged();
+      unawaited(ensureWindowLoaded(targetPageIndex));
+    }
+    notifyListeners();
+    return true;
+  }
+
+  static PageObject _copyPageObjectWithIdAndZIndex(
+    PageObject obj, {
+    required String id,
+    required int zIndex,
+  }) =>
+      switch (obj) {
+        ShapePageObject s => s.copyWith(id: id, zIndex: zIndex),
+        TextPageObject t => t.copyWith(id: id, zIndex: zIndex),
+        ImagePageObject img => img.copyWith(id: id, zIndex: zIndex),
+        StickyNotePageObject sn => sn.copyWith(id: id, zIndex: zIndex),
+        EquationPageObject eq => eq.copyWith(id: id, zIndex: zIndex),
+        TapePageObject tape => tape.copyWith(id: id, zIndex: zIndex),
+        InternalLinkPageObject link => link.copyWith(id: id, zIndex: zIndex),
+      };
 
   /// Loads persisted notebook metadata, local `source.pdf`, and lightweight page
   /// stubs instantly; hydrates `.ink` and `.json` sidecars lazily ONLY for the

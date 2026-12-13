@@ -143,6 +143,9 @@ final class InputRouter {
   void claimObjectPointer(int pointerId, {int? pageIndex}) {
     viewport.stopFling();
     _objectClaimedPointers.add(pointerId);
+    if (_pendingSpawnPointerId == pointerId) {
+      _cancelPendingSpawn();
+    }
     if (pageIndex != null && pageIndex != notebook.currentPageIndex) {
       notebook.setCurrentPageIndexFromScroll(pageIndex);
     }
@@ -167,66 +170,89 @@ final class InputRouter {
     return false;
   }
 
+  /// Returns the topmost persisted [PageObject] on [page] whose oriented
+  /// bounding box (inflated by [inflate]) contains [pagePos], or `null`.
+  PageObject? hitTestObject(
+    EditorPageSession page,
+    Vec2 pagePos, {
+    double inflate = 8.0,
+  }) {
+    PageObject? best;
+    for (var i = page.objects.length - 1; i >= 0; i--) {
+      final obj = page.objects[i];
+      if (!obj.containsPoint(pagePos, inflate: inflate)) continue;
+      if (best == null || obj.zIndex > best.zIndex) {
+        best = obj;
+      }
+    }
+    return best;
+  }
+
   /// Returns true if [pagePos] hits any persisted object (respecting rotation),
   /// the selected object's mini-toolbar, or its zoom-invariant resize/rotation
   /// handles.
   bool hitsAnyObject(EditorPageSession page, Vec2 pagePos) {
+    if (hitTestObject(page, pagePos) != null) {
+      return true;
+    }
     final selectedId = readSelectedObjectId();
+    if (selectedId == null) return false;
     final pt = Offset(pagePos.x, pagePos.y);
+    final isUnbounded = page.isWhiteboard;
     for (final obj in page.objects) {
-      if (obj.containsPoint(pagePos, inflate: 8.0)) {
-        return true;
-      }
-      if (obj.id == selectedId) {
-        final toolbarRect = PageObjectsLayer.toolbarRectFor(
+      if (obj.id != selectedId) continue;
+
+      final toolbarRect = PageObjectsLayer.toolbarRectFor(
+        obj,
+        page.width,
+        page.height,
+        unbounded: isUnbounded,
+      ).inflate(12.0);
+      if (toolbarRect.contains(pt)) return true;
+
+      if (!obj.isLocked) {
+        final handleHit =
+            PageObjectsLayer.interactiveHandleHitSizeForZoom(viewport.scale);
+        final handleRadius = handleHit * 0.5 + 4.0;
+        final rotateCenter = PageObjectsLayer.objectRotateHandleCenterFor(
           obj,
+          viewport.scale,
           page.width,
           page.height,
-        ).inflate(8.0);
-        if (toolbarRect.contains(pt)) return true;
+          unbounded: isUnbounded,
+        );
+        final rotateRadius =
+            (handleHit * 1.15).clamp(32.0, 92.0) * 0.5 + 4.0;
+        if ((pt - rotateCenter).distance <= rotateRadius) return true;
 
-        if (!obj.isLocked) {
-          final handleRadius =
-              PageObjectsLayer.resizeHitSizeForZoom(viewport.scale) * 0.5 + 4.0;
-          final rotateCenter = PageObjectsLayer.objectRotateHandleCenterFor(
-            obj,
-            viewport.scale,
-            page.width,
-            page.height,
-          );
-          final rotateRadius =
-              (PageObjectsLayer.resizeHitSizeForZoom(viewport.scale) * 1.15)
-                          .clamp(24.0, 72.0) *
-                      0.5 +
-                  4.0;
-          if ((pt - rotateCenter).distance <= rotateRadius) return true;
-
-          if (obj is ShapePageObject) {
-            for (final (sx, sy) in const <(double, double)>[
-              (-1.0, -1.0),
-              (1.0, -1.0),
-              (-1.0, 1.0),
-              (1.0, 1.0),
-            ]) {
-              final corner = PageObjectsLayer.objectCornerCenterFor(
-                obj,
-                sx,
-                sy,
-                page.width,
-                page.height,
-              );
-              if ((pt - corner).distance <= handleRadius) return true;
-            }
-          } else {
-            final handleCenter = PageObjectsLayer.resizeHandleCenterFor(
+        if (obj is ShapePageObject) {
+          for (final (sx, sy) in const <(double, double)>[
+            (-1.0, -1.0),
+            (1.0, -1.0),
+            (-1.0, 1.0),
+            (1.0, 1.0),
+          ]) {
+            final corner = PageObjectsLayer.objectCornerCenterFor(
               obj,
+              sx,
+              sy,
               page.width,
               page.height,
+              unbounded: isUnbounded,
             );
-            if ((pt - handleCenter).distance <= handleRadius) return true;
+            if ((pt - corner).distance <= handleRadius) return true;
           }
+        } else {
+          final handleCenter = PageObjectsLayer.resizeHandleCenterFor(
+            obj,
+            page.width,
+            page.height,
+            unbounded: isUnbounded,
+          );
+          if ((pt - handleCenter).distance <= handleRadius) return true;
         }
       }
+      break;
     }
     return false;
   }
@@ -367,8 +393,15 @@ final class InputRouter {
       if (!page.canvasController.polylineDraft.isActive &&
           (effectiveToolState.activeMode.isObjectTool || hadSelectedObject) &&
           hitsAnyObject(page, pagePos)) {
+        _cancelPendingSpawn();
         if (targetSlot.index != notebook.currentPageIndex) {
           notebook.setCurrentPageIndexFromScroll(targetSlot.index);
+        }
+        final hitObj = hitTestObject(page, pagePos);
+        if (hitObj != null &&
+            effectiveToolState.activeMode.isObjectTool &&
+            hitObj.id != rawSelectedId) {
+          onSelectObject?.call(hitObj.id);
         }
         return;
       }
@@ -711,6 +744,19 @@ final class InputRouter {
           pagePos != null) {
         final toolState = readToolState();
         if (_isTapSpawnMode(toolState.activeMode)) {
+          final upPagePos = ViewportController.stripToPage(
+            viewport.viewportToStrip(event.localPosition),
+            slot,
+          );
+          if (hitsAnyObject(slot.page, pagePos) ||
+              hitsAnyObject(slot.page, upPagePos)) {
+            final existing = hitTestObject(slot.page, upPagePos) ??
+                hitTestObject(slot.page, pagePos);
+            if (existing != null) {
+              onSelectObject?.call(existing.id);
+            }
+            return;
+          }
           if (slot.index != notebook.currentPageIndex) {
             notebook.setCurrentPageIndexFromScroll(slot.index);
           }

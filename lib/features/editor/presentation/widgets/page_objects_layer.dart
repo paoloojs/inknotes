@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -102,6 +103,14 @@ class PageObjectsLayer extends StatefulWidget {
     return (28.0 / safeZoom).clamp(6.0, 64.0);
   }
 
+  /// Computes a generous zoom-invariant interactive hit-test box size (in page
+  /// logical coordinates, ~40 screen px) around the crisp visual handle circle
+  /// so Android styluses and fingers grab resize/rotate handles reliably.
+  static double interactiveHandleHitSizeForZoom(double zoom) {
+    final safeZoom = zoom.clamp(0.35, 5.0);
+    return (40.0 / safeZoom).clamp(12.0, 84.0);
+  }
+
   /// Computes a zoom-invariant visual circle diameter (in page logical coords)
   /// so the resize handle renders ~16 screen px at any zoom.
   static double resizeVisualDiameterForZoom(double zoom) {
@@ -128,17 +137,17 @@ class PageObjectsLayer extends StatefulWidget {
     bool unbounded = false,
   }) {
     final estWidth = obj.isLocked
-        ? 44.0
+        ? 48.0
         : switch (obj) {
             ShapePageObject _ => 284.0,
-            TextPageObject _ => 312.0,
-            StickyNotePageObject _ => 228.0,
-            ImagePageObject _ => 104.0,
-            EquationPageObject _ => 204.0,
-            TapePageObject _ => 234.0,
-            InternalLinkPageObject _ => 256.0,
+            TextPageObject _ => 340.0,
+            StickyNotePageObject _ => 248.0,
+            ImagePageObject _ => 112.0,
+            EquationPageObject _ => 224.0,
+            TapePageObject _ => 264.0,
+            InternalLinkPageObject _ => 288.0,
           };
-    const estHeight = 36.0;
+    const estHeight = 40.0;
     final bounds = obj.rotatedBounds;
     final preferredLeft = obj is ShapePageObject
         ? bounds.center.x - estWidth * 0.5
@@ -291,16 +300,117 @@ class PageObjectsLayer extends StatefulWidget {
 
 class _PageObjectsLayerState extends State<PageObjectsLayer> {
   static const Uuid _uuid = Uuid();
+  static const double _handleDragStartSlopPx = 1.0;
+
   final ValueNotifier<bool> _isTransforming = ValueNotifier<bool>(false);
   final ValueNotifier<int?> _liveRotationDegrees = ValueNotifier<int?>(null);
   PageObject? _transformBeforeSnapshot;
   Offset? _rotateCenterPagePos;
+
+  int? _activeHandlePointerId;
+  Offset? _lastHandlePagePos;
+  bool _handleTransformStarted = false;
+
+  @override
+  void didUpdateWidget(covariant PageObjectsLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedObjectId != widget.selectedObjectId &&
+        _activeHandlePointerId != null) {
+      _activeHandlePointerId = null;
+      _lastHandlePagePos = null;
+      if (_handleTransformStarted) {
+        _handleTransformStarted = false;
+        _endTransform();
+      }
+    }
+  }
 
   @override
   void dispose() {
     _isTransforming.dispose();
     _liveRotationDegrees.dispose();
     super.dispose();
+  }
+
+  static bool _isAllowedPrimaryPointer(PointerDownEvent event) =>
+      event.kind != PointerDeviceKind.mouse ||
+      (event.buttons & kPrimaryMouseButton) != 0;
+
+  Offset? _globalToPageLocal(Offset globalPosition) {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    return box.globalToLocal(globalPosition);
+  }
+
+  void _handleResizePointerDown(PointerDownEvent event) {
+    if (!_isAllowedPrimaryPointer(event)) return;
+    widget.onClaimPointer?.call(event.pointer);
+    if (_activeHandlePointerId != null) return;
+    _activeHandlePointerId = event.pointer;
+    _lastHandlePagePos = _globalToPageLocal(event.position);
+    _handleTransformStarted = false;
+  }
+
+  void _handleResizePointerMove(
+    PointerMoveEvent event,
+    PageObject obj,
+    double sx,
+    double sy,
+  ) {
+    if (event.pointer != _activeHandlePointerId) return;
+    final nextPagePos = _globalToPageLocal(event.position);
+    final prevPagePos = _lastHandlePagePos;
+    if (nextPagePos == null || prevPagePos == null) return;
+    final worldDelta = nextPagePos - prevPagePos;
+    if (!_handleTransformStarted) {
+      if (worldDelta.distance < _handleDragStartSlopPx) return;
+      final latest = widget.page.objectById(obj.id) ?? obj;
+      _beginTransform(latest);
+      _handleTransformStarted = true;
+    }
+    _lastHandlePagePos = nextPagePos;
+    _resizeObjectCorner(obj, sx, sy, worldDelta);
+  }
+
+  void _handleRotatePointerDown(PointerDownEvent event) {
+    if (!_isAllowedPrimaryPointer(event)) return;
+    widget.onClaimPointer?.call(event.pointer);
+    if (_activeHandlePointerId != null) return;
+    _activeHandlePointerId = event.pointer;
+    _lastHandlePagePos = _globalToPageLocal(event.position);
+    _handleTransformStarted = false;
+  }
+
+  void _handleRotatePointerMove(PointerMoveEvent event, PageObject obj) {
+    if (event.pointer != _activeHandlePointerId) return;
+    final nextPagePos = _globalToPageLocal(event.position);
+    final prevPagePos = _lastHandlePagePos;
+    if (!_handleTransformStarted) {
+      if (nextPagePos != null &&
+          prevPagePos != null &&
+          (nextPagePos - prevPagePos).distance < _handleDragStartSlopPx) {
+        return;
+      }
+      final current = widget.page.objectById(obj.id) ?? obj;
+      _rotateCenterPagePos = Offset(
+        current.x + current.width * 0.5,
+        current.y + current.height * 0.5,
+      );
+      _beginTransform(current);
+      _handleTransformStarted = true;
+    }
+    _lastHandlePagePos = nextPagePos;
+    _updateObjectRotation(obj, event.position);
+  }
+
+  void _handleHandlePointerEnd(int pointerId) {
+    if (pointerId != _activeHandlePointerId) return;
+    _activeHandlePointerId = null;
+    _lastHandlePagePos = null;
+    if (_handleTransformStarted) {
+      _handleTransformStarted = false;
+      _endTransform();
+    }
   }
 
   void _beginTransform(PageObject obj) {
@@ -469,7 +579,7 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
   Widget _buildObjectHandles(PageObject obj) {
     final isShape = obj is ShapePageObject;
     Widget buildForZoom(double zoom) {
-      final hitSize = PageObjectsLayer.resizeHitSizeForZoom(zoom);
+      final hitSize = PageObjectsLayer.interactiveHandleHitSizeForZoom(zoom);
       final visualSize = PageObjectsLayer.resizeVisualDiameterForZoom(zoom);
       final borderW = PageObjectsLayer.resizeBorderWidthForZoom(zoom);
 
@@ -522,7 +632,7 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
         widget.page.height,
         unbounded: isUnbounded,
       );
-      final rotateHit = (hitSize * 1.15).clamp(24.0, 72.0);
+      final rotateHit = (hitSize * 1.15).clamp(32.0, 92.0);
       final rotateVisual = (visualSize * 1.35).clamp(14.0, 42.0);
 
       final handleChildren = <Widget>[
@@ -555,44 +665,45 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                   top: center.dy - hitSize * 0.5,
                   width: hitSize,
                   height: hitSize,
-                  child: Listener(
-                    behavior: HitTestBehavior.opaque,
-                    onPointerDown: (e) =>
-                        widget.onClaimPointer?.call(e.pointer),
-                    child: MouseRegion(
-                      cursor: cursor,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onPanStart: (_) {
-                          final latest = widget.page.objectById(obj.id) ?? obj;
-                          _beginTransform(latest);
-                        },
-                        onPanUpdate: (details) =>
-                            _resizeObjectCorner(obj, sx, sy, details.delta),
-                        onPanEnd: (_) => _endTransform(),
-                        onPanCancel: _endTransform,
-                        child: Center(
-                          child: Container(
-                            key: ValueKey(keyName),
-                            width: visualSize,
-                            height: visualSize,
-                            decoration: BoxDecoration(
-                              color: isShape
-                                  ? Colors.white
-                                  : const Color(0xFF2563EB),
-                              shape: BoxShape.circle,
-                              border: Border.all(
+                  child: TapRegion(
+                    groupId: PageObjectsLayer.tapRegionGroupIdFor(obj.id),
+                    child: Focus(
+                      canRequestFocus: false,
+                      descendantsAreFocusable: false,
+                      child: MouseRegion(
+                        cursor: cursor,
+                        child: Listener(
+                          behavior: HitTestBehavior.opaque,
+                          onPointerDown: _handleResizePointerDown,
+                          onPointerMove: (e) =>
+                              _handleResizePointerMove(e, obj, sx, sy),
+                          onPointerUp: (e) =>
+                              _handleHandlePointerEnd(e.pointer),
+                          onPointerCancel: (e) =>
+                              _handleHandlePointerEnd(e.pointer),
+                          child: Center(
+                            child: Container(
+                              key: ValueKey(keyName),
+                              width: visualSize,
+                              height: visualSize,
+                              decoration: BoxDecoration(
                                 color: isShape
-                                    ? const Color(0xFF2563EB)
-                                    : Colors.white,
-                                width: borderW,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.24),
-                                  blurRadius: 4 / zoom.clamp(0.5, 4.0),
+                                    ? Colors.white
+                                    : const Color(0xFF2563EB),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isShape
+                                      ? const Color(0xFF2563EB)
+                                      : Colors.white,
+                                  width: borderW,
                                 ),
-                              ],
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.24),
+                                    blurRadius: 4 / zoom.clamp(0.5, 4.0),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -608,45 +719,41 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
             top: rotateCenter.dy - rotateHit * 0.5,
             width: rotateHit,
             height: rotateHit,
-            child: Listener(
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
-              child: MouseRegion(
-                cursor: SystemMouseCursors.grab,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onPanStart: (_) {
-                    final current = widget.page.objectById(obj.id) ?? obj;
-                    _rotateCenterPagePos = Offset(
-                      current.x + current.width * 0.5,
-                      current.y + current.height * 0.5,
-                    );
-                    _beginTransform(current);
-                  },
-                  onPanUpdate: (details) =>
-                      _updateObjectRotation(obj, details.globalPosition),
-                  onPanEnd: (_) => _endTransform(),
-                  onPanCancel: _endTransform,
-                  child: Center(
-                    child: Container(
-                      key: ValueKey('rotate_handle_${obj.id}'),
-                      width: rotateVisual,
-                      height: rotateVisual,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: borderW),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.28),
-                            blurRadius: 5 / zoom.clamp(0.5, 4.0),
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        Icons.rotate_right_rounded,
-                        size: (rotateVisual * 0.62).clamp(9.0, 24.0),
-                        color: Colors.white,
+            child: TapRegion(
+              groupId: PageObjectsLayer.tapRegionGroupIdFor(obj.id),
+              child: Focus(
+                canRequestFocus: false,
+                descendantsAreFocusable: false,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.grab,
+                  child: Listener(
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: _handleRotatePointerDown,
+                    onPointerMove: (e) => _handleRotatePointerMove(e, obj),
+                    onPointerUp: (e) => _handleHandlePointerEnd(e.pointer),
+                    onPointerCancel: (e) => _handleHandlePointerEnd(e.pointer),
+                    child: Center(
+                      child: Container(
+                        key: ValueKey('rotate_handle_${obj.id}'),
+                        width: rotateVisual,
+                        height: rotateVisual,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2563EB),
+                          shape: BoxShape.circle,
+                          border:
+                              Border.all(color: Colors.white, width: borderW),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.28),
+                              blurRadius: 5 / zoom.clamp(0.5, 4.0),
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          Icons.rotate_right_rounded,
+                          size: (rotateVisual * 0.62).clamp(9.0, 24.0),
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
@@ -837,6 +944,7 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                                   onUpdate: widget.onUpdateObject,
                                   onDelete: () =>
                                       widget.onDeleteObject(activeObj.id),
+                                  onClaimPointer: widget.onClaimPointer,
                                   onEditEquation:
                                       activeObj is EquationPageObject
                                           ? () => widget.onEditEquation
