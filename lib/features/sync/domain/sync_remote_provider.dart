@@ -48,3 +48,43 @@ abstract interface class SyncRemoteProvider {
   /// Deletes the file at [relativePath] if it exists.
   Future<void> deleteFile(String relativePath);
 }
+
+/// Downloaded remote object payload paired with an optional server ETag.
+final class SyncRemoteObject {
+  const SyncRemoteObject({
+    required this.bytes,
+    this.etag,
+  });
+
+  final Uint8List bytes;
+  final String? etag;
+}
+
+/// Optional capability interface for [SyncRemoteProvider] implementations that
+/// support optimistic concurrency control (ETag / `If-None-Match` / `If-Match`)
+/// on remote writes.
+///
+/// Implementing this interface is strictly optional; standard providers only
+/// need to implement [SyncRemoteProvider].
+abstract interface class ConditionalSyncRemoteProvider
+    implements SyncRemoteProvider {
+  /// Downloads the file at [relativePath] together with its current ETag, or
+  /// returns `null` when it does not exist.
+  Future<SyncRemoteObject?> downloadFileWithEtag(String relativePath);
+
+  /// Atomically uploads [bytes] to [relativePath] only if the precondition
+  /// holds:
+  /// - When [ifNoneMatch] is `true`, succeeds only if the file does not yet
+  ///   exist (`If-None-Match: *`).
+  /// - When [ifMatchEtag] is provided, succeeds only if the current remote ETag
+  ///   matches (`If-Match: <etag>`).
+  ///
+  /// Returns `true` when the upload succeeded, or `false` when the precondition
+  /// failed due to a concurrent update.
+  Future<bool> uploadFileIfMatch(
+    String relativePath,
+    Uint8List bytes, {
+    String? ifMatchEtag,
+    bool ifNoneMatch = false,
+  });
+}

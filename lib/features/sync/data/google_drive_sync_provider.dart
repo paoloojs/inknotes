@@ -1,11 +1,21 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../domain/sync_remote_provider.dart';
 import 'google_drive_oauth_client.dart';
+
+typedef _DriveHttpResponse = ({
+  int statusCode,
+  Uint8List body,
+  String? retryAfter,
+  String? location,
+  String? range,
+});
 
 /// Configuration for [GoogleDriveSyncProvider].
 final class GoogleDriveConfig {
@@ -37,18 +47,73 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
     this._oauthClient,
     this._onTokensRefreshed,
     this._httpClient,
-  });
+    LocalLogService? logger,
+    this.maxRetries = defaultMaxRetries,
+    this.initialBackoff = defaultInitialBackoff,
+    this.maxBackoff = defaultMaxBackoff,
+    Future<void> Function(Duration delay)? delayFn,
+    DateTime Function()? clock,
+    this.resumableUploadThresholdBytes = defaultResumableUploadThresholdBytes,
+    this.resumableChunkSizeBytes = defaultResumableChunkSizeBytes,
+  })  : assert(maxRetries >= 0, 'maxRetries must be non-negative'),
+        assert(
+          !initialBackoff.isNegative,
+          'initialBackoff must be non-negative',
+        ),
+        assert(!maxBackoff.isNegative, 'maxBackoff must be non-negative'),
+        assert(
+          resumableUploadThresholdBytes >= 0,
+          'resumableUploadThresholdBytes must be non-negative',
+        ),
+        assert(
+          resumableChunkSizeBytes > 0,
+          'resumableChunkSizeBytes must be positive',
+        ),
+        _logger = logger ?? LocalLogService.instance,
+        _delayFn = delayFn ?? _defaultDelay,
+        _clock = clock ?? DateTime.now;
+
+  /// Default maximum number of retries for transient HTTP/network failures.
+  static const int defaultMaxRetries = 4;
+
+  /// Default initial backoff duration before the first retry.
+  static const Duration defaultInitialBackoff = Duration(milliseconds: 500);
+
+  /// Default upper bound applied to both exponential backoff and `Retry-After`.
+  static const Duration defaultMaxBackoff = Duration(seconds: 30);
+
+  /// Payload size threshold (5 MiB) above which uploads switch from
+  /// `uploadType=multipart` to Google Drive's `uploadType=resumable` protocol.
+  static const int defaultResumableUploadThresholdBytes = 5 * 1024 * 1024;
+
+  /// Default chunk size (2 MiB, an exact multiple of Google Drive's 256 KiB
+  /// chunk granularity) used when streaming resumable uploads.
+  static const int defaultResumableChunkSizeBytes = 2 * 1024 * 1024;
 
   static const Duration _connectionTimeout = Duration(seconds: 20);
   static const String _folderMimeType = 'application/vnd.google-apps.folder';
   static const String _appDataFolderParentId = 'appDataFolder';
   static const String _inknotesPathProperty = 'inknotesPath';
+  static const String _logSource = 'GoogleDriveSyncProvider';
+  static const int _statusTooManyRequests = 429;
+  static const int _statusResumeIncomplete = 308;
+
+  static Future<void> _defaultDelay(Duration delay) =>
+      Future<void>.delayed(delay);
 
   final GoogleDriveConfig config;
   GoogleDriveTokens _tokens;
   final GoogleDriveOAuthClient? _oauthClient;
   final void Function(GoogleDriveTokens refreshed)? _onTokensRefreshed;
   final HttpClient? _httpClient;
+  final LocalLogService _logger;
+  final int maxRetries;
+  final Duration initialBackoff;
+  final Duration maxBackoff;
+  final Future<void> Function(Duration delay) _delayFn;
+  final DateTime Function() _clock;
+  final int resumableUploadThresholdBytes;
+  final int resumableChunkSizeBytes;
 
   String? _cachedRootFolderId;
 
@@ -169,7 +234,137 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
     return builder.takeBytes();
   }
 
-  Future<({int statusCode, Uint8List body})> _sendRequestOnce(
+  bool get _canRefreshToken =>
+      _oauthClient != null &&
+      _tokens.refreshToken != null &&
+      _tokens.refreshToken!.trim().isNotEmpty;
+
+  static Uri _sanitizedUriForDiagnostics(Uri uri) => Uri(
+        scheme: uri.scheme,
+        host: uri.host,
+        port: uri.hasPort ? uri.port : null,
+        path: uri.path,
+      );
+
+  static String _safeLogUri(Uri uri) =>
+      _sanitizedUriForDiagnostics(uri).toString();
+
+  static Duration _clampDuration(
+    Duration value,
+    Duration minValue,
+    Duration maxValue,
+  ) {
+    if (value < minValue) return minValue;
+    if (value > maxValue) return maxValue;
+    return value;
+  }
+
+  static bool _isRateLimitForbiddenBody(Uint8List body) {
+    final decoded = _decodeJsonMap(body);
+    if (decoded == null) return false;
+
+    bool isRateLimitReason(Object? value) {
+      if (value is! String) return false;
+      final normalized = value.trim().toLowerCase();
+      return normalized == 'ratelimitexceeded' ||
+          normalized == 'userratelimitexceeded';
+    }
+
+    if (isRateLimitReason(decoded['reason'])) {
+      return true;
+    }
+
+    final error = decoded['error'];
+    if (error is Map) {
+      if (isRateLimitReason(error['reason'])) {
+        return true;
+      }
+      final errors = error['errors'];
+      if (errors is List) {
+        for (final item in errors) {
+          if (item is Map && isRateLimitReason(item['reason'])) {
+            return true;
+          }
+        }
+      }
+      final details = error['details'];
+      if (details is List) {
+        for (final item in details) {
+          if (item is Map && isRateLimitReason(item['reason'])) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  static bool _isTransientHttpStatus(int statusCode, Uint8List body) {
+    if (statusCode == _statusTooManyRequests ||
+        statusCode == HttpStatus.internalServerError ||
+        statusCode == HttpStatus.badGateway ||
+        statusCode == HttpStatus.serviceUnavailable ||
+        statusCode == HttpStatus.gatewayTimeout) {
+      return true;
+    }
+    if (statusCode == HttpStatus.forbidden) {
+      return _isRateLimitForbiddenBody(body);
+    }
+    return false;
+  }
+
+  Duration? _parseRetryAfter(String? rawHeader) {
+    if (rawHeader == null) return null;
+    final trimmed = rawHeader.trim();
+    if (trimmed.isEmpty) return null;
+
+    final seconds = int.tryParse(trimmed);
+    if (seconds != null) {
+      if (seconds <= 0) return Duration.zero;
+      return _clampDuration(
+        Duration(seconds: seconds),
+        Duration.zero,
+        maxBackoff,
+      );
+    }
+
+    try {
+      final retryAt = HttpDate.parse(trimmed).toUtc();
+      final delta = retryAt.difference(_clock().toUtc());
+      if (delta <= Duration.zero) return Duration.zero;
+      return _clampDuration(delta, Duration.zero, maxBackoff);
+    } on HttpException {
+      return null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Duration _computeRetryDelay(
+    int retryAttempt, {
+    String? retryAfterHeader,
+  }) {
+    final retryAfter = _parseRetryAfter(retryAfterHeader);
+    if (retryAfter != null) {
+      return retryAfter;
+    }
+    if (initialBackoff <= Duration.zero || maxBackoff <= Duration.zero) {
+      return Duration.zero;
+    }
+    final clampedShift = retryAttempt.clamp(0, 30);
+    final multiplier = 1 << clampedShift;
+    final maxMicros = maxBackoff.inMicroseconds;
+    final baseMicros = initialBackoff.inMicroseconds;
+    if (baseMicros >= maxMicros) {
+      return maxBackoff;
+    }
+    if (multiplier > maxMicros ~/ baseMicros) {
+      return maxBackoff;
+    }
+    return Duration(microseconds: baseMicros * multiplier);
+  }
+
+  Future<_DriveHttpResponse> _sendRequestOnce(
     HttpClient client,
     String method,
     Uri uri,
@@ -178,6 +373,10 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
     List<int>? body,
   }) async {
     final request = await client.openUrl(method, uri);
+    // Never follow redirects automatically: prevents Authorization header
+    // leakage to untrusted origins and lets 308 Resume Incomplete pass through.
+    request.followRedirects = false;
+    request.maxRedirects = 0;
     request.headers.set(
       HttpHeaders.authorizationHeader,
       'Bearer $accessToken',
@@ -189,46 +388,139 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
     }
     if (body != null) {
       request.contentLength = body.length;
-      request.add(body);
+      if (body.isNotEmpty) {
+        request.add(body);
+      }
+    } else if (method == 'PUT' || method == 'POST' || method == 'PATCH') {
+      request.contentLength = 0;
     }
     final response = await request.close();
     final bytes = await _readResponseBytes(response);
-    return (statusCode: response.statusCode, body: bytes);
+    return (
+      statusCode: response.statusCode,
+      body: bytes,
+      retryAfter: response.headers.value(HttpHeaders.retryAfterHeader),
+      location: response.headers.value(HttpHeaders.locationHeader),
+      range: response.headers.value(HttpHeaders.rangeHeader),
+    );
   }
 
-  Future<({int statusCode, Uint8List body})> _sendAuthedRequest(
+  Future<_DriveHttpResponse> _sendAuthedRequest(
     HttpClient client,
     String method,
     Uri uri, {
     Map<String, String>? headers,
     List<int>? body,
+    bool allowSocketRetry = false,
   }) async {
-    final accessToken = await _ensureValidAccessToken();
-    final first = await _sendRequestOnce(
-      client,
-      method,
-      uri,
-      accessToken,
-      headers: headers,
-      body: body,
-    );
+    var accessToken = await _ensureValidAccessToken();
+    var didRefreshOn401 = false;
+    var retryAttempt = 0;
 
-    if (first.statusCode == HttpStatus.unauthorized &&
-        _oauthClient != null &&
-        _tokens.refreshToken != null &&
-        _tokens.refreshToken!.trim().isNotEmpty) {
-      final refreshedToken = await _ensureValidAccessToken(forceRefresh: true);
-      return _sendRequestOnce(
-        client,
-        method,
-        uri,
-        refreshedToken,
-        headers: headers,
-        body: body,
-      );
+    while (true) {
+      final _DriveHttpResponse response;
+      try {
+        response = await _sendRequestOnce(
+          client,
+          method,
+          uri,
+          accessToken,
+          headers: headers,
+          body: body,
+        );
+      } on SocketException catch (e) {
+        if (!allowSocketRetry || retryAttempt >= maxRetries) {
+          _logger.log(
+            'Google Drive $method ${_safeLogUri(uri)} failed with '
+            '${e.runtimeType} after $retryAttempt retries.',
+            level: LogLevel.error,
+            source: _logSource,
+          );
+          rethrow;
+        }
+        final delay = _computeRetryDelay(retryAttempt);
+        retryAttempt++;
+        _logger.log(
+          'Google Drive $method ${_safeLogUri(uri)} hit transient '
+          '${e.runtimeType}; retrying ($retryAttempt/$maxRetries) in '
+          '${delay.inMilliseconds}ms.',
+          level: LogLevel.warn,
+          source: _logSource,
+        );
+        await _delayFn(delay);
+        continue;
+      } on TimeoutException catch (e) {
+        if (!allowSocketRetry || retryAttempt >= maxRetries) {
+          _logger.log(
+            'Google Drive $method ${_safeLogUri(uri)} failed with '
+            '${e.runtimeType} after $retryAttempt retries.',
+            level: LogLevel.error,
+            source: _logSource,
+          );
+          rethrow;
+        }
+        final delay = _computeRetryDelay(retryAttempt);
+        retryAttempt++;
+        _logger.log(
+          'Google Drive $method ${_safeLogUri(uri)} timed out; retrying '
+          '($retryAttempt/$maxRetries) in ${delay.inMilliseconds}ms.',
+          level: LogLevel.warn,
+          source: _logSource,
+        );
+        await _delayFn(delay);
+        continue;
+      }
+
+      if (response.statusCode == HttpStatus.unauthorized &&
+          !didRefreshOn401 &&
+          _canRefreshToken) {
+        didRefreshOn401 = true;
+        _logger.log(
+          'Google Drive $method ${_safeLogUri(uri)} returned HTTP 401; '
+          'refreshing OAuth access token and retrying once.',
+          level: LogLevel.info,
+          source: _logSource,
+        );
+        accessToken = await _ensureValidAccessToken(forceRefresh: true);
+        continue;
+      }
+
+      if (_isTransientHttpStatus(response.statusCode, response.body)) {
+        if (retryAttempt < maxRetries) {
+          final delay = _computeRetryDelay(
+            retryAttempt,
+            retryAfterHeader: response.retryAfter,
+          );
+          retryAttempt++;
+          _logger.log(
+            'Google Drive $method ${_safeLogUri(uri)} returned HTTP '
+            '${response.statusCode}; retrying ($retryAttempt/$maxRetries) in '
+            '${delay.inMilliseconds}ms.',
+            level: LogLevel.warn,
+            source: _logSource,
+          );
+          await _delayFn(delay);
+          continue;
+        }
+        _logger.log(
+          'Google Drive $method ${_safeLogUri(uri)} returned HTTP '
+          '${response.statusCode}; exhausted $maxRetries retries.',
+          level: LogLevel.error,
+          source: _logSource,
+        );
+      } else if (response.statusCode >= 300 &&
+          response.statusCode < 400 &&
+          response.statusCode != _statusResumeIncomplete) {
+        _logger.log(
+          'Google Drive $method ${_safeLogUri(uri)} returned redirect HTTP '
+          '${response.statusCode}; redirects are not followed.',
+          level: LogLevel.warn,
+          source: _logSource,
+        );
+      }
+
+      return response;
     }
-
-    return first;
   }
 
   Future<String> _ensureParentFolderId(
@@ -257,7 +549,12 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
       },
     );
 
-    final queryResp = await _sendAuthedRequest(client, 'GET', queryUri);
+    final queryResp = await _sendAuthedRequest(
+      client,
+      'GET',
+      queryUri,
+      allowSocketRetry: true,
+    );
     if (queryResp.statusCode != HttpStatus.ok) {
       throw HttpException(
         'Google Drive folder lookup failed with HTTP ${queryResp.statusCode}',
@@ -352,7 +649,12 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
         queryParameters: queryParams,
       );
 
-      final resp = await _sendAuthedRequest(client, 'GET', uri);
+      final resp = await _sendAuthedRequest(
+        client,
+        'GET',
+        uri,
+        allowSocketRetry: true,
+      );
       if (resp.statusCode != HttpStatus.ok) {
         throw HttpException(
           'Google Drive file lookup failed with HTTP ${resp.statusCode}',
@@ -498,7 +800,12 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
           const <String>['files'],
           queryParameters: queryParams,
         );
-        final resp = await _sendAuthedRequest(client, 'GET', uri);
+        final resp = await _sendAuthedRequest(
+          client,
+          'GET',
+          uri,
+          allowSocketRetry: true,
+        );
         if (resp.statusCode == HttpStatus.ok) {
           return const SyncConnectionResult(ok: true);
         }
@@ -543,7 +850,12 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
           queryParameters: queryParams,
         );
 
-        final resp = await _sendAuthedRequest(client, 'GET', uri);
+        final resp = await _sendAuthedRequest(
+          client,
+          'GET',
+          uri,
+          allowSocketRetry: true,
+        );
         if (resp.statusCode != HttpStatus.ok) {
           throw HttpException(
             'Google Drive list failed with HTTP ${resp.statusCode}',
@@ -614,7 +926,12 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
         <String>['files', fileId],
         queryParameters: const <String, String>{'alt': 'media'},
       );
-      final resp = await _sendAuthedRequest(client, 'GET', uri);
+      final resp = await _sendAuthedRequest(
+        client,
+        'GET',
+        uri,
+        allowSocketRetry: true,
+      );
       if (resp.statusCode == HttpStatus.notFound) {
         return null;
       }
@@ -626,6 +943,211 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
         uri: uri,
       );
     });
+  }
+
+  static bool _isTrustedGoogleApisHost(String hostLower) =>
+      hostLower == 'googleapis.com' || hostLower.endsWith('.googleapis.com');
+
+  Uri _validatedResumableSessionUri(Uri candidate, Uri uploadBaseUri) {
+    if (!candidate.hasScheme || candidate.host.isEmpty) {
+      throw HttpException(
+        'Google Drive resumable upload returned an invalid session Location',
+        uri: _sanitizedUriForDiagnostics(uploadBaseUri),
+      );
+    }
+    final scheme = candidate.scheme.toLowerCase();
+    final hostLower = candidate.host.toLowerCase();
+    final baseScheme = uploadBaseUri.scheme.toLowerCase();
+    final baseHostLower = uploadBaseUri.host.toLowerCase();
+
+    final isLoopback = hostLower == 'localhost' ||
+        hostLower == '127.0.0.1' ||
+        hostLower == '::1' ||
+        hostLower == '[::1]';
+    final schemeAllowed = scheme == 'https' ||
+        (scheme == 'http' && (config.allowInsecureHttp || isLoopback));
+
+    final sameOrigin = scheme == baseScheme &&
+        hostLower == baseHostLower &&
+        candidate.port == uploadBaseUri.port;
+    final trustedGoogleApis = scheme == 'https' &&
+        baseScheme == 'https' &&
+        _isTrustedGoogleApisHost(baseHostLower) &&
+        _isTrustedGoogleApisHost(hostLower);
+
+    if (!schemeAllowed || (!sameOrigin && !trustedGoogleApis)) {
+      _logger.log(
+        'Rejected untrusted Google Drive resumable upload Location '
+        '${_safeLogUri(candidate)}.',
+        level: LogLevel.warn,
+        source: _logSource,
+      );
+      throw HttpException(
+        'Google Drive resumable upload returned an untrusted session Location',
+        uri: _sanitizedUriForDiagnostics(candidate),
+      );
+    }
+    return candidate;
+  }
+
+  static int? _parseResumeRangeNextOffset(String? rawRange, int totalBytes) {
+    if (rawRange == null) return null;
+    final match = RegExp(
+      r'^bytes=(\d+)-(\d+)$',
+      caseSensitive: false,
+    ).firstMatch(rawRange.trim());
+    if (match == null) return null;
+    final start = int.tryParse(match.group(1)!);
+    final end = int.tryParse(match.group(2)!);
+    if (start == null || end == null || start != 0 || end < 0) {
+      return null;
+    }
+    final nextOffset = end + 1;
+    if (nextOffset > totalBytes) return null;
+    return nextOffset;
+  }
+
+  Future<void> _uploadResumable({
+    required HttpClient client,
+    required Uri uploadBaseUri,
+    required String? existingId,
+    required Map<String, Object?> metadata,
+    required Uint8List bytes,
+  }) async {
+    final totalBytes = bytes.length;
+    final String method;
+    final Uri initiateUri;
+    if (existingId != null) {
+      method = 'PATCH';
+      initiateUri = _buildEndpointUri(
+        uploadBaseUri,
+        <String>['files', existingId],
+        queryParameters: const <String, String>{'uploadType': 'resumable'},
+      );
+    } else {
+      method = 'POST';
+      initiateUri = _buildEndpointUri(
+        uploadBaseUri,
+        const <String>['files'],
+        queryParameters: const <String, String>{'uploadType': 'resumable'},
+      );
+    }
+
+    final metadataBytes = utf8.encode(jsonEncode(metadata));
+    final initResp = await _sendAuthedRequest(
+      client,
+      method,
+      initiateUri,
+      headers: <String, String>{
+        HttpHeaders.contentTypeHeader: 'application/json; charset=UTF-8',
+        'X-Upload-Content-Type': 'application/octet-stream',
+        'X-Upload-Content-Length': '$totalBytes',
+      },
+      body: metadataBytes,
+      allowSocketRetry: true,
+    );
+    if (initResp.statusCode < 200 || initResp.statusCode >= 300) {
+      _logger.log(
+        'Google Drive resumable upload initiation failed with HTTP '
+        '${initResp.statusCode}.',
+        level: LogLevel.error,
+        source: _logSource,
+      );
+      throw HttpException(
+        'Google Drive resumable upload initiation failed with HTTP '
+        '${initResp.statusCode}',
+        uri: _sanitizedUriForDiagnostics(initiateUri),
+      );
+    }
+
+    final rawLocation = initResp.location?.trim();
+    if (rawLocation == null || rawLocation.isEmpty) {
+      _logger.log(
+        'Google Drive resumable upload initiation omitted Location header.',
+        level: LogLevel.error,
+        source: _logSource,
+      );
+      throw HttpException(
+        'Google Drive resumable upload initiation returned no Location header',
+        uri: _sanitizedUriForDiagnostics(initiateUri),
+      );
+    }
+
+    final resolvedSessionUri = initiateUri.resolve(rawLocation);
+    final sessionUri = _validatedResumableSessionUri(
+      resolvedSessionUri,
+      uploadBaseUri,
+    );
+    final safeSessionUri = _sanitizedUriForDiagnostics(sessionUri);
+
+    var offset = 0;
+    while (offset < totalBytes) {
+      final endExclusive = min(offset + resumableChunkSizeBytes, totalBytes);
+      // Use a zero-copy view over the original payload buffer for each chunk.
+      final chunkView = Uint8List.sublistView(bytes, offset, endExclusive);
+      final contentRange = 'bytes $offset-${endExclusive - 1}/$totalBytes';
+
+      final chunkResp = await _sendAuthedRequest(
+        client,
+        'PUT',
+        sessionUri,
+        headers: <String, String>{
+          HttpHeaders.contentTypeHeader: 'application/octet-stream',
+          HttpHeaders.contentRangeHeader: contentRange,
+        },
+        body: chunkView,
+        allowSocketRetry: true,
+      );
+
+      if (chunkResp.statusCode == HttpStatus.ok ||
+          chunkResp.statusCode == HttpStatus.created) {
+        return;
+      }
+
+      if (chunkResp.statusCode == _statusResumeIncomplete) {
+        final nextOffset = _parseResumeRangeNextOffset(
+          chunkResp.range,
+          totalBytes,
+        );
+        if (nextOffset == null || nextOffset <= offset) {
+          _logger.log(
+            'Google Drive resumable upload stalled at byte offset '
+            '$offset/$totalBytes (HTTP 308 without advancing Range).',
+            level: LogLevel.error,
+            source: _logSource,
+          );
+          throw HttpException(
+            'Google Drive resumable upload did not advance (HTTP 308)',
+            uri: safeSessionUri,
+          );
+        }
+        if (nextOffset >= totalBytes) {
+          _logger.log(
+            'Google Drive resumable upload received HTTP 308 at end of payload '
+            '($totalBytes bytes) without final 200/201 confirmation.',
+            level: LogLevel.error,
+            source: _logSource,
+          );
+          throw HttpException(
+            'Google Drive resumable upload did not finalize with HTTP 200/201',
+            uri: safeSessionUri,
+          );
+        }
+        offset = nextOffset;
+        continue;
+      }
+
+      _logger.log(
+        'Google Drive resumable upload chunk ($offset-${endExclusive - 1}/'
+        '$totalBytes) failed with HTTP ${chunkResp.statusCode}.',
+        level: LogLevel.error,
+        source: _logSource,
+      );
+      throw HttpException(
+        'Google Drive resumable upload failed with HTTP ${chunkResp.statusCode}',
+        uri: safeSessionUri,
+      );
+    }
   }
 
   @override
@@ -640,7 +1162,6 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
       final existingId =
           await _findFileId(client, apiBaseUri, parentId, normalized);
 
-      final boundary = _generateMultipartBoundary();
       final metadata = <String, Object?>{
         'name': normalized,
         if (existingId == null) 'parents': <String>[parentId],
@@ -648,6 +1169,19 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
           _inknotesPathProperty: normalized,
         },
       };
+
+      if (bytes.length > resumableUploadThresholdBytes) {
+        await _uploadResumable(
+          client: client,
+          uploadBaseUri: uploadBaseUri,
+          existingId: existingId,
+          metadata: metadata,
+          bytes: bytes,
+        );
+        return;
+      }
+
+      final boundary = _generateMultipartBoundary();
       final multipartBody = _buildMultipartRelatedBody(
         boundary: boundary,
         metadata: metadata,
@@ -681,6 +1215,7 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
               'multipart/related; boundary=$boundary',
         },
         body: multipartBody,
+        allowSocketRetry: existingId != null,
       );
       if (resp.statusCode < 200 || resp.statusCode >= 300) {
         throw HttpException(
@@ -704,7 +1239,12 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
       }
 
       final uri = _buildEndpointUri(apiBaseUri, <String>['files', fileId]);
-      final resp = await _sendAuthedRequest(client, 'DELETE', uri);
+      final resp = await _sendAuthedRequest(
+        client,
+        'DELETE',
+        uri,
+        allowSocketRetry: true,
+      );
       if (resp.statusCode == HttpStatus.ok ||
           resp.statusCode == HttpStatus.noContent ||
           resp.statusCode == HttpStatus.notFound) {

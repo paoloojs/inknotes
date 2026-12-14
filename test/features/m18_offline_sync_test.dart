@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_notes/app/app.dart';
 import 'package:ink_notes/core/ink_engine/ink_engine.dart';
+import 'package:ink_notes/core/logging/local_log_service.dart';
 import 'package:ink_notes/features/editor/domain/page_objects.dart';
 import 'package:ink_notes/features/library/data/library_repository.dart';
 import 'package:ink_notes/features/library/data/local_database.dart';
@@ -2039,6 +2040,652 @@ void main() {
       },
     );
   });
+
+  group(
+    'Group 6: Sync Robustness (Corrupt SyncState, Page Reorder, Anti-Loss Guard, Remote Lock & Conflict Convergence)',
+    () {
+      test(
+        '14. corrupt sync_state.json (invalid JSON and bad schema) is quarantined, logged, emits corruptSyncState warning, and preserves all data',
+        () async {
+          final deviceA = await _TestLibrary.create('ink_notes_corrupt_a_');
+          final syncDir = await Directory.systemTemp.createTemp(
+            'ink_notes_corrupt_remote_',
+          );
+          final logDir = await Directory.systemTemp.createTemp(
+            'ink_notes_corrupt_logs_',
+          );
+          addTearDown(() async {
+            await deviceA.dispose();
+            await _deleteTempDirSafely(syncDir);
+            await _deleteTempDirSafely(logDir);
+          });
+
+          final fixedNow = DateTime.utc(2026, 7, 1, 10, 30, 0);
+          final logger = LocalLogService(
+            rootDirectory: logDir,
+            clock: () => fixedNow,
+          );
+          final engine = ManifestSyncEngine(
+            repository: deviceA.repo,
+            storage: deviceA.storage,
+            clock: () => fixedNow,
+            logger: logger,
+            nodeId: 'dev-corrupt-a',
+          );
+          final provider = LocalFolderSyncProvider(rootDirectory: syncDir);
+
+          // Establish synced notebook first.
+          final nb = await deviceA.repo.createNotebook(title: 'Quantum Lab');
+          final page = (await deviceA.repo.getActivePages(nb.id)).single;
+          await deviceA.repo.savePageInk(
+            notebookId: nb.id,
+            pageId: page.id,
+            strokes: <Stroke>[_sampleStroke('q-stroke-1')],
+          );
+          final initialReport = await engine.syncWith(provider);
+          expect(initialReport.hasErrors, isFalse);
+          expect(initialReport.hasWarnings, isFalse);
+
+          // Corrupt sync_state.json with truncated/invalid JSON.
+          final syncStateFile = await deviceA.dirs.syncStateFile();
+          const brokenJson = '{"schemaVersion": 1, "notebooks": {broken';
+          await syncStateFile.writeAsString(brokenJson, flush: true);
+
+          final report1 = await engine.syncWith(provider);
+          expect(report1.hasErrors, isFalse);
+          expect(report1.hasWarnings, isTrue);
+          expect(report1.hasCorruptSyncStateWarning, isTrue);
+          final warning1 = report1.warnings.singleWhere(
+            (w) => w.kind == SyncWarningKind.corruptSyncState,
+          );
+          expect(warning1.detailPath, isNotNull);
+          expect(
+            p.basename(warning1.detailPath!),
+            startsWith('sync_state.json.corrupt.'),
+          );
+
+          // Quarantined file exists on disk and preserves original broken payload.
+          final quarantineFile1 = File(warning1.detailPath!);
+          expect(await quarantineFile1.exists(), isTrue);
+          expect(await quarantineFile1.readAsString(), brokenJson);
+
+          // LocalLogService recorded both ERROR and WARN details.
+          final logs1 = await logger.readLogs();
+          expect(logs1, contains('[ERROR]'));
+          expect(logs1, contains('SyncStateStore'));
+          expect(logs1, contains('sync_state.json.corrupt.'));
+
+          // Zero local/remote data loss & fresh valid sync_state.json persisted.
+          final activeAfter1 = await deviceA.repo.getAllActiveNotebooks();
+          expect(activeAfter1, hasLength(1));
+          final strokesAfter1 = await deviceA.repo.loadPageInk(
+            (await deviceA.repo.getActivePages(nb.id)).single,
+          );
+          expect(strokesAfter1.map((s) => s.id), <String>['q-stroke-1']);
+          final reloadedState1 = await SyncStateStore(
+            storage: deviceA.storage,
+            logger: logger,
+            clock: () => fixedNow,
+          ).loadWithReport();
+          expect(reloadedState1.wasCorrupted, isFalse);
+          expect(reloadedState1.manifests.containsKey(nb.id), isTrue);
+
+          // Now corrupt sync_state.json with valid JSON but unexpected schema type.
+          const badSchemaJson = '{"schemaVersion": 1, "notebooks": "not-a-map"}';
+          await syncStateFile.writeAsString(badSchemaJson, flush: true);
+
+          final report2 = await engine.syncWith(provider);
+          expect(report2.hasErrors, isFalse);
+          expect(report2.hasCorruptSyncStateWarning, isTrue);
+          final warning2 = report2.warnings.singleWhere(
+            (w) => w.kind == SyncWarningKind.corruptSyncState,
+          );
+          expect(warning2.detailPath, isNotNull);
+          expect(await File(warning2.detailPath!).readAsString(), badSchemaJson);
+          expect(await deviceA.repo.getAllActiveNotebooks(), hasLength(1));
+        },
+      );
+
+      test(
+        '15. page reordering syncs from Device A to Device B (persisted in SQLite) and merges cleanly alongside concurrent stroke edits without false conflicts',
+        () async {
+          final deviceA = await _TestLibrary.create('ink_notes_reorder_a_');
+          final deviceB = await _TestLibrary.create('ink_notes_reorder_b_');
+          final syncDir = await Directory.systemTemp.createTemp(
+            'ink_notes_reorder_remote_',
+          );
+          addTearDown(() async {
+            await deviceA.dispose();
+            await deviceB.dispose();
+            await _deleteTempDirSafely(syncDir);
+          });
+
+          final provider = LocalFolderSyncProvider(rootDirectory: syncDir);
+
+          // 1. Device A creates a 3-page notebook with distinct strokes, syncs to B.
+          final nb = await deviceA.repo.createNotebook(title: 'Algorithms');
+          final p1 = (await deviceA.repo.getActivePages(nb.id)).single;
+          final p2 = await deviceA.repo.insertPage(
+            notebookId: nb.id,
+            pageIndex: 1,
+          );
+          final p3 = await deviceA.repo.insertPage(
+            notebookId: nb.id,
+            pageIndex: 2,
+          );
+          await deviceA.repo.savePageInk(
+            notebookId: nb.id,
+            pageId: p1.id,
+            strokes: <Stroke>[_sampleStroke('alg-p1')],
+          );
+          await deviceA.repo.savePageInk(
+            notebookId: nb.id,
+            pageId: p2.id,
+            strokes: <Stroke>[_sampleStroke('alg-p2', x0: 40)],
+          );
+          await deviceA.repo.savePageInk(
+            notebookId: nb.id,
+            pageId: p3.id,
+            strokes: <Stroke>[_sampleStroke('alg-p3', x0: 80)],
+          );
+
+          final manifestBefore = await NotebookManifest.buildFromLocal(
+            repository: deviceA.repo,
+            storage: deviceA.storage,
+            notebook: nb,
+          );
+
+          expect((await deviceA.syncEngine.syncWith(provider)).hasErrors, isFalse);
+          expect((await deviceB.syncEngine.syncWith(provider)).hasErrors, isFalse);
+
+          final initialPagesB = await deviceB.repo.getActivePages(nb.id);
+          expect(
+            initialPagesB.map((pg) => pg.id).toList(),
+            <String>[p1.id, p2.id, p3.id],
+          );
+
+          // 2. Device A reorders pages to [p3, p1, p2], while Device B edits strokes on p2.
+          await deviceA.repo.updatePageOrder(nb.id, <String>[p3.id, p1.id, p2.id]);
+          final manifestAfter = await NotebookManifest.buildFromLocal(
+            repository: deviceA.repo,
+            storage: deviceA.storage,
+            notebook: nb,
+          );
+          expect(manifestAfter.pageOrderHash, isNot(manifestBefore.pageOrderHash));
+          final p1Before = manifestBefore.pages.firstWhere((e) => e.id == p1.id);
+          final p1After = manifestAfter.pages.firstWhere((e) => e.id == p1.id);
+          expect(p1After.combinedHash, isNot(p1Before.combinedHash));
+          expect(p1After.contentHash, p1Before.contentHash);
+
+          await deviceB.repo.savePageInk(
+            notebookId: nb.id,
+            pageId: p2.id,
+            strokes: <Stroke>[
+              _sampleStroke('alg-p2', x0: 40),
+              _sampleStroke('alg-p2-edit-b', x0: 120),
+            ],
+          );
+
+          // 3. A syncs -> B syncs -> A syncs: order [p3, p1, p2] and B's stroke
+          //    edit both converge with ZERO false conflicts!
+          final pushA = await deviceA.syncEngine.syncWith(provider);
+          expect(pushA.hasErrors, isFalse);
+          expect(pushA.conflictsCreated, isEmpty);
+
+          final mergeB = await deviceB.syncEngine.syncWith(provider);
+          expect(mergeB.hasErrors, isFalse);
+          expect(mergeB.conflictsCreated, isEmpty);
+
+          final pagesBAfter = await deviceB.repo.getActivePages(nb.id);
+          expect(
+            pagesBAfter.map((pg) => pg.id).toList(),
+            <String>[p3.id, p1.id, p2.id],
+          );
+          expect(
+            pagesBAfter.map((pg) => pg.pageIndex).toList(),
+            <int>[0, 1, 2],
+          );
+
+          final pullA = await deviceA.syncEngine.syncWith(provider);
+          expect(pullA.hasErrors, isFalse);
+          expect(pullA.conflictsCreated, isEmpty);
+
+          final pagesAAfter = await deviceA.repo.getActivePages(nb.id);
+          expect(
+            pagesAAfter.map((pg) => pg.id).toList(),
+            <String>[p3.id, p1.id, p2.id],
+          );
+          final p2StrokesOnA = await deviceA.repo.loadPageInk(
+            pagesAAfter.firstWhere((pg) => pg.id == p2.id),
+          );
+          expect(
+            p2StrokesOnA.map((s) => s.id).toList(),
+            <String>['alg-p2', 'alg-p2-edit-b'],
+          );
+        },
+      );
+
+      test(
+        '16. anti-trash safety guard preserves local page when remote .ink still exists despite manifest omission, and safe page deletion writes manifest before deleting remote .ink',
+        () async {
+          final deviceA = await _TestLibrary.create('ink_notes_guard_a_');
+          final deviceB = await _TestLibrary.create('ink_notes_guard_b_');
+          final syncDir = await Directory.systemTemp.createTemp(
+            'ink_notes_guard_remote_',
+          );
+          final logDir = await Directory.systemTemp.createTemp(
+            'ink_notes_guard_logs_',
+          );
+          addTearDown(() async {
+            await deviceA.dispose();
+            await deviceB.dispose();
+            await _deleteTempDirSafely(syncDir);
+            await _deleteTempDirSafely(logDir);
+          });
+
+          final loggerB = LocalLogService(rootDirectory: logDir);
+          final engineB = ManifestSyncEngine(
+            repository: deviceB.repo,
+            storage: deviceB.storage,
+            logger: loggerB,
+            nodeId: 'guard-dev-b',
+          );
+          final baseProvider = LocalFolderSyncProvider(rootDirectory: syncDir);
+
+          // 1. Sync a 2-page notebook (p1, p2) from A to B.
+          final nb = await deviceA.repo.createNotebook(title: 'Safety Guard');
+          final p1 = (await deviceA.repo.getActivePages(nb.id)).single;
+          final p2 = await deviceA.repo.insertPage(
+            notebookId: nb.id,
+            pageIndex: 1,
+          );
+          await deviceA.repo.savePageInk(
+            notebookId: nb.id,
+            pageId: p1.id,
+            strokes: <Stroke>[_sampleStroke('sg-p1')],
+          );
+          await deviceA.repo.savePageInk(
+            notebookId: nb.id,
+            pageId: p2.id,
+            strokes: <Stroke>[_sampleStroke('sg-p2', x0: 60)],
+          );
+
+          expect(
+            (await deviceA.syncEngine.syncWith(baseProvider)).hasErrors,
+            isFalse,
+          );
+          expect((await engineB.syncWith(baseProvider)).hasErrors, isFalse);
+
+          // 2. Simulate an inconsistent/truncated remote manifest that drops p2
+          //    while p2's remote `.ink` file STILL EXISTS on the server.
+          final manifestRelPath = PageStorageService.relativeManifestPath(nb.id);
+          final p2InkRelPath = PageStorageService.relativeInkPath(nb.id, p2.id);
+          final remoteManifestBytes = await baseProvider.downloadFile(
+            manifestRelPath,
+          );
+          final remoteManifest = NotebookManifest.decodeJson(
+            utf8.decode(remoteManifestBytes!),
+          );
+          final tamperedManifest = remoteManifest.copyWith(
+            pages: remoteManifest.pages
+                .where((entry) => entry.id != p2.id)
+                .toList(),
+            revision: (remoteManifest.revision ?? 1) + 1,
+          );
+          await baseProvider.uploadFile(
+            manifestRelPath,
+            Uint8List.fromList(utf8.encode(tamperedManifest.encodeJson())),
+          );
+          expect(await baseProvider.downloadFile(p2InkRelPath), isNotNull);
+
+          // 3. Device B syncs -> MUST NOT trash p2, MUST warn & log.
+          final guardReport = await engineB.syncWith(baseProvider);
+          expect(guardReport.hasErrors, isFalse);
+          expect(guardReport.preservedLocalPagesCount, 1);
+          final guardWarning = guardReport.warnings.singleWhere(
+            (w) => w.kind == SyncWarningKind.remotePageStillExists,
+          );
+          expect(guardWarning.notebookId, nb.id);
+          expect(guardWarning.pageId, p2.id);
+
+          final activePagesB = await deviceB.repo.getActivePages(nb.id);
+          expect(activePagesB.map((pg) => pg.id).toList(), <String>[p1.id, p2.id]);
+          final p2StrokesB = await deviceB.repo.loadPageInk(
+            activePagesB.firstWhere((pg) => pg.id == p2.id),
+          );
+          expect(p2StrokesB.map((s) => s.id), <String>['sg-p2']);
+
+          final logsB = await loggerB.readLogs();
+          expect(logsB, contains('[WARN]'));
+          expect(logsB, contains(p2.id));
+
+          // 4. Now perform a real page deletion on A through a recording provider
+          //    and verify manifest upload strictly precedes remote `.ink` delete.
+          await deviceA.repo.softDeletePage(p2.id, nb.id);
+          final ops = <({String op, String path})>[];
+          final recordingProvider = _RecordingSyncProvider(
+            delegate: baseProvider,
+            ops: ops,
+          );
+          final delReportA = await deviceA.syncEngine.syncWith(recordingProvider);
+          expect(delReportA.hasErrors, isFalse);
+
+          final manifestUploadIdx = ops.indexWhere(
+            (e) => e.op == 'upload' && e.path == manifestRelPath,
+          );
+          final inkDeleteIdx = ops.indexWhere(
+            (e) => e.op == 'delete' && e.path == p2InkRelPath,
+          );
+          expect(manifestUploadIdx, greaterThanOrEqualTo(0));
+          expect(inkDeleteIdx, greaterThan(manifestUploadIdx));
+          expect(await baseProvider.downloadFile(p2InkRelPath), isNull);
+
+          // 5. Device B syncs again -> remote `.ink` is genuinely gone, so p2
+          //    is now safely soft-deleted locally with zero warnings.
+          final cleanDeleteB = await engineB.syncWith(baseProvider);
+          expect(cleanDeleteB.hasErrors, isFalse);
+          expect(cleanDeleteB.preservedLocalPagesCount, 0);
+          expect(
+            (await deviceB.repo.getActivePages(nb.id)).map((pg) => pg.id).toList(),
+            <String>[p1.id],
+          );
+        },
+      );
+
+      test(
+        '17. remote sync lock skips cleanly when held by another device, takes over expired lock, releases in finally, and respects ConditionalSyncRemoteProvider races',
+        () async {
+          final deviceA = await _TestLibrary.create('ink_notes_lock_a_');
+          final syncDir = await Directory.systemTemp.createTemp(
+            'ink_notes_lock_remote_',
+          );
+          final logDir = await Directory.systemTemp.createTemp(
+            'ink_notes_lock_logs_',
+          );
+          addTearDown(() async {
+            await deviceA.dispose();
+            await _deleteTempDirSafely(syncDir);
+            await _deleteTempDirSafely(logDir);
+          });
+
+          var currentNow = DateTime.utc(2026, 7, 1, 12, 0, 0);
+          final logger = LocalLogService(
+            rootDirectory: logDir,
+            clock: () => currentNow,
+          );
+          final engine = ManifestSyncEngine(
+            repository: deviceA.repo,
+            storage: deviceA.storage,
+            clock: () => currentNow,
+            remoteLockTtl: const Duration(minutes: 5),
+            logger: logger,
+            nodeId: 'device-a',
+          );
+          final provider = LocalFolderSyncProvider(rootDirectory: syncDir);
+
+          final nb = await deviceA.repo.createNotebook(title: 'Locked Notes');
+          final page = (await deviceA.repo.getActivePages(nb.id)).single;
+          await deviceA.repo.savePageInk(
+            notebookId: nb.id,
+            pageId: page.id,
+            strokes: <Stroke>[_sampleStroke('lock-s1')],
+          );
+
+          // 1. Place an ACTIVE lock owned by another device (expires in +4 min).
+          final activePeerLock = SyncRemoteLock(
+            lockId: 'peer-lock-active',
+            ownerDeviceId: 'device-peer',
+            acquiredAtUtcMs: currentNow.millisecondsSinceEpoch,
+            expiresAtUtcMs: currentNow
+                .add(const Duration(minutes: 4))
+                .millisecondsSinceEpoch,
+          );
+          await provider.uploadFile(
+            SyncRemoteLock.remotePath,
+            Uint8List.fromList(utf8.encode(activePeerLock.encodeJson())),
+          );
+
+          final skippedReport = await engine.syncWith(provider);
+          expect(skippedReport.hasErrors, isFalse);
+          expect(skippedReport.hasRemoteLockWarning, isTrue);
+          expect(skippedReport.uploadedNotebooks, 0);
+          expect(skippedReport.downloadedNotebooks, 0);
+          expect(
+            await provider.downloadFile(
+              PageStorageService.relativeManifestPath(nb.id),
+            ),
+            isNull,
+          );
+          // Peer's active lock was NOT deleted or overwritten.
+          final lockStillThere = SyncRemoteLock.tryDecodeBytes(
+            (await provider.downloadFile(SyncRemoteLock.remotePath))!,
+          );
+          expect(lockStillThere?.lockId, 'peer-lock-active');
+
+          // 2. Advance clock past TTL (+6 min) -> stale lock takeover succeeds
+          //    and lock is released in finally.
+          currentNow = currentNow.add(const Duration(minutes: 6));
+          final takeoverReport = await engine.syncWith(provider);
+          expect(takeoverReport.hasErrors, isFalse);
+          expect(takeoverReport.hasRemoteLockWarning, isFalse);
+          expect(takeoverReport.uploadedNotebooks, 1);
+          expect(await provider.downloadFile(SyncRemoteLock.remotePath), isNull);
+
+          final logs = await logger.readLogs();
+          expect(logs, contains('Remote sync lock is currently held'));
+          expect(logs, contains('Taking over expired remote sync lock'));
+
+          // 3. ConditionalSyncRemoteProvider race: precondition failure on
+          //    If-None-Match skips non-destructively with remoteLockActive.
+          final racingProvider = _ConditionalRaceSyncProvider(
+            delegate: provider,
+            failNextConditionalLockWrite: true,
+          );
+          final raceReport = await engine.syncWith(racingProvider);
+          expect(raceReport.hasErrors, isFalse);
+          expect(raceReport.hasRemoteLockWarning, isTrue);
+          expect(raceReport.uploadedNotebooks, 0);
+        },
+      );
+
+      test(
+        '18. full A <-> B convergence after concurrent offline conflict on the same page produces identical state on both devices with zero infinite duplication',
+        () async {
+          final deviceA = await _TestLibrary.create('ink_notes_conv_a_');
+          final deviceB = await _TestLibrary.create('ink_notes_conv_b_');
+          final syncDir = await Directory.systemTemp.createTemp(
+            'ink_notes_conv_remote_',
+          );
+          addTearDown(() async {
+            await deviceA.dispose();
+            await deviceB.dispose();
+            await _deleteTempDirSafely(syncDir);
+          });
+
+          final provider = LocalFolderSyncProvider(rootDirectory: syncDir);
+
+          // 1. Establish identical baseline on A and B.
+          final nb = await deviceA.repo.createNotebook(title: 'Convergence Lab');
+          final p1 = (await deviceA.repo.getActivePages(nb.id)).single;
+          await deviceA.repo.savePageInk(
+            notebookId: nb.id,
+            pageId: p1.id,
+            strokes: <Stroke>[_sampleStroke('conv-base')],
+          );
+          expect((await deviceA.syncEngine.syncWith(provider)).hasErrors, isFalse);
+          expect((await deviceB.syncEngine.syncWith(provider)).hasErrors, isFalse);
+
+          // 2. Concurrent offline edits on p1.
+          await deviceA.repo.savePageInk(
+            notebookId: nb.id,
+            pageId: p1.id,
+            strokes: <Stroke>[_sampleStroke('conv-edit-A', x0: 20, y0: 20)],
+          );
+          await deviceB.repo.savePageInk(
+            notebookId: nb.id,
+            pageId: p1.id,
+            strokes: <Stroke>[_sampleStroke('conv-edit-B', x0: 140, y0: 140)],
+          );
+
+          // 3. Sync cycle: A -> B (creates conflict) -> A (converges) -> B -> A.
+          final r1A = await deviceA.syncEngine.syncWith(provider);
+          expect(r1A.hasErrors, isFalse);
+          expect(r1A.conflictsCreated, isEmpty);
+
+          final r2B = await deviceB.syncEngine.syncWith(provider);
+          expect(r2B.hasErrors, isFalse);
+          expect(r2B.conflictsCreated, hasLength(1));
+          final conflictId = r2B.conflictsCreated.single.conflictPageId;
+
+          final r3A = await deviceA.syncEngine.syncWith(provider);
+          expect(r3A.hasErrors, isFalse);
+          expect(r3A.conflictsCreated, isEmpty);
+
+          final r4B = await deviceB.syncEngine.syncWith(provider);
+          expect(r4B.hasErrors, isFalse);
+          expect(r4B.conflictsCreated, isEmpty);
+          expect(r4B.uploadedPages, 0);
+          expect(r4B.downloadedPages, 0);
+
+          final r5A = await deviceA.syncEngine.syncWith(provider);
+          expect(r5A.hasErrors, isFalse);
+          expect(r5A.conflictsCreated, isEmpty);
+          expect(r5A.uploadedPages, 0);
+          expect(r5A.downloadedPages, 0);
+
+          // 4. Both devices converged to the exact same 2 pages in identical
+          //    order with identical strokes & [Conflict] title.
+          final pagesA = await deviceA.repo.getActivePages(nb.id);
+          final pagesB = await deviceB.repo.getActivePages(nb.id);
+          expect(pagesA, hasLength(2));
+          expect(pagesB, hasLength(2));
+          expect(
+            pagesA.map((pg) => pg.id).toList(),
+            orderedEquals(pagesB.map((pg) => pg.id).toList()),
+          );
+          expect(pagesA.map((pg) => pg.id).toList(), <String>[p1.id, conflictId]);
+
+          for (var i = 0; i < pagesA.length; i++) {
+            final strokesA = await deviceA.repo.loadPageInk(pagesA[i]);
+            final strokesB = await deviceB.repo.loadPageInk(pagesB[i]);
+            expect(
+              strokesA.map((s) => s.id).toList(),
+              orderedEquals(strokesB.map((s) => s.id).toList()),
+            );
+          }
+
+          final conflictSidecarA = await deviceA.repo.loadPageSidecar(
+            notebookId: nb.id,
+            pageId: conflictId,
+          );
+          final conflictSidecarB = await deviceB.repo.loadPageSidecar(
+            notebookId: nb.id,
+            pageId: conflictId,
+          );
+          expect(conflictSidecarA.outlineTitle, contains('[Conflict]'));
+          expect(conflictSidecarA.outlineTitle, conflictSidecarB.outlineTitle);
+        },
+      );
+    },
+  );
+}
+
+/// Wrapper recording the exact order of `uploadFile` and `deleteFile` calls.
+final class _RecordingSyncProvider implements SyncRemoteProvider {
+  _RecordingSyncProvider({
+    required this.delegate,
+    required this.ops,
+  });
+
+  final SyncRemoteProvider delegate;
+  final List<({String op, String path})> ops;
+
+  @override
+  String get providerId => delegate.providerId;
+
+  @override
+  Future<SyncConnectionResult> testConnection() => delegate.testConnection();
+
+  @override
+  Future<List<SyncRemoteFile>> listFiles({String prefix = ''}) =>
+      delegate.listFiles(prefix: prefix);
+
+  @override
+  Future<Uint8List?> downloadFile(String relativePath) =>
+      delegate.downloadFile(relativePath);
+
+  @override
+  Future<void> uploadFile(String relativePath, Uint8List bytes) async {
+    ops.add((op: 'upload', path: relativePath));
+    await delegate.uploadFile(relativePath, bytes);
+  }
+
+  @override
+  Future<void> deleteFile(String relativePath) async {
+    ops.add((op: 'delete', path: relativePath));
+    await delegate.deleteFile(relativePath);
+  }
+}
+
+/// Wrapper implementing [ConditionalSyncRemoteProvider] to deterministically
+/// test optimistic-concurrency lock races (`If-None-Match` / `If-Match`).
+final class _ConditionalRaceSyncProvider
+    implements ConditionalSyncRemoteProvider {
+  _ConditionalRaceSyncProvider({
+    required this.delegate,
+    this.failNextConditionalLockWrite = false,
+  });
+
+  final SyncRemoteProvider delegate;
+  bool failNextConditionalLockWrite;
+
+  @override
+  String get providerId => delegate.providerId;
+
+  @override
+  Future<SyncConnectionResult> testConnection() => delegate.testConnection();
+
+  @override
+  Future<List<SyncRemoteFile>> listFiles({String prefix = ''}) =>
+      delegate.listFiles(prefix: prefix);
+
+  @override
+  Future<Uint8List?> downloadFile(String relativePath) =>
+      delegate.downloadFile(relativePath);
+
+  @override
+  Future<SyncRemoteObject?> downloadFileWithEtag(String relativePath) async {
+    final bytes = await delegate.downloadFile(relativePath);
+    if (bytes == null) return null;
+    return SyncRemoteObject(bytes: bytes, etag: computeSha256Hex(bytes));
+  }
+
+  @override
+  Future<bool> uploadFileIfMatch(
+    String relativePath,
+    Uint8List bytes, {
+    String? ifMatchEtag,
+    bool ifNoneMatch = false,
+  }) async {
+    if (relativePath == SyncRemoteLock.remotePath &&
+        failNextConditionalLockWrite) {
+      failNextConditionalLockWrite = false;
+      return false;
+    }
+    final existing = await downloadFileWithEtag(relativePath);
+    if (ifNoneMatch && existing != null) return false;
+    if (ifMatchEtag != null && existing?.etag != ifMatchEtag) return false;
+    await delegate.uploadFile(relativePath, bytes);
+    return true;
+  }
+
+  @override
+  Future<void> uploadFile(String relativePath, Uint8List bytes) =>
+      delegate.uploadFile(relativePath, bytes);
+
+  @override
+  Future<void> deleteFile(String relativePath) =>
+      delegate.deleteFile(relativePath);
 }
 
 /// Wrapper around [SyncRemoteProvider] that pauses on the N-th `uploadFile`

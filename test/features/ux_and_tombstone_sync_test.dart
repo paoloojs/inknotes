@@ -24,6 +24,7 @@ import 'package:ink_notes/features/sync/data/manifest_sync_engine.dart';
 import 'package:ink_notes/features/sync/data/sync_preferences_store.dart';
 import 'package:ink_notes/features/sync/domain/notebook_manifest.dart';
 import 'package:ink_notes/features/sync/domain/notebook_tombstone.dart';
+import 'package:ink_notes/features/sync/domain/sync_remote_provider.dart';
 import 'package:ink_notes/features/sync/presentation/widgets/sync_settings_dialog.dart';
 import 'package:ink_notes/features/sync/state/sync_providers.dart';
 import 'package:ink_notes/l10n/app_localizations.dart';
@@ -1253,4 +1254,221 @@ void main() {
       },
     );
   });
+
+  group('Group 5: Safe Tombstone Ordering & Conservative Retention Pruning', () {
+    test(
+      'Tombstone upload strictly precedes every remote deleteFile call for the deleted notebook',
+      () async {
+        final deviceA = await _TestDevice.create('inknotes_tomb_order_a_');
+        final sharedRemoteDir = await Directory.systemTemp.createTemp(
+          'inknotes_tomb_order_remote_',
+        );
+        addTearDown(() async {
+          await deviceA.dispose();
+          await _deleteTempDirSafely(sharedRemoteDir);
+        });
+
+        final baseProvider = LocalFolderSyncProvider(
+          rootDirectory: sharedRemoteDir,
+        );
+
+        // 1. Create a 2-page notebook with strokes on Device A and upload it.
+        final nb = await deviceA.repo.createNotebook(title: 'Ordered Delete');
+        final p1 = (await deviceA.repo.getActivePages(nb.id)).single;
+        final p2 = await deviceA.repo.insertPage(
+          notebookId: nb.id,
+          pageIndex: 1,
+        );
+        await deviceA.repo.savePageInk(
+          notebookId: nb.id,
+          pageId: p1.id,
+          strokes: <Stroke>[_sampleStroke('ord-s1')],
+        );
+        await deviceA.repo.savePageInk(
+          notebookId: nb.id,
+          pageId: p2.id,
+          strokes: <Stroke>[_sampleStroke('ord-s2', x0: 50)],
+        );
+
+        final uploadReport = await deviceA.syncEngine.syncWith(baseProvider);
+        expect(uploadReport.hasErrors, isFalse);
+        expect(uploadReport.uploadedNotebooks, 1);
+
+        // 2. Permanently delete notebook on A and sync via recording wrapper.
+        final deleteTimeUtc = DateTime.now().toUtc().add(
+          const Duration(seconds: 3),
+        );
+        await deviceA.repo.purgeNotebook(nb.id, deletedAtUtc: deleteTimeUtc);
+
+        final ops = <({String op, String path})>[];
+        final recordingProvider = _TombstoneOrderRecordingProvider(
+          delegate: baseProvider,
+          ops: ops,
+        );
+
+        final deleteReport = await deviceA.syncEngine.syncWith(recordingProvider);
+        expect(deleteReport.hasErrors, isFalse);
+        expect(deleteReport.deletedNotebooks, 1);
+
+        final tombstonePath = NotebookTombstone.remotePathFor(nb.id);
+        final tombstoneUploadIdx = ops.indexWhere(
+          (e) => e.op == 'upload' && e.path == tombstonePath,
+        );
+        expect(
+          tombstoneUploadIdx,
+          greaterThanOrEqualTo(0),
+          reason: 'Expected tombstone upload for $tombstonePath',
+        );
+
+        final notebookDeleteIndices = <int>[
+          for (var i = 0; i < ops.length; i++)
+            if (ops[i].op == 'delete' &&
+                ops[i].path.startsWith('notebooks/${nb.id}/'))
+              i,
+        ];
+        expect(
+          notebookDeleteIndices,
+          hasLength(greaterThanOrEqualTo(3)),
+          reason: 'Expected manifest + both page .ink deletes',
+        );
+        for (final deleteIdx in notebookDeleteIndices) {
+          expect(
+            tombstoneUploadIdx,
+            lessThan(deleteIdx),
+            reason:
+                'Tombstone upload ($tombstoneUploadIdx) must strictly precede '
+                'remote delete ($deleteIdx: ${ops[deleteIdx].path})',
+          );
+        }
+      },
+    );
+
+    test(
+      'Conservative tombstone pruning retains <=90d tombstones, cleans files before pruning >90d, and prunes expired tombstones once both sides are empty',
+      () async {
+        final deviceA = await _TestDevice.create('inknotes_tomb_prune_a_');
+        final sharedRemoteDir = await Directory.systemTemp.createTemp(
+          'inknotes_tomb_prune_remote_',
+        );
+        final logDir = await Directory.systemTemp.createTemp(
+          'inknotes_tomb_prune_logs_',
+        );
+        addTearDown(() async {
+          await deviceA.dispose();
+          await _deleteTempDirSafely(sharedRemoteDir);
+          await _deleteTempDirSafely(logDir);
+        });
+
+        var currentNow = DateTime.utc(2026, 1, 1, 12, 0, 0);
+        final logger = LocalLogService(
+          rootDirectory: logDir,
+          clock: () => currentNow,
+        );
+        final engine = ManifestSyncEngine(
+          repository: deviceA.repo,
+          storage: deviceA.storage,
+          clock: () => currentNow,
+          tombstoneRetention: const Duration(days: 90),
+          logger: logger,
+          nodeId: 'prune-dev-a',
+        );
+        final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
+
+        // 1. Create & sync notebook at Day 0, then purge it at Day 0 + 10s.
+        final nb = await deviceA.repo.createNotebook(title: 'Old Lecture');
+        final page = (await deviceA.repo.getActivePages(nb.id)).single;
+        await deviceA.repo.savePageInk(
+          notebookId: nb.id,
+          pageId: page.id,
+          strokes: <Stroke>[_sampleStroke('old-s1')],
+        );
+        expect((await engine.syncWith(provider)).hasErrors, isFalse);
+
+        final deleteTime = currentNow.add(const Duration(seconds: 10));
+        await deviceA.repo.purgeNotebook(nb.id, deletedAtUtc: deleteTime);
+        final tombstonePath = NotebookTombstone.remotePathFor(nb.id);
+
+        // 2. Jump directly to Day 91 while remote files STILL EXIST:
+        //    tombstone must NOT be pruned prematurely — it must first upload
+        //    the tombstone and delete remote files.
+        currentNow = deleteTime.add(const Duration(days: 91));
+        final cleanupSync = await engine.syncWith(provider);
+        expect(cleanupSync.hasErrors, isFalse);
+        expect(cleanupSync.deletedNotebooks, 1);
+        expect(
+          await provider.downloadFile(
+            PageStorageService.relativeManifestPath(nb.id),
+          ),
+          isNull,
+        );
+        expect(await provider.downloadFile(tombstonePath), isNotNull);
+        expect(
+          (await deviceA.repo.tombstoneStore.loadAll()).containsKey(nb.id),
+          isTrue,
+        );
+
+        // 3. Verify 89-day-old tombstone is NOT pruned (even when empty).
+        currentNow = deleteTime.add(const Duration(days: 89));
+        final withinRetentionSync = await engine.syncWith(provider);
+        expect(withinRetentionSync.hasErrors, isFalse);
+        expect(await provider.downloadFile(tombstonePath), isNotNull);
+        expect(
+          (await deviceA.repo.tombstoneStore.loadAll()).containsKey(nb.id),
+          isTrue,
+        );
+
+        // 4. Advance to Day 91 with zero local/remote files remaining ->
+        //    tombstone IS conservatively pruned from both local store & remote.
+        currentNow = deleteTime.add(const Duration(days: 91));
+        final pruneSync = await engine.syncWith(provider);
+        expect(pruneSync.hasErrors, isFalse);
+        expect(pruneSync.deletedNotebooks, 0);
+        expect(await provider.downloadFile(tombstonePath), isNull);
+        expect(
+          (await deviceA.repo.tombstoneStore.loadAll()).containsKey(nb.id),
+          isFalse,
+        );
+
+        final logs = await logger.readLogs();
+        expect(logs, contains('Conservatively pruned expired tombstone'));
+        expect(logs, contains(nb.id));
+      },
+    );
+  });
+}
+
+final class _TombstoneOrderRecordingProvider implements SyncRemoteProvider {
+  _TombstoneOrderRecordingProvider({
+    required this.delegate,
+    required this.ops,
+  });
+
+  final SyncRemoteProvider delegate;
+  final List<({String op, String path})> ops;
+
+  @override
+  String get providerId => delegate.providerId;
+
+  @override
+  Future<SyncConnectionResult> testConnection() => delegate.testConnection();
+
+  @override
+  Future<List<SyncRemoteFile>> listFiles({String prefix = ''}) =>
+      delegate.listFiles(prefix: prefix);
+
+  @override
+  Future<Uint8List?> downloadFile(String relativePath) =>
+      delegate.downloadFile(relativePath);
+
+  @override
+  Future<void> uploadFile(String relativePath, Uint8List bytes) async {
+    ops.add((op: 'upload', path: relativePath));
+    await delegate.uploadFile(relativePath, bytes);
+  }
+
+  @override
+  Future<void> deleteFile(String relativePath) async {
+    ops.add((op: 'delete', path: relativePath));
+    await delegate.deleteFile(relativePath);
+  }
 }

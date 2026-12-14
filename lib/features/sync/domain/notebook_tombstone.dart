@@ -186,6 +186,10 @@ final class NotebookTombstone {
   static const int currentSchemaVersion = 1;
   static const String remoteFileSuffix = '.tombstone.json';
 
+  /// Default conservative retention window before an already-propagated
+  /// tombstone can be pruned from local/remote storage.
+  static const Duration defaultRetention = Duration(days: 90);
+
   const NotebookTombstone({
     this.schemaVersion = currentSchemaVersion,
     required this.notebookId,
@@ -211,6 +215,17 @@ final class NotebookTombstone {
       return hlcMs;
     }
     return deletedAtUtcMs;
+  }
+
+  /// Returns `true` when this tombstone is strictly older than [retention]
+  /// relative to [nowUtc], using [maxPhysicalUtcMs] conservatively so a
+  /// recently updated HLC physical clock is never pruned prematurely.
+  bool isExpiredAt(
+    DateTime nowUtc, {
+    Duration retention = defaultRetention,
+  }) {
+    final nowMs = nowUtc.toUtc().millisecondsSinceEpoch;
+    return (nowMs - maxPhysicalUtcMs) > retention.inMilliseconds;
   }
 
   /// Deterministic ordering between two tombstones using HLC metadata when
@@ -508,5 +523,33 @@ final class NotebookTombstoneStore {
         }
         snap.tombstones.remove(notebookId);
         await _writeSnapshot(snap.deviceId, snap.tombstones);
+      });
+
+  /// Conservatively prunes locally stored tombstones strictly older than
+  /// [retention] relative to [nowUtc], skipping any IDs in
+  /// [protectedNotebookIds]. Returns the sorted list of pruned notebook IDs.
+  Future<List<String>> pruneExpired({
+    required DateTime nowUtc,
+    Duration retention = NotebookTombstone.defaultRetention,
+    Set<String> protectedNotebookIds = const <String>{},
+  }) =>
+      _serialized(() async {
+        final snap = await _readSnapshot();
+        final pruned = <String>[];
+        for (final entry in snap.tombstones.entries) {
+          if (protectedNotebookIds.contains(entry.key)) continue;
+          if (entry.value.isExpiredAt(nowUtc, retention: retention)) {
+            pruned.add(entry.key);
+          }
+        }
+        if (pruned.isEmpty) {
+          return const <String>[];
+        }
+        pruned.sort();
+        for (final id in pruned) {
+          snap.tombstones.remove(id);
+        }
+        await _writeSnapshot(snap.deviceId, snap.tombstones);
+        return pruned;
       });
 }

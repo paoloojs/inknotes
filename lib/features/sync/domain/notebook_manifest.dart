@@ -44,10 +44,20 @@ final class ManifestPageEntry {
   final bool isConflictCopy;
 
   /// Deterministic content hash combining ink, sidecar, style, geometry, and
-  /// PDF page binding for 3-way merge change detection.
-  String get combinedHash => computeSha256Hex(
+  /// PDF page binding (independent of [pageIndex]) for per-page content
+  /// change and conflict detection.
+  String get contentHash => computeSha256Hex(
         utf8.encode(
           '${inkSha256 ?? ''}|${sidecarSha256 ?? ''}|$templateType|$backgroundType|$widthPt|$heightPt|${pdfPageNumber ?? ''}',
+        ),
+      );
+
+  /// Deterministic entry hash combining [pageIndex] with ink, sidecar, style,
+  /// geometry, and PDF page binding so page reorders are detected cleanly
+  /// during manifest comparison and 3-way merge.
+  String get combinedHash => computeSha256Hex(
+        utf8.encode(
+          '$pageIndex|${inkSha256 ?? ''}|${sidecarSha256 ?? ''}|$templateType|$backgroundType|$widthPt|$heightPt|${pdfPageNumber ?? ''}',
         ),
       );
 
@@ -179,6 +189,19 @@ final class NotebookManifest {
   final int? revision;
   final List<ManifestPageEntry> pages;
   final Map<String, String> assetHashes;
+
+  /// Deterministic SHA-256 fingerprint of this notebook's page order
+  /// (`pageIndex` + `id` pairs) used to detect pure page-reorder operations
+  /// during 3-way merge.
+  String get pageOrderHash {
+    final sorted = List<ManifestPageEntry>.from(pages)
+      ..sort((a, b) {
+        final idxCmp = a.pageIndex.compareTo(b.pageIndex);
+        return idxCmp != 0 ? idxCmp : a.id.compareTo(b.id);
+      });
+    final encoded = sorted.map((e) => '${e.pageIndex}:${e.id}').join('|');
+    return computeSha256Hex(utf8.encode(encoded));
+  }
 
   /// Latest UTC millisecond timestamp across notebook [updatedAt] and all
   /// page [ManifestPageEntry.updatedAt] entries (legacy wall-clock fallback).
