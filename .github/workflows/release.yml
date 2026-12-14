@@ -12,7 +12,7 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -23,12 +23,12 @@ env:
 
 jobs:
   build-windows:
-    name: Build & Draft Release (Windows x64)
+    name: Build Release (Windows x64)
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Resolve release version and tag
         id: meta
@@ -72,8 +72,43 @@ jobs:
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "is_prerelease=$isPrerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
+      - name: Ensure unzip is available on PATH
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) {
+            $candidateDirs = @(
+              "C:\Program Files\Git\usr\bin",
+              "C:\msys64\usr\bin",
+              "C:\ProgramData\chocolatey\bin"
+            )
+            foreach ($dir in $candidateDirs) {
+              if (Test-Path (Join-Path $dir "unzip.exe")) {
+                $dir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+                $env:PATH = "$dir;$env:PATH"
+                Write-Host "Added $dir to GITHUB_PATH for unzip."
+                break
+              }
+            }
+          }
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) {
+            choco install unzip -y --no-progress
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to install unzip via Chocolatey (exit code $LASTEXITCODE)."
+            }
+            $chocoBin = "C:\ProgramData\chocolatey\bin"
+            if (Test-Path (Join-Path $chocoBin "unzip.exe")) {
+              $chocoBin | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+              $env:PATH = "$chocoBin;$env:PATH"
+            }
+          }
+          $unzipVersion = (& unzip -v 2>&1)
+          if ($LASTEXITCODE -ne 0) {
+            throw "unzip verification failed with exit code $LASTEXITCODE."
+          }
+          $unzipVersion | Select-Object -First 2
+
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
@@ -167,7 +202,7 @@ jobs:
             throw "Expected non-empty installer not found: $setupPath"
           }
 
-      - name: Generate and verify SHA256SUMS.txt
+      - name: Generate and verify SHA256SUMS-windows.txt
         shell: pwsh
         env:
           RELEASE_VERSION: ${{ steps.meta.outputs.version }}
@@ -186,7 +221,7 @@ jobs:
           }
 
           $artifacts = Get-ChildItem -Path $distPath -File |
-            Where-Object { $_.Name -ne "SHA256SUMS.txt" } |
+            Where-Object { $_.Name -notlike "SHA256SUMS*.txt" } |
             Sort-Object -Property @{ Expression = { $_.Name } }
 
           $lines = foreach ($file in $artifacts) {
@@ -194,7 +229,7 @@ jobs:
             "$hash  $($file.Name)"
           }
 
-          $sumsPath = Join-Path $distPath "SHA256SUMS.txt"
+          $sumsPath = Join-Path $distPath "SHA256SUMS-windows.txt"
           [System.IO.File]::WriteAllText(
             $sumsPath,
             ($lines -join "`n") + "`n",
@@ -204,118 +239,33 @@ jobs:
           # Verify UTF-8 without BOM, LF line endings, and exact format.
           $rawBytes = [System.IO.File]::ReadAllBytes($sumsPath)
           if ($rawBytes.Length -ge 3 -and $rawBytes[0] -eq 0xEF -and $rawBytes[1] -eq 0xBB -and $rawBytes[2] -eq 0xBF) {
-            throw "SHA256SUMS.txt unexpectedly contains a UTF-8 BOM."
+            throw "SHA256SUMS-windows.txt unexpectedly contains a UTF-8 BOM."
           }
           foreach ($line in (Get-Content -Path $sumsPath)) {
             if ($line -notmatch '^[0-9a-f]{64}  [^/\\]+$') {
-              throw "Malformed SHA256SUMS.txt line: '$line'"
+              throw "Malformed SHA256SUMS-windows.txt line: '$line'"
             }
           }
 
           Get-Content -Path $sumsPath
 
-      - name: Extract release notes from CHANGELOG.md
-        shell: pwsh
-        env:
-          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
-          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
-        run: |
-          $version = $env:RELEASE_VERSION
-          $tag = $env:RELEASE_TAG
-          $escaped = [regex]::Escape($version)
-          $headingPattern = "^##\s+(?:\[$escaped\]|$escaped)(?:\s+-\s+.+)?\s*$"
-
-          $changelogBody = ""
-          if (Test-Path "CHANGELOG.md") {
-            $allLines = [System.IO.File]::ReadAllLines(
-              (Resolve-Path "CHANGELOG.md").Path,
-              [System.Text.Encoding]::UTF8
-            )
-            $inSection = $false
-            $collected = [System.Collections.Generic.List[string]]::new()
-
-            foreach ($line in $allLines) {
-              if (-not $inSection) {
-                if ($line -match $headingPattern) {
-                  $inSection = $true
-                }
-                continue
-              }
-
-              if ($line -match '^##\s+' -or $line -match '^\[[^\]]+\]:\s+\S+') {
-                break
-              }
-              $collected.Add($line)
-            }
-
-            $changelogBody = ($collected -join "`n").Trim()
-          }
-
-          if ([string]::IsNullOrWhiteSpace($changelogBody)) {
-            Write-Host "::warning::No matching section found in CHANGELOG.md for version '$version'; using fallback release notes."
-            $notesSection = "See [CHANGELOG.md](https://github.com/$env:GITHUB_REPOSITORY/blob/$tag/CHANGELOG.md) for the full list of changes in this release."
-          } else {
-            $notesSection = $changelogBody
-          }
-
-          $body = @"
-          ## InkNotes $tag
-
-          Lightweight, offline-first handwritten note-taking and PDF annotation app for engineering & STEM workflows (GPLv3).
-
-          $notesSection
-
-          ### Windows Downloads (x64)
-          - **Installer (``InkNotes-$version-windows-setup.exe``)** — Recommended. Installs per-user by default (no admin privileges required) with Start Menu shortcut, GPLv3 ``LICENSE``, and optional Desktop icon.
-          - **Portable Archive (``InkNotes-$version-windows-x64.zip``)** — Extract anywhere and run ``ink_notes.exe`` directly (includes GPLv3 ``LICENSE``).
-
-          ### Android Download (arm64-v8a)
-          - **Android APK (``InkNotes-$version-android-arm64.apk``)** — Native 64-bit ARM APK with tablet stylus optimization, Split View, Scoped Storage PDF/image intents, and password-protected PDF support.
-
-          ### Verification
-          - **Checksums (``SHA256SUMS.txt``)** — SHA-256 verification hashes for all release packages.
-
-          > **Windows SmartScreen Notice:** Because this open-source executable is not commercially code-signed, Windows Defender SmartScreen may display a *"Windows protected your PC"* warning on first launch. Click **More info → Run anyway** to proceed, and optionally verify the download against ``SHA256SUMS.txt``.
-          "@
-
-          $notesPath = Join-Path (Resolve-Path "build\windows").Path "release-notes.md"
-          [System.IO.File]::WriteAllText(
-            $notesPath,
-            ($body -replace "`r`n", "`n").TrimEnd() + "`n",
-            [System.Text.UTF8Encoding]::new($false)
-          )
-
-          Get-Content -Path $notesPath
-
-      - name: Upload Windows checksums artifact
-        uses: actions/upload-artifact@v4
+      - name: Upload Windows release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: windows-sha256sums
-          path: dist/SHA256SUMS.txt
-          if-no-files-found: error
-
-      - name: Create Draft GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
-          tag_name: ${{ steps.meta.outputs.tag }}
-          target_commitish: ${{ github.sha }}
-          name: InkNotes ${{ steps.meta.outputs.tag }}
-          body_path: build/windows/release-notes.md
-          files: |
+          name: release-windows
+          path: |
             dist/InkNotes-${{ steps.meta.outputs.version }}-windows-setup.exe
             dist/InkNotes-${{ steps.meta.outputs.version }}-windows-x64.zip
-            dist/SHA256SUMS.txt
+            dist/SHA256SUMS-windows.txt
+          if-no-files-found: error
 
   build-android:
-    name: Build & Attach Release APK (Android arm64-v8a)
+    name: Build Release (Android arm64-v8a)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: build-windows
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Resolve release version and tag
         id: meta
@@ -329,10 +279,10 @@ jobs:
           pubspec_version="$(sed -nE 's/^version:[[:space:]]*([^[:space:]+#]+).*/\1/p' pubspec.yaml | head -n 1)"
 
           if [[ "${REF_TYPE}" == "tag" ]]; then
-            tag="${REF_NAME//[[:space:]]/}"
+            tag="$(printf '%s' "${REF_NAME}" | tr -d '[:space:]')"
             version="${tag#v}"
-          elif [[ -n "${INPUT_VERSION//[[:space:]]/}" ]]; then
-            trimmed="$(echo "${INPUT_VERSION}" | xargs)"
+          elif [[ -n "$(printf '%s' "${INPUT_VERSION}" | tr -d '[:space:]')" ]]; then
+            trimmed="$(printf '%s' "${INPUT_VERSION}" | tr -d '[:space:]')"
             version="${trimmed#v}"
             tag="v${version}"
           else
@@ -367,13 +317,13 @@ jobs:
           } >> "${GITHUB_OUTPUT}"
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
@@ -411,7 +361,8 @@ jobs:
             echo "::error::Tagged release builds (${GITHUB_REF}) require all 4 Android signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD). Refusing to attach a debug-signed APK to a release."
             exit 1
           else
-            echo "::notice::Android release signing secrets are not all configured; Gradle will build using its debug signing fallback."
+            echo "ORG_GRADLE_PROJECT_allowDebugSigning=true" >> "${GITHUB_ENV}"
+            echo "::notice::Android release signing secrets are not all configured; explicitly enabling debug signing fallback for non-tag dry-run via ORG_GRADLE_PROJECT_allowDebugSigning=true."
           fi
 
       - name: Build Android arm64-v8a Release APK
@@ -426,13 +377,7 @@ jobs:
         run: |
           rm -f android/key.properties android/app/upload-keystore.jks
 
-      - name: Download Windows checksums artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: windows-sha256sums
-          path: build/android-checksums
-
-      - name: Package APK and generate unified SHA256SUMS.txt
+      - name: Package APK and generate SHA256SUMS-android.txt
         shell: bash
         env:
           RELEASE_VERSION: ${{ steps.meta.outputs.version }}
@@ -460,34 +405,484 @@ jobs:
             sha256sum -c SHA256SUMS-android.txt
           )
 
-          cat build/android-checksums/SHA256SUMS.txt dist/SHA256SUMS-android.txt \
+          while IFS= read -r line; do
+            if [[ ! "${line}" =~ ^[0-9a-f]{64}[[:space:]][[:space:]][^/\\]+$ ]]; then
+              echo "Malformed SHA256SUMS-android.txt line: '${line}'" >&2
+              exit 1
+            fi
+          done < dist/SHA256SUMS-android.txt
+          cat dist/SHA256SUMS-android.txt
+
+      - name: Upload Android release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-android
+          path: |
+            dist/InkNotes-${{ steps.meta.outputs.version }}-android-arm64.apk
+            dist/SHA256SUMS-android.txt
+          if-no-files-found: error
+
+  build-linux:
+    name: Build Release (Linux x64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Resolve release version and tag
+        id: meta
+        shell: bash
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          pubspec_version="$(sed -nE 's/^version:[[:space:]]*([^[:space:]+#]+).*/\1/p' pubspec.yaml | head -n 1)"
+
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            tag="$(printf '%s' "${REF_NAME}" | tr -d '[:space:]')"
+            version="${tag#v}"
+          elif [[ -n "$(printf '%s' "${INPUT_VERSION}" | tr -d '[:space:]')" ]]; then
+            trimmed="$(printf '%s' "${INPUT_VERSION}" | tr -d '[:space:]')"
+            version="${trimmed#v}"
+            tag="v${version}"
+          else
+            if [[ -z "${pubspec_version}" ]]; then
+              echo "Could not parse version from pubspec.yaml" >&2
+              exit 1
+            fi
+            version="${pubspec_version}"
+            tag="v${version}"
+          fi
+
+          if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid SemVer release version '${version}' (expected X.Y.Z or X.Y.Z-prerelease)." >&2
+            exit 1
+          fi
+
+          if [[ -n "${pubspec_version}" && "${pubspec_version}" != "${version}" ]]; then
+            echo "::warning::Release version '${version}' differs from pubspec.yaml version '${pubspec_version}'."
+          fi
+
+          if [[ "${version}" == *-* ]]; then
+            is_prerelease="true"
+          else
+            is_prerelease="false"
+          fi
+
+          echo "Resolved version=${version} tag=${tag} is_prerelease=${is_prerelease}"
+          {
+            echo "version=${version}"
+            echo "tag=${tag}"
+            echo "is_prerelease=${is_prerelease}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Install Linux desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang \
+            cmake \
+            ninja-build \
+            pkg-config \
+            libgtk-3-dev \
+            liblzma-dev \
+            libsqlite3-dev \
+            desktop-file-utils
+
+      - name: Validate Freedesktop desktop entry
+        run: desktop-file-validate packaging/linux/io.github.paoloojs.inknotes.desktop
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate localizations
+        run: flutter gen-l10n
+
+      - name: Static analysis
+        run: flutter analyze --no-pub
+
+      - name: Build Linux Release
+        env:
+          INKNOTES_GDRIVE_CLIENT_ID: ${{ secrets.INKNOTES_GDRIVE_CLIENT_ID }}
+          INKNOTES_GDRIVE_CLIENT_SECRET: ${{ secrets.INKNOTES_GDRIVE_CLIENT_SECRET }}
+        run: flutter build linux --release "--dart-define=INKNOTES_GDRIVE_CLIENT_ID=${INKNOTES_GDRIVE_CLIENT_ID}" "--dart-define=INKNOTES_GDRIVE_CLIENT_SECRET=${INKNOTES_GDRIVE_CLIENT_SECRET}"
+
+      - name: Package Linux tarball, AppImage, and SHA256SUMS-linux.txt
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: bash packaging/linux/package_linux.sh "${RELEASE_VERSION}"
+
+      - name: Upload Linux release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-linux
+          path: |
+            dist/InkNotes-${{ steps.meta.outputs.version }}-linux-x64.tar.gz
+            dist/InkNotes-${{ steps.meta.outputs.version }}-linux-x64.AppImage
+            dist/SHA256SUMS-linux.txt
+          if-no-files-found: error
+
+  build-macos:
+    name: Build Release (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Resolve release version and tag
+        id: meta
+        shell: bash
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          pubspec_version="$(sed -nE 's/^version:[[:space:]]*([^[:space:]+#]+).*/\1/p' pubspec.yaml | head -n 1)"
+
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            tag="$(printf '%s' "${REF_NAME}" | tr -d '[:space:]')"
+            version="${tag#v}"
+          elif [[ -n "$(printf '%s' "${INPUT_VERSION}" | tr -d '[:space:]')" ]]; then
+            trimmed="$(printf '%s' "${INPUT_VERSION}" | tr -d '[:space:]')"
+            version="${trimmed#v}"
+            tag="v${version}"
+          else
+            if [[ -z "${pubspec_version}" ]]; then
+              echo "Could not parse version from pubspec.yaml" >&2
+              exit 1
+            fi
+            version="${pubspec_version}"
+            tag="v${version}"
+          fi
+
+          if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid SemVer release version '${version}' (expected X.Y.Z or X.Y.Z-prerelease)." >&2
+            exit 1
+          fi
+
+          if [[ -n "${pubspec_version}" && "${pubspec_version}" != "${version}" ]]; then
+            echo "::warning::Release version '${version}' differs from pubspec.yaml version '${pubspec_version}'."
+          fi
+
+          if [[ "${version}" == *-* ]]; then
+            is_prerelease="true"
+          else
+            is_prerelease="false"
+          fi
+
+          echo "Resolved version=${version} tag=${tag} is_prerelease=${is_prerelease}"
+          {
+            echo "version=${version}"
+            echo "tag=${tag}"
+            echo "is_prerelease=${is_prerelease}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate localizations
+        run: flutter gen-l10n
+
+      - name: Static analysis
+        run: flutter analyze --no-pub
+
+      - name: Build macOS Release
+        env:
+          INKNOTES_GDRIVE_CLIENT_ID: ${{ secrets.INKNOTES_GDRIVE_CLIENT_ID }}
+          INKNOTES_GDRIVE_CLIENT_SECRET: ${{ secrets.INKNOTES_GDRIVE_CLIENT_SECRET }}
+        run: flutter build macos --release "--dart-define=INKNOTES_GDRIVE_CLIENT_ID=${INKNOTES_GDRIVE_CLIENT_ID}" "--dart-define=INKNOTES_GDRIVE_CLIENT_SECRET=${INKNOTES_GDRIVE_CLIENT_SECRET}"
+
+      - name: Package macOS DMG and SHA256SUMS-macos.txt
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: bash packaging/macos/package_macos.sh "${RELEASE_VERSION}"
+
+      - name: Upload macOS release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-macos
+          path: |
+            dist/InkNotes-${{ steps.meta.outputs.version }}-macos.dmg
+            dist/SHA256SUMS-macos.txt
+          if-no-files-found: error
+
+  draft-release:
+    name: Assemble Unified Draft Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs:
+      - build-windows
+      - build-android
+      - build-linux
+      - build-macos
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Resolve release version and tag
+        id: meta
+        shell: bash
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          pubspec_version="$(sed -nE 's/^version:[[:space:]]*([^[:space:]+#]+).*/\1/p' pubspec.yaml | head -n 1)"
+
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            tag="$(printf '%s' "${REF_NAME}" | tr -d '[:space:]')"
+            version="${tag#v}"
+          elif [[ -n "$(printf '%s' "${INPUT_VERSION}" | tr -d '[:space:]')" ]]; then
+            trimmed="$(printf '%s' "${INPUT_VERSION}" | tr -d '[:space:]')"
+            version="${trimmed#v}"
+            tag="v${version}"
+          else
+            if [[ -z "${pubspec_version}" ]]; then
+              echo "Could not parse version from pubspec.yaml" >&2
+              exit 1
+            fi
+            version="${pubspec_version}"
+            tag="v${version}"
+          fi
+
+          if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid SemVer release version '${version}' (expected X.Y.Z or X.Y.Z-prerelease)." >&2
+            exit 1
+          fi
+
+          if [[ "${version}" == *-* ]]; then
+            is_prerelease="true"
+          else
+            is_prerelease="false"
+          fi
+
+          echo "Resolved version=${version} tag=${tag} is_prerelease=${is_prerelease}"
+          {
+            echo "version=${version}"
+            echo "tag=${tag}"
+            echo "is_prerelease=${is_prerelease}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Download Windows release artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-windows
+          path: dist
+
+      - name: Download Android release artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-android
+          path: dist
+
+      - name: Download Linux release artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-linux
+          path: dist
+
+      - name: Download macOS release artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-macos
+          path: dist
+
+      - name: Merge and verify unified SHA256SUMS.txt
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          version="${RELEASE_VERSION}"
+
+          expected_artifacts=(
+            "InkNotes-${version}-android-arm64.apk"
+            "InkNotes-${version}-linux-x64.AppImage"
+            "InkNotes-${version}-linux-x64.tar.gz"
+            "InkNotes-${version}-macos.dmg"
+            "InkNotes-${version}-windows-setup.exe"
+            "InkNotes-${version}-windows-x64.zip"
+          )
+
+          for name in "${expected_artifacts[@]}"; do
+            if [[ ! -s "dist/${name}" ]]; then
+              echo "Missing or empty release artifact: dist/${name}" >&2
+              exit 1
+            fi
+          done
+
+          fragments=(
+            "dist/SHA256SUMS-windows.txt"
+            "dist/SHA256SUMS-android.txt"
+            "dist/SHA256SUMS-linux.txt"
+            "dist/SHA256SUMS-macos.txt"
+          )
+          for frag in "${fragments[@]}"; do
+            if [[ ! -s "${frag}" ]]; then
+              echo "Missing or empty checksum fragment: ${frag}" >&2
+              exit 1
+            fi
+          done
+
+          cat "${fragments[@]}" \
+            | tr -d '\r' \
+            | sed '/^$/d' \
             | LC_ALL=C sort -k2,2 > dist/SHA256SUMS.txt
 
+          # Verify no UTF-8 BOM and no CR bytes.
+          python3 - <<'PY'
+          with open("dist/SHA256SUMS.txt", "rb") as fh:
+              data = fh.read()
+          if data.startswith(b"\xef\xbb\xbf"):
+              raise SystemExit("SHA256SUMS.txt unexpectedly contains a UTF-8 BOM.")
+          if b"\r" in data:
+              raise SystemExit("SHA256SUMS.txt unexpectedly contains CR line endings.")
+          if not data.endswith(b"\n"):
+              raise SystemExit("SHA256SUMS.txt does not end with LF.")
+          PY
+
+          line_count=0
           while IFS= read -r line; do
             if [[ ! "${line}" =~ ^[0-9a-f]{64}[[:space:]][[:space:]][^/\\]+$ ]]; then
               echo "Malformed SHA256SUMS.txt line: '${line}'" >&2
               exit 1
             fi
+            line_count=$((line_count + 1))
           done < dist/SHA256SUMS.txt
+
+          if [[ "${line_count}" -ne "${#expected_artifacts[@]}" ]]; then
+            echo "Expected ${#expected_artifacts[@]} checksum entries, found ${line_count}." >&2
+            exit 1
+          fi
+
+          (
+            cd dist
+            sha256sum -c SHA256SUMS.txt
+          )
+
           cat dist/SHA256SUMS.txt
 
-      - name: Upload Android release artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: inknotes-android-arm64-${{ steps.meta.outputs.version }}
-          path: |
-            dist/InkNotes-${{ steps.meta.outputs.version }}-android-arm64.apk
-            dist/SHA256SUMS-android.txt
-            dist/SHA256SUMS.txt
-          if-no-files-found: error
+      - name: Extract release notes from CHANGELOG.md
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          python3 - <<'PY'
+          import os
+          import re
+          import textwrap
 
-      - name: Attach Android APK and unified SHA256SUMS.txt to Draft GitHub Release
-        uses: softprops/action-gh-release@v2
+          version = os.environ["RELEASE_VERSION"]
+          tag = os.environ["RELEASE_TAG"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+
+          escaped = re.escape(version)
+          heading_re = re.compile(rf"^##\s+(?:\[{escaped}\]|{escaped})(?:\s+-\s+.+)?\s*$")
+          next_heading_re = re.compile(r"^##\s+")
+          ref_link_re = re.compile(r"^\[[^\]]+\]:\s+\S+")
+
+          changelog_body = ""
+          if os.path.isfile("CHANGELOG.md"):
+              with open("CHANGELOG.md", "r", encoding="utf-8") as fh:
+                  lines = fh.read().splitlines()
+              in_section = False
+              collected = []
+              for line in lines:
+                  if not in_section:
+                      if heading_re.match(line):
+                          in_section = True
+                      continue
+                  if next_heading_re.match(line) or ref_link_re.match(line):
+                      break
+                  collected.append(line)
+              changelog_body = "\n".join(collected).strip()
+
+          if not changelog_body:
+              print(f"::warning::No matching section found in CHANGELOG.md for version '{version}'; using fallback release notes.")
+              notes_section = (
+                  f"See [CHANGELOG.md](https://github.com/{repo}/blob/{tag}/CHANGELOG.md) "
+                  "for the full list of changes in this release."
+              )
+          else:
+              notes_section = changelog_body
+
+          header = textwrap.dedent(f"""\
+              ## InkNotes {tag}
+
+              Lightweight, offline-first handwritten note-taking and PDF annotation app for engineering & STEM workflows (GPLv3).
+          """).strip()
+
+          footer = textwrap.dedent(f"""\
+              ### Windows Downloads (x64)
+              - **Installer (`InkNotes-{version}-windows-setup.exe`)** — Recommended. Installs per-user by default (no admin privileges required) with Start Menu shortcut, GPLv3 `LICENSE`, and optional Desktop icon.
+              - **Portable Archive (`InkNotes-{version}-windows-x64.zip`)** — Extract anywhere and run `ink_notes.exe` directly (includes GPLv3 `LICENSE`).
+
+              ### Android Download (arm64-v8a)
+              - **Android APK (`InkNotes-{version}-android-arm64.apk`)** — Native 64-bit ARM APK with tablet stylus optimization, Split View, Scoped Storage PDF/image intents, and password-protected PDF support.
+
+              ### Linux Downloads (x64)
+              - **AppImage (`InkNotes-{version}-linux-x64.AppImage`)** — Self-contained executable bundle (`chmod +x` and run directly; includes Freedesktop `.desktop` entry, icon, and GPLv3 `LICENSE`).
+              - **Portable Archive (`InkNotes-{version}-linux-x64.tar.gz`)** — Extract and run `./ink_notes` (includes `.desktop` file, icon, and GPLv3 `LICENSE`).
+
+              ### macOS Download
+              - **Disk Image (`InkNotes-{version}-macos.dmg`)** — Open the `.dmg`, drag **InkNotes.app** into **Applications** (includes GPLv3 `LICENSE`).
+
+              ### Verification
+              - **Checksums (`SHA256SUMS.txt`)** — SHA-256 verification hashes for all 6 release packages (`sha256sum -c SHA256SUMS.txt` or `shasum -a 256 -c SHA256SUMS.txt`).
+
+              > **Windows SmartScreen Notice:** Because this open-source executable is not commercially code-signed, Windows Defender SmartScreen may display a *"Windows protected your PC"* warning on first launch. Click **More info → Run anyway** to proceed, and optionally verify the download against `SHA256SUMS.txt`.
+
+              > **macOS Gatekeeper Notice:** Because this open-source build is not notarized with an Apple Developer ID, macOS Gatekeeper may block double-click launch on first run. **Right-click (Control-click) InkNotes.app → Open → Open** to authorize it, or verify the download against `SHA256SUMS.txt`.
+          """).strip()
+
+          body = f"{header}\n\n{notes_section}\n\n{footer}\n"
+          with open("build/release-notes.md", "w", encoding="utf-8", newline="\n") as out:
+              out.write(body)
+          print(body)
+          PY
+
+      - name: Create Draft GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           draft: true
           prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
           tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: InkNotes ${{ steps.meta.outputs.tag }}
+          body_path: build/release-notes.md
           files: |
+            dist/InkNotes-${{ steps.meta.outputs.version }}-windows-setup.exe
+            dist/InkNotes-${{ steps.meta.outputs.version }}-windows-x64.zip
             dist/InkNotes-${{ steps.meta.outputs.version }}-android-arm64.apk
+            dist/InkNotes-${{ steps.meta.outputs.version }}-linux-x64.tar.gz
+            dist/InkNotes-${{ steps.meta.outputs.version }}-linux-x64.AppImage
+            dist/InkNotes-${{ steps.meta.outputs.version }}-macos.dmg
             dist/SHA256SUMS.txt

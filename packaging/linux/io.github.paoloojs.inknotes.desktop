@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=InkNotes
+GenericName=Handwritten Note-Taking & PDF Annotation
+Comment=Offline-first handwritten note-taking and PDF annotation for engineering and STEM workflows
+Exec=ink_notes
+Icon=io.github.paoloojs.inknotes
+Categories=Office;Education;Science;Graphics;Utility;
+Keywords=notes;handwriting;stylus;pdf;annotation;stem;ink;
+Terminal=false
+StartupNotify=true
+StartupWMClass=com.personal.inknotes.ink_notes

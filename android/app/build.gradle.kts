@@ -1,6 +1,7 @@
 import java.io.File
 import java.io.FileInputStream
 import java.util.Properties
+import org.gradle.api.GradleException
 
 plugins {
     id("com.android.application")
@@ -23,6 +24,12 @@ val hasReleaseKeystore =
         !releaseStorePassword.isNullOrBlank() &&
         !releaseKeyAlias.isNullOrBlank() &&
         !releaseKeyPassword.isNullOrBlank()
+
+// Supports both `-PallowDebugSigning=true` and `ORG_GRADLE_PROJECT_allowDebugSigning=true`.
+val allowDebugSigning =
+    project.findProperty("allowDebugSigning")?.toString()?.equals("true", ignoreCase = true) == true
+val isReleaseTaskRequested =
+    gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
 
 android {
     namespace = "io.github.paoloojs.inknotes"
@@ -47,8 +54,6 @@ android {
 
         // Default direct release builds to arm64-v8a while keeping Flutter's
         // --target-platform and --split-per-abi flags fully compatible.
-        val isReleaseTaskRequested =
-            gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
         val hasExplicitTargetPlatform = project.findProperty("target-platform") != null
         val isSplitPerAbi =
             project.findProperty("split-per-abi")?.toString()?.equals("true", ignoreCase = true) == true
@@ -78,12 +83,29 @@ android {
 
     buildTypes {
         release {
-            // Use the configured release keystore when android/key.properties is present;
-            // fall back to debug signing so local/CI builds without secrets still succeed.
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
-            // Keep R8 minification & resource shrinking disabled for safe pdfrx/Drift native reflection.
-            isMinifyEnabled = false
-            isShrinkResources = false
+            when {
+                hasReleaseKeystore -> {
+                    signingConfig = signingConfigs.getByName("release")
+                }
+                allowDebugSigning -> {
+                    logger.warn(
+                        "WARNING: android/key.properties is missing or incomplete; " +
+                            "signing release build with the debug keystore because allowDebugSigning=true was set.",
+                    )
+                    signingConfig = signingConfigs.getByName("debug")
+                }
+                else -> {
+                    // Never silently fall back to debug signing for release builds;
+                    // enforced below when a release packaging task is actually scheduled.
+                    signingConfig = null
+                }
+            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 
@@ -91,6 +113,30 @@ android {
         unitTests {
             isReturnDefaultValues = true
         }
+    }
+}
+
+val appProjectPath = project.path
+gradle.taskGraph.whenReady {
+    val isReleasePackagingTask =
+        allTasks.any { task ->
+            task.path.startsWith("$appProjectPath:") &&
+                task.name.contains("Release", ignoreCase = true) &&
+                (
+                    task.name.startsWith("assemble", ignoreCase = true) ||
+                        task.name.startsWith("bundle", ignoreCase = true) ||
+                        task.name.startsWith("package", ignoreCase = true) ||
+                        task.name.startsWith("sign", ignoreCase = true) ||
+                        task.name.startsWith("validateSigning", ignoreCase = true)
+                )
+        }
+    if ((isReleaseTaskRequested || isReleasePackagingTask) && !hasReleaseKeystore && !allowDebugSigning) {
+        throw GradleException(
+            "Release signing is not configured: android/key.properties is missing or incomplete. " +
+                "Configure android/key.properties with a valid release keystore, or explicitly opt in " +
+                "to debug signing for local/F-Droid builds by passing -PallowDebugSigning=true " +
+                "(or setting ORG_GRADLE_PROJECT_allowDebugSigning=true for Flutter CLI).",
+        )
     }
 }
 

@@ -4,9 +4,9 @@
 [![Version](https://img.shields.io/badge/Release-v0.9.2-2563EB)](https://github.com/paoloojs/inknotes/releases/tag/v0.9.2)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
-[![Platforms](https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Android%20arm64%20%7C%20Linux%2FmacOS%20%28source%29-475569)](#platform-support)
+[![Platforms](https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Android%20arm64%20%7C%20Linux%20x64%20%7C%20macOS-475569)](#platform-support)
 
-**InkNotes** is a lightweight, **offline-first** handwritten note-taking, infinite whiteboard, and PDF annotation app built with Flutter for **Windows and Android** (with experimental Linux/macOS source builds). Tailored for engineering, mathematics, and STEM workflows, it pairs a pure-Dart vector ink engine with hardware stylus pressure & tilt support, virtual drafting tools, offline LaTeX equations, and local SQLite + compressed `.ink` storage — with zero accounts, zero cloud lock-in, and zero telemetry.
+**InkNotes** is a lightweight, **offline-first** handwritten note-taking, infinite whiteboard, and PDF annotation app built with Flutter for **Windows, Android, Linux, and macOS**. Tailored for engineering, mathematics, and STEM workflows, it pairs a pure-Dart vector ink engine with hardware stylus pressure & tilt support, virtual drafting tools, offline LaTeX equations, and local SQLite + compressed `.ink` storage — with zero accounts, zero cloud lock-in, and zero telemetry.
 
 ---
 
@@ -22,19 +22,25 @@
 
 ## Platform Support
 
-InkNotes distributes pre-built releases for **Windows (x64)** and **Android (`arm64-v8a`)**:
+InkNotes distributes pre-built releases on [GitHub Releases](https://github.com/paoloojs/inknotes/releases) for **Windows (x64)**, **Android (`arm64-v8a`)**, **Linux (x64)**, and **macOS**:
 
 | Platform | Status | Notes |
 | :--- | :--- | :--- |
-| **Windows (x64)** | **Primary / Pre-built Releases** | Locally verified primary target. Installer (`.exe`) & Portable Archive (`.zip`) in [GitHub Releases](https://github.com/paoloojs/inknotes/releases). |
-| **Android (`arm64-v8a`)** | **Supported / Pre-built APK (v0.6.0+)** | Native stylus optimization (side-button latch, post-stylus palm cooldown, 2/3-finger Undo/Redo), Split View with adaptive 2-row toolbar, Scoped Storage (`content://`) intents, and `arm64-v8a` Release APK in [GitHub Releases](https://github.com/paoloojs/inknotes/releases). |
-| **Linux / macOS** | **Buildable from Source (Experimental)** | Core logic is pure-Dart with POSIX relative paths; compiles from source, not yet stylus-tested or distributed as pre-built binaries. |
+| **Windows (x64)** | **Primary / Pre-built Releases** | Locally verified primary target. Installer (`InkNotes-<version>-windows-setup.exe`, no admin required) & Portable Archive (`InkNotes-<version>-windows-x64.zip`) on [GitHub Releases](https://github.com/paoloojs/inknotes/releases). |
+| **Android (`arm64-v8a`)** | **Supported / Pre-built APK (v0.6.0+)** | Native stylus optimization (side-button latch, post-stylus palm cooldown, 2/3-finger Undo/Redo), Split View with adaptive 2-row toolbar, Scoped Storage (`content://`) intents, and `arm64-v8a` Release APK (`InkNotes-<version>-android-arm64.apk`) on [GitHub Releases](https://github.com/paoloojs/inknotes/releases). **F-Droid submission in preparation** (`packaging/fdroid/io.github.paoloojs.inknotes.yml`). |
+| **Linux (x64)** | **Pre-built GitHub Releases** | AppImage (`InkNotes-<version>-linux-x64.AppImage`) & Portable Tarball (`InkNotes-<version>-linux-x64.tar.gz`) on [GitHub Releases](https://github.com/paoloojs/inknotes/releases). Core logic is pure-Dart with POSIX relative paths; stylus hardware coverage is community-tested. |
+| **macOS** | **Pre-built GitHub Releases** | Disk Image (`InkNotes-<version>-macos.dmg`) on [GitHub Releases](https://github.com/paoloojs/inknotes/releases). Currently not Apple-notarized (requires right-click → Open on first launch; see [Download](#download)). Stylus hardware coverage is community-tested. |
 
 ---
 
 ## Download
 
-Pre-built binaries for **Windows (x64)** — **Installer** (`.exe`, no admin required) and **Portable Archive** (`.zip`) — and **Android (`arm64-v8a` APK)** (`InkNotes-<version>-android-arm64.apk`) alongside unified `SHA256SUMS.txt` checksums are available on the [**GitHub Releases**](https://github.com/paoloojs/inknotes/releases) page.
+Pre-built binaries for all supported platforms are published on the [**GitHub Releases**](https://github.com/paoloojs/inknotes/releases) page alongside a unified `SHA256SUMS.txt` checksum file covering every release artifact:
+
+- **Windows (x64):** Installer (`InkNotes-<version>-windows-setup.exe`, no admin required) and Portable Archive (`InkNotes-<version>-windows-x64.zip`).
+- **Android (`arm64-v8a`):** Pre-built APK (`InkNotes-<version>-android-arm64.apk`). *F-Droid submission is in preparation (`packaging/fdroid/io.github.paoloojs.inknotes.yml`).*
+- **Linux (x64):** AppImage (`InkNotes-<version>-linux-x64.AppImage` — mark executable with `chmod +x InkNotes-<version>-linux-x64.AppImage` and run) and Portable Tarball (`InkNotes-<version>-linux-x64.tar.gz`).
+- **macOS:** Disk Image (`InkNotes-<version>-macos.dmg` — mount the DMG and drag `InkNotes.app` into `/Applications`).
 
 <!-- Ready to activate once microsoft/winget-pkgs#498114 is merged:
 ### Install via Windows Package Manager (`winget`)
@@ -44,7 +50,9 @@ winget install paoloojs.InkNotes
 ```
 -->
 
-> **Windows SmartScreen & Integrity:** Because open-source builds are currently unsigned while SignPath Foundation code signing is being onboarded, Windows may show a SmartScreen warning on first run — click **More info → Run anyway** to launch InkNotes. Always verify downloads against `SHA256SUMS.txt`; see [SECURITY.md](SECURITY.md) for our code signing and security policy.
+> **Windows SmartScreen & Checksum Verification:** Because open-source Windows builds are currently unsigned while SignPath Foundation code signing is being onboarded, Windows may show a SmartScreen warning on first run — click **More info → Run anyway** to launch InkNotes. Always verify downloads for any platform against the unified `SHA256SUMS.txt` file attached to each release; see [SECURITY.md](SECURITY.md) for our code signing and security policy.
+
+> **macOS First Launch (Gatekeeper):** Because macOS builds are currently not Apple-notarized, macOS Gatekeeper may block the app on first launch. To open it, **Right-click (or Control-click) `InkNotes.app` → Open → Open**, or allow it under **System Settings → Privacy & Security**.
 
 ---
 
@@ -128,8 +136,8 @@ dart run tool/benchmark_incremental_outline.dart
 
 ## Known Limitations
 
-- **Unsigned Windows binaries (SmartScreen):** Pre-built Windows releases are not yet Authenticode-signed, so Windows SmartScreen prompts on first execution.
-- **Linux / macOS stylus maturity:** Linux and macOS desktop builds compile from source but have not yet been stylus-tested or packaged as pre-built releases.
+- **Unsigned Windows & non-notarized macOS binaries:** Pre-built Windows releases are not yet Authenticode-signed (Windows SmartScreen prompts on first execution), and macOS builds are not yet Apple-notarized (macOS Gatekeeper requires **Right-click / Control-click `InkNotes.app` → Open → Open** or approval under *System Settings → Privacy & Security* on first launch).
+- **Linux / macOS stylus hardware coverage:** Pre-built Linux (`AppImage` / `.tar.gz`) and macOS (`.dmg`) builds are distributed on GitHub Releases, while stylus and digitizer hardware coverage on those platforms is currently community-tested.
 - **Flutter frame-pacing latency floor:** While the Dart geometry pipeline runs in ~20 µs/frame on desktop, InkNotes does not yet use OS-specific front-buffer rendering or predictive stylus APIs (such as DirectInk / Android `MotionEvent` low-latency front-buffer), so visual latency follows Flutter's standard frame pipeline.
 - **No application-level encryption at rest (yet):** Local notebooks, `.ink` files, `.json` sidecars, and `library.sqlite` are currently stored unencrypted on disk (relying on OS/device full-disk encryption). Optional app lock and encryption at rest are on the roadmap toward `v1.0`.
 - **Custom `.ink` storage format:** Page ink is persisted in InkNotes' custom ZLib-compressed `INK1` binary format rather than a generic interchange format (e.g., raw SVG). However, the format is **100% open, versioned (v1/v2/v3), and byte-level documented** in [docs/FILE_FORMAT.md](docs/FILE_FORMAT.md), and every notebook or whiteboard can be exported to standard vector PDF offline.
@@ -206,10 +214,10 @@ flutter test
 flutter build windows --debug
 flutter build windows --release
 
-# Linux (experimental)
+# Linux (x64)
 flutter build linux --release
 
-# macOS (experimental)
+# macOS
 flutter build macos --release
 
 # Android (arm64-v8a release APK — see docs/RELEASING.md for signing setup)

@@ -1,0 +1,66 @@
+# F-Droid metadata recipe for InkNotes (`fdroiddata` submission template)
+#
+# Submission workflow:
+#   1. Fork https://gitlab.com/fdroid/fdroiddata and copy this file to:
+#      metadata/io.github.paoloojs.inknotes.yml
+#   2. Validate locally with fdroidserver (`fdroid lint`, `fdroid readmeta`,
+#      and `fdroid build -v -l io.github.paoloojs.inknotes`).
+#   3. Open a Merge Request against `fdroid/fdroiddata`.
+#
+# FOSS & Reproducibility notes:
+#   - 100% GPL-3.0-only, offline-first, zero telemetry, zero proprietary SDKs.
+#   - No Google Drive OAuth secrets (`INKNOTES_GDRIVE_CLIENT_ID` /
+#     `INKNOTES_GDRIVE_CLIENT_SECRET`) are baked into F-Droid builds; users can
+#     still configure Syncthing, WebDAV, or their own OAuth credentials locally.
+#   - `ORG_GRADLE_PROJECT_allowDebugSigning=true` explicitly opts into the
+#     Gradle debug signing fallback so `flutter build apk --release` produces
+#     `app-release.apk`, which fdroidserver strips and re-signs with F-Droid's
+#     release signing key.
+
+Categories:
+  - Writing
+  - Science & Education
+License: GPL-3.0-only
+AuthorName: InkNotes Contributors
+WebSite: https://github.com/paoloojs/inknotes
+SourceCode: https://github.com/paoloojs/inknotes
+IssueTracker: https://github.com/paoloojs/inknotes/issues
+Changelog: https://github.com/paoloojs/inknotes/blob/HEAD/CHANGELOG.md
+
+AutoName: InkNotes
+Summary: Offline-first vector note-taking and PDF annotation for STEM workflows
+Description: |-
+    InkNotes is a lightweight, offline-first handwritten note-taking and PDF
+    annotation application tailored for engineering and STEM workflows.
+
+    Features:
+    * Zero-lag custom vector ink engine with pressure sensitivity, pen,
+      highlighter, laser pointer, and hold-to-shape recognition
+    * PDF import and vector PDF export with password-protected PDF support
+    * Multi-page notebooks, two-page spread view, zoombox writing window,
+      elements library, and internal page links
+    * Nested folder organization, instant search, trash, and local backups
+    * Optional user-triggered sync via Syncthing, WebDAV, or portable .inkpack
+      archives (zero background network traffic, zero telemetry)
+
+RepoType: git
+Repo: https://github.com/paoloojs/inknotes.git
+
+Builds:
+  - versionName: 0.9.2
+    versionCode: 16
+    commit: v0.9.2
+    output: build/app/outputs/flutter-apk/app-release.apk
+    srclibs:
+      - flutter@3.50.1
+    prebuild:
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get
+      - $$flutter$$/bin/flutter gen-l10n
+    build:
+      - ORG_GRADLE_PROJECT_allowDebugSigning=true $$flutter$$/bin/flutter build apk --release --no-pub --target-platform android-arm64
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.9.2
+CurrentVersionCode: 16
