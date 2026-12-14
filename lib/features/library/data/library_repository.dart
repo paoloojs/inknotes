@@ -862,6 +862,8 @@ final class LibraryRepository {
             : await insertPage(
                 notebookId: notebook.id,
                 pageIndex: i,
+                widthPt: firstPage.widthPt,
+                heightPt: firstPage.heightPt,
                 style: const PageStyle(
                   template: PaperTemplate.blank,
                   background: PageBackground.white,

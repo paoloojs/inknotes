@@ -90,6 +90,7 @@ final class InputRouter {
   EditorPageSession? _hoveredPolylinePage;
   final Map<int, Offset> _touchPointers = <int, Offset>{};
   final Set<int> _objectClaimedPointers = <int>{};
+  final CardinalScrollAxisLocker _scrollAxisLocker = CardinalScrollAxisLocker();
   _TouchVelocityTracker? _touchVelocityTracker;
   int? _mousePanPointerId;
   Offset? _lastMousePanPos;
@@ -104,6 +105,8 @@ final class InputRouter {
 
   bool get isStylusDown => _stylusDown;
   bool get hasPendingSpawn => _pendingSpawnPointerId != null;
+  bool get _isWhiteboard => viewport.isWhiteboard || notebook.isWhiteboard;
+  CardinalScrollAxisLocker get scrollAxisLocker => _scrollAxisLocker;
   StylusSideButtonController get stylusSideButtonController =>
       _stylusSideButtonController;
   StylusPalmCooldownTracker get palmCooldownTracker => _palmCooldownTracker;
@@ -312,6 +315,7 @@ final class InputRouter {
               0) {
         return;
       }
+      _scrollAxisLocker.reset();
       _mousePanPointerId = event.pointer;
       _lastMousePanPos = event.localPosition;
       isMousePanning.value = true;
@@ -363,6 +367,7 @@ final class InputRouter {
           (event.buttons & kSecondaryMouseButton) != 0;
       if (isMiddleOrRight || _isSpacePressed()) {
         _cancelPendingSpawn();
+        _scrollAxisLocker.reset();
         _mousePanPointerId = event.pointer;
         _lastMousePanPos = event.localPosition;
         isMousePanning.value = true;
@@ -480,6 +485,7 @@ final class InputRouter {
       _stylusDown = true;
       _touchPointers.clear();
       _touchVelocityTracker = null;
+      _scrollAxisLocker.reset();
       _setActiveGestureSlot(targetSlot);
       final forceEraser = kind == PointerDeviceKind.invertedStylus ||
           _stylusSideButtonController.currentLatch ==
@@ -595,9 +601,19 @@ final class InputRouter {
     }
 
     if (_mousePanPointerId == event.pointer && _lastMousePanPos != null) {
-      final delta = event.localPosition - _lastMousePanPos!;
+      final rawDelta = event.localPosition - _lastMousePanPos!;
       _lastMousePanPos = event.localPosition;
-      viewport.panBy(delta);
+      final rawToolState = readToolState();
+      final delta = _scrollAxisLocker.filterDelta(
+        rawDelta,
+        enabled: rawToolState.lockScrollAxisAtFitZoom,
+        isWhiteboard: _isWhiteboard,
+        currentScale: viewport.scale,
+        fitScale: viewport.currentFitScale,
+      );
+      if (delta != Offset.zero) {
+        viewport.panBy(delta);
+      }
       return;
     }
 
@@ -615,7 +631,17 @@ final class InputRouter {
       if (_touchPointers.length == 1) {
         _touchPointers[event.pointer] = nextPos;
         _touchVelocityTracker?.addPosition(event.timeStamp, nextPos);
-        viewport.panBy(nextPos - prevPos);
+        final rawToolState = readToolState();
+        final delta = _scrollAxisLocker.filterDelta(
+          nextPos - prevPos,
+          enabled: rawToolState.lockScrollAxisAtFitZoom,
+          isWhiteboard: _isWhiteboard,
+          currentScale: viewport.scale,
+          fitScale: viewport.currentFitScale,
+        );
+        if (delta != Offset.zero) {
+          viewport.panBy(delta);
+        }
         return;
       }
 
@@ -634,9 +660,23 @@ final class InputRouter {
 
         final scaleDelta =
             prevDist > 10.0 ? (nextDist / prevDist).clamp(0.85, 1.18) : 1.0;
+        final rawToolState = readToolState();
+        final projectedScale = viewport.isZoomLocked
+            ? viewport.scale
+            : (viewport.scale * scaleDelta).clamp(
+                viewport.effectiveMinScale,
+                ViewportController.maxScale,
+              );
+        final filteredPan = _scrollAxisLocker.filterDelta(
+          nextCenter - prevCenter,
+          enabled: rawToolState.lockScrollAxisAtFitZoom,
+          isWhiteboard: _isWhiteboard,
+          currentScale: projectedScale,
+          fitScale: viewport.currentFitScale,
+        );
         viewport.pinchZoom(
           prevCenter: prevCenter,
-          nextCenter: nextCenter,
+          nextCenter: prevCenter + filteredPan,
           scaleDelta: scaleDelta,
         );
         return;
@@ -691,6 +731,7 @@ final class InputRouter {
       _mousePanPointerId = null;
       _lastMousePanPos = null;
       isMousePanning.value = false;
+      _scrollAxisLocker.reset();
       return;
     }
 
@@ -701,7 +742,7 @@ final class InputRouter {
         _touchPointers.containsKey(event.pointer) &&
         activeController?.activePointerId != event.pointer;
 
-    _touchPointers.remove(event.pointer);
+    final removedTouch = _touchPointers.remove(event.pointer) != null;
 
     if (isStylus) {
       _stylusDown = false;
@@ -735,6 +776,7 @@ final class InputRouter {
       final startLocal = _pendingSpawnStartLocalPos;
       _cancelPendingSpawn();
       _touchVelocityTracker = null;
+      _scrollAxisLocker.reset();
 
       final movedTooFar = startLocal != null &&
           (event.localPosition - startLocal).distance >= spawnTapSlopPx;
@@ -771,14 +813,26 @@ final class InputRouter {
       _touchVelocityTracker = null;
       if (tracker != null) {
         tracker.addPosition(event.timeStamp, event.localPosition);
-        final velocity = tracker.getPixelsPerSecond();
+        final rawVelocity = tracker.getPixelsPerSecond();
+        final rawToolState = readToolState();
+        final velocity = _scrollAxisLocker.constrainVelocity(
+          rawVelocity,
+          enabled: rawToolState.lockScrollAxisAtFitZoom,
+          isWhiteboard: _isWhiteboard,
+          currentScale: viewport.scale,
+          fitScale: viewport.currentFitScale,
+        );
         if (velocity.distance >= ViewportController.minFlingVelocity) {
           viewport.startFling(velocity);
         }
       }
+      _scrollAxisLocker.reset();
       return;
     }
 
+    if (removedTouch) {
+      _scrollAxisLocker.reset();
+    }
     if (_touchPointers.isEmpty) {
       _touchVelocityTracker = null;
     }
@@ -822,8 +876,11 @@ final class InputRouter {
       _mousePanPointerId = null;
       _lastMousePanPos = null;
       isMousePanning.value = false;
+      _scrollAxisLocker.reset();
     }
-    _touchPointers.remove(event.pointer);
+    if (_touchPointers.remove(event.pointer) != null) {
+      _scrollAxisLocker.reset();
+    }
     if (_touchPointers.isEmpty) {
       _touchVelocityTracker = null;
     }
@@ -966,6 +1023,7 @@ final class InputRouter {
 
   void _registerTouchPointer(PointerDownEvent event) {
     _touchPointers[event.pointer] = event.localPosition;
+    _scrollAxisLocker.reset();
     if (_touchPointers.length == 1) {
       _touchVelocityTracker = _TouchVelocityTracker()
         ..addPosition(event.timeStamp, event.localPosition);
@@ -1087,6 +1145,7 @@ final class InputRouter {
     }
     _activeGestureSlot = null;
     _touchVelocityTracker = null;
+    _scrollAxisLocker.reset();
     _palmCooldownTracker.reset();
     _multiFingerTapRecognizer.reset();
     if (_ownsStylusSideButtonController) {

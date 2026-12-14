@@ -136,6 +136,7 @@ final class EditorPreferencesStore {
         'palmCooldownMs': state.palmCooldownMs,
         'multiFingerUndoRedoEnabled': state.multiFingerUndoRedoEnabled,
         'lockZoom': state.lockZoom,
+        'lockScrollAxisAtFitZoom': state.lockScrollAxisAtFitZoom,
         'keepScreenOn': state.keepScreenOn,
         'paperTemplate': state.paperTemplate.name,
         'pageBackground': state.pageBackground.name,
@@ -333,6 +334,10 @@ final class EditorPreferencesStore {
         defaults.multiFingerUndoRedoEnabled,
       ),
       lockZoom: _asBool(json['lockZoom'], defaults.lockZoom),
+      lockScrollAxisAtFitZoom: _asBool(
+        json['lockScrollAxisAtFitZoom'],
+        defaults.lockScrollAxisAtFitZoom,
+      ),
       keepScreenOn: _asBool(json['keepScreenOn'], defaults.keepScreenOn),
       paperTemplate:
           PaperTemplate.fromStorageName(json['paperTemplate'] as String?),

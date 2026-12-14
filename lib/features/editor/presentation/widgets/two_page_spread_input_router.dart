@@ -54,6 +54,7 @@ class TwoPageSpreadInputRouter {
 
   final Map<int, Offset> _touchPointers = <int, Offset>{};
   final Set<int> _objectClaimedPointers = <int>{};
+  final CardinalScrollAxisLocker _scrollAxisLocker = CardinalScrollAxisLocker();
   int? _mousePanPointerId;
   Offset? _lastMousePanPos;
   PageSlot? _activeGestureSlot;
@@ -70,6 +71,8 @@ class TwoPageSpreadInputRouter {
   Vec2? _pendingSpawnPagePos;
 
   NotebookEditorController get _notebook => readNotebook();
+  bool get _isWhiteboard => _notebook.isWhiteboard;
+  CardinalScrollAxisLocker get scrollAxisLocker => _scrollAxisLocker;
   StylusSideButtonController get _stylusSideButtonController =>
       readStylusSideButtonController();
 
@@ -133,7 +136,13 @@ class TwoPageSpreadInputRouter {
     }
   }
 
+  void _registerTouchPointer(int pointerId, Offset localPosition) {
+    _touchPointers[pointerId] = localPosition;
+    _scrollAxisLocker.reset();
+  }
+
   void _beginMousePan(int pointerId, Offset localPosition) {
+    _scrollAxisLocker.reset();
     _mousePanPointerId = pointerId;
     _lastMousePanPos = localPosition;
     isMousePanning.value = true;
@@ -147,6 +156,7 @@ class TwoPageSpreadInputRouter {
     _mousePanPointerId = null;
     _lastMousePanPos = null;
     isMousePanning.value = false;
+    _scrollAxisLocker.reset();
     if (_mousePanInteractionActive) {
       _mousePanInteractionActive = false;
       camera.endInteraction();
@@ -197,7 +207,7 @@ class TwoPageSpreadInputRouter {
         );
       }
       if (kind == PointerDeviceKind.touch) {
-        _touchPointers[event.pointer] = event.localPosition;
+        _registerTouchPointer(event.pointer, event.localPosition);
         _beginTouchInteraction();
         return;
       }
@@ -299,7 +309,7 @@ class TwoPageSpreadInputRouter {
 
       if (_isTapSpawnMode(effectiveToolState.activeMode)) {
         if (kind == PointerDeviceKind.touch) {
-          _touchPointers[event.pointer] = event.localPosition;
+          _registerTouchPointer(event.pointer, event.localPosition);
           if (_stylusDown || _touchPointers.length >= 2) {
             _cancelPendingSpawn();
             _beginTouchInteraction();
@@ -325,7 +335,7 @@ class TwoPageSpreadInputRouter {
 
     if (_isTapSpawnMode(effectiveToolState.activeMode)) {
       if (kind == PointerDeviceKind.touch && !_stylusDown) {
-        _touchPointers[event.pointer] = event.localPosition;
+        _registerTouchPointer(event.pointer, event.localPosition);
         _beginTouchInteraction();
       }
       return;
@@ -336,14 +346,14 @@ class TwoPageSpreadInputRouter {
         effectiveToolState.rejectTouchForDrawing) {
       final page = targetSlot?.page ?? _notebook.currentPage;
       page.canvasController.recordRejectedTouch();
-      _touchPointers[event.pointer] = event.localPosition;
+      _registerTouchPointer(event.pointer, event.localPosition);
       _beginTouchInteraction();
       return;
     }
 
     if (targetSlot == null) {
       if (kind == PointerDeviceKind.touch) {
-        _touchPointers[event.pointer] = event.localPosition;
+        _registerTouchPointer(event.pointer, event.localPosition);
         _beginTouchInteraction();
       }
       return;
@@ -366,6 +376,7 @@ class TwoPageSpreadInputRouter {
       }
       _stylusDown = true;
       _touchPointers.clear();
+      _scrollAxisLocker.reset();
       _endTouchInteractionIfIdle();
       _activeGestureSlot = targetSlot;
       final forceEraser = kind == PointerDeviceKind.invertedStylus ||
@@ -395,7 +406,7 @@ class TwoPageSpreadInputRouter {
 
     // Touch when palm rejection is OFF: 1 finger draws, 2+ fingers pan/zoom.
     if (kind == PointerDeviceKind.touch) {
-      _touchPointers[event.pointer] = event.localPosition;
+      _registerTouchPointer(event.pointer, event.localPosition);
       if (_touchPointers.length >= 2) {
         final activeSlot = _activeGestureSlot;
         final activeId = activeSlot?.page.canvasController.activePointerId;
@@ -476,9 +487,19 @@ class TwoPageSpreadInputRouter {
     }
 
     if (_mousePanPointerId == event.pointer && _lastMousePanPos != null) {
-      final delta = event.localPosition - _lastMousePanPos!;
+      final rawDelta = event.localPosition - _lastMousePanPos!;
       _lastMousePanPos = event.localPosition;
-      camera.panBy(delta);
+      final toolState = readToolState();
+      final delta = _scrollAxisLocker.filterDelta(
+        rawDelta,
+        enabled: toolState.lockScrollAxisAtFitZoom,
+        isWhiteboard: _isWhiteboard,
+        currentScale: camera.scale,
+        fitScale: camera.currentFitScale,
+      );
+      if (delta != Offset.zero) {
+        camera.panBy(delta);
+      }
       return;
     }
 
@@ -496,7 +517,17 @@ class TwoPageSpreadInputRouter {
 
       if (_touchPointers.length == 1) {
         _touchPointers[event.pointer] = nextPos;
-        camera.panBy(nextPos - prevPos);
+        final toolState = readToolState();
+        final delta = _scrollAxisLocker.filterDelta(
+          nextPos - prevPos,
+          enabled: toolState.lockScrollAxisAtFitZoom,
+          isWhiteboard: _isWhiteboard,
+          currentScale: camera.scale,
+          fitScale: camera.currentFitScale,
+        );
+        if (delta != Offset.zero) {
+          camera.panBy(delta);
+        }
         return;
       }
 
@@ -514,9 +545,23 @@ class TwoPageSpreadInputRouter {
 
         final scaleDelta =
             prevDist > 10.0 ? (nextDist / prevDist).clamp(0.85, 1.18) : 1.0;
+        final toolState = readToolState();
+        final projectedScale = camera.isZoomLocked
+            ? camera.scale
+            : (camera.scale * scaleDelta).clamp(
+                ViewportController.minScale,
+                ViewportController.maxScale,
+              );
+        final filteredPan = _scrollAxisLocker.filterDelta(
+          nextCenter - prevCenter,
+          enabled: toolState.lockScrollAxisAtFitZoom,
+          isWhiteboard: _isWhiteboard,
+          currentScale: projectedScale,
+          fitScale: camera.currentFitScale,
+        );
         camera.pinchZoom(
           prevCenter: prevCenter,
-          nextCenter: nextCenter,
+          nextCenter: prevCenter + filteredPan,
           scaleDelta: scaleDelta,
         );
         return;
@@ -569,7 +614,9 @@ class TwoPageSpreadInputRouter {
       return;
     }
 
-    _touchPointers.remove(event.pointer);
+    if (_touchPointers.remove(event.pointer) != null) {
+      _scrollAxisLocker.reset();
+    }
     _endTouchInteractionIfIdle();
 
     if (isStylus) {
@@ -668,7 +715,9 @@ class TwoPageSpreadInputRouter {
     if (_mousePanPointerId == event.pointer) {
       _endMousePan();
     }
-    _touchPointers.remove(event.pointer);
+    if (_touchPointers.remove(event.pointer) != null) {
+      _scrollAxisLocker.reset();
+    }
     _endTouchInteractionIfIdle();
 
     if (event.kind == PointerDeviceKind.touch) {
@@ -803,6 +852,7 @@ class TwoPageSpreadInputRouter {
       activePage.canvasController.cancelPointer(ptrId);
     }
     _activeGestureSlot = null;
+    _scrollAxisLocker.reset();
     _palmCooldownTracker.reset();
     _multiFingerTapRecognizer.reset();
     isMousePanning.dispose();

@@ -322,6 +322,7 @@ final class EditorToolState {
     this.multiFingerUndoRedoEnabled = true,
     this.readOnlyMode = false,
     this.lockZoom = false,
+    this.lockScrollAxisAtFitZoom = false,
     this.keepScreenOn = false,
     this.paperTemplate = PaperTemplate.dotted,
     this.pageBackground = PageBackground.white,
@@ -452,6 +453,12 @@ final class EditorToolState {
   /// When true, freezes the viewport zoom scale so pinch/wheel zoom behave as
   /// pure pan/scroll without accidental zoom shifts.
   final bool lockZoom;
+
+  /// When true, locks panning to the 4 cardinal directions (horizontal or
+  /// vertical per gesture) when fitted to screen (`scale <= fitScale + 0.02`);
+  /// free 360° panning resumes automatically when zoomed in or on infinite
+  /// whiteboards.
+  final bool lockScrollAxisAtFitZoom;
 
   /// When true, prevents the display from sleeping while the editor is open.
   final bool keepScreenOn;
@@ -604,6 +611,7 @@ final class EditorToolState {
     bool? multiFingerUndoRedoEnabled,
     bool? readOnlyMode,
     bool? lockZoom,
+    bool? lockScrollAxisAtFitZoom,
     bool? keepScreenOn,
     PaperTemplate? paperTemplate,
     PageBackground? pageBackground,
@@ -675,6 +683,8 @@ final class EditorToolState {
             multiFingerUndoRedoEnabled ?? this.multiFingerUndoRedoEnabled,
         readOnlyMode: readOnlyMode ?? this.readOnlyMode,
         lockZoom: lockZoom ?? this.lockZoom,
+        lockScrollAxisAtFitZoom:
+            lockScrollAxisAtFitZoom ?? this.lockScrollAxisAtFitZoom,
         keepScreenOn: keepScreenOn ?? this.keepScreenOn,
         paperTemplate: paperTemplate ?? this.paperTemplate,
         pageBackground: pageBackground ?? this.pageBackground,
@@ -682,6 +692,137 @@ final class EditorToolState {
         showDiagnostics: showDiagnostics ?? this.showDiagnostics,
         language: language ?? this.language,
       );
+
+  static bool _listEquals<T>(List<T> a, List<T> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EditorToolState &&
+          activeMode == other.activeMode &&
+          lastPenMode == other.lastPenMode &&
+          lastWritingMode == other.lastWritingMode &&
+          _listEquals(penSlots, other.penSlots) &&
+          activePenSlotIndex == other.activePenSlotIndex &&
+          penColorArgb == other.penColorArgb &&
+          penColorFollowsTheme == other.penColorFollowsTheme &&
+          penLineType == other.penLineType &&
+          highlighterColorArgb == other.highlighterColorArgb &&
+          _listEquals(highlighterCustomColors, other.highlighterCustomColors) &&
+          penWidth == other.penWidth &&
+          highlighterWidth == other.highlighterWidth &&
+          eraserMode == other.eraserMode &&
+          eraserRadius == other.eraserRadius &&
+          eraseHighlightersOnly == other.eraseHighlightersOnly &&
+          eraserAutoDeselect == other.eraserAutoDeselect &&
+          lassoMode == other.lassoMode &&
+          lassoFullSelectionOnly == other.lassoFullSelectionOnly &&
+          lassoFilterInk == other.lassoFilterInk &&
+          lassoFilterShapes == other.lassoFilterShapes &&
+          lassoFilterText == other.lassoFilterText &&
+          lassoFilterImages == other.lassoFilterImages &&
+          lassoFilterStickyNotes == other.lassoFilterStickyNotes &&
+          smoothing == other.smoothing &&
+          streamline == other.streamline &&
+          pressureSensitivity == other.pressureSensitivity &&
+          simulatePressure == other.simulatePressure &&
+          scribbleToEraseEnabled == other.scribbleToEraseEnabled &&
+          scribbleEraseShapesAndHighlighters ==
+              other.scribbleEraseShapesAndHighlighters &&
+          holdToShapeEnabled == other.holdToShapeEnabled &&
+          selectedShapeKind == other.selectedShapeKind &&
+          shapeColorArgb == other.shapeColorArgb &&
+          shapeColorFollowsTheme == other.shapeColorFollowsTheme &&
+          shapeStrokeWidth == other.shapeStrokeWidth &&
+          shapeLineStyle == other.shapeLineStyle &&
+          shapeFillColorArgb == other.shapeFillColorArgb &&
+          _listEquals(shapeCustomColors, other.shapeCustomColors) &&
+          cartesianAxesMode == other.cartesianAxesMode &&
+          curlyBracketOrientation == other.curlyBracketOrientation &&
+          polylineClosed == other.polylineClosed &&
+          selectedStickyColor == other.selectedStickyColor &&
+          scrollDirection == other.scrollDirection &&
+          pageLayoutMode == other.pageLayoutMode &&
+          rejectTouchForDrawing == other.rejectTouchForDrawing &&
+          stylusSideButtonAction == other.stylusSideButtonAction &&
+          palmCooldownMs == other.palmCooldownMs &&
+          multiFingerUndoRedoEnabled == other.multiFingerUndoRedoEnabled &&
+          readOnlyMode == other.readOnlyMode &&
+          lockZoom == other.lockZoom &&
+          lockScrollAxisAtFitZoom == other.lockScrollAxisAtFitZoom &&
+          keepScreenOn == other.keepScreenOn &&
+          paperTemplate == other.paperTemplate &&
+          pageBackground == other.pageBackground &&
+          pdfReadingFilter == other.pdfReadingFilter &&
+          showDiagnostics == other.showDiagnostics &&
+          language == other.language);
+
+  @override
+  int get hashCode => Object.hashAll(<Object?>[
+        activeMode,
+        lastPenMode,
+        lastWritingMode,
+        Object.hashAll(penSlots),
+        activePenSlotIndex,
+        penColorArgb,
+        penColorFollowsTheme,
+        penLineType,
+        highlighterColorArgb,
+        Object.hashAll(highlighterCustomColors),
+        penWidth,
+        highlighterWidth,
+        eraserMode,
+        eraserRadius,
+        eraseHighlightersOnly,
+        eraserAutoDeselect,
+        lassoMode,
+        lassoFullSelectionOnly,
+        lassoFilterInk,
+        lassoFilterShapes,
+        lassoFilterText,
+        lassoFilterImages,
+        lassoFilterStickyNotes,
+        smoothing,
+        streamline,
+        pressureSensitivity,
+        simulatePressure,
+        scribbleToEraseEnabled,
+        scribbleEraseShapesAndHighlighters,
+        holdToShapeEnabled,
+        selectedShapeKind,
+        shapeColorArgb,
+        shapeColorFollowsTheme,
+        shapeStrokeWidth,
+        shapeLineStyle,
+        shapeFillColorArgb,
+        Object.hashAll(shapeCustomColors),
+        cartesianAxesMode,
+        curlyBracketOrientation,
+        polylineClosed,
+        selectedStickyColor,
+        scrollDirection,
+        pageLayoutMode,
+        rejectTouchForDrawing,
+        stylusSideButtonAction,
+        palmCooldownMs,
+        multiFingerUndoRedoEnabled,
+        readOnlyMode,
+        lockZoom,
+        lockScrollAxisAtFitZoom,
+        keepScreenOn,
+        paperTemplate,
+        pageBackground,
+        pdfReadingFilter,
+        showDiagnostics,
+        language,
+      ]);
 
   static const List<int> penPalette = <int>[
     0xFF1A1D24, // Ink Black

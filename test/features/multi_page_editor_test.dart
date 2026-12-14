@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_notes/app/app.dart';
@@ -11,7 +13,11 @@ import 'package:ink_notes/features/editor/presentation/widgets/page_objects_laye
 import 'package:ink_notes/features/editor/presentation/widgets/page_thumbnails_drawer.dart';
 import 'package:ink_notes/features/editor/state/canvas_controller.dart';
 import 'package:ink_notes/features/editor/state/notebook_editor_controller.dart';
+import 'package:ink_notes/features/library/data/library_repository.dart';
+import 'package:ink_notes/features/library/data/local_database.dart';
+import 'package:ink_notes/features/library/data/page_storage_service.dart';
 import 'package:ink_notes/l10n/app_localizations.dart';
+import 'package:ink_notes/shared/platform/app_directories.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -1014,5 +1020,279 @@ void main() {
     expect(stickyTf.decoration?.fillColor, Colors.transparent);
     expect(stickyTf.decoration?.isCollapsed, isTrue);
     expect(stickyTf.style?.color, const Color(0xFF0F172A));
+  });
+
+  group('New page dimension & orientation inheritance', () {
+    test(
+        'addBlankPage inherits non-A4 and PDF-like page dimensions in memory and Drift after reload',
+        () async {
+      final tmp = await Directory.systemTemp.createTemp('inknotes_page_size_');
+      final db = LocalDatabase.forTesting(NativeDatabase.memory());
+      try {
+        final dirs = AppDirectories(overrideRootDir: tmp);
+        final storage = PageStorageService(directories: dirs);
+        final repo = LibraryRepository(database: db, storage: storage);
+
+        // 1. A5 notebook (420 x 595 pt)
+        final a5Nb = await repo.createNotebook(
+          title: 'A5 Field Notes',
+          widthPt: 420.0,
+          heightPt: 595.0,
+        );
+        final a5Ctrl = NotebookEditorController(
+          notebookId: a5Nb.id,
+          repository: repo,
+        );
+        await a5Ctrl.loadPersistedNotebook();
+        expect(a5Ctrl.pages.single.width, 420.0);
+        expect(a5Ctrl.pages.single.height, 595.0);
+
+        final a5Page2 = a5Ctrl.addBlankPage();
+        expect(a5Page2.width, 420.0);
+        expect(a5Page2.height, 595.0);
+        expect(a5Page2.rotationQuarterTurns, 0);
+        await a5Ctrl.flushPendingSaves();
+        a5Ctrl.dispose();
+
+        // Reload A5 notebook from Drift and verify exact persisted dimensions.
+        final a5Reloaded = NotebookEditorController(
+          notebookId: a5Nb.id,
+          repository: repo,
+        );
+        await a5Reloaded.loadPersistedNotebook();
+        expect(a5Reloaded.pageCount, 2);
+        for (final pg in a5Reloaded.pages) {
+          expect(pg.width, 420.0);
+          expect(pg.height, 595.0);
+        }
+        a5Reloaded.dispose();
+
+        // 2. 16:9 slide PDF-like notebook (720 x 405 pt)
+        final slideNb = await repo.createNotebook(
+          title: 'Lecture Slides',
+          createStarterPage: false,
+        );
+        await repo.insertPage(
+          notebookId: slideNb.id,
+          pageIndex: 0,
+          widthPt: 720.0,
+          heightPt: 405.0,
+          pdfPageNumber: 1,
+        );
+        final slideCtrl = NotebookEditorController(
+          notebookId: slideNb.id,
+          repository: repo,
+        );
+        await slideCtrl.loadPersistedNotebook();
+        final slideAdded = slideCtrl.addBlankPage();
+        expect(slideAdded.width, 720.0);
+        expect(slideAdded.height, 405.0);
+        await slideCtrl.flushPendingSaves();
+        slideCtrl.dispose();
+
+        final slideRecords = await repo.getActivePages(slideNb.id);
+        expect(slideRecords.length, 2);
+        expect(slideRecords[0].widthPt, 720.0);
+        expect(slideRecords[0].heightPt, 405.0);
+        expect(slideRecords[1].widthPt, 720.0);
+        expect(slideRecords[1].heightPt, 405.0);
+      } finally {
+        await db.close();
+        if (await tmp.exists()) {
+          await tmp.delete(recursive: true);
+        }
+      }
+    });
+
+    test(
+        'addBlankPage inherits rotated page visual dimensions cleanly and persists across reload',
+        () async {
+      final tmp =
+          await Directory.systemTemp.createTemp('inknotes_page_rot_size_');
+      final db = LocalDatabase.forTesting(NativeDatabase.memory());
+      try {
+        final dirs = AppDirectories(overrideRootDir: tmp);
+        final storage = PageStorageService(directories: dirs);
+        final repo = LibraryRepository(database: db, storage: storage);
+
+        final nb = await repo.createNotebook(
+          title: 'Rotated Notes',
+          widthPt: 595.0,
+          heightPt: 842.0,
+        );
+        final ctrl = NotebookEditorController(
+          notebookId: nb.id,
+          repository: repo,
+        );
+        await ctrl.loadPersistedNotebook();
+
+        // Rotate page 0 by 90° -> visual size becomes 842 x 595.
+        ctrl.rotatePage90(0);
+        expect(ctrl.pages[0].rotationQuarterTurns, 1);
+        expect(ctrl.pages[0].visualWidth, 842.0);
+        expect(ctrl.pages[0].visualHeight, 595.0);
+
+        // Newly added page inherits visual landscape 842 x 595 upright (0°).
+        final added = ctrl.addBlankPage();
+        expect(added.width, 842.0);
+        expect(added.height, 595.0);
+        expect(added.visualWidth, 842.0);
+        expect(added.visualHeight, 595.0);
+        expect(added.rotationQuarterTurns, 0);
+
+        await ctrl.flushPendingSaves();
+        ctrl.dispose();
+
+        // Reload from Drift & sidecar: both pages match visually (842 x 595).
+        final reloaded = NotebookEditorController(
+          notebookId: nb.id,
+          repository: repo,
+        );
+        await reloaded.loadPersistedNotebook();
+        await reloaded.ensureAllPagesLoaded();
+        expect(reloaded.pageCount, 2);
+        expect(reloaded.pages[0].visualWidth, 842.0);
+        expect(reloaded.pages[0].visualHeight, 595.0);
+        expect(reloaded.pages[1].width, 842.0);
+        expect(reloaded.pages[1].height, 595.0);
+        expect(reloaded.pages[1].visualWidth, 842.0);
+        expect(reloaded.pages[1].visualHeight, 595.0);
+        expect(reloaded.pages[1].rotationQuarterTurns, 0);
+        reloaded.dispose();
+      } finally {
+        await db.close();
+        if (await tmp.exists()) {
+          await tmp.delete(recursive: true);
+        }
+      }
+    });
+
+    test(
+        'afterCurrent: false, addPageBefore, addPageAfter, and last-page delete replacement preserve reference dimensions',
+        () async {
+      final tmp =
+          await Directory.systemTemp.createTemp('inknotes_page_ops_size_');
+      final db = LocalDatabase.forTesting(NativeDatabase.memory());
+      try {
+        final dirs = AppDirectories(overrideRootDir: tmp);
+        final storage = PageStorageService(directories: dirs);
+        final repo = LibraryRepository(database: db, storage: storage);
+
+        // Seed a mixed-size notebook: page 0 = A5 (420x595), page 1 = 16:9 (720x405).
+        final nb = await repo.createNotebook(
+          title: 'Mixed Sizes',
+          widthPt: 420.0,
+          heightPt: 595.0,
+        );
+        await repo.insertPage(
+          notebookId: nb.id,
+          pageIndex: 1,
+          widthPt: 720.0,
+          heightPt: 405.0,
+        );
+
+        final ctrl = NotebookEditorController(
+          notebookId: nb.id,
+          repository: repo,
+        );
+        await ctrl.loadPersistedNotebook();
+        expect(ctrl.currentPageIndex, 0);
+
+        // 1. afterCurrent: false appends at the end inheriting pages.last (720x405).
+        final appended = ctrl.addBlankPage(afterCurrent: false);
+        expect(ctrl.currentPageIndex, 2);
+        expect(appended.width, 720.0);
+        expect(appended.height, 405.0);
+
+        // 2. addPageBefore(0) inserts at 0 inheriting pages.first (420x595).
+        final beforeFirst = ctrl.addPageBefore(0);
+        expect(ctrl.currentPageIndex, 0);
+        expect(beforeFirst.width, 420.0);
+        expect(beforeFirst.height, 595.0);
+
+        // Current layout: [0:420x595, 1:420x595, 2:720x405, 3:720x405]
+        // 3. addPageAfter(2) inserts at 3 inheriting pages[2] (720x405).
+        final afterTwo = ctrl.addPageAfter(2);
+        expect(ctrl.currentPageIndex, 3);
+        expect(afterTwo.width, 720.0);
+        expect(afterTwo.height, 405.0);
+
+        // 4. addPageBefore(2) inserts at 2 inheriting preceding pages[1] (420x595).
+        final beforeTwo = ctrl.addPageBefore(2);
+        expect(ctrl.currentPageIndex, 2);
+        expect(beforeTwo.width, 420.0);
+        expect(beforeTwo.height, 595.0);
+
+        await ctrl.flushPendingSaves();
+        ctrl.dispose();
+
+        // 5. Deleting the last remaining custom-sized (and rotated) page keeps
+        //    its visual dimensions in memory AND in Drift after reload.
+        final soloNb = await repo.createNotebook(
+          title: 'Solo Custom',
+          widthPt: 420.0,
+          heightPt: 595.0,
+        );
+        final soloCtrl = NotebookEditorController(
+          notebookId: soloNb.id,
+          repository: repo,
+        );
+        await soloCtrl.loadPersistedNotebook();
+        soloCtrl.rotatePage90(0); // visual 595 x 420
+        expect(soloCtrl.pages.single.visualWidth, 595.0);
+        expect(soloCtrl.pages.single.visualHeight, 420.0);
+
+        soloCtrl.deletePage(0);
+        expect(soloCtrl.pageCount, 1);
+        expect(soloCtrl.currentPage.width, 595.0);
+        expect(soloCtrl.currentPage.height, 420.0);
+        expect(soloCtrl.currentPage.rotationQuarterTurns, 0);
+
+        await soloCtrl.flushPendingSaves();
+        soloCtrl.dispose();
+
+        final soloReloaded = NotebookEditorController(
+          notebookId: soloNb.id,
+          repository: repo,
+        );
+        await soloReloaded.loadPersistedNotebook();
+        expect(soloReloaded.pageCount, 1);
+        expect(soloReloaded.pages.single.width, 595.0);
+        expect(soloReloaded.pages.single.height, 420.0);
+        soloReloaded.dispose();
+      } finally {
+        await db.close();
+        if (await tmp.exists()) {
+          await tmp.delete(recursive: true);
+        }
+      }
+    });
+
+    test('explicit width and height overrides take precedence over inherited size',
+        () {
+      final notebook = NotebookEditorController(
+        initialPageWidth: 420.0,
+        initialPageHeight: 595.0,
+      );
+      addTearDown(notebook.dispose);
+
+      expect(notebook.currentPage.width, 420.0);
+      expect(notebook.currentPage.height, 595.0);
+
+      // Default add inherits 420 x 595.
+      final inherited = notebook.addBlankPage();
+      expect(inherited.width, 420.0);
+      expect(inherited.height, 595.0);
+
+      // Explicit width & height override both dimensions.
+      final explicitBoth = notebook.addBlankPage(width: 612.0, height: 792.0);
+      expect(explicitBoth.width, 612.0);
+      expect(explicitBoth.height, 792.0);
+
+      // Partial override (only width) keeps reference page's height (792.0).
+      final explicitWidthOnly = notebook.addBlankPage(width: 500.0);
+      expect(explicitWidthOnly.width, 500.0);
+      expect(explicitWidthOnly.height, 792.0);
+    });
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,10 +7,18 @@ import 'package:ink_notes/app/app.dart';
 import 'package:ink_notes/core/ink_engine/ink_engine.dart';
 import 'package:ink_notes/features/editor/domain/editor_tool_state.dart';
 import 'package:ink_notes/features/editor/presentation/editor_screen.dart';
+import 'package:ink_notes/features/editor/presentation/widgets/two_page_spread_camera.dart';
+import 'package:ink_notes/features/editor/presentation/widgets/two_page_spread_input_router.dart';
 import 'package:ink_notes/features/editor/rendering/input_router.dart';
+import 'package:ink_notes/features/editor/state/editor_preferences_store.dart';
+import 'package:ink_notes/features/editor/state/editor_providers.dart';
 import 'package:ink_notes/features/editor/state/notebook_editor_controller.dart';
+import 'package:ink_notes/features/editor/state/tools/stylus_side_button_controller.dart';
 import 'package:ink_notes/features/editor/state/viewport_controller.dart';
+import 'package:ink_notes/features/library/domain/notebook.dart';
+import 'package:ink_notes/features/library/state/library_providers.dart';
 import 'package:ink_notes/l10n/app_localizations.dart';
+import 'package:ink_notes/shared/platform/app_directories.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -607,5 +617,660 @@ void main() {
     await tester.pump(const Duration(milliseconds: 80));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  group('Cardinal scroll lock at fit zoom ("Scorrimento fisso")', () {
+    test(
+      'locks diagonal drags to dominant horizontal or vertical axis at fit zoom and constrains fling velocity',
+      () {
+        final notebook = NotebookEditorController();
+        addTearDown(notebook.dispose);
+        for (var i = 0; i < 4; i++) {
+          notebook.addBlankPage();
+        }
+        notebook.selectPage(0);
+
+        final viewport = ViewportController(
+          currentPageIndexProvider: () => notebook.currentPageIndex,
+          onActivePageChanged: notebook.setCurrentPageIndexFromScroll,
+        );
+        addTearDown(viewport.dispose);
+        viewport.updateViewportSize(const Size(1280, 800));
+        viewport.updateLayout(notebook.pages, PageScrollDirection.vertical);
+        viewport.fitPageToViewport(0);
+
+        expect(viewport.scale, closeTo(viewport.currentFitScale, 1e-6));
+
+        const toolState = EditorToolState(
+          activeMode: EditorActiveMode.fountainPen,
+          rejectTouchForDrawing: true,
+          lockScrollAxisAtFitZoom: true,
+        );
+
+        final router = InputRouter(
+          viewport: viewport,
+          notebook: notebook,
+          readToolState: () => toolState,
+          readSelectedObjectId: () => null,
+          onUnfocusText: () {},
+          isSpacePressed: () => false,
+          isCtrlPressed: () => false,
+          isShiftPressed: () => false,
+        );
+        addTearDown(router.dispose);
+
+        // 1. Horizontal-dominant diagonal drag (|dx| > |dy|) -> strictly horizontal (dy == 0).
+        // Start with tiny sub-deadzone moves to verify zero lost distance on flush.
+        final startHoriz = viewport.panOffset;
+        router.handlePointerDown(
+          const PointerDownEvent(
+            pointer: 101,
+            kind: PointerDeviceKind.touch,
+            position: Offset(600, 400),
+            timeStamp: Duration(milliseconds: 0),
+          ),
+        );
+        router.handlePointerMove(
+          const PointerMoveEvent(
+            pointer: 101,
+            kind: PointerDeviceKind.touch,
+            position: Offset(603, 401), // dist ~3.16 < 5px deadzone
+            timeStamp: Duration(milliseconds: 10),
+          ),
+        );
+        expect(viewport.panOffset, startHoriz);
+        expect(router.scrollAxisLocker.lockedAxis, isNull);
+
+        router.handlePointerMove(
+          const PointerMoveEvent(
+            pointer: 101,
+            kind: PointerDeviceKind.touch,
+            position: Offset(640, 415), // total (40, 15) -> locks horizontal
+            timeStamp: Duration(milliseconds: 20),
+          ),
+        );
+        router.handlePointerMove(
+          const PointerMoveEvent(
+            pointer: 101,
+            kind: PointerDeviceKind.touch,
+            position: Offset(680, 445), // subsequent (+40, +30) -> projected (+40, 0)
+            timeStamp: Duration(milliseconds: 36),
+          ),
+        );
+        expect(router.scrollAxisLocker.lockedAxis, LockedScrollAxis.horizontal);
+        expect(viewport.panOffset.dx, closeTo(startHoriz.dx + 80.0, 1e-6));
+        expect(viewport.panOffset.dy, closeTo(startHoriz.dy, 1e-6));
+
+        // Lift pointer -> fling velocity MUST stay strictly horizontal (dy == 0).
+        router.handlePointerUp(
+          const PointerUpEvent(
+            pointer: 101,
+            kind: PointerDeviceKind.touch,
+            position: Offset(720, 475),
+            timeStamp: Duration(milliseconds: 52),
+          ),
+        );
+        expect(viewport.isFlinging, isTrue);
+        final afterUp = viewport.panOffset;
+        viewport.stepFlingAt(0.05);
+        viewport.stepFlingAt(0.15);
+        expect(viewport.panOffset.dx, greaterThan(afterUp.dx));
+        expect(viewport.panOffset.dy, closeTo(afterUp.dy, 1e-6));
+        viewport.stopFling();
+
+        // 2. Vertical-dominant diagonal drag (|dy| > |dx|) -> strictly vertical (dx == 0).
+        viewport.fitPageToViewport(0);
+        final startVert = viewport.panOffset;
+        router.handlePointerDown(
+          const PointerDownEvent(
+            pointer: 102,
+            kind: PointerDeviceKind.touch,
+            position: Offset(600, 600),
+            timeStamp: Duration(milliseconds: 200),
+          ),
+        );
+        for (var step = 1; step <= 4; step++) {
+          router.handlePointerMove(
+            PointerMoveEvent(
+              pointer: 102,
+              kind: PointerDeviceKind.touch,
+              position: Offset(600 + step * 10.0, 600 - step * 40.0),
+              timeStamp: Duration(milliseconds: 200 + step * 16),
+            ),
+          );
+        }
+        expect(router.scrollAxisLocker.lockedAxis, LockedScrollAxis.vertical);
+        expect(viewport.panOffset.dx, closeTo(startVert.dx, 1e-6));
+        expect(viewport.panOffset.dy, closeTo(startVert.dy - 160.0, 1e-6));
+
+        // Lift pointer -> vertical fling glides strictly vertically (dx == 0).
+        router.handlePointerUp(
+          const PointerUpEvent(
+            pointer: 102,
+            kind: PointerDeviceKind.touch,
+            position: Offset(650, 400),
+            timeStamp: Duration(milliseconds: 280),
+          ),
+        );
+        expect(viewport.isFlinging, isTrue);
+        final afterVertUp = viewport.panOffset;
+        viewport.stepFlingAt(0.05);
+        viewport.stepFlingAt(0.15);
+        expect(viewport.panOffset.dx, closeTo(afterVertUp.dx, 1e-6));
+        expect(viewport.panOffset.dy, lessThan(afterVertUp.dy));
+        viewport.stopFling();
+
+        // 3. Mouse middle-button pan at fit zoom also obeys cardinal lock.
+        viewport.fitPageToViewport(0);
+        final startMouse = viewport.panOffset;
+        router.handlePointerDown(
+          const PointerDownEvent(
+            pointer: 103,
+            kind: PointerDeviceKind.mouse,
+            buttons: kMiddleMouseButton,
+            position: Offset(500, 400),
+          ),
+        );
+        router.handlePointerMove(
+          const PointerMoveEvent(
+            pointer: 103,
+            kind: PointerDeviceKind.mouse,
+            buttons: kMiddleMouseButton,
+            position: Offset(560, 420),
+          ),
+        );
+        router.handlePointerUp(
+          const PointerUpEvent(
+            pointer: 103,
+            kind: PointerDeviceKind.mouse,
+            position: Offset(560, 420),
+          ),
+        );
+        expect(viewport.panOffset.dx, closeTo(startMouse.dx + 60.0, 1e-6));
+        expect(viewport.panOffset.dy, closeTo(startMouse.dy, 1e-6));
+
+        // 4. 2-finger pure pan at fit zoom obeys cardinal lock too.
+        viewport.fitPageToViewport(0);
+        final startTwoFinger = viewport.panOffset;
+        router.handlePointerDown(
+          const PointerDownEvent(
+            pointer: 104,
+            kind: PointerDeviceKind.touch,
+            position: Offset(500, 400),
+          ),
+        );
+        router.handlePointerDown(
+          const PointerDownEvent(
+            pointer: 105,
+            kind: PointerDeviceKind.touch,
+            position: Offset(600, 400),
+          ),
+        );
+        // Move both fingers equally by (+20, -60) -> distance invariant (scaleDelta == 1.0).
+        router.handlePointerMove(
+          const PointerMoveEvent(
+            pointer: 104,
+            kind: PointerDeviceKind.touch,
+            position: Offset(520, 340),
+          ),
+        );
+        router.handlePointerMove(
+          const PointerMoveEvent(
+            pointer: 105,
+            kind: PointerDeviceKind.touch,
+            position: Offset(620, 340),
+          ),
+        );
+        router.handlePointerUp(
+          const PointerUpEvent(
+            pointer: 104,
+            kind: PointerDeviceKind.touch,
+            position: Offset(520, 340),
+          ),
+        );
+        router.handlePointerUp(
+          const PointerUpEvent(
+            pointer: 105,
+            kind: PointerDeviceKind.touch,
+            position: Offset(620, 340),
+          ),
+        );
+        expect(viewport.panOffset.dx, closeTo(startTwoFinger.dx, 1e-6));
+        expect(viewport.panOffset.dy, lessThan(startTwoFinger.dy));
+      },
+    );
+
+    test(
+      'resumes free 360° pan when zoomed in past fitScale + 0.02 and releases lock mid-pinch',
+      () {
+        final notebook = NotebookEditorController();
+        addTearDown(notebook.dispose);
+        final viewport = ViewportController(
+          currentPageIndexProvider: () => notebook.currentPageIndex,
+        );
+        addTearDown(viewport.dispose);
+        viewport.updateViewportSize(const Size(1280, 800));
+        viewport.updateLayout(notebook.pages, PageScrollDirection.vertical);
+        viewport.fitPageToViewport(0);
+
+        const toolState = EditorToolState(
+          rejectTouchForDrawing: true,
+          lockScrollAxisAtFitZoom: true,
+        );
+
+        final router = InputRouter(
+          viewport: viewport,
+          notebook: notebook,
+          readToolState: () => toolState,
+          readSelectedObjectId: () => null,
+          onUnfocusText: () {},
+        );
+        addTearDown(router.dispose);
+
+        // Zoom in well past fitScale + 0.02.
+        viewport.zoomBy(1.5);
+        expect(
+          viewport.scale,
+          greaterThan(
+            viewport.currentFitScale + CardinalScrollAxisLocker.fitScaleEpsilon,
+          ),
+        );
+
+        final startZoomed = viewport.panOffset;
+        router.handlePointerDown(
+          const PointerDownEvent(
+            pointer: 201,
+            kind: PointerDeviceKind.touch,
+            position: Offset(600, 400),
+          ),
+        );
+        router.handlePointerMove(
+          const PointerMoveEvent(
+            pointer: 201,
+            kind: PointerDeviceKind.touch,
+            position: Offset(660, 435),
+          ),
+        );
+        router.handlePointerUp(
+          const PointerUpEvent(
+            pointer: 201,
+            kind: PointerDeviceKind.touch,
+            position: Offset(660, 435),
+          ),
+        );
+
+        // Both X and Y moved freely!
+        expect(viewport.panOffset.dx, closeTo(startZoomed.dx + 60.0, 1e-6));
+        expect(viewport.panOffset.dy, closeTo(startZoomed.dy + 35.0, 1e-6));
+
+        // Mid-gesture pinch zoom past fitScale + 0.02 releases active lock cleanly.
+        viewport.fitPageToViewport(0);
+        router.handlePointerDown(
+          const PointerDownEvent(
+            pointer: 202,
+            kind: PointerDeviceKind.touch,
+            position: Offset(500, 400),
+          ),
+        );
+        router.handlePointerDown(
+          const PointerDownEvent(
+            pointer: 203,
+            kind: PointerDeviceKind.touch,
+            position: Offset(600, 400),
+          ),
+        );
+        // Spread fingers apart to zoom past fitScale + 0.02.
+        router.handlePointerMove(
+          const PointerMoveEvent(
+            pointer: 203,
+            kind: PointerDeviceKind.touch,
+            position: Offset(640, 410),
+          ),
+        );
+        expect(
+          viewport.scale,
+          greaterThan(
+            viewport.currentFitScale + CardinalScrollAxisLocker.fitScaleEpsilon,
+          ),
+        );
+        expect(router.scrollAxisLocker.lockedAxis, isNull);
+        router.handlePointerUp(
+          const PointerUpEvent(
+            pointer: 202,
+            kind: PointerDeviceKind.touch,
+            position: Offset(500, 400),
+          ),
+        );
+        router.handlePointerUp(
+          const PointerUpEvent(
+            pointer: 203,
+            kind: PointerDeviceKind.touch,
+            position: Offset(640, 410),
+          ),
+        );
+      },
+    );
+
+    test(
+      'keeps free 360° pan at fit zoom when disabled (default) and always on infinite whiteboard',
+      () {
+        // 1. Disabled by default -> free 360° pan at fit zoom.
+        final notebook = NotebookEditorController();
+        addTearDown(notebook.dispose);
+        final viewport = ViewportController(
+          currentPageIndexProvider: () => notebook.currentPageIndex,
+        );
+        addTearDown(viewport.dispose);
+        viewport.updateViewportSize(const Size(1280, 800));
+        viewport.updateLayout(notebook.pages, PageScrollDirection.vertical);
+        viewport.fitPageToViewport(0);
+
+        const defaultTool = EditorToolState(rejectTouchForDrawing: true);
+        expect(defaultTool.lockScrollAxisAtFitZoom, isFalse);
+
+        final router = InputRouter(
+          viewport: viewport,
+          notebook: notebook,
+          readToolState: () => defaultTool,
+          readSelectedObjectId: () => null,
+          onUnfocusText: () {},
+        );
+        addTearDown(router.dispose);
+
+        final startDefault = viewport.panOffset;
+        router.handlePointerDown(
+          const PointerDownEvent(
+            pointer: 301,
+            kind: PointerDeviceKind.touch,
+            position: Offset(600, 400),
+          ),
+        );
+        router.handlePointerMove(
+          const PointerMoveEvent(
+            pointer: 301,
+            kind: PointerDeviceKind.touch,
+            position: Offset(650, 430),
+          ),
+        );
+        router.handlePointerUp(
+          const PointerUpEvent(
+            pointer: 301,
+            kind: PointerDeviceKind.touch,
+            position: Offset(650, 430),
+          ),
+        );
+        expect(viewport.panOffset.dx, closeTo(startDefault.dx + 50.0, 1e-6));
+        expect(viewport.panOffset.dy, closeTo(startDefault.dy + 30.0, 1e-6));
+
+        // 2. Infinite Whiteboard ALWAYS allows free 360° pan even when preference is ON.
+        final wbNotebook = NotebookEditorController(
+          notebookType: NotebookType.whiteboard,
+        );
+        addTearDown(wbNotebook.dispose);
+        final wbViewport = ViewportController(
+          isWhiteboard: true,
+          currentPageIndexProvider: () => wbNotebook.currentPageIndex,
+        );
+        addTearDown(wbViewport.dispose);
+        wbViewport.updateViewportSize(const Size(1280, 800));
+        wbViewport.updateLayout(wbNotebook.pages, PageScrollDirection.vertical);
+        wbViewport.fitPageToViewport(0);
+
+        const lockedTool = EditorToolState(
+          rejectTouchForDrawing: true,
+          lockScrollAxisAtFitZoom: true,
+        );
+
+        final wbRouter = InputRouter(
+          viewport: wbViewport,
+          notebook: wbNotebook,
+          readToolState: () => lockedTool,
+          readSelectedObjectId: () => null,
+          onUnfocusText: () {},
+        );
+        addTearDown(wbRouter.dispose);
+
+        final startWb = wbViewport.panOffset;
+        wbRouter.handlePointerDown(
+          const PointerDownEvent(
+            pointer: 302,
+            kind: PointerDeviceKind.touch,
+            position: Offset(600, 400),
+          ),
+        );
+        wbRouter.handlePointerMove(
+          const PointerMoveEvent(
+            pointer: 302,
+            kind: PointerDeviceKind.touch,
+            position: Offset(670, 425),
+          ),
+        );
+        wbRouter.handlePointerUp(
+          const PointerUpEvent(
+            pointer: 302,
+            kind: PointerDeviceKind.touch,
+            position: Offset(670, 425),
+          ),
+        );
+        expect(wbViewport.panOffset.dx, closeTo(startWb.dx + 70.0, 1e-6));
+        expect(wbViewport.panOffset.dy, closeTo(startWb.dy + 25.0, 1e-6));
+      },
+    );
+
+    test(
+      'TwoPageSpreadCamera + TwoPageSpreadInputRouter respects cardinal lock at fit zoom and frees 360° when zoomed in',
+      () {
+        final notebook = NotebookEditorController();
+        addTearDown(notebook.dispose);
+        notebook.addBlankPage();
+        notebook.selectPage(0);
+
+        final zoomNotifier = ValueNotifier<double>(1.0);
+        addTearDown(zoomNotifier.dispose);
+        final camera = TwoPageSpreadCamera(
+          zoomNotifier: zoomNotifier,
+          onScheduleZoomUpdate: () {},
+        );
+        addTearDown(camera.dispose);
+
+        final leftPage = notebook.pages[0];
+        final rightPage = notebook.pages[1];
+        camera.viewportSize = const Size(1400, 900);
+        camera.spreadSize = Size(
+          leftPage.visualWidth +
+              TwoPageSpreadCamera.spineWidth +
+              rightPage.visualWidth,
+          leftPage.visualHeight,
+        );
+        camera.leftSlot = PageSlot(
+          index: 0,
+          page: leftPage,
+          rect: Rect.fromLTWH(0, 0, leftPage.visualWidth, leftPage.visualHeight),
+        );
+        camera.rightSlot = PageSlot(
+          index: 1,
+          page: rightPage,
+          rect: Rect.fromLTWH(
+            leftPage.visualWidth + TwoPageSpreadCamera.spineWidth,
+            0,
+            rightPage.visualWidth,
+            rightPage.visualHeight,
+          ),
+        );
+        camera.fitSpreadToViewport(ignoreLock: true);
+        expect(camera.scale, closeTo(camera.currentFitScale, 1e-6));
+
+        final stylusSideButton = StylusSideButtonController();
+        addTearDown(stylusSideButton.dispose);
+        const lockedTool = EditorToolState(
+          rejectTouchForDrawing: true,
+          lockScrollAxisAtFitZoom: true,
+        );
+
+        final spreadRouter = TwoPageSpreadInputRouter(
+          camera: camera,
+          readNotebook: () => notebook,
+          readToolState: () => lockedTool,
+          readSelectedObjectId: () => null,
+          readStylusSideButtonController: () => stylusSideButton,
+          onReturnToPreviousWritingTool: () {},
+          onSelectObject: (_) {},
+          readMultiFingerUndo: () => null,
+          readMultiFingerRedo: () => null,
+        );
+        addTearDown(spreadRouter.dispose);
+
+        // 1. At fit zoom: horizontal-dominant drag locks strictly to X.
+        final startHoriz = camera.panOffset;
+        spreadRouter.handlePointerDown(
+          const PointerDownEvent(
+            pointer: 401,
+            kind: PointerDeviceKind.touch,
+            position: Offset(700, 450),
+          ),
+        );
+        spreadRouter.handlePointerMove(
+          const PointerMoveEvent(
+            pointer: 401,
+            kind: PointerDeviceKind.touch,
+            position: Offset(765, 470),
+          ),
+        );
+        spreadRouter.handlePointerUp(
+          const PointerUpEvent(
+            pointer: 401,
+            kind: PointerDeviceKind.touch,
+            position: Offset(765, 470),
+          ),
+        );
+        expect(camera.panOffset.dx, closeTo(startHoriz.dx + 65.0, 1e-6));
+        expect(camera.panOffset.dy, closeTo(startHoriz.dy, 1e-6));
+
+        // 2. At fit zoom: vertical-dominant drag locks strictly to Y.
+        camera.fitSpreadToViewport(ignoreLock: true);
+        final startVert = camera.panOffset;
+        spreadRouter.handlePointerDown(
+          const PointerDownEvent(
+            pointer: 402,
+            kind: PointerDeviceKind.touch,
+            position: Offset(700, 450),
+          ),
+        );
+        spreadRouter.handlePointerMove(
+          const PointerMoveEvent(
+            pointer: 402,
+            kind: PointerDeviceKind.touch,
+            position: Offset(718, 390),
+          ),
+        );
+        spreadRouter.handlePointerUp(
+          const PointerUpEvent(
+            pointer: 402,
+            kind: PointerDeviceKind.touch,
+            position: Offset(718, 390),
+          ),
+        );
+        expect(camera.panOffset.dx, closeTo(startVert.dx, 1e-6));
+        expect(camera.panOffset.dy, closeTo(startVert.dy - 60.0, 1e-6));
+
+        // 3. When zoomed in past fitScale + 0.02: free 360° pan resumes.
+        camera.zoomBy(1.6);
+        expect(
+          camera.scale,
+          greaterThan(
+            camera.currentFitScale + CardinalScrollAxisLocker.fitScaleEpsilon,
+          ),
+        );
+        final startZoomed = camera.panOffset;
+        spreadRouter.handlePointerDown(
+          const PointerDownEvent(
+            pointer: 403,
+            kind: PointerDeviceKind.touch,
+            position: Offset(700, 450),
+          ),
+        );
+        spreadRouter.handlePointerMove(
+          const PointerMoveEvent(
+            pointer: 403,
+            kind: PointerDeviceKind.touch,
+            position: Offset(755, 490),
+          ),
+        );
+        spreadRouter.handlePointerUp(
+          const PointerUpEvent(
+            pointer: 403,
+            kind: PointerDeviceKind.touch,
+            position: Offset(755, 490),
+          ),
+        );
+        expect(camera.panOffset.dx, closeTo(startZoomed.dx + 55.0, 1e-6));
+        expect(camera.panOffset.dy, closeTo(startZoomed.dy + 40.0, 1e-6));
+      },
+    );
+
+    test(
+      'EditorPreferencesStore persists lockScrollAxisAtFitZoom and defaults legacy JSON to false',
+      () async {
+        // Pure JSON round-trip (true / false / legacy missing key).
+        const enabledState = EditorToolState(lockScrollAxisAtFitZoom: true);
+        final encodedTrue = EditorPreferencesStore.toJson(enabledState);
+        expect(encodedTrue['lockScrollAxisAtFitZoom'], isTrue);
+        final decodedTrue = EditorPreferencesStore.fromJson(encodedTrue);
+        expect(decodedTrue.lockScrollAxisAtFitZoom, isTrue);
+
+        const disabledState = EditorToolState(lockScrollAxisAtFitZoom: false);
+        final encodedFalse = EditorPreferencesStore.toJson(disabledState);
+        expect(encodedFalse['lockScrollAxisAtFitZoom'], isFalse);
+        final decodedFalse = EditorPreferencesStore.fromJson(encodedFalse);
+        expect(decodedFalse.lockScrollAxisAtFitZoom, isFalse);
+
+        final legacyJson = Map<String, dynamic>.from(encodedTrue)
+          ..remove('lockScrollAxisAtFitZoom');
+        final decodedLegacy = EditorPreferencesStore.fromJson(legacyJson);
+        expect(decodedLegacy.lockScrollAxisAtFitZoom, isFalse);
+
+        // Value equality & hashCode distinguish lockScrollAxisAtFitZoom.
+        expect(
+          const EditorToolState(lockScrollAxisAtFitZoom: true),
+          equals(const EditorToolState(lockScrollAxisAtFitZoom: true)),
+        );
+        expect(
+          const EditorToolState(lockScrollAxisAtFitZoom: true),
+          isNot(equals(const EditorToolState(lockScrollAxisAtFitZoom: false))),
+        );
+
+        // Disk persistence via EditorToolNotifier.setLockScrollAxisAtFitZoom.
+        final tempDir = await Directory.systemTemp.createTemp(
+          'inknotes_scroll_lock_pref_',
+        );
+        addTearDown(() async {
+          if (await tempDir.exists()) {
+            await tempDir.delete(recursive: true);
+          }
+        });
+        final dirs = AppDirectories(overrideRootDir: tempDir);
+        final container = ProviderContainer(
+          overrides: [appDirectoriesProvider.overrideWithValue(dirs)],
+        );
+        addTearDown(container.dispose);
+
+        final notifier = container.read(editorToolProvider.notifier);
+        await notifier.ensureLoaded();
+        expect(
+          container.read(editorToolProvider).lockScrollAxisAtFitZoom,
+          isFalse,
+        );
+
+        notifier.setLockScrollAxisAtFitZoom(true);
+        expect(
+          container.read(editorToolProvider).lockScrollAxisAtFitZoom,
+          isTrue,
+        );
+        await notifier.flushSave();
+
+        final reloaded = await EditorPreferencesStore(directories: dirs).load();
+        expect(reloaded.lockScrollAxisAtFitZoom, isTrue);
+      },
+    );
   });
 }

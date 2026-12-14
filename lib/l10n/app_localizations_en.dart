@@ -2591,4 +2591,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get internalLinkBrokenInvalidTarget =>
       'This internal link has no valid target.';
+
+  @override
+  String get settingsLockScrollAxisTitle => 'Cardinal scroll lock at fit zoom';
+
+  @override
+  String get settingsLockScrollAxisSub =>
+      'Lock panning to horizontal or vertical directions when fitted to screen; free 360° pan resumes when zoomed in.';
 }

@@ -589,6 +589,11 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     _update(state.copyWith(lockZoom: value));
   }
 
+  void setLockScrollAxisAtFitZoom(bool enabled) {
+    if (state.lockScrollAxisAtFitZoom == enabled) return;
+    _update(state.copyWith(lockScrollAxisAtFitZoom: enabled));
+  }
+
   void toggleKeepScreenOn() {
     _update(state.copyWith(keepScreenOn: !state.keepScreenOn));
   }

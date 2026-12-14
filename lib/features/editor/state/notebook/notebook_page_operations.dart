@@ -68,21 +68,49 @@ abstract final class NotebookPageOperations {
     int? insertIndex,
     double? width,
     double? height,
+    double defaultWidth = 595.0,
+    double defaultHeight = 842.0,
   }) {
+    final activePage = pages.isNotEmpty
+        ? pages[currentPageIndex.clamp(0, pages.length - 1)]
+        : null;
     final baseStyle = style ??
         (template != null
-            ? (pages.isNotEmpty
-                ? pages[currentPageIndex].style.copyWith(template: template)
+            ? (activePage != null
+                ? activePage.style.copyWith(template: template)
                 : defaultStyle.copyWith(template: template))
-            : (pages.isEmpty
+            : (activePage == null
                 ? defaultStyle
-                : (pages[currentPageIndex].hasPdf
-                    ? defaultStyle
-                    : pages[currentPageIndex].style)));
+                : (activePage.hasPdf ? defaultStyle : activePage.style)));
+
+    final EditorPageSession? referencePage;
+    if (pages.isEmpty) {
+      referencePage = null;
+    } else if (insertIndex != null) {
+      final clampedInsert = insertIndex.clamp(0, pages.length);
+      referencePage = clampedInsert > 0
+          ? pages[(clampedInsert - 1).clamp(0, pages.length - 1)]
+          : pages.first;
+    } else if (afterCurrent) {
+      referencePage = activePage;
+    } else {
+      referencePage = pages.last;
+    }
+
+    final inheritedW = (referencePage != null &&
+            referencePage.visualWidth.isFinite &&
+            referencePage.visualWidth > 0)
+        ? referencePage.visualWidth
+        : defaultWidth;
+    final inheritedH = (referencePage != null &&
+            referencePage.visualHeight.isFinite &&
+            referencePage.visualHeight > 0)
+        ? referencePage.visualHeight
+        : defaultHeight;
 
     final pageId = uuid.v4();
-    final pageW = width ?? 595.0;
-    final pageH = height ?? 842.0;
+    final pageW = width ?? inheritedW;
+    final pageH = height ?? inheritedH;
     final targetIndex = (insertIndex ??
             (pages.isEmpty
                 ? 0

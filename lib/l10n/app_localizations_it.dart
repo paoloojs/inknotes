@@ -2610,4 +2610,12 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get internalLinkBrokenInvalidTarget =>
       'Questo collegamento interno non ha una destinazione valida.';
+
+  @override
+  String get settingsLockScrollAxisTitle =>
+      'Scorrimento fisso a schermo intero';
+
+  @override
+  String get settingsLockScrollAxisSub =>
+      'Blocca lo scorrimento sulle 4 direzioni cardinali a schermo intero; torna libero a 360° quando fai zoom.';
 }

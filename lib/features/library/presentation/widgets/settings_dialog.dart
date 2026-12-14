@@ -252,6 +252,9 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     final multiFingerUndoRedoEnabled = ref.watch(
       editorToolProvider.select((s) => s.multiFingerUndoRedoEnabled),
     );
+    final lockScrollAxisAtFitZoom = ref.watch(
+      editorToolProvider.select((s) => s.lockScrollAxisAtFitZoom),
+    );
     final currentVersion =
         ref.watch(appVersionProvider).asData?.value ?? kFallbackAppVersion;
     final editorNotifier = ref.read(editorToolProvider.notifier);
@@ -505,6 +508,28 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                 ),
                 value: multiFingerUndoRedoEnabled,
                 onChanged: editorNotifier.setMultiFingerUndoRedoEnabled,
+              ),
+              Semantics(
+                toggled: lockScrollAxisAtFitZoom,
+                label: l10n.settingsLockScrollAxisTitle,
+                child: SwitchListTile(
+                  key: const Key('settings_lock_scroll_axis_switch'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(
+                    l10n.settingsLockScrollAxisTitle,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    l10n.settingsLockScrollAxisSub,
+                    style: TextStyle(fontSize: 11.5, color: subColor),
+                  ),
+                  value: lockScrollAxisAtFitZoom,
+                  onChanged: editorNotifier.setLockScrollAxisAtFitZoom,
+                ),
               ),
 
               const Divider(height: 24),

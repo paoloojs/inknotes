@@ -4594,6 +4594,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This internal link has no valid target.'**
   String get internalLinkBrokenInvalidTarget;
+
+  /// No description provided for @settingsLockScrollAxisTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cardinal scroll lock at fit zoom'**
+  String get settingsLockScrollAxisTitle;
+
+  /// No description provided for @settingsLockScrollAxisSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock panning to horizontal or vertical directions when fitted to screen; free 360° pan resumes when zoomed in.'**
+  String get settingsLockScrollAxisSub;
 }
 
 class _AppLocalizationsDelegate

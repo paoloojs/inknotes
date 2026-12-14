@@ -103,6 +103,19 @@ class TwoPageSpreadCamera {
     return (scale: targetScale, pan: Offset(targetX, targetY));
   }
 
+  /// Fit-to-viewport scale for the current two-page spread (ignoring zoom lock).
+  ///
+  /// Returns `1.0` when the viewport or spread size is not yet initialized.
+  double get currentFitScale {
+    if (viewportSize.width <= 0 ||
+        viewportSize.height <= 0 ||
+        spreadSize.width <= 0 ||
+        spreadSize.height <= 0) {
+      return 1.0;
+    }
+    return computeFitCamera(ignoreLock: true).scale;
+  }
+
   /// Synchronously initializes the transform matrix during first layout without
   /// touching external [ValueNotifier] listeners during build.
   void applyInitialFit() {

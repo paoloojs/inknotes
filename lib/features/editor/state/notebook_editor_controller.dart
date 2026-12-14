@@ -37,6 +37,8 @@ final class NotebookEditorController extends ChangeNotifier {
     this._notebookType = NotebookType.notebook,
     PageStyle initialStyle = const PageStyle(),
     PaperTemplate? initialTemplate,
+    double initialPageWidth = 595.0,
+    double initialPageHeight = 842.0,
     LibraryRepository? repository,
     PdfPasswordStore? pdfPasswordStore,
     this._autosaveDebounce = const Duration(milliseconds: 1200),
@@ -48,7 +50,15 @@ final class NotebookEditorController extends ChangeNotifier {
         ),
         _defaultStyle = initialTemplate != null
             ? initialStyle.copyWith(template: initialTemplate)
-            : initialStyle {
+            : initialStyle,
+        _defaultPageWidth =
+            initialPageWidth.isFinite && initialPageWidth > 0
+                ? initialPageWidth
+                : 595.0,
+        _defaultPageHeight =
+            initialPageHeight.isFinite && initialPageHeight > 0
+                ? initialPageHeight
+                : 842.0 {
     _autosave = NotebookAutosaveCoordinator(
       notebookId: notebookId,
       repository: _repository,
@@ -65,6 +75,8 @@ final class NotebookEditorController extends ChangeNotifier {
       _attachPage(
         EditorPageSession(
           id: _uuid.v4(),
+          width: _defaultPageWidth,
+          height: _defaultPageHeight,
           style: _defaultStyle,
           isWhiteboard: isWhiteboard,
           cacheBudget: _hydration.cacheBudget,
@@ -94,6 +106,8 @@ final class NotebookEditorController extends ChangeNotifier {
 
   NotebookType _notebookType;
   PageStyle _defaultStyle;
+  double _defaultPageWidth;
+  double _defaultPageHeight;
   final List<EditorPageSession> _pages = <EditorPageSession>[];
   final List<NavigationHistoryEntry> _navigationHistory =
       <NavigationHistoryEntry>[];
@@ -434,6 +448,15 @@ final class NotebookEditorController extends ChangeNotifier {
       for (final session in loaded.sessions) {
         _attachPage(session);
       }
+      if (_pages.isNotEmpty) {
+        final first = _pages.first;
+        if (first.width.isFinite && first.width > 0) {
+          _defaultPageWidth = first.width;
+        }
+        if (first.height.isFinite && first.height > 0) {
+          _defaultPageHeight = first.height;
+        }
+      }
 
       var resolvedInitialIndex = loaded.savedPageIndex;
       final trimmedInitialPageId = initialPageId?.trim();
@@ -696,6 +719,8 @@ final class NotebookEditorController extends ChangeNotifier {
       pages: _pages,
       currentPageIndex: _currentPageIndex,
       defaultStyle: _defaultStyle,
+      defaultWidth: _defaultPageWidth,
+      defaultHeight: _defaultPageHeight,
       notebookId: notebookId,
       cacheBudget: _hydration.cacheBudget,
       uuid: _uuid,
@@ -713,9 +738,11 @@ final class NotebookEditorController extends ChangeNotifier {
     notifyListeners();
 
     if (isPersistent) {
-      unawaited(
-        _repository!.insertPage(
-          notebookId: notebookId!,
+      final repo = _repository!;
+      final nbId = notebookId!;
+      _autosave.enqueue(
+        () => repo.insertPage(
+          notebookId: nbId,
           pageId: created.session.id,
           pageIndex: created.targetIndex,
           widthPt: created.width,
@@ -829,17 +856,29 @@ final class NotebookEditorController extends ChangeNotifier {
 
     final removed = _pages.removeAt(index);
     final fallbackStyle = removed.style;
+    final fallbackWidth =
+        removed.visualWidth.isFinite && removed.visualWidth > 0
+            ? removed.visualWidth
+            : _defaultPageWidth;
+    final fallbackHeight =
+        removed.visualHeight.isFinite && removed.visualHeight > 0
+            ? removed.visualHeight
+            : _defaultPageHeight;
     _autosave.detachPageListeners(removed);
     removed.dispose();
 
     if (isPersistent) {
-      unawaited(_repository!.softDeletePage(removed.id, notebookId!));
+      final repo = _repository!;
+      final nbId = notebookId!;
+      _autosave.enqueue(() => repo.softDeletePage(removed.id, nbId));
     }
 
     if (_pages.isEmpty) {
       final replacementId = _uuid.v4();
       final replacement = EditorPageSession(
         id: replacementId,
+        width: fallbackWidth,
+        height: fallbackHeight,
         style: fallbackStyle,
         inkFileRelPath: notebookId != null
             ? PageStorageService.relativeInkPath(notebookId!, replacementId)
@@ -851,11 +890,15 @@ final class NotebookEditorController extends ChangeNotifier {
       _currentPageIndex = 0;
 
       if (isPersistent) {
-        unawaited(
-          _repository!.insertPage(
-            notebookId: notebookId!,
+        final repo = _repository!;
+        final nbId = notebookId!;
+        _autosave.enqueue(
+          () => repo.insertPage(
+            notebookId: nbId,
             pageId: replacementId,
             pageIndex: 0,
+            widthPt: fallbackWidth,
+            heightPt: fallbackHeight,
             style: fallbackStyle,
           ),
         );
