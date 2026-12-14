@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-14
+
+### Security
+
+- **Android Intent Hardening:** removed `file://` scheme from `ACTION_VIEW`, added canonical-path / private-directory checks and filename sanitization in `IncomingContentCopier.kt` and `IncomingIntentParser.kt`, covered by 23 new Kotlin JUnit tests.
+- **OAuth & WebDAV Hardening:** loopback `/oauth2redirect` server now ignores invalid-state requests (HTTP 400) and keeps listening until valid callback or timeout; disabled HTTP redirects (`followRedirects = false`) in `WebDavSyncProvider` to prevent `Authorization` header leaks.
+- **Diagnostic Log Privacy:** automatic redaction of local user paths (Windows/macOS/Linux/Android) on log read and export in `LocalLogService`.
+
+### Changed
+
+- **Sync Engine Reliability:** resilient `SyncStateStore.load()` with automatic quarantine + `SyncWarningKind.corruptSyncState`, safe tombstone-first deletion order with 90-day conservative pruning, `SyncRemoteLock` (TTL) + anti-trash guard (`remotePageStillExists`), and 3-way page reorder synchronization (`pageOrderHash`).
+- **Google Drive Network Resilience:** exponential backoff with `Retry-After` on `429`/`403` rate-limit/`5xx` and `uploadType=resumable` for payloads > 5 MiB.
+- **Tablet Memory Optimization:** capped default `InkCommandStack` depth to `120` and updated `NotebookSearchService` to read page sidecar JSONs directly without hydrating `.ink` files.
+- Aligned `SECURITY.md` (`0.9.x`), `PRIVACY.md`, `README.md`, and `ROADMAP.md` (539/539 Dart + 23/23 Kotlin tests passing).
+
 ## [0.9.1] - 2026-12-14
 
 ### Added
@@ -297,7 +312,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/paoloojs/inknotes/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/paoloojs/inknotes/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/paoloojs/inknotes/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/paoloojs/inknotes/compare/v0.8.1...v0.8.2
