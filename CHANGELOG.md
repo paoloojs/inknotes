@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-14
+
+### Added
+
+- **Linux & macOS Official Releases:** added automated CI packaging for Linux (`InkNotes-X.Y.Z-linux-x64.AppImage` and `.tar.gz` with `.desktop` entry) and macOS (`InkNotes-X.Y.Z-macos.dmg`) attached to GitHub Releases with a unified `SHA256SUMS.txt`.
+- **F-Droid Preparation:** added GPLv3 F-Droid metadata template (`packaging/fdroid/io.github.paoloojs.inknotes.yml`) and updated `docs/RELEASING.md`.
+
+### Changed
+
+- **Android R8 & Signing Guard:** enabled R8 code minification and resource shrinking (`isMinifyEnabled = true`, `isShrinkResources = true`) with conservative `proguard-rules.pro`, and blocked silent fallback to debug signing on release builds unless `-PallowDebugSigning=true` is explicitly passed.
+- **CI/CD Supply-Chain Hardening:** pinned all GitHub Actions in `ci.yml` and `release.yml` to full 40-char commit SHAs, enabled the full `flutter test` suite on `windows-latest`, and added a Windows `unzip` PATH fallback.
+- **macOS Entitlements & Docs:** added `com.apple.security.files.bookmarks.app-scope` entitlement and updated `README.md` with Linux/macOS/Gatekeeper installation instructions.
+
 ## [0.9.2] - 2026-12-14
 
 ### Security
@@ -312,7 +325,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.3...HEAD
+[0.9.3]: https://github.com/paoloojs/inknotes/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/paoloojs/inknotes/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/paoloojs/inknotes/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/paoloojs/inknotes/compare/v0.8.2...v0.9.0
