@@ -48,7 +48,7 @@
 | | **M18** | Offline-First Sync Layer (`.inkpack` ZIP, `SyncRemoteProvider`, Syncthing-Safe Manifests, WebDAV 3-Way Merge & Tombstone Sync) | High | Completed (`v0.7.0` / `v0.8.0`) |
 | | **M18.5** | Optional Google Drive Sync Adapter (`SyncRemoteProvider`, PKCE + `client_secret` + Scope Auto-Disconnect) & Manual Update Checker | Medium | Completed (`v0.7.0`–`v0.8.0`) |
 | **Block 5**<br>*Power Workflows* | **M19** | Zoombox (Magnified Writing Window), Two-Page Spread View, Zoom Raster Cache (`PageStrokeCache`) & Library UX Polish | Medium | Completed (`v0.8.0`) |
-| | **M20** | Reusable Vector Elements Library (`INK1` + Tags) & Internal Hyperlinks | Medium | Planned (`v0.9.0` / `v1.0.0`) |
+| | **M20** | Reusable Vector Elements Library (`INK1` + Tags) & Internal Hyperlinks | Medium | Completed (`v0.9.0`) |
 
 ---
 
@@ -177,7 +177,7 @@
 
 ---
 
-## Block 5 — Power Workflows & Reusable Knowledge
+## Block 5 — Power Workflows & Reusable Knowledge (Completed)
 
 ### M19 — Zoombox, Two-Page Spread View, Zoom Raster Cache & Library UX Polish *(Completed — `v0.8.0`)*
 - **Delivered in `v0.8.0` (`0.8.0+11`, 402 tests):**
@@ -187,13 +187,16 @@
   - **Library UX Polish:** Animated Speed-Dial FAB (*New notebook*, *New infinite whiteboard*, *Import PDF*, *Import backup .inkpack*), dedicated creation dialogs, file-type sorting, and custom HSV/Hex cover colors with adaptive WCAG contrast.
 - **Complexity:** Medium
 
+### M20 — Reusable Vector Elements Library & Internal Hyperlinks *(Completed — `v0.9.0`)*
+- **Delivered in `v0.9.0` (503 tests; followed by `v0.9.1` with 521 tests):**
+  - **Reusable Vector Elements Library:** Save Lasso selections, LaTeX equations, and STEM shapes as lossless local vector assets (`INK1`-backed, persisted atomically under `<supportDir>/elements/`), search/filter by category, and stamp onto any page offline with unified `InkCommandStack` Undo/Redo.
+  - **Internal Hyperlinks:** Clickable, backwards-compatible internal links (`InternalLinkPageObject`) connecting text, shapes, or regions to specific pages within the same notebook or across notebooks, complete with navigation back-stack, floating **Back** pill, broken-link detection, and vector/raster PDF export parity.
+  - **STEM LaTeX & Workflow Polish (`v0.9.0`–`v0.9.1`):** Bundled `STIXTwoMath-Regular.ttf` (SIL OFL 1.1) with matrices/environments, math accents, `\binom`, `\mathbb`, and stacked display limits, plus Cross-Page Lasso Transfer and opt-in Fit-Zoom Cardinal Scroll Lock in `v0.9.1`.
+- **Complexity:** Medium
+
 ---
 
-## Next / Planned (Post-`v0.8.0` → `v0.9.0` / `v1.0.0`)
-
-### M20 — Reusable Vector Elements Library & Internal Hyperlinks *(Planned — `v0.9.0`)*
-- **Goal:** Add a local **Reusable Vector Elements Library** where users can save any Lasso selection (*Save to Elements*) as a tagged, lossless vector asset serialized with the existing `INK1` codec (ideal for circuits, diagrams, axes, and recurring STEM symbols) and stamp it onto any page offline. Add clickable **Internal Hyperlinks** linking text, shapes, or regions to specific pages within the same notebook or across notebooks.
-- **Complexity:** Medium
+## Next / Planned (Post-`v0.9.1` → `v1.0.0`)
 
 ### `v1.0.0` Stabilization & Distribution Polish *(Planned)*
 - **Goal:** Finalize SignPath Foundation Windows Authenticode signing, complete Google OAuth verification (leveraging [PRIVACY.md](PRIVACY.md)), expand Linux/macOS packaging & tablet stylus validation, and run end-to-end reliability testing across all sync providers and large multi-hundred-page PDFs.
@@ -202,9 +205,9 @@
 
 ## Low-Priority Backlog (Incremental / Post-v1.0)
 
-Non-blocking improvements tracked for incremental delivery without delaying M18–M20:
+Non-blocking improvements tracked for incremental delivery without delaying `v1.0`:
 
 - **Performance & Isolates:** Move `INK1` encode/`zlib` compression, heavy PDF exports, and full-notebook search onto background `Isolate`s.
-- **Architecture & Hygiene:** Break circular feature dependencies by extracting `PageObject` / `PageSidecarData` into a shared domain module; progressively split files `> 800` LOC and `LibraryRepository`; clean up the 2 remaining hardcoded l10n strings and align minor technical docs (`docs/FILE_FORMAT.md`, `docs/ARCHITECTURE.md`).
+- **Architecture & Hygiene:** Break circular feature dependencies by extracting `PageObject` / `PageSidecarData` into a shared domain module; progressively split files `> 800` LOC and `LibraryRepository`; align minor technical docs (`docs/FILE_FORMAT.md`, `docs/ARCHITECTURE.md`).
 - **CI & Testing:** Add Android build verification on pull requests, run the full test suite in the release workflow, pin GitHub Actions to commit SHAs, and expand error-path and custom painter golden tests.
 - **Future Exploration (Out of Scope for v1.0):** `INK1` v4 format with checksums/quantization, opt-in handwriting search, optional app lock/encryption, and iPadOS target support.

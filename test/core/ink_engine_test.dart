@@ -433,6 +433,109 @@ void main() {
       expect(doc.redo(), isTrue);
       expect(doc.strokeById('inside')!.points.first.position, const Vec2(150, 100));
     });
+
+    test('InkCommandStack enforces default maxHistory cap (120) and drops oldest', () {
+      final stack = InkCommandStack();
+      expect(InkCommandStack.defaultMaxHistory, 120);
+      expect(stack.maxHistory, 120);
+
+      final doc = PageInkDocument(history: stack);
+      const totalStrokes = 150;
+      for (var i = 0; i < totalStrokes; i++) {
+        doc.addStroke(
+          Stroke(
+            id: 's_$i',
+            style: penStyle,
+            points: [
+              StrokePoint(x: i.toDouble(), y: 10),
+              StrokePoint(x: i.toDouble() + 5, y: 15),
+            ],
+          ),
+        );
+      }
+
+      expect(doc.strokeCount, totalStrokes);
+      expect(stack.undoLength, 120);
+      expect(stack.redoLength, 0);
+
+      // Undoing all 120 retained commands reverts s_30..s_149, leaving oldest
+      // 30 evicted strokes (s_0..s_29) permanently committed.
+      var undone = 0;
+      while (doc.undo()) {
+        undone++;
+      }
+      expect(undone, 120);
+      expect(doc.canUndo, isFalse);
+      expect(doc.strokeCount, 30);
+      expect(doc.strokeById('s_0'), isNotNull);
+      expect(doc.strokeById('s_29'), isNotNull);
+      expect(doc.strokeById('s_30'), isNull);
+      expect(stack.redoLength, 120);
+
+      // Redoing all 120 commands restores every stroke cleanly and stays capped.
+      var redone = 0;
+      while (doc.redo()) {
+        redone++;
+      }
+      expect(redone, 120);
+      expect(doc.canRedo, isFalse);
+      expect(doc.strokeCount, totalStrokes);
+      expect(stack.undoLength, 120);
+      expect(doc.strokeById('s_149'), isNotNull);
+    });
+
+    test('InkCommandStack validates maxHistory >= 1 and enforces custom cap', () {
+      expect(() => InkCommandStack(maxHistory: 0), throwsArgumentError);
+      expect(() => InkCommandStack(maxHistory: -5), throwsArgumentError);
+
+      final stack = InkCommandStack(maxHistory: 4);
+      final doc = PageInkDocument(history: stack);
+
+      for (var i = 0; i < 6; i++) {
+        doc.addStroke(
+          Stroke(
+            id: 'c_$i',
+            style: penStyle,
+            points: [StrokePoint(x: i * 10.0, y: 0)],
+          ),
+        );
+      }
+      expect(stack.undoLength, 4);
+
+      // pushApplied also respects the cap and drops the oldest entry.
+      var customCounter = 0;
+      stack.pushApplied(
+        CustomActionCommand(
+          onApply: () => customCounter++,
+          onRevert: () => customCounter--,
+        ),
+      );
+      expect(stack.undoLength, 4);
+
+      // Undo the custom command, then the 3 newest strokes (c_5, c_4, c_3).
+      expect(doc.undo(), isTrue);
+      expect(customCounter, -1);
+      expect(doc.undo(), isTrue);
+      expect(doc.strokeById('c_5'), isNull);
+      expect(doc.undo(), isTrue);
+      expect(doc.strokeById('c_4'), isNull);
+      expect(doc.undo(), isTrue);
+      expect(doc.strokeById('c_3'), isNull);
+      expect(doc.undo(), isFalse);
+      // Evicted c_0, c_1, c_2 remain untouched.
+      expect(doc.strokeById('c_0'), isNotNull);
+      expect(doc.strokeById('c_1'), isNotNull);
+      expect(doc.strokeById('c_2'), isNotNull);
+
+      // Redo brings all 4 back in order.
+      for (var i = 0; i < 4; i++) {
+        expect(doc.redo(), isTrue);
+      }
+      expect(doc.redo(), isFalse);
+      expect(stack.undoLength, 4);
+      expect(customCounter, 0);
+      expect(doc.strokeById('c_5'), isNotNull);
+    });
   });
 
   group('InkBinaryCodec', () {

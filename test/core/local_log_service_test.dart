@@ -231,6 +231,176 @@ void main() {
       expect(await service.hasLogs(), isFalse);
       expect(await service.readLogs(), isEmpty);
     });
+
+    test(
+      'redactSensitivePaths masks Windows, macOS, Linux, and Android user paths while preserving relative details',
+      () {
+        expect(LocalLogService.redactSensitivePaths(''), isEmpty);
+
+        // Windows backslash, lowercase, escaped JSON backslashes, forward slashes, file:// URI, spaces in username.
+        final winInput = [
+          r"PathNotFoundException: path = 'C:\Users\alice\AppData\Local\inknotes\library.sqlite'",
+          r'D:\users\bob.smith\Documents\InkNotes\page1.ink',
+          r'{"file":"C:\\Users\\charlie\\Downloads\\note.ink"}',
+          'file:///C:/Users/diana/Downloads/InkNotes/lib/main.dart:42:5',
+          r'Error reading C:\Users\Jane Doe\Documents\lecture.pdf',
+          r'Home dir: C:\Users\eve',
+        ].join('\n');
+        final winRedacted = LocalLogService.redactSensitivePaths(winInput);
+        expect(winRedacted, isNot(contains('alice')));
+        expect(winRedacted, isNot(contains('bob.smith')));
+        expect(winRedacted, isNot(contains('charlie')));
+        expect(winRedacted, isNot(contains('diana')));
+        expect(winRedacted, isNot(contains('Jane Doe')));
+        expect(winRedacted, isNot(contains('eve')));
+        expect(winRedacted, isNot(contains(r'C:\Users')));
+        expect(winRedacted, isNot(contains(r'D:\users')));
+        expect(winRedacted, isNot(contains('C:/Users')));
+        expect(
+          winRedacted,
+          contains(r"'<redacted>\AppData\Local\inknotes\library.sqlite'"),
+        );
+        expect(
+          winRedacted,
+          contains(r'<redacted>\Documents\InkNotes\page1.ink'),
+        );
+        expect(
+          winRedacted,
+          contains(r'{"file":"<redacted>\\Downloads\\note.ink"}'),
+        );
+        expect(
+          winRedacted,
+          contains('file:///<redacted>/Downloads/InkNotes/lib/main.dart:42:5'),
+        );
+        expect(winRedacted, contains(r'<redacted>\Documents\lecture.pdf'));
+        expect(winRedacted, contains('Home dir: <redacted>'));
+
+        // macOS /Users/<name>
+        const macInput =
+            'Cannot open "/Users/maria/Library/Application Support/InkNotes/library.sqlite" '
+            'or file:///Users/John Doe/Desktop/notes.pdf';
+        final macRedacted = LocalLogService.redactSensitivePaths(macInput);
+        expect(macRedacted, isNot(contains('maria')));
+        expect(macRedacted, isNot(contains('John Doe')));
+        expect(macRedacted, isNot(contains('/Users/')));
+        expect(
+          macRedacted,
+          contains('"<redacted>/Library/Application Support/InkNotes/library.sqlite"'),
+        );
+        expect(macRedacted, contains('file://<redacted>/Desktop/notes.pdf'));
+
+        // Linux /home/<name>
+        const linuxInput =
+            'Failed writing /home/marco/.local/share/inknotes/page.ink (root=/home/marco)';
+        final linuxRedacted = LocalLogService.redactSensitivePaths(linuxInput);
+        expect(linuxRedacted, isNot(contains('marco')));
+        expect(linuxRedacted, isNot(contains('/home/')));
+        expect(
+          linuxRedacted,
+          contains('<redacted>/.local/share/inknotes/page.ink'),
+        );
+        expect(linuxRedacted, contains('(root=<redacted>)'));
+
+        // Android /data/user/<n> and /storage/emulated/<n>
+        const androidInput =
+            'SQLite error at /data/user/0/org.inknotes.app/app_flutter/library.sqlite '
+            'and /data/user/10/org.inknotes.app/files/logs/inknotes.log '
+            'export=/storage/emulated/0/Download/paper.pdf';
+        final androidRedacted = LocalLogService.redactSensitivePaths(
+          androidInput,
+        );
+        expect(androidRedacted, isNot(contains('/data/user/0')));
+        expect(androidRedacted, isNot(contains('/data/user/10')));
+        expect(androidRedacted, isNot(contains('/storage/emulated/0')));
+        expect(
+          androidRedacted,
+          contains('<redacted>/org.inknotes.app/app_flutter/library.sqlite'),
+        );
+        expect(
+          androidRedacted,
+          contains('<redacted>/org.inknotes.app/files/logs/inknotes.log'),
+        );
+        expect(androidRedacted, contains('export=<redacted>/Download/paper.pdf'));
+
+        // Non-sensitive package URIs and web URLs must remain untouched.
+        const safeInput =
+            '#0 HomeScreen.build (package:ink_notes/features/home/home_screen.dart:42:5)\n'
+            'Sync URL: https://cloud.example.com/home/dav';
+        expect(LocalLogService.redactSensitivePaths(safeInput), equals(safeInput));
+      },
+    );
+
+    test(
+      'exportLogsTo, exportLogsBytes, and readLogs automatically redact sensitive paths across rotated files',
+      () async {
+        var seq = 0;
+        final service = LocalLogService(
+          rootDirectory: tempDir,
+          maxFileBytes: 350,
+          clock: () => DateTime.utc(2026, 12, 14, 13, 30, seq++),
+        );
+
+        service.log(
+          r'Windows error at C:\Users\secretwin\AppData\Local\inknotes\library.sqlite',
+          level: LogLevel.error,
+          source: 'Storage',
+        );
+        service.log(
+          'macOS error at /Users/secretmac/Library/Application Support/InkNotes/p1.ink',
+          level: LogLevel.error,
+          source: 'Storage',
+        );
+        service.recordError(
+          Exception(
+            'Linux /home/secretlinux/.local/share/inknotes/p2.ink '
+            'Android /data/user/0/org.inknotes.app/app_flutter/db.sqlite '
+            'Ext /storage/emulated/0/Download/doc.pdf',
+          ),
+          StackTrace.fromString(
+            '#0 open (package:ink_notes/features/home/home_screen.dart:10:2)',
+          ),
+          context: 'Sync',
+        );
+
+        expect(service.rotatedLogFile!.existsSync(), isTrue);
+
+        final exportFile = File(
+          p.join(tempDir.path, 'exports', 'redacted_export.log'),
+        );
+        await service.exportLogsTo(exportFile);
+        final exportedText = await exportFile.readAsString();
+        final exportedBytesText = utf8.decode(await service.exportLogsBytes());
+        final readText = await service.readLogs();
+
+        expect(exportedText, equals(exportedBytesText));
+        expect(exportedText, equals(readText));
+
+        for (final forbidden in const <String>[
+          'secretwin',
+          'secretmac',
+          'secretlinux',
+          r'C:\Users\',
+          '/Users/secretmac',
+          '/home/secretlinux',
+          '/data/user/0',
+          '/storage/emulated/0',
+        ]) {
+          expect(
+            exportedText,
+            isNot(contains(forbidden)),
+            reason: 'Exported log leaked sensitive substring: $forbidden',
+          );
+        }
+
+        expect(exportedText, contains('<redacted>'));
+        expect(exportedText, contains('db.sqlite'));
+        expect(exportedText, contains('doc.pdf'));
+        expect(
+          exportedText,
+          contains('package:ink_notes/features/home/home_screen.dart:10:2'),
+        );
+      },
+    );
   });
 
   group('SettingsDialog diagnostic logs export', () {

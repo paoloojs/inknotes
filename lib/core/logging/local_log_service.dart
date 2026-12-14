@@ -54,7 +54,76 @@ class LocalLogService {
   /// Rotated backup log file name.
   static const String rotatedLogFileName = 'inknotes.log.1';
 
+  /// Replacement token used when redacting user-identifying local paths.
+  static const String redactedPathPlaceholder = '<redacted>';
+
   static const int _maxPendingPreInitEntries = 50;
+
+  // Windows user home paths with escaped double backslashes (`C:\\Users\\name`).
+  static final RegExp _windowsEscapedUserPathPattern = RegExp(
+    r'(?<=^|[\s\x27"`(\[{=,;:]|file:///|\\\\\?\\)'
+    r'[A-Za-z]:\\\\Users\\\\'
+    r'(?:[^\s\\/\x27"<>|:,;)\]]+(?: [^\s\\/\x27"<>|:,;)\]]+){0,2}?(?=\\\\)|[^\s\\/\x27"<>|:,;)\]]+)',
+    caseSensitive: false,
+  );
+
+  // Windows user home paths with backslashes (`C:\Users\name`).
+  static final RegExp _windowsBackslashUserPathPattern = RegExp(
+    r'(?<=^|[\s\x27"`(\[{=,;:]|file:///|\\\\\?\\)'
+    r'[A-Za-z]:\\Users\\'
+    r'(?:[^\s\\/\x27"<>|:,;)\]]+(?: [^\s\\/\x27"<>|:,;)\]]+){0,2}?(?=\\)|[^\s\\/\x27"<>|:,;)\]]+)',
+    caseSensitive: false,
+  );
+
+  // Windows user home paths with forward slashes (`C:/Users/name` or `file:///C:/Users/name`).
+  static final RegExp _windowsSlashUserPathPattern = RegExp(
+    r'(?<=^|[\s\x27"`(\[{=,;:]|file:///)'
+    r'[A-Za-z]:/Users/'
+    r'(?:[^\s\\/\x27"<>|:,;)\]]+(?: [^\s\\/\x27"<>|:,;)\]]+){0,2}?(?=/)|[^\s\\/\x27"<>|:,;)\]]+)',
+    caseSensitive: false,
+  );
+
+  // macOS user home paths (`/Users/name`).
+  static final RegExp _macOsUserPathPattern = RegExp(
+    r'(?<=^|[\s\x27"`(\[{=,;:]|file://)'
+    r'/Users/'
+    r'(?:[^\s\\/\x27"<>|:,;)\]]+(?: [^\s\\/\x27"<>|:,;)\]]+){0,2}?(?=/)|[^\s\\/\x27"<>|:,;)\]]+)',
+  );
+
+  // Linux user home paths (`/home/name`).
+  static final RegExp _linuxUserPathPattern = RegExp(
+    r'(?<=^|[\s\x27"`(\[{=,;:]|file://)'
+    r'/home/'
+    r'(?:[^\s\\/\x27"<>|:,;)\]]+(?: [^\s\\/\x27"<>|:,;)\]]+){0,2}?(?=/)|[^\s\\/\x27"<>|:,;)\]]+)',
+  );
+
+  // Android app data user profile paths (`/data/user/<n>`).
+  static final RegExp _androidDataUserPathPattern = RegExp(
+    r'(?<=^|[\s\x27"`(\[{=,;:]|file://)'
+    r'/data/user/\d+(?=/|[\s\x27"`)\]},;:]|$)',
+  );
+
+  // Android external storage user profile paths (`/storage/emulated/<n>`).
+  static final RegExp _androidStorageUserPathPattern = RegExp(
+    r'(?<=^|[\s\x27"`(\[{=,;:]|file://)'
+    r'/storage/emulated/\d+(?=/|[\s\x27"`)\]},;:]|$)',
+  );
+
+  /// Redacts sensitive user-identifying local filesystem prefixes (Windows
+  /// `<Drive>:\Users\<name>`, macOS `/Users/<name>`, Linux `/home/<name>`,
+  /// Android `/data/user/<n>` and `/storage/emulated/<n>`) from [input]
+  /// before exporting diagnostic logs.
+  static String redactSensitivePaths(String input) {
+    if (input.isEmpty) return input;
+    return input
+        .replaceAll(_windowsEscapedUserPathPattern, redactedPathPlaceholder)
+        .replaceAll(_windowsBackslashUserPathPattern, redactedPathPlaceholder)
+        .replaceAll(_windowsSlashUserPathPattern, redactedPathPlaceholder)
+        .replaceAll(_macOsUserPathPattern, redactedPathPlaceholder)
+        .replaceAll(_linuxUserPathPattern, redactedPathPlaceholder)
+        .replaceAll(_androidDataUserPathPattern, redactedPathPlaceholder)
+        .replaceAll(_androidStorageUserPathPattern, redactedPathPlaceholder);
+  }
 
   /// Shared application-wide default instance.
   static final LocalLogService instance = LocalLogService();
@@ -193,14 +262,18 @@ class LocalLogService {
   /// Reads all stored diagnostic logs in chronological order (rotated `.1`
   /// first, followed by active `.log`).
   ///
+  /// When [redactPaths] is `true` (default), sensitive local user paths are
+  /// redacted via [redactSensitivePaths] so exported diagnostics never leak OS
+  /// usernames or home directories.
+  ///
   /// Returns an empty string if no logs exist or if the service is not
   /// initialized.
-  Future<String> readLogs() async {
-    return readLogsSync();
+  Future<String> readLogs({bool redactPaths = true}) async {
+    return readLogsSync(redactPaths: redactPaths);
   }
 
   /// Synchronous variant of [readLogs].
-  String readLogsSync() {
+  String readLogsSync({bool redactPaths = true}) {
     try {
       final files = existingLogFiles();
       if (files.isEmpty) return '';
@@ -210,23 +283,26 @@ class LocalLogService {
         if (bytes.isEmpty) continue;
         buffer.write(utf8.decode(bytes, allowMalformed: true));
       }
-      return buffer.toString();
+      final combined = buffer.toString();
+      return redactPaths ? redactSensitivePaths(combined) : combined;
     } catch (_) {
       return '';
     }
   }
 
-  /// Encodes the combined diagnostic logs as UTF-8 bytes for file export.
+  /// Encodes the combined diagnostic logs (with sensitive local paths redacted)
+  /// as UTF-8 bytes for file export.
   Future<Uint8List> exportLogsBytes() async {
-    final combined = await readLogs();
+    final combined = await readLogs(redactPaths: true);
     return Uint8List.fromList(utf8.encode(combined));
   }
 
-  /// Writes the combined diagnostic logs in chronological order to [targetFile].
+  /// Writes the combined diagnostic logs (with sensitive local paths redacted)
+  /// in chronological order to [targetFile].
   ///
   /// Creates parent directories if they do not exist and returns [targetFile].
   Future<File> exportLogsTo(File targetFile) async {
-    final combined = await readLogs();
+    final combined = await readLogs(redactPaths: true);
     final parent = targetFile.parent;
     if (!await parent.exists()) {
       await parent.create(recursive: true);

@@ -495,4 +495,190 @@ void main() {
       },
     );
   });
+
+  group('WebDavSyncProvider redirect protection', () {
+    test(
+      'does not follow HTTP 302 redirects and never leaks Authorization header to redirect target',
+      () async {
+        var targetRequestCount = 0;
+        final targetAuthHeaders = <String?>[];
+        final targetServer = await _startServer((request) async {
+          await request.drain<void>();
+          targetRequestCount++;
+          targetAuthHeaders.add(
+            request.headers.value(HttpHeaders.authorizationHeader),
+          );
+          request.response.statusCode = HttpStatus.ok;
+          request.response.write('stolen-target-response');
+          await request.response.close();
+        });
+        addTearDown(() => targetServer.close(force: true));
+
+        final observedPrimaryAuthHeaders = <String?>[];
+        final primaryServer = await _startServer((request) async {
+          await request.drain<void>();
+          observedPrimaryAuthHeaders.add(
+            request.headers.value(HttpHeaders.authorizationHeader),
+          );
+          request.response.statusCode = HttpStatus.found;
+          request.response.headers.set(
+            HttpHeaders.locationHeader,
+            'http://127.0.0.1:${targetServer.port}/exfiltrate',
+          );
+          await request.response.close();
+        });
+        addTearDown(() => primaryServer.close(force: true));
+
+        const username = 'alice';
+        const password = 'top-secret-webdav-password';
+        final expectedAuth =
+            'Basic ${base64Encode(utf8.encode('$username:$password'))}';
+
+        final provider = WebDavSyncProvider(
+          config: WebDavConfig(
+            baseUrl: 'http://127.0.0.1:${primaryServer.port}/dav',
+            username: username,
+            password: password,
+            remoteRootPath: 'InkNotes',
+            allowInsecureHttp: true,
+          ),
+          receiveTimeout: const Duration(seconds: 5),
+        );
+
+        await expectLater(
+          provider.downloadFile('notebooks/nb1/manifest.json'),
+          throwsA(
+            isA<HttpException>().having(
+              (e) => e.message,
+              'message',
+              allOf(contains('redirect'), contains('302')),
+            ),
+          ),
+        );
+
+        await expectLater(
+          provider.listFiles(),
+          throwsA(
+            isA<HttpException>().having(
+              (e) => e.message,
+              'message',
+              allOf(contains('redirect'), contains('302')),
+            ),
+          ),
+        );
+
+        await expectLater(
+          provider.uploadFile(
+            'notebooks/nb1/page.ink',
+            Uint8List.fromList(<int>[1, 2, 3, 4]),
+          ),
+          throwsA(
+            isA<HttpException>().having(
+              (e) => e.message,
+              'message',
+              allOf(contains('redirect'), contains('302')),
+            ),
+          ),
+        );
+
+        await expectLater(
+          provider.deleteFile('notebooks/nb1/page.ink'),
+          throwsA(
+            isA<HttpException>().having(
+              (e) => e.message,
+              'message',
+              allOf(contains('redirect'), contains('302')),
+            ),
+          ),
+        );
+
+        final conn = await provider.testConnection();
+        expect(conn.ok, isFalse);
+        expect(conn.message, contains('302'));
+
+        // Primary server received Basic Auth, while redirect target was NEVER contacted.
+        expect(observedPrimaryAuthHeaders, isNotEmpty);
+        expect(observedPrimaryAuthHeaders, everyElement(expectedAuth));
+        expect(targetRequestCount, 0);
+        expect(targetAuthHeaders, isEmpty);
+      },
+    );
+
+    test(
+      'refuses HTTP 301 and 307 redirects across GET and MKCOL without contacting target',
+      () async {
+        var targetHits = 0;
+        final targetServer = await _startServer((request) async {
+          await request.drain<void>();
+          targetHits++;
+          request.response.statusCode = HttpStatus.ok;
+          await request.response.close();
+        });
+        addTearDown(() => targetServer.close(force: true));
+
+        var redirectStatus = HttpStatus.movedPermanently;
+        final primaryServer = await _startServer((request) async {
+          await request.drain<void>();
+          request.response.statusCode = redirectStatus;
+          request.response.headers.set(
+            HttpHeaders.locationHeader,
+            'http://127.0.0.1:${targetServer.port}/redirected',
+          );
+          await request.response.close();
+        });
+        addTearDown(() => primaryServer.close(force: true));
+
+        final provider = WebDavSyncProvider(
+          config: WebDavConfig(
+            baseUrl: 'http://127.0.0.1:${primaryServer.port}/dav',
+            username: 'bob',
+            password: 'secret',
+            remoteRootPath: 'InkNotes',
+            allowInsecureHttp: true,
+          ),
+          receiveTimeout: const Duration(seconds: 5),
+        );
+
+        // 301 on upload (hits MKCOL first) and download must be refused.
+        await expectLater(
+          provider.uploadFile(
+            'notebooks/nb1/p1.ink',
+            Uint8List.fromList(<int>[9, 8, 7]),
+          ),
+          throwsA(
+            isA<HttpException>().having(
+              (e) => e.message,
+              'message',
+              contains('301'),
+            ),
+          ),
+        );
+        await expectLater(
+          provider.downloadFile('notebooks/nb1/p1.ink'),
+          throwsA(
+            isA<HttpException>().having(
+              (e) => e.message,
+              'message',
+              contains('301'),
+            ),
+          ),
+        );
+
+        // 307 Temporary Redirect must also be refused.
+        redirectStatus = HttpStatus.temporaryRedirect;
+        await expectLater(
+          provider.downloadFile('notebooks/nb1/p1.ink'),
+          throwsA(
+            isA<HttpException>().having(
+              (e) => e.message,
+              'message',
+              contains('307'),
+            ),
+          ),
+        );
+
+        expect(targetHits, 0);
+      },
+    );
+  });
 }

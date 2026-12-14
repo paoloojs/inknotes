@@ -151,7 +151,18 @@ final class SpaceCutCommand extends InkCommand {
 
 /// Bounded undo/redo stack for ink commands.
 final class InkCommandStack {
-  InkCommandStack({this.maxHistory = 200});
+  InkCommandStack({this.maxHistory = defaultMaxHistory}) {
+    if (maxHistory < 1) {
+      throw ArgumentError.value(
+        maxHistory,
+        'maxHistory',
+        'Must be at least 1',
+      );
+    }
+  }
+
+  /// Default per-page undo history depth cap tuned for tablet memory budgets.
+  static const int defaultMaxHistory = 120;
 
   final int maxHistory;
   final List<InkCommand> _undoStack = <InkCommand>[];
@@ -193,9 +204,7 @@ final class InkCommandStack {
       }
     }
     _undoStack.add(command);
-    if (_undoStack.length > maxHistory) {
-      _undoStack.removeAt(0);
-    }
+    _trimUndoStack();
     _redoStack.clear();
   }
 
@@ -212,7 +221,15 @@ final class InkCommandStack {
     final cmd = _redoStack.removeLast();
     cmd.apply(target);
     _undoStack.add(cmd);
+    _trimUndoStack();
     return true;
+  }
+
+  void _trimUndoStack() {
+    final overflow = _undoStack.length - maxHistory;
+    if (overflow > 0) {
+      _undoStack.removeRange(0, overflow);
+    }
   }
 
   void clear() {

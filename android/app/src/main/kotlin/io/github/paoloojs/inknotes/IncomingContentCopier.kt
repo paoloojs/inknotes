@@ -1,7 +1,9 @@
 package io.github.paoloojs.inknotes
 
+import android.annotation.TargetApi
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import java.io.File
@@ -10,18 +12,22 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Copies incoming `content://` and `file://` URIs into the app's private
- * `incoming_intents` cache directory with MIME filtering, filename
- * sanitization, strict streaming size caps, and stale-cache cleanup.
+ * Copies incoming `content://` (and defense-in-depth validated `file://`) URIs
+ * into the app's private `incoming_intents` cache directory with private-path
+ * rejection, MIME filtering, filename sanitization, strict streaming size caps,
+ * and stale-cache cleanup.
  *
  * All I/O methods on this class are blocking and must be invoked on a
  * background thread.
  */
-internal class IncomingContentCopier(
+internal open class IncomingContentCopier(
     private val context: Context,
     private val maxFileBytes: Long = DEFAULT_MAX_FILE_BYTES,
     private val incomingDirName: String = INCOMING_DIR,
     private val cacheMaxAgeMs: Long = CACHE_MAX_AGE_MS,
+    private val sdkInt: Int = Build.VERSION.SDK_INT,
+    private val mimeTypeForExtension: (String) -> String? = ::defaultMimeTypeFromExtension,
+    private val extensionForMimeType: (String) -> String? = ::defaultExtensionFromMimeType,
 ) {
     companion object {
         const val INCOMING_DIR = "incoming_intents"
@@ -30,7 +36,84 @@ internal class IncomingContentCopier(
         private const val COPY_BUFFER_SIZE = 8 * 1024
         private const val CACHE_MAX_AGE_MS = 24L * 60L * 60L * 1000L
         private val UNSAFE_FILENAME_CHARS = Regex("[^A-Za-z0-9._-]")
+        private val UNSAFE_EXTENSION_CHARS = Regex("[^a-z0-9]")
         private val CONSECUTIVE_DOTS = Regex("\\.{2,}")
+        private val RESERVED_BASENAMES =
+            Regex("^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$", RegexOption.IGNORE_CASE)
+        private val SYSTEM_PSEUDO_DIRS = listOf("/proc", "/sys", "/dev")
+        private val FALLBACK_EXT_TO_MIME =
+            mapOf(
+                "pdf" to "application/pdf",
+                "png" to "image/png",
+                "jpg" to "image/jpeg",
+                "jpeg" to "image/jpeg",
+                "webp" to "image/webp",
+                "gif" to "image/gif",
+                "bmp" to "image/bmp",
+                "heic" to "image/heic",
+                "heif" to "image/heif",
+            )
+        private val FALLBACK_MIME_TO_EXT =
+            mapOf(
+                "application/pdf" to "pdf",
+                "image/png" to "png",
+                "image/jpeg" to "jpg",
+                "image/webp" to "webp",
+                "image/gif" to "gif",
+                "image/bmp" to "bmp",
+                "image/heic" to "heic",
+                "image/heif" to "heif",
+            )
+
+        private fun defaultMimeTypeFromExtension(extension: String): String? {
+            val normalized = extension.lowercase(Locale.ROOT)
+            val mapped =
+                runCatching {
+                    MimeTypeMap.getSingleton()?.getMimeTypeFromExtension(normalized)
+                }.getOrNull()
+            if (!mapped.isNullOrBlank()) {
+                return mapped.lowercase(Locale.ROOT)
+            }
+            return FALLBACK_EXT_TO_MIME[normalized]
+        }
+
+        private fun defaultExtensionFromMimeType(mimeType: String): String? {
+            val normalized = mimeType.lowercase(Locale.ROOT)
+            val mapped =
+                runCatching {
+                    MimeTypeMap.getSingleton()?.getExtensionFromMimeType(normalized)
+                }.getOrNull()
+            if (!mapped.isNullOrBlank()) {
+                return mapped.lowercase(Locale.ROOT)
+            }
+            return FALLBACK_MIME_TO_EXT[normalized]
+        }
+
+        internal fun isPathEqualOrInside(
+            candidateCanonicalPath: String,
+            directoryCanonicalPath: String,
+        ): Boolean {
+            if (candidateCanonicalPath.isEmpty() || directoryCanonicalPath.isEmpty()) {
+                return false
+            }
+            if (candidateCanonicalPath == directoryCanonicalPath) {
+                return true
+            }
+            val directoryPrefix =
+                if (directoryCanonicalPath.endsWith(File.separator)) {
+                    directoryCanonicalPath
+                } else {
+                    directoryCanonicalPath + File.separator
+                }
+            return candidateCanonicalPath.startsWith(directoryPrefix)
+        }
+
+        private fun isSystemPseudoPath(canonicalPath: String): Boolean {
+            val normalized = canonicalPath.replace('\\', '/')
+            return SYSTEM_PSEUDO_DIRS.any { dir ->
+                normalized == dir || normalized.startsWith("$dir/")
+            }
+        }
     }
 
     sealed class CopyOutcome {
@@ -55,7 +138,11 @@ internal class IncomingContentCopier(
         }
     }
 
-    fun copyUriToCache(uri: Uri, intentMimeType: String?): CopyOutcome {
+    open fun copyUriToCache(uri: Uri, intentMimeType: String?): CopyOutcome {
+        if (!isAllowedSourceUri(uri)) {
+            return CopyOutcome.Ignored
+        }
+
         val rawDisplayName = queryDisplayName(uri)
         val mimeType = resolveMimeType(uri, rawDisplayName, intentMimeType)
         if (!isSupportedMimeType(mimeType)) {
@@ -73,7 +160,25 @@ internal class IncomingContentCopier(
             return CopyOutcome.Ignored
         }
 
+        val targetDirCanonical =
+            try {
+                targetDir.canonicalPath
+            } catch (_: Exception) {
+                return CopyOutcome.Ignored
+            }
         val outFile = File(targetDir, "${UUID.randomUUID()}_$safeName")
+        val outFileCanonical =
+            try {
+                outFile.canonicalPath
+            } catch (_: Exception) {
+                return CopyOutcome.Ignored
+            }
+        if (outFileCanonical == targetDirCanonical ||
+            !isPathEqualOrInside(outFileCanonical, targetDirCanonical)
+        ) {
+            return CopyOutcome.Ignored
+        }
+
         var aborted = false
         var exceededLimit = false
         return try {
@@ -124,7 +229,107 @@ internal class IncomingContentCopier(
         }
     }
 
+    internal fun isAllowedSourceUri(uri: Uri): Boolean {
+        val scheme = uri.scheme?.trim()?.lowercase(Locale.ROOT) ?: return false
+        return when (scheme) {
+            "content" -> !uri.authority.isNullOrBlank()
+            "file" -> {
+                if (!uri.authority.isNullOrEmpty()) {
+                    return false
+                }
+                val rawPath = uri.path ?: return false
+                if (rawPath.isBlank() || rawPath.indexOf('\u0000') >= 0) {
+                    return false
+                }
+                isAllowedSourceFile(File(rawPath))
+            }
+            else -> false
+        }
+    }
+
+    internal fun collectPrivateAppDirectories(): List<File> {
+        val dirs = LinkedHashSet<File>()
+        fun addSafely(provider: () -> File?) {
+            runCatching { provider() }.getOrNull()?.let { dirs.add(it) }
+        }
+        addSafely { context.filesDir }
+        addSafely { context.cacheDir }
+        addSafely { context.filesDir?.parentFile }
+        addSafely { context.cacheDir?.parentFile }
+        addSafely {
+            if (sdkInt >= Build.VERSION_CODES.N) {
+                context.dataDir
+            } else {
+                null
+            }
+        }
+        addSafely { context.noBackupFilesDir }
+        addSafely { context.codeCacheDir }
+        addSafely {
+            context.applicationInfo?.dataDir
+                ?.takeIf { it.isNotBlank() }
+                ?.let(::File)
+        }
+        return dirs.toList()
+    }
+
+    internal fun isAllowedSourceFile(
+        sourceFile: File,
+        restrictedDirectories: List<File> = collectPrivateAppDirectories(),
+    ): Boolean {
+        if (restrictedDirectories.isEmpty()) {
+            // Fail closed if private app directories cannot be resolved.
+            return false
+        }
+        if (sourceFile.isDirectory) {
+            return false
+        }
+        val sourcePaths = resolveNormalizedPaths(sourceFile) ?: return false
+        if (sourcePaths.any { it.isBlank() || isSystemPseudoPath(it) }) {
+            return false
+        }
+        for (restrictedDir in restrictedDirectories) {
+            // Fail closed if any private directory cannot be canonicalized.
+            val dirPaths = resolveNormalizedPaths(restrictedDir) ?: return false
+            for (sourcePath in sourcePaths) {
+                for (dirPath in dirPaths) {
+                    if (isPathEqualOrInside(sourcePath, dirPath)) {
+                        return false
+                    }
+                }
+            }
+        }
+        return true
+    }
+
+    private fun resolveNormalizedPaths(file: File): List<String>? {
+        val canonical =
+            try {
+                file.canonicalPath
+            } catch (_: Exception) {
+                return null
+            }
+        if (canonical.isBlank()) {
+            return null
+        }
+        val paths = LinkedHashSet<String>()
+        paths.add(canonical)
+        if (sdkInt >= Build.VERSION_CODES.O && file.exists()) {
+            resolveRealPathApi26(file)?.takeIf { it.isNotBlank() }?.let { paths.add(it) }
+        }
+        return paths.toList()
+    }
+
+    @TargetApi(Build.VERSION_CODES.O)
+    private fun resolveRealPathApi26(file: File): String? {
+        return runCatching { file.toPath().toRealPath().toString() }.getOrNull()
+    }
+
     private fun queryDeclaredSize(uri: Uri): Long? {
+        if (uri.scheme?.equals("file", ignoreCase = true) == true) {
+            val file = uri.path?.takeIf { it.isNotBlank() }?.let(::File) ?: return null
+            return if (file.isFile) file.length() else null
+        }
         return try {
             context.contentResolver.query(
                 uri,
@@ -146,6 +351,13 @@ internal class IncomingContentCopier(
     }
 
     private fun queryDisplayName(uri: Uri): String? {
+        if (uri.scheme?.equals("file", ignoreCase = true) == true) {
+            val pathName = uri.path?.takeIf { it.isNotBlank() }?.let { File(it).name }
+            if (!pathName.isNullOrBlank()) {
+                return pathName
+            }
+            return uri.lastPathSegment
+        }
         try {
             context.contentResolver.query(
                 uri,
@@ -174,9 +386,13 @@ internal class IncomingContentCopier(
         intentMimeType: String?,
     ): String {
         val resolverType =
-            try {
-                context.contentResolver.getType(uri)?.trim()?.lowercase(Locale.ROOT)
-            } catch (_: Exception) {
+            if (uri.scheme?.equals("content", ignoreCase = true) == true) {
+                try {
+                    context.contentResolver.getType(uri)?.trim()?.lowercase(Locale.ROOT)
+                } catch (_: Exception) {
+                    null
+                }
+            } else {
                 null
             }
         if (!resolverType.isNullOrBlank() &&
@@ -186,18 +402,21 @@ internal class IncomingContentCopier(
             return resolverType
         }
 
+        val cleanedName = rawDisplayName?.replace('\u0000', ' ')
+        val lastSeparator = cleanedName?.lastIndexOfAny(charArrayOf('/', '\\')) ?: -1
+        val leafName =
+            if (cleanedName != null && lastSeparator >= 0) {
+                cleanedName.substring(lastSeparator + 1)
+            } else {
+                cleanedName
+            }
         val extFromName =
-            rawDisplayName
-                ?.substringAfterLast('/')
-                ?.substringAfterLast('\\')
+            leafName
                 ?.substringAfterLast('.', "")
                 ?.trim()
                 ?.lowercase(Locale.ROOT)
         if (!extFromName.isNullOrBlank()) {
-            val mappedType =
-                MimeTypeMap.getSingleton()
-                    .getMimeTypeFromExtension(extFromName)
-                    ?.lowercase(Locale.ROOT)
+            val mappedType = mimeTypeForExtension(extFromName)?.lowercase(Locale.ROOT)
             if (!mappedType.isNullOrBlank()) {
                 return mappedType
             }
@@ -216,45 +435,63 @@ internal class IncomingContentCopier(
         return normalized == "application/pdf" || normalized.startsWith("image/")
     }
 
-    private fun sanitizeFilename(rawName: String?, mimeType: String): String {
+    internal fun sanitizeFilename(rawName: String?, mimeType: String): String {
         val mimeExtension =
-            MimeTypeMap.getSingleton()
-                .getExtensionFromMimeType(mimeType.lowercase(Locale.ROOT))
+            extensionForMimeType(mimeType.lowercase(Locale.ROOT))
                 ?.lowercase(Locale.ROOT)
+                ?.replace(UNSAFE_EXTENSION_CHARS, "")
                 ?.takeIf { it.isNotBlank() }
 
+        val cleanedRaw = rawName?.replace('\u0000', ' ').orEmpty()
+        val lastSeparator = cleanedRaw.lastIndexOfAny(charArrayOf('/', '\\'))
         val baseSegment =
-            rawName
-                ?.substringAfterLast('/')
-                ?.substringAfterLast('\\')
-                ?.trim()
-                .orEmpty()
+            if (lastSeparator >= 0) {
+                cleanedRaw.substring(lastSeparator + 1)
+            } else {
+                cleanedRaw
+            }.trim()
 
         var sanitized =
             baseSegment
                 .replace(UNSAFE_FILENAME_CHARS, "_")
                 .replace(CONSECUTIVE_DOTS, ".")
-                .trimStart('.')
+                .trim('.')
 
-        if (sanitized.isBlank() || sanitized.all { it == '_' || it == '.' }) {
+        val isDegenerate =
+            sanitized.isBlank() ||
+                sanitized == "." ||
+                sanitized == ".." ||
+                sanitized.all { it == '_' || it == '.' || it == '-' }
+
+        if (isDegenerate) {
             sanitized =
                 if (mimeExtension != null) {
                     "shared_file.$mimeExtension"
                 } else {
                     "shared_file"
                 }
-        } else if (!sanitized.contains('.') && mimeExtension != null) {
-            sanitized = "$sanitized.$mimeExtension"
+        } else {
+            val stemBeforeFirstDot = sanitized.substringBefore('.')
+            if (RESERVED_BASENAMES.matches(stemBeforeFirstDot)) {
+                sanitized = "file_$sanitized"
+            }
+            if (!sanitized.contains('.') && mimeExtension != null) {
+                sanitized = "$sanitized.$mimeExtension"
+            }
         }
 
         if (sanitized.length > MAX_FILENAME_LENGTH) {
             val dotIndex = sanitized.lastIndexOf('.')
             if (dotIndex > 0 && sanitized.length - dotIndex <= 12) {
                 val ext = sanitized.substring(dotIndex)
-                val stem = sanitized.substring(0, MAX_FILENAME_LENGTH - ext.length)
-                sanitized = "$stem$ext"
+                val maxStemLen = (MAX_FILENAME_LENGTH - ext.length).coerceAtLeast(1)
+                val stem = sanitized.substring(0, maxStemLen).trimEnd('.')
+                sanitized = "${stem.ifEmpty { "shared_file" }}$ext"
             } else {
-                sanitized = sanitized.substring(0, MAX_FILENAME_LENGTH)
+                sanitized = sanitized.substring(0, MAX_FILENAME_LENGTH).trimEnd('.')
+                if (sanitized.isEmpty()) {
+                    sanitized = "shared_file"
+                }
             }
         }
 

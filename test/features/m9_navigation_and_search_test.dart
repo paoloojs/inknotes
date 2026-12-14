@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_notes/app/app.dart';
+import 'package:ink_notes/core/ink_engine/ink_engine.dart';
 import 'package:ink_notes/features/editor/domain/editor_tool_state.dart';
 import 'package:ink_notes/features/editor/domain/notebook_navigation.dart';
 import 'package:ink_notes/features/editor/domain/page_objects.dart';
@@ -314,7 +315,8 @@ void main() {
       ctrl.dispose();
     });
 
-    test('hydrates unvisited pages in persistent notebook before searching',
+    test(
+        'searches unhydrated pages via sidecar JSON without hydrating .ink payloads',
         () async {
       final tmp = await Directory.systemTemp.createTemp('inknotes_m9_search_');
       final db = LocalDatabase.forTesting(NativeDatabase.memory());
@@ -324,8 +326,10 @@ void main() {
         final repo = LibraryRepository(database: db, storage: storage);
         final nb = await repo.createNotebook(title: 'Long Book');
 
-        // Seed 6 pages; put a searchable text box & outline title on page 5
-        // (beyond the ±2 lazy hydration window from page 0).
+        // Seed 6 pages; put persisted ink strokes AND searchable sidecar objects
+        // (outline title, TextPageObject, StickyNotePageObject, EquationPageObject,
+        // InternalLinkPageObject) on page 5 (beyond the ±2 lazy hydration window
+        // from page 0).
         final writer = NotebookEditorController(
           notebookId: nb.id,
           repository: repo,
@@ -334,6 +338,21 @@ void main() {
         for (var i = 0; i < 5; i++) {
           writer.addBlankPage();
         }
+        writer.pages[5].canvasController.document.addStroke(
+          Stroke(
+            id: 'far_ink_stroke',
+            style: const StrokeStyle(
+              toolType: InkToolType.ballpoint,
+              colorArgb: 0xFF1A1D24,
+              baseWidth: 2.5,
+            ),
+            points: const [
+              StrokePoint(x: 20, y: 20),
+              StrokePoint(x: 120, y: 40),
+            ],
+          ),
+        );
+        writer.pages[5].canvasController.bumpCommittedLayer();
         writer.setPageOutlineTitle(5, 'Laplace Criterion');
         writer.pages[5].addObject(
           const TextPageObject(
@@ -345,24 +364,106 @@ void main() {
             text: 'Stability via Laplace domain poles',
           ),
         );
+        writer.pages[5].addObject(
+          const StickyNotePageObject(
+            id: 'far_sticky',
+            x: 20,
+            y: 60,
+            width: 140,
+            height: 120,
+            text: 'Check Laplace ROC convergence',
+          ),
+        );
+        writer.pages[5].addObject(
+          const EquationPageObject(
+            id: 'far_eq',
+            x: 20,
+            y: 200,
+            width: 220,
+            height: 50,
+            latex: r'\mathcal{L}\{f(t)\} = \text{Laplace}(s)',
+          ),
+        );
+        writer.pages[5].addObject(
+          const InternalLinkPageObject(
+            id: 'far_link',
+            x: 20,
+            y: 270,
+            width: 180,
+            height: 36,
+            targetPageIndex: 0,
+            label: 'See Laplace Proof',
+          ),
+        );
         writer.selectPage(0);
         await writer.flushPendingSaves();
         writer.dispose();
 
-        // Reopen at page 0: page 5 starts unhydrated.
+        // Reopen at page 0: page 5 starts unhydrated and has 0 strokes in RAM.
         final reader = NotebookEditorController(
           notebookId: nb.id,
           repository: repo,
         );
-        await reader.loadPersistedNotebook();
-        expect(reader.pages[5].isHydrated, isFalse);
+        try {
+          await reader.loadPersistedNotebook();
+          expect(reader.pages[5].isHydrated, isFalse);
+          expect(reader.pages[5].canvasController.document.strokeCount, 0);
+          final hydratedBeforeSearch = reader.hydratedPageCount;
 
-        final service = NotebookSearchService();
-        final matches = await service.search(notebook: reader, query: 'laplace');
-        expect(reader.pages[5].isHydrated, isTrue);
-        expect(matches.length, 2);
-        expect(matches.every((m) => m.pageIndex == 5), isTrue);
-        reader.dispose();
+          // Unsaved in-memory edit on already-hydrated page 0 must also be found.
+          reader.pages[0].addObject(
+            const TextPageObject(
+              id: 'live_p0_txt',
+              x: 10,
+              y: 10,
+              width: 160,
+              height: 40,
+              text: 'Draft Laplace intro',
+            ),
+          );
+
+          final service = NotebookSearchService();
+          final matches =
+              await service.search(notebook: reader, query: 'laplace');
+
+          // Page 5 MUST remain unhydrated with zero loaded .ink strokes in memory!
+          expect(reader.pages[5].isHydrated, isFalse);
+          expect(reader.pages[5].canvasController.document.strokeCount, 0);
+          expect(reader.hydratedPageCount, hydratedBeforeSearch);
+
+          // Matches cover unsaved hydrated page 0 + all 5 sources on unhydrated page 5.
+          expect(matches.length, 6);
+          expect(matches[0].pageIndex, 0);
+          expect(matches[0].objectId, 'live_p0_txt');
+          expect(matches[0].kind, NotebookSearchMatchKind.textBox);
+
+          final page5Matches = matches.where((m) => m.pageIndex == 5).toList();
+          expect(page5Matches.length, 5);
+          expect(
+            page5Matches.map((m) => (m.kind, m.objectId)),
+            containsAll(<(NotebookSearchMatchKind, String?)>[
+              (NotebookSearchMatchKind.outlineTitle, null),
+              (NotebookSearchMatchKind.textBox, 'far_txt'),
+              (NotebookSearchMatchKind.stickyNote, 'far_sticky'),
+              (NotebookSearchMatchKind.textBox, 'far_eq'),
+              (NotebookSearchMatchKind.textBox, 'far_link'),
+            ]),
+          );
+
+          // Navigating to the matched page hydrates its .ink strokes on demand.
+          reader.selectPage(5);
+          await reader.ensureWindowLoaded(5);
+          expect(reader.pages[5].isHydrated, isTrue);
+          expect(reader.pages[5].canvasController.document.strokeCount, 1);
+          expect(
+            reader.pages[5].canvasController.document
+                .strokeById('far_ink_stroke'),
+            isNotNull,
+          );
+        } finally {
+          await reader.flushPendingSaves();
+          reader.dispose();
+        }
       } finally {
         await db.close();
         await tmp.delete(recursive: true);

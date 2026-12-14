@@ -329,6 +329,10 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
         connectionTimeout,
       );
     }
+    // Never follow HTTP redirects automatically so Basic Authorization headers
+    // can never be forwarded to a different host or unintended target.
+    request.followRedirects = false;
+    request.maxRedirects = 0;
     _applyAuthHeaders(request);
     if (headers != null) {
       for (final entry in headers.entries) {
@@ -348,6 +352,14 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
         'WebDAV response timed out after '
         '${receiveTimeout.inMilliseconds}ms ($method $uri)',
         receiveTimeout,
+      );
+    }
+    if (response.statusCode >= 300 && response.statusCode < 400) {
+      await _cancelResponseStream(response);
+      throw HttpException(
+        'WebDAV $method redirect refused (HTTP ${response.statusCode}); '
+        'redirects are disabled to protect credentials.',
+        uri: uri,
       );
     }
     final bytes = await _readResponseBytes(
@@ -417,7 +429,6 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
       statusCode == HttpStatus.ok ||
       statusCode == HttpStatus.created ||
       statusCode == HttpStatus.noContent ||
-      statusCode == HttpStatus.movedPermanently ||
       statusCode == HttpStatus.methodNotAllowed;
 
   @override
@@ -458,8 +469,7 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
             if (mkcolStatus == HttpStatus.ok ||
                 mkcolStatus == HttpStatus.created ||
                 mkcolStatus == HttpStatus.noContent ||
-                mkcolStatus == HttpStatus.methodNotAllowed ||
-                mkcolStatus == HttpStatus.movedPermanently) {
+                mkcolStatus == HttpStatus.methodNotAllowed) {
               return const SyncConnectionResult(ok: true);
             }
             return SyncConnectionResult(

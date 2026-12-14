@@ -299,6 +299,8 @@ final class GoogleDriveOAuthClient {
 
     final callbackCompleter = Completer<Map<String, String>>();
     StreamSubscription<HttpRequest>? subscription;
+    var isDisposed = false;
+    var callbackAccepted = false;
 
     late final Map<String, String> callbackQuery;
     try {
@@ -317,23 +319,55 @@ final class GoogleDriveOAuthClient {
               return;
             }
 
+            if (callbackAccepted || isDisposed || callbackCompleter.isCompleted) {
+              request.response.statusCode = HttpStatus.badRequest;
+              request.response.headers.contentType = ContentType.html;
+              request.response.write(_callbackErrorHtml);
+              await request.response.close();
+              return;
+            }
+
+            if (request.method.toUpperCase() != 'GET') {
+              request.response.statusCode = HttpStatus.badRequest;
+              request.response.headers.contentType = ContentType.html;
+              request.response.write(_callbackErrorHtml);
+              await request.response.close();
+              return;
+            }
+
             final queryParams =
                 Map<String, String>.from(request.uri.queryParameters);
-            final hasError = (queryParams['error'] ?? '').isNotEmpty;
-            final hasValidState = queryParams['state'] == expectedState;
-            final hasCode = (queryParams['code'] ?? '').isNotEmpty;
+            final returnedState = queryParams['state'];
+            final hasValidState = returnedState != null &&
+                _constantTimeEquals(returnedState, expectedState);
+            final hasError = (queryParams['error'] ?? '').trim().isNotEmpty;
+            final hasCode = (queryParams['code'] ?? '').trim().isNotEmpty;
 
-            request.response.statusCode = HttpStatus.ok;
-            request.response.headers.contentType = ContentType.html;
-            request.response.write(
-              (!hasError && hasValidState && hasCode)
-                  ? _callbackSuccessHtml
-                  : _callbackErrorHtml,
-            );
-            await request.response.close();
+            // Ignore spurious or malformed requests (missing/mismatched state or
+            // missing both code and error) with HTTP 400 and keep listening until
+            // the genuine callback arrives or the flow times out.
+            if (!hasValidState || (!hasError && !hasCode)) {
+              request.response.statusCode = HttpStatus.badRequest;
+              request.response.headers.contentType = ContentType.html;
+              request.response.write(_callbackErrorHtml);
+              await request.response.close();
+              return;
+            }
 
-            if (!callbackCompleter.isCompleted) {
-              callbackCompleter.complete(queryParams);
+            callbackAccepted = true;
+            try {
+              request.response.statusCode = HttpStatus.ok;
+              request.response.headers.contentType = ContentType.html;
+              request.response.write(
+                (!hasError && hasCode)
+                    ? _callbackSuccessHtml
+                    : _callbackErrorHtml,
+              );
+              await request.response.close();
+            } finally {
+              if (!isDisposed && !callbackCompleter.isCompleted) {
+                callbackCompleter.complete(queryParams);
+              }
             }
           } catch (_) {
             try {
@@ -342,10 +376,19 @@ final class GoogleDriveOAuthClient {
           }
         },
         onError: (Object error, StackTrace stackTrace) {
-          if (!callbackCompleter.isCompleted) {
+          if (!isDisposed && !callbackCompleter.isCompleted) {
             callbackCompleter.completeError(
               const GoogleDriveOAuthException(
                 'Local OAuth callback server encountered an error.',
+              ),
+            );
+          }
+        },
+        onDone: () {
+          if (!isDisposed && !callbackCompleter.isCompleted) {
+            callbackCompleter.completeError(
+              const GoogleDriveOAuthException(
+                'Local OAuth callback server closed before authorization completed.',
               ),
             );
           }
@@ -366,6 +409,7 @@ final class GoogleDriveOAuthClient {
         ),
       );
     } finally {
+      isDisposed = true;
       await subscription?.cancel();
       await server.close(force: true);
     }
@@ -385,7 +429,8 @@ final class GoogleDriveOAuthClient {
     }
 
     final returnedState = callbackQuery['state'];
-    if (returnedState != expectedState) {
+    if (returnedState == null ||
+        !_constantTimeEquals(returnedState, expectedState)) {
       throw const GoogleDriveOAuthException(
         'OAuth state mismatch; authorization aborted.',
       );
@@ -669,5 +714,16 @@ final class GoogleDriveOAuthClient {
       return trimmed;
     }
     return null;
+  }
+
+  static bool _constantTimeEquals(String a, String b) {
+    final aBytes = utf8.encode(a);
+    final bBytes = utf8.encode(b);
+    if (aBytes.length != bBytes.length) return false;
+    var diff = 0;
+    for (var i = 0; i < aBytes.length; i++) {
+      diff |= aBytes[i] ^ bBytes[i];
+    }
+    return diff == 0;
   }
 }

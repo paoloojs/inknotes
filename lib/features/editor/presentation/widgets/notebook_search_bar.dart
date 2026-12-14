@@ -8,8 +8,9 @@ import '../../domain/notebook_navigation.dart';
 import '../../state/notebook_editor_controller.dart';
 
 /// Floating in-notebook async search panel covering manual outline titles,
-/// text boxes, sticky notes, and embedded PDF text without shifting the
-/// toolbar or triggering canvas rebuilds.
+/// text boxes, sticky notes, equations, internal links, and embedded PDF text
+/// without shifting the toolbar, hydrating unvisited `.ink` payloads, or
+/// triggering canvas rebuilds.
 class NotebookSearchBar extends StatefulWidget {
   const NotebookSearchBar({
     super.key,

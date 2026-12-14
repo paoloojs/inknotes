@@ -524,6 +524,68 @@ final class NotebookEditorController extends ChangeNotifier {
         onPageCorrupted: _handlePageCorrupted,
       );
 
+  /// Reads a page's sidecar metadata (outline title & page objects) for
+  /// in-notebook search **without** hydrating its `.ink` strokes or altering
+  /// [EditorPageSession.isHydrated] / ink cache state.
+  ///
+  /// For pages already hydrated in memory (or non-persistent notebooks),
+  /// returns the live in-memory snapshot so unsaved edits are reflected
+  /// immediately. For unhydrated persistent pages, reads only `<pageId>.json`
+  /// from disk and merges any unsaved pre-hydration in-memory edits.
+  Future<PageSidecarData> readPageSidecarForSearch(int index) async {
+    if (_isDisposed || index < 0 || index >= _pages.length) {
+      return PageSidecarData.empty;
+    }
+    final page = _pages[index];
+    if (page.isHydrated || !isPersistent) {
+      return page.toSidecarData();
+    }
+    final repo = _repository;
+    final nbId = notebookId;
+    if (repo == null || nbId == null) {
+      return page.toSidecarData();
+    }
+
+    final diskSidecar = await repo.loadPageSidecar(
+      notebookId: nbId,
+      pageId: page.id,
+    );
+    if (_isDisposed) return PageSidecarData.empty;
+    if (page.isHydrated) {
+      return page.toSidecarData();
+    }
+
+    final mergedOutline = page.hasOutlineTitle
+        ? page.outlineTitle!.trim()
+        : diskSidecar.outlineTitle;
+    if (page.objects.isEmpty) {
+      return PageSidecarData(
+        objects: diskSidecar.objects,
+        rotationQuarterTurns: page.rotationQuarterTurns != 0
+            ? page.rotationQuarterTurns % 4
+            : diskSidecar.rotationQuarterTurns,
+        isBookmarked: page.isBookmarked || diskSidecar.isBookmarked,
+        outlineTitle: mergedOutline,
+      );
+    }
+
+    final mergedObjects = <PageObject>[...page.objects];
+    for (final obj in diskSidecar.objects) {
+      if (mergedObjects.every((existing) => existing.id != obj.id)) {
+        mergedObjects.add(obj);
+      }
+    }
+    mergedObjects.sort((a, b) => a.zIndex.compareTo(b.zIndex));
+    return PageSidecarData(
+      objects: mergedObjects,
+      rotationQuarterTurns: page.rotationQuarterTurns != 0
+          ? page.rotationQuarterTurns % 4
+          : diskSidecar.rotationQuarterTurns,
+      isBookmarked: page.isBookmarked || diskSidecar.isBookmarked,
+      outlineTitle: mergedOutline,
+    );
+  }
+
   /// Flushes all modified pages silently to disk (`.ink` + `.json` sidecar +
   /// SQLite), ensuring any dirty unhydrated page hydrates before writing so
   /// existing annotations are never overwritten.

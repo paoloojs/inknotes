@@ -112,7 +112,8 @@ final class NotebookSearchResult {
 
 /// Asynchronous case-insensitive in-notebook search engine covering:
 /// 1. Manual page outline titles (`PageSidecarData.outlineTitle`)
-/// 2. Text boxes (`TextPageObject`)
+/// 2. Text boxes (`TextPageObject`), LaTeX equations (`EquationPageObject`),
+///    and internal link labels (`InternalLinkPageObject`)
 /// 3. Sticky notes (`StickyNotePageObject`)
 /// 4. Embedded PDF page text (`PdfPage.loadText` via `pdfrx`, cached per page)
 final class NotebookSearchService {
@@ -131,9 +132,10 @@ final class NotebookSearchService {
 
   /// Searches across all pages in [notebook] for [query] (case-insensitive).
   ///
-  /// Hydrates unhydrated pages transparently so text objects and outline titles
-  /// on unvisited pages are always included. Returns early if [isCancelled]
-  /// reports `true`.
+  /// Uses live in-memory page state for already-hydrated pages and reads only
+  /// companion `.json` sidecars from disk for unhydrated pages so `.ink` stroke
+  /// payloads are never loaded into memory during search. Returns early if
+  /// [isCancelled] reports `true`.
   Future<List<NotebookSearchResult>> search({
     required NotebookEditorController notebook,
     required String query,
@@ -143,13 +145,6 @@ final class NotebookSearchService {
     final trimmed = query.trim();
     if (trimmed.isEmpty || !notebook.hasPages) {
       return const <NotebookSearchResult>[];
-    }
-
-    if (notebook.isPersistent) {
-      await notebook.ensureAllPagesLoaded();
-      if (isCancelled?.call() ?? false) {
-        return const <NotebookSearchResult>[];
-      }
     }
 
     final lowerQuery = trimmed.toLowerCase();
@@ -163,9 +158,13 @@ final class NotebookSearchService {
       if (results.length >= maxResults) break;
 
       final page = pages[i];
+      final sidecar = await notebook.readPageSidecarForSearch(i);
+      if (isCancelled?.call() ?? false) {
+        return const <NotebookSearchResult>[];
+      }
 
       // 1. Manual outline title
-      final outline = page.outlineTitle;
+      final outline = sidecar.outlineTitle;
       if (outline != null && outline.trim().isNotEmpty) {
         _collectMatches(
           sourceText: outline,
@@ -179,8 +178,8 @@ final class NotebookSearchService {
         );
       }
 
-      // 2. Text boxes & sticky notes
-      for (final obj in page.objects) {
+      // 2. Text boxes, sticky notes, equations & internal links
+      for (final obj in sidecar.objects) {
         if (results.length >= maxResults) break;
         if (obj is TextPageObject && obj.text.trim().isNotEmpty) {
           _collectMatches(
@@ -201,6 +200,31 @@ final class NotebookSearchService {
             pageIndex: i,
             pageId: page.id,
             kind: NotebookSearchMatchKind.stickyNote,
+            objectId: obj.id,
+            out: results,
+            maxResults: maxResults,
+            maxPerSource: 3,
+          );
+        } else if (obj is EquationPageObject && obj.latex.trim().isNotEmpty) {
+          _collectMatches(
+            sourceText: obj.latex,
+            lowerQuery: lowerQuery,
+            pageIndex: i,
+            pageId: page.id,
+            kind: NotebookSearchMatchKind.textBox,
+            objectId: obj.id,
+            out: results,
+            maxResults: maxResults,
+            maxPerSource: 3,
+          );
+        } else if (obj is InternalLinkPageObject &&
+            obj.label.trim().isNotEmpty) {
+          _collectMatches(
+            sourceText: obj.label,
+            lowerQuery: lowerQuery,
+            pageIndex: i,
+            pageId: page.id,
+            kind: NotebookSearchMatchKind.textBox,
             objectId: obj.id,
             out: results,
             maxResults: maxResults,

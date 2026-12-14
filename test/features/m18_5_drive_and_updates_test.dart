@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -1129,6 +1130,189 @@ void main() {
               ),
             ),
           ),
+        );
+      },
+    );
+
+    test(
+      '5c. authorizeInteractive rejects spurious callbacks with HTTP 400 and keeps listening until valid callback arrives',
+      () async {
+        final prevOverrides = HttpOverrides.current;
+        HttpOverrides.global = null;
+        addTearDown(() => HttpOverrides.global = prevOverrides);
+
+        final oauthServer = await _MockGoogleOAuthServer.start();
+        final probeClient = HttpClient();
+        addTearDown(() async {
+          probeClient.close(force: true);
+          await oauthServer.close();
+        });
+
+        Future<int> sendCallbackRequest(Uri uri, {String method = 'GET'}) async {
+          final req = await probeClient.openUrl(method, uri);
+          final res = await req.close();
+          await res.drain<void>();
+          return res.statusCode;
+        }
+
+        final observedStatuses = <String, int>{};
+        late Uri capturedRedirectUri;
+
+        final oauthClient = GoogleDriveOAuthClient(
+          clientId: 'resilient-callback-client-id',
+          tokenEndpoint: oauthServer.tokenEndpoint,
+          revokeEndpoint: oauthServer.revokeEndpoint,
+          waitForForeground: () async {},
+          launchBrowser: (Uri authUrl) async {
+            final redirectUri = Uri.parse(
+              authUrl.queryParameters['redirect_uri']!,
+            );
+            final expectedState = authUrl.queryParameters['state']!;
+            capturedRedirectUri = redirectUri;
+
+            // Fire spurious requests followed by the genuine callback asynchronously
+            // after launchBrowser returns so authorizeInteractive is actively listening.
+            unawaited(
+              Future<void>(() async {
+                observedStatuses['wrong_path'] = await sendCallbackRequest(
+                  redirectUri.replace(path: '/unexpected'),
+                );
+                observedStatuses['missing_state'] = await sendCallbackRequest(
+                  redirectUri.replace(
+                    queryParameters: const <String, String>{'code': 'spoofed'},
+                  ),
+                );
+                observedStatuses['wrong_state'] = await sendCallbackRequest(
+                  redirectUri.replace(
+                    queryParameters: const <String, String>{
+                      'state': 'wrong-state-value',
+                      'code': 'spoofed',
+                    },
+                  ),
+                );
+                observedStatuses['missing_code_and_error'] =
+                    await sendCallbackRequest(
+                  redirectUri.replace(
+                    queryParameters: <String, String>{'state': expectedState},
+                  ),
+                );
+                observedStatuses['wrong_method'] = await sendCallbackRequest(
+                  redirectUri.replace(
+                    queryParameters: <String, String>{
+                      'state': expectedState,
+                      'code': 'valid-code-via-post',
+                    },
+                  ),
+                  method: 'POST',
+                );
+                observedStatuses['valid_callback'] = await sendCallbackRequest(
+                  redirectUri.replace(
+                    queryParameters: <String, String>{
+                      'state': expectedState,
+                      'code': 'genuine-auth-code-42',
+                    },
+                  ),
+                );
+              }),
+            );
+            return true;
+          },
+        );
+
+        final tokens = await oauthClient.authorizeInteractive(
+          scope: GoogleDriveScope.appDataFolder,
+          timeout: const Duration(seconds: 5),
+        );
+
+        expect(observedStatuses['wrong_path'], HttpStatus.notFound);
+        expect(observedStatuses['missing_state'], HttpStatus.badRequest);
+        expect(observedStatuses['wrong_state'], HttpStatus.badRequest);
+        expect(
+          observedStatuses['missing_code_and_error'],
+          HttpStatus.badRequest,
+        );
+        expect(observedStatuses['wrong_method'], HttpStatus.badRequest);
+        expect(observedStatuses['valid_callback'], HttpStatus.ok);
+
+        expect(tokens.accessToken, oauthServer.issuedAccessToken);
+        expect(tokens.refreshToken, oauthServer.issuedRefreshToken);
+        expect(oauthServer.tokenRequests.length, 1);
+        expect(oauthServer.tokenRequests.single['code'], 'genuine-auth-code-42');
+
+        // Confirm the ephemeral loopback callback server was closed cleanly.
+        await expectLater(
+          Socket.connect(InternetAddress.loopbackIPv4, capturedRedirectUri.port),
+          throwsA(isA<SocketException>()),
+        );
+      },
+    );
+
+    test(
+      '5d. authorizeInteractive times out cleanly if only spurious callbacks arrive and closes server',
+      () async {
+        final prevOverrides = HttpOverrides.current;
+        HttpOverrides.global = null;
+        addTearDown(() => HttpOverrides.global = prevOverrides);
+
+        final oauthServer = await _MockGoogleOAuthServer.start();
+        final probeClient = HttpClient();
+        addTearDown(() async {
+          probeClient.close(force: true);
+          await oauthServer.close();
+        });
+
+        int? spuriousStatus;
+        late Uri capturedRedirectUri;
+
+        final oauthClient = GoogleDriveOAuthClient(
+          clientId: 'timeout-callback-client-id',
+          tokenEndpoint: oauthServer.tokenEndpoint,
+          revokeEndpoint: oauthServer.revokeEndpoint,
+          waitForForeground: () async {},
+          launchBrowser: (Uri authUrl) async {
+            capturedRedirectUri = Uri.parse(
+              authUrl.queryParameters['redirect_uri']!,
+            );
+            unawaited(
+              Future<void>(() async {
+                final req = await probeClient.getUrl(
+                  capturedRedirectUri.replace(
+                    queryParameters: const <String, String>{
+                      'state': 'attacker-state',
+                      'code': 'attacker-code',
+                    },
+                  ),
+                );
+                final res = await req.close();
+                await res.drain<void>();
+                spuriousStatus = res.statusCode;
+              }),
+            );
+            return true;
+          },
+        );
+
+        await expectLater(
+          oauthClient.authorizeInteractive(
+            scope: GoogleDriveScope.appDataFolder,
+            timeout: const Duration(milliseconds: 300),
+          ),
+          throwsA(
+            isA<GoogleDriveOAuthException>().having(
+              (e) => e.message,
+              'message',
+              contains('Timed out'),
+            ),
+          ),
+        );
+
+        expect(spuriousStatus, HttpStatus.badRequest);
+        expect(oauthServer.tokenRequests, isEmpty);
+
+        // Server must be closed after timeout.
+        await expectLater(
+          Socket.connect(InternetAddress.loopbackIPv4, capturedRedirectUri.port),
+          throwsA(isA<SocketException>()),
         );
       },
     );

@@ -14,6 +14,7 @@ internal class IncomingIntentParser(
     private val contentCopier: IncomingContentCopier,
     private val maxFileMb: Int,
     private val errorFileTooLarge: String,
+    private val sdkInt: Int = Build.VERSION.SDK_INT,
 ) {
     fun isSupportedAction(action: String?): Boolean {
         return action == Intent.ACTION_VIEW ||
@@ -75,12 +76,14 @@ internal class IncomingIntentParser(
             }
             Intent.ACTION_SEND -> {
                 val streamUri =
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-                    } else {
-                        @Suppress("DEPRECATION")
-                        intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-                    }
+                    runCatching {
+                        if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
+                            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                        }
+                    }.getOrNull()
                 if (streamUri != null) {
                     listOf(streamUri)
                 } else {
@@ -89,12 +92,14 @@ internal class IncomingIntentParser(
             }
             Intent.ACTION_SEND_MULTIPLE -> {
                 val streamUris =
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
-                    } else {
-                        @Suppress("DEPRECATION")
-                        intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
-                    }
+                    runCatching {
+                        if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
+                            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
+                        }
+                    }.getOrNull()
                 if (!streamUris.isNullOrEmpty()) {
                     streamUris.filterNotNull()
                 } else {
