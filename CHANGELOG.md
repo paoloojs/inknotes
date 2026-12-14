@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-14
+
+### Added
+
+- **Fit-Zoom Cardinal Scroll Lock (opt-in):** new editor setting (`lockScrollAxisAtFitZoom`) that locks panning to the 4 cardinal directions when viewing pages at fit zoom (`scale <= fitScale + 0.02`) and automatically switches to free 360° panning when zoomed in (single-page & two-page spread; always free on infinite whiteboard).
+- **Cross-Page Lasso Transfer:** unclipped `O(1)` floating drag preview (`CrossPageLassoOverlayPainter`) and atomic transfer of selected strokes and unlocked objects across pages with Undo/Redo and out-of-bounds clamp.
+- 2 new EN/IT localization keys (750/750 parity) and 18 new regression tests (521/521 total).
+
+### Fixed
+
+- **Android Stylus TextBox Interaction:** fixed Scribe `stylusHandwritingEnabled` bleed, shared `TapRegion` across `TextField`/handles, added stylus-safe raw `Listener` targets (`1px` drag slop) for mini-toolbar and resize/rotate handles, and prioritized existing object hit-testing in `InputRouter`.
+- **New Page Dimension Consistency:** new pages now inherit `visualWidth × visualHeight` from the reference page (including non-A4 PDFs, rotated pages, and last-page replacement in `deletePage`) instead of falling back to hardcoded A4 portrait.
+
 ## [0.9.0] - 2026-12-13
 
 ### Added
@@ -284,7 +297,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/paoloojs/inknotes/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/paoloojs/inknotes/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/paoloojs/inknotes/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/paoloojs/inknotes/compare/v0.8.0...v0.8.1
