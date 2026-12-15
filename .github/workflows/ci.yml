@@ -322,7 +322,7 @@ jobs:
         include:
           - os: ubuntu-latest
             platform: linux
-          - os: macos-latest
+          - os: macos-14
             platform: macos
     runs-on: ${{ matrix.os }}
     steps:

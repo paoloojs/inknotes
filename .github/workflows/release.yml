@@ -535,7 +535,7 @@ jobs:
 
   build-macos:
     name: Build Release (macOS)
-    runs-on: macos-latest
+    runs-on: macos-14
     timeout-minutes: 30
     steps:
       - name: Checkout repository
@@ -636,6 +636,12 @@ jobs:
       - build-android
       - build-linux
       - build-macos
+    if: >-
+      always() &&
+      !cancelled() &&
+      needs.build-windows.result == 'success' &&
+      needs.build-android.result == 'success' &&
+      needs.build-linux.result == 'success'
     permissions:
       contents: write
     steps:
@@ -705,28 +711,47 @@ jobs:
           name: release-linux
           path: dist
 
-      - name: Download macOS release artifacts
+      - name: Download macOS release artifacts (if built)
+        if: needs.build-macos.result == 'success'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-macos
           path: dist
 
       - name: Merge and verify unified SHA256SUMS.txt
+        id: checksums
         shell: bash
         env:
           RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+          MACOS_JOB_RESULT: ${{ needs.build-macos.result }}
         run: |
           set -euo pipefail
           version="${RELEASE_VERSION}"
+          has_macos="false"
+          if [[ "${MACOS_JOB_RESULT}" == "success" ]]; then
+            has_macos="true"
+          fi
 
           expected_artifacts=(
             "InkNotes-${version}-android-arm64.apk"
             "InkNotes-${version}-linux-x64.AppImage"
             "InkNotes-${version}-linux-x64.tar.gz"
-            "InkNotes-${version}-macos.dmg"
             "InkNotes-${version}-windows-setup.exe"
             "InkNotes-${version}-windows-x64.zip"
           )
+          fragments=(
+            "dist/SHA256SUMS-windows.txt"
+            "dist/SHA256SUMS-android.txt"
+            "dist/SHA256SUMS-linux.txt"
+          )
+
+          if [[ "${has_macos}" == "true" ]]; then
+            expected_artifacts+=("InkNotes-${version}-macos.dmg")
+            fragments+=("dist/SHA256SUMS-macos.txt")
+          else
+            echo "::warning::macOS build job did not succeed (result=${MACOS_JOB_RESULT}); proceeding without InkNotes-${version}-macos.dmg."
+            rm -f "dist/InkNotes-${version}-macos.dmg" "dist/SHA256SUMS-macos.txt"
+          fi
 
           for name in "${expected_artifacts[@]}"; do
             if [[ ! -s "dist/${name}" ]]; then
@@ -735,12 +760,6 @@ jobs:
             fi
           done
 
-          fragments=(
-            "dist/SHA256SUMS-windows.txt"
-            "dist/SHA256SUMS-android.txt"
-            "dist/SHA256SUMS-linux.txt"
-            "dist/SHA256SUMS-macos.txt"
-          )
           for frag in "${fragments[@]}"; do
             if [[ ! -s "${frag}" ]]; then
               echo "Missing or empty checksum fragment: ${frag}" >&2
@@ -784,7 +803,20 @@ jobs:
             sha256sum -c SHA256SUMS.txt
           )
 
-          cat dist/SHA256SUMS.txt
+          # Stage only verified release artifacts and unified SHA256SUMS.txt for upload.
+          rm -rf release-assets
+          mkdir -p release-assets
+          for name in "${expected_artifacts[@]}"; do
+            cp "dist/${name}" "release-assets/${name}"
+          done
+          cp "dist/SHA256SUMS.txt" "release-assets/SHA256SUMS.txt"
+
+          {
+            echo "has_macos=${has_macos}"
+            echo "artifact_count=${#expected_artifacts[@]}"
+          } >> "${GITHUB_OUTPUT}"
+
+          cat release-assets/SHA256SUMS.txt
 
       - name: Extract release notes from CHANGELOG.md
         shell: bash
@@ -792,6 +824,8 @@ jobs:
           RELEASE_VERSION: ${{ steps.meta.outputs.version }}
           RELEASE_TAG: ${{ steps.meta.outputs.tag }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          HAS_MACOS: ${{ steps.checksums.outputs.has_macos }}
+          ARTIFACT_COUNT: ${{ steps.checksums.outputs.artifact_count }}
         run: |
           set -euo pipefail
           mkdir -p build
@@ -803,6 +837,8 @@ jobs:
           version = os.environ["RELEASE_VERSION"]
           tag = os.environ["RELEASE_TAG"]
           repo = os.environ["GITHUB_REPOSITORY"]
+          has_macos = os.environ.get("HAS_MACOS", "false").lower() == "true"
+          artifact_count = os.environ.get("ARTIFACT_COUNT", "5")
 
           escaped = re.escape(version)
           heading_re = re.compile(rf"^##\s+(?:\[{escaped}\]|{escaped})(?:\s+-\s+.+)?\s*$")
@@ -840,7 +876,7 @@ jobs:
               Lightweight, offline-first handwritten note-taking and PDF annotation app for engineering & STEM workflows (GPLv3).
           """).strip()
 
-          footer = textwrap.dedent(f"""\
+          downloads_core = textwrap.dedent(f"""\
               ### Windows Downloads (x64)
               - **Installer (`InkNotes-{version}-windows-setup.exe`)** — Recommended. Installs per-user by default (no admin privileges required) with Start Menu shortcut, GPLv3 `LICENSE`, and optional Desktop icon.
               - **Portable Archive (`InkNotes-{version}-windows-x64.zip`)** — Extract anywhere and run `ink_notes.exe` directly (includes GPLv3 `LICENSE`).
@@ -851,17 +887,36 @@ jobs:
               ### Linux Downloads (x64)
               - **AppImage (`InkNotes-{version}-linux-x64.AppImage`)** — Self-contained executable bundle (`chmod +x` and run directly; includes Freedesktop `.desktop` entry, icon, and GPLv3 `LICENSE`).
               - **Portable Archive (`InkNotes-{version}-linux-x64.tar.gz`)** — Extract and run `./ink_notes` (includes `.desktop` file, icon, and GPLv3 `LICENSE`).
+          """).strip()
 
-              ### macOS Download
-              - **Disk Image (`InkNotes-{version}-macos.dmg`)** — Open the `.dmg`, drag **InkNotes.app** into **Applications** (includes GPLv3 `LICENSE`).
+          if has_macos:
+              macos_section = textwrap.dedent(f"""\
+                  ### macOS Download
+                  - **Disk Image (`InkNotes-{version}-macos.dmg`)** — Open the `.dmg`, drag **InkNotes.app** into **Applications** (includes GPLv3 `LICENSE`).
+              """).strip()
+              macos_notice = (
+                  "> **macOS Gatekeeper Notice:** Because this open-source build is not notarized with an Apple Developer ID, "
+                  "macOS Gatekeeper may block double-click launch on first run. **Right-click (Control-click) InkNotes.app → Open → Open** "
+                  "to authorize it, or verify the download against `SHA256SUMS.txt`."
+              )
+          else:
+              macos_section = textwrap.dedent("""\
+                  ### macOS Download
+                  - *The macOS `.dmg` package could not be built automatically during this release run due to runner unavailability. It may be attached manually later, or macOS users can build directly from source.*
+              """).strip()
+              macos_notice = ""
 
+          verification_section = textwrap.dedent(f"""\
               ### Verification
-              - **Checksums (`SHA256SUMS.txt`)** — SHA-256 verification hashes for all 6 release packages (`sha256sum -c SHA256SUMS.txt` or `shasum -a 256 -c SHA256SUMS.txt`).
+              - **Checksums (`SHA256SUMS.txt`)** — SHA-256 verification hashes for all {artifact_count} included release packages (`sha256sum -c SHA256SUMS.txt` or `shasum -a 256 -c SHA256SUMS.txt`).
 
               > **Windows SmartScreen Notice:** Because this open-source executable is not commercially code-signed, Windows Defender SmartScreen may display a *"Windows protected your PC"* warning on first launch. Click **More info → Run anyway** to proceed, and optionally verify the download against `SHA256SUMS.txt`.
-
-              > **macOS Gatekeeper Notice:** Because this open-source build is not notarized with an Apple Developer ID, macOS Gatekeeper may block double-click launch on first run. **Right-click (Control-click) InkNotes.app → Open → Open** to authorize it, or verify the download against `SHA256SUMS.txt`.
           """).strip()
+
+          footer_parts = [downloads_core, macos_section, verification_section]
+          if macos_notice:
+              footer_parts.append(macos_notice)
+          footer = "\n\n".join(footer_parts)
 
           body = f"{header}\n\n{notes_section}\n\n{footer}\n"
           with open("build/release-notes.md", "w", encoding="utf-8", newline="\n") as out:
@@ -878,11 +933,5 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: InkNotes ${{ steps.meta.outputs.tag }}
           body_path: build/release-notes.md
-          files: |
-            dist/InkNotes-${{ steps.meta.outputs.version }}-windows-setup.exe
-            dist/InkNotes-${{ steps.meta.outputs.version }}-windows-x64.zip
-            dist/InkNotes-${{ steps.meta.outputs.version }}-android-arm64.apk
-            dist/InkNotes-${{ steps.meta.outputs.version }}-linux-x64.tar.gz
-            dist/InkNotes-${{ steps.meta.outputs.version }}-linux-x64.AppImage
-            dist/InkNotes-${{ steps.meta.outputs.version }}-macos.dmg
-            dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true
+          files: release-assets/*
