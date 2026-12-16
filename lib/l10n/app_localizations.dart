@@ -4313,11 +4313,41 @@ abstract class AppLocalizations {
   /// **'Sync cancelled ({uploaded} uploaded, {downloaded} downloaded before stopping).'**
   String syncCancelledPartialSummary(int uploaded, int downloaded);
 
-  /// No description provided for @syncClockSkewWarning.
+  /// Warning shown when one or more remote sync items carry timestamps far ahead of the local clock.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{Warning: 1 remote item had a clock far in the future. Local edits were protected.} other{Warning: {count} remote items had clocks far in the future. Local edits were protected.}}'**
   String syncClockSkewWarning(int count);
+
+  /// Warning shown when the local sync_state.json file was corrupted, quarantined, and safely reset.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: sync_state.json was corrupted and moved to quarantine ({fileName}). Sync restarted safely with no data loss.'**
+  String syncCorruptStateWarning(String fileName);
+
+  /// Warning shown when some entries in sync_state.json were corrupted and skipped while preserving valid entries and quarantining the original file.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: {count, plural, =1{1 corrupted entry in sync_state.json was skipped} other{{count} corrupted entries in sync_state.json were skipped}}. The original file was moved to quarantine ({fileName}) with no data loss.'**
+  String syncCorruptStatePartialWarning(String fileName, int count);
+
+  /// Warning shown when a sync run is safely skipped because another device currently holds the remote sync lock.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync skipped: another device is currently syncing. Please try again in a few minutes.'**
+  String get syncRemoteLockActiveWarning;
+
+  /// Warning shown when local pages are preserved by the anti-trash guard because remote page files still exist.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Warning: 1 local page was preserved because its remote file still exists on the server.} other{Warning: {count} local pages were preserved because their remote files still exist on the server.}}'**
+  String syncPreservedLocalPagesWarning(int count);
+
+  /// Warning shown when a conditional ETag manifest upload failed (HTTP 412) due to a concurrent update on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Warning: 1 notebook changed remotely during sync and was skipped safely. Run Sync again to merge.} other{Warning: {count} notebooks changed remotely during sync and were skipped safely. Run Sync again to merge.}}'**
+  String syncManifestPreconditionWarning(int count);
 
   /// No description provided for @toolbarElementsTooltip.
   ///

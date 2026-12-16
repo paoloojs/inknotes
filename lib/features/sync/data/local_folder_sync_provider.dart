@@ -1,22 +1,29 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../shared/platform/app_directories.dart';
 import '../domain/sync_remote_provider.dart';
 
-/// Local folder-backed [SyncRemoteProvider] designed for Syncthing and
-/// user-managed shared folders.
+/// Local folder-backed [ConditionalSyncRemoteProvider] designed for Syncthing
+/// and user-managed shared folders.
 ///
 /// Strictly confines all paths inside [rootDirectory], blocks `.sqlite*`
-/// databases, ignores Syncthing/staging temporary files, and performs atomic
-/// `.tmp` + rename writes so external sync daemons never observe partial files.
-final class LocalFolderSyncProvider implements SyncRemoteProvider {
+/// databases, ignores Syncthing/staging/sentinel temporary files, and performs
+/// atomic `.tmp` + rename writes (guarded by an exclusive `.inklock` sentinel
+/// on conditional writes) so external sync daemons never observe partial files.
+final class LocalFolderSyncProvider implements ConditionalSyncRemoteProvider {
   LocalFolderSyncProvider({required this._rootDirectory});
 
   LocalFolderSyncProvider.fromPath(String path)
     : _rootDirectory = Directory(path);
+
+  static const Duration _staleSentinelTtl = Duration(seconds: 30);
+  static const int _maxSentinelAttempts = 40;
+  static final Random _random = Random();
 
   final Directory _rootDirectory;
 
@@ -153,14 +160,106 @@ final class LocalFolderSyncProvider implements SyncRemoteProvider {
   }
 
   @override
+  Future<SyncRemoteObject?> downloadFileWithEtag(String relativePath) async {
+    final file = _resolveSafeFile(relativePath);
+    if (!await file.exists()) {
+      return null;
+    }
+    final bytes = await file.readAsBytes();
+    return SyncRemoteObject(bytes: bytes, etag: _computeContentEtag(bytes));
+  }
+
+  @override
   Future<void> uploadFile(String relativePath, Uint8List bytes) async {
     final targetFile = _resolveSafeFile(relativePath);
     if (!await targetFile.parent.exists()) {
       await targetFile.parent.create(recursive: true);
     }
-    final tmpFile = File('${targetFile.path}.tmp');
+    final tmpFile = _uniqueTempFile(targetFile);
     await tmpFile.writeAsBytes(bytes, flush: true);
     await _replaceAtomically(tmpFile, targetFile);
+  }
+
+  @override
+  Future<bool> uploadFileIfMatch(
+    String relativePath,
+    Uint8List bytes, {
+    String? ifMatchEtag,
+    bool ifNoneMatch = false,
+  }) async {
+    final targetFile = _resolveSafeFile(relativePath);
+    if (!await targetFile.parent.exists()) {
+      await targetFile.parent.create(recursive: true);
+    }
+
+    final sentinel = await _acquireExclusiveSentinel(targetFile);
+    if (sentinel == null) {
+      return false;
+    }
+    try {
+      final exists = await targetFile.exists();
+      if (ifNoneMatch && exists) {
+        return false;
+      }
+      if (ifMatchEtag != null) {
+        if (!exists) return false;
+        final currentBytes = await targetFile.readAsBytes();
+        final currentEtag = _computeContentEtag(currentBytes);
+        if (currentEtag != ifMatchEtag.trim()) {
+          return false;
+        }
+      }
+      final tmpFile = _uniqueTempFile(targetFile);
+      await tmpFile.writeAsBytes(bytes, flush: true);
+      await _replaceAtomically(tmpFile, targetFile);
+      return true;
+    } finally {
+      try {
+        if (await sentinel.exists()) {
+          await sentinel.delete();
+        }
+      } on FileSystemException {
+        // Best-effort cleanup of exclusive sentinel; stale TTL recovers orphans.
+      }
+    }
+  }
+
+  static String _computeContentEtag(Uint8List bytes) =>
+      '"${sha256.convert(bytes)}"';
+
+  static File _uniqueTempFile(File targetFile) {
+    final nonce = _random.nextInt(1 << 20).toRadixString(16);
+    return File(
+      '${targetFile.path}.${DateTime.now().microsecondsSinceEpoch}.$nonce.tmp',
+    );
+  }
+
+  Future<File?> _acquireExclusiveSentinel(File targetFile) async {
+    final sentinel = File('${targetFile.path}.inklock');
+    for (var attempt = 0; attempt < _maxSentinelAttempts; attempt++) {
+      try {
+        await sentinel.create(exclusive: true);
+        return sentinel;
+      } on FileSystemException {
+        try {
+          if (await sentinel.exists()) {
+            final stat = await sentinel.stat();
+            final age = DateTime.now().difference(stat.modified);
+            if (age > _staleSentinelTtl) {
+              await sentinel.delete();
+              continue;
+            }
+          }
+        } on FileSystemException {
+          // Concurrent holder deleted or rotated the sentinel; retry below.
+        }
+        final delayMs = (attempt + 1) * 5;
+        await Future<void>.delayed(
+          Duration(milliseconds: delayMs > 50 ? 50 : delayMs),
+        );
+      }
+    }
+    return null;
   }
 
   @override
@@ -208,6 +307,7 @@ final class LocalFolderSyncProvider implements SyncRemoteProvider {
     final fileName = segments.last.toLowerCase();
     if (fileName.endsWith('.tmp') ||
         fileName.endsWith('.bak') ||
+        fileName.endsWith('.inklock') ||
         fileName.contains('.corrupt.')) {
       return true;
     }

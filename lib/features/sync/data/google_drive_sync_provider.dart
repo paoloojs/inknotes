@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../domain/sync_remote_provider.dart';
+import 'google_drive_conditional_helper.dart';
 import 'google_drive_oauth_client.dart';
 
 typedef _DriveHttpResponse = ({
@@ -15,6 +16,7 @@ typedef _DriveHttpResponse = ({
   String? retryAfter,
   String? location,
   String? range,
+  String? etag,
 });
 
 /// Configuration for [GoogleDriveSyncProvider].
@@ -34,13 +36,14 @@ final class GoogleDriveConfig {
   final bool allowInsecureHttp;
 }
 
-/// Pure-Dart Google Drive REST v3 implementation of [SyncRemoteProvider] built
-/// directly on `dart:io` [HttpClient] with zero proprietary Google SDKs.
+/// Pure-Dart Google Drive REST v3 implementation of
+/// [ConditionalSyncRemoteProvider] built directly on `dart:io` [HttpClient]
+/// with zero proprietary Google SDKs.
 ///
 /// Offline-first invariant: constructing [GoogleDriveSyncProvider] performs
 /// zero network activity. Network requests occur strictly when methods are
 /// explicitly invoked by the caller.
-final class GoogleDriveSyncProvider implements SyncRemoteProvider {
+final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
   GoogleDriveSyncProvider({
     required this.config,
     required this._tokens,
@@ -116,6 +119,8 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
   final int resumableChunkSizeBytes;
 
   String? _cachedRootFolderId;
+  late final GoogleDriveConditionalHelper _conditionalHelper =
+      GoogleDriveConditionalHelper(logger: _logger);
 
   @override
   String get providerId => 'google_drive';
@@ -433,6 +438,7 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
       retryAfter: response.headers.value(HttpHeaders.retryAfterHeader),
       location: response.headers.value(HttpHeaders.locationHeader),
       range: response.headers.value(HttpHeaders.rangeHeader),
+      etag: response.headers.value(HttpHeaders.etagHeader),
     );
   }
 
@@ -634,7 +640,7 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
     return createdId;
   }
 
-  Future<String?> _findFileId(
+  Future<List<DriveMatchingFile>> _findMatchingFiles(
     HttpClient client,
     Uri apiBaseUri,
     String parentId,
@@ -647,13 +653,15 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
         "(appProperties has { key='$_inknotesPathProperty' and value='$escapedPath' } "
         "or name = '$escapedPath')";
 
+    final matches = <DriveMatchingFile>[];
+    final seenIds = <String>{};
     String? pageToken;
     final seenPageTokens = <String>{};
 
     while (true) {
       final queryParams = <String, String>{
         'q': query,
-        'fields': 'nextPageToken,files(id,name,mimeType,appProperties)',
+        'fields': 'nextPageToken,files(id,name,mimeType,createdTime,md5Checksum,appProperties)',
         'pageSize': '100',
         if (config.scope == GoogleDriveScope.appDataFolder)
           'spaces': _appDataFolderParentId,
@@ -686,8 +694,14 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
           if (id is! String || id.isEmpty) continue;
 
           final candidatePath = _extractNormalizedPath(entry);
-          if (candidatePath == normalizedPath) {
-            return id;
+          if (candidatePath == normalizedPath && seenIds.add(id)) {
+            matches.add(
+              DriveMatchingFile(
+                id: id,
+                createdTime: entry['createdTime'] as String?,
+                md5Checksum: entry['md5Checksum'] as String?,
+              ),
+            );
           }
         }
       }
@@ -701,7 +715,23 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
       pageToken = nextPageToken;
     }
 
-    return null;
+    matches.sort(DriveMatchingFile.compareWinner);
+    return matches;
+  }
+
+  Future<String?> _findFileId(
+    HttpClient client,
+    Uri apiBaseUri,
+    String parentId,
+    String normalizedPath,
+  ) async {
+    final matches = await _findMatchingFiles(
+      client,
+      apiBaseUri,
+      parentId,
+      normalizedPath,
+    );
+    return matches.isEmpty ? null : matches.first.id;
   }
 
   static String? _extractNormalizedPath(Map<String, Object?> fileEntry) {
@@ -1251,6 +1281,104 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
   }
 
   @override
+  Future<SyncRemoteObject?> downloadFileWithEtag(String relativePath) async {
+    final apiBaseUri = _validatedBaseUri(config.apiBaseUrl, 'API base URL');
+    final normalized = _normalizeAndValidatePath(relativePath);
+    return _withClient((client) async {
+      final parentId = await _ensureParentFolderId(client, apiBaseUri);
+      return _conditionalHelper.downloadFileWithEtag(
+        client: client,
+        apiBaseUri: apiBaseUri,
+        parentId: parentId,
+        normalizedPath: normalized,
+        findMatchingFiles: _findMatchingFiles,
+        buildEndpointUri: _buildEndpointUri,
+        sendAuthed: _sendAuthedReply,
+      );
+    });
+  }
+
+  @override
+  Future<bool> uploadFileIfMatch(
+    String relativePath,
+    Uint8List bytes, {
+    String? ifMatchEtag,
+    bool ifNoneMatch = false,
+  }) async {
+    if (!ifNoneMatch && (ifMatchEtag == null || ifMatchEtag.trim().isEmpty)) {
+      await uploadFile(relativePath, bytes);
+      return true;
+    }
+    final apiBaseUri = _validatedBaseUri(config.apiBaseUrl, 'API base URL');
+    final uploadBaseUri = _validatedBaseUri(
+      config.uploadBaseUrl,
+      'upload base URL',
+    );
+    final normalized = _normalizeAndValidatePath(relativePath);
+    return _withClient((client) async {
+      final parentId = await _ensureParentFolderId(client, apiBaseUri);
+      return _conditionalHelper.uploadFileIfMatch(
+        client: client,
+        apiBaseUri: apiBaseUri,
+        uploadBaseUri: uploadBaseUri,
+        parentId: parentId,
+        normalizedPath: normalized,
+        bytes: bytes,
+        ifMatchEtag: ifMatchEtag,
+        ifNoneMatch: ifNoneMatch,
+        findMatchingFiles: _findMatchingFiles,
+        buildEndpointUri: _buildEndpointUri,
+        sendAuthed: _sendAuthedReply,
+        deleteFileById: _deleteFileById,
+        generateMultipartBoundary: _generateMultipartBoundary,
+        buildMultipartRelatedBody: _buildMultipartRelatedBody,
+      );
+    });
+  }
+
+  Future<DriveHttpReply> _sendAuthedReply(
+    HttpClient client,
+    String method,
+    Uri uri, {
+    Map<String, String>? headers,
+    List<int>? body,
+    bool allowSocketRetry = false,
+  }) async {
+    final resp = await _sendAuthedRequest(
+      client,
+      method,
+      uri,
+      headers: headers,
+      body: body,
+      allowSocketRetry: allowSocketRetry,
+    );
+    return (statusCode: resp.statusCode, body: resp.body, etag: resp.etag);
+  }
+
+  Future<void> _deleteFileById(
+    HttpClient client,
+    Uri apiBaseUri,
+    String fileId,
+  ) async {
+    final uri = _buildEndpointUri(apiBaseUri, <String>['files', fileId]);
+    final resp = await _sendAuthedRequest(
+      client,
+      'DELETE',
+      uri,
+      allowSocketRetry: true,
+    );
+    if (resp.statusCode == HttpStatus.ok ||
+        resp.statusCode == HttpStatus.noContent ||
+        resp.statusCode == HttpStatus.notFound) {
+      return;
+    }
+    throw HttpException(
+      'Google Drive delete failed with HTTP ${resp.statusCode}',
+      uri: uri,
+    );
+  }
+
+  @override
   Future<void> deleteFile(String relativePath) async {
     final apiBaseUri = _validatedBaseUri(config.apiBaseUrl, 'API base URL');
     final normalized = _normalizeAndValidatePath(relativePath);
@@ -1266,23 +1394,7 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
       if (fileId == null) {
         return;
       }
-
-      final uri = _buildEndpointUri(apiBaseUri, <String>['files', fileId]);
-      final resp = await _sendAuthedRequest(
-        client,
-        'DELETE',
-        uri,
-        allowSocketRetry: true,
-      );
-      if (resp.statusCode == HttpStatus.ok ||
-          resp.statusCode == HttpStatus.noContent ||
-          resp.statusCode == HttpStatus.notFound) {
-        return;
-      }
-      throw HttpException(
-        'Google Drive delete failed with HTTP ${resp.statusCode}',
-        uri: uri,
-      );
+      await _deleteFileById(client, apiBaseUri, fileId);
     });
   }
 }

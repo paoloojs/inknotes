@@ -4,10 +4,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:xml/xml.dart';
-
 import '../../../shared/platform/app_directories.dart';
 import '../domain/sync_remote_provider.dart';
+import 'webdav_multistatus_parser.dart';
 
 /// Configuration for a WebDAV remote sync endpoint (e.g. Nextcloud, ownCloud,
 /// Synology NAS, or a self-hosted WebDAV server).
@@ -27,13 +26,13 @@ final class WebDavConfig {
   final bool allowInsecureHttp;
 }
 
-/// Pure-Dart WebDAV implementation of [SyncRemoteProvider] built directly on
-/// `dart:io` [HttpClient] and `package:xml`.
+/// Pure-Dart WebDAV implementation of [ConditionalSyncRemoteProvider] built
+/// directly on `dart:io` [HttpClient] and `package:xml`.
 ///
 /// Offline-first invariant: constructing [WebDavSyncProvider] performs zero
 /// network activity. Network requests occur strictly when methods are invoked
 /// by explicit user actions (e.g. Test Connection / Sync Now).
-final class WebDavSyncProvider implements SyncRemoteProvider {
+final class WebDavSyncProvider implements ConditionalSyncRemoteProvider {
   WebDavSyncProvider({
     required this.config,
     this._httpClient,
@@ -315,7 +314,7 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
     return completer.future;
   }
 
-  Future<({int statusCode, Uint8List body})> _sendRequest(
+  Future<({int statusCode, Uint8List body, String? etag})> _sendRequest(
     HttpClient client,
     String method,
     Uri uri, {
@@ -371,7 +370,12 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
       maxBytes: maxResponseBytes,
       uri: uri,
     );
-    return (statusCode: response.statusCode, body: bytes);
+    final rawEtag = response.headers.value(HttpHeaders.etagHeader)?.trim();
+    return (
+      statusCode: response.statusCode,
+      body: bytes,
+      etag: (rawEtag != null && rawEtag.isNotEmpty) ? rawEtag : null,
+    );
   }
 
   Future<int> _ensureDirectories(
@@ -524,7 +528,7 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
       }
 
       if (resp.statusCode == 207 || resp.statusCode == HttpStatus.ok) {
-        final parsed = _parseMultistatus(
+        final parsed = WebDavMultistatusParser.parse(
           utf8.decode(resp.body, allowMalformed: true),
           requestUri: startUri,
           rootFullSegments: rootFullSegments,
@@ -590,7 +594,7 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
         );
       }
 
-      final parsed = _parseMultistatus(
+      final parsed = WebDavMultistatusParser.parse(
         utf8.decode(resp.body, allowMalformed: true),
         requestUri: currentUri,
         rootFullSegments: rootFullSegments,
@@ -618,172 +622,14 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
   static String _canonicalDirKey(Uri uri) =>
       uri.pathSegments.where((s) => s.isNotEmpty).join('/');
 
-  ({List<SyncRemoteFile> files, List<String> collectionRelPaths})
-  _parseMultistatus(
-    String xmlBody, {
-    required Uri requestUri,
-    required List<String> rootFullSegments,
-    required String normalizedPrefix,
-  }) {
-    if (xmlBody.trim().isEmpty) {
-      return (files: <SyncRemoteFile>[], collectionRelPaths: <String>[]);
-    }
-
-    final document = XmlDocument.parse(xmlBody);
-    final files = <SyncRemoteFile>[];
-    final collectionRelPaths = <String>[];
-    final seenFiles = <String>{};
-
-    for (final responseEl in document.descendantElements.where(
-      (e) => e.name.local.toLowerCase() == 'response',
-    )) {
-      final hrefEl = _firstChildLocal(responseEl, 'href');
-      if (hrefEl == null) continue;
-      final rawHref = hrefEl.innerText.trim();
-      if (rawHref.isEmpty) continue;
-
-      final resolvedHref = _resolveHrefUri(requestUri, rawHref);
-      if (resolvedHref == null) continue;
-
-      final hrefSegments = resolvedHref.pathSegments
-          .where((s) => s.isNotEmpty)
-          .toList();
-      if (hrefSegments.length < rootFullSegments.length) {
-        continue;
-      }
-      var matchesRoot = true;
-      for (var i = 0; i < rootFullSegments.length; i++) {
-        if (hrefSegments[i] != rootFullSegments[i]) {
-          matchesRoot = false;
-          break;
-        }
-      }
-      if (!matchesRoot) continue;
-
-      final relSegments = hrefSegments.sublist(rootFullSegments.length);
-      if (relSegments.isEmpty) continue;
-
-      String normalizedRel;
-      try {
-        normalizedRel = AppDirectories.normalizeRelativePath(
-          relSegments.join('/'),
-        );
-      } on FormatException {
-        continue;
-      }
-      if (normalizedRel.isEmpty) continue;
-
-      if (normalizedPrefix.isNotEmpty &&
-          normalizedRel != normalizedPrefix &&
-          !normalizedRel.startsWith('$normalizedPrefix/')) {
-        continue;
-      }
-
-      var isCollection = rawHref.endsWith('/');
-      int sizeBytes = 0;
-      DateTime? modifiedAt;
-      String? etag;
-
-      for (final propstatEl in _childrenLocal(responseEl, 'propstat')) {
-        final statusEl = _firstChildLocal(propstatEl, 'status');
-        if (statusEl != null && !statusEl.innerText.contains('200')) {
-          continue;
-        }
-        final propEl = _firstChildLocal(propstatEl, 'prop');
-        if (propEl == null) continue;
-
-        final resourceTypeEl = _firstChildLocal(propEl, 'resourcetype');
-        if (resourceTypeEl != null &&
-            _firstChildLocal(resourceTypeEl, 'collection') != null) {
-          isCollection = true;
-        }
-
-        final lengthEl = _firstChildLocal(propEl, 'getcontentlength');
-        if (lengthEl != null) {
-          final parsedLength = int.tryParse(lengthEl.innerText.trim());
-          if (parsedLength != null && parsedLength >= 0) {
-            sizeBytes = parsedLength;
-          }
-        }
-
-        final lastModEl = _firstChildLocal(propEl, 'getlastmodified');
-        if (lastModEl != null) {
-          modifiedAt ??= _parseLastModified(lastModEl.innerText);
-        }
-
-        final etagEl = _firstChildLocal(propEl, 'getetag');
-        if (etagEl != null) {
-          final trimmedEtag = etagEl.innerText.trim();
-          if (trimmedEtag.isNotEmpty) {
-            etag ??= trimmedEtag;
-          }
-        }
-      }
-
-      if (isCollection) {
-        collectionRelPaths.add(normalizedRel);
-        continue;
-      }
-
-      if (_containsSqliteSegment(normalizedRel)) {
-        continue;
-      }
-
-      if (seenFiles.add(normalizedRel)) {
-        files.add(
-          SyncRemoteFile(
-            relativePath: normalizedRel,
-            sizeBytes: sizeBytes,
-            modifiedAt: modifiedAt,
-            etag: etag,
-          ),
-        );
-      }
-    }
-
-    return (files: files, collectionRelPaths: collectionRelPaths);
-  }
-
-  static Uri? _resolveHrefUri(Uri requestUri, String rawHref) {
-    try {
-      return requestUri.resolve(rawHref.replaceAll(' ', '%20'));
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static XmlElement? _firstChildLocal(XmlElement parent, String localName) {
-    final target = localName.toLowerCase();
-    for (final child in parent.childElements) {
-      if (child.name.local.toLowerCase() == target) {
-        return child;
-      }
-    }
-    return null;
-  }
-
-  static Iterable<XmlElement> _childrenLocal(
-    XmlElement parent,
-    String localName,
-  ) {
-    final target = localName.toLowerCase();
-    return parent.childElements.where(
-      (child) => child.name.local.toLowerCase() == target,
-    );
-  }
-
-  static DateTime? _parseLastModified(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) return null;
-    try {
-      return HttpDate.parse(trimmed).toUtc();
-    } catch (_) {
-      return DateTime.tryParse(trimmed)?.toUtc();
-    }
+  @override
+  Future<Uint8List?> downloadFile(String relativePath) async {
+    final obj = await downloadFileWithEtag(relativePath);
+    return obj?.bytes;
   }
 
   @override
-  Future<Uint8List?> downloadFile(String relativePath) async {
+  Future<SyncRemoteObject?> downloadFileWithEtag(String relativePath) async {
     final baseUri = _validatedBaseUri();
     final normalized = _validateRelativePath(relativePath, allowEmpty: false);
     final fileUri = _resolveUri(baseUri, normalized, isDirectory: false);
@@ -799,7 +645,7 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
         return null;
       }
       if (resp.statusCode == HttpStatus.ok) {
-        return resp.body;
+        return SyncRemoteObject(bytes: resp.body, etag: resp.etag);
       }
       throw HttpException(
         'WebDAV GET failed with HTTP ${resp.statusCode}',
@@ -810,6 +656,28 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
 
   @override
   Future<void> uploadFile(String relativePath, Uint8List bytes) async {
+    await _putFile(relativePath, bytes);
+  }
+
+  @override
+  Future<bool> uploadFileIfMatch(
+    String relativePath,
+    Uint8List bytes, {
+    String? ifMatchEtag,
+    bool ifNoneMatch = false,
+  }) => _putFile(
+    relativePath,
+    bytes,
+    ifMatchEtag: ifMatchEtag,
+    ifNoneMatch: ifNoneMatch,
+  );
+
+  Future<bool> _putFile(
+    String relativePath,
+    Uint8List bytes, {
+    String? ifMatchEtag,
+    bool ifNoneMatch = false,
+  }) async {
     final baseUri = _validatedBaseUri();
     final normalized = _validateRelativePath(relativePath, allowEmpty: false);
     final relSegments = normalized.split('/');
@@ -822,7 +690,14 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
     ];
     final fileUri = _resolveUri(baseUri, normalized, isDirectory: false);
 
-    await _withClient((client) async {
+    final headers = <String, String>{
+      HttpHeaders.contentTypeHeader: 'application/octet-stream',
+      if (ifNoneMatch) HttpHeaders.ifNoneMatchHeader: '*',
+      if (!ifNoneMatch && ifMatchEtag != null && ifMatchEtag.trim().isNotEmpty)
+        HttpHeaders.ifMatchHeader: ifMatchEtag.trim(),
+    };
+
+    return _withClient((client) async {
       if (dirsToEnsure.isNotEmpty) {
         await _ensureDirectories(client, baseUri, dirsToEnsure);
       }
@@ -831,12 +706,16 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
         client,
         'PUT',
         fileUri,
-        headers: const <String, String>{
-          HttpHeaders.contentTypeHeader: 'application/octet-stream',
-        },
+        headers: headers,
         body: bytes,
         maxResponseBytes: maxMetadataResponseBytes,
       );
+
+      if ((ifNoneMatch ||
+              (ifMatchEtag != null && ifMatchEtag.trim().isNotEmpty)) &&
+          resp.statusCode == HttpStatus.preconditionFailed) {
+        return false;
+      }
 
       if (resp.statusCode < 200 || resp.statusCode >= 300) {
         throw HttpException(
@@ -844,6 +723,7 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
           uri: fileUri,
         );
       }
+      return true;
     });
   }
 

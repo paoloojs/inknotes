@@ -170,6 +170,8 @@ final class NotebookManifest {
     required this.updatedAt,
     this.hlc,
     this.revision,
+    this.pageOrder,
+    this.pageOrderHlc,
     this.pages = const <ManifestPageEntry>[],
     this.assetHashes = const <String, String>{},
   });
@@ -189,19 +191,88 @@ final class NotebookManifest {
   final DateTime updatedAt;
   final HlcTimestamp? hlc;
   final int? revision;
+
+  /// Optional explicit ordered list of active page IDs (additive v1 field).
+  ///
+  /// When absent in legacy `v0.9.4`/`v0.9.5` manifests, [effectivePageOrder]
+  /// derives the exact order deterministically from [pages] sorted by
+  /// `(pageIndex, id)`.
+  final List<String>? pageOrder;
+
+  /// Optional dedicated Hybrid Logical Clock tracking ONLY page-order changes
+  /// (additive v1 field) so unrelated metadata or stroke edits never override
+  /// an intentional page reorder.
+  final HlcTimestamp? pageOrderHlc;
+
   final List<ManifestPageEntry> pages;
   final Map<String, String> assetHashes;
 
-  /// Deterministic SHA-256 fingerprint of this notebook's page order
-  /// (`pageIndex` + `id` pairs) used to detect pure page-reorder operations
-  /// during 3-way merge.
+  /// Deterministic page-entry comparator (`pageIndex` ascending, tie-broken
+  /// lexicographically by `id`).
+  static int comparePageEntries(ManifestPageEntry a, ManifestPageEntry b) {
+    final idxCmp = a.pageIndex.compareTo(b.pageIndex);
+    return idxCmp != 0 ? idxCmp : a.id.compareTo(b.id);
+  }
+
+  /// Canonical ordered list of active page IDs in [pages].
+  ///
+  /// Honors explicit [pageOrder] when present (filtering to IDs actually in
+  /// [pages] and deduplicating), appending any unlisted pages in deterministic
+  /// `(pageIndex, id)` order. Falls back smoothly to `(pageIndex, id)` order
+  /// for legacy manifests that omit `pageOrder`.
+  List<String> get effectivePageOrder {
+    if (pages.isEmpty) return const <String>[];
+    final byId = <String, ManifestPageEntry>{
+      for (final entry in pages) entry.id: entry,
+    };
+    final result = <String>[];
+    final seen = <String>{};
+    final explicit = pageOrder;
+    if (explicit != null) {
+      for (final id in explicit) {
+        if (byId.containsKey(id) && seen.add(id)) {
+          result.add(id);
+        }
+      }
+    }
+    if (result.length < byId.length) {
+      final remaining = <ManifestPageEntry>[
+        for (final entry in pages)
+          if (!seen.contains(entry.id)) entry,
+      ]..sort(comparePageEntries);
+      for (final entry in remaining) {
+        if (seen.add(entry.id)) {
+          result.add(entry.id);
+        }
+      }
+    }
+    return List<String>.unmodifiable(result);
+  }
+
+  /// Returns [pages] ordered according to [effectivePageOrder] with dense
+  /// `0..N-1` [ManifestPageEntry.pageIndex] values so legacy `v0.9.4`/`v0.9.5`
+  /// readers always observe the exact same sequence as [pageOrder].
+  List<ManifestPageEntry> get normalizedOrderedPages {
+    if (pages.isEmpty) return const <ManifestPageEntry>[];
+    final byId = <String, ManifestPageEntry>{
+      for (final entry in pages) entry.id: entry,
+    };
+    final order = effectivePageOrder;
+    return List<ManifestPageEntry>.unmodifiable(<ManifestPageEntry>[
+      for (var i = 0; i < order.length; i++)
+        byId[order[i]]!.pageIndex == i
+            ? byId[order[i]]!
+            : byId[order[i]]!.copyWith(pageIndex: i),
+    ]);
+  }
+
+  /// Deterministic SHA-256 fingerprint of this notebook's canonical page order
+  /// used to detect pure page-reorder operations during 3-way merge.
   String get pageOrderHash {
-    final sorted = List<ManifestPageEntry>.from(pages)
-      ..sort((a, b) {
-        final idxCmp = a.pageIndex.compareTo(b.pageIndex);
-        return idxCmp != 0 ? idxCmp : a.id.compareTo(b.id);
-      });
-    final encoded = sorted.map((e) => '${e.pageIndex}:${e.id}').join('|');
+    final order = effectivePageOrder;
+    final encoded = <String>[
+      for (var i = 0; i < order.length; i++) '$i:${order[i]}',
+    ].join('|');
     return computeSha256Hex(utf8.encode(encoded));
   }
 
@@ -219,14 +290,18 @@ final class NotebookManifest {
   }
 
   /// Maximum physical UTC millisecond timestamp claimed by this manifest across
-  /// [latestTimestampUtcMs] and optional [hlc].
+  /// [latestTimestampUtcMs], optional [hlc], and optional [pageOrderHlc].
   int get maxPhysicalUtcMs {
-    final latest = latestTimestampUtcMs;
+    var maxMs = latestTimestampUtcMs;
     final hlcMs = hlc?.physicalMs;
-    if (hlcMs != null && hlcMs > latest) {
-      return hlcMs;
+    if (hlcMs != null && hlcMs > maxMs) {
+      maxMs = hlcMs;
     }
-    return latest;
+    final orderHlcMs = pageOrderHlc?.physicalMs;
+    if (orderHlcMs != null && orderHlcMs > maxMs) {
+      maxMs = orderHlcMs;
+    }
+    return maxMs;
   }
 
   /// Deterministic ordering between two manifests:
@@ -282,6 +357,10 @@ final class NotebookManifest {
     bool clearHlc = false,
     int? revision,
     bool clearRevision = false,
+    List<String>? pageOrder,
+    bool clearPageOrder = false,
+    HlcTimestamp? pageOrderHlc,
+    bool clearPageOrderHlc = false,
     List<ManifestPageEntry>? pages,
     Map<String, String>? assetHashes,
   }) => NotebookManifest(
@@ -302,12 +381,18 @@ final class NotebookManifest {
     updatedAt: updatedAt ?? this.updatedAt,
     hlc: clearHlc ? null : (hlc ?? this.hlc),
     revision: clearRevision ? null : (revision ?? this.revision),
+    pageOrder: clearPageOrder ? null : (pageOrder ?? this.pageOrder),
+    pageOrderHlc: clearPageOrderHlc
+        ? null
+        : (pageOrderHlc ?? this.pageOrderHlc),
     pages: pages ?? this.pages,
     assetHashes: assetHashes ?? this.assetHashes,
   );
 
   Map<String, Object?> toJson() {
     final sortedAssetKeys = assetHashes.keys.toList()..sort();
+    final orderedPages = normalizedOrderedPages;
+    final effectiveOrder = <String>[for (final page in orderedPages) page.id];
     return <String, Object?>{
       'schemaVersion': schemaVersion,
       'notebookId': notebookId,
@@ -324,7 +409,12 @@ final class NotebookManifest {
       'updatedAt': updatedAt.toUtc().toIso8601String(),
       if (hlc != null) 'hlc': hlc!.toJson(),
       if (revision != null) 'revision': revision,
-      'pages': <Map<String, Object?>>[for (final page in pages) page.toJson()],
+      if (pageOrder != null || effectiveOrder.isNotEmpty)
+        'pageOrder': effectiveOrder,
+      if (pageOrderHlc != null) 'pageOrderHlc': pageOrderHlc!.toJson(),
+      'pages': <Map<String, Object?>>[
+        for (final page in orderedPages) page.toJson(),
+      ],
       'assetHashes': <String, String>{
         for (final key in sortedAssetKeys) key: assetHashes[key]!,
       },
@@ -386,6 +476,34 @@ final class NotebookManifest {
 
     final rawPdfHash = json['sourcePdfSha256'] as String?;
 
+    List<String>? pageOrder;
+    final rawPageOrder = json['pageOrder'];
+    if (rawPageOrder is List<Object?>) {
+      final parsedOrder = <String>[];
+      final seenOrderIds = <String>{};
+      for (final item in rawPageOrder) {
+        if (item is! String || item.trim().isEmpty) continue;
+        try {
+          final normalizedPageId = AppDirectories.normalizeRelativePath(
+            item.trim(),
+          );
+          if (normalizedPageId.isEmpty ||
+              normalizedPageId.contains('/') ||
+              item.contains('/') ||
+              item.contains(r'\') ||
+              normalizedPageId.toLowerCase().contains('.sqlite')) {
+            continue;
+          }
+          if (seenOrderIds.add(normalizedPageId)) {
+            parsedOrder.add(normalizedPageId);
+          }
+        } on FormatException {
+          // Ignore malformed pageOrder entries rather than breaking decode.
+        }
+      }
+      pageOrder = List<String>.unmodifiable(parsedOrder);
+    }
+
     return NotebookManifest(
       schemaVersion:
           (json['schemaVersion'] as num?)?.toInt() ?? currentSchemaVersion,
@@ -405,6 +523,8 @@ final class NotebookManifest {
       updatedAt: _parseIsoDateTime(json['updatedAt']),
       hlc: HlcTimestamp.tryFromJson(json['hlc']),
       revision: _parseOptionalNonNegativeInt(json['revision']),
+      pageOrder: pageOrder,
+      pageOrderHlc: HlcTimestamp.tryFromJson(json['pageOrderHlc']),
       pages: pages,
       assetHashes: assetHashes,
     );

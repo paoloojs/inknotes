@@ -18,7 +18,19 @@ import '../../library/domain/notebook.dart';
 import '../../library/domain/page_record.dart';
 import '../domain/notebook_manifest.dart';
 import '../domain/notebook_tombstone.dart';
+import '../domain/page_order_merger.dart';
 import '../domain/sync_remote_provider.dart';
+import 'sync_remote_lock_manager.dart';
+import 'sync_state_store.dart';
+import 'sync_tombstone_reconciler.dart';
+
+export '../domain/page_order_merger.dart'
+    show PageOrderMergeResult, PageOrderMerger;
+export 'sync_remote_lock_manager.dart'
+    show SyncLockAcquireResult, SyncRemoteLock, SyncRemoteLockManager;
+export 'sync_state_store.dart'
+    show SyncStateCorruptionReason, SyncStateLoadResult, SyncStateStore;
+export 'sync_tombstone_reconciler.dart' show SyncTombstoneReconciler;
 
 /// High-level lifecycle stage of an active [ManifestSyncEngine.syncWith] run.
 enum SyncPhase {
@@ -125,9 +137,15 @@ enum SyncWarningKind {
   corruptSyncState,
   remoteLockActive,
   remotePageStillExists,
+  manifestPreconditionFailed,
 }
 
 /// Non-fatal diagnostic warning emitted in [SyncReport.warnings].
+///
+/// User-visible UI text MUST be formatted in the presentation layer from the
+/// structured metadata fields ([kind], [detailFileName], [corruptionReason],
+/// [skippedEntriesCount], [lockOwnerDeviceId], [lockExpiresAtUtc], [pageId],
+/// [skewDuration]) via `AppLocalizations` rather than displaying [message].
 final class SyncWarning {
   const SyncWarning({
     required this.kind,
@@ -136,6 +154,10 @@ final class SyncWarning {
     this.skewDuration,
     this.pageId,
     this.detailPath,
+    this.corruptionReason,
+    this.skippedEntriesCount,
+    this.lockOwnerDeviceId,
+    this.lockExpiresAtUtc,
   });
 
   final SyncWarningKind kind;
@@ -144,6 +166,14 @@ final class SyncWarning {
   final Duration? skewDuration;
   final String? pageId;
   final String? detailPath;
+  final SyncStateCorruptionReason? corruptionReason;
+  final int? skippedEntriesCount;
+  final String? lockOwnerDeviceId;
+  final DateTime? lockExpiresAtUtc;
+
+  /// Redacted basename of [detailPath] suitable for UI display and logging.
+  String? get detailFileName =>
+      detailPath != null ? p.basename(detailPath!) : null;
 }
 
 /// Describes a non-destructive conflict page copy created during a 3-way merge.
@@ -213,239 +243,13 @@ final class SyncReport {
   int get preservedLocalPagesCount => warnings
       .where((w) => w.kind == SyncWarningKind.remotePageStillExists)
       .length;
-}
 
-/// Result of loading `<root>/sync_state.json` via [SyncStateStore.loadWithReport].
-final class SyncStateLoadResult {
-  const SyncStateLoadResult({
-    required this.manifests,
-    this.wasCorrupted = false,
-    this.quarantinedFilePath,
-    this.corruptionReason,
-    this.skippedEntriesCount = 0,
-  });
+  int get manifestPreconditionWarningsCount => warnings
+      .where((w) => w.kind == SyncWarningKind.manifestPreconditionFailed)
+      .length;
 
-  final Map<String, NotebookManifest> manifests;
-  final bool wasCorrupted;
-  final String? quarantinedFilePath;
-  final String? corruptionReason;
-  final int skippedEntriesCount;
-}
-
-/// Persists the last-synced base [NotebookManifest] snapshot per notebook in
-/// `<root>/sync_state.json` to power deterministic 3-way page merges.
-final class SyncStateStore {
-  SyncStateStore({
-    required this._storage,
-    LocalLogService? logger,
-    DateTime Function()? clock,
-  }) : _logger = logger ?? LocalLogService.instance,
-       _clock = clock ?? DateTime.now;
-
-  final PageStorageService _storage;
-  final LocalLogService _logger;
-  final DateTime Function() _clock;
-
-  Future<Map<String, NotebookManifest>> load() async {
-    final result = await loadWithReport();
-    return result.manifests;
-  }
-
-  /// Loads `sync_state.json`, logging and quarantining corrupt files as
-  /// `sync_state.json.corrupt.<timestamp>` instead of silently swallowing
-  /// parse/schema errors.
-  Future<SyncStateLoadResult> loadWithReport() async {
-    final file = await _storage.directories.syncStateFile();
-    await _storage.recoverOrphanTempFile(file);
-    if (!await file.exists()) {
-      return SyncStateLoadResult(manifests: <String, NotebookManifest>{});
-    }
-
-    try {
-      final raw = await file.readAsString();
-      if (raw.trim().isEmpty) {
-        throw const FormatException('sync_state.json is empty.');
-      }
-      final parsed = await _parseSyncStateInIsolate(raw);
-      if (parsed.skippedEntries.isNotEmpty) {
-        final reason =
-            'Skipped ${parsed.skippedEntries.length} corrupt notebook '
-            'entr(ies) in sync_state.json: '
-            '${parsed.skippedEntries.join('; ')}';
-        final quarantinedPath = await _quarantineCorruptFile(file);
-        _logger.log(
-          '$reason (quarantined original as '
-          '${quarantinedPath != null ? p.basename(quarantinedPath) : 'unavailable'}).',
-          level: LogLevel.warn,
-          source: 'SyncStateStore',
-        );
-        return SyncStateLoadResult(
-          manifests: parsed.manifests,
-          wasCorrupted: true,
-          quarantinedFilePath: quarantinedPath,
-          corruptionReason: reason,
-          skippedEntriesCount: parsed.skippedEntries.length,
-        );
-      }
-      return SyncStateLoadResult(manifests: parsed.manifests);
-    } on Object catch (e, st) {
-      _logger.recordError(e, st, context: 'SyncStateStore');
-      final quarantinedPath = await _quarantineCorruptFile(file);
-      _logger.log(
-        'Corrupt sync_state.json quarantined as '
-        '${quarantinedPath != null ? p.basename(quarantinedPath) : 'unavailable'}; '
-        'restarting sync from an empty baseline without deleting data.',
-        level: LogLevel.warn,
-        source: 'SyncStateStore',
-      );
-      return SyncStateLoadResult(
-        manifests: <String, NotebookManifest>{},
-        wasCorrupted: true,
-        quarantinedFilePath: quarantinedPath,
-        corruptionReason: e.toString(),
-      );
-    }
-  }
-
-  Future<String?> _quarantineCorruptFile(File file) async {
-    if (!await file.exists()) return null;
-    final stamp = _formatQuarantineStamp(_clock().toUtc());
-    var candidatePath = '${file.path}.corrupt.$stamp';
-    var counter = 1;
-    while (await File(candidatePath).exists()) {
-      candidatePath = '${file.path}.corrupt.$stamp.$counter';
-      counter++;
-    }
-    final quarantineFile = File(candidatePath);
-    try {
-      await file.rename(quarantineFile.path);
-      return quarantineFile.path;
-    } on FileSystemException catch (renameErr, renameSt) {
-      _logger.recordError(
-        renameErr,
-        renameSt,
-        context: 'SyncStateStore.quarantine.rename',
-      );
-      try {
-        await file.copy(quarantineFile.path);
-        try {
-          await file.delete();
-        } on FileSystemException catch (delErr, delSt) {
-          _logger.recordError(
-            delErr,
-            delSt,
-            context: 'SyncStateStore.quarantine.delete',
-          );
-        }
-        return quarantineFile.path;
-      } on Object catch (copyErr, copySt) {
-        _logger.recordError(
-          copyErr,
-          copySt,
-          context: 'SyncStateStore.quarantine.copy',
-        );
-        return null;
-      }
-    }
-  }
-
-  static String _formatQuarantineStamp(DateTime utc) {
-    String pad(int value, int width) => value.toString().padLeft(width, '0');
-    return '${pad(utc.year, 4)}${pad(utc.month, 2)}${pad(utc.day, 2)}'
-        'T${pad(utc.hour, 2)}${pad(utc.minute, 2)}${pad(utc.second, 2)}'
-        '${pad(utc.millisecond, 3)}Z';
-  }
-
-  Future<void> save(Map<String, NotebookManifest> manifests) async {
-    final file = await _storage.directories.syncStateFile();
-    final snapshot = Map<String, NotebookManifest>.unmodifiable(manifests);
-    final payload = await _encodeSyncStateInIsolate(snapshot);
-    await _storage.writeStringAtomically(file, payload);
-  }
-
-  static Future<
-    ({Map<String, NotebookManifest> manifests, List<String> skippedEntries})
-  >
-  _parseSyncStateInIsolate(String raw) =>
-      Isolate.run(() => _parseSyncStateJson(raw));
-
-  static Future<String> _encodeSyncStateInIsolate(
-    Map<String, NotebookManifest> manifests,
-  ) => Isolate.run(() => _encodeSyncStateJson(manifests));
-}
-
-/// Lightweight JSON lease stored at [remotePath] to serialize concurrent sync
-/// passes across devices with automatic stale-lock expiry ([defaultTtl]).
-final class SyncRemoteLock {
-  static const int currentSchemaVersion = 1;
-  static const String remotePath = 'sync.lock.json';
-  static const Duration defaultTtl = Duration(minutes: 5);
-
-  const SyncRemoteLock({
-    this.schemaVersion = currentSchemaVersion,
-    required this.lockId,
-    required this.ownerDeviceId,
-    required this.acquiredAtUtcMs,
-    required this.expiresAtUtcMs,
-  });
-
-  final int schemaVersion;
-  final String lockId;
-  final String ownerDeviceId;
-  final int acquiredAtUtcMs;
-  final int expiresAtUtcMs;
-
-  DateTime get acquiredAtUtc =>
-      DateTime.fromMillisecondsSinceEpoch(acquiredAtUtcMs, isUtc: true);
-
-  DateTime get expiresAtUtc =>
-      DateTime.fromMillisecondsSinceEpoch(expiresAtUtcMs, isUtc: true);
-
-  bool isExpiredAt(DateTime nowUtc) =>
-      nowUtc.toUtc().millisecondsSinceEpoch >= expiresAtUtcMs;
-
-  Map<String, Object?> toJson() => <String, Object?>{
-    'schemaVersion': schemaVersion,
-    'lockId': lockId,
-    'ownerDeviceId': ownerDeviceId,
-    'acquiredAtUtcMs': acquiredAtUtcMs,
-    'acquiredAt': acquiredAtUtc.toIso8601String(),
-    'expiresAtUtcMs': expiresAtUtcMs,
-    'expiresAt': expiresAtUtc.toIso8601String(),
-  };
-
-  String encodeJson() => const JsonEncoder.withIndent('  ').convert(toJson());
-
-  static SyncRemoteLock? tryDecodeBytes(Uint8List bytes) {
-    if (bytes.isEmpty) return null;
-    try {
-      final decoded = jsonDecode(utf8.decode(bytes));
-      if (decoded is! Map<String, Object?>) return null;
-      final lockId = decoded['lockId'];
-      final ownerDeviceId = decoded['ownerDeviceId'];
-      final acquiredRaw = decoded['acquiredAtUtcMs'];
-      final expiresRaw = decoded['expiresAtUtcMs'];
-      if (lockId is! String || lockId.trim().isEmpty) return null;
-      if (ownerDeviceId is! String || ownerDeviceId.trim().isEmpty) return null;
-      if (acquiredRaw is! num || !acquiredRaw.isFinite) return null;
-      if (expiresRaw is! num || !expiresRaw.isFinite) return null;
-      final acquiredMs = acquiredRaw.toInt();
-      final expiresMs = expiresRaw.toInt();
-      if (acquiredMs < 0 || expiresMs < 0) return null;
-      final schemaRaw = (decoded['schemaVersion'] as num?)?.toInt();
-      return SyncRemoteLock(
-        schemaVersion: (schemaRaw != null && schemaRaw > 0)
-            ? schemaRaw
-            : currentSchemaVersion,
-        lockId: lockId.trim(),
-        ownerDeviceId: ownerDeviceId.trim(),
-        acquiredAtUtcMs: acquiredMs,
-        expiresAtUtcMs: expiresMs,
-      );
-    } on Object {
-      return null;
-    }
-  }
+  bool get hasManifestPreconditionWarning =>
+      manifestPreconditionWarningsCount > 0;
 }
 
 /// Pure-Dart, on-demand manifest-based 3-way sync engine.
@@ -487,12 +291,24 @@ final class ManifestSyncEngine {
       logger: _logger,
       clock: _clock,
     );
+    _tombstoneReconciler = SyncTombstoneReconciler(
+      repository: _repository,
+      logger: _logger,
+      tombstoneRetention: _tombstoneRetention,
+    );
+    _lockManager = SyncRemoteLockManager(
+      uuid: _uuid,
+      logger: _logger,
+      lockTtl: _remoteLockTtl,
+    );
   }
 
   final LibraryRepository _repository;
   final PageStorageService _storage;
   final Uuid _uuid;
   late final SyncStateStore _stateStore;
+  late final SyncTombstoneReconciler _tombstoneReconciler;
+  late final SyncRemoteLockManager _lockManager;
   final Duration _maxClockSkew;
   final Duration _tombstoneRetention;
   final Duration _remoteLockTtl;
@@ -564,20 +380,19 @@ final class ManifestSyncEngine {
       //    stable local node ID for deterministic HLC stamps.
       final stateLoad = await _stateStore.loadWithReport();
       if (stateLoad.wasCorrupted) {
-        final quarantineLabel = stateLoad.quarantinedFilePath != null
-            ? p.basename(stateLoad.quarantinedFilePath!)
-            : 'sync_state.json';
-        final msg =
-            'Corrupt sync_state.json detected '
-            '(${stateLoad.corruptionReason ?? 'invalid format'}); '
-            'quarantined as "$quarantineLabel" and restarted safely from '
-            'a clean baseline without losing local or remote data.';
+        final quarantineLabel =
+            stateLoad.quarantinedFileName ?? 'sync_state.json';
+        final reasonCode =
+            stateLoad.corruptionReasonCode ??
+            SyncStateCorruptionReason.readError;
         warnings.add(
           SyncWarning(
             kind: SyncWarningKind.corruptSyncState,
             notebookId: '',
-            message: msg,
+            message: 'sync_state_corrupt:${reasonCode.name}:$quarantineLabel',
             detailPath: stateLoad.quarantinedFilePath,
+            corruptionReason: reasonCode,
+            skippedEntriesCount: stateLoad.skippedEntriesCount,
           ),
         );
       }
@@ -595,13 +410,27 @@ final class ManifestSyncEngine {
       // 1b. Acquire lightweight remote sync lease to guard against concurrent
       //     overlapping sync runs from another device.
       try {
-        final lockAttempt = await _acquireRemoteLock(
+        final lockAttempt = await _lockManager.acquire(
           provider: provider,
           localNodeId: localNodeId,
           nowUtc: _clock().toUtc(),
-          warnings: warnings,
         );
         if (!lockAttempt.acquired) {
+          final owner = lockAttempt.conflictOwnerDeviceId;
+          warnings.add(
+            SyncWarning(
+              kind: SyncWarningKind.remoteLockActive,
+              notebookId: '',
+              message: lockAttempt.wasRaceConflict
+                  ? (owner != null
+                        ? 'remote_lock_race:$owner'
+                        : 'remote_lock_race')
+                  : 'remote_lock_active:${owner ?? 'unknown'}',
+              detailPath: SyncRemoteLock.remotePath,
+              lockOwnerDeviceId: owner,
+              lockExpiresAtUtc: lockAttempt.conflictExpiresAtUtc,
+            ),
+          );
           emitProgress(SyncPhase.completed);
           return SyncReport(
             uploadedNotebooks: uploadedNotebooks,
@@ -654,9 +483,12 @@ final class ManifestSyncEngine {
         final nb = localNotebooks[i];
         try {
           final rawManifest = await _buildLocalManifestInIsolate(nb);
+          final priorManifest =
+              baseManifests[nb.id] ?? await _readPriorLocalManifest(nb.id);
           final stamped = _stampLocalManifest(
             rawManifest,
             base: baseManifests[nb.id],
+            priorLocalManifest: priorManifest,
             nodeId: localNodeId,
           );
           await stamped.writeAtomicallyToLocal(_storage);
@@ -691,8 +523,12 @@ final class ManifestSyncEngine {
       );
 
       final remoteManifests = <String, NotebookManifest>{};
+      final remoteManifestEtags = <String, String?>{};
       final remoteTombstones = <String, NotebookTombstone>{};
       final remoteFilesByNotebook = <String, List<String>>{};
+      final conditionalProvider = provider is ConditionalSyncRemoteProvider
+          ? provider
+          : null;
       try {
         final remoteFiles = await provider.listFiles(prefix: 'notebooks');
         for (final file in remoteFiles) {
@@ -758,7 +594,17 @@ final class ManifestSyncEngine {
           }
 
           try {
-            final bytes = await provider.downloadFile(normalized);
+            Uint8List? bytes;
+            String? manifestEtag;
+            if (conditionalProvider != null) {
+              final obj = await conditionalProvider.downloadFileWithEtag(
+                normalized,
+              );
+              bytes = obj?.bytes;
+              manifestEtag = obj?.etag;
+            } else {
+              bytes = await provider.downloadFile(normalized);
+            }
             if (bytes == null) continue;
             final parsed = await _decodeRemoteManifestInIsolate(bytes);
             if (parsed.notebookId != notebookId) {
@@ -768,6 +614,7 @@ final class ManifestSyncEngine {
               );
             }
             remoteManifests[notebookId] = parsed;
+            remoteManifestEtags[notebookId] = manifestEtag;
           } on _SyncCancelledException {
             rethrow;
           } on Object catch (e) {
@@ -812,6 +659,8 @@ final class ManifestSyncEngine {
       );
 
       emitProgress(SyncPhase.syncingNotebooks);
+
+      final prunableLocalTombstoneIds = <String>{};
 
       for (final notebookId in allNotebookIds) {
         _throwIfCancelled(cancellationToken);
@@ -888,143 +737,44 @@ final class ManifestSyncEngine {
         }
 
         try {
-          // Protect active local notebook from a future-skewed remote
-          // tombstone (do NOT trash local notebook or poison tombstone store).
-          if (remoteTombstoneSkewed && localTombstone == null) {
-            if (remote == null) {
-              // Preserve local notebook untouched and skip tombstone deletion.
-              processedNotebooks++;
-              emitProgress(SyncPhase.syncingNotebooks);
-              continue;
-            }
-          }
-
-          final effectiveTombstone = _newerTombstone(
-            localTombstone,
-            remoteTombstoneSkewed ? null : remoteTombstone,
+          final tombstoneOutcome = await _tombstoneReconciler.reconcileNotebook(
+            provider: provider,
+            notebookId: notebookId,
+            local: local,
+            remote: remote,
+            localTombstone: localTombstone,
+            remoteTombstone: remoteTombstone,
+            remoteTombstoneSkewed: remoteTombstoneSkewed,
+            remoteManifestSkewed: remoteManifestSkewed,
+            remotePaths: remoteFilesByNotebook[notebookId] ?? const <String>[],
+            nowUtc: nowUtc,
+            nextBaseState: nextBaseState,
+            checkCancelled: () => _throwIfCancelled(cancellationToken),
           );
 
-          if (effectiveTombstone != null) {
-            final localIsNewerThanDeletion =
-                local != null &&
-                NotebookManifest.compareManifestToTombstone(
-                      local,
-                      effectiveTombstone,
-                    ) >
-                    0;
-            // A future-skewed remote manifest cannot override a valid local
-            // tombstone.
-            final remoteIsNewerThanDeletion =
-                remote != null &&
-                !remoteManifestSkewed &&
-                NotebookManifest.compareManifestToTombstone(
-                      remote,
-                      effectiveTombstone,
-                    ) >
-                    0;
-
-            if (localIsNewerThanDeletion || remoteIsNewerThanDeletion) {
-              // Newer modification wins over tombstone -> clear tombstone on
-              // both sides and fall through to standard upload/download/merge.
-              await _repository.tombstoneStore.removeTombstone(notebookId);
-              if (remoteTombstone != null) {
-                await provider.deleteFile(
-                  NotebookTombstone.remotePathFor(notebookId),
-                );
-              }
-            } else {
-              // Tombstone wins.
-              final remotePaths =
-                  remoteFilesByNotebook[notebookId] ?? const <String>[];
-
-              // Conservative pruning: only prune tombstones strictly older than
-              // `_tombstoneRetention` (default 90 days) AFTER all active local
-              // copies and remote notebook files have already been removed.
-              if (local == null &&
-                  remote == null &&
-                  remotePaths.isEmpty &&
-                  !remoteTombstoneSkewed &&
-                  effectiveTombstone.isExpiredAt(
-                    nowUtc,
-                    retention: _tombstoneRetention,
-                  )) {
-                if (remoteTombstone != null) {
-                  await provider.deleteFile(
-                    NotebookTombstone.remotePathFor(notebookId),
-                  );
-                }
-                await _repository.tombstoneStore.removeTombstone(notebookId);
-                nextBaseState.remove(notebookId);
-                _logger.log(
-                  'Conservatively pruned expired tombstone for notebook '
-                  '"$notebookId" (deleted at '
-                  '${effectiveTombstone.deletedAtUtc.toIso8601String()}).',
-                  level: LogLevel.info,
-                  source: 'ManifestSyncEngine',
-                );
-                processedNotebooks++;
-                emitProgress(SyncPhase.syncingNotebooks);
-                continue;
-              }
-
-              // Safe tombstone ordering: ALWAYS persist/upload the tombstone
-              // BEFORE deleting any remote notebook files so an interruption
-              // mid-delete can never leave an unmarked empty remote that
-              // resurrects the notebook on another device.
-              if (remoteTombstone == null ||
-                  (!remoteTombstoneSkewed &&
-                      NotebookTombstone.compareOrder(
-                            effectiveTombstone,
-                            remoteTombstone,
-                          ) >
-                          0)) {
-                _throwIfCancelled(cancellationToken);
-                await provider.uploadFile(
-                  NotebookTombstone.remotePathFor(notebookId),
-                  Uint8List.fromList(
-                    utf8.encode(effectiveTombstone.encodeJson()),
-                  ),
-                );
-              }
-
-              await _repository.tombstoneStore.upsertTombstone(
-                effectiveTombstone,
-              );
-
-              var propagatedDeletion = false;
-              if (remotePaths.isNotEmpty) {
-                for (final path in remotePaths) {
-                  _throwIfCancelled(cancellationToken);
-                  await provider.deleteFile(path);
-                }
-                propagatedDeletion = true;
-              } else if (remote != null) {
-                _throwIfCancelled(cancellationToken);
-                await provider.deleteFile(
-                  PageStorageService.relativeManifestPath(notebookId),
-                );
-                propagatedDeletion = true;
-              }
-
-              if (local != null) {
-                final movedToTrash = await _repository.softDeleteNotebook(
-                  notebookId,
-                );
-                if (movedToTrash) {
-                  propagatedDeletion = true;
-                }
-              }
-
-              nextBaseState.remove(notebookId);
-
-              if (propagatedDeletion) {
-                deletedNotebooks++;
-              }
-              processedNotebooks++;
-              emitProgress(SyncPhase.syncingNotebooks);
-              continue;
-            }
+          if (tombstoneOutcome.action ==
+              TombstoneReconcileAction.skipSkewProtected) {
+            processedNotebooks++;
+            emitProgress(SyncPhase.syncingNotebooks);
+            continue;
           }
+
+          if (tombstoneOutcome.action ==
+              TombstoneReconcileAction.handledByTombstone) {
+            if (tombstoneOutcome.prunedExpired) {
+              prunableLocalTombstoneIds.add(notebookId);
+            }
+            if (tombstoneOutcome.propagatedDeletion) {
+              deletedNotebooks++;
+            }
+            processedNotebooks++;
+            emitProgress(SyncPhase.syncingNotebooks);
+            continue;
+          }
+
+          final resurrectAfterSync =
+              tombstoneOutcome.action ==
+              TombstoneReconcileAction.resurrectAfterSync;
 
           void onPageProcessed() {
             processedPages++;
@@ -1033,15 +783,27 @@ final class ManifestSyncEngine {
 
           if (local != null && remote == null) {
             // Case A: Local-only notebook -> upload everything to remote.
-            final pagesUp = await _uploadWholeNotebook(
+            final uploadResult = await _uploadWholeNotebook(
               provider: provider,
               local: local,
+              warnings: warnings,
               cancellationToken: cancellationToken,
               onPageProcessed: onPageProcessed,
             );
-            uploadedNotebooks++;
-            uploadedPages += pagesUp;
-            nextBaseState[notebookId] = local;
+            if (uploadResult.committed) {
+              if (resurrectAfterSync) {
+                await _tombstoneReconciler.finalizeResurrection(
+                  provider: provider,
+                  notebookId: notebookId,
+                  clearRemoteTombstone:
+                      tombstoneOutcome.clearRemoteTombstoneOnResurrect,
+                  checkCancelled: () => _throwIfCancelled(cancellationToken),
+                );
+              }
+              uploadedNotebooks++;
+              uploadedPages += uploadResult.uploadedPages;
+              nextBaseState[notebookId] = local;
+            }
           } else if (local == null && remote != null) {
             // Case B: Remote-only notebook -> download, verify, sanitize,
             // upsert.
@@ -1054,6 +816,15 @@ final class ManifestSyncEngine {
               cancellationToken: cancellationToken,
               onPageProcessed: onPageProcessed,
             );
+            if (resurrectAfterSync) {
+              await _tombstoneReconciler.finalizeResurrection(
+                provider: provider,
+                notebookId: notebookId,
+                clearRemoteTombstone:
+                    tombstoneOutcome.clearRemoteTombstoneOnResurrect,
+                checkCancelled: () => _throwIfCancelled(cancellationToken),
+              );
+            }
             downloadedNotebooks++;
             downloadedPages += downloadResult.downloadedPages;
             nextBaseState[notebookId] = downloadResult.baseManifest;
@@ -1065,6 +836,7 @@ final class ManifestSyncEngine {
               local: local,
               remote: remote,
               base: base,
+              remoteManifestEtag: remoteManifestEtags[notebookId],
               remoteFilePaths:
                   (remoteFilesByNotebook[notebookId] ?? const <String>[])
                       .toSet(),
@@ -1075,23 +847,50 @@ final class ManifestSyncEngine {
               cancellationToken: cancellationToken,
               onPageProcessed: onPageProcessed,
             );
-            uploadedPages += mergeResult.uploadedPages;
-            downloadedPages += mergeResult.downloadedPages;
-            conflictsCreated.addAll(mergeResult.conflicts);
-            nextBaseState[notebookId] = mergeResult.canonicalManifest;
+            if (mergeResult.committed) {
+              if (resurrectAfterSync) {
+                await _tombstoneReconciler.finalizeResurrection(
+                  provider: provider,
+                  notebookId: notebookId,
+                  clearRemoteTombstone:
+                      tombstoneOutcome.clearRemoteTombstoneOnResurrect,
+                  checkCancelled: () => _throwIfCancelled(cancellationToken),
+                );
+              }
+              uploadedPages += mergeResult.uploadedPages;
+              downloadedPages += mergeResult.downloadedPages;
+              conflictsCreated.addAll(mergeResult.conflicts);
+              nextBaseState[notebookId] = mergeResult.canonicalManifest;
+            }
           }
         } on _SyncCancelledException {
           rethrow;
         } on Object catch (e) {
           errors.add('Sync failed for notebook $notebookId: $e');
+          failedNotebookIds.add(notebookId);
         }
 
         processedNotebooks++;
         emitProgress(SyncPhase.syncingNotebooks);
       }
 
-      // 5. Persist updated base snapshot atomically.
+      // 5. Conservatively prune verified expired local tombstones in a single
+      //    atomic write and persist updated base snapshot.
       emitProgress(SyncPhase.finalizing);
+      if (prunableLocalTombstoneIds.isNotEmpty) {
+        final protectedTombstoneIds = <String>{
+          ...localManifests.keys,
+          ...remoteManifests.keys,
+          ...remoteFilesByNotebook.keys,
+          ...failedNotebookIds,
+          for (final id in allNotebookIds)
+            if (!prunableLocalTombstoneIds.contains(id)) id,
+        };
+        await _tombstoneReconciler.pruneExpiredLocalTombstones(
+          nowUtc: _clock().toUtc(),
+          protectedNotebookIds: protectedTombstoneIds,
+        );
+      }
       await _stateStore.save(nextBaseState);
 
       emitProgress(SyncPhase.completed);
@@ -1137,173 +936,9 @@ final class ManifestSyncEngine {
       );
     } finally {
       if (acquiredLock != null) {
-        await _releaseRemoteLock(provider: provider, lock: acquiredLock);
+        await _lockManager.release(provider: provider, lock: acquiredLock);
       }
     }
-  }
-
-  Future<({bool acquired, SyncRemoteLock? lock})> _acquireRemoteLock({
-    required SyncRemoteProvider provider,
-    required String localNodeId,
-    required DateTime nowUtc,
-    required List<SyncWarning> warnings,
-  }) async {
-    final conditional = provider is ConditionalSyncRemoteProvider
-        ? provider
-        : null;
-    Uint8List? existingBytes;
-    String? existingEtag;
-
-    if (conditional != null) {
-      final obj = await conditional.downloadFileWithEtag(
-        SyncRemoteLock.remotePath,
-      );
-      existingBytes = obj?.bytes;
-      existingEtag = obj?.etag;
-    } else {
-      existingBytes = await provider.downloadFile(SyncRemoteLock.remotePath);
-    }
-
-    var replacingExisting = false;
-    if (existingBytes != null) {
-      final existingLock = SyncRemoteLock.tryDecodeBytes(existingBytes);
-      if (existingLock != null) {
-        if (!existingLock.isExpiredAt(nowUtc)) {
-          final msg =
-              'Remote sync lock is currently held by device '
-              '"${existingLock.ownerDeviceId}" until '
-              '${existingLock.expiresAtUtc.toIso8601String()}; '
-              'skipping sync pass to avoid concurrent corruption.';
-          warnings.add(
-            SyncWarning(
-              kind: SyncWarningKind.remoteLockActive,
-              notebookId: '',
-              message: msg,
-              detailPath: SyncRemoteLock.remotePath,
-            ),
-          );
-          _logger.log(msg, level: LogLevel.warn, source: 'ManifestSyncEngine');
-          return (acquired: false, lock: null);
-        }
-        replacingExisting = true;
-        _logger.log(
-          'Taking over expired remote sync lock held by '
-          '"${existingLock.ownerDeviceId}" (expired at '
-          '${existingLock.expiresAtUtc.toIso8601String()}).',
-          level: LogLevel.warn,
-          source: 'ManifestSyncEngine',
-        );
-      } else {
-        replacingExisting = true;
-        _logger.log(
-          'Replacing malformed remote sync lock at '
-          '"${SyncRemoteLock.remotePath}".',
-          level: LogLevel.warn,
-          source: 'ManifestSyncEngine',
-        );
-      }
-    }
-
-    final nowMs = nowUtc.millisecondsSinceEpoch;
-    final newLock = SyncRemoteLock(
-      lockId: _uuid.v4(),
-      ownerDeviceId: localNodeId,
-      acquiredAtUtcMs: nowMs,
-      expiresAtUtcMs: nowMs + _remoteLockTtl.inMilliseconds,
-    );
-    final lockBytes = Uint8List.fromList(utf8.encode(newLock.encodeJson()));
-
-    if (conditional != null) {
-      final bool won;
-      if (replacingExisting && existingEtag != null) {
-        won = await conditional.uploadFileIfMatch(
-          SyncRemoteLock.remotePath,
-          lockBytes,
-          ifMatchEtag: existingEtag,
-        );
-      } else if (!replacingExisting) {
-        won = await conditional.uploadFileIfMatch(
-          SyncRemoteLock.remotePath,
-          lockBytes,
-          ifNoneMatch: true,
-        );
-      } else {
-        await provider.uploadFile(SyncRemoteLock.remotePath, lockBytes);
-        won = true;
-      }
-      if (!won) {
-        final msg =
-            'Another device acquired the remote sync lock concurrently; '
-            'skipping sync pass safely.';
-        warnings.add(
-          SyncWarning(
-            kind: SyncWarningKind.remoteLockActive,
-            notebookId: '',
-            message: msg,
-            detailPath: SyncRemoteLock.remotePath,
-          ),
-        );
-        _logger.log(msg, level: LogLevel.warn, source: 'ManifestSyncEngine');
-        return (acquired: false, lock: null);
-      }
-      return (acquired: true, lock: newLock);
-    }
-
-    await provider.uploadFile(SyncRemoteLock.remotePath, lockBytes);
-    final verifyBytes = await provider.downloadFile(SyncRemoteLock.remotePath);
-    if (verifyBytes != null) {
-      final observed = SyncRemoteLock.tryDecodeBytes(verifyBytes);
-      if (observed != null && observed.lockId != newLock.lockId) {
-        final msg =
-            'Remote sync lock was acquired concurrently by device '
-            '"${observed.ownerDeviceId}"; skipping sync pass safely.';
-        warnings.add(
-          SyncWarning(
-            kind: SyncWarningKind.remoteLockActive,
-            notebookId: '',
-            message: msg,
-            detailPath: SyncRemoteLock.remotePath,
-          ),
-        );
-        _logger.log(msg, level: LogLevel.warn, source: 'ManifestSyncEngine');
-        return (acquired: false, lock: null);
-      }
-    }
-
-    return (acquired: true, lock: newLock);
-  }
-
-  Future<void> _releaseRemoteLock({
-    required SyncRemoteProvider provider,
-    required SyncRemoteLock lock,
-  }) async {
-    try {
-      final currentBytes = await provider.downloadFile(
-        SyncRemoteLock.remotePath,
-      );
-      if (currentBytes == null) return;
-      final currentLock = SyncRemoteLock.tryDecodeBytes(currentBytes);
-      if (currentLock != null && currentLock.lockId != lock.lockId) {
-        // Another device already took over after expiry; never delete its lock.
-        return;
-      }
-      await provider.deleteFile(SyncRemoteLock.remotePath);
-    } on Object catch (e, st) {
-      _logger.recordError(
-        e,
-        st,
-        context: 'ManifestSyncEngine.releaseRemoteLock',
-      );
-    }
-  }
-
-  static NotebookTombstone? _newerTombstone(
-    NotebookTombstone? a,
-    NotebookTombstone? b,
-  ) {
-    if (a == null) return b;
-    if (b == null) return a;
-    return NotebookTombstone.compareOrder(a, b) >= 0 ? a : b;
   }
 
   static int _estimateTotalPages({
@@ -1330,16 +965,42 @@ final class ManifestSyncEngine {
     return total;
   }
 
+  Future<NotebookManifest?> _readPriorLocalManifest(String notebookId) async {
+    try {
+      final file = await _storage.resolveFile(
+        PageStorageService.relativeManifestPath(notebookId),
+      );
+      await _storage.recoverOrphanTempFile(file);
+      if (!await file.exists()) return null;
+      final raw = await file.readAsString();
+      if (raw.trim().isEmpty) return null;
+      return NotebookManifest.decodeJson(raw);
+    } on Object catch (e) {
+      _logger.log(
+        'Ignoring unreadable prior local manifest for notebook "$notebookId": $e',
+        level: LogLevel.warn,
+        source: 'ManifestSyncEngine',
+      );
+      return null;
+    }
+  }
+
   static NotebookManifest _stampLocalManifest(
     NotebookManifest raw, {
     required NotebookManifest? base,
+    NotebookManifest? priorLocalManifest,
     required String nodeId,
   }) {
-    final latestMs = raw.latestTimestampUtcMs;
+    final withOrder = PageOrderMerger.stampLocalOrderMetadata(
+      raw: raw,
+      prior: base ?? priorLocalManifest,
+      nodeId: nodeId,
+    );
+    final latestMs = withOrder.latestTimestampUtcMs;
     if (base != null &&
-        !_hasManifestContentChanged(raw, base) &&
+        !_hasManifestContentChanged(withOrder, base) &&
         latestMs <= base.maxPhysicalUtcMs) {
-      return raw.copyWith(
+      return withOrder.copyWith(
         hlc:
             base.hlc ??
             HlcTimestamp(physicalMs: latestMs, logical: 0, nodeId: nodeId),
@@ -1351,7 +1012,10 @@ final class ManifestSyncEngine {
       nodeId: nodeId,
       previous: base?.hlc,
     );
-    return raw.copyWith(hlc: nextHlc, revision: (base?.revision ?? 0) + 1);
+    return withOrder.copyWith(
+      hlc: nextHlc,
+      revision: (base?.revision ?? 0) + 1,
+    );
   }
 
   static bool _hasManifestContentChanged(
@@ -1415,9 +1079,10 @@ final class ManifestSyncEngine {
   // Case A: Local-only notebook upload
   // ---------------------------------------------------------------------------
 
-  Future<int> _uploadWholeNotebook({
+  Future<({int uploadedPages, bool committed})> _uploadWholeNotebook({
     required SyncRemoteProvider provider,
     required NotebookManifest local,
+    required List<SyncWarning> warnings,
     SyncCancellationToken? cancellationToken,
     void Function()? onPageProcessed,
   }) async {
@@ -1466,11 +1131,30 @@ final class ManifestSyncEngine {
     }
 
     _throwIfCancelled(cancellationToken);
-    await provider.uploadFile(
-      PageStorageService.relativeManifestPath(notebookId),
-      Uint8List.fromList(utf8.encode(local.encodeJson())),
+    final manifestPath = PageStorageService.relativeManifestPath(notebookId);
+    final committed = await _lockManager.uploadManifestConditionally(
+      provider: provider,
+      manifestPath: manifestPath,
+      bytes: Uint8List.fromList(utf8.encode(local.encodeJson())),
+      ifNoneMatch: true,
     );
-    return pagesUploaded;
+    if (!committed) {
+      warnings.add(
+        SyncWarning(
+          kind: SyncWarningKind.manifestPreconditionFailed,
+          notebookId: notebookId,
+          detailPath: manifestPath,
+          message: 'manifest_precondition_failed:$notebookId',
+        ),
+      );
+      _logger.log(
+        'Conditional manifest creation failed (HTTP 412) for notebook '
+        '"$notebookId"; skipping commit safely for next sync merge.',
+        level: LogLevel.warn,
+        source: 'ManifestSyncEngine',
+      );
+    }
+    return (uploadedPages: pagesUploaded, committed: committed);
   }
 
   // ---------------------------------------------------------------------------
@@ -1518,8 +1202,7 @@ final class ManifestSyncEngine {
       );
     }
 
-    final sortedPages = List<ManifestPageEntry>.from(remote.pages)
-      ..sort((a, b) => a.pageIndex.compareTo(b.pageIndex));
+    final sortedPages = remote.normalizedOrderedPages;
 
     final stagedPages = <_StagedRemotePage>[];
     for (final page in sortedPages) {
@@ -1647,15 +1330,31 @@ final class ManifestSyncEngine {
             nodeId: localNodeId,
           )
         : remote.hlc;
+    final effectiveOrderHlc = remoteClockSkewed
+        ? HlcTimestamp(
+            physicalMs: nowUtc.millisecondsSinceEpoch,
+            logical: 0,
+            nodeId: localNodeId,
+          )
+        : (remote.pageOrderHlc ??
+              remote.hlc ??
+              HlcTimestamp(
+                physicalMs: safeUpdatedAt.millisecondsSinceEpoch,
+                logical: 0,
+                nodeId: localNodeId,
+              ));
 
     final builtLocal = await _buildLocalManifestInIsolate(notebook);
+    final orderedPages = builtLocal.normalizedOrderedPages;
     final localToWrite = builtLocal.copyWith(
       hlc: effectiveHlc,
       revision: remote.revision ?? 1,
+      pageOrder: <String>[for (final pEntry in orderedPages) pEntry.id],
+      pageOrderHlc: effectiveOrderHlc,
       pages: conflictIds.isEmpty
-          ? null
+          ? orderedPages
           : <ManifestPageEntry>[
-              for (final pEntry in builtLocal.pages)
+              for (final pEntry in orderedPages)
                 conflictIds.contains(pEntry.id)
                     ? pEntry.copyWith(isConflictCopy: true)
                     : pEntry,
@@ -1677,6 +1376,7 @@ final class ManifestSyncEngine {
     required NotebookManifest local,
     required NotebookManifest remote,
     required NotebookManifest? base,
+    required String? remoteManifestEtag,
     required Set<String> remoteFilePaths,
     required List<SyncWarning> warnings,
     required String localNodeId,
@@ -1810,19 +1510,12 @@ final class ManifestSyncEngine {
       }
     }
 
-    // 4. Deterministic 3-way merge per page (content + pageIndex order).
-    int comparePageEntries(ManifestPageEntry a, ManifestPageEntry b) {
-      final idxCmp = a.pageIndex.compareTo(b.pageIndex);
-      return idxCmp != 0 ? idxCmp : a.id.compareTo(b.id);
-    }
-
+    // 4. Deterministic 3-way merge per page (content + commutative page order).
     final baseSorted = base == null
         ? const <ManifestPageEntry>[]
-        : (List<ManifestPageEntry>.from(base.pages)..sort(comparePageEntries));
-    final localSorted = List<ManifestPageEntry>.from(local.pages)
-      ..sort(comparePageEntries);
-    final remoteSorted = List<ManifestPageEntry>.from(remote.pages)
-      ..sort(comparePageEntries);
+        : base.normalizedOrderedPages;
+    final localSorted = local.normalizedOrderedPages;
+    final remoteSorted = remote.normalizedOrderedPages;
 
     final basePages = <String, ManifestPageEntry>{
       for (final entry in baseSorted) entry.id: entry,
@@ -1838,65 +1531,13 @@ final class ManifestSyncEngine {
         rec.id: rec,
     };
 
-    // Reconcile page ordering across common surviving pages via 3-way diff on
-    // `pageIndex` (falling back to deterministic HLC/revision ordering when
-    // both sides reordered concurrently).
-    final commonPageIds = <String>{
-      for (final id in localPages.keys)
-        if (remotePages.containsKey(id)) id,
+    final survivingLocalIds = <String>{
+      for (final entry in localSorted) entry.id,
     };
-    final baseCommonOrder = <String>[
-      for (final entry in baseSorted)
-        if (commonPageIds.contains(entry.id)) entry.id,
-    ];
-    final localCommonOrder = <String>[
-      for (final entry in localSorted)
-        if (commonPageIds.contains(entry.id)) entry.id,
-    ];
-    final remoteCommonOrder = <String>[
-      for (final entry in remoteSorted)
-        if (commonPageIds.contains(entry.id)) entry.id,
-    ];
-
-    var useRemoteCommonOrder = false;
-    if (!_stringListEquals(localCommonOrder, remoteCommonOrder) &&
-        !remoteClockSkewed) {
-      if (base != null && baseCommonOrder.length == commonPageIds.length) {
-        final localOrderChanged = !_stringListEquals(
-          localCommonOrder,
-          baseCommonOrder,
-        );
-        final remoteOrderChanged = !_stringListEquals(
-          remoteCommonOrder,
-          baseCommonOrder,
-        );
-        if (!localOrderChanged && remoteOrderChanged) {
-          useRemoteCommonOrder = true;
-        } else if (localOrderChanged && remoteOrderChanged) {
-          useRemoteCommonOrder =
-              NotebookManifest.compareOrder(remote, local) > 0;
-        }
-      } else {
-        useRemoteCommonOrder = NotebookManifest.compareOrder(remote, local) > 0;
-      }
-    }
-
-    final orderedPageIds = <String>[];
-    var localPageOrderMutated = false;
-    if (useRemoteCommonOrder) {
-      orderedPageIds.addAll(remoteCommonOrder);
-      for (final entry in localSorted) {
-        if (!commonPageIds.contains(entry.id)) {
-          final insertAt = entry.pageIndex.clamp(0, orderedPageIds.length);
-          orderedPageIds.insert(insertAt, entry.id);
-        }
-      }
-      localPageOrderMutated = true;
-    } else {
-      for (final entry in localSorted) {
-        orderedPageIds.add(entry.id);
-      }
-    }
+    final survivingRemoteIds = <String>{
+      for (final entry in remoteSorted) entry.id,
+    };
+    final newConflictCopiesByOriginal = <String, List<String>>{};
 
     final conflictPageIds = <String>{
       for (final entry in localSorted)
@@ -1912,15 +1553,17 @@ final class ManifestSyncEngine {
     ];
 
     final deferredRemotePageDeletes = <String>[];
+    var localPagesMutated = false;
 
-    Future<void> reindexPagesDensely() async {
+    Future<void> reindexPagesDensely(List<String> desiredOrder) async {
       final currentActive = await _repository.getActivePages(notebookId);
       final activeIds = <String>{for (final pg in currentActive) pg.id};
+      final desiredSet = desiredOrder.toSet();
       final denseOrder = <String>[
-        for (final id in orderedPageIds)
+        for (final id in desiredOrder)
           if (activeIds.contains(id)) id,
         for (final pg in currentActive)
-          if (!orderedPageIds.contains(pg.id)) pg.id,
+          if (!desiredSet.contains(pg.id)) pg.id,
       ];
       final needsReorder =
           denseOrder.length != currentActive.length ||
@@ -1933,6 +1576,18 @@ final class ManifestSyncEngine {
         await _repository.updatePageOrder(notebookId, denseOrder);
       }
     }
+
+    PageOrderMergeResult computeOrderMerge() => PageOrderMerger.merge(
+      base: base,
+      local: local,
+      remote: remote,
+      survivingLocalIds: survivingLocalIds,
+      survivingRemoteIds: survivingRemoteIds,
+      newConflictCopiesByOriginal: newConflictCopiesByOriginal,
+      localNodeId: localNodeId,
+      nowUtc: nowUtc,
+      remoteClockSkewed: remoteClockSkewed,
+    );
 
     try {
       for (final pageId in unionPageIds) {
@@ -1958,32 +1613,31 @@ final class ManifestSyncEngine {
             uploadedPages++;
           } else {
             // Explicit anti-data-loss safety guard: NEVER move a local page to
-            // local Trash if its remote `.ink` file still exists on the server.
-            final remoteInkPath = PageStorageService.relativeInkPath(
-              notebookId,
-              pageId,
-            );
-            final remoteInkBytes = await provider.downloadFile(remoteInkPath);
-            final remoteInkStillExists =
-                remoteFilePaths.contains(remoteInkPath) ||
-                remoteInkBytes != null;
-            if (remoteInkStillExists) {
-              final msg =
-                  'Safety guard preserved local page "$pageId" in notebook '
-                  '"$notebookId": remote ink file "$remoteInkPath" still '
-                  'exists on the server despite being absent from the remote '
-                  'manifest.';
+            // local Trash if ANY remote payload (`.ink` OR `.json` sidecar)
+            // still exists on the server.
+            final existingArtifactPath = await _lockManager
+                .findExistingRemotePageArtifact(
+                  provider: provider,
+                  notebookId: notebookId,
+                  pageId: pageId,
+                  remoteFilePaths: remoteFilePaths,
+                );
+            if (existingArtifactPath != null) {
               warnings.add(
                 SyncWarning(
                   kind: SyncWarningKind.remotePageStillExists,
                   notebookId: notebookId,
                   pageId: pageId,
-                  detailPath: remoteInkPath,
-                  message: msg,
+                  detailPath: existingArtifactPath,
+                  message:
+                      'remote_page_still_exists:$notebookId:$pageId:$existingArtifactPath',
                 ),
               );
               _logger.log(
-                msg,
+                'Safety guard preserved local page "$pageId" in notebook '
+                '"$notebookId": remote file "$existingArtifactPath" still '
+                'exists on the server despite being absent from the remote '
+                'manifest.',
                 level: LogLevel.warn,
                 source: 'ManifestSyncEngine',
               );
@@ -1993,6 +1647,7 @@ final class ManifestSyncEngine {
                 final remoteSidecarPath =
                     PageStorageService.relativeSidecarPath(notebookId, pageId);
                 if (!remoteFilePaths.contains(remoteSidecarPath) &&
+                    existingArtifactPath != remoteSidecarPath &&
                     await provider.downloadFile(remoteSidecarPath) == null) {
                   await _uploadLocalFileIfExists(
                     provider: provider,
@@ -2003,8 +1658,8 @@ final class ManifestSyncEngine {
             } else {
               // Unchanged locally and verified deleted remotely -> soft-delete locally.
               await _repository.softDeletePage(pageId, notebookId);
-              orderedPageIds.remove(pageId);
-              localPageOrderMutated = true;
+              survivingLocalIds.remove(pageId);
+              localPagesMutated = true;
             }
           }
         } else if (l == null && r != null) {
@@ -2023,14 +1678,12 @@ final class ManifestSyncEngine {
               pageId: pageId,
               payload: payload,
             );
-            final insertIndex = r.pageIndex.clamp(0, orderedPageIds.length);
-            orderedPageIds.insert(insertIndex, pageId);
-            localPageOrderMutated = true;
+            localPagesMutated = true;
             await _repository.upsertPageRecord(
               PageRecord(
                 id: pageId,
                 notebookId: notebookId,
-                pageIndex: insertIndex,
+                pageIndex: r.pageIndex,
                 widthPt: r.widthPt,
                 heightPt: r.heightPt,
                 style: PageStyle(
@@ -2056,8 +1709,10 @@ final class ManifestSyncEngine {
             );
             downloadedPages++;
           } else {
-            // Deleted locally and unchanged remotely -> defer remote file
-            // deletion until AFTER the updated canonical manifest is uploaded.
+            // Deleted locally and unchanged remotely -> exclude from surviving
+            // remote pages and defer remote file deletion until AFTER the
+            // updated canonical manifest is uploaded.
+            survivingRemoteIds.remove(pageId);
             deferredRemotePageDeletes.add(
               PageStorageService.relativeInkPath(notebookId, pageId),
             );
@@ -2068,8 +1723,8 @@ final class ManifestSyncEngine {
         } else if (l != null && r != null) {
           // Present in both local and remote.
           if (l.contentHash == r.contentHash) {
-            // Identical page content -> nothing to transfer (pageIndex order
-            // is handled by `orderedPageIds` + `reindexPagesDensely`).
+            // Identical page content -> nothing to transfer (page order is
+            // reconciled via [PageOrderMerger] + [reindexPagesDensely]).
           } else if (b != null && r.contentHash == b.contentHash) {
             // Local-only modification -> upload local page to remote.
             await _uploadLocalPageFiles(
@@ -2096,14 +1751,11 @@ final class ManifestSyncEngine {
               payload: payload,
             );
             final existingRecord = localPageRecords[pageId];
-            final targetIndex = orderedPageIds.indexOf(pageId);
             await _repository.upsertPageRecord(
               PageRecord(
                 id: pageId,
                 notebookId: notebookId,
-                pageIndex: targetIndex >= 0
-                    ? targetIndex
-                    : (existingRecord?.pageIndex ?? r.pageIndex),
+                pageIndex: existingRecord?.pageIndex ?? r.pageIndex,
                 widthPt: r.widthPt,
                 heightPt: r.heightPt,
                 style: PageStyle(
@@ -2173,19 +1825,17 @@ final class ManifestSyncEngine {
               conflictSidecarBytes,
             );
 
-            final localPos = orderedPageIds.indexOf(pageId);
-            final insertPos = localPos >= 0
-                ? localPos + 1
-                : orderedPageIds.length;
-            orderedPageIds.insert(insertPos, conflictPageId);
+            newConflictCopiesByOriginal
+                .putIfAbsent(pageId, () => <String>[])
+                .add(conflictPageId);
             conflictPageIds.add(conflictPageId);
-            localPageOrderMutated = true;
+            localPagesMutated = true;
 
             await _repository.upsertPageRecord(
               PageRecord(
                 id: conflictPageId,
                 notebookId: notebookId,
-                pageIndex: insertPos,
+                pageIndex: localSorted.length + conflicts.length,
                 widthPt: r.widthPt,
                 heightPt: r.heightPt,
                 style: PageStyle(
@@ -2242,24 +1892,26 @@ final class ManifestSyncEngine {
         onPageProcessed?.call();
       }
     } on _SyncCancelledException {
-      if (localPageOrderMutated) {
-        await reindexPagesDensely();
+      if (localPagesMutated) {
+        await reindexPagesDensely(computeOrderMerge().orderedPageIds);
       }
       rethrow;
     }
 
-    // 5. Re-index active pages densely (0..N-1).
-    await reindexPagesDensely();
+    // 5. Merge page order deterministically & re-index active pages densely.
+    final orderMerge = computeOrderMerge();
+    await reindexPagesDensely(orderMerge.orderedPageIds);
 
-    // 6. Rebuild canonical manifest with deterministic HLC & revision, persist
-    //    locally, and upload to remote.
+    // 6. Rebuild canonical manifest with deterministic HLC, revision & page
+    //    order metadata, persist locally, and upload to remote.
     final refreshedNotebook =
         await _repository.getNotebook(notebookId) ?? updatedNotebook;
     final rebuilt = await _buildLocalManifestInIsolate(refreshedNotebook);
 
     final mergedChanged =
         notebookRecordChanged ||
-        localPageOrderMutated ||
+        localPagesMutated ||
+        orderMerge.localOrderChanged ||
         deferredRemotePageDeletes.isNotEmpty ||
         uploadedPages > 0 ||
         downloadedPages > 0 ||
@@ -2307,24 +1959,55 @@ final class ManifestSyncEngine {
       mergedRevision = maxRevision > 0 ? maxRevision : 1;
     }
 
+    final normalizedPages = rebuilt.normalizedOrderedPages;
     final canonicalManifest = rebuilt.copyWith(
       hlc: mergedHlc,
       revision: mergedRevision,
+      pageOrder: <String>[for (final entry in normalizedPages) entry.id],
+      pageOrderHlc: orderMerge.mergedPageOrderHlc,
       pages: conflictPageIds.isEmpty
-          ? null
+          ? normalizedPages
           : <ManifestPageEntry>[
-              for (final entry in rebuilt.pages)
+              for (final entry in normalizedPages)
                 conflictPageIds.contains(entry.id)
                     ? entry.copyWith(isConflictCopy: true)
                     : entry,
             ],
     );
 
-    await canonicalManifest.writeAtomicallyToLocal(_storage);
-    await provider.uploadFile(
-      PageStorageService.relativeManifestPath(notebookId),
-      Uint8List.fromList(utf8.encode(canonicalManifest.encodeJson())),
+    final manifestPath = PageStorageService.relativeManifestPath(notebookId);
+    final committed = await _lockManager.uploadManifestConditionally(
+      provider: provider,
+      manifestPath: manifestPath,
+      bytes: Uint8List.fromList(utf8.encode(canonicalManifest.encodeJson())),
+      expectedEtag: remoteManifestEtag,
     );
+    if (!committed) {
+      warnings.add(
+        SyncWarning(
+          kind: SyncWarningKind.manifestPreconditionFailed,
+          notebookId: notebookId,
+          detailPath: manifestPath,
+          message: 'manifest_precondition_failed:$notebookId',
+        ),
+      );
+      _logger.log(
+        'Conditional manifest update failed (HTTP 412) for notebook '
+        '"$notebookId"; skipping ${deferredRemotePageDeletes.length} deferred '
+        'remote delete(s) and keeping prior sync baseline intact.',
+        level: LogLevel.warn,
+        source: 'ManifestSyncEngine',
+      );
+      return _NotebookMergeResult(
+        canonicalManifest: canonicalManifest,
+        uploadedPages: uploadedPages,
+        downloadedPages: downloadedPages,
+        conflicts: conflicts,
+        committed: false,
+      );
+    }
+
+    await canonicalManifest.writeAtomicallyToLocal(_storage);
 
     // Delete remotely-removed page files ONLY AFTER the updated canonical
     // manifest without those pages has been durably uploaded.
@@ -2338,15 +2021,8 @@ final class ManifestSyncEngine {
       uploadedPages: uploadedPages,
       downloadedPages: downloadedPages,
       conflicts: conflicts,
+      committed: true,
     );
-  }
-
-  static bool _stringListEquals(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
   }
 
   // ---------------------------------------------------------------------------
@@ -2787,12 +2463,14 @@ final class _NotebookMergeResult {
     required this.uploadedPages,
     required this.downloadedPages,
     required this.conflicts,
+    this.committed = true,
   });
 
   final NotebookManifest canonicalManifest;
   final int uploadedPages;
   final int downloadedPages;
   final List<SyncConflictRecord> conflicts;
+  final bool committed;
 }
 
 // -----------------------------------------------------------------------------
@@ -2955,53 +2633,6 @@ Future<NotebookManifest> _buildLocalManifestIsolateEntry(
     pages: manifestPages,
     assetHashes: assetHashes,
   );
-}
-
-({Map<String, NotebookManifest> manifests, List<String> skippedEntries})
-_parseSyncStateJson(String raw) {
-  final decoded = jsonDecode(raw);
-  if (decoded is! Map<String, Object?>) {
-    throw const FormatException('sync_state.json root must be a JSON object.');
-  }
-  final rawSchema = decoded['schemaVersion'];
-  if (rawSchema != null &&
-      (rawSchema is! num || !rawSchema.isFinite || rawSchema.toInt() <= 0)) {
-    throw const FormatException(
-      'sync_state.json has invalid "schemaVersion" field.',
-    );
-  }
-  final rawNotebooks = decoded['notebooks'];
-  if (rawNotebooks is! Map<String, Object?>) {
-    throw const FormatException(
-      'sync_state.json missing valid "notebooks" map.',
-    );
-  }
-  final result = <String, NotebookManifest>{};
-  final skipped = <String>[];
-  for (final entry in rawNotebooks.entries) {
-    final value = entry.value;
-    if (value is! Map<String, Object?>) {
-      skipped.add('${entry.key}: expected JSON object');
-      continue;
-    }
-    try {
-      final manifest = NotebookManifest.fromJson(value);
-      result[manifest.notebookId] = manifest;
-    } on Object catch (e) {
-      skipped.add('${entry.key}: $e');
-    }
-  }
-  return (manifests: result, skippedEntries: skipped);
-}
-
-String _encodeSyncStateJson(Map<String, NotebookManifest> manifests) {
-  final sortedIds = manifests.keys.toList()..sort();
-  return const JsonEncoder.withIndent('  ').convert(<String, Object?>{
-    'schemaVersion': 1,
-    'notebooks': <String, Object?>{
-      for (final id in sortedIds) id: manifests[id]!.toJson(),
-    },
-  });
 }
 
 void _verifyAndValidateInkSync({

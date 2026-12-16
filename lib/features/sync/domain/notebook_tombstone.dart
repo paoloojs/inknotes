@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../../library/data/page_storage_service.dart';
 
@@ -349,11 +351,19 @@ final class NotebookTombstone {
 /// Atomic local store for notebook deletion tombstones persisted in
 /// `<root>/sync_tombstones.json` (strictly local alongside `sync_state.json`).
 final class NotebookTombstoneStore {
-  NotebookTombstoneStore({required this._storage, Uuid? uuid})
-    : _uuid = uuid ?? const Uuid();
+  NotebookTombstoneStore({
+    required this._storage,
+    Uuid? uuid,
+    LocalLogService? logger,
+    DateTime Function()? clock,
+  }) : _uuid = uuid ?? const Uuid(),
+       _logger = logger ?? LocalLogService.instance,
+       _clock = clock ?? DateTime.now;
 
   final PageStorageService _storage;
   final Uuid _uuid;
+  final LocalLogService _logger;
+  final DateTime Function() _clock;
   Future<void> _writeChain = Future<void>.value();
 
   Future<T> _serialized<T>(Future<T> Function() action) {
@@ -379,16 +389,12 @@ final class NotebookTombstoneStore {
     try {
       final raw = await file.readAsString();
       if (raw.trim().isEmpty) {
-        return (
-          deviceId: _uuid.v4(),
-          tombstones: <String, NotebookTombstone>{},
-        );
+        throw const FormatException('sync_tombstones.json is empty.');
       }
       final decoded = jsonDecode(raw);
       if (decoded is! Map<String, Object?>) {
-        return (
-          deviceId: _uuid.v4(),
-          tombstones: <String, NotebookTombstone>{},
+        throw const FormatException(
+          'sync_tombstones.json root must be a JSON object.',
         );
       }
       final rawDeviceId = decoded['deviceId'];
@@ -397,23 +403,101 @@ final class NotebookTombstoneStore {
           : _uuid.v4();
 
       final tombstones = <String, NotebookTombstone>{};
+      final skippedEntries = <String>[];
       final rawMap = decoded['tombstones'];
+      if (rawMap != null && rawMap is! Map<String, Object?>) {
+        throw const FormatException(
+          'sync_tombstones.json has invalid "tombstones" field.',
+        );
+      }
       if (rawMap is Map<String, Object?>) {
         for (final entry in rawMap.entries) {
           final value = entry.value;
-          if (value is! Map<String, Object?>) continue;
+          if (value is! Map<String, Object?>) {
+            skippedEntries.add('${entry.key}: expected JSON object');
+            continue;
+          }
           try {
             final parsed = NotebookTombstone.fromJson(value);
             tombstones[parsed.notebookId] = parsed;
-          } on FormatException {
-            // Skip malformed tombstone entry without breaking valid records.
+          } on FormatException catch (e) {
+            skippedEntries.add('${entry.key}: ${e.message}');
           }
         }
       }
+      if (skippedEntries.isNotEmpty) {
+        final quarantinedPath = await _quarantineCorruptFile(file);
+        await _writeSnapshot(deviceId, tombstones);
+        _logger.log(
+          'Skipped ${skippedEntries.length} corrupt tombstone entr(ies) in '
+          'sync_tombstones.json (quarantined original as '
+          '${quarantinedPath != null ? p.basename(quarantinedPath) : 'unavailable'}).',
+          level: LogLevel.warn,
+          source: 'NotebookTombstoneStore',
+        );
+      }
       return (deviceId: deviceId, tombstones: tombstones);
-    } on Object {
+    } on Object catch (e, st) {
+      _logger.recordError(e, st, context: 'NotebookTombstoneStore');
+      final quarantinedPath = await _quarantineCorruptFile(file);
+      _logger.log(
+        'Corrupt sync_tombstones.json quarantined as '
+        '${quarantinedPath != null ? p.basename(quarantinedPath) : 'unavailable'}; '
+        'falling back to empty tombstone store.',
+        level: LogLevel.warn,
+        source: 'NotebookTombstoneStore',
+      );
       return (deviceId: _uuid.v4(), tombstones: <String, NotebookTombstone>{});
     }
+  }
+
+  Future<String?> _quarantineCorruptFile(File file) async {
+    if (!await file.exists()) return null;
+    final stamp = _formatQuarantineStamp(_clock().toUtc());
+    var candidatePath = '${file.path}.corrupt.$stamp';
+    var counter = 1;
+    while (await File(candidatePath).exists()) {
+      candidatePath = '${file.path}.corrupt.$stamp.$counter';
+      counter++;
+    }
+    final quarantineFile = File(candidatePath);
+    try {
+      await file.rename(quarantineFile.path);
+      return quarantineFile.path;
+    } on FileSystemException catch (renameErr, renameSt) {
+      _logger.recordError(
+        renameErr,
+        renameSt,
+        context: 'NotebookTombstoneStore.quarantine.rename',
+      );
+      try {
+        await file.copy(quarantineFile.path);
+        try {
+          await file.delete();
+        } on FileSystemException catch (delErr, delSt) {
+          _logger.recordError(
+            delErr,
+            delSt,
+            context: 'NotebookTombstoneStore.quarantine.delete',
+          );
+        }
+        return quarantineFile.path;
+      } on Object catch (copyErr, copySt) {
+        _logger.recordError(
+          copyErr,
+          copySt,
+          context: 'NotebookTombstoneStore.quarantine.copy',
+        );
+        return null;
+      }
+    }
+  }
+
+  static String _formatQuarantineStamp(DateTime utc) {
+    String pad(int value, int width) => value.toString().padLeft(width, '0');
+    return '${pad(utc.year, 4)}${pad(utc.month, 2)}${pad(utc.day, 2)}'
+        'T${pad(utc.hour, 2)}${pad(utc.minute, 2)}${pad(utc.second, 2)}'
+        '${pad(utc.millisecond, 3)}Z';
   }
 
   Future<void> _writeSnapshot(
