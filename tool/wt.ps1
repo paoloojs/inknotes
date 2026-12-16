@@ -1,0 +1,71 @@
+#!/usr/bin/env pwsh
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true, Position = 0)]
+    [ValidateSet("new", "list", "remove", "prune")]
+    [string]$Action,
+
+    [Parameter(Position = 1)]
+    [string]$Branch,
+
+    [Parameter(Position = 2)]
+    [string]$Base = "main"
+)
+
+$ErrorActionPreference = "Stop"
+$RepoRoot = (git rev-parse --show-toplevel).Trim()
+$WtRoot = Join-Path (Split-Path $RepoRoot -Parent) "inknotes-wt"
+
+function Get-Slug([string]$Name) {
+    return ($Name -replace '[^a-zA-Z0-9._-]', '-')
+}
+
+switch ($Action) {
+    "new" {
+        if (-not $Branch) { throw "Specifica il nome del branch: .\tool\wt.ps1 new f0/docs-ci" }
+        $Slug = Get-Slug $Branch
+        $TargetDir = Join-Path $WtRoot $Slug
+
+        if (-not (Test-Path $WtRoot)) { New-Item -ItemType Directory -Path $WtRoot | Out-Null }
+
+        $BranchExists = git show-ref --verify --quiet "refs/heads/$Branch"; $ExistsCode = $LASTEXITCODE
+        if ($ExistsCode -eq 0) {
+            git worktree add $TargetDir $Branch
+        } else {
+            git worktree add -b $Branch $TargetDir $Base
+        }
+
+        # Copia opzionale di file locali non tracciati (es. firma debug/locale)
+        $LocalKeyProps = Join-Path $RepoRoot "android/key.properties"
+        if (Test-Path $LocalKeyProps) {
+            Copy-Item $LocalKeyProps (Join-Path $TargetDir "android/key.properties") -Force
+        }
+
+        Push-Location $TargetDir
+        try {
+            Write-Host "Running flutter pub get in $TargetDir..." -ForegroundColor Cyan
+            flutter pub get
+        } finally {
+            Pop-Location
+        }
+
+        Write-Host "`nWorktree pronto: $TargetDir" -ForegroundColor Green
+        Write-Host "Aprilo in Antigravity (o usa New Worktree Mode puntando a questo branch)." -ForegroundColor Yellow
+    }
+
+    "list" {
+        git worktree list
+    }
+
+    "remove" {
+        if (-not $Branch) { throw "Specifica il branch da rimuovere: .\tool\wt.ps1 remove f0/docs-ci" }
+        $Slug = Get-Slug $Branch
+        $TargetDir = Join-Path $WtRoot $Slug
+        git worktree remove $TargetDir
+        Write-Host "Worktree rimosso: $TargetDir (il branch '$Branch' esiste ancora in locale; usa 'git branch -d $Branch' dopo il merge)." -ForegroundColor Green
+    }
+
+    "prune" {
+        git worktree prune -v
+    }
+}
