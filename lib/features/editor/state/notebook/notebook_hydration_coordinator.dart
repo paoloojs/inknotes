@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../../../core/ink_engine/ink_engine.dart';
+import '../../../../core/logging/local_log_service.dart';
 import '../../../library/data/library_repository.dart';
 import '../../../library/data/page_storage_service.dart';
 import '../../../library/data/pdf_password_store.dart';
@@ -66,6 +67,8 @@ final class NotebookHydrationCoordinator {
   final Map<String, Future<void>> _inFlightHydrations =
       <String, Future<void>>{};
   final Set<String> _hydratingPageIds = <String>{};
+  final Set<String> _metadataLoadedPageIds = <String>{};
+  Future<void>? _inFlightMetadataLoad;
   bool _isCoordinatorDisposed = false;
 
   bool isHydrating(String pageId) => _hydratingPageIds.contains(pageId);
@@ -326,6 +329,69 @@ final class NotebookHydrationCoordinator {
     }
   }
 
+  /// Loads only `.json` sidecar metadata (`outlineTitle`, `isBookmarked`,
+  /// `rotationQuarterTurns`, conflict flags) for every unhydrated page without
+  /// reading any `.ink` stroke payloads or flipping `isHydrated`.
+  Future<void> ensureAllPageMetadataLoaded({
+    required List<EditorPageSession> pages,
+    required String? notebookId,
+    required LibraryRepository? repository,
+    required bool Function() isDisposed,
+    required VoidCallback onMetadataChanged,
+  }) {
+    if (notebookId == null ||
+        repository == null ||
+        _isCoordinatorDisposed ||
+        isDisposed()) {
+      return Future<void>.value();
+    }
+    final existing = _inFlightMetadataLoad;
+    if (existing != null) return existing;
+
+    final future = () async {
+      var anyChanged = false;
+      try {
+        for (var i = 0; i < pages.length; i++) {
+          if (_isCoordinatorDisposed || isDisposed()) return;
+          final page = pages[i];
+          if (page.isHydrated || _metadataLoadedPageIds.contains(page.id)) {
+            continue;
+          }
+          try {
+            final sidecar = await repository.loadPageSidecar(
+              notebookId: notebookId,
+              pageId: page.id,
+            );
+            if (_isStaleOrDisposed(page, pages, isDisposed)) continue;
+            _metadataLoadedPageIds.add(page.id);
+            if (!page.isHydrated) {
+              final changed = runWhileHydrating(
+                page.id,
+                () => page.applySidecarMetadataOnly(sidecar),
+              );
+              if (changed) anyChanged = true;
+            }
+          } catch (e, st) {
+            LocalLogService.instance.recordError(
+              e,
+              st,
+              context:
+                  'NotebookHydrationCoordinator.ensureAllPageMetadataLoaded(${page.id})',
+            );
+          }
+        }
+        if (anyChanged && !_isCoordinatorDisposed && !isDisposed()) {
+          onMetadataChanged();
+        }
+      } finally {
+        _inFlightMetadataLoad = null;
+      }
+    }();
+
+    _inFlightMetadataLoad = future;
+    return future;
+  }
+
   /// Forces hydration of every unhydrated page (required before full-notebook
   /// PDF export so annotations on unvisited pages are always included).
   Future<void> ensureAllPagesLoaded({
@@ -373,6 +439,8 @@ final class NotebookHydrationCoordinator {
   void dispose() {
     _isCoordinatorDisposed = true;
     _inFlightHydrations.clear();
+    _metadataLoadedPageIds.clear();
+    _inFlightMetadataLoad = null;
     _pageRecordsById.clear();
   }
 }

@@ -186,10 +186,37 @@ final class EditorPageSession {
     conflictSourcePageIndex: conflictSourcePageIndex,
   );
 
+  /// Applies persisted sidecar metadata (`rotationQuarterTurns`,
+  /// `isBookmarked`, `outlineTitle`, conflict flags) without hydrating `.ink`
+  /// strokes, page objects, or flipping [isHydrated].
+  bool applySidecarMetadataOnly(PageSidecarData sidecar) {
+    var metadataChanged = false;
+    if (rotationQuarterTurns == 0 && sidecar.rotationQuarterTurns != 0) {
+      rotationQuarterTurns = sidecar.rotationQuarterTurns % 4;
+      metadataChanged = true;
+    }
+    if (!isBookmarked && sidecar.isBookmarked) {
+      isBookmarked = true;
+      metadataChanged = true;
+    }
+    if (!hasOutlineTitle && sidecar.hasOutlineTitle) {
+      outlineTitle = sidecar.outlineTitle!.trim();
+      metadataChanged = true;
+    }
+    if (!isConflictCopy && sidecar.isConflictCopy) {
+      isConflictCopy = true;
+      metadataChanged = true;
+    }
+    if (conflictSourcePageIndex == null &&
+        sidecar.conflictSourcePageIndex != null) {
+      conflictSourcePageIndex = sidecar.conflictSourcePageIndex;
+      metadataChanged = true;
+    }
+    return metadataChanged;
+  }
+
   /// Hydrates a lazily-loaded page from disk (`.ink` + `.json` sidecar) without
   /// pushing to Undo history or losing any concurrent in-memory edits.
-  /// Returns true if page geometry/metadata (`rotationQuarterTurns`,
-  /// `isBookmarked`, or `outlineTitle`) changed.
   bool hydrateFromStorage({
     required Iterable<Stroke> strokes,
     required PageSidecarData sidecar,
@@ -201,35 +228,8 @@ final class EditorPageSession {
       canvasController.hydrateInitialStrokes(strokes);
     }
 
-    var metadataChanged = false;
-    var sidecarChanged = false;
-
-    if (rotationQuarterTurns == 0 && sidecar.rotationQuarterTurns != 0) {
-      rotationQuarterTurns = sidecar.rotationQuarterTurns % 4;
-      metadataChanged = true;
-      sidecarChanged = true;
-    }
-    if (!isBookmarked && sidecar.isBookmarked) {
-      isBookmarked = true;
-      metadataChanged = true;
-      sidecarChanged = true;
-    }
-    if (!hasOutlineTitle && sidecar.hasOutlineTitle) {
-      outlineTitle = sidecar.outlineTitle!.trim();
-      metadataChanged = true;
-      sidecarChanged = true;
-    }
-    if (!isConflictCopy && sidecar.isConflictCopy) {
-      isConflictCopy = true;
-      metadataChanged = true;
-      sidecarChanged = true;
-    }
-    if (conflictSourcePageIndex == null &&
-        sidecar.conflictSourcePageIndex != null) {
-      conflictSourcePageIndex = sidecar.conflictSourcePageIndex;
-      metadataChanged = true;
-      sidecarChanged = true;
-    }
+    final metadataChanged = applySidecarMetadataOnly(sidecar);
+    var sidecarChanged = metadataChanged;
     for (final obj in sidecar.objects) {
       if (_objects.every((existing) => existing.id != obj.id)) {
         _objects.add(obj);

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import 'package:pdfrx/pdfrx.dart';
 
+import '../../../core/logging/local_log_service.dart';
 import '../../library/data/library_repository.dart';
 import '../../library/domain/notebook.dart';
 import '../state/notebook_editor_controller.dart';
@@ -116,11 +117,13 @@ final class NotebookSearchResult {
 /// 3. Sticky notes (`StickyNotePageObject`)
 /// 4. Embedded PDF page text (`PdfPage.loadText` via `pdfrx`, cached per page)
 final class NotebookSearchService {
-  NotebookSearchService({this.pdfTextExtractor});
+  NotebookSearchService({this.pdfTextExtractor, LocalLogService? logger})
+    : _logger = logger ?? LocalLogService.instance;
 
   /// Optional override for extracting text from a PDF page (used in tests or
   /// custom backends when native PDFium is not mounted).
   final Future<String?> Function(EditorPageSession page)? pdfTextExtractor;
+  final LocalLogService _logger;
 
   static const int _maxCachedPdfPages = 160;
   final Map<String, String> _pdfTextCache = <String, String>{};
@@ -147,6 +150,12 @@ final class NotebookSearchService {
     final lowerQuery = trimmed.toLowerCase();
     final results = <NotebookSearchResult>[];
     final pages = notebook.pages;
+    final pdfOutlineByPage = <int, List<NotebookOutlineItem>>{};
+    for (final item in notebook.pdfOutlineItems) {
+      pdfOutlineByPage
+          .putIfAbsent(item.pageIndex, () => <NotebookOutlineItem>[])
+          .add(item);
+    }
 
     for (var i = 0; i < pages.length; i++) {
       if (isCancelled?.call() ?? false) {
@@ -160,8 +169,9 @@ final class NotebookSearchService {
         return const <NotebookSearchResult>[];
       }
 
-      // 1. Manual outline title
+      // 1a. Manual outline title
       final outline = sidecar.outlineTitle;
+      final normalizedManualOutline = outline?.trim().toLowerCase();
       if (outline != null && outline.trim().isNotEmpty) {
         _collectMatches(
           sourceText: outline,
@@ -173,6 +183,30 @@ final class NotebookSearchService {
           maxResults: maxResults,
           maxPerSource: 1,
         );
+      }
+
+      // 1b. Embedded PDF outline entries mapped to this page (zero hydration)
+      final pdfOutlineEntries = pdfOutlineByPage[i];
+      if (pdfOutlineEntries != null) {
+        for (final entry in pdfOutlineEntries) {
+          if (results.length >= maxResults) break;
+          final title = entry.title.trim();
+          if (title.isEmpty) continue;
+          if (normalizedManualOutline != null &&
+              title.toLowerCase() == normalizedManualOutline) {
+            continue;
+          }
+          _collectMatches(
+            sourceText: title,
+            lowerQuery: lowerQuery,
+            pageIndex: i,
+            pageId: page.id,
+            kind: NotebookSearchMatchKind.outlineTitle,
+            out: results,
+            maxResults: maxResults,
+            maxPerSource: 1,
+          );
+        }
       }
 
       // 2. Text boxes, sticky notes, equations & internal links
@@ -258,7 +292,16 @@ final class NotebookSearchService {
   Future<String?> _loadPdfPageText(EditorPageSession page) async {
     final extractor = pdfTextExtractor;
     if (extractor != null) {
-      return extractor(page);
+      try {
+        return await extractor(page);
+      } catch (e, st) {
+        _logger.recordError(
+          e,
+          st,
+          context: 'NotebookSearchService._loadPdfPageText',
+        );
+        return null;
+      }
     }
     if (!page.hasPdf) return null;
     final doc = page.pdfDocument!;
@@ -278,7 +321,12 @@ final class NotebookSearchService {
       }
       _pdfTextCache[cacheKey] = text;
       return text;
-    } catch (_) {
+    } catch (e, st) {
+      _logger.recordError(
+        e,
+        st,
+        context: 'NotebookSearchService._loadPdfPageText',
+      );
       return null;
     }
   }

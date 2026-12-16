@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/logging/local_log_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
@@ -66,7 +67,18 @@ class _PageThumbnailsDrawerState extends State<PageThumbnailsDrawer> {
     if (_activeTab == tab) return;
     setState(() => _activeTab = tab);
     if (tab == EditorSidebarTab.outline || tab == EditorSidebarTab.bookmarks) {
-      unawaited(widget.notebookController.ensureAllPagesLoaded());
+      unawaited(
+        widget.notebookController.ensureAllPageMetadataLoaded().catchError((
+          Object e,
+          StackTrace st,
+        ) {
+          LocalLogService.instance.recordError(
+            e,
+            st,
+            context: 'PageThumbnailsDrawer._selectTab',
+          );
+        }),
+      );
     }
   }
 

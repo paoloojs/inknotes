@@ -511,6 +511,18 @@ final class NotebookEditorController extends ChangeNotifier {
     onPageCorrupted: _handlePageCorrupted,
   );
 
+  /// Loads `.json` sidecar metadata (`outlineTitle`, `isBookmarked`,
+  /// `rotationQuarterTurns`, conflict flags) for all unhydrated pages without
+  /// loading `.ink` strokes into RAM.
+  Future<void> ensureAllPageMetadataLoaded() =>
+      _hydration.ensureAllPageMetadataLoaded(
+        pages: _pages,
+        notebookId: notebookId,
+        repository: _repository,
+        isDisposed: () => _isDisposed,
+        onMetadataChanged: _onHydrationMetadataChanged,
+      );
+
   /// Forces hydration of every unhydrated page (required before full-notebook
   /// PDF export so annotations on unvisited pages are always included).
   Future<void> ensureAllPagesLoaded() => _hydration.ensureAllPagesLoaded(
