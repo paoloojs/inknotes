@@ -47,6 +47,12 @@ jobs:
       - name: Generate localizations
         run: flutter gen-l10n
 
+      - name: Verify clean l10n codegen
+        run: git diff --ignore-cr-at-eol --exit-code -- lib/l10n/
+
+      - name: Verify docs, schema, and l10n sync
+        run: dart run tool/check_docs_sync.dart
+
       # Advisory until a dedicated formatting pass is approved (126/150 files
       # currently differ under Dart 3.14 formatting, including locked files
       # under lib/core/ink_engine/pipeline/). Remove continue-on-error once

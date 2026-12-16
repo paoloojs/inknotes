@@ -13,9 +13,12 @@ By default, InkNotes stores data under `<ApplicationSupportDir>/ink_notes/` (res
 ├── library.sqlite                             # Drift SQLite database (strictly local, never synced)
 ├── preferences.json                           # Editor tool & UI preferences (version 1)
 ├── settings.json                              # App theme mode (dark / light / system)
-├── sync_preferences.json                      # Opt-in sync provider config (no passwords/tokens)
+├── sync_preferences.json                      # Opt-in sync provider config (no secrets; stored in SecureCredentialStore)
 ├── sync_state.json                            # Last-synced base manifests for 3-way merge (local)
 ├── sync_tombstones.json                       # Local persistent deletion tombstones (local)
+├── logs/
+│   ├── inknotes.log                           # Active local diagnostic log (max 1 MiB, paths redacted on export)
+│   └── inknotes.log.1                         # Previous rotated diagnostic log (max 1 MiB)
 ├── backups/
 │   └── library_backup_<utcEpochMs>.sqlite     # Rotating online SQLite backups (max 5)
 └── notebooks/
@@ -67,19 +70,19 @@ Implemented in `lib/core/ink_engine/serialization/ink_binary_codec.dart` and wra
 
 - **On-disk wrapper:** Standard RFC 1950 ZLib stream (`ZLibCodec(level: 6)`).
 - **Empty / missing files:** A missing or 0-byte `.ink` file decodes to an empty stroke list (`[]`).
-- **Endianness:** All multi-byte integers (`uint16`, `uint32`, `int32`) and IEEE-754 floating-point values (`float32`) inside the uncompressed `INK1` payload are **little-endian**.
+- **Endianness:** All multi-byte integers (`uint16`, `uint32`, `int32`, `int64`) and IEEE-754 floating-point values (`float32`) inside the uncompressed `INK1` payload are **little-endian**.
 
 ### 2.2 Payload Header (10 bytes)
 
 | Offset | Size | Type | Field | Description |
 | :---: | :---: | :--- | :--- | :--- |
 | `0` | 4 | `uint8[4]` | `magic` | ASCII `"INK1"` (`0x49 0x4E 0x4B 0x31`) |
-| `4` | 2 | `uint16` | `version` | Schema version: `1`, `2`, or `3` (`currentVersion = 3`) |
+| `4` | 2 | `uint16` | `version` | Schema version: `1`, `2`, `3`, or `4` (`currentVersion = 4`) |
 | `6` | 4 | `uint32` | `strokeCount` | Number of stroke records that follow |
 
 ### 2.3 Stroke Record (repeated `strokeCount` times)
 
-Each stroke record consists of a variable-length UTF-8 ID, fixed-size style/metadata fields (30 bytes in v1, 31 bytes in v2, 35 bytes in v3), and a packed array of `ptCount` points.
+Each stroke record consists of a variable-length UTF-8 ID, fixed-size style/metadata fields (30 bytes in v1, 31 bytes in v2, 35 bytes in v3/v4), a packed array of `ptCount` points, and (in v4+) an optional compact timestamp section.
 
 | Order | Size | Type | Field | Version | Description |
 | :---: | :---: | :--- | :--- | :---: | :--- |
@@ -97,6 +100,7 @@ Each stroke record consists of a variable-length UTF-8 ID, fixed-size style/meta
 | 12 | 4 | `int32` | `zIndex` | v1+ | Signed rendering order index |
 | 13 | 4 | `uint32` | `ptCount` | v1+ | Number of `StrokePoint` entries that follow |
 | 14 | `20 * ptCount` | `Point[]` | `points` | v1+ | Packed point records (20 bytes each) |
+| 15 | variable (`0` if unset) | `bytes` | `timestamps` | **v4+** | Optional compact `timestampMicros` block present only when `_flagHasTimestamps` (bit 3) is set and `ptCount > 0` |
 
 #### `toolType` Enum Ordinals (Append-Only)
 
@@ -117,7 +121,8 @@ Unknown out-of-range ordinals are clamped to `[0, InkToolType.values.length - 1]
 | 0 | `0x01` | `simulatePressure` | v1+ | Derive pressure from velocity when hardware pressure is absent |
 | 1 | `0x02` | `colorFollowsTheme` | v2+ | Render adaptive dark ink on light paper and light ink on dark paper (`false` in v1) |
 | 2 | `0x04` | `isUniformShape` | v3+ | Hold-to-Shape constant-width primitive with round caps/joins and no tapering (`false` in v1/v2) |
-| 3–7 | `0xF8` | *reserved* | — | Written as `0` |
+| 3 | `0x08` | `hasTimestamps` (`_flagHasTimestamps`) | **v4+** | Stroke carries the optional trailing per-point `timestampMicros` section (`false` in v1–v3, or when all points have `timestampMicros == 0` / `ptCount == 0`) |
+| 4–7 | `0xF0` | *reserved* | — | Written as `0` |
 
 ### 2.4 Point Record (`20` bytes per point)
 
@@ -131,12 +136,19 @@ Points are stored as raw little-endian `float32` 5-tuples without delta encoding
 | `+12` | 4 | `float32` | `tiltX` | Stylus tilt component (`PointerEvent.tilt`) |
 | `+16` | 4 | `float32` | `tiltY` | Stylus orientation/tilt component (`PointerEvent.orientation`) |
 
-> **Note on timestamps:** `StrokePoint.timestampMicros` is used only at runtime during active stroke capture (for One-Euro `dt` and velocity estimation) and is **not** persisted in `.ink` files (decoded points have `timestampMicros = 0`).
+#### Optional `v4` Timestamp Section (`_flagHasTimestamps = 1 << 3`)
+
+When `version >= 4`, `_flagHasTimestamps` (`0x08`) is set in `flags`, and `ptCount > 0`, a compact per-point `timestampMicros` block immediately follows the `20 * ptCount` point float payload:
+
+1. **`baseTimestamp` (`int64`, 8 bytes LE):** `points[0].timestampMicros`.
+2. **`deltas` (`ptCount - 1` entries, ZigZag + unsigned LEB128 varint):** For each point `i` in `1..ptCount-1`, `delta = points[i].timestampMicros - points[i - 1].timestampMicros` is ZigZag-encoded (`(delta << 1) ^ (delta >> 63)`) and serialized as an unsigned LEB128 64-bit varint (1–10 bytes; at bit shift 63, continuation bit `0x80` must be clear and byte value `<= 1`).
+
+When all points in a stroke have `timestampMicros == 0` (or `ptCount == 0`), `_flagHasTimestamps` is cleared and the timestamp section is omitted with **0 bytes overhead**. Legacy v1–v3 files decode with `timestampMicros = 0`.
 
 ### 2.5 Decoder Hardening & Backwards-Compatibility Rules
 
-- **Strict validation:** `InkBinaryCodec.decode` validates minimum header size (`>= 10` bytes), exact `"INK1"` magic bytes, supported version (`1..currentVersion`), upper bounds on `strokeCount` and `ptCount` against remaining payload bytes, finite/bounded `float32` values, and per-field byte availability. Malformed or truncated payloads throw `FormatException`. `InkBinaryCodec.decompressZlibBounded` enforces a `128 MB` (`maxDecompressedBytes`) safety limit and throws a dedicated `InkPayloadTooLargeException` when exceeded.
-- **Additive evolution:** `InkBinaryCodec` always decodes v1, v2, and v3 losslessly. Future schema additions must increment `currentVersion`, guard new fields behind `version >= N` checks with sensible defaults for older files, and preserve all legacy readers intact.
+- **Strict validation:** `InkBinaryCodec.decode` validates minimum header size (`>= 10` bytes), exact `"INK1"` magic bytes, supported version (`1..currentVersion`), upper bounds on `strokeCount` and `ptCount` against remaining payload bytes (including the `ptCount * 21 + 7` minimum byte bound when `hasTimestamps` is set), finite/bounded `float32` values, well-formed LEB128 timestamp varints, and per-field byte availability. Malformed or truncated payloads throw `FormatException`. `InkBinaryCodec.decompressZlibBounded` enforces a `128 MB` (`maxDecompressedBytes`) safety limit and throws a dedicated `InkPayloadTooLargeException` when exceeded.
+- **Additive evolution:** `InkBinaryCodec` always decodes v1, v2, v3, and v4 losslessly. Future schema additions must increment `currentVersion`, guard new fields behind `version >= N` checks with sensible defaults for older files, and preserve all legacy readers intact.
 
 ---
 
@@ -230,15 +242,20 @@ Accepted values are `"dark"` (default), `"light"`, and `"system"`.
 
 ## 6. Local SQLite Database (`library.sqlite`) & Rotating Backups
 
-### 6.1 Drift Schema (`schemaVersion = 2`)
+### 6.1 Drift Schema (`schemaVersion = 4`)
 
-Defined in `lib/features/library/data/local_database.dart` with `PRAGMA foreign_keys = ON;` and two indexes (`idx_pages_notebook_order` on `(notebook_id, page_index)` and `idx_notebooks_folder` on `(folder_id, updated_at)`):
+Defined in `lib/features/library/data/local_database.dart` with `PRAGMA foreign_keys = ON;` and three indexes (`idx_pages_notebook_order` on `(notebook_id, page_index)`, `idx_notebooks_folder` on `(folder_id, updated_at)`, and `idx_folders_parent` on `(parent_id)`):
 
 | Table | Primary Key | Key Columns |
 | :--- | :--- | :--- |
-| **`folders`** | `id` (`TEXT`) | `parent_id`, `name`, `color_argb`, `created_at`, `updated_at`, `deleted_at` (nullable soft-delete) |
-| **`notebooks`** | `id` (`TEXT`) | `folder_id`, `title`, `notebook_type` (`'notebook'` / `'whiteboard'`, added in v2), `cover_color_argb`, `default_template`, `default_background`, `source_pdf_rel_path`, `is_favorite`, `created_at`, `updated_at`, `deleted_at` |
-| **`pages`** | `id` (`TEXT`) | `notebook_id`, `page_index`, `width_pt` (default `595.0`), `height_pt` (default `842.0`), `template_type`, `background_type`, `pdf_page_number` (1-based, nullable), `ink_file_rel_path` (POSIX relative path), `created_at`, `updated_at`, `deleted_at` |
+| **`folders`** | `id` (`TEXT`) | `parent_id` (`REFERENCES folders(id) ON DELETE SET NULL`), `name`, `color_argb`, `created_at`, `updated_at`, `deleted_at` (nullable soft-delete) |
+| **`notebooks`** | `id` (`TEXT`) | `folder_id` (`REFERENCES folders(id) ON DELETE SET NULL`), `title`, `notebook_type` (`'notebook'` / `'whiteboard'`, added in v2), `cover_color_argb`, `default_template`, `default_background`, `source_pdf_rel_path`, `is_favorite`, `is_pinned` (added in v3), `created_at`, `updated_at`, `deleted_at` |
+| **`pages`** | `id` (`TEXT`) | `notebook_id` (`REFERENCES notebooks(id) ON DELETE CASCADE`), `page_index`, `width_pt` (default `595.0`), `height_pt` (default `842.0`), `template_type`, `background_type`, `pdf_page_number` (1-based, nullable), `ink_file_rel_path` (POSIX relative path), `created_at`, `updated_at`, `deleted_at` |
+
+#### Migration History
+- **v2:** Added `notebooks.notebook_type` (default `'notebook'`).
+- **v3:** Added `notebooks.is_pinned` (default `false`).
+- **v4:** Sanitized any legacy dangling references (`folders.parent_id`, `notebooks.folder_id`, orphan `pages` rows without deleting on-disk files), rebuilt `folders`, `notebooks`, and `pages` in parent-first topological order via `TableMigration` to enforce real SQLite `REFERENCES` / `ON DELETE` foreign-key constraints, added `idx_folders_parent`, and enabled post-upgrade `PRAGMA foreign_key_check` logging.
 
 All schema upgrades must remain strictly additive and non-destructive.
 
