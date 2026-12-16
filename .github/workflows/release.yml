@@ -322,6 +322,9 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
       - name: Set up Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
@@ -366,10 +369,27 @@ jobs:
           fi
 
       - name: Build Android arm64-v8a Release APK
+        shell: bash
         env:
           INKNOTES_GDRIVE_CLIENT_ID: ${{ secrets.INKNOTES_GDRIVE_CLIENT_ID }}
           INKNOTES_GDRIVE_CLIENT_SECRET: ${{ secrets.INKNOTES_GDRIVE_CLIENT_SECRET }}
-        run: flutter build apk --release --target-platform android-arm64 "--dart-define=INKNOTES_GDRIVE_CLIENT_ID=${INKNOTES_GDRIVE_CLIENT_ID}" "--dart-define=INKNOTES_GDRIVE_CLIENT_SECRET=${INKNOTES_GDRIVE_CLIENT_SECRET}"
+        run: |
+          set -euo pipefail
+          max_attempts=3
+          for attempt in $(seq 1 "${max_attempts}"); do
+            echo "Building Android arm64-v8a release APK (attempt ${attempt}/${max_attempts})..."
+            if flutter build apk --release --target-platform android-arm64 \
+              "--dart-define=INKNOTES_GDRIVE_CLIENT_ID=${INKNOTES_GDRIVE_CLIENT_ID}" \
+              "--dart-define=INKNOTES_GDRIVE_CLIENT_SECRET=${INKNOTES_GDRIVE_CLIENT_SECRET}"; then
+              exit 0
+            fi
+            if [[ "${attempt}" -lt "${max_attempts}" ]]; then
+              echo "::warning::flutter build apk --release failed on attempt ${attempt}/${max_attempts} (e.g., transient Maven Central HTTP 429); retrying in 20s..."
+              sleep 20
+            fi
+          done
+          echo "::error::flutter build apk --release failed after ${max_attempts} attempts."
+          exit 1
 
       - name: Clean up Android signing material
         if: always()

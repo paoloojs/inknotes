@@ -292,6 +292,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
       - name: Set up Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
@@ -306,7 +309,22 @@ jobs:
         run: flutter gen-l10n
 
       - name: Build Android APK (debug)
-        run: flutter build apk --debug
+        shell: bash
+        run: |
+          set -euo pipefail
+          max_attempts=3
+          for attempt in $(seq 1 "${max_attempts}"); do
+            echo "Building Android debug APK (attempt ${attempt}/${max_attempts})..."
+            if flutter build apk --debug; then
+              exit 0
+            fi
+            if [[ "${attempt}" -lt "${max_attempts}" ]]; then
+              echo "::warning::flutter build apk --debug failed on attempt ${attempt}/${max_attempts} (e.g., transient Maven Central HTTP 429); retrying in 20s..."
+              sleep 20
+            fi
+          done
+          echo "::error::flutter build apk --debug failed after ${max_attempts} attempts."
+          exit 1
 
   build-desktop:
     name: Build Desktop (${{ matrix.os }})
