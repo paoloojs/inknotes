@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-16
+
+### Added
+
+- **`INK1 v4` Binary Stroke Format:** compact per-point `timestampMicros` encoding (8-byte `int64` base timestamp + ZigZag LEB128 deltas, zero overhead when timestamps are absent) with full backward compatibility for `v1`–`v3` payloads.
+- **Secure Sync Credential Storage:** platform-native `SecureCredentialStore` (`flutter_secure_storage` backed by Android Keystore, Windows DPAPI, macOS Keychain, and Linux SecretService) with automatic transparent migration of WebDAV/Google Drive credentials from legacy storage and a safe in-memory fallback with sanitized logging.
+- **Golden UI & Visual Regression Suite:** deterministic golden tests (`test/golden/`) with canonical Windows baselines covering page templates, writing tools, LaTeX STEM rendering, and library views.
+
+### Fixed
+
+- **Google Drive Network Resilience:** added exponential-backoff retry for transient `HttpException` connection aborts/resets/closures (`Software caused connection abort`, `Connection reset by peer`, `Broken pipe`) and `HandshakeException` in `GoogleDriveSyncProvider`.
+
+### Changed
+
+- **CI/Release Workflow Hardening:** non-blocking `macos-latest`, `workflow_dispatch`, Node 24 GitHub Actions (`setup-java` v5, `download-artifact` v8), Gradle dependency caching (`setup-gradle` v6.5.0), APK build retries against transient Maven Central `429` rate limits, and Windows-canonical golden test execution (`--exclude-tags golden` on Ubuntu).
+
 ## [0.9.3] - 2026-12-14
 
 ### Added
@@ -325,7 +341,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.3...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.4...HEAD
+[0.9.4]: https://github.com/paoloojs/inknotes/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/paoloojs/inknotes/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/paoloojs/inknotes/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/paoloojs/inknotes/compare/v0.9.0...v0.9.1

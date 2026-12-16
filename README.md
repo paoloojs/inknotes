@@ -1,7 +1,7 @@
 # InkNotes
 
 [![CI](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml/badge.svg)](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/Release-v0.9.3-2563EB)](https://github.com/paoloojs/inknotes/releases/tag/v0.9.3)
+[![Version](https://img.shields.io/badge/Release-v0.9.4-2563EB)](https://github.com/paoloojs/inknotes/releases/tag/v0.9.4)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Platforms](https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Android%20arm64%20%7C%20Linux%20x64%20%7C%20macOS-475569)](#platform-support)
