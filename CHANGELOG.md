@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-16
+
+### Added
+- Android Adaptive Icons (`mipmap-anydpi-v26`) with dark slate / blue InkNotes vector artwork and Material You monochrome layer.
+- `tool/check_docs_sync.dart` to enforce version, `FILE_FORMAT.md` schema, and ARB key parity in CI.
+- Blocking `test-gate` job (Ubuntu + Windows) in `.github/workflows/release.yml` and `ink_engine` benchmark smoke check in `.github/workflows/ci.yml`.
+- `.git-blame-ignore-revs` to keep `git blame` clean across the global formatting pass.
+
+### Changed
+- Aligned `README.md`, `ROADMAP.md`, `PRIVACY.md`, `SECURITY.md`, and `docs/FILE_FORMAT.md` with `INK1 v4`, Drift schema `v4`, `SecureCredentialStore`, and local redacted diagnostic logs.
+- Formatted all Dart files (`lib/`, `test/`, `tool/`) and enabled strict analyzer rules (`strict-casts`, `strict-inference`, `strict-raw-types`, `discarded_futures`, `avoid_dynamic_calls`, `prefer_final_locals`).
+- Consolidated the color picker into `lib/core/widgets/` and extracted `PopoverStepperSlider`.
+
+### Fixed
+- Stabilized the `.inkpack` Speed-Dial FAB import test under parallel `verify.ps1` execution.
+- Removed the orphan `sqlcipher_flutter_libs` rule from `android/app/proguard-rules.pro`.
+
 ## [0.9.4] - 2026-12-16
 
 ### Added
