@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
+import '../../../core/logging/local_log_service.dart';
 import '../../library/data/library_repository.dart';
 import '../../library/data/page_storage_service.dart';
 import '../../library/data/pdf_password_store.dart';
@@ -1023,8 +1024,12 @@ final class NotebookEditorController extends ChangeNotifier {
         _autosave.enqueue(() async {
           try {
             await repo.updatePageOrder(nbId, orderedIds);
-          } catch (e) {
-            debugPrint('Page reorder persist warning: $e');
+          } catch (e, st) {
+            LocalLogService.instance.recordError(
+              e,
+              st,
+              context: 'NotebookEditorController.reorderPage',
+            );
           }
         }),
       );

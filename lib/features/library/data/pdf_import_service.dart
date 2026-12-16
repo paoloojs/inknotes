@@ -55,6 +55,7 @@ final class PdfImportService {
         passwordProvider: passwordProvider,
       );
     } catch (_) {
+      // Intentional rollback-and-rethrow: clean up copied notebook files before propagating error.
       await _storage.deleteNotebookFiles(notebookId);
       rethrow;
     }

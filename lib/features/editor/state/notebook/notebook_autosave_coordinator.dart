@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/ink_engine/ink_engine.dart';
+import '../../../../core/logging/local_log_service.dart';
 import '../../../library/data/library_repository.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
@@ -82,8 +83,12 @@ final class NotebookAutosaveCoordinator {
     _saveChain = _saveChain.then((_) async {
       try {
         await task();
-      } catch (e) {
-        debugPrint('Save chain task warning: $e');
+      } catch (e, st) {
+        LocalLogService.instance.recordError(
+          e,
+          st,
+          context: 'NotebookAutosaveCoordinator.enqueue',
+        );
       }
     });
     return _saveChain;
@@ -167,8 +172,12 @@ final class NotebookAutosaveCoordinator {
     _saveChain = _saveChain.then((_) async {
       try {
         await repo.storage.saveLastOpenedPageIndex(nbId, currentIdx);
-      } catch (e) {
-        debugPrint('Session index save warning: $e');
+      } catch (e, st) {
+        LocalLogService.instance.recordError(
+          e,
+          st,
+          context: 'NotebookAutosaveCoordinator.saveLastOpenedPageIndex',
+        );
       }
     });
   }
@@ -362,7 +371,11 @@ final class NotebookAutosaveCoordinator {
             }
             hadFailure = true;
             _lastSaveError = '$e';
-            debugPrint('Silent autosave hydration error ($id): $e');
+            LocalLogService.instance.log(
+              'Silent autosave hydration error ($id): $e',
+              level: LogLevel.error,
+              source: 'NotebookAutosaveCoordinator',
+            );
           }
         }
         for (final entry in inkSnapshots.entries) {
@@ -385,7 +398,11 @@ final class NotebookAutosaveCoordinator {
             }
             hadFailure = true;
             _lastSaveError = '$e';
-            debugPrint('Silent autosave ink error ($pageId): $e');
+            LocalLogService.instance.log(
+              'Silent autosave ink error ($pageId): $e',
+              level: LogLevel.error,
+              source: 'NotebookAutosaveCoordinator',
+            );
           }
         }
         for (final entry in sidecarSnapshots.entries) {
@@ -408,7 +425,11 @@ final class NotebookAutosaveCoordinator {
             }
             hadFailure = true;
             _lastSaveError = '$e';
-            debugPrint('Silent autosave sidecar error ($pageId): $e');
+            LocalLogService.instance.log(
+              'Silent autosave sidecar error ($pageId): $e',
+              level: LogLevel.error,
+              source: 'NotebookAutosaveCoordinator',
+            );
           }
         }
         if (!_isDisposed() && _getCurrentPageIndex() != _lastSavedPageIndex) {
@@ -417,13 +438,21 @@ final class NotebookAutosaveCoordinator {
             await repo.storage.saveLastOpenedPageIndex(nbId, targetIndex);
             _lastSavedPageIndex = targetIndex;
           } catch (e) {
-            debugPrint('Session index save warning: $e');
+            LocalLogService.instance.log(
+              'Session index save warning: $e',
+              level: LogLevel.warn,
+              source: 'NotebookAutosaveCoordinator',
+            );
           }
         }
       } catch (e) {
         hadFailure = true;
         _lastSaveError = '$e';
-        debugPrint('Silent autosave warning: $e');
+        LocalLogService.instance.log(
+          'Silent autosave warning: $e',
+          level: LogLevel.error,
+          source: 'NotebookAutosaveCoordinator',
+        );
       } finally {
         _pendingSaveBatches--;
         _isSaving = _pendingSaveBatches > 0;

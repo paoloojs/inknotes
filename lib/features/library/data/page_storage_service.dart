@@ -2,12 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
+import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../../editor/domain/page_objects.dart';
 
@@ -111,17 +112,22 @@ final class PageStorageService {
       await targetFile.copy(bakTmp.path);
       await _replaceFile(bakTmp, bakFile);
     } catch (e, st) {
-      if (kDebugMode) {
-        debugPrint(
-          'PageStorageService._createBackupIfExists(${targetFile.path}) '
-          'failed: $e\n$st',
-        );
-      }
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'PageStorageService._createBackupIfExists(${targetFile.path})',
+      );
       try {
         if (await bakTmp.exists()) {
           await bakTmp.delete();
         }
-      } catch (_) {}
+      } catch (cleanupErr) {
+        LocalLogService.instance.log(
+          'Failed to clean up page backup temp file: $cleanupErr',
+          level: LogLevel.warn,
+          source: 'PageStorageService',
+        );
+      }
     }
   }
 
@@ -191,12 +197,12 @@ final class PageStorageService {
 
     if (validation == _TempValidationResult.invalid) {
       final quarantinedPath = await _moveToQuarantine(tmp, target: target);
-      if (kDebugMode) {
-        debugPrint(
-          'PageStorageService.recoverOrphanTempFile(${target.path}) '
-          'quarantined corrupt temp file to $quarantinedPath',
-        );
-      }
+      LocalLogService.instance.log(
+        'PageStorageService.recoverOrphanTempFile(${target.path}) '
+        'quarantined corrupt temp file to $quarantinedPath',
+        level: LogLevel.warn,
+        source: 'PageStorageService',
+      );
       return (recovered: false, quarantinedPath: quarantinedPath);
     }
 
@@ -307,12 +313,11 @@ final class PageStorageService {
           return (quarantinedPath: qPath, restoredFromBackup: true);
         }
       } catch (e, st) {
-        if (kDebugMode) {
-          debugPrint(
-            'PageStorageService.quarantineCorruptFile backup restore failed '
-            'for ${target.path}: $e\n$st',
-          );
-        }
+        LocalLogService.instance.recordError(
+          e,
+          st,
+          context: 'PageStorageService.quarantineCorruptFile(${target.path})',
+        );
       }
     }
 
@@ -344,11 +349,11 @@ final class PageStorageService {
       }
     } catch (e, st) {
       // Corrupt or unreadable session metadata safely falls back to page 0.
-      if (kDebugMode) {
-        debugPrint(
-          'PageStorageService.loadLastOpenedPageIndex($notebookId) failed: $e\n$st',
-        );
-      }
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'PageStorageService.loadLastOpenedPageIndex($notebookId)',
+      );
     }
     return 0;
   }
@@ -414,13 +419,13 @@ final class PageStorageService {
             restoredFromBackup: true,
           );
         } on InkPayloadTooLargeException catch (e) {
-          if (kDebugMode) {
-            debugPrint(
-              'PageStorageService.loadPageStrokesWithRecovery($relPath) '
-              'backup exceeded maxDecompressedBytes (${e.maxBytes}): leaving '
-              'backup untouched on disk.',
-            );
-          }
+          LocalLogService.instance.log(
+            'PageStorageService.loadPageStrokesWithRecovery($relPath) '
+            'backup exceeded maxDecompressedBytes (${e.maxBytes}): leaving '
+            'backup untouched on disk.',
+            level: LogLevel.warn,
+            source: 'PageStorageService',
+          );
           return PageInkLoadResult(
             strokes: const <Stroke>[],
             recoveredFromTemp: false,
@@ -429,12 +434,12 @@ final class PageStorageService {
             maxAllowedBytes: e.maxBytes,
           );
         } catch (e, st) {
-          if (kDebugMode) {
-            debugPrint(
-              'PageStorageService.loadPageStrokesWithRecovery($relPath) '
-              'backup restore failed: $e\n$st',
-            );
-          }
+          LocalLogService.instance.recordError(
+            e,
+            st,
+            context:
+                'PageStorageService.loadPageStrokesWithRecovery.backup($relPath)',
+          );
         }
       }
       return PageInkLoadResult(
@@ -461,13 +466,13 @@ final class PageStorageService {
         recoveredFromTemp: recoveredFromTemp,
       );
     } on InkPayloadTooLargeException catch (e) {
-      if (kDebugMode) {
-        debugPrint(
-          'PageStorageService.loadPageStrokesWithRecovery($relPath) '
-          'exceeded maxDecompressedBytes (${e.maxBytes}): leaving file '
-          'untouched on disk.',
-        );
-      }
+      LocalLogService.instance.log(
+        'PageStorageService.loadPageStrokesWithRecovery($relPath) '
+        'exceeded maxDecompressedBytes (${e.maxBytes}): leaving file '
+        'untouched on disk.',
+        level: LogLevel.warn,
+        source: 'PageStorageService',
+      );
       return PageInkLoadResult(
         strokes: const <Stroke>[],
         recoveredFromTemp: recoveredFromTemp,
@@ -480,12 +485,11 @@ final class PageStorageService {
           e is! RangeError) {
         rethrow;
       }
-      if (kDebugMode) {
-        debugPrint(
-          'PageStorageService.loadPageStrokesWithRecovery($relPath) detected '
-          'corrupt payload: $e\n$st',
-        );
-      }
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'PageStorageService.loadPageStrokesWithRecovery($relPath)',
+      );
       List<Stroke>? restoredFromBackupStrokes;
       final q = await quarantineCorruptFile(
         file,
@@ -497,7 +501,12 @@ final class PageStorageService {
               maxBytes: maxDecompressedBytes,
             );
             return true;
-          } catch (_) {
+          } catch (bakErr) {
+            LocalLogService.instance.log(
+              'Backup validation failed for $relPath: $bakErr',
+              level: LogLevel.warn,
+              source: 'PageStorageService',
+            );
             return false;
           }
         },
@@ -578,11 +587,11 @@ final class PageStorageService {
       if (raw.trim().isEmpty) return PageSidecarData.empty;
       return PageSidecarData.decodeJson(raw);
     } catch (e, st) {
-      if (kDebugMode) {
-        debugPrint(
-          'PageStorageService.loadPageSidecar($notebookId/$pageId) failed: $e\n$st',
-        );
-      }
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'PageStorageService.loadPageSidecar($notebookId/$pageId)',
+      );
       return PageSidecarData.empty;
     }
   }
@@ -619,12 +628,12 @@ final class PageStorageService {
         final file = await resolveFile(img.imageRelPath);
         if (await file.exists()) return file;
       } on FormatException catch (e) {
-        if (kDebugMode) {
-          debugPrint(
-            'PageStorageService.resolveImageFile rejected invalid '
-            'imageRelPath "${img.imageRelPath}": $e',
-          );
-        }
+        LocalLogService.instance.log(
+          'PageStorageService.resolveImageFile rejected invalid '
+          'imageRelPath "${img.imageRelPath}": $e',
+          level: LogLevel.warn,
+          source: 'PageStorageService',
+        );
         return null;
       }
     }
@@ -661,12 +670,12 @@ final class PageStorageService {
         try {
           await entity.delete();
         } catch (e) {
-          if (kDebugMode) {
-            debugPrint(
-              'PageStorageService._deleteWithCompanions(${entity.path}) '
-              'failed: $e',
-            );
-          }
+          LocalLogService.instance.log(
+            'PageStorageService._deleteWithCompanions(${entity.path}) '
+            'failed: $e',
+            level: LogLevel.warn,
+            source: 'PageStorageService',
+          );
         }
       }
     }

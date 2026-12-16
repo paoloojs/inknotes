@@ -922,6 +922,7 @@ final class LibraryRepository {
 
       return notebook;
     } catch (_) {
+      // Intentional rollback-and-rethrow: remove partial notebook before propagating error.
       await purgeNotebook(notebook.id, recordTombstone: false);
       rethrow;
     }

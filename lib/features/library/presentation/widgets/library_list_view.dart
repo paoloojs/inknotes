@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/custom_color_picker_dialog.dart';
+import '../../../../core/logging/local_log_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
 import '../../../editor/domain/editor_tool_state.dart';
@@ -106,9 +107,20 @@ class LibraryListView extends ConsumerWidget {
                   templateLabel: templateLabel(nb.defaultTemplate),
                   updatedLabel: formatDateTime(nb.updatedAt),
                   onOpen: () => onOpenNotebook(nb),
-                  onToggleFavorite: () => ref
-                      .read(libraryRepositoryProvider)
-                      .toggleFavorite(nb.id, !nb.isFavorite),
+                  onToggleFavorite: () {
+                    unawaited(
+                      ref
+                          .read(libraryRepositoryProvider)
+                          .toggleFavorite(nb.id, !nb.isFavorite)
+                          .catchError((Object e, StackTrace st) {
+                            LocalLogService.instance.recordError(
+                              e,
+                              st,
+                              context: 'LibraryListView.toggleFavorite',
+                            );
+                          }),
+                    );
+                  },
                   onTogglePinned: () {
                     if (onTogglePinned != null) {
                       onTogglePinned!(nb);
@@ -116,7 +128,18 @@ class LibraryListView extends ConsumerWidget {
                       unawaited(
                         ref
                             .read(libraryRepositoryProvider)
-                            .toggleNotebookPinned(nb.id),
+                            .toggleNotebookPinned(nb.id)
+                            .then<void>(
+                              (_) {},
+                              onError: (Object e, StackTrace st) {
+                                LocalLogService.instance.recordError(
+                                  e,
+                                  st,
+                                  context:
+                                      'LibraryListView.toggleNotebookPinned',
+                                );
+                              },
+                            ),
                       );
                     }
                   },

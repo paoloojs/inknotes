@@ -8,6 +8,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/logging/local_log_service.dart';
+
 /// Optional build-time Google Drive OAuth 2.0 desktop client ID injected via
 /// `--dart-define=INKNOTES_GDRIVE_CLIENT_ID=...`.
 const String kCompiledGoogleDriveClientId = String.fromEnvironment(
@@ -199,6 +201,7 @@ final class GoogleDriveOAuthClient {
     try {
       binding = WidgetsBinding.instance;
     } catch (_) {
+      // Intentional fallback: headless/unit-test environments without a Flutter binding.
       return;
     }
     final currentState = binding.lifecycleState;
@@ -379,10 +382,22 @@ final class GoogleDriveOAuthClient {
                 callbackCompleter.complete(queryParams);
               }
             }
-          } catch (_) {
+          } catch (e) {
+            // Log only error runtimeType so OAuth query params/codes are never logged.
+            LocalLogService.instance.log(
+              'OAuth loopback callback handler failed (${e.runtimeType}).',
+              level: LogLevel.warn,
+              source: 'GoogleDriveOAuthClient',
+            );
             try {
               await request.response.close();
-            } catch (_) {}
+            } catch (closeErr) {
+              LocalLogService.instance.log(
+                'OAuth loopback response close failed (${closeErr.runtimeType}).',
+                level: LogLevel.warn,
+                source: 'GoogleDriveOAuthClient',
+              );
+            }
           }
         },
         onError: (Object error, StackTrace stackTrace) {

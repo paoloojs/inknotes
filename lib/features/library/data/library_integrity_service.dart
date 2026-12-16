@@ -526,8 +526,12 @@ final class LibraryIntegrityService {
           );
         }
       }
-    } catch (_) {
+    } catch (e) {
       // Malformed sidecar JSON is ignored here so scan never crashes.
+      _log(
+        'Ignored malformed sidecar JSON while collecting references: $e',
+        level: LogLevel.warn,
+      );
     }
   }
 
@@ -567,7 +571,9 @@ final class LibraryIntegrityService {
       int sizeBytes = 0;
       try {
         sizeBytes = await entity.length();
-      } catch (_) {}
+      } catch (e) {
+        _log('Unable to stat orphan file size: $e', level: LogLevel.warn);
+      }
 
       orphans.add(
         OrphanFileIssue(
@@ -638,7 +644,8 @@ final class LibraryIntegrityService {
       final data = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
       await _runValidateInkBytes(data, maxBytes: _maxInkDecompressedBytes);
       return true;
-    } catch (_) {
+    } catch (e) {
+      _log('Backup .ink validation failed: $e', level: LogLevel.warn);
       return false;
     }
   }

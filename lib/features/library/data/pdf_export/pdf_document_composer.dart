@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../../core/logging/local_log_service.dart';
 import '../../../editor/domain/page_objects.dart';
 import 'pdf_background_renderer.dart';
 import 'pdf_export_dto.dart';
@@ -34,9 +35,14 @@ Future<Uint8List> buildPdfBytesInIsolate(PdfBuildPayloadDto payload) async {
     try {
       sharedMathTtfFont ??= pw.Font.ttf(ByteData.sublistView(bytes));
       return sharedMathTtfFont!.getFont(context);
-    } catch (_) {
+    } catch (e) {
       mathFontLoadFailed = true;
       sharedMathTtfFont = null;
+      LocalLogService.instance.log(
+        'Failed to parse bundled math TTF font for PDF export: $e',
+        level: LogLevel.warn,
+        source: 'PdfDocumentComposer',
+      );
       return null;
     }
   }

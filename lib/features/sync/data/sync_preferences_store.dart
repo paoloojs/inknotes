@@ -1,7 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
-
+import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../../library/data/page_storage_service.dart';
 import 'google_drive_oauth_client.dart';
@@ -188,9 +187,11 @@ final class SyncPreferencesStore {
       }
       return SyncPreferences.fromJson(decoded);
     } catch (e, st) {
-      if (kDebugMode) {
-        debugPrint('SyncPreferencesStore.load failed: $e\n$st');
-      }
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'SyncPreferencesStore.load',
+      );
       return const SyncPreferences();
     }
   }
@@ -209,9 +210,11 @@ final class SyncPreferencesStore {
       );
       await _effectiveStorage.writeStringAtomically(file, encoded);
     } catch (e, st) {
-      if (kDebugMode) {
-        debugPrint('SyncPreferencesStore.save failed: $e\n$st');
-      }
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'SyncPreferencesStore.save',
+      );
     }
   }
 }

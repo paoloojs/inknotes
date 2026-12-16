@@ -221,6 +221,7 @@ final class SyncCredentialStore {
       final decoded = jsonDecode(raw);
       return decodeGoogleDriveTokens(decoded);
     } catch (_) {
+      // Intentional: malformed token JSON returns null without logging credential payloads.
       return null;
     }
   }
@@ -269,6 +270,7 @@ final class SyncCredentialStore {
       try {
         target = jsonDecode(target);
       } catch (_) {
+        // Intentional: never log raw OAuth token JSON on decode failure.
         return null;
       }
     }

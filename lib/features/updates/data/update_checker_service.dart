@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../core/logging/local_log_service.dart';
+
 /// Fallback application version used when platform package metadata is
 /// unavailable (for example, in headless unit tests).
 const String kFallbackAppVersion = '0.9.4';
@@ -242,8 +244,12 @@ final class UpdateCheckerService {
       if (response.statusCode != HttpStatus.ok) {
         try {
           await response.drain<void>().timeout(timeout);
-        } catch (_) {
-          // Ignore drain errors on non-200 responses.
+        } catch (drainErr) {
+          LocalLogService.instance.log(
+            'UpdateCheckerService failed to drain HTTP ${response.statusCode} body: $drainErr',
+            level: LogLevel.warn,
+            source: 'UpdateCheckerService',
+          );
         }
         return UpdateCheckResult.error(
           currentVersion: currentVersion,

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../domain/sync_remote_provider.dart';
 import 'webdav_multistatus_parser.dart';
@@ -211,8 +212,13 @@ final class WebDavSyncProvider
         cancelOnError: true,
       );
       await subscription.cancel();
-    } catch (_) {
-      // Ignore errors while tearing down a rejected response stream.
+    } catch (e) {
+      // Non-fatal teardown failure on a rejected response stream.
+      LocalLogService.instance.log(
+        'WebDAV response stream cancel warning (${e.runtimeType}).',
+        level: LogLevel.warn,
+        source: 'WebDavSyncProvider',
+      );
     }
   }
 
@@ -249,8 +255,13 @@ final class WebDavSyncProvider
       cancelTimer();
       try {
         await subscription.cancel();
-      } catch (_) {
-        // Ignore cancellation errors when aborting oversized or stalled streams.
+      } catch (cancelErr) {
+        // Non-fatal cancel failure while aborting oversized or stalled streams.
+        LocalLogService.instance.log(
+          'WebDAV abort stream cancel warning (${cancelErr.runtimeType}).',
+          level: LogLevel.warn,
+          source: 'WebDavSyncProvider',
+        );
       }
       if (!completer.isCompleted) {
         completer.completeError(error);

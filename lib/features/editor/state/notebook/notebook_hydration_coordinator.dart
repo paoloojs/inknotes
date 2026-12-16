@@ -209,7 +209,11 @@ final class NotebookHydrationCoordinator {
               inkRelPath,
             );
           } catch (e) {
-            debugPrint('Page stroke hydration error (${page.id}): $e');
+            LocalLogService.instance.log(
+              'Page stroke hydration error (${page.id}): $e',
+              level: LogLevel.error,
+              source: 'NotebookHydrationCoordinator',
+            );
             return const PageInkLoadResult(strokes: <Stroke>[]);
           }
         }();
@@ -220,7 +224,11 @@ final class NotebookHydrationCoordinator {
               pageId: page.id,
             );
           } catch (e) {
-            debugPrint('Page sidecar hydration error (${page.id}): $e');
+            LocalLogService.instance.log(
+              'Page sidecar hydration error (${page.id}): $e',
+              level: LogLevel.error,
+              source: 'NotebookHydrationCoordinator',
+            );
             return PageSidecarData.empty;
           }
         }();
@@ -259,7 +267,11 @@ final class NotebookHydrationCoordinator {
           onMetadataChanged();
         }
       } catch (e) {
-        debugPrint('Page hydration unexpected error (${page.id}): $e');
+        LocalLogService.instance.log(
+          'Page hydration unexpected error (${page.id}): $e',
+          level: LogLevel.error,
+          source: 'NotebookHydrationCoordinator',
+        );
         if (!_isStaleOrDisposed(page, pages, isDisposed) && !page.isHydrated) {
           runWhileHydrating(
             page.id,

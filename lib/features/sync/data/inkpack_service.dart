@@ -6,10 +6,12 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/ink_engine/serialization/ink_binary_codec.dart';
+import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../../editor/domain/editor_tool_state.dart';
 import '../../editor/domain/page_objects.dart';
@@ -1623,6 +1625,16 @@ final class _SingleDigestSink implements Sink<Digest> {
   void close() {}
 }
 
+@visibleForTesting
+OutputStream createBoundedHashingOutputStreamForTest({
+  required OutputFileStream fileOut,
+  required int maxBytes,
+}) => _BoundedHashingFileOutputStream(
+  filePath: '',
+  maxBytes: maxBytes,
+  fileOutOverride: fileOut,
+);
+
 /// An [OutputStream] backed by an [OutputFileStream] that simultaneously
 /// enforces a strict byte cap BEFORE writing past [maxBytes] and computes an
 /// incremental SHA-256 digest in constant memory.
@@ -1631,7 +1643,10 @@ final class _BoundedHashingFileOutputStream extends OutputStream {
     required String filePath,
     required this.maxBytes,
     int bufferSize = 64 * 1024,
-  }) : _fileOut = OutputFileStream(filePath, bufferSize: bufferSize),
+    OutputFileStream? fileOutOverride,
+  }) : _fileOut =
+           fileOutOverride ??
+           OutputFileStream(filePath, bufferSize: bufferSize),
        _digestSink = _SingleDigestSink(),
        super(byteOrder: ByteOrder.littleEndian) {
     _hashSink = sha256.startChunkedConversion(_digestSink);
@@ -1675,7 +1690,23 @@ final class _BoundedHashingFileOutputStream extends OutputStream {
 
   @override
   void clear() {
-    unawaited(_fileOut.clear());
+    try {
+      unawaited(
+        _fileOut.clear().catchError((Object e, StackTrace st) {
+          LocalLogService.instance.recordError(
+            e,
+            st,
+            context: 'InkpackService._BoundedHashingFileOutputStream.clear',
+          );
+        }),
+      );
+    } catch (e, st) {
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'InkpackService._BoundedHashingFileOutputStream.clear',
+      );
+    }
   }
 
   @override

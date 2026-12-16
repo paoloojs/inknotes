@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/logging/local_log_service.dart';
 import '../../../library/data/library_repository.dart';
 import '../../../library/data/page_storage_service.dart';
 import '../../../library/data/pdf_password_store.dart';
@@ -116,8 +117,12 @@ final class NotebookPdfCoordinator {
       if (flattened.isNotEmpty) {
         onOutlineLoaded();
       }
-    } catch (e) {
-      debugPrint('PDF outline load warning: $e');
+    } catch (e, st) {
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'NotebookPdfCoordinator.loadOutlineForDocument',
+      );
     }
   }
 
@@ -243,9 +248,30 @@ final class NotebookPdfCoordinator {
     }
   }
 
+  @visibleForTesting
+  void attachOwnedPdfDocumentForTest(PdfDocument doc) {
+    _ownedPdfDocuments.add(doc);
+  }
+
   void dispose() {
     for (final pdfDoc in _ownedPdfDocuments) {
-      unawaited(pdfDoc.dispose());
+      try {
+        unawaited(
+          pdfDoc.dispose().catchError((Object e, StackTrace st) {
+            LocalLogService.instance.recordError(
+              e,
+              st,
+              context: 'NotebookPdfCoordinator.dispose',
+            );
+          }),
+        );
+      } catch (e, st) {
+        LocalLogService.instance.recordError(
+          e,
+          st,
+          context: 'NotebookPdfCoordinator.dispose',
+        );
+      }
     }
     _ownedPdfDocuments.clear();
     _pdfOutlines.clear();

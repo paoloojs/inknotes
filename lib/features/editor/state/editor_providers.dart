@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
+import '../../../core/logging/local_log_service.dart';
 import '../../library/state/library_providers.dart';
 import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
@@ -59,7 +60,17 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     EditorToolState snapshot,
   ) {
     final prev = _activeSaveFuture ?? Future<void>.value();
-    final next = prev.catchError((_) {}).then((_) => store.save(snapshot));
+    final next = prev.then((_) async {
+      try {
+        await store.save(snapshot);
+      } catch (e, st) {
+        LocalLogService.instance.recordError(
+          e,
+          st,
+          context: 'EditorToolNotifier._enqueueSave',
+        );
+      }
+    });
     _activeSaveFuture = next;
     return next;
   }
