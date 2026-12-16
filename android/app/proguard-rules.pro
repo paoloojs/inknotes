@@ -42,10 +42,9 @@
 -keep class com.github.dart_lang.jni_flutter.** { *; }
 
 # ---------------------------------------------------------------------------
-# Drift / SQLite Native Bindings (sqlite3_flutter_libs / sqlcipher_flutter_libs)
+# Drift / SQLite Native Bindings (sqlite3_flutter_libs)
 # ---------------------------------------------------------------------------
 -keep class eu.simonbinder.sqlite3_flutter_libs.** { *; }
--keep class eu.simonbinder.sqlcipher_flutter_libs.** { *; }
 -keep class org.sqlite.** { *; }
 -keep class com.tekartik.sqflite.** { *; }
 
