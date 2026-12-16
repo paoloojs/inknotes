@@ -28,9 +28,11 @@ enum SyncMode {
 /// Non-sensitive cross-device sync configuration persisted in
 /// `<root>/sync_preferences.json`.
 ///
-/// Security invariant: WebDAV passwords and Google Drive OAuth tokens are NEVER
-/// stored in [SyncPreferences] or serialized to disk; they remain strictly in
-/// memory for the current session.
+/// Security invariant: WebDAV passwords, Google Drive OAuth tokens, and Google
+/// Drive client secrets are NEVER serialized to `sync_preferences.json`. They
+/// are stored exclusively in `SecureCredentialStore` (OS Keystore / DPAPI /
+/// Keychain / SecretService, with automatic in-memory fallback) and hydrated
+/// into memory on load.
 final class SyncPreferences {
   const SyncPreferences({
     this.mode = SyncMode.disabled,
@@ -88,8 +90,6 @@ final class SyncPreferences {
         'webdavRemoteRoot': webdavRemoteRoot,
         'googleDriveScope': googleDriveScope.name,
         'googleDriveClientId': googleDriveClientId,
-        if (googleDriveClientSecret.isNotEmpty)
-          'googleDriveClientSecret': googleDriveClientSecret,
         if (lastSyncedAt != null)
           'lastSyncedAt': lastSyncedAt!.toUtc().toIso8601String(),
       };
@@ -102,7 +102,6 @@ final class SyncPreferences {
     final rawRemoteRoot = json['webdavRemoteRoot'];
     final rawGDriveScope = json['googleDriveScope'];
     final rawGDriveClientId = json['googleDriveClientId'];
-    final rawGDriveClientSecret = json['googleDriveClientSecret'];
     final rawLastSynced = json['lastSyncedAt'];
 
     return SyncPreferences(
@@ -117,8 +116,6 @@ final class SyncPreferences {
       ),
       googleDriveClientId:
           rawGDriveClientId is String ? rawGDriveClientId : '',
-      googleDriveClientSecret:
-          rawGDriveClientSecret is String ? rawGDriveClientSecret : '',
       lastSyncedAt: rawLastSynced is String
           ? DateTime.tryParse(rawLastSynced)?.toUtc()
           : null,
@@ -152,6 +149,13 @@ final class SyncPreferences {
         googleDriveClientSecret,
         lastSyncedAt,
       );
+
+  @override
+  String toString() =>
+      'SyncPreferences(mode: ${mode.name}, '
+      'googleDriveScope: ${googleDriveScope.name}, '
+      'hasGoogleDriveClientSecret: ${googleDriveClientSecret.isNotEmpty}, '
+      'lastSyncedAt: ${lastSyncedAt?.toUtc().toIso8601String()})';
 }
 
 /// Atomic local JSON store for [SyncPreferences] persisted at

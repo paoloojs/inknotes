@@ -21,9 +21,10 @@ import 'sections/webdav_sync_section.dart';
 /// Offline-first Backup & Cross-Device Sync dialog supporting:
 /// 1. Full-library portable `.inkpack` archive export & import.
 /// 2. User-initiated Syncthing / local folder two-way sync.
-/// 3. User-initiated WebDAV two-way sync (with strictly in-memory password).
-/// 4. User-initiated Google Drive two-way sync (with strictly in-memory OAuth
-///    tokens).
+/// 3. User-initiated WebDAV two-way sync (credentials stored in OS secure storage
+///    with session-only in-memory fallback).
+/// 4. User-initiated Google Drive two-way sync (OAuth tokens & client secret
+///    stored in OS secure storage with session-only in-memory fallback).
 class SyncSettingsDialog extends ConsumerStatefulWidget {
   const SyncSettingsDialog({
     super.key,
@@ -59,6 +60,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
   bool _hasEditedSyncthing = false;
   bool _hasEditedWebDavUrl = false;
   bool _hasEditedWebDavUsername = false;
+  bool _hasEditedWebDavPassword = false;
   bool _hasEditedGDriveClientId = false;
   bool _hasEditedGDriveClientSecret = false;
   bool _isBusy = false;
@@ -87,6 +89,12 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     );
     _gdriveClientSecretController = TextEditingController(
       text: initialPrefs.googleDriveClientSecret,
+    );
+    unawaited(
+      notifier.ensureLoaded().then((_) {
+        if (!mounted) return;
+        _syncWebDavPasswordFromNotifier();
+      }),
     );
   }
 
@@ -309,6 +317,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
         final oauthClient = clientId.isNotEmpty
             ? _createGoogleDriveOAuthClient(clientId)
             : null;
+        final notifier = ref.read(syncPreferencesProvider.notifier);
         return GoogleDriveSyncProvider(
           config: GoogleDriveConfig(
             scope: prefs.googleDriveScope,
@@ -316,11 +325,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
           tokens: tokens,
           oauthClient: oauthClient,
           onTokensRefreshed: (refreshed) {
-            if (mounted) {
-              ref
-                  .read(syncPreferencesProvider.notifier)
-                  .setSessionGoogleDriveTokens(refreshed);
-            }
+            notifier.setSessionGoogleDriveTokens(refreshed);
           },
         );
       case SyncMode.disabled:
@@ -508,6 +513,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     } else if (mode == SyncMode.googleDrive) {
       await notifier.setGoogleDriveConfig(
         clientId: _gdriveClientIdController.text.trim(),
+        clientSecret: _gdriveClientSecretController.text.trim(),
       );
       final tokens = ref.read(googleDriveSessionTokensProvider);
       if (tokens == null) {
@@ -581,6 +587,15 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
   }
 
+  void _syncWebDavPasswordFromNotifier() {
+    final hydratedPassword =
+        ref.read(syncPreferencesProvider.notifier).sessionWebDavPassword;
+    if (!_hasEditedWebDavPassword &&
+        _webdavPasswordController.text != hydratedPassword) {
+      _webdavPasswordController.text = hydratedPassword;
+    }
+  }
+
   void _syncControllersFromPreferences(SyncPreferences next) {
     if (!_hasEditedSyncthing &&
         _syncthingFolderController.text != next.syncthingFolderPath) {
@@ -593,6 +608,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
         _webdavUsernameController.text != next.webdavUsername) {
       _webdavUsernameController.text = next.webdavUsername;
     }
+    _syncWebDavPasswordFromNotifier();
     if (!_hasEditedGDriveClientId &&
         _gdriveClientIdController.text != next.googleDriveClientId) {
       _gdriveClientIdController.text = next.googleDriveClientId;
@@ -688,7 +704,10 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                       ),
                     );
                   },
-                  onPasswordChanged: notifier.setSessionWebDavPassword,
+                  onPasswordChanged: (value) {
+                    _hasEditedWebDavPassword = true;
+                    notifier.setSessionWebDavPassword(value);
+                  },
                   onTestConnection: _handleTestWebDavConnection,
                   onSyncNow: () => _handleSyncNow(SyncMode.webdav),
                 ),

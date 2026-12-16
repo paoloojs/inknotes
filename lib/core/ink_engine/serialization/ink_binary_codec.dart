@@ -33,9 +33,15 @@ final class InkPayloadTooLargeException implements Exception {
 /// - v1: original schema (`simulatePressure` flag byte).
 /// - v2: adds `colorFollowsTheme` bit in flags byte + `lineType` (`uint8`).
 /// - v3: adds `pressureSensitivity` (`float32`) and `InkToolType.pencil`.
+/// - v4: adds optional per-stroke compact `timestampMicros` section
+///   (`_flagHasTimestamps` bit 3 in flags byte) immediately following the
+///   `ptCount * 20` point float payload: `int64` LE base timestamp for point 0
+///   followed by ZigZag + unsigned LEB128 varint deltas for points `1..n-1`.
+///   Omitted (0 bytes overhead) when all points have `timestampMicros == 0`
+///   or the stroke has no points.
 abstract final class InkBinaryCodec {
   static const List<int> _magic = <int>[0x49, 0x4E, 0x4B, 0x31]; // "INK1"
-  static const int currentVersion = 3;
+  static const int currentVersion = 4;
 
   static const int maxDecompressedBytes = 128 * 1024 * 1024;
   static const double maxAbsCoordinate = 1e7;
@@ -45,6 +51,7 @@ abstract final class InkBinaryCodec {
   static const int _flagSimulatePressure = 1 << 0;
   static const int _flagColorFollowsTheme = 1 << 1;
   static const int _flagUniformShape = 1 << 2;
+  static const int _flagHasTimestamps = 1 << 3;
 
   /// Decompresses a ZLib-encoded ink payload in 16 KB chunks while strictly
   /// bounding cumulative decompressed bytes to [maxBytes].
@@ -134,10 +141,14 @@ abstract final class InkBinaryCodec {
       meta.setFloat32(offset, stroke.style.pressureSensitivity, Endian.little);
       offset += 4;
 
+      final hasTimestamps = stroke.points.isNotEmpty &&
+          stroke.points.any((pt) => pt.timestampMicros != 0);
+
       var flags = 0;
       if (stroke.style.simulatePressure) flags |= _flagSimulatePressure;
       if (stroke.style.colorFollowsTheme) flags |= _flagColorFollowsTheme;
       if (stroke.style.isUniformShape) flags |= _flagUniformShape;
+      if (hasTimestamps) flags |= _flagHasTimestamps;
       meta.setUint8(offset++, flags);
       meta.setUint8(offset++, stroke.style.lineType.index);
 
@@ -159,9 +170,41 @@ abstract final class InkBinaryCodec {
         pOff += 20;
       }
       builder.add(ptBytes.buffer.asUint8List());
+
+      // Optional v4 timestamp section immediately after point floats:
+      // int64 LE base timestamp + ZigZag/LEB128 deltas for points 1..n-1.
+      if (hasTimestamps) {
+        final tsBuilder = BytesBuilder();
+        final baseTs = ByteData(8)
+          ..setInt64(0, stroke.points.first.timestampMicros, Endian.little);
+        tsBuilder.add(baseTs.buffer.asUint8List());
+
+        var prevTs = stroke.points.first.timestampMicros;
+        for (var i = 1; i < stroke.points.length; i++) {
+          final currentTs = stroke.points[i].timestampMicros;
+          final delta = currentTs - prevTs;
+          prevTs = currentTs;
+          final zigzag = (delta << 1) ^ (delta >> 63);
+          _writeVarUint64(tsBuilder, zigzag);
+        }
+        builder.add(tsBuilder.takeBytes());
+      }
     }
 
     return builder.takeBytes();
+  }
+
+  static void _writeVarUint64(BytesBuilder builder, int value) {
+    var v = value;
+    while (true) {
+      final byte = v & 0x7F;
+      v = v >>> 7;
+      if (v == 0) {
+        builder.addByte(byte);
+        break;
+      }
+      builder.addByte(byte | 0x80);
+    }
   }
 
   static List<Stroke> decode(Uint8List bytes) {
@@ -196,6 +239,7 @@ abstract final class InkBinaryCodec {
     //     streamline(4) + flags(1) + zIndex(4) + ptCount(4) = 30 bytes
     // v2: + lineType(1) = 31 bytes
     // v3: + pressureSensitivity(4) = 35 bytes
+    // v4: same 35 bytes metadata; optional timestamp block follows points
     final metaBytesAfterId =
         30 + (version >= 2 ? 1 : 0) + (version >= 3 ? 4 : 0);
     final minStrokeBytes = 2 + metaBytesAfterId;
@@ -267,6 +311,8 @@ abstract final class InkBinaryCodec {
           version >= 2 ? (flags & _flagColorFollowsTheme) != 0 : false;
       final isUniformShape =
           version >= 3 ? (flags & _flagUniformShape) != 0 : false;
+      final hasTimestamps =
+          version >= 4 && (flags & _flagHasTimestamps) != 0;
 
       var lineType = StrokeLineType.solid;
       if (version >= 2) {
@@ -281,11 +327,17 @@ abstract final class InkBinaryCodec {
       offset += 4;
 
       const bytesPerPoint = 20;
-      final maxPossiblePoints = (bytes.length - offset) ~/ bytesPerPoint;
+      final remaining = bytes.length - offset;
+      // When hasTimestamps && ptCount > 0, minimum bytes required is:
+      // ptCount * 20 (floats) + 8 (base int64) + (ptCount - 1) (min 1B varints)
+      // = ptCount * 21 + 7.
+      final maxPossiblePoints = hasTimestamps
+          ? (remaining >= 28 ? (remaining - 7) ~/ 21 : 0)
+          : remaining ~/ bytesPerPoint;
       if (ptCount > maxPossiblePoints) {
         throw FormatException(
           'Invalid ink binary point count ($ptCount exceeds remaining '
-          '${bytes.length - offset} bytes at offset $offset).',
+          '$remaining bytes at offset $offset).',
         );
       }
 
@@ -329,6 +381,47 @@ abstract final class InkBinaryCodec {
             tiltY: tiltY,
           ),
         );
+      }
+
+      if (hasTimestamps && ptCount > 0) {
+        requireBytes(8, 'stroke base timestamp');
+        var currentTs = data.getInt64(offset, Endian.little);
+        offset += 8;
+        points[0] = points[0].copyWith(timestampMicros: currentTs);
+
+        for (var i = 1; i < ptCount; i++) {
+          var u = 0;
+          var shift = 0;
+          while (true) {
+            if (offset >= bytes.length) {
+              throw FormatException(
+                'Truncated ink binary payload while reading timestamp delta '
+                'for point $i of stroke "$id" at offset $offset '
+                '(payload length ${bytes.length}).',
+              );
+            }
+            final byte = bytes[offset++];
+            if (shift == 63) {
+              if ((byte & 0x80) != 0 || byte > 1) {
+                throw FormatException(
+                  'Malformed ink binary timestamp varint '
+                  '(byte 0x${byte.toRadixString(16)} at shift 63, '
+                  'point $i of stroke "$id").',
+                );
+              }
+              u |= byte << 63;
+              break;
+            }
+            u |= (byte & 0x7F) << shift;
+            if ((byte & 0x80) == 0) {
+              break;
+            }
+            shift += 7;
+          }
+          final delta = (u >>> 1) ^ -(u & 1);
+          currentTs += delta;
+          points[i] = points[i].copyWith(timestampMicros: currentTs);
+        }
       }
 
       strokes.add(

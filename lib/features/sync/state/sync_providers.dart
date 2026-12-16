@@ -6,6 +6,7 @@ import '../../library/state/library_providers.dart';
 import '../data/google_drive_oauth_client.dart';
 import '../data/inkpack_service.dart';
 import '../data/manifest_sync_engine.dart';
+import '../data/secure_credential_store.dart';
 import '../data/sync_preferences_store.dart';
 import '../domain/sync_remote_provider.dart';
 
@@ -20,6 +21,15 @@ export '../data/manifest_sync_engine.dart'
         SyncResult,
         SyncWarning,
         SyncWarningKind;
+export '../data/secure_credential_store.dart'
+    show
+        InMemorySecureCredentialStore,
+        PlatformSecureCredentialStore,
+        ResilientSecureCredentialStore,
+        SecureCredentialStore,
+        SyncCredentialMigration,
+        SyncCredentialMigrationResult,
+        SyncCredentialStore;
 export '../data/sync_preferences_store.dart' show SyncMode, SyncPreferences;
 
 /// Portable `.inkpack` full-library export/import service.
@@ -43,7 +53,7 @@ final manifestSyncEngineProvider = Provider<ManifestSyncEngine>((ref) {
   );
 });
 
-/// Persistent local JSON store for sync preferences
+/// Persistent local JSON store for non-sensitive sync preferences
 /// (`<root>/sync_preferences.json`).
 final syncPreferencesStoreProvider = Provider<SyncPreferencesStore>((ref) {
   final dirs = ref.watch(appDirectoriesProvider);
@@ -54,7 +64,14 @@ final syncPreferencesStoreProvider = Provider<SyncPreferencesStore>((ref) {
   );
 });
 
-/// Strictly in-memory session-only Google Drive OAuth tokens.
+/// Platform-native secure credential store (Android Keystore, Windows DPAPI,
+/// macOS Keychain, Linux SecretService) with automatic fallback to an in-memory
+/// store when platform secure storage is unavailable (e.g. headless CI/tests).
+final secureCredentialStoreProvider = Provider<SecureCredentialStore>(
+  (ref) => ResilientSecureCredentialStore.platform(),
+);
+
+/// Active Google Drive OAuth tokens hydrated from [SecureCredentialStore].
 ///
 /// Security & offline-first invariant: tokens are NEVER persisted to
 /// `sync_preferences.json`, NEVER logged, and [build] NEVER performs any
@@ -79,28 +96,37 @@ final googleDriveSessionTokensProvider =
 
 /// Manages persistent cross-device sync preferences (`mode`, Syncthing folder,
 /// WebDAV endpoint/username, Google Drive scope/client ID, and `lastSyncedAt`)
-/// with strictly in-memory session-only storage for the WebDAV password and
-/// Google Drive OAuth tokens.
+/// in `<root>/sync_preferences.json`, while storing sensitive credentials
+/// (WebDAV password, Google Drive OAuth tokens, and Google Drive client secret)
+/// exclusively in [SecureCredentialStore].
 ///
-/// Offline-first invariant: [build] and hydration ONLY read local JSON and
-/// NEVER initiate any network request or background timer.
+/// Offline-first invariant: [build], migration, and hydration ONLY read local
+/// storage and NEVER initiate any network request or background timer.
 final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
   bool _hasLocalOverride = false;
+  bool _hasLocalWebDavPasswordOverride = false;
+  bool _hasLocalGoogleDriveTokensOverride = false;
   Future<void>? _loadFuture;
   Future<void>? _activeSaveFuture;
   String _sessionWebDavPassword = '';
   GoogleDriveTokens? _sessionGoogleDriveTokens;
+  late SyncPreferencesStore _store;
+  late SyncCredentialStore _credentials;
 
-  /// Session-only WebDAV password held strictly in memory (never written to
-  /// `sync_preferences.json`).
+  /// Active WebDAV password hydrated from [SecureCredentialStore] (never
+  /// written to `sync_preferences.json`).
   String get sessionWebDavPassword => _sessionWebDavPassword;
 
   void setSessionWebDavPassword(String value) {
+    _hasLocalWebDavPasswordOverride = true;
     _sessionWebDavPassword = value;
+    unawaited(
+      _enqueueOperation(() => _credentials.writeWebDavPassword(value)),
+    );
   }
 
-  /// Session-only Google Drive OAuth tokens held strictly in memory (never
-  /// written to `sync_preferences.json` or logged).
+  /// Active Google Drive OAuth tokens hydrated from [SecureCredentialStore]
+  /// (never written to `sync_preferences.json` or logged).
   GoogleDriveTokens? get sessionGoogleDriveTokens => ref.mounted
       ? ref.read(googleDriveSessionTokensProvider)
       : _sessionGoogleDriveTokens;
@@ -108,10 +134,18 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
   bool get isGoogleDriveConnected => sessionGoogleDriveTokens != null;
 
   void setSessionGoogleDriveTokens(GoogleDriveTokens? tokens) {
+    _hasLocalGoogleDriveTokensOverride = true;
     _sessionGoogleDriveTokens = tokens;
     if (ref.mounted) {
       ref.read(googleDriveSessionTokensProvider.notifier).setTokens(tokens);
     }
+    unawaited(
+      _enqueueOperation(
+        () => tokens == null
+            ? _credentials.deleteGoogleDriveTokens()
+            : _credentials.writeGoogleDriveTokens(tokens),
+      ),
+    );
   }
 
   void clearSessionGoogleDriveTokens() {
@@ -121,48 +155,98 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
   @override
   SyncPreferences build() {
     _hasLocalOverride = false;
+    _hasLocalWebDavPasswordOverride = false;
+    _hasLocalGoogleDriveTokensOverride = false;
     _activeSaveFuture = null;
     final store = ref.watch(syncPreferencesStoreProvider);
-    final future = _loadPersisted(store);
+    final rawCredentials = ref.watch(secureCredentialStoreProvider);
+    final credentials = SyncCredentialStore(rawCredentials);
+    final dirs = ref.watch(appDirectoriesProvider);
+    final storage = ref.watch(pageStorageServiceProvider);
+    final migration = SyncCredentialMigration(
+      directories: dirs,
+      storage: storage,
+      credentials: credentials,
+    );
+    _store = store;
+    _credentials = credentials;
+    final future = _loadPersisted(store, credentials, migration);
     _loadFuture = future;
     unawaited(future);
     return const SyncPreferences();
   }
 
-  /// Waits for initial preferences hydration from `<root>/sync_preferences.json`.
+  /// Waits for initial preferences & credential hydration (including any
+  /// one-time migration from legacy `sync_preferences.json`).
   Future<void> ensureLoaded() => _loadFuture ?? Future<void>.value();
 
-  /// Waits for any queued disk saves to complete.
+  /// Waits for any queued preference and credential writes to complete.
   Future<void> flushPendingSaves() =>
       _activeSaveFuture ?? Future<void>.value();
 
-  Future<void> _loadPersisted(SyncPreferencesStore store) async {
+  Future<void> _loadPersisted(
+    SyncPreferencesStore store,
+    SyncCredentialStore credentials,
+    SyncCredentialMigration migration,
+  ) async {
+    await migration.migrateIfNeeded();
     final loaded = await store.load();
-    if (!ref.mounted || _hasLocalOverride) return;
-    if (state != loaded) {
-      state = loaded;
+    final storedPassword = await credentials.readWebDavPassword();
+    final storedTokens = await credentials.readGoogleDriveTokens();
+    final storedClientSecret = await credentials.readGoogleDriveClientSecret();
+
+    if (!ref.mounted) return;
+
+    if (!_hasLocalWebDavPasswordOverride &&
+        storedPassword != null &&
+        storedPassword.isNotEmpty) {
+      _sessionWebDavPassword = storedPassword;
+    }
+
+    if (!_hasLocalGoogleDriveTokensOverride && storedTokens != null) {
+      _sessionGoogleDriveTokens = storedTokens;
+      ref
+          .read(googleDriveSessionTokensProvider.notifier)
+          .setTokens(storedTokens);
+    }
+
+    if (!_hasLocalOverride) {
+      final hydrated =
+          (storedClientSecret != null && storedClientSecret.isNotEmpty)
+              ? loaded.copyWith(googleDriveClientSecret: storedClientSecret)
+              : loaded;
+      if (state != hydrated) {
+        state = hydrated;
+      }
     }
   }
 
-  Future<void> _enqueueSave(
-    SyncPreferencesStore store,
-    SyncPreferences snapshot,
-  ) {
+  Future<void> _enqueueOperation(Future<void> Function() action) {
     final prev = _activeSaveFuture ?? Future<void>.value();
-    final next = prev.catchError((_) {}).then((_) => store.save(snapshot));
+    final next = prev.catchError((_) {}).then((_) => action());
     _activeSaveFuture = next;
     return next;
   }
 
-  Future<void> _update(SyncPreferences next) {
+  Future<void> _update(
+    SyncPreferences next, {
+    String? clientSecretToPersist,
+  }) {
     final firstLocalOverride = !_hasLocalOverride;
     _hasLocalOverride = true;
-    if (state == next && !firstLocalOverride) {
+    final hasClientSecretWrite = clientSecretToPersist != null;
+    if (state == next && !firstLocalOverride && !hasClientSecretWrite) {
       return _activeSaveFuture ?? Future<void>.value();
     }
     state = next;
-    final store = ref.read(syncPreferencesStoreProvider);
-    return _enqueueSave(store, next);
+    final store = _store;
+    final credentials = _credentials;
+    return _enqueueOperation(() async {
+      await store.save(next);
+      if (clientSecretToPersist != null) {
+        await credentials.writeGoogleDriveClientSecret(clientSecretToPersist);
+      }
+    });
   }
 
   Future<void> setMode(SyncMode mode) => _update(state.copyWith(mode: mode));
@@ -189,7 +273,7 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
     String? clientSecret,
   }) {
     final scopeChanged = scope != null && scope != state.googleDriveScope;
-    if (scopeChanged && isGoogleDriveConnected) {
+    if (scopeChanged) {
       clearSessionGoogleDriveTokens();
     }
     return _update(
@@ -198,6 +282,7 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
         googleDriveClientId: clientId ?? state.googleDriveClientId,
         googleDriveClientSecret: clientSecret ?? state.googleDriveClientSecret,
       ),
+      clientSecretToPersist: clientSecret,
     );
   }
 
