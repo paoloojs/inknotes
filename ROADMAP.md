@@ -11,7 +11,7 @@
    - Do not alter the 5 calibrated pen profiles (`ballpoint`, `fountainPen`, `brushPen`, `pencil`, `highlighter`) in `pressure_mapper.dart`, Centripetal Catmull-Rom interpolation in `stroke_smoother.dart`, or `StrokeOutlineBuilder` without explicit review.
    - Do not reintroduce destructive RDP decimation on `PointerUp` in `stroke_session.dart` (committed ink must remain visually identical to live ink).
 2. **Data Backwards Compatibility:**
-   - `InkBinaryCodec` (`INK1` v1/v2/v3) must always decode all previously saved `.ink` files losslessly; new fields bump `currentVersion` while keeping legacy readers intact.
+   - `InkBinaryCodec` (`INK1` v1–v4, currently `currentVersion = 4` with compact per-point timestamps) must always decode all previously saved `.ink` files losslessly; new fields bump `currentVersion` while keeping legacy readers intact.
    - `PageSidecarData` (`.json`) and `LocalDatabase` (`Drift` `schemaVersion`) must migrate additively.
    - Persisted relative paths always use POSIX `/` separators for cross-platform compatibility.
 3. **Milestone Quality Gate:**
@@ -121,7 +121,7 @@
 - **Complexity:** Medium
 
 ### M13 — Infinite Whiteboard (`whiteboard`) *(Completed)*
-- **Goal:** Unbounded 2D canvas supporting arbitrary negative and positive coordinates, viewport-aligned infinite background grid/dots, `15%–500%` zoom, "Fit to content", optional lightweight minimap, and bounding-box PDF export—reusing the existing `INK1` v3 binary format.
+- **Goal:** Unbounded 2D canvas supporting arbitrary negative and positive coordinates, viewport-aligned infinite background grid/dots, `15%–500%` zoom, "Fit to content", optional lightweight minimap, and bounding-box PDF export—reusing the existing `INK1` (`v1–v4`) binary format.
 - **Complexity:** High
 
 ### M14 — Pure-Dart Offline LaTeX Equations & Study Tape *(Completed)*
@@ -196,10 +196,10 @@
 
 ---
 
-## Next / Planned (Post-`v0.9.1` → `v1.0.0`)
+## Next / Planned (Post-`v0.9.4` → `v1.0.0`)
 
 ### `v1.0.0` Stabilization & Distribution Polish *(Planned)*
-- **Goal:** Finalize SignPath Foundation Windows Authenticode signing, complete Google OAuth verification (leveraging [PRIVACY.md](PRIVACY.md)), expand Linux/macOS packaging & tablet stylus validation, and run end-to-end reliability testing across all sync providers and large multi-hundred-page PDFs.
+- **Goal:** Finalize SignPath Foundation Windows Authenticode signing, complete Google OAuth verification (leveraging [PRIVACY.md](PRIVACY.md)), expand Linux/macOS packaging & tablet stylus validation, and run end-to-end reliability testing across all sync providers and large multi-hundred-page PDFs. *(See [CHANGELOG.md](CHANGELOG.md) for the `v0.9.2`–`v0.9.4` hardening releases covering Linux/macOS packaging, `INK1` v4 timestamps, `SecureCredentialStore`, and golden visual regression tests.)*
 
 ---
 
@@ -208,6 +208,6 @@
 Non-blocking improvements tracked for incremental delivery without delaying `v1.0`:
 
 - **Performance & Isolates:** Move `INK1` encode/`zlib` compression, heavy PDF exports, and full-notebook search onto background `Isolate`s.
-- **Architecture & Hygiene:** Break circular feature dependencies by extracting `PageObject` / `PageSidecarData` into a shared domain module; progressively split files `> 800` LOC and `LibraryRepository`; align minor technical docs (`docs/FILE_FORMAT.md`, `docs/ARCHITECTURE.md`).
+- **Architecture & Hygiene:** Break circular feature dependencies by extracting `PageObject` / `PageSidecarData` into a shared domain module; progressively split files `> 800` LOC and `LibraryRepository`; keep technical docs (`docs/ARCHITECTURE.md`) aligned with modular refactors.
 - **CI & Testing:** Add Android build verification on pull requests, run the full test suite in the release workflow, pin GitHub Actions to commit SHAs, and expand error-path and custom painter golden tests.
-- **Future Exploration (Out of Scope for v1.0):** `INK1` v4 format with checksums/quantization, opt-in handwriting search, optional app lock/encryption, and iPadOS target support.
+- **Future Exploration (Out of Scope for v1.0):** `INK1` v5+ format extensions with checksums/quantization (`v4` per-point timestamps shipped in `v0.9.4`), opt-in handwriting search, optional app lock/encryption, and iPadOS target support.
