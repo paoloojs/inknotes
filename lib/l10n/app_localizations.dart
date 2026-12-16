@@ -4343,6 +4343,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Warning: 1 local page was preserved because its remote file still exists on the server.} other{Warning: {count} local pages were preserved because their remote files still exist on the server.}}'**
   String syncPreservedLocalPagesWarning(int count);
 
+  /// Warning shown when a conditional ETag manifest upload failed (HTTP 412) due to a concurrent update on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Warning: 1 notebook changed remotely during sync and was skipped safely. Run Sync again to merge.} other{Warning: {count} notebooks changed remotely during sync and were skipped safely. Run Sync again to merge.}}'**
+  String syncManifestPreconditionWarning(int count);
+
   /// No description provided for @toolbarElementsTooltip.
   ///
   /// In en, this message translates to:

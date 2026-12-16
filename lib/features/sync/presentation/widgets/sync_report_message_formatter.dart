@@ -123,6 +123,14 @@ List<String> _formatStructuredWarnings(
     );
   }
 
+  if (report.manifestPreconditionWarningsCount > 0) {
+    lines.add(
+      l10n.syncManifestPreconditionWarning(
+        report.manifestPreconditionWarningsCount,
+      ),
+    );
+  }
+
   if (report.clockSkewWarningsCount > 0) {
     lines.add(l10n.syncClockSkewWarning(report.clockSkewWarningsCount));
   }

@@ -1346,6 +1346,13 @@
       "count": {"type": "int"}
     }
   },
+  "syncManifestPreconditionWarning": "{count, plural, =1{Warning: 1 notebook changed remotely during sync and was skipped safely. Run Sync again to merge.} other{Warning: {count} notebooks changed remotely during sync and were skipped safely. Run Sync again to merge.}}",
+  "@syncManifestPreconditionWarning": {
+    "description": "Warning shown when a conditional ETag manifest upload failed (HTTP 412) due to a concurrent update on another device.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
 
   "toolbarElementsTooltip": "Elements Library",
   "elementsLibraryTitle": "Elements Library",

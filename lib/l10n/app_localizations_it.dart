@@ -2481,6 +2481,18 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String syncManifestPreconditionWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Avviso: $count quaderni sono stati modificati sul server durante la sincronizzazione e sono stati saltati in sicurezza. Avvia di nuovo la sincronizzazione per unire le modifiche.',
+      one: 'Avviso: 1 quaderno è stato modificato sul server durante la sincronizzazione ed è stato saltato in sicurezza. Avvia di nuovo la sincronizzazione per unire le modifiche.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get toolbarElementsTooltip => 'Libreria Elementi';
 
   @override

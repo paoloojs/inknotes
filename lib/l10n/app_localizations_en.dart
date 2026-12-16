@@ -2465,6 +2465,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String syncManifestPreconditionWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Warning: $count notebooks changed remotely during sync and were skipped safely. Run Sync again to merge.',
+      one: 'Warning: 1 notebook changed remotely during sync and was skipped safely. Run Sync again to merge.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get toolbarElementsTooltip => 'Elements Library';
 
   @override
