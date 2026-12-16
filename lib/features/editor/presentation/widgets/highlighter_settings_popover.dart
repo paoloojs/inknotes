@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/custom_color_picker_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../state/editor_providers.dart';
-import 'hsv_color_picker_dialog.dart';
+import 'popover_stepper_slider.dart';
 
 /// Dark floating popover for configuring the Highlighter tool with a live
 /// translucent text-highlighting preview card, thickness slider with `-`/`+`

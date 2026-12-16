@@ -425,20 +425,26 @@ void main() {
         await tester.pump();
         expect(pickerCalled, isTrue);
 
-        // Pump real I/O + FakeAsync frames until the import finishes and the
-        // confirmation SnackBar is displayed.
-        for (var i = 0; i < 40; i++) {
+        // Pump real isolate/disk I/O without advancing FakeAsync (so the 3s
+        // SnackBar auto-dismiss timer cannot expire while waiting under heavy
+        // parallel test load) until both the confirmation SnackBar and the
+        // Drift-backed notebook card are mounted.
+        final snackBarFinder = find.text(l10n.syncImportSuccess(1, 1));
+        final notebookTitleFinder = find.text('Thermodynamics Backup');
+        final deadline = Stopwatch()..start();
+        while (deadline.elapsed < const Duration(seconds: 15)) {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 25)),
           );
-          await tester.pump(const Duration(milliseconds: 25));
-          if (find.text(l10n.syncImportSuccess(1, 1)).evaluate().isNotEmpty) {
+          await tester.pump();
+          if (snackBarFinder.evaluate().isNotEmpty &&
+              notebookTitleFinder.evaluate().isNotEmpty) {
             break;
           }
         }
 
-        expect(find.text(l10n.syncImportSuccess(1, 1)), findsOneWidget);
-        expect(find.text('Thermodynamics Backup'), findsOneWidget);
+        expect(snackBarFinder, findsOneWidget);
+        expect(notebookTitleFinder, findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(milliseconds: 50));
