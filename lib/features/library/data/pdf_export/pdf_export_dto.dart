@@ -129,12 +129,22 @@ Rect2D? computePdfContentBounds({
 
 /// Formats a human-readable primary label for an [InternalLinkPageObject]
 /// during PDF export, falling back gracefully when [link.label] is blank.
-String formatInternalLinkPdfLabel(InternalLinkPageObject link) {
+///
+/// UI callers can supply [pageLabelBuilder] (e.g.
+/// `AppLocalizations.of(context)!.internalLinkDefaultLabel`) to avoid hardcoded
+/// fallback text.
+String formatInternalLinkPdfLabel(
+  InternalLinkPageObject link, {
+  String Function(int pageNumber)? pageLabelBuilder,
+}) {
   final trimmed = link.label.trim();
   if (trimmed.isNotEmpty) return trimmed;
   final pageIdx = link.targetPageIndex;
   if (pageIdx != null && pageIdx >= 0) {
-    return 'Page ${pageIdx + 1}';
+    final pageNumber = pageIdx + 1;
+    return pageLabelBuilder != null
+        ? pageLabelBuilder(pageNumber)
+        : 'p. $pageNumber';
   }
   final notebookTitle = link.targetNotebookTitle?.trim();
   if (notebookTitle != null && notebookTitle.isNotEmpty) {
@@ -146,14 +156,26 @@ String formatInternalLinkPdfLabel(InternalLinkPageObject link) {
 /// Formats an optional subtle secondary subtitle for cross-notebook
 /// [InternalLinkPageObject] pills during PDF export, or `null` when not
 /// applicable (same-notebook link or redundant with the primary label).
-String? formatInternalLinkPdfSubtitle(InternalLinkPageObject link) {
+String? formatInternalLinkPdfSubtitle(
+  InternalLinkPageObject link, {
+  String Function(int pageNumber)? pageLabelBuilder,
+}) {
   final notebookTitle = link.targetNotebookTitle?.trim();
   if (notebookTitle == null || notebookTitle.isEmpty) return null;
-  final primary = formatInternalLinkPdfLabel(link);
+  final primary = formatInternalLinkPdfLabel(
+    link,
+    pageLabelBuilder: pageLabelBuilder,
+  );
   if (primary == notebookTitle) return null;
   final pageIdx = link.targetPageIndex;
-  if (pageIdx != null && pageIdx >= 0 && primary != 'Page ${pageIdx + 1}') {
-    return '$notebookTitle \u00B7 p.${pageIdx + 1}';
+  if (pageIdx != null && pageIdx >= 0) {
+    final pageNumber = pageIdx + 1;
+    final defaultPageLabel = pageLabelBuilder != null
+        ? pageLabelBuilder(pageNumber)
+        : 'p. $pageNumber';
+    if (primary != defaultPageLabel) {
+      return '$notebookTitle \u00B7 p.$pageNumber';
+    }
   }
   return notebookTitle;
 }

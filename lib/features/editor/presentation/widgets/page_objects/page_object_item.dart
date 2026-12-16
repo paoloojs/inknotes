@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/logging/local_log_service.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../domain/page_model.dart';
 import '../../../domain/page_objects.dart';
@@ -307,9 +308,19 @@ class _PageObjectItemState extends State<PageObjectItem> {
     final key = '${obj.imageRelPath}|${obj.fallbackAbsPath}';
     if (_resolvedImageKey == key && _resolvedImageFile != null) return;
     _resolvedImageKey = key;
-    final file = await widget.resolveImageFile(obj);
-    if (!mounted || _resolvedImageKey != key) return;
-    setState(() => _resolvedImageFile = file);
+    try {
+      final file = await widget.resolveImageFile(obj);
+      if (!mounted || _resolvedImageKey != key) return;
+      setState(() => _resolvedImageFile = file);
+    } catch (e, st) {
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'PageObjectItem.resolveImageFile',
+      );
+      if (!mounted || _resolvedImageKey != key) return;
+      setState(() => _resolvedImageFile = null);
+    }
   }
 
   @override

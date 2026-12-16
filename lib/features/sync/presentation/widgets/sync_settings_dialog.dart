@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,8 +12,10 @@ import '../../data/google_drive_oauth_client.dart';
 import '../../data/google_drive_sync_provider.dart';
 import '../../data/local_folder_sync_provider.dart';
 import '../../data/webdav_sync_provider.dart';
+import '../../domain/inkpack_import_models.dart';
 import '../../domain/sync_remote_provider.dart';
 import '../../state/sync_providers.dart';
+import 'inkpack_collision_dialog.dart';
 import 'sections/google_drive_sync_section.dart';
 import 'sections/inkpack_archive_section.dart';
 import 'sections/sync_status_and_progress_section.dart';
@@ -138,6 +142,39 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
           ),
           SyncStatusTone.success,
         );
+      } else if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+        final savedUri = await FilePicker.saveFile(
+          dialogTitle: l10n.syncExportLibraryButton,
+          fileName: 'inknotes_backup.inkpack',
+          bytes: Uint8List(0),
+        );
+        if (!mounted || savedUri == null) return;
+        if (savedUri.isScheme('file')) {
+          final destPath = savedUri.toFilePath();
+          try {
+            final result = await inkpackService.exportFullLibraryToInkpack(
+              destinationFilePath: destPath,
+            );
+            _setStatus(
+              l10n.syncExportSuccess(
+                result.notebookCount,
+                result.pageCount,
+                result.archivePath,
+              ),
+              SyncStatusTone.success,
+            );
+          } catch (_) {
+            final placeholder = File(destPath);
+            if (await placeholder.exists() && await placeholder.length() == 0) {
+              try {
+                await placeholder.delete();
+              } on FileSystemException {
+                // Best-effort cleanup of empty placeholder on failed export.
+              }
+            }
+            rethrow;
+          }
+        }
       } else {
         final repo = ref.read(libraryRepositoryProvider);
         final activeNotebooks = await repo.getAllActiveNotebooks();
@@ -180,21 +217,12 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
 
     setState(() => _isBusy = true);
     try {
+      String? archivePath;
       if (widget.pickImportArchivePath != null) {
-        final archivePath = await widget.pickImportArchivePath!();
+        archivePath = await widget.pickImportArchivePath!();
         if (!mounted || archivePath == null || archivePath.trim().isEmpty) {
           return;
         }
-        final result = await inkpackService.importInkpack(
-          archiveFilePath: archivePath,
-        );
-        _setStatus(
-          l10n.syncImportSuccess(
-            result.importedNotebooks.length,
-            result.importedPagesCount,
-          ),
-          SyncStatusTone.success,
-        );
       } else {
         final picked = await FilePicker.pickFile(
           dialogTitle: l10n.syncImportArchiveButton,
@@ -202,21 +230,38 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
         );
         if (!mounted || picked == null) return;
         final path = picked.path;
-        if (path != null && path.isNotEmpty) {
-          final result = await inkpackService.importInkpack(
-            archiveFilePath: path,
-          );
-          _setStatus(
-            l10n.syncImportSuccess(
-              result.importedNotebooks.length,
-              result.importedPagesCount,
-            ),
-            SyncStatusTone.success,
-          );
-        } else {
+        if (path == null || path.isEmpty) {
           _setStatus(l10n.syncMissingConfigError, SyncStatusTone.error);
+          return;
         }
+        archivePath = path;
       }
+
+      final inspection = await inkpackService.inspectInkpack(
+        archiveFilePath: archivePath,
+      );
+      if (!mounted) return;
+
+      Map<String, InkpackCollisionPolicy>? policies;
+      if (inspection.hasCollisions) {
+        setState(() => _isBusy = false);
+        policies = await showInkpackCollisionDialog(
+          context,
+          collisions: inspection.collisions,
+        );
+        if (!mounted || policies == null) return;
+        setState(() => _isBusy = true);
+      }
+
+      final result = await inkpackService.importInkpack(
+        archiveFilePath: archivePath,
+        collisionPoliciesByNotebookId: policies,
+      );
+      if (!mounted) return;
+      _setStatus(
+        formatInkpackImportFeedback(l10n, result),
+        SyncStatusTone.success,
+      );
     } catch (e) {
       _setStatus(l10n.syncErrorMessage('$e'), SyncStatusTone.error);
     } finally {

@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 
 /// Display layout mode for the Library screen.
@@ -71,7 +71,7 @@ final class LibraryPreferences {
 /// Lightweight atomic JSON persistence for [LibraryPreferences] stored at
 /// `<root>/library_preferences.json`, isolated from `settings.json` and
 /// `preferences.json`.
-final class LibraryPreferencesStore {
+class LibraryPreferencesStore {
   const LibraryPreferencesStore({required this._directories});
 
   static const int currentVersion = 1;
@@ -101,9 +101,11 @@ final class LibraryPreferencesStore {
       }
       return LibraryPreferences.fromJson(decoded);
     } catch (e, st) {
-      if (kDebugMode) {
-        debugPrint('LibraryPreferencesStore.load failed: $e\n$st');
-      }
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'LibraryPreferencesStore.load',
+      );
       return const LibraryPreferences();
     }
   }
@@ -132,9 +134,11 @@ final class LibraryPreferencesStore {
         }
       }
     } catch (e, st) {
-      if (kDebugMode) {
-        debugPrint('LibraryPreferencesStore.save failed: $e\n$st');
-      }
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'LibraryPreferencesStore.save',
+      );
     }
   }
 }

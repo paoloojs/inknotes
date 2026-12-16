@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import '../../../core/document_model/page_conflict_metadata.dart';
 import '../../../core/ink_engine/serialization/ink_binary_codec.dart';
 import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
@@ -22,6 +23,7 @@ import '../domain/page_order_merger.dart';
 import '../domain/sync_remote_provider.dart';
 import 'sync_remote_lock_manager.dart';
 import 'sync_state_store.dart';
+import 'sync_streaming_transfer.dart';
 import 'sync_tombstone_reconciler.dart';
 
 export '../domain/page_order_merger.dart'
@@ -183,14 +185,16 @@ final class SyncConflictRecord {
     required this.notebookTitle,
     required this.originalPageId,
     required this.conflictPageId,
-    required this.conflictPageTitle,
+    required this.originalPageIndex,
+    this.originalOutlineTitle,
   });
 
   final String notebookId;
   final String notebookTitle;
   final String originalPageId;
   final String conflictPageId;
-  final String conflictPageTitle;
+  final int originalPageIndex;
+  final String? originalOutlineTitle;
 }
 
 /// Alias kept for convenience alongside [SyncReport].
@@ -373,6 +377,9 @@ final class ManifestSyncEngine {
     SyncRemoteLock? acquiredLock;
 
     try {
+      if (provider case final SyncSessionCacheAware cacheAware) {
+        cacheAware.beginSyncSession();
+      }
       emitProgress(SyncPhase.preparing);
       _throwIfCancelled(cancellationToken);
 
@@ -935,8 +942,14 @@ final class ManifestSyncEngine {
         completedAt: _clock().toUtc(),
       );
     } finally {
-      if (acquiredLock != null) {
-        await _lockManager.release(provider: provider, lock: acquiredLock);
+      try {
+        if (acquiredLock != null) {
+          await _lockManager.release(provider: provider, lock: acquiredLock);
+        }
+      } finally {
+        if (provider case final SyncSessionCacheAware cacheAware) {
+          cacheAware.endSyncSession();
+        }
       }
     }
   }
@@ -1174,80 +1187,110 @@ final class ManifestSyncEngine {
     final notebookId = remote.notebookId;
     _validateSingleId(notebookId, 'notebookId');
 
-    // Stage and validate all remote binaries in memory first so a bad hash,
-    // corrupt `.ink`, or cancellation never leaves partial local files or
-    // half-written SQLite rows.
-    Uint8List? pdfBytes;
-    if (remote.sourcePdfSha256 != null) {
-      _throwIfCancelled(cancellationToken);
-      pdfBytes = await _downloadVerifiedBytes(
-        provider: provider,
-        relativePath: PageStorageService.relativeSourcePdfPath(notebookId),
-        expectedSha256: remote.sourcePdfSha256!,
-      );
-    }
-
-    final stagedAssets = <String, Uint8List>{};
-    for (final entry in remote.assetHashes.entries) {
-      _throwIfCancelled(cancellationToken);
-      final assetName = _extractSafeAssetFileName(notebookId, entry.key);
-      final assetRelPath = PageStorageService.relativeImageAssetPath(
-        notebookId,
-        assetName,
-      );
-      stagedAssets[assetName] = await _downloadVerifiedBytes(
-        provider: provider,
-        relativePath: assetRelPath,
-        expectedSha256: entry.value,
-      );
-    }
-
+    final hasSourcePdf = remote.sourcePdfSha256 != null;
     final sortedPages = remote.normalizedOrderedPages;
 
-    final stagedPages = <_StagedRemotePage>[];
-    for (final page in sortedPages) {
-      _throwIfCancelled(cancellationToken);
-      _validateSingleId(page.id, 'pageId');
-      final payload = await _downloadAndValidatePagePayload(
-        provider: provider,
-        notebookId: notebookId,
-        entry: page,
-      );
-      stagedPages.add(_StagedRemotePage(entry: page, payload: payload));
-      onPageProcessed?.call();
-    }
-
-    // Final cancellation gate before committing atomically to disk & SQLite.
-    _throwIfCancelled(cancellationToken);
-
-    // All payloads verified -> commit atomically to filesystem & local SQLite.
-    await _storage.directories.notebookDir(notebookId);
-    if (pdfBytes != null) {
-      final pdfFile = await _storage.resolveFile(
-        PageStorageService.relativeSourcePdfPath(notebookId),
-      );
-      await _storage.writeBytesAtomically(pdfFile, pdfBytes);
-    }
-
-    if (stagedAssets.isNotEmpty) {
-      await _storage.directories.notebookAssetsDir(notebookId);
-      for (final asset in stagedAssets.entries) {
-        final assetFile = await _storage.resolveFile(
-          PageStorageService.relativeImageAssetPath(notebookId, asset.key),
-        );
-        await _storage.writeBytesAtomically(assetFile, asset.value);
+    // Stage and validate all remote binaries on disk inside an isolated
+    // staging directory so large PDFs/assets never buffer in RAM and a bad
+    // hash, corrupt `.ink`, or cancellation never leaves partial local files
+    // or half-written SQLite rows.
+    final stagingDir = await SyncStreamingTransfer.createStagingDir(
+      _storage,
+      prefix: 'nb_${notebookId}_',
+    );
+    try {
+      File? stagedPdfFile;
+      if (hasSourcePdf) {
+        _throwIfCancelled(cancellationToken);
+        stagedPdfFile =
+            await SyncStreamingTransfer.downloadVerifiedToStagedFile(
+              provider: provider,
+              stagingDir: stagingDir,
+              relativePath: PageStorageService.relativeSourcePdfPath(
+                notebookId,
+              ),
+              expectedSha256: remote.sourcePdfSha256!,
+              stagedFileName: 'source.pdf',
+            );
       }
-    }
 
-    if (stagedPages.isNotEmpty) {
-      await _storage.directories.notebookPagesDir(notebookId);
-      for (final staged in stagedPages) {
-        await _writePagePayloadAtomically(
+      final stagedAssets = <String, File>{};
+      var assetIndex = 0;
+      for (final entry in remote.assetHashes.entries) {
+        _throwIfCancelled(cancellationToken);
+        final assetName = _extractSafeAssetFileName(notebookId, entry.key);
+        final assetRelPath = PageStorageService.relativeImageAssetPath(
+          notebookId,
+          assetName,
+        );
+        stagedAssets[assetName] =
+            await SyncStreamingTransfer.downloadVerifiedToStagedFile(
+              provider: provider,
+              stagingDir: stagingDir,
+              relativePath: assetRelPath,
+              expectedSha256: entry.value,
+              stagedFileName: 'asset_${assetIndex++}.bin',
+            );
+      }
+
+      final stagedPages = <_StagedRemotePage>[];
+      for (final page in sortedPages) {
+        _throwIfCancelled(cancellationToken);
+        _validateSingleId(page.id, 'pageId');
+        final payload = await _downloadAndValidatePagePayload(
+          provider: provider,
           notebookId: notebookId,
-          pageId: staged.entry.id,
-          payload: staged.payload,
+          entry: page,
+          stagingDir: stagingDir,
+        );
+        stagedPages.add(_StagedRemotePage(entry: page, payload: payload));
+        onPageProcessed?.call();
+      }
+
+      // Final cancellation gate before committing atomically to disk & SQLite.
+      _throwIfCancelled(cancellationToken);
+
+      // All payloads verified -> commit atomically to filesystem & local SQLite.
+      await _storage.directories.notebookDir(notebookId);
+      if (stagedPdfFile != null) {
+        final pdfFile = await _storage.resolveFile(
+          PageStorageService.relativeSourcePdfPath(notebookId),
+        );
+        await SyncStreamingTransfer.installStagedFileAtomically(
+          stagedPdfFile,
+          pdfFile,
         );
       }
+
+      if (stagedAssets.isNotEmpty) {
+        await _storage.directories.notebookAssetsDir(notebookId);
+        for (final asset in stagedAssets.entries) {
+          final assetFile = await _storage.resolveFile(
+            PageStorageService.relativeImageAssetPath(notebookId, asset.key),
+          );
+          await SyncStreamingTransfer.installStagedFileAtomically(
+            asset.value,
+            assetFile,
+          );
+        }
+      }
+
+      if (stagedPages.isNotEmpty) {
+        await _storage.directories.notebookPagesDir(notebookId);
+        for (final staged in stagedPages) {
+          await _writePagePayloadAtomically(
+            notebookId: notebookId,
+            pageId: staged.entry.id,
+            payload: staged.payload,
+          );
+        }
+      }
+    } finally {
+      await SyncStreamingTransfer.deleteStagingDirSafely(
+        stagingDir,
+        logger: _logger,
+        logSource: 'ManifestSyncEngine',
+      );
     }
 
     // Recreate folder hierarchy in local SQLite.
@@ -1283,7 +1326,7 @@ final class ManifestSyncEngine {
       defaultBackground: PageBackground.fromStorageName(
         remote.defaultBackground,
       ),
-      sourcePdfRelPath: pdfBytes != null
+      sourcePdfRelPath: hasSourcePdf
           ? PageStorageService.relativeSourcePdfPath(notebookId)
           : null,
       isFavorite: remote.isFavorite,
@@ -1294,8 +1337,8 @@ final class ManifestSyncEngine {
     await _repository.upsertNotebookRecord(notebook);
 
     final conflictIds = <String>{};
-    for (var i = 0; i < stagedPages.length; i++) {
-      final entry = stagedPages[i].entry;
+    for (var i = 0; i < sortedPages.length; i++) {
+      final entry = sortedPages[i];
       if (entry.isConflictCopy) conflictIds.add(entry.id);
       await _repository.upsertPageRecord(
         PageRecord(
@@ -1363,7 +1406,7 @@ final class ManifestSyncEngine {
     await localToWrite.writeAtomicallyToLocal(_storage);
 
     final baseManifest = remoteClockSkewed ? localToWrite : remote;
-    return (downloadedPages: stagedPages.length, baseManifest: baseManifest);
+    return (downloadedPages: sortedPages.length, baseManifest: baseManifest);
   }
 
   // ---------------------------------------------------------------------------
@@ -1395,16 +1438,17 @@ final class ManifestSyncEngine {
     // 1. Reconcile source.pdf.
     if (local.sourcePdfSha256 == null && remote.sourcePdfSha256 != null) {
       _throwIfCancelled(cancellationToken);
-      final pdfBytes = await _downloadVerifiedBytes(
-        provider: provider,
-        relativePath: PageStorageService.relativeSourcePdfPath(notebookId),
-        expectedSha256: remote.sourcePdfSha256!,
-      );
       await _storage.directories.notebookDir(notebookId);
       final pdfFile = await _storage.resolveFile(
         PageStorageService.relativeSourcePdfPath(notebookId),
       );
-      await _storage.writeBytesAtomically(pdfFile, pdfBytes);
+      await _downloadVerifiedFileAtomically(
+        provider: provider,
+        relativePath: PageStorageService.relativeSourcePdfPath(notebookId),
+        expectedSha256: remote.sourcePdfSha256!,
+        targetFile: pdfFile,
+        stagingPrefix: 'merge_pdf_',
+      );
       updatedNotebook = updatedNotebook.copyWith(
         sourcePdfRelPath: PageStorageService.relativeSourcePdfPath(notebookId),
       );
@@ -1487,14 +1531,15 @@ final class ManifestSyncEngine {
           notebookId,
           entry.key,
         );
-        final bytes = await _downloadVerifiedBytes(
+        await _storage.directories.notebookAssetsDir(notebookId);
+        final assetFile = await _storage.resolveFile(assetRelPath);
+        await _downloadVerifiedFileAtomically(
           provider: provider,
           relativePath: assetRelPath,
           expectedSha256: entry.value,
+          targetFile: assetFile,
+          stagingPrefix: 'merge_asset_',
         );
-        await _storage.directories.notebookAssetsDir(notebookId);
-        final assetFile = await _storage.resolveFile(assetRelPath);
-        await _storage.writeBytesAtomically(assetFile, bytes);
       }
     }
     for (final assetName in localAssets.keys) {
@@ -1787,18 +1832,17 @@ final class ManifestSyncEngine {
             final conflictPageId = _uuid.v4();
             final remoteSidecar =
                 remotePayload.sidecar ?? PageSidecarData.empty;
-            final existingOutlineTitle = remoteSidecar.outlineTitle;
-            final conflictTitle =
-                (existingOutlineTitle != null &&
-                    existingOutlineTitle.startsWith('[Conflict]'))
-                ? existingOutlineTitle
-                : '[Conflict] ${existingOutlineTitle ?? 'Page ${r.pageIndex + 1}'}';
-
+            final cleanOutlineTitle = PageConflictMetadata.cleanOutlineTitle(
+              isConflictCopy: true,
+              rawOutlineTitle: remoteSidecar.outlineTitle,
+            );
             final conflictSidecar = PageSidecarData(
               objects: remoteSidecar.objects,
               rotationQuarterTurns: remoteSidecar.rotationQuarterTurns,
               isBookmarked: remoteSidecar.isBookmarked,
-              outlineTitle: conflictTitle,
+              outlineTitle: cleanOutlineTitle,
+              isConflictCopy: true,
+              conflictSourcePageIndex: r.pageIndex,
             );
             final conflictSidecarBytes = Uint8List.fromList(
               utf8.encode(conflictSidecar.encodeJson()),
@@ -1883,7 +1927,8 @@ final class ManifestSyncEngine {
                 notebookTitle: updatedNotebook.title,
                 originalPageId: pageId,
                 conflictPageId: conflictPageId,
-                conflictPageTitle: conflictTitle,
+                originalPageIndex: r.pageIndex,
+                originalOutlineTitle: cleanOutlineTitle,
               ),
             );
           }
@@ -2065,13 +2110,11 @@ final class ManifestSyncEngine {
   Future<void> _uploadLocalFileIfExists({
     required SyncRemoteProvider provider,
     required String relativePath,
-  }) async {
-    final file = await _storage.resolveFile(relativePath);
-    await _storage.recoverOrphanTempFile(file);
-    if (!await file.exists()) return;
-    final bytes = await file.readAsBytes();
-    await provider.uploadFile(relativePath, bytes);
-  }
+  }) => SyncStreamingTransfer.uploadLocalFileIfExists(
+    provider: provider,
+    storage: _storage,
+    relativePath: relativePath,
+  );
 
   /// Phase 1 (main isolate): reads local SQLite metadata, resolves paths, and
   /// recovers any orphan `.tmp` files.
@@ -2163,9 +2206,6 @@ final class ManifestSyncEngine {
     Uint8List bytes,
   ) => Isolate.run(() => NotebookTombstone.decodeJson(utf8.decode(bytes)));
 
-  static Future<String> _computeSha256HexInIsolate(Uint8List bytes) =>
-      Isolate.run(() => computeSha256Hex(bytes));
-
   static Future<void> _verifyAndValidateInkInIsolate({
     required Uint8List bytes,
     required String normalizedPath,
@@ -2210,42 +2250,72 @@ final class ManifestSyncEngine {
     return (normalizedPath: normalized, bytes: bytes);
   }
 
-  Future<Uint8List> _downloadVerifiedBytes({
+  Future<void> _downloadVerifiedFileAtomically({
     required SyncRemoteProvider provider,
     required String relativePath,
     required String expectedSha256,
+    required File targetFile,
+    required String stagingPrefix,
   }) async {
-    final downloaded = await _downloadRawBytes(
-      provider: provider,
-      relativePath: relativePath,
+    final stagingDir = await SyncStreamingTransfer.createStagingDir(
+      _storage,
+      prefix: stagingPrefix,
     );
-    final actualSha256 = await _computeSha256HexInIsolate(downloaded.bytes);
-    if (actualSha256 != expectedSha256.toLowerCase()) {
-      throw FormatException(
-        'SHA-256 mismatch for "${downloaded.normalizedPath}" '
-        '(expected $expectedSha256, got $actualSha256).',
+    try {
+      final staged = await SyncStreamingTransfer.downloadVerifiedToStagedFile(
+        provider: provider,
+        stagingDir: stagingDir,
+        relativePath: relativePath,
+        expectedSha256: expectedSha256,
+        stagedFileName: 'payload.bin',
+      );
+      await SyncStreamingTransfer.installStagedFileAtomically(
+        staged,
+        targetFile,
+      );
+    } finally {
+      await SyncStreamingTransfer.deleteStagingDirSafely(
+        stagingDir,
+        logger: _logger,
+        logSource: 'ManifestSyncEngine',
       );
     }
-    return downloaded.bytes;
   }
 
   Future<_ValidatedPagePayload> _downloadAndValidatePagePayload({
     required SyncRemoteProvider provider,
     required String notebookId,
     required ManifestPageEntry entry,
+    Directory? stagingDir,
   }) async {
     Uint8List? inkBytes;
+    File? stagedInkFile;
     if (entry.inkSha256 != null) {
-      final downloaded = await _downloadRawBytes(
-        provider: provider,
-        relativePath: PageStorageService.relativeInkPath(notebookId, entry.id),
+      final inkRelPath = PageStorageService.relativeInkPath(
+        notebookId,
+        entry.id,
       );
-      await _verifyAndValidateInkInIsolate(
-        bytes: downloaded.bytes,
-        normalizedPath: downloaded.normalizedPath,
-        expectedSha256: entry.inkSha256!,
-      );
-      inkBytes = downloaded.bytes;
+      if (stagingDir != null) {
+        stagedInkFile =
+            await SyncStreamingTransfer.downloadAndValidateInkToStagedFile(
+              provider: provider,
+              stagingDir: stagingDir,
+              relativePath: inkRelPath,
+              expectedSha256: entry.inkSha256!,
+              stagedFileName: 'page_${entry.id}.ink',
+            );
+      } else {
+        final downloaded = await _downloadRawBytes(
+          provider: provider,
+          relativePath: inkRelPath,
+        );
+        await _verifyAndValidateInkInIsolate(
+          bytes: downloaded.bytes,
+          normalizedPath: downloaded.normalizedPath,
+          expectedSha256: entry.inkSha256!,
+        );
+        inkBytes = downloaded.bytes;
+      }
     }
 
     Uint8List? sidecarBytes;
@@ -2270,6 +2340,7 @@ final class ManifestSyncEngine {
 
     return _ValidatedPagePayload(
       inkBytes: inkBytes,
+      stagedInkFile: stagedInkFile,
       sidecarBytes: sidecarBytes,
       sidecar: sidecarData,
     );
@@ -2283,7 +2354,12 @@ final class ManifestSyncEngine {
     final inkFile = await _storage.resolveFile(
       PageStorageService.relativeInkPath(notebookId, pageId),
     );
-    if (payload.inkBytes != null) {
+    if (payload.stagedInkFile != null) {
+      await SyncStreamingTransfer.installStagedFileAtomically(
+        payload.stagedInkFile!,
+        inkFile,
+      );
+    } else if (payload.inkBytes != null) {
       await _storage.writeBytesAtomically(inkFile, payload.inkBytes!);
     } else if (await inkFile.exists()) {
       await _deleteFileWithCompanions(inkFile);
@@ -2360,6 +2436,8 @@ final class ManifestSyncEngine {
         rotationQuarterTurns: sidecar.rotationQuarterTurns,
         isBookmarked: sidecar.isBookmarked,
         outlineTitle: sidecar.outlineTitle,
+        isConflictCopy: sidecar.isConflictCopy,
+        conflictSourcePageIndex: sidecar.conflictSourcePageIndex,
       ),
       modified: true,
     );
@@ -2443,9 +2521,11 @@ final class _ValidatedPagePayload {
     required this.inkBytes,
     required this.sidecarBytes,
     required this.sidecar,
+    this.stagedInkFile,
   });
 
   final Uint8List? inkBytes;
+  final File? stagedInkFile;
   final Uint8List? sidecarBytes;
   final PageSidecarData? sidecar;
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/platform/android_intent_service.dart';
+import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../data/database_backup_service.dart';
 import '../data/library_preferences_store.dart';
@@ -119,7 +120,17 @@ final class LibraryPreferencesNotifier extends Notifier<LibraryPreferences> {
     LibraryPreferences snapshot,
   ) {
     final prev = _activeSaveFuture ?? Future<void>.value();
-    final next = prev.catchError((_) {}).then((_) => store.save(snapshot));
+    final next = prev.then((_) async {
+      try {
+        await store.save(snapshot);
+      } catch (e, st) {
+        LocalLogService.instance.recordError(
+          e,
+          st,
+          context: 'LibraryPreferencesNotifier._enqueueSave',
+        );
+      }
+    });
     _activeSaveFuture = next;
     return next;
   }

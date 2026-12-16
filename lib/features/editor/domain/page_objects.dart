@@ -1408,6 +1408,8 @@ final class PageSidecarData {
     this.rotationQuarterTurns = 0,
     this.isBookmarked = false,
     this.outlineTitle,
+    this.isConflictCopy = false,
+    this.conflictSourcePageIndex,
   });
 
   static const PageSidecarData empty = PageSidecarData();
@@ -1419,6 +1421,12 @@ final class PageSidecarData {
   /// Optional user-defined outline / TOC heading for this page.
   final String? outlineTitle;
 
+  /// Structured marker indicating a non-destructive 3-way sync conflict copy.
+  final bool isConflictCopy;
+
+  /// Optional 0-based page index of the original conflicting page.
+  final int? conflictSourcePageIndex;
+
   bool get hasOutlineTitle =>
       outlineTitle != null && outlineTitle!.trim().isNotEmpty;
 
@@ -1426,7 +1434,9 @@ final class PageSidecarData {
       objects.isEmpty &&
       rotationQuarterTurns == 0 &&
       !isBookmarked &&
-      !hasOutlineTitle;
+      !hasOutlineTitle &&
+      !isConflictCopy &&
+      conflictSourcePageIndex == null;
 
   String encodeJson() {
     final normalizedTitle = outlineTitle?.trim();
@@ -1436,6 +1446,9 @@ final class PageSidecarData {
       'isBookmarked': isBookmarked,
       if (normalizedTitle != null && normalizedTitle.isNotEmpty)
         'outlineTitle': normalizedTitle,
+      if (isConflictCopy) 'isConflictCopy': true,
+      if (conflictSourcePageIndex != null)
+        'conflictSourcePageIndex': conflictSourcePageIndex,
       'objects': [for (final obj in objects) obj.toJson()],
     });
   }
@@ -1448,6 +1461,12 @@ final class PageSidecarData {
     final rawTitle = decoded['outlineTitle'];
     final parsedTitle = rawTitle is String && rawTitle.trim().isNotEmpty
         ? rawTitle.trim()
+        : null;
+    final isConflict = (decoded['isConflictCopy'] as bool?) ?? false;
+    final rawConflictIdx = decoded['conflictSourcePageIndex'];
+    final parsedConflictIdx =
+        rawConflictIdx is num && rawConflictIdx.toInt() >= 0
+        ? rawConflictIdx.toInt()
         : null;
     final rawObjs = decoded['objects'];
     final parsedObjects = <PageObject>[];
@@ -1464,6 +1483,8 @@ final class PageSidecarData {
       rotationQuarterTurns: rot,
       isBookmarked: bookmarked,
       outlineTitle: parsedTitle,
+      isConflictCopy: isConflict,
+      conflictSourcePageIndex: parsedConflictIdx,
     );
   }
 }

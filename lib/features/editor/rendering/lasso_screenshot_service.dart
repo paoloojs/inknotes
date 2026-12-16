@@ -23,6 +23,7 @@ abstract final class LassoScreenshotService {
     required Future<File?> Function(ImagePageObject img) resolveImageFile,
     double pixelRatio = 3.0,
     double padding = 10.0,
+    String Function(int pageNumber)? pageLabelBuilder,
   }) async {
     if (region.isEmpty) return null;
 
@@ -139,7 +140,12 @@ abstract final class LassoScreenshotService {
           case final TapePageObject tape:
             _paintTapeObject(canvas, tape);
           case final InternalLinkPageObject link:
-            _paintInternalLinkObject(canvas, link, page.isDarkBackground);
+            _paintInternalLinkObject(
+              canvas,
+              link,
+              page.isDarkBackground,
+              pageLabelBuilder: pageLabelBuilder,
+            );
           case ImagePageObject _:
             break;
         }
@@ -377,8 +383,9 @@ abstract final class LassoScreenshotService {
   static void _paintInternalLinkObject(
     Canvas canvas,
     InternalLinkPageObject link,
-    bool isDarkBackground,
-  ) {
+    bool isDarkBackground, {
+    String Function(int pageNumber)? pageLabelBuilder,
+  }) {
     _withObjectRotation(canvas, link, () {
       final rect = Rect.fromLTWH(link.x, link.y, link.width, link.height);
       final radius = Radius.circular(
@@ -401,9 +408,12 @@ abstract final class LassoScreenshotService {
           ..isAntiAlias = true,
       );
 
+      final pageNumber = (link.targetPageIndex ?? 0) + 1;
       final label = link.label.trim().isNotEmpty
           ? link.label.trim()
-          : 'Page ${(link.targetPageIndex ?? 0) + 1}';
+          : (pageLabelBuilder != null
+                ? pageLabelBuilder(pageNumber)
+                : 'p. $pageNumber');
       final fg = isDarkBackground
           ? Color.lerp(accent, Colors.white, 0.55)!
           : Color.lerp(accent, const Color(0xFF0F172A), 0.25)!;

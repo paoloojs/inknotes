@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/ink_engine/ink_engine.dart';
+import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../../editor/domain/page_objects.dart';
 import '../domain/reusable_element.dart';
@@ -340,11 +341,11 @@ final class ElementsRepository {
       }
       return entries;
     } catch (e, st) {
-      if (kDebugMode) {
-        debugPrint(
-          'ElementsRepository._tryParseIndexFile(${file.path}) failed: $e\n$st',
-        );
-      }
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'ElementsRepository._tryParseIndexFile(${file.path})',
+      );
       return null;
     }
   }
@@ -378,11 +379,11 @@ final class ElementsRepository {
         strokes = _decodeInkBytes(bytes);
       } catch (e, st) {
         strokesCorrupt = true;
-        if (kDebugMode) {
-          debugPrint(
-            'ElementsRepository: corrupt .ink payload for "${meta.id}": $e\n$st',
-          );
-        }
+        LocalLogService.instance.recordError(
+          e,
+          st,
+          context: 'ElementsRepository.loadInk(${meta.id})',
+        );
       }
     }
 
@@ -399,12 +400,11 @@ final class ElementsRepository {
         objects = ReusableElement.objectsFromJson(decoded);
       } catch (e, st) {
         objectsCorrupt = true;
-        if (kDebugMode) {
-          debugPrint(
-            'ElementsRepository: corrupt .objects.json payload for '
-            '"${meta.id}": $e\n$st',
-          );
-        }
+        LocalLogService.instance.recordError(
+          e,
+          st,
+          context: 'ElementsRepository.loadObjects(${meta.id})',
+        );
       }
     }
 
@@ -488,12 +488,12 @@ final class ElementsRepository {
             deletedAny = true;
           }
         } catch (e, st) {
-          if (kDebugMode) {
-            debugPrint(
-              'ElementsRepository._deleteFileAndSidecars(${candidate.path}) '
-              'failed: $e\n$st',
-            );
-          }
+          LocalLogService.instance.recordError(
+            e,
+            st,
+            context:
+                'ElementsRepository._deleteFileAndSidecars(${candidate.path})',
+          );
         }
       }
     }
@@ -538,17 +538,22 @@ final class ElementsRepository {
       await targetFile.copy(bakTmp.path);
       await _replaceFile(bakTmp, bakFile);
     } catch (e, st) {
-      if (kDebugMode) {
-        debugPrint(
-          'ElementsRepository._createBackupIfExists(${targetFile.path}) '
-          'failed: $e\n$st',
-        );
-      }
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'ElementsRepository._createBackupIfExists(${targetFile.path})',
+      );
       try {
         if (await bakTmp.exists()) {
           await bakTmp.delete();
         }
-      } catch (_) {}
+      } catch (cleanupErr) {
+        LocalLogService.instance.log(
+          'Failed to clean up elements backup temp file: $cleanupErr',
+          level: LogLevel.warn,
+          source: 'ElementsRepository',
+        );
+      }
     }
   }
 

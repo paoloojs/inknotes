@@ -9,6 +9,8 @@ import '../../../shared/platform/app_directories.dart';
 import '../domain/sync_remote_provider.dart';
 import 'google_drive_conditional_helper.dart';
 import 'google_drive_oauth_client.dart';
+import 'google_drive_session_cache.dart';
+import 'google_drive_streaming_helper.dart';
 
 typedef _DriveHttpResponse = ({
   int statusCode,
@@ -43,7 +45,11 @@ final class GoogleDriveConfig {
 /// Offline-first invariant: constructing [GoogleDriveSyncProvider] performs
 /// zero network activity. Network requests occur strictly when methods are
 /// explicitly invoked by the caller.
-final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
+final class GoogleDriveSyncProvider
+    implements
+        ConditionalSyncRemoteProvider,
+        StreamingSyncRemoteProvider,
+        SyncSessionCacheAware {
   GoogleDriveSyncProvider({
     required this.config,
     required this._tokens,
@@ -58,6 +64,8 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
     DateTime Function()? clock,
     this.resumableUploadThresholdBytes = defaultResumableUploadThresholdBytes,
     this.resumableChunkSizeBytes = defaultResumableChunkSizeBytes,
+    this.maxBinaryResponseBytes = defaultMaxBinaryResponseBytes,
+    this.receiveTimeout = defaultReceiveTimeout,
   }) : assert(maxRetries >= 0, 'maxRetries must be non-negative'),
        assert(
          !initialBackoff.isNegative,
@@ -71,6 +79,14 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
        assert(
          resumableChunkSizeBytes > 0,
          'resumableChunkSizeBytes must be positive',
+       ),
+       assert(
+         maxBinaryResponseBytes > 0,
+         'maxBinaryResponseBytes must be positive',
+       ),
+       assert(
+         !receiveTimeout.isNegative,
+         'receiveTimeout must be non-negative',
        ),
        _logger = logger ?? LocalLogService.instance,
        _delayFn = delayFn ?? _defaultDelay,
@@ -92,6 +108,12 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
   /// Default chunk size (2 MiB, an exact multiple of Google Drive's 256 KiB
   /// chunk granularity) used when streaming resumable uploads.
   static const int defaultResumableChunkSizeBytes = 2 * 1024 * 1024;
+
+  /// Default maximum size (256 MiB) for a streamed media download.
+  static const int defaultMaxBinaryResponseBytes = 256 * 1024 * 1024;
+
+  /// Default idle/receive timeout for streaming media downloads.
+  static const Duration defaultReceiveTimeout = Duration(seconds: 60);
 
   static const Duration _connectionTimeout = Duration(seconds: 20);
   static const String _folderMimeType = 'application/vnd.google-apps.folder';
@@ -117,10 +139,41 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
   final DateTime Function() _clock;
   final int resumableUploadThresholdBytes;
   final int resumableChunkSizeBytes;
+  final int maxBinaryResponseBytes;
+  final Duration receiveTimeout;
 
   String? _cachedRootFolderId;
+  final GoogleDriveSessionCache _sessionCache = GoogleDriveSessionCache();
   late final GoogleDriveConditionalHelper _conditionalHelper =
       GoogleDriveConditionalHelper(logger: _logger);
+  late final GoogleDriveStreamingHelper _streamingHelper =
+      GoogleDriveStreamingHelper(
+        logger: _logger,
+        maxDownloadBytes: maxBinaryResponseBytes,
+        receiveTimeout: receiveTimeout,
+        maxRetries: maxRetries,
+        resumableUploadThresholdBytes: resumableUploadThresholdBytes,
+        resumableChunkSizeBytes: resumableChunkSizeBytes,
+        delayFn: _delayFn,
+        computeRetryDelay: _computeRetryDelay,
+        ensureValidAccessToken: _ensureValidAccessToken,
+        canRefreshToken: () => _canRefreshToken,
+        isTransientHttpStatus: _isTransientHttpStatus,
+        isRetryableNetworkException: isRetryableNetworkException,
+        sanitizedUriForDiagnostics: _sanitizedUriForDiagnostics,
+        validatedResumableSessionUri: _validatedResumableSessionUri,
+        parseResumeRangeNextOffset: _parseResumeRangeNextOffset,
+      );
+
+  @override
+  void beginSyncSession() {
+    _sessionCache.clear();
+  }
+
+  @override
+  void endSyncSession() {
+    _sessionCache.clear();
+  }
 
   @override
   String get providerId => 'google_drive';
@@ -921,6 +974,11 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
               continue;
             }
 
+            final id = entry['id'];
+            if (id is String && id.trim().isNotEmpty) {
+              _sessionCache.put(normalizedPath, id.trim());
+            }
+
             final md5 = entry['md5Checksum'];
             final etag = (md5 is String && md5.trim().isNotEmpty)
                 ? md5.trim()
@@ -957,36 +1015,66 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
 
     return _withClient((client) async {
       final parentId = await _ensureParentFolderId(client, apiBaseUri);
-      final fileId = await _findFileId(
-        client,
-        apiBaseUri,
-        parentId,
-        normalized,
+      return _sessionCache.runWithStaleRetry<Uint8List?>(
+        normalizedPath: normalized,
+        liveLookup: () => _findFileId(client, apiBaseUri, parentId, normalized),
+        action: (fileId) async {
+          if (fileId == null) return (stale: false, value: null);
+          final uri = _buildEndpointUri(
+            apiBaseUri,
+            <String>['files', fileId],
+            queryParameters: const <String, String>{'alt': 'media'},
+          );
+          final resp = await _sendAuthedRequest(
+            client,
+            'GET',
+            uri,
+            allowSocketRetry: true,
+          );
+          if (resp.statusCode == HttpStatus.notFound) {
+            return (stale: true, value: null);
+          }
+          if (resp.statusCode == HttpStatus.ok) {
+            return (stale: false, value: resp.body);
+          }
+          throw HttpException(
+            'Google Drive download failed with HTTP ${resp.statusCode}',
+            uri: uri,
+          );
+        },
       );
-      if (fileId == null) {
-        return null;
-      }
+    });
+  }
 
-      final uri = _buildEndpointUri(
-        apiBaseUri,
-        <String>['files', fileId],
-        queryParameters: const <String, String>{'alt': 'media'},
-      );
-      final resp = await _sendAuthedRequest(
-        client,
-        'GET',
-        uri,
-        allowSocketRetry: true,
-      );
-      if (resp.statusCode == HttpStatus.notFound) {
-        return null;
-      }
-      if (resp.statusCode == HttpStatus.ok) {
-        return resp.body;
-      }
-      throw HttpException(
-        'Google Drive download failed with HTTP ${resp.statusCode}',
-        uri: uri,
+  @override
+  Future<bool> downloadFileToFile(
+    String relativePath,
+    File destinationFile,
+  ) async {
+    final apiBaseUri = _validatedBaseUri(config.apiBaseUrl, 'API base URL');
+    final normalized = _normalizeAndValidatePath(relativePath);
+
+    return _withClient((client) async {
+      final parentId = await _ensureParentFolderId(client, apiBaseUri);
+      return _sessionCache.runWithStaleRetry<bool>(
+        normalizedPath: normalized,
+        liveLookup: () => _findFileId(client, apiBaseUri, parentId, normalized),
+        action: (fileId) async {
+          if (fileId == null) return (stale: false, value: false);
+          final mediaUri = _buildEndpointUri(
+            apiBaseUri,
+            <String>['files', fileId],
+            queryParameters: const <String, String>{'alt': 'media'},
+          );
+          final status = await _streamingHelper.downloadMediaToFile(
+            client: client,
+            mediaUri: mediaUri,
+            destinationFile: destinationFile,
+          );
+          return status == DriveStreamDownloadStatus.ok
+              ? (stale: false, value: true)
+              : (stale: true, value: false);
+        },
       );
     });
   }
@@ -1057,7 +1145,7 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
     return nextOffset;
   }
 
-  Future<void> _uploadResumable({
+  Future<({String? fileId, bool staleExistingId})> _uploadResumable({
     required HttpClient client,
     required Uri uploadBaseUri,
     required String? existingId,
@@ -1072,14 +1160,20 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
       initiateUri = _buildEndpointUri(
         uploadBaseUri,
         <String>['files', existingId],
-        queryParameters: const <String, String>{'uploadType': 'resumable'},
+        queryParameters: const <String, String>{
+          'uploadType': 'resumable',
+          'fields': 'id',
+        },
       );
     } else {
       method = 'POST';
       initiateUri = _buildEndpointUri(
         uploadBaseUri,
         const <String>['files'],
-        queryParameters: const <String, String>{'uploadType': 'resumable'},
+        queryParameters: const <String, String>{
+          'uploadType': 'resumable',
+          'fields': 'id',
+        },
       );
     }
 
@@ -1096,6 +1190,9 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
       body: metadataBytes,
       allowSocketRetry: true,
     );
+    if (existingId != null && initResp.statusCode == HttpStatus.notFound) {
+      return (fileId: null, staleExistingId: true);
+    }
     if (initResp.statusCode < 200 || initResp.statusCode >= 300) {
       _logger.log(
         'Google Drive resumable upload initiation failed with HTTP '
@@ -1151,7 +1248,13 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
 
       if (chunkResp.statusCode == HttpStatus.ok ||
           chunkResp.statusCode == HttpStatus.created) {
-        return;
+        final returnedId = _decodeJsonMap(chunkResp.body)?['id'];
+        return (
+          fileId: (returnedId is String && returnedId.trim().isNotEmpty)
+              ? returnedId.trim()
+              : existingId,
+          staleExistingId: false,
+        );
       }
 
       if (chunkResp.statusCode == _statusResumeIncomplete) {
@@ -1198,7 +1301,18 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
         uri: safeSessionUri,
       );
     }
+    return (fileId: existingId, staleExistingId: false);
   }
+
+  Map<String, Object?> _buildUploadMetadata(
+    String normalized,
+    String parentId,
+    String? existingId,
+  ) => <String, Object?>{
+    'name': normalized,
+    if (existingId == null) 'parents': <String>[parentId],
+    'appProperties': <String, String>{_inknotesPathProperty: normalized},
+  };
 
   @override
   Future<void> uploadFile(String relativePath, Uint8List bytes) async {
@@ -1211,71 +1325,133 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
 
     await _withClient((client) async {
       final parentId = await _ensureParentFolderId(client, apiBaseUri);
-      final existingId = await _findFileId(
-        client,
-        apiBaseUri,
-        parentId,
-        normalized,
-      );
-
-      final metadata = <String, Object?>{
-        'name': normalized,
-        if (existingId == null) 'parents': <String>[parentId],
-        'appProperties': <String, String>{_inknotesPathProperty: normalized},
-      };
-
-      if (bytes.length > resumableUploadThresholdBytes) {
-        await _uploadResumable(
-          client: client,
-          uploadBaseUri: uploadBaseUri,
-          existingId: existingId,
-          metadata: metadata,
-          bytes: bytes,
-        );
-        return;
-      }
-
-      final boundary = _generateMultipartBoundary();
-      final multipartBody = _buildMultipartRelatedBody(
-        boundary: boundary,
-        metadata: metadata,
-        contentBytes: bytes,
-      );
-
-      final Uri uploadUri;
-      final String method;
-      if (existingId != null) {
-        method = 'PATCH';
-        uploadUri = _buildEndpointUri(
-          uploadBaseUri,
-          <String>['files', existingId],
-          queryParameters: const <String, String>{'uploadType': 'multipart'},
-        );
-      } else {
-        method = 'POST';
-        uploadUri = _buildEndpointUri(
-          uploadBaseUri,
-          const <String>['files'],
-          queryParameters: const <String, String>{'uploadType': 'multipart'},
-        );
-      }
-
-      final resp = await _sendAuthedRequest(
-        client,
-        method,
-        uploadUri,
-        headers: <String, String>{
-          HttpHeaders.contentTypeHeader:
-              'multipart/related; boundary=$boundary',
-        },
-        body: multipartBody,
-        allowSocketRetry: existingId != null,
-      );
-      if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      final outcome = await _sessionCache
+          .runWithStaleRetry<({String? fileId, bool staleExistingId})>(
+            normalizedPath: normalized,
+            liveLookup: () =>
+                _findFileId(client, apiBaseUri, parentId, normalized),
+            action: (existingId) async {
+              final metadata = _buildUploadMetadata(
+                normalized,
+                parentId,
+                existingId,
+              );
+              if (bytes.length > resumableUploadThresholdBytes) {
+                final res = await _uploadResumable(
+                  client: client,
+                  uploadBaseUri: uploadBaseUri,
+                  existingId: existingId,
+                  metadata: metadata,
+                  bytes: bytes,
+                );
+                return (stale: res.staleExistingId, value: res);
+              }
+              final boundary = _generateMultipartBoundary();
+              final multipartBody = _buildMultipartRelatedBody(
+                boundary: boundary,
+                metadata: metadata,
+                contentBytes: bytes,
+              );
+              final isPatch = existingId != null;
+              final uploadUri = _buildEndpointUri(
+                uploadBaseUri,
+                isPatch
+                    ? <String>['files', existingId]
+                    : const <String>['files'],
+                queryParameters: const <String, String>{
+                  'uploadType': 'multipart',
+                  'fields': 'id',
+                },
+              );
+              final resp = await _sendAuthedRequest(
+                client,
+                isPatch ? 'PATCH' : 'POST',
+                uploadUri,
+                headers: <String, String>{
+                  HttpHeaders.contentTypeHeader:
+                      'multipart/related; boundary=$boundary',
+                },
+                body: multipartBody,
+                allowSocketRetry: isPatch,
+              );
+              if (isPatch && resp.statusCode == HttpStatus.notFound) {
+                return (
+                  stale: true,
+                  value: (fileId: null, staleExistingId: true),
+                );
+              }
+              if (resp.statusCode < 200 || resp.statusCode >= 300) {
+                throw HttpException(
+                  'Google Drive upload failed with HTTP ${resp.statusCode}',
+                  uri: uploadUri,
+                );
+              }
+              final returnedId = _decodeJsonMap(resp.body)?['id'];
+              final finalId =
+                  (returnedId is String && returnedId.trim().isNotEmpty)
+                  ? returnedId.trim()
+                  : existingId;
+              return (
+                stale: false,
+                value: (fileId: finalId, staleExistingId: false),
+              );
+            },
+          );
+      if (outcome.staleExistingId) {
         throw HttpException(
-          'Google Drive upload failed with HTTP ${resp.statusCode}',
-          uri: uploadUri,
+          'Google Drive upload failed with HTTP 404',
+          uri: _sanitizedUriForDiagnostics(uploadBaseUri),
         );
+      }
+      if (outcome.fileId != null) {
+        _sessionCache.put(normalized, outcome.fileId!);
+      }
+    });
+  }
+
+  @override
+  Future<void> uploadFileFromFile(String relativePath, File sourceFile) async {
+    final apiBaseUri = _validatedBaseUri(config.apiBaseUrl, 'API base URL');
+    final uploadBaseUri = _validatedBaseUri(
+      config.uploadBaseUrl,
+      'upload base URL',
+    );
+    final normalized = _normalizeAndValidatePath(relativePath);
+
+    await _withClient((client) async {
+      final parentId = await _ensureParentFolderId(client, apiBaseUri);
+      final outcome = await _sessionCache
+          .runWithStaleRetry<({String? fileId, bool staleExistingId})>(
+            normalizedPath: normalized,
+            liveLookup: () =>
+                _findFileId(client, apiBaseUri, parentId, normalized),
+            action: (existingId) async {
+              final res = await _streamingHelper.uploadFromFile(
+                client: client,
+                uploadBaseUri: uploadBaseUri,
+                existingId: existingId,
+                metadata: _buildUploadMetadata(
+                  normalized,
+                  parentId,
+                  existingId,
+                ),
+                sourceFile: sourceFile,
+                buildEndpointUri: _buildEndpointUri,
+                sendAuthedRequest: _sendAuthedRequest,
+                generateMultipartBoundary: _generateMultipartBoundary,
+                buildMultipartRelatedBody: _buildMultipartRelatedBody,
+              );
+              return (stale: res.staleExistingId, value: res);
+            },
+          );
+      if (outcome.staleExistingId) {
+        throw HttpException(
+          'Google Drive upload failed with HTTP 404',
+          uri: _sanitizedUriForDiagnostics(uploadBaseUri),
+        );
+      }
+      if (outcome.fileId != null) {
+        _sessionCache.put(normalized, outcome.fileId!);
       }
     });
   }
@@ -1317,7 +1493,7 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
     final normalized = _normalizeAndValidatePath(relativePath);
     return _withClient((client) async {
       final parentId = await _ensureParentFolderId(client, apiBaseUri);
-      return _conditionalHelper.uploadFileIfMatch(
+      final updated = await _conditionalHelper.uploadFileIfMatch(
         client: client,
         apiBaseUri: apiBaseUri,
         uploadBaseUri: uploadBaseUri,
@@ -1333,6 +1509,10 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
         generateMultipartBoundary: _generateMultipartBoundary,
         buildMultipartRelatedBody: _buildMultipartRelatedBody,
       );
+      if (updated) {
+        _sessionCache.invalidate(normalized);
+      }
+      return updated;
     });
   }
 
@@ -1355,7 +1535,7 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
     return (statusCode: resp.statusCode, body: resp.body, etag: resp.etag);
   }
 
-  Future<void> _deleteFileById(
+  Future<bool> _deleteFileByIdReturningFound(
     HttpClient client,
     Uri apiBaseUri,
     String fileId,
@@ -1368,14 +1548,24 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
       allowSocketRetry: true,
     );
     if (resp.statusCode == HttpStatus.ok ||
-        resp.statusCode == HttpStatus.noContent ||
-        resp.statusCode == HttpStatus.notFound) {
-      return;
+        resp.statusCode == HttpStatus.noContent) {
+      return true;
+    }
+    if (resp.statusCode == HttpStatus.notFound) {
+      return false;
     }
     throw HttpException(
       'Google Drive delete failed with HTTP ${resp.statusCode}',
       uri: uri,
     );
+  }
+
+  Future<void> _deleteFileById(
+    HttpClient client,
+    Uri apiBaseUri,
+    String fileId,
+  ) async {
+    await _deleteFileByIdReturningFound(client, apiBaseUri, fileId);
   }
 
   @override
@@ -1385,16 +1575,29 @@ final class GoogleDriveSyncProvider implements ConditionalSyncRemoteProvider {
 
     await _withClient((client) async {
       final parentId = await _ensureParentFolderId(client, apiBaseUri);
-      final fileId = await _findFileId(
+      final resolved = await _sessionCache.resolve(
+        normalized,
+        () => _findFileId(client, apiBaseUri, parentId, normalized),
+      );
+      _sessionCache.invalidate(normalized);
+      final fileId = resolved.fileId;
+      if (fileId == null) return;
+      final found = await _deleteFileByIdReturningFound(
         client,
         apiBaseUri,
-        parentId,
-        normalized,
+        fileId,
       );
-      if (fileId == null) {
-        return;
+      if (!found && resolved.fromCache) {
+        final liveId = await _findFileId(
+          client,
+          apiBaseUri,
+          parentId,
+          normalized,
+        );
+        if (liveId != null && liveId != fileId) {
+          await _deleteFileByIdReturningFound(client, apiBaseUri, liveId);
+        }
       }
-      await _deleteFileById(client, apiBaseUri, fileId);
     });
   }
 }

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/logging/local_log_service.dart';
 import '../../../domain/page_model.dart';
 import '../../../domain/page_objects.dart';
 import '../../../domain/space_cut.dart';
@@ -116,9 +117,19 @@ class _ImageRasterTileState extends State<_ImageRasterTile> {
     final key = '${img.imageRelPath}|${img.fallbackAbsPath}';
     if (_resolvedKey == key && _resolvedFile != null) return;
     _resolvedKey = key;
-    final file = await widget.resolveImageFile(img);
-    if (!mounted || _resolvedKey != key) return;
-    setState(() => _resolvedFile = file);
+    try {
+      final file = await widget.resolveImageFile(img);
+      if (!mounted || _resolvedKey != key) return;
+      setState(() => _resolvedFile = file);
+    } catch (e, st) {
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'PageImageRasterLayer.resolveImageFile',
+      );
+      if (!mounted || _resolvedKey != key) return;
+      setState(() => _resolvedFile = null);
+    }
   }
 
   @override

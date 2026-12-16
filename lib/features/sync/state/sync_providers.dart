@@ -374,6 +374,7 @@ final class SyncRunNotifier extends Notifier<SyncRunState> {
       }
       return report;
     } catch (_) {
+      // Intentional state-reset-and-rethrow so callers/UI observe the original sync error.
       if (ref.mounted) {
         state = state.copyWith(
           isRunning: false,

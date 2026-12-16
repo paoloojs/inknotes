@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
+import '../../../core/logging/local_log_service.dart';
 import '../../library/data/library_repository.dart';
 import '../../library/data/page_storage_service.dart';
 import '../../library/data/pdf_password_store.dart';
@@ -511,6 +512,18 @@ final class NotebookEditorController extends ChangeNotifier {
     onPageCorrupted: _handlePageCorrupted,
   );
 
+  /// Loads `.json` sidecar metadata (`outlineTitle`, `isBookmarked`,
+  /// `rotationQuarterTurns`, conflict flags) for all unhydrated pages without
+  /// loading `.ink` strokes into RAM.
+  Future<void> ensureAllPageMetadataLoaded() =>
+      _hydration.ensureAllPageMetadataLoaded(
+        pages: _pages,
+        notebookId: notebookId,
+        repository: _repository,
+        isDisposed: () => _isDisposed,
+        onMetadataChanged: _onHydrationMetadataChanged,
+      );
+
   /// Forces hydration of every unhydrated page (required before full-notebook
   /// PDF export so annotations on unvisited pages are always included).
   Future<void> ensureAllPagesLoaded() => _hydration.ensureAllPagesLoaded(
@@ -556,6 +569,9 @@ final class NotebookEditorController extends ChangeNotifier {
     final mergedOutline = page.hasOutlineTitle
         ? page.outlineTitle!.trim()
         : diskSidecar.outlineTitle;
+    final mergedIsConflict = page.isConflictCopy || diskSidecar.isConflictCopy;
+    final mergedConflictSourceIndex =
+        page.conflictSourcePageIndex ?? diskSidecar.conflictSourcePageIndex;
     if (page.objects.isEmpty) {
       return PageSidecarData(
         objects: diskSidecar.objects,
@@ -564,6 +580,8 @@ final class NotebookEditorController extends ChangeNotifier {
             : diskSidecar.rotationQuarterTurns,
         isBookmarked: page.isBookmarked || diskSidecar.isBookmarked,
         outlineTitle: mergedOutline,
+        isConflictCopy: mergedIsConflict,
+        conflictSourcePageIndex: mergedConflictSourceIndex,
       );
     }
 
@@ -581,6 +599,8 @@ final class NotebookEditorController extends ChangeNotifier {
           : diskSidecar.rotationQuarterTurns,
       isBookmarked: page.isBookmarked || diskSidecar.isBookmarked,
       outlineTitle: mergedOutline,
+      isConflictCopy: mergedIsConflict,
+      conflictSourcePageIndex: mergedConflictSourceIndex,
     );
   }
 
@@ -1004,8 +1024,12 @@ final class NotebookEditorController extends ChangeNotifier {
         _autosave.enqueue(() async {
           try {
             await repo.updatePageOrder(nbId, orderedIds);
-          } catch (e) {
-            debugPrint('Page reorder persist warning: $e');
+          } catch (e, st) {
+            LocalLogService.instance.recordError(
+              e,
+              st,
+              context: 'NotebookEditorController.reorderPage',
+            );
           }
         }),
       );

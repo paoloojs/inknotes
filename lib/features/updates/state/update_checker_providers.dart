@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../core/logging/local_log_service.dart';
 import '../data/update_checker_service.dart';
 
 /// Provides the manual, zero-telemetry GitHub Releases update checker.
@@ -21,7 +22,12 @@ final appVersionProvider = FutureProvider<String>((ref) async {
     final info = await PackageInfo.fromPlatform();
     final v = info.version.trim();
     return v.isEmpty ? kFallbackAppVersion : v;
-  } catch (_) {
+  } catch (e) {
+    LocalLogService.instance.log(
+      'PackageInfo.fromPlatform unavailable; using fallback version: $e',
+      level: LogLevel.warn,
+      source: 'UpdateCheckerProviders',
+    );
     return kFallbackAppVersion;
   }
 });

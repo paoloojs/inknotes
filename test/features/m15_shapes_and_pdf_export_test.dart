@@ -1550,7 +1550,14 @@ void main() {
       );
       expect(formatInternalLinkPdfSubtitle(namedSameNotebookLink), isNull);
 
-      expect(formatInternalLinkPdfLabel(unnamedCrossNotebookLink), 'Page 12');
+      expect(formatInternalLinkPdfLabel(unnamedCrossNotebookLink), 'p. 12');
+      expect(
+        formatInternalLinkPdfLabel(
+          unnamedCrossNotebookLink,
+          pageLabelBuilder: (n) => 'Pagina $n',
+        ),
+        'Pagina 12',
+      );
       expect(
         formatInternalLinkPdfSubtitle(unnamedCrossNotebookLink),
         'Calculus II',

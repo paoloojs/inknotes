@@ -32,6 +32,7 @@ final class Notebook {
     this.sourcePdfRelPath,
     this.isFavorite = false,
     this.isPinned = false,
+    this.isImportedCopy = false,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -47,6 +48,7 @@ final class Notebook {
   final String? sourcePdfRelPath;
   final bool isFavorite;
   final bool isPinned;
+  final bool isImportedCopy;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -71,6 +73,7 @@ final class Notebook {
     bool clearSourcePdfRelPath = false,
     bool? isFavorite,
     bool? isPinned,
+    bool? isImportedCopy,
     DateTime? createdAt,
     DateTime? updatedAt,
     DateTime? deletedAt,
@@ -88,6 +91,7 @@ final class Notebook {
         : (sourcePdfRelPath ?? this.sourcePdfRelPath),
     isFavorite: isFavorite ?? this.isFavorite,
     isPinned: isPinned ?? this.isPinned,
+    isImportedCopy: isImportedCopy ?? this.isImportedCopy,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),

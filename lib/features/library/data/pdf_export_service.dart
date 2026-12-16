@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
+import '../../../core/logging/local_log_service.dart';
 import '../../editor/domain/page_objects.dart';
 import 'pdf_export/exportable_page_data.dart';
 import 'pdf_export/pdf_document_composer.dart';
@@ -47,7 +48,12 @@ final class PdfExportService {
       );
       _cachedMathFontBytes = bytes;
       return bytes;
-    } catch (_) {
+    } catch (e) {
+      LocalLogService.instance.log(
+        'Bundled math font unavailable; falling back to default PDF font: $e',
+        level: LogLevel.warn,
+        source: 'PdfExportService',
+      );
       return null;
     }
   }

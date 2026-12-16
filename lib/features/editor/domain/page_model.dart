@@ -4,6 +4,7 @@ import 'package:pdfrx/pdfrx.dart';
 import '../../../core/ink_engine/ink_engine.dart';
 import '../rendering/page_cache_budget.dart';
 import '../state/canvas_controller.dart';
+import '../../../core/document_model/page_conflict_metadata.dart';
 import 'editor_tool_state.dart';
 import 'page_objects.dart';
 
@@ -27,6 +28,8 @@ final class EditorPageSession {
     this.rotationQuarterTurns = 0,
     this.isBookmarked = false,
     this.outlineTitle,
+    this.isConflictCopy = false,
+    this.conflictSourcePageIndex,
     this.isHydrated = true,
     this.isWhiteboard = false,
     Iterable<Stroke> initialStrokes = const <Stroke>[],
@@ -79,8 +82,24 @@ final class EditorPageSession {
   /// Optional user-defined manual outline / TOC heading for this page.
   String? outlineTitle;
 
+  /// Structured flag indicating a non-destructive 3-way sync conflict copy.
+  bool isConflictCopy;
+
+  /// Optional 0-based page index of the conflicting source page.
+  int? conflictSourcePageIndex;
+
   bool get hasOutlineTitle =>
       outlineTitle != null && outlineTitle!.trim().isNotEmpty;
+
+  bool get isEffectiveConflictCopy => PageConflictMetadata.isEffectiveConflict(
+    isConflictCopy: isConflictCopy,
+    rawOutlineTitle: outlineTitle,
+  );
+
+  String? get cleanOutlineTitle => PageConflictMetadata.cleanOutlineTitle(
+    isConflictCopy: isConflictCopy,
+    rawOutlineTitle: outlineTitle,
+  );
 
   /// Whether this page's persisted `.ink` strokes and `.json` sidecar have
   /// been loaded from disk. Unvisited pages in large notebooks start with
@@ -125,7 +144,8 @@ final class EditorPageSession {
       !canvasController.canUndo &&
       _objects.isEmpty &&
       !isBookmarked &&
-      !hasOutlineTitle;
+      !hasOutlineTitle &&
+      !isConflictCopy;
 
   /// Computes the tight union bounding box of all non-empty strokes and page
   /// objects in logical page/world coordinates, or `null` when empty.
@@ -162,12 +182,41 @@ final class EditorPageSession {
     rotationQuarterTurns: rotationQuarterTurns % 4,
     isBookmarked: isBookmarked,
     outlineTitle: hasOutlineTitle ? outlineTitle!.trim() : null,
+    isConflictCopy: isConflictCopy,
+    conflictSourcePageIndex: conflictSourcePageIndex,
   );
+
+  /// Applies persisted sidecar metadata (`rotationQuarterTurns`,
+  /// `isBookmarked`, `outlineTitle`, conflict flags) without hydrating `.ink`
+  /// strokes, page objects, or flipping [isHydrated].
+  bool applySidecarMetadataOnly(PageSidecarData sidecar) {
+    var metadataChanged = false;
+    if (rotationQuarterTurns == 0 && sidecar.rotationQuarterTurns != 0) {
+      rotationQuarterTurns = sidecar.rotationQuarterTurns % 4;
+      metadataChanged = true;
+    }
+    if (!isBookmarked && sidecar.isBookmarked) {
+      isBookmarked = true;
+      metadataChanged = true;
+    }
+    if (!hasOutlineTitle && sidecar.hasOutlineTitle) {
+      outlineTitle = sidecar.outlineTitle!.trim();
+      metadataChanged = true;
+    }
+    if (!isConflictCopy && sidecar.isConflictCopy) {
+      isConflictCopy = true;
+      metadataChanged = true;
+    }
+    if (conflictSourcePageIndex == null &&
+        sidecar.conflictSourcePageIndex != null) {
+      conflictSourcePageIndex = sidecar.conflictSourcePageIndex;
+      metadataChanged = true;
+    }
+    return metadataChanged;
+  }
 
   /// Hydrates a lazily-loaded page from disk (`.ink` + `.json` sidecar) without
   /// pushing to Undo history or losing any concurrent in-memory edits.
-  /// Returns true if page geometry/metadata (`rotationQuarterTurns`,
-  /// `isBookmarked`, or `outlineTitle`) changed.
   bool hydrateFromStorage({
     required Iterable<Stroke> strokes,
     required PageSidecarData sidecar,
@@ -179,24 +228,8 @@ final class EditorPageSession {
       canvasController.hydrateInitialStrokes(strokes);
     }
 
-    var metadataChanged = false;
-    var sidecarChanged = false;
-
-    if (rotationQuarterTurns == 0 && sidecar.rotationQuarterTurns != 0) {
-      rotationQuarterTurns = sidecar.rotationQuarterTurns % 4;
-      metadataChanged = true;
-      sidecarChanged = true;
-    }
-    if (!isBookmarked && sidecar.isBookmarked) {
-      isBookmarked = true;
-      metadataChanged = true;
-      sidecarChanged = true;
-    }
-    if (!hasOutlineTitle && sidecar.hasOutlineTitle) {
-      outlineTitle = sidecar.outlineTitle!.trim();
-      metadataChanged = true;
-      sidecarChanged = true;
-    }
+    final metadataChanged = applySidecarMetadataOnly(sidecar);
+    var sidecarChanged = metadataChanged;
     for (final obj in sidecar.objects) {
       if (_objects.every((existing) => existing.id != obj.id)) {
         _objects.add(obj);

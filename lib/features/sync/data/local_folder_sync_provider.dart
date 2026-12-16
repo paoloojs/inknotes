@@ -15,7 +15,8 @@ import '../domain/sync_remote_provider.dart';
 /// databases, ignores Syncthing/staging/sentinel temporary files, and performs
 /// atomic `.tmp` + rename writes (guarded by an exclusive `.inklock` sentinel
 /// on conditional writes) so external sync daemons never observe partial files.
-final class LocalFolderSyncProvider implements ConditionalSyncRemoteProvider {
+final class LocalFolderSyncProvider
+    implements ConditionalSyncRemoteProvider, StreamingSyncRemoteProvider {
   LocalFolderSyncProvider({required this._rootDirectory});
 
   LocalFolderSyncProvider.fromPath(String path)
@@ -160,6 +161,35 @@ final class LocalFolderSyncProvider implements ConditionalSyncRemoteProvider {
   }
 
   @override
+  Future<bool> downloadFileToFile(
+    String relativePath,
+    File destinationFile,
+  ) async {
+    final sourceFile = _resolveSafeFile(relativePath);
+    if (!await sourceFile.exists()) {
+      return false;
+    }
+    if (!await destinationFile.parent.exists()) {
+      await destinationFile.parent.create(recursive: true);
+    }
+    final tmpFile = _uniqueTempFile(destinationFile);
+    try {
+      await sourceFile.copy(tmpFile.path);
+      await _replaceAtomically(tmpFile, destinationFile);
+      return true;
+    } on Object {
+      if (await tmpFile.exists()) {
+        try {
+          await tmpFile.delete();
+        } on FileSystemException {
+          // Best-effort cleanup of temp file.
+        }
+      }
+      rethrow;
+    }
+  }
+
+  @override
   Future<SyncRemoteObject?> downloadFileWithEtag(String relativePath) async {
     final file = _resolveSafeFile(relativePath);
     if (!await file.exists()) {
@@ -178,6 +208,28 @@ final class LocalFolderSyncProvider implements ConditionalSyncRemoteProvider {
     final tmpFile = _uniqueTempFile(targetFile);
     await tmpFile.writeAsBytes(bytes, flush: true);
     await _replaceAtomically(tmpFile, targetFile);
+  }
+
+  @override
+  Future<void> uploadFileFromFile(String relativePath, File sourceFile) async {
+    final targetFile = _resolveSafeFile(relativePath);
+    if (!await targetFile.parent.exists()) {
+      await targetFile.parent.create(recursive: true);
+    }
+    final tmpFile = _uniqueTempFile(targetFile);
+    try {
+      await sourceFile.copy(tmpFile.path);
+      await _replaceAtomically(tmpFile, targetFile);
+    } on Object {
+      if (await tmpFile.exists()) {
+        try {
+          await tmpFile.delete();
+        } on FileSystemException {
+          // Best-effort cleanup of temp file.
+        }
+      }
+      rethrow;
+    }
   }
 
   @override

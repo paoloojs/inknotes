@@ -4,9 +4,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../domain/sync_remote_provider.dart';
 import 'webdav_multistatus_parser.dart';
+import 'webdav_streaming_helper.dart';
 
 /// Configuration for a WebDAV remote sync endpoint (e.g. Nextcloud, ownCloud,
 /// Synology NAS, or a self-hosted WebDAV server).
@@ -32,7 +34,8 @@ final class WebDavConfig {
 /// Offline-first invariant: constructing [WebDavSyncProvider] performs zero
 /// network activity. Network requests occur strictly when methods are invoked
 /// by explicit user actions (e.g. Test Connection / Sync Now).
-final class WebDavSyncProvider implements ConditionalSyncRemoteProvider {
+final class WebDavSyncProvider
+    implements ConditionalSyncRemoteProvider, StreamingSyncRemoteProvider {
   WebDavSyncProvider({
     required this.config,
     this._httpClient,
@@ -209,8 +212,13 @@ final class WebDavSyncProvider implements ConditionalSyncRemoteProvider {
         cancelOnError: true,
       );
       await subscription.cancel();
-    } catch (_) {
-      // Ignore errors while tearing down a rejected response stream.
+    } catch (e) {
+      // Non-fatal teardown failure on a rejected response stream.
+      LocalLogService.instance.log(
+        'WebDAV response stream cancel warning (${e.runtimeType}).',
+        level: LogLevel.warn,
+        source: 'WebDavSyncProvider',
+      );
     }
   }
 
@@ -247,8 +255,13 @@ final class WebDavSyncProvider implements ConditionalSyncRemoteProvider {
       cancelTimer();
       try {
         await subscription.cancel();
-      } catch (_) {
-        // Ignore cancellation errors when aborting oversized or stalled streams.
+      } catch (cancelErr) {
+        // Non-fatal cancel failure while aborting oversized or stalled streams.
+        LocalLogService.instance.log(
+          'WebDAV abort stream cancel warning (${cancelErr.runtimeType}).',
+          level: LogLevel.warn,
+          source: 'WebDavSyncProvider',
+        );
       }
       if (!completer.isCompleted) {
         completer.completeError(error);
@@ -629,6 +642,28 @@ final class WebDavSyncProvider implements ConditionalSyncRemoteProvider {
   }
 
   @override
+  Future<bool> downloadFileToFile(
+    String relativePath,
+    File destinationFile,
+  ) async {
+    final baseUri = _validatedBaseUri();
+    final normalized = _validateRelativePath(relativePath, allowEmpty: false);
+    final fileUri = _resolveUri(baseUri, normalized, isDirectory: false);
+
+    return _withClient(
+      (client) => WebDavStreamingHelper.downloadToFile(
+        client: client,
+        fileUri: fileUri,
+        destinationFile: destinationFile,
+        connectionTimeout: connectionTimeout,
+        receiveTimeout: receiveTimeout,
+        maxBytes: _maxResponseBytesForDownload(normalized),
+        applyAuthHeaders: _applyAuthHeaders,
+      ),
+    );
+  }
+
+  @override
   Future<SyncRemoteObject?> downloadFileWithEtag(String relativePath) async {
     final baseUri = _validatedBaseUri();
     final normalized = _validateRelativePath(relativePath, allowEmpty: false);
@@ -657,6 +692,35 @@ final class WebDavSyncProvider implements ConditionalSyncRemoteProvider {
   @override
   Future<void> uploadFile(String relativePath, Uint8List bytes) async {
     await _putFile(relativePath, bytes);
+  }
+
+  @override
+  Future<void> uploadFileFromFile(String relativePath, File sourceFile) async {
+    final baseUri = _validatedBaseUri();
+    final normalized = _validateRelativePath(relativePath, allowEmpty: false);
+    final relSegments = normalized.split('/');
+    final parentRelSegments = relSegments.length > 1
+        ? relSegments.sublist(0, relSegments.length - 1)
+        : const <String>[];
+    final dirsToEnsure = <String>[
+      ..._normalizedRemoteRootSegments(),
+      ...parentRelSegments,
+    ];
+    final fileUri = _resolveUri(baseUri, normalized, isDirectory: false);
+
+    await _withClient((client) async {
+      if (dirsToEnsure.isNotEmpty) {
+        await _ensureDirectories(client, baseUri, dirsToEnsure);
+      }
+      await WebDavStreamingHelper.uploadFromFile(
+        client: client,
+        fileUri: fileUri,
+        sourceFile: sourceFile,
+        connectionTimeout: connectionTimeout,
+        receiveTimeout: receiveTimeout,
+        applyAuthHeaders: _applyAuthHeaders,
+      );
+    });
   }
 
   @override

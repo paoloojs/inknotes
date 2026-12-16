@@ -671,8 +671,8 @@
   "syncNowButton": "Sincronizza ora",
   "syncConnectionOk": "Connessione riuscita",
   "syncConnectionFailed": "Connessione fallita: {error}",
-  "syncCompletedSummary": "Sync completato: {uploaded} caricati, {downloaded} scaricati, {conflicts} copie [Conflict]",
-  "syncCompletedSummaryWithDeletes": "Sync completato: {uploaded} caricati, {downloaded} scaricati, {deleted} eliminati, {conflicts} copie [Conflict]",
+  "syncCompletedSummary": "Sync completato: {uploaded} caricati, {downloaded} scaricati, {conflicts} copie in conflitto",
+  "syncCompletedSummaryWithDeletes": "Sync completato: {uploaded} caricati, {downloaded} scaricati, {deleted} eliminati, {conflicts} copie in conflitto",
   "syncErrorMessage": "Errore di sincronizzazione: {error}",
   "syncLastSyncedLabel": "Ultima sincronizzazione: {time}",
   "syncNeverSyncedLabel": "Mai sincronizzato",
@@ -821,5 +821,20 @@
   "internalLinkBrokenInvalidTarget": "Questo collegamento interno non ha una destinazione valida.",
 
   "settingsLockScrollAxisTitle": "Scorrimento fisso a schermo intero",
-  "settingsLockScrollAxisSub": "Blocca lo scorrimento sulle 4 direzioni cardinali a schermo intero; torna libero a 360° quando fai zoom."
+  "settingsLockScrollAxisSub": "Blocca lo scorrimento sulle 4 direzioni cardinali a schermo intero; torna libero a 360° quando fai zoom.",
+
+  "notebookImportedBadge": "Importato",
+  "pageConflictBadge": "Conflitto",
+  "pageConflictLabelWithTitle": "Conflitto — {title}",
+  "pageConflictLabelPage": "Conflitto — Pagina {pageNumber}",
+  "inkpackCollisionDialogTitle": "Quaderni già presenti",
+  "inkpackCollisionDialogSubtitle": "{count, plural, =1{1 quaderno in questo archivio esiste già nella libreria. Scegli come gestirlo:} other{{count} quaderni in questo archivio esistono già nella libreria. Scegli come gestirli:}}",
+  "inkpackCollisionApplyAllLabel": "Applica a tutti",
+  "inkpackCollisionActionSkip": "Salta",
+  "inkpackCollisionActionOverwrite": "Sovrascrivi",
+  "inkpackCollisionActionCopy": "Importa come copia",
+  "inkpackCollisionIncomingMeta": "Archivio: {pages, plural, =1{1 pagina} other{{pages} pagine}}",
+  "inkpackCollisionExistingMeta": "Locale: \"{title}\" ({pages, plural, =1{1 pagina} other{{pages} pagine}})",
+  "inkpackCollisionConfirmButton": "Continua importazione",
+  "syncImportSuccessWithSkipped": "Importati {notebooks} quaderni ({pages} pagine), saltati {skipped}"
 }

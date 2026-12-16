@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
-
 import '../../../core/ink_engine/ink_engine.dart';
+import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
@@ -39,9 +38,11 @@ final class EditorPreferencesStore {
       }
       return fromJson(decoded);
     } catch (e, st) {
-      if (kDebugMode) {
-        debugPrint('EditorPreferencesStore.load failed: $e\n$st');
-      }
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'EditorPreferencesStore.load',
+      );
       return const EditorToolState();
     }
   }
@@ -68,9 +69,11 @@ final class EditorPreferencesStore {
       }
     } catch (e, st) {
       // Non-fatal: never crash editing if storage is unavailable (e.g. tests).
-      if (kDebugMode) {
-        debugPrint('EditorPreferencesStore.save failed: $e\n$st');
-      }
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'EditorPreferencesStore.save',
+      );
     }
   }
 

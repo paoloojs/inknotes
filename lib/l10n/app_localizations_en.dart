@@ -2642,4 +2642,77 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsLockScrollAxisSub =>
       'Lock panning to horizontal or vertical directions when fitted to screen; free 360° pan resumes when zoomed in.';
+
+  @override
+  String get notebookImportedBadge => 'Imported';
+
+  @override
+  String get pageConflictBadge => 'Conflict';
+
+  @override
+  String pageConflictLabelWithTitle(String title) {
+    return 'Conflict — $title';
+  }
+
+  @override
+  String pageConflictLabelPage(int pageNumber) {
+    return 'Conflict — Page $pageNumber';
+  }
+
+  @override
+  String get inkpackCollisionDialogTitle => 'Existing notebooks found';
+
+  @override
+  String inkpackCollisionDialogSubtitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count notebooks in this archive already exist in your library. Choose how to handle them:',
+      one: '1 notebook in this archive already exists in your library. Choose how to handle it:',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inkpackCollisionApplyAllLabel => 'Apply to all';
+
+  @override
+  String get inkpackCollisionActionSkip => 'Skip';
+
+  @override
+  String get inkpackCollisionActionOverwrite => 'Overwrite';
+
+  @override
+  String get inkpackCollisionActionCopy => 'Import as copy';
+
+  @override
+  String inkpackCollisionIncomingMeta(int pages) {
+    String _temp0 = intl.Intl.pluralLogic(
+      pages,
+      locale: localeName,
+      other: '$pages pages',
+      one: '1 page',
+    );
+    return 'Archive: $_temp0';
+  }
+
+  @override
+  String inkpackCollisionExistingMeta(String title, int pages) {
+    String _temp0 = intl.Intl.pluralLogic(
+      pages,
+      locale: localeName,
+      other: '$pages pages',
+      one: '1 page',
+    );
+    return 'Local: \"$title\" ($_temp0)';
+  }
+
+  @override
+  String get inkpackCollisionConfirmButton => 'Continue import';
+
+  @override
+  String syncImportSuccessWithSkipped(int notebooks, int pages, int skipped) {
+    return 'Imported $notebooks notebook(s) ($pages page(s)), skipped $skipped';
+  }
 }
