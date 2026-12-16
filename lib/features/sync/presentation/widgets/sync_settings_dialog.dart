@@ -17,6 +17,7 @@ import 'sections/inkpack_archive_section.dart';
 import 'sections/sync_status_and_progress_section.dart';
 import 'sections/syncthing_sync_section.dart';
 import 'sections/webdav_sync_section.dart';
+import 'sync_report_message_formatter.dart';
 
 /// Offline-first Backup & Cross-Device Sync dialog supporting:
 /// 1. Full-library portable `.inkpack` archive export & import.
@@ -523,48 +524,11 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
       final report = await ref.read(syncRunProvider.notifier).runSync(provider);
       if (!mounted) return;
 
-      if (report.cancelled) {
-        final baseMsg =
-            (report.uploadedNotebooks == 0 && report.downloadedNotebooks == 0)
-            ? l10n.syncCancelledIntact
-            : l10n.syncCancelledPartialSummary(
-                report.uploadedNotebooks,
-                report.downloadedNotebooks,
-              );
-        final msg = report.clockSkewWarningsCount > 0
-            ? '$baseMsg\n${l10n.syncClockSkewWarning(report.clockSkewWarningsCount)}'
-            : baseMsg;
-        _setStatus(msg, SyncStatusTone.warning);
-      } else if (report.hasErrors) {
-        _setStatus(
-          l10n.syncErrorMessage(report.errors.join('; ')),
-          SyncStatusTone.error,
-        );
-      } else {
+      final feedback = formatSyncReportFeedback(l10n, report);
+      if (feedback.shouldMarkSyncedNow) {
         await notifier.markSyncedNow();
-        final summary = report.deletedNotebooks > 0
-            ? l10n.syncCompletedSummaryWithDeletes(
-                report.uploadedNotebooks,
-                report.downloadedNotebooks,
-                report.deletedNotebooks,
-                report.conflictsCreated.length,
-              )
-            : l10n.syncCompletedSummary(
-                report.uploadedNotebooks,
-                report.downloadedNotebooks,
-                report.conflictsCreated.length,
-              );
-        final hasClockSkew = report.clockSkewWarningsCount > 0;
-        final fullMessage = hasClockSkew
-            ? '$summary\n${l10n.syncClockSkewWarning(report.clockSkewWarningsCount)}'
-            : summary;
-        _setStatus(
-          fullMessage,
-          (report.hasConflicts || hasClockSkew)
-              ? SyncStatusTone.warning
-              : SyncStatusTone.success,
-        );
       }
+      _setStatus(feedback.message, feedback.tone);
     } catch (e) {
       _setStatus(l10n.syncErrorMessage('$e'), SyncStatusTone.error);
     } finally {

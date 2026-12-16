@@ -1,0 +1,131 @@
+import '../../../../l10n/app_localizations.dart';
+import '../../state/sync_providers.dart';
+import 'sections/sync_status_and_progress_section.dart';
+
+/// Formatted presentation feedback derived from a [SyncReport].
+final class FormattedSyncFeedback {
+  const FormattedSyncFeedback({
+    required this.message,
+    required this.tone,
+    required this.shouldMarkSyncedNow,
+  });
+
+  final String message;
+  final SyncStatusTone tone;
+  final bool shouldMarkSyncedNow;
+}
+
+/// Formats a [SyncReport] and all of its structured [SyncWarning] metadata into
+/// localized user-facing UI feedback exclusively via [AppLocalizations].
+///
+/// Data-layer diagnostic strings (`SyncWarning.message`) are never displayed to
+/// end users.
+FormattedSyncFeedback formatSyncReportFeedback(
+  AppLocalizations l10n,
+  SyncReport report,
+) {
+  if (report.cancelled) {
+    final baseMsg =
+        (report.uploadedNotebooks == 0 && report.downloadedNotebooks == 0)
+        ? l10n.syncCancelledIntact
+        : l10n.syncCancelledPartialSummary(
+            report.uploadedNotebooks,
+            report.downloadedNotebooks,
+          );
+    final lines = <String>[
+      baseMsg,
+      ..._formatStructuredWarnings(l10n, report, includeRemoteLock: false),
+    ];
+    return FormattedSyncFeedback(
+      message: lines.join('\n'),
+      tone: SyncStatusTone.warning,
+      shouldMarkSyncedNow: false,
+    );
+  }
+
+  if (report.hasErrors) {
+    final lines = <String>[
+      l10n.syncErrorMessage(report.errors.join('; ')),
+      ..._formatStructuredWarnings(l10n, report, includeRemoteLock: true),
+    ];
+    return FormattedSyncFeedback(
+      message: lines.join('\n'),
+      tone: SyncStatusTone.error,
+      shouldMarkSyncedNow: false,
+    );
+  }
+
+  if (report.hasRemoteLockWarning) {
+    final lines = <String>[
+      l10n.syncRemoteLockActiveWarning,
+      ..._formatStructuredWarnings(l10n, report, includeRemoteLock: false),
+    ];
+    return FormattedSyncFeedback(
+      message: lines.join('\n'),
+      tone: SyncStatusTone.warning,
+      shouldMarkSyncedNow: false,
+    );
+  }
+
+  final summary = report.deletedNotebooks > 0
+      ? l10n.syncCompletedSummaryWithDeletes(
+          report.uploadedNotebooks,
+          report.downloadedNotebooks,
+          report.deletedNotebooks,
+          report.conflictsCreated.length,
+        )
+      : l10n.syncCompletedSummary(
+          report.uploadedNotebooks,
+          report.downloadedNotebooks,
+          report.conflictsCreated.length,
+        );
+
+  final warningLines = _formatStructuredWarnings(
+    l10n,
+    report,
+    includeRemoteLock: false,
+  );
+  final lines = <String>[summary, ...warningLines];
+  final hasNotice = report.hasConflicts || warningLines.isNotEmpty;
+
+  return FormattedSyncFeedback(
+    message: lines.join('\n'),
+    tone: hasNotice ? SyncStatusTone.warning : SyncStatusTone.success,
+    shouldMarkSyncedNow: true,
+  );
+}
+
+List<String> _formatStructuredWarnings(
+  AppLocalizations l10n,
+  SyncReport report, {
+  required bool includeRemoteLock,
+}) {
+  final lines = <String>[];
+
+  if (includeRemoteLock && report.hasRemoteLockWarning) {
+    lines.add(l10n.syncRemoteLockActiveWarning);
+  }
+
+  for (final warning in report.warnings) {
+    if (warning.kind != SyncWarningKind.corruptSyncState) continue;
+    final fileName = warning.detailFileName ?? 'sync_state.json';
+    final skippedCount = warning.skippedEntriesCount ?? 0;
+    if (skippedCount > 0) {
+      lines.add(l10n.syncCorruptStatePartialWarning(fileName, skippedCount));
+    } else {
+      lines.add(l10n.syncCorruptStateWarning(fileName));
+    }
+  }
+
+  if (report.preservedLocalPagesCount > 0) {
+    lines.add(
+      l10n.syncPreservedLocalPagesWarning(report.preservedLocalPagesCount),
+    );
+  }
+
+  if (report.clockSkewWarningsCount > 0) {
+    lines.add(l10n.syncClockSkewWarning(report.clockSkewWarningsCount));
+  }
+
+  return lines;
+}

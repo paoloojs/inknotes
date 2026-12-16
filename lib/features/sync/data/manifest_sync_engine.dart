@@ -19,6 +19,10 @@ import '../../library/domain/page_record.dart';
 import '../domain/notebook_manifest.dart';
 import '../domain/notebook_tombstone.dart';
 import '../domain/sync_remote_provider.dart';
+import 'sync_state_store.dart';
+
+export 'sync_state_store.dart'
+    show SyncStateCorruptionReason, SyncStateLoadResult, SyncStateStore;
 
 /// High-level lifecycle stage of an active [ManifestSyncEngine.syncWith] run.
 enum SyncPhase {
@@ -128,6 +132,11 @@ enum SyncWarningKind {
 }
 
 /// Non-fatal diagnostic warning emitted in [SyncReport.warnings].
+///
+/// User-visible UI text MUST be formatted in the presentation layer from the
+/// structured metadata fields ([kind], [detailFileName], [corruptionReason],
+/// [skippedEntriesCount], [lockOwnerDeviceId], [lockExpiresAtUtc], [pageId],
+/// [skewDuration]) via `AppLocalizations` rather than displaying [message].
 final class SyncWarning {
   const SyncWarning({
     required this.kind,
@@ -136,6 +145,10 @@ final class SyncWarning {
     this.skewDuration,
     this.pageId,
     this.detailPath,
+    this.corruptionReason,
+    this.skippedEntriesCount,
+    this.lockOwnerDeviceId,
+    this.lockExpiresAtUtc,
   });
 
   final SyncWarningKind kind;
@@ -144,6 +157,14 @@ final class SyncWarning {
   final Duration? skewDuration;
   final String? pageId;
   final String? detailPath;
+  final SyncStateCorruptionReason? corruptionReason;
+  final int? skippedEntriesCount;
+  final String? lockOwnerDeviceId;
+  final DateTime? lockExpiresAtUtc;
+
+  /// Redacted basename of [detailPath] suitable for UI display and logging.
+  String? get detailFileName =>
+      detailPath != null ? p.basename(detailPath!) : null;
 }
 
 /// Describes a non-destructive conflict page copy created during a 3-way merge.
@@ -213,165 +234,6 @@ final class SyncReport {
   int get preservedLocalPagesCount => warnings
       .where((w) => w.kind == SyncWarningKind.remotePageStillExists)
       .length;
-}
-
-/// Result of loading `<root>/sync_state.json` via [SyncStateStore.loadWithReport].
-final class SyncStateLoadResult {
-  const SyncStateLoadResult({
-    required this.manifests,
-    this.wasCorrupted = false,
-    this.quarantinedFilePath,
-    this.corruptionReason,
-    this.skippedEntriesCount = 0,
-  });
-
-  final Map<String, NotebookManifest> manifests;
-  final bool wasCorrupted;
-  final String? quarantinedFilePath;
-  final String? corruptionReason;
-  final int skippedEntriesCount;
-}
-
-/// Persists the last-synced base [NotebookManifest] snapshot per notebook in
-/// `<root>/sync_state.json` to power deterministic 3-way page merges.
-final class SyncStateStore {
-  SyncStateStore({
-    required this._storage,
-    LocalLogService? logger,
-    DateTime Function()? clock,
-  }) : _logger = logger ?? LocalLogService.instance,
-       _clock = clock ?? DateTime.now;
-
-  final PageStorageService _storage;
-  final LocalLogService _logger;
-  final DateTime Function() _clock;
-
-  Future<Map<String, NotebookManifest>> load() async {
-    final result = await loadWithReport();
-    return result.manifests;
-  }
-
-  /// Loads `sync_state.json`, logging and quarantining corrupt files as
-  /// `sync_state.json.corrupt.<timestamp>` instead of silently swallowing
-  /// parse/schema errors.
-  Future<SyncStateLoadResult> loadWithReport() async {
-    final file = await _storage.directories.syncStateFile();
-    await _storage.recoverOrphanTempFile(file);
-    if (!await file.exists()) {
-      return SyncStateLoadResult(manifests: <String, NotebookManifest>{});
-    }
-
-    try {
-      final raw = await file.readAsString();
-      if (raw.trim().isEmpty) {
-        throw const FormatException('sync_state.json is empty.');
-      }
-      final parsed = await _parseSyncStateInIsolate(raw);
-      if (parsed.skippedEntries.isNotEmpty) {
-        final reason =
-            'Skipped ${parsed.skippedEntries.length} corrupt notebook '
-            'entr(ies) in sync_state.json: '
-            '${parsed.skippedEntries.join('; ')}';
-        final quarantinedPath = await _quarantineCorruptFile(file);
-        _logger.log(
-          '$reason (quarantined original as '
-          '${quarantinedPath != null ? p.basename(quarantinedPath) : 'unavailable'}).',
-          level: LogLevel.warn,
-          source: 'SyncStateStore',
-        );
-        return SyncStateLoadResult(
-          manifests: parsed.manifests,
-          wasCorrupted: true,
-          quarantinedFilePath: quarantinedPath,
-          corruptionReason: reason,
-          skippedEntriesCount: parsed.skippedEntries.length,
-        );
-      }
-      return SyncStateLoadResult(manifests: parsed.manifests);
-    } on Object catch (e, st) {
-      _logger.recordError(e, st, context: 'SyncStateStore');
-      final quarantinedPath = await _quarantineCorruptFile(file);
-      _logger.log(
-        'Corrupt sync_state.json quarantined as '
-        '${quarantinedPath != null ? p.basename(quarantinedPath) : 'unavailable'}; '
-        'restarting sync from an empty baseline without deleting data.',
-        level: LogLevel.warn,
-        source: 'SyncStateStore',
-      );
-      return SyncStateLoadResult(
-        manifests: <String, NotebookManifest>{},
-        wasCorrupted: true,
-        quarantinedFilePath: quarantinedPath,
-        corruptionReason: e.toString(),
-      );
-    }
-  }
-
-  Future<String?> _quarantineCorruptFile(File file) async {
-    if (!await file.exists()) return null;
-    final stamp = _formatQuarantineStamp(_clock().toUtc());
-    var candidatePath = '${file.path}.corrupt.$stamp';
-    var counter = 1;
-    while (await File(candidatePath).exists()) {
-      candidatePath = '${file.path}.corrupt.$stamp.$counter';
-      counter++;
-    }
-    final quarantineFile = File(candidatePath);
-    try {
-      await file.rename(quarantineFile.path);
-      return quarantineFile.path;
-    } on FileSystemException catch (renameErr, renameSt) {
-      _logger.recordError(
-        renameErr,
-        renameSt,
-        context: 'SyncStateStore.quarantine.rename',
-      );
-      try {
-        await file.copy(quarantineFile.path);
-        try {
-          await file.delete();
-        } on FileSystemException catch (delErr, delSt) {
-          _logger.recordError(
-            delErr,
-            delSt,
-            context: 'SyncStateStore.quarantine.delete',
-          );
-        }
-        return quarantineFile.path;
-      } on Object catch (copyErr, copySt) {
-        _logger.recordError(
-          copyErr,
-          copySt,
-          context: 'SyncStateStore.quarantine.copy',
-        );
-        return null;
-      }
-    }
-  }
-
-  static String _formatQuarantineStamp(DateTime utc) {
-    String pad(int value, int width) => value.toString().padLeft(width, '0');
-    return '${pad(utc.year, 4)}${pad(utc.month, 2)}${pad(utc.day, 2)}'
-        'T${pad(utc.hour, 2)}${pad(utc.minute, 2)}${pad(utc.second, 2)}'
-        '${pad(utc.millisecond, 3)}Z';
-  }
-
-  Future<void> save(Map<String, NotebookManifest> manifests) async {
-    final file = await _storage.directories.syncStateFile();
-    final snapshot = Map<String, NotebookManifest>.unmodifiable(manifests);
-    final payload = await _encodeSyncStateInIsolate(snapshot);
-    await _storage.writeStringAtomically(file, payload);
-  }
-
-  static Future<
-    ({Map<String, NotebookManifest> manifests, List<String> skippedEntries})
-  >
-  _parseSyncStateInIsolate(String raw) =>
-      Isolate.run(() => _parseSyncStateJson(raw));
-
-  static Future<String> _encodeSyncStateInIsolate(
-    Map<String, NotebookManifest> manifests,
-  ) => Isolate.run(() => _encodeSyncStateJson(manifests));
 }
 
 /// Lightweight JSON lease stored at [remotePath] to serialize concurrent sync
@@ -564,20 +426,19 @@ final class ManifestSyncEngine {
       //    stable local node ID for deterministic HLC stamps.
       final stateLoad = await _stateStore.loadWithReport();
       if (stateLoad.wasCorrupted) {
-        final quarantineLabel = stateLoad.quarantinedFilePath != null
-            ? p.basename(stateLoad.quarantinedFilePath!)
-            : 'sync_state.json';
-        final msg =
-            'Corrupt sync_state.json detected '
-            '(${stateLoad.corruptionReason ?? 'invalid format'}); '
-            'quarantined as "$quarantineLabel" and restarted safely from '
-            'a clean baseline without losing local or remote data.';
+        final quarantineLabel =
+            stateLoad.quarantinedFileName ?? 'sync_state.json';
+        final reasonCode =
+            stateLoad.corruptionReasonCode ??
+            SyncStateCorruptionReason.readError;
         warnings.add(
           SyncWarning(
             kind: SyncWarningKind.corruptSyncState,
             notebookId: '',
-            message: msg,
+            message: 'sync_state_corrupt:${reasonCode.name}:$quarantineLabel',
             detailPath: stateLoad.quarantinedFilePath,
+            corruptionReason: reasonCode,
+            skippedEntriesCount: stateLoad.skippedEntriesCount,
           ),
         );
       }
@@ -1169,7 +1030,7 @@ final class ManifestSyncEngine {
       final existingLock = SyncRemoteLock.tryDecodeBytes(existingBytes);
       if (existingLock != null) {
         if (!existingLock.isExpiredAt(nowUtc)) {
-          final msg =
+          final logMsg =
               'Remote sync lock is currently held by device '
               '"${existingLock.ownerDeviceId}" until '
               '${existingLock.expiresAtUtc.toIso8601String()}; '
@@ -1178,11 +1039,17 @@ final class ManifestSyncEngine {
             SyncWarning(
               kind: SyncWarningKind.remoteLockActive,
               notebookId: '',
-              message: msg,
+              message: 'remote_lock_active:${existingLock.ownerDeviceId}',
               detailPath: SyncRemoteLock.remotePath,
+              lockOwnerDeviceId: existingLock.ownerDeviceId,
+              lockExpiresAtUtc: existingLock.expiresAtUtc,
             ),
           );
-          _logger.log(msg, level: LogLevel.warn, source: 'ManifestSyncEngine');
+          _logger.log(
+            logMsg,
+            level: LogLevel.warn,
+            source: 'ManifestSyncEngine',
+          );
           return (acquired: false, lock: null);
         }
         replacingExisting = true;
@@ -1232,18 +1099,18 @@ final class ManifestSyncEngine {
         won = true;
       }
       if (!won) {
-        final msg =
+        const logMsg =
             'Another device acquired the remote sync lock concurrently; '
             'skipping sync pass safely.';
         warnings.add(
-          SyncWarning(
+          const SyncWarning(
             kind: SyncWarningKind.remoteLockActive,
             notebookId: '',
-            message: msg,
+            message: 'remote_lock_race',
             detailPath: SyncRemoteLock.remotePath,
           ),
         );
-        _logger.log(msg, level: LogLevel.warn, source: 'ManifestSyncEngine');
+        _logger.log(logMsg, level: LogLevel.warn, source: 'ManifestSyncEngine');
         return (acquired: false, lock: null);
       }
       return (acquired: true, lock: newLock);
@@ -1254,18 +1121,20 @@ final class ManifestSyncEngine {
     if (verifyBytes != null) {
       final observed = SyncRemoteLock.tryDecodeBytes(verifyBytes);
       if (observed != null && observed.lockId != newLock.lockId) {
-        final msg =
+        final logMsg =
             'Remote sync lock was acquired concurrently by device '
             '"${observed.ownerDeviceId}"; skipping sync pass safely.';
         warnings.add(
           SyncWarning(
             kind: SyncWarningKind.remoteLockActive,
             notebookId: '',
-            message: msg,
+            message: 'remote_lock_race:${observed.ownerDeviceId}',
             detailPath: SyncRemoteLock.remotePath,
+            lockOwnerDeviceId: observed.ownerDeviceId,
+            lockExpiresAtUtc: observed.expiresAtUtc,
           ),
         );
-        _logger.log(msg, level: LogLevel.warn, source: 'ManifestSyncEngine');
+        _logger.log(logMsg, level: LogLevel.warn, source: 'ManifestSyncEngine');
         return (acquired: false, lock: null);
       }
     }
@@ -2955,53 +2824,6 @@ Future<NotebookManifest> _buildLocalManifestIsolateEntry(
     pages: manifestPages,
     assetHashes: assetHashes,
   );
-}
-
-({Map<String, NotebookManifest> manifests, List<String> skippedEntries})
-_parseSyncStateJson(String raw) {
-  final decoded = jsonDecode(raw);
-  if (decoded is! Map<String, Object?>) {
-    throw const FormatException('sync_state.json root must be a JSON object.');
-  }
-  final rawSchema = decoded['schemaVersion'];
-  if (rawSchema != null &&
-      (rawSchema is! num || !rawSchema.isFinite || rawSchema.toInt() <= 0)) {
-    throw const FormatException(
-      'sync_state.json has invalid "schemaVersion" field.',
-    );
-  }
-  final rawNotebooks = decoded['notebooks'];
-  if (rawNotebooks is! Map<String, Object?>) {
-    throw const FormatException(
-      'sync_state.json missing valid "notebooks" map.',
-    );
-  }
-  final result = <String, NotebookManifest>{};
-  final skipped = <String>[];
-  for (final entry in rawNotebooks.entries) {
-    final value = entry.value;
-    if (value is! Map<String, Object?>) {
-      skipped.add('${entry.key}: expected JSON object');
-      continue;
-    }
-    try {
-      final manifest = NotebookManifest.fromJson(value);
-      result[manifest.notebookId] = manifest;
-    } on Object catch (e) {
-      skipped.add('${entry.key}: $e');
-    }
-  }
-  return (manifests: result, skippedEntries: skipped);
-}
-
-String _encodeSyncStateJson(Map<String, NotebookManifest> manifests) {
-  final sortedIds = manifests.keys.toList()..sort();
-  return const JsonEncoder.withIndent('  ').convert(<String, Object?>{
-    'schemaVersion': 1,
-    'notebooks': <String, Object?>{
-      for (final id in sortedIds) id: manifests[id]!.toJson(),
-    },
-  });
 }
 
 void _verifyAndValidateInkSync({

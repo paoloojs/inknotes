@@ -2449,6 +2449,38 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String syncCorruptStateWarning(String fileName) {
+    return 'Avviso: sync_state.json era danneggiato ed è stato spostato in quarantena ($fileName). La sincronizzazione è ripartita in sicurezza senza perdita di dati.';
+  }
+
+  @override
+  String syncCorruptStatePartialWarning(String fileName, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count voci danneggiate in sync_state.json sono state ignorate',
+      one: '1 voce danneggiata in sync_state.json è stata ignorata',
+    );
+    return 'Avviso: $_temp0. Il file originale è stato spostato in quarantena ($fileName) senza perdita di dati.';
+  }
+
+  @override
+  String get syncRemoteLockActiveWarning =>
+      'Sincronizzazione saltata: un altro dispositivo sta già sincronizzando. Riprova tra qualche minuto.';
+
+  @override
+  String syncPreservedLocalPagesWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Avviso: $count pagine locali sono state preservate perché i loro file remoti esistono ancora sul server.',
+      one: 'Avviso: 1 pagina locale è stata preservata perché il suo file remoto esiste ancora sul server.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get toolbarElementsTooltip => 'Libreria Elementi';
 
   @override

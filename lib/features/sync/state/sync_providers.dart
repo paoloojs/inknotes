@@ -19,6 +19,9 @@ export '../data/manifest_sync_engine.dart'
         SyncProgress,
         SyncReport,
         SyncResult,
+        SyncStateCorruptionReason,
+        SyncStateLoadResult,
+        SyncStateStore,
         SyncWarning,
         SyncWarningKind;
 export '../data/secure_credential_store.dart'

@@ -766,6 +766,10 @@
   "syncCancelledIntact": "Sincronizzazione annullata. I dati locali sono intatti.",
   "syncCancelledPartialSummary": "Sincronizzazione annullata ({uploaded} caricati, {downloaded} scaricati prima dell'interruzione).",
   "syncClockSkewWarning": "{count, plural, =1{Avviso: 1 elemento remoto aveva un orologio molto avanti nel futuro. Le modifiche locali sono state protette.} other{Avviso: {count} elementi remoti avevano orologi molto avanti nel futuro. Le modifiche locali sono state protette.}}",
+  "syncCorruptStateWarning": "Avviso: sync_state.json era danneggiato ed è stato spostato in quarantena ({fileName}). La sincronizzazione è ripartita in sicurezza senza perdita di dati.",
+  "syncCorruptStatePartialWarning": "Avviso: {count, plural, =1{1 voce danneggiata in sync_state.json è stata ignorata} other{{count} voci danneggiate in sync_state.json sono state ignorate}}. Il file originale è stato spostato in quarantena ({fileName}) senza perdita di dati.",
+  "syncRemoteLockActiveWarning": "Sincronizzazione saltata: un altro dispositivo sta già sincronizzando. Riprova tra qualche minuto.",
+  "syncPreservedLocalPagesWarning": "{count, plural, =1{Avviso: 1 pagina locale è stata preservata perché il suo file remoto esiste ancora sul server.} other{Avviso: {count} pagine locali sono state preservate perché i loro file remoti esistono ancora sul server.}}",
 
   "toolbarElementsTooltip": "Libreria Elementi",
   "elementsLibraryTitle": "Libreria Elementi",
