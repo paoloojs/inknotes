@@ -20,9 +20,11 @@ import '../domain/notebook_manifest.dart';
 import '../domain/notebook_tombstone.dart';
 import '../domain/sync_remote_provider.dart';
 import 'sync_state_store.dart';
+import 'sync_tombstone_reconciler.dart';
 
 export 'sync_state_store.dart'
     show SyncStateCorruptionReason, SyncStateLoadResult, SyncStateStore;
+export 'sync_tombstone_reconciler.dart' show SyncTombstoneReconciler;
 
 /// High-level lifecycle stage of an active [ManifestSyncEngine.syncWith] run.
 enum SyncPhase {
@@ -349,12 +351,18 @@ final class ManifestSyncEngine {
       logger: _logger,
       clock: _clock,
     );
+    _tombstoneReconciler = SyncTombstoneReconciler(
+      repository: _repository,
+      logger: _logger,
+      tombstoneRetention: _tombstoneRetention,
+    );
   }
 
   final LibraryRepository _repository;
   final PageStorageService _storage;
   final Uuid _uuid;
   late final SyncStateStore _stateStore;
+  late final SyncTombstoneReconciler _tombstoneReconciler;
   final Duration _maxClockSkew;
   final Duration _tombstoneRetention;
   final Duration _remoteLockTtl;
@@ -674,6 +682,8 @@ final class ManifestSyncEngine {
 
       emitProgress(SyncPhase.syncingNotebooks);
 
+      final prunableLocalTombstoneIds = <String>{};
+
       for (final notebookId in allNotebookIds) {
         _throwIfCancelled(cancellationToken);
 
@@ -749,143 +759,44 @@ final class ManifestSyncEngine {
         }
 
         try {
-          // Protect active local notebook from a future-skewed remote
-          // tombstone (do NOT trash local notebook or poison tombstone store).
-          if (remoteTombstoneSkewed && localTombstone == null) {
-            if (remote == null) {
-              // Preserve local notebook untouched and skip tombstone deletion.
-              processedNotebooks++;
-              emitProgress(SyncPhase.syncingNotebooks);
-              continue;
-            }
-          }
-
-          final effectiveTombstone = _newerTombstone(
-            localTombstone,
-            remoteTombstoneSkewed ? null : remoteTombstone,
+          final tombstoneOutcome = await _tombstoneReconciler.reconcileNotebook(
+            provider: provider,
+            notebookId: notebookId,
+            local: local,
+            remote: remote,
+            localTombstone: localTombstone,
+            remoteTombstone: remoteTombstone,
+            remoteTombstoneSkewed: remoteTombstoneSkewed,
+            remoteManifestSkewed: remoteManifestSkewed,
+            remotePaths: remoteFilesByNotebook[notebookId] ?? const <String>[],
+            nowUtc: nowUtc,
+            nextBaseState: nextBaseState,
+            checkCancelled: () => _throwIfCancelled(cancellationToken),
           );
 
-          if (effectiveTombstone != null) {
-            final localIsNewerThanDeletion =
-                local != null &&
-                NotebookManifest.compareManifestToTombstone(
-                      local,
-                      effectiveTombstone,
-                    ) >
-                    0;
-            // A future-skewed remote manifest cannot override a valid local
-            // tombstone.
-            final remoteIsNewerThanDeletion =
-                remote != null &&
-                !remoteManifestSkewed &&
-                NotebookManifest.compareManifestToTombstone(
-                      remote,
-                      effectiveTombstone,
-                    ) >
-                    0;
-
-            if (localIsNewerThanDeletion || remoteIsNewerThanDeletion) {
-              // Newer modification wins over tombstone -> clear tombstone on
-              // both sides and fall through to standard upload/download/merge.
-              await _repository.tombstoneStore.removeTombstone(notebookId);
-              if (remoteTombstone != null) {
-                await provider.deleteFile(
-                  NotebookTombstone.remotePathFor(notebookId),
-                );
-              }
-            } else {
-              // Tombstone wins.
-              final remotePaths =
-                  remoteFilesByNotebook[notebookId] ?? const <String>[];
-
-              // Conservative pruning: only prune tombstones strictly older than
-              // `_tombstoneRetention` (default 90 days) AFTER all active local
-              // copies and remote notebook files have already been removed.
-              if (local == null &&
-                  remote == null &&
-                  remotePaths.isEmpty &&
-                  !remoteTombstoneSkewed &&
-                  effectiveTombstone.isExpiredAt(
-                    nowUtc,
-                    retention: _tombstoneRetention,
-                  )) {
-                if (remoteTombstone != null) {
-                  await provider.deleteFile(
-                    NotebookTombstone.remotePathFor(notebookId),
-                  );
-                }
-                await _repository.tombstoneStore.removeTombstone(notebookId);
-                nextBaseState.remove(notebookId);
-                _logger.log(
-                  'Conservatively pruned expired tombstone for notebook '
-                  '"$notebookId" (deleted at '
-                  '${effectiveTombstone.deletedAtUtc.toIso8601String()}).',
-                  level: LogLevel.info,
-                  source: 'ManifestSyncEngine',
-                );
-                processedNotebooks++;
-                emitProgress(SyncPhase.syncingNotebooks);
-                continue;
-              }
-
-              // Safe tombstone ordering: ALWAYS persist/upload the tombstone
-              // BEFORE deleting any remote notebook files so an interruption
-              // mid-delete can never leave an unmarked empty remote that
-              // resurrects the notebook on another device.
-              if (remoteTombstone == null ||
-                  (!remoteTombstoneSkewed &&
-                      NotebookTombstone.compareOrder(
-                            effectiveTombstone,
-                            remoteTombstone,
-                          ) >
-                          0)) {
-                _throwIfCancelled(cancellationToken);
-                await provider.uploadFile(
-                  NotebookTombstone.remotePathFor(notebookId),
-                  Uint8List.fromList(
-                    utf8.encode(effectiveTombstone.encodeJson()),
-                  ),
-                );
-              }
-
-              await _repository.tombstoneStore.upsertTombstone(
-                effectiveTombstone,
-              );
-
-              var propagatedDeletion = false;
-              if (remotePaths.isNotEmpty) {
-                for (final path in remotePaths) {
-                  _throwIfCancelled(cancellationToken);
-                  await provider.deleteFile(path);
-                }
-                propagatedDeletion = true;
-              } else if (remote != null) {
-                _throwIfCancelled(cancellationToken);
-                await provider.deleteFile(
-                  PageStorageService.relativeManifestPath(notebookId),
-                );
-                propagatedDeletion = true;
-              }
-
-              if (local != null) {
-                final movedToTrash = await _repository.softDeleteNotebook(
-                  notebookId,
-                );
-                if (movedToTrash) {
-                  propagatedDeletion = true;
-                }
-              }
-
-              nextBaseState.remove(notebookId);
-
-              if (propagatedDeletion) {
-                deletedNotebooks++;
-              }
-              processedNotebooks++;
-              emitProgress(SyncPhase.syncingNotebooks);
-              continue;
-            }
+          if (tombstoneOutcome.action ==
+              TombstoneReconcileAction.skipSkewProtected) {
+            processedNotebooks++;
+            emitProgress(SyncPhase.syncingNotebooks);
+            continue;
           }
+
+          if (tombstoneOutcome.action ==
+              TombstoneReconcileAction.handledByTombstone) {
+            if (tombstoneOutcome.prunedExpired) {
+              prunableLocalTombstoneIds.add(notebookId);
+            }
+            if (tombstoneOutcome.propagatedDeletion) {
+              deletedNotebooks++;
+            }
+            processedNotebooks++;
+            emitProgress(SyncPhase.syncingNotebooks);
+            continue;
+          }
+
+          final resurrectAfterSync =
+              tombstoneOutcome.action ==
+              TombstoneReconcileAction.resurrectAfterSync;
 
           void onPageProcessed() {
             processedPages++;
@@ -900,6 +811,15 @@ final class ManifestSyncEngine {
               cancellationToken: cancellationToken,
               onPageProcessed: onPageProcessed,
             );
+            if (resurrectAfterSync) {
+              await _tombstoneReconciler.finalizeResurrection(
+                provider: provider,
+                notebookId: notebookId,
+                clearRemoteTombstone:
+                    tombstoneOutcome.clearRemoteTombstoneOnResurrect,
+                checkCancelled: () => _throwIfCancelled(cancellationToken),
+              );
+            }
             uploadedNotebooks++;
             uploadedPages += pagesUp;
             nextBaseState[notebookId] = local;
@@ -915,6 +835,15 @@ final class ManifestSyncEngine {
               cancellationToken: cancellationToken,
               onPageProcessed: onPageProcessed,
             );
+            if (resurrectAfterSync) {
+              await _tombstoneReconciler.finalizeResurrection(
+                provider: provider,
+                notebookId: notebookId,
+                clearRemoteTombstone:
+                    tombstoneOutcome.clearRemoteTombstoneOnResurrect,
+                checkCancelled: () => _throwIfCancelled(cancellationToken),
+              );
+            }
             downloadedNotebooks++;
             downloadedPages += downloadResult.downloadedPages;
             nextBaseState[notebookId] = downloadResult.baseManifest;
@@ -936,6 +865,15 @@ final class ManifestSyncEngine {
               cancellationToken: cancellationToken,
               onPageProcessed: onPageProcessed,
             );
+            if (resurrectAfterSync) {
+              await _tombstoneReconciler.finalizeResurrection(
+                provider: provider,
+                notebookId: notebookId,
+                clearRemoteTombstone:
+                    tombstoneOutcome.clearRemoteTombstoneOnResurrect,
+                checkCancelled: () => _throwIfCancelled(cancellationToken),
+              );
+            }
             uploadedPages += mergeResult.uploadedPages;
             downloadedPages += mergeResult.downloadedPages;
             conflictsCreated.addAll(mergeResult.conflicts);
@@ -945,14 +883,30 @@ final class ManifestSyncEngine {
           rethrow;
         } on Object catch (e) {
           errors.add('Sync failed for notebook $notebookId: $e');
+          failedNotebookIds.add(notebookId);
         }
 
         processedNotebooks++;
         emitProgress(SyncPhase.syncingNotebooks);
       }
 
-      // 5. Persist updated base snapshot atomically.
+      // 5. Conservatively prune verified expired local tombstones in a single
+      //    atomic write and persist updated base snapshot.
       emitProgress(SyncPhase.finalizing);
+      if (prunableLocalTombstoneIds.isNotEmpty) {
+        final protectedTombstoneIds = <String>{
+          ...localManifests.keys,
+          ...remoteManifests.keys,
+          ...remoteFilesByNotebook.keys,
+          ...failedNotebookIds,
+          for (final id in allNotebookIds)
+            if (!prunableLocalTombstoneIds.contains(id)) id,
+        };
+        await _tombstoneReconciler.pruneExpiredLocalTombstones(
+          nowUtc: _clock().toUtc(),
+          protectedNotebookIds: protectedTombstoneIds,
+        );
+      }
       await _stateStore.save(nextBaseState);
 
       emitProgress(SyncPhase.completed);
@@ -1164,15 +1118,6 @@ final class ManifestSyncEngine {
         context: 'ManifestSyncEngine.releaseRemoteLock',
       );
     }
-  }
-
-  static NotebookTombstone? _newerTombstone(
-    NotebookTombstone? a,
-    NotebookTombstone? b,
-  ) {
-    if (a == null) return b;
-    if (b == null) return a;
-    return NotebookTombstone.compareOrder(a, b) >= 0 ? a : b;
   }
 
   static int _estimateTotalPages({
