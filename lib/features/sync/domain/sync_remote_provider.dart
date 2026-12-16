@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 /// Metadata for a single file exposed by a [SyncRemoteProvider].
@@ -81,4 +82,30 @@ abstract interface class ConditionalSyncRemoteProvider
     String? ifMatchEtag,
     bool ifNoneMatch = false,
   });
+}
+
+/// Optional capability interface for [SyncRemoteProvider] implementations that
+/// stream large payloads directly between disk and transport without buffering
+/// whole files in RAM (`Uint8List`).
+abstract interface class StreamingSyncRemoteProvider
+    implements SyncRemoteProvider {
+  /// Streams the remote file at [relativePath] directly into [destinationFile].
+  ///
+  /// Returns `true` when the remote file existed and was written atomically to
+  /// [destinationFile], or `false` when the remote file does not exist (404).
+  Future<bool> downloadFileToFile(String relativePath, File destinationFile);
+
+  /// Streams [sourceFile] directly to [relativePath] without loading the entire
+  /// payload into RAM.
+  Future<void> uploadFileFromFile(String relativePath, File sourceFile);
+}
+
+/// Optional lifecycle hook for [SyncRemoteProvider] implementations maintaining
+/// a per-sync-session lookup cache (for example, Google Drive `path -> fileId`).
+abstract interface class SyncSessionCacheAware {
+  /// Resets/prepares any session-scoped caches at the start of a sync run.
+  void beginSyncSession();
+
+  /// Releases session-scoped caches when a sync run completes or aborts.
+  void endSyncSession();
 }

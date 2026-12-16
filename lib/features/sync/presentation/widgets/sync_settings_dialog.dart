@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -140,6 +142,39 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
           ),
           SyncStatusTone.success,
         );
+      } else if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+        final savedUri = await FilePicker.saveFile(
+          dialogTitle: l10n.syncExportLibraryButton,
+          fileName: 'inknotes_backup.inkpack',
+          bytes: Uint8List(0),
+        );
+        if (!mounted || savedUri == null) return;
+        if (savedUri.isScheme('file')) {
+          final destPath = savedUri.toFilePath();
+          try {
+            final result = await inkpackService.exportFullLibraryToInkpack(
+              destinationFilePath: destPath,
+            );
+            _setStatus(
+              l10n.syncExportSuccess(
+                result.notebookCount,
+                result.pageCount,
+                result.archivePath,
+              ),
+              SyncStatusTone.success,
+            );
+          } catch (_) {
+            final placeholder = File(destPath);
+            if (await placeholder.exists() && await placeholder.length() == 0) {
+              try {
+                await placeholder.delete();
+              } on FileSystemException {
+                // Best-effort cleanup of empty placeholder on failed export.
+              }
+            }
+            rethrow;
+          }
+        }
       } else {
         final repo = ref.read(libraryRepositoryProvider);
         final activeNotebooks = await repo.getAllActiveNotebooks();
