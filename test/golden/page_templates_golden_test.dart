@@ -37,34 +37,36 @@ void main() {
 
   group('Page template goldens', () {
     for (final testCase in cases) {
-      testWidgets('renders ${testCase.template.name} template deterministically',
-          (tester) async {
-        configureGoldenSurface(tester, _kTemplateSurfaceSize);
+      testWidgets(
+        'renders ${testCase.template.name} template deterministically',
+        (tester) async {
+          configureGoldenSurface(tester, _kTemplateSurfaceSize);
 
-        await tester.pumpWidget(
-          RepaintBoundary(
-            key: const Key('golden_template_root'),
-            child: SizedBox.fromSize(
-              size: _kTemplateSurfaceSize,
-              child: CustomPaint(
+          await tester.pumpWidget(
+            RepaintBoundary(
+              key: const Key('golden_template_root'),
+              child: SizedBox.fromSize(
                 size: _kTemplateSurfaceSize,
-                painter: PaperTemplatePainter(
-                  style: PageStyle(
-                    template: testCase.template,
-                    background: PageBackground.white,
+                child: CustomPaint(
+                  size: _kTemplateSurfaceSize,
+                  painter: PaperTemplatePainter(
+                    style: PageStyle(
+                      template: testCase.template,
+                      background: PageBackground.white,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        );
-        await tester.pump();
+          );
+          await tester.pump();
 
-        await expectLater(
-          find.byKey(const Key('golden_template_root')),
-          matchesGoldenFile('goldens/${testCase.goldenName}'),
-        );
-      });
+          await expectLater(
+            find.byKey(const Key('golden_template_root')),
+            matchesGoldenFile('goldens/${testCase.goldenName}'),
+          );
+        },
+      );
     }
   });
 }

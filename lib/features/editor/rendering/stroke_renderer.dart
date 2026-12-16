@@ -24,10 +24,7 @@ abstract final class StrokeRenderer {
 
     const tileSize = 48;
     final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(
-      recorder,
-      const ui.Rect.fromLTWH(0, 0, 48, 48),
-    );
+    final canvas = ui.Canvas(recorder, const ui.Rect.fromLTWH(0, 0, 48, 48));
 
     // Deterministic seeded PRNG for subtle paper-tooth graphite texture.
     final rng = math.Random(0x6A09E667);
@@ -44,8 +41,8 @@ abstract final class StrokeRenderer {
         final sample = rng.nextDouble();
         if (sample > 0.34) {
           final alpha = (0.25 + sample * 0.72).clamp(0.0, 1.0);
-          grainPaint.color =
-              const ui.Color(0xFFFFFFFF).withValues(alpha: alpha);
+          grainPaint.color = const ui.Color(0xFFFFFFFF)
+              .withValues(alpha: alpha);
           final radius = sample > 0.78 ? 1.15 : 0.85;
           canvas.drawCircle(
             ui.Offset(x + rng.nextDouble() * 1.4, y + rng.nextDouble() * 1.4),
@@ -61,10 +58,22 @@ abstract final class StrokeRenderer {
     picture.dispose();
 
     final identity = Float64List.fromList(<double>[
-      1, 0, 0, 0,
-      0, 1, 0, 0,
-      0, 0, 1, 0,
-      0, 0, 0, 1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
     ]);
     final shader = ui.ImageShader(
       image,
@@ -177,18 +186,20 @@ abstract final class StrokeRenderer {
   }) {
     if (geom.kind == StrokeGeometryKind.empty) return;
 
-    final resolvedArgb =
-        style.resolvedColorArgb(isDarkBackground: isDarkBackground);
-    final effectiveColor =
-        ui.Color(resolvedArgb).withValues(alpha: style.opacity);
+    final resolvedArgb = style.resolvedColorArgb(
+      isDarkBackground: isDarkBackground,
+    );
+    final effectiveColor = ui.Color(resolvedArgb)
+        .withValues(alpha: style.opacity);
 
     if (style.isHighlighter) {
       final paint = ui.Paint()
         ..color = effectiveColor
         ..strokeCap = ui.StrokeCap.round
         ..strokeJoin = ui.StrokeJoin.round
-        ..blendMode =
-            isDarkBackground ? ui.BlendMode.screen : ui.BlendMode.multiply
+        ..blendMode = isDarkBackground
+            ? ui.BlendMode.screen
+            : ui.BlendMode.multiply
         ..isAntiAlias = true;
       switch (geom.kind) {
         case StrokeGeometryKind.dot:
@@ -289,8 +300,9 @@ abstract final class StrokeRenderer {
   }) {
     if (points.isEmpty) return;
 
-    final resolvedArgb =
-        style.resolvedColorArgb(isDarkBackground: isDarkBackground);
+    final resolvedArgb = style.resolvedColorArgb(
+      isDarkBackground: isDarkBackground,
+    );
     final baseColor = ui.Color(resolvedArgb);
     final effectiveColor = baseColor.withValues(alpha: style.opacity);
 
@@ -311,7 +323,8 @@ abstract final class StrokeRenderer {
       return;
     }
 
-    final outline = prebuiltOutline ?? StrokeOutlineBuilder.build(points, style);
+    final outline =
+        prebuiltOutline ?? StrokeOutlineBuilder.build(points, style);
     if (outline.isEmpty) return;
 
     if (style.isHighlighter) {
@@ -337,10 +350,7 @@ abstract final class StrokeRenderer {
       return;
     }
 
-    final paint = _createInkFillPaint(
-      effectiveColor,
-      isPencil: style.isPencil,
-    );
+    final paint = _createInkFillPaint(effectiveColor, isPencil: style.isPencil);
 
     if (outline.isDot && outline.dotCenter != null) {
       canvas.drawCircle(
@@ -367,9 +377,11 @@ abstract final class StrokeRenderer {
     if (chunks.isEmpty) return;
 
     final path = buildFinalizedChunksPath(chunks);
-    final resolvedArgb =
-        style.resolvedColorArgb(isDarkBackground: isDarkBackground);
-    final effectiveColor = ui.Color(resolvedArgb).withValues(alpha: style.opacity);
+    final resolvedArgb = style.resolvedColorArgb(
+      isDarkBackground: isDarkBackground,
+    );
+    final effectiveColor = ui.Color(resolvedArgb)
+        .withValues(alpha: style.opacity);
     final paint = ui.Paint()
       ..color = effectiveColor
       ..style = ui.PaintingStyle.fill
@@ -522,8 +534,9 @@ abstract final class StrokeRenderer {
       ..strokeWidth = width
       ..strokeCap = ui.StrokeCap.round
       ..strokeJoin = ui.StrokeJoin.round
-      ..blendMode =
-          isDarkBackground ? ui.BlendMode.screen : ui.BlendMode.multiply
+      ..blendMode = isDarkBackground
+          ? ui.BlendMode.screen
+          : ui.BlendMode.multiply
       ..isAntiAlias = true;
 
     if (pts.length == 1) {

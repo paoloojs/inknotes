@@ -36,8 +36,8 @@ final class DatabaseBackupService {
     this.maxBackups = 5,
     DateTime Function()? clock,
     LocalLogService? logService,
-  })  : _clock = clock ?? DateTime.now,
-        _logService = logService ?? LocalLogService.instance;
+  }) : _clock = clock ?? DateTime.now,
+       _logService = logService ?? LocalLogService.instance;
 
   static const String _filePrefix = 'library_backup_';
   static const String _fileSuffix = '.sqlite';
@@ -94,7 +94,8 @@ final class DatabaseBackupService {
             .get();
         if (checkpointRows.isNotEmpty) {
           final rowData = checkpointRows.first.data;
-          final busy = rowData['busy'] ??
+          final busy =
+              rowData['busy'] ??
               (rowData.isNotEmpty ? rowData.values.first : null);
           if (busy is int && busy != 0) {
             _logService.log(

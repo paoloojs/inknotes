@@ -49,8 +49,9 @@ class CanvasLassoToolbarOverlay extends StatelessWidget {
         return ListenableBuilder(
           listenable: viewport,
           builder: (context, _) {
-            final framePageRect =
-                AdvancedLassoEngine.selectionFrameRect(sel.bounds);
+            final framePageRect = AdvancedLassoEngine.selectionFrameRect(
+              sel.bounds,
+            );
             final viewportRect = viewport.pageRectToViewport(
               framePageRect,
               activeSlot,
@@ -78,9 +79,9 @@ class CanvasLassoToolbarOverlay extends StatelessWidget {
                 onDuplicate: cc.duplicateLassoSelection,
                 onRecolor: (argb, {colorFollowsTheme = false}) =>
                     cc.recolorLassoSelection(
-                  argb,
-                  colorFollowsTheme: colorFollowsTheme,
-                ),
+                      argb,
+                      colorFollowsTheme: colorFollowsTheme,
+                    ),
                 onToggleLock: cc.setLassoObjectsLocked,
                 onScreenshot: () =>
                     onLassoScreenshot?.call(activePage, sel.bounds),
@@ -127,46 +128,45 @@ class BackToPagePillOverlay extends StatelessWidget {
     final bg = isDark
         ? const Color(0xFF1E293B).withValues(alpha: 0.96)
         : Colors.white.withValues(alpha: 0.96);
-    final border =
-        isDark ? const Color(0xFF3B82F6) : const Color(0xFF93C5FD);
+    final border = isDark ? const Color(0xFF3B82F6) : const Color(0xFF93C5FD);
     final fg = isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8);
 
-    final (IconData icon, Key iconKey, Alignment alignment, EdgeInsets margin) =
-        switch (direction) {
+    final (
+      IconData icon,
+      Key iconKey,
+      Alignment alignment,
+      EdgeInsets margin,
+    ) = switch (direction) {
       OffscreenDirection.up => (
-          Icons.arrow_upward_rounded,
-          const Key('back_to_page_arrow_up'),
-          Alignment.topCenter,
-          const EdgeInsets.only(top: 76),
-        ),
+        Icons.arrow_upward_rounded,
+        const Key('back_to_page_arrow_up'),
+        Alignment.topCenter,
+        const EdgeInsets.only(top: 76),
+      ),
       OffscreenDirection.down => (
-          Icons.arrow_downward_rounded,
-          const Key('back_to_page_arrow_down'),
-          Alignment.bottomCenter,
-          const EdgeInsets.only(bottom: 20),
-        ),
+        Icons.arrow_downward_rounded,
+        const Key('back_to_page_arrow_down'),
+        Alignment.bottomCenter,
+        const EdgeInsets.only(bottom: 20),
+      ),
       OffscreenDirection.left => (
-          Icons.arrow_back_rounded,
-          const Key('back_to_page_arrow_left'),
-          Alignment.centerLeft,
-          const EdgeInsets.only(left: 16),
-        ),
+        Icons.arrow_back_rounded,
+        const Key('back_to_page_arrow_left'),
+        Alignment.centerLeft,
+        const EdgeInsets.only(left: 16),
+      ),
       OffscreenDirection.right => (
-          Icons.arrow_forward_rounded,
-          const Key('back_to_page_arrow_right'),
-          Alignment.centerRight,
-          const EdgeInsets.only(right: 16),
-        ),
+        Icons.arrow_forward_rounded,
+        const Key('back_to_page_arrow_right'),
+        Alignment.centerRight,
+        const EdgeInsets.only(right: 16),
+      ),
     };
 
     final arrowWidget = Icon(icon, key: iconKey, size: 16, color: fg);
     final labelWidget = Text(
       l10n.backToPageLabel,
-      style: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-        color: fg,
-      ),
+      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
     );
 
     return Positioned.fill(

@@ -106,7 +106,8 @@ class _CreateInternalLinkDialogState extends State<CreateInternalLinkDialog> {
     _selectedColorArgb =
         initial?.colorArgb ?? InternalLinkPageObject.defaultColorArgb;
 
-    final initialIsSameNotebook = initial == null ||
+    final initialIsSameNotebook =
+        initial == null ||
         initial.isSameNotebook(widget.notebookController.notebookId);
     if (!initialIsSameNotebook && initial.targetNotebookId != null) {
       _selectedNotebookKey = initial.targetNotebookId!;
@@ -227,10 +228,7 @@ class _CreateInternalLinkDialogState extends State<CreateInternalLinkDialog> {
       if (!mounted || gen != _loadGeneration) return;
       final options = <_TargetPageOption>[
         for (var i = 0; i < records.length; i++)
-          _TargetPageOption(
-            pageId: records[i].id,
-            pageIndex: i,
-          ),
+          _TargetPageOption(pageId: records[i].id, pageIndex: i),
       ];
       setState(() {
         _loadingPages = false;
@@ -324,17 +322,14 @@ class _CreateInternalLinkDialogState extends State<CreateInternalLinkDialog> {
       for (final nb in _otherNotebooks)
         DropdownMenuItem<String>(
           value: nb.id,
-          child: Text(
-            nb.title,
-            overflow: TextOverflow.ellipsis,
-          ),
+          child: Text(nb.title, overflow: TextOverflow.ellipsis),
         ),
     ];
 
     final effectiveNotebookValue =
         notebookItems.any((item) => item.value == _selectedNotebookKey)
-            ? _selectedNotebookKey
-            : _currentNotebookSentinel;
+        ? _selectedNotebookKey
+        : _currentNotebookSentinel;
 
     final pageItems = <DropdownMenuItem<String>>[
       for (final opt in _pageOptions)
@@ -354,8 +349,8 @@ class _CreateInternalLinkDialogState extends State<CreateInternalLinkDialog> {
 
     final effectivePageValue =
         pageItems.any((item) => item.value == _selectedPageId)
-            ? _selectedPageId
-            : (pageItems.isNotEmpty ? pageItems.first.value : null);
+        ? _selectedPageId
+        : (pageItems.isNotEmpty ? pageItems.first.value : null);
 
     return AlertDialog(
       title: Text(

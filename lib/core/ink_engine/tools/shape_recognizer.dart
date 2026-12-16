@@ -4,14 +4,7 @@ import '../models/geometry.dart';
 import '../models/stroke_point.dart';
 
 /// Geometric primitive recognized by "Draw and Hold" (Hold-to-Shape).
-enum RecognizedShapeKind {
-  line,
-  arrow,
-  circle,
-  ellipse,
-  triangle,
-  rectangle,
-}
+enum RecognizedShapeKind { line, arrow, circle, ellipse, triangle, rectangle }
 
 /// Recognized shape specification capable of regenerating crisp [StrokePoint]s
 /// interactively as the user moves the stylus before lifting.
@@ -83,7 +76,10 @@ final class RecognizedShape {
   RecognizedShape adjustedTo(Vec2 newHandle) {
     switch (kind) {
       case RecognizedShapeKind.line:
-        final snapped = HoldToShapeRecognizer.snapLineEndpoint(anchor, newHandle);
+        final snapped = HoldToShapeRecognizer.snapLineEndpoint(
+          anchor,
+          newHandle,
+        );
         return RecognizedShape(
           kind: kind,
           anchor: anchor,
@@ -91,13 +87,19 @@ final class RecognizedShape {
           center: Vec2.lerp(anchor, snapped, 0.5),
           radiusX: (snapped.x - anchor.x).abs() * 0.5,
           radiusY: (snapped.y - anchor.y).abs() * 0.5,
-          rotationRadians: math.atan2(snapped.y - anchor.y, snapped.x - anchor.x),
+          rotationRadians: math.atan2(
+            snapped.y - anchor.y,
+            snapped.x - anchor.x,
+          ),
           vertices: <Vec2>[anchor, snapped],
           averagePressure: averagePressure,
         );
 
       case RecognizedShapeKind.arrow:
-        final snapped = HoldToShapeRecognizer.snapLineEndpoint(anchor, newHandle);
+        final snapped = HoldToShapeRecognizer.snapLineEndpoint(
+          anchor,
+          newHandle,
+        );
         final wings = arrowHeadWings(anchor, snapped);
         return RecognizedShape(
           kind: kind,
@@ -106,7 +108,10 @@ final class RecognizedShape {
           center: Vec2.lerp(anchor, snapped, 0.5),
           radiusX: (snapped.x - anchor.x).abs() * 0.5,
           radiusY: (snapped.y - anchor.y).abs() * 0.5,
-          rotationRadians: math.atan2(snapped.y - anchor.y, snapped.x - anchor.x),
+          rotationRadians: math.atan2(
+            snapped.y - anchor.y,
+            snapped.x - anchor.x,
+          ),
           vertices: <Vec2>[anchor, snapped, wings.left, wings.right],
           averagePressure: averagePressure,
         );
@@ -131,7 +136,10 @@ final class RecognizedShape {
         final newDist = math.max(6.0, newHandle.distanceTo(center));
         final scale = (newDist / oldDist).clamp(0.2, 5.0);
         final oldAngle = math.atan2(handle.y - center.y, handle.x - center.x);
-        final newAngle = math.atan2(newHandle.y - center.y, newHandle.x - center.x);
+        final newAngle = math.atan2(
+          newHandle.y - center.y,
+          newHandle.x - center.x,
+        );
         return RecognizedShape(
           kind: kind,
           anchor: center,
@@ -172,10 +180,16 @@ final class RecognizedShape {
         final newDist = math.max(6.0, newHandle.distanceTo(center));
         final scale = (newDist / oldDist).clamp(0.2, 5.0);
         final oldAngle = math.atan2(handle.y - center.y, handle.x - center.x);
-        final newAngle = math.atan2(newHandle.y - center.y, newHandle.x - center.x);
+        final newAngle = math.atan2(
+          newHandle.y - center.y,
+          newHandle.x - center.x,
+        );
         final dAngle = newAngle - oldAngle;
-        final rotMatrix = Transform2D.scaleAround(scale, scale, center)
-            .compose(Transform2D.rotationAround(dAngle, center));
+        final rotMatrix = Transform2D.scaleAround(
+          scale,
+          scale,
+          center,
+        ).compose(Transform2D.rotationAround(dAngle, center));
         final nextVerts = [for (final v in vertices) rotMatrix.apply(v)];
         return RecognizedShape(
           kind: kind,
@@ -402,6 +416,7 @@ abstract final class HoldToShapeRecognizer {
 
     return <Vec2>[mid, ...inner];
   }
+
   /// Snaps line angle to multiples of 45 degrees (0, 45, 90, 135, 180...) when
   /// within [toleranceDegrees].
   static Vec2 snapLineEndpoint(
@@ -418,10 +433,7 @@ abstract final class HoldToShapeRecognizer {
     final nearest45 = (angleDeg / 45.0).round() * 45.0;
     if ((angleDeg - nearest45).abs() <= toleranceDegrees) {
       final rad = nearest45 * math.pi / 180.0;
-      return Vec2(
-        start.x + math.cos(rad) * len,
-        start.y + math.sin(rad) * len,
-      );
+      return Vec2(start.x + math.cos(rad) * len, start.y + math.sin(rad) * len);
     }
     return rawEnd;
   }
@@ -446,10 +458,11 @@ abstract final class HoldToShapeRecognizer {
     // the resulting uniform shape.
     pressures.sort();
     final midIdx = pressures.length ~/ 2;
-    final medianPressure = (pressures.length.isOdd
-            ? pressures[midIdx]
-            : (pressures[midIdx - 1] + pressures[midIdx]) * 0.5)
-        .clamp(0.25, 0.85);
+    final medianPressure =
+        (pressures.length.isOdd
+                ? pressures[midIdx]
+                : (pressures[midIdx - 1] + pressures[midIdx]) * 0.5)
+            .clamp(0.25, 0.85);
     final avgPressure = medianPressure;
 
     final start = positions.first;
@@ -477,8 +490,10 @@ abstract final class HoldToShapeRecognizer {
           center: Vec2.lerp(start, snappedEnd, 0.5),
           radiusX: (snappedEnd.x - start.x).abs() * 0.5,
           radiusY: (snappedEnd.y - start.y).abs() * 0.5,
-          rotationRadians:
-              math.atan2(snappedEnd.y - start.y, snappedEnd.x - start.x),
+          rotationRadians: math.atan2(
+            snappedEnd.y - start.y,
+            snappedEnd.x - start.x,
+          ),
           vertices: <Vec2>[start, snappedEnd],
           averagePressure: avgPressure,
         );
@@ -638,8 +653,11 @@ abstract final class HoldToShapeRecognizer {
       if (i > 0) {
         shaftPathLen += positions[i].distanceTo(positions[i - 1]);
       }
-      final dSq =
-          GeometryUtils.pointToSegmentDistanceSquared(positions[i], start, tip);
+      final dSq = GeometryUtils.pointToSegmentDistanceSquared(
+        positions[i],
+        start,
+        tip,
+      );
       if (dSq > maxDevSq) maxDevSq = dSq;
     }
     if (shaftPathLen / shaftLen > 1.25) return null;
@@ -695,8 +713,10 @@ abstract final class HoldToShapeRecognizer {
       center: Vec2.lerp(start, snappedTip, 0.5),
       radiusX: (snappedTip.x - start.x).abs() * 0.5,
       radiusY: (snappedTip.y - start.y).abs() * 0.5,
-      rotationRadians:
-          math.atan2(snappedTip.y - start.y, snappedTip.x - start.x),
+      rotationRadians: math.atan2(
+        snappedTip.y - start.y,
+        snappedTip.x - start.x,
+      ),
       vertices: <Vec2>[start, snappedTip, wings.left, wings.right],
       averagePressure: avgPressure,
     );
@@ -710,7 +730,8 @@ abstract final class HoldToShapeRecognizer {
     double halfH,
     double angleRad,
     List<Vec2> vertices,
-  }) _fitOrthogonalRect(List<Vec2> positions, List<Vec2> corners) {
+  })
+  _fitOrthogonalRect(List<Vec2> positions, List<Vec2> corners) {
     // Candidate orientations: axis-aligned (0 rad) plus each edge angle of the
     // simplified polygon (normalized into [-pi/4, +pi/4]).
     final candidateAngles = <double>[0.0];
@@ -731,7 +752,8 @@ abstract final class HoldToShapeRecognizer {
       double angleRad,
       List<Vec2> vertices,
       double err,
-    })? best;
+    })?
+    best;
 
     for (final rawAngle in candidateAngles) {
       // Snap to exact horizontal/vertical axes if tilt is within +-15 degrees.
@@ -779,7 +801,8 @@ abstract final class HoldToShapeRecognizer {
     double halfH,
     double angleRad,
     List<Vec2> vertices,
-  }) _buildOrthoRectAtAngle(List<Vec2> positions, double angleRad) {
+  })
+  _buildOrthoRectAtAngle(List<Vec2> positions, double angleRad) {
     final cosA = math.cos(angleRad);
     final sinA = math.sin(angleRad);
 
@@ -810,10 +833,8 @@ abstract final class HoldToShapeRecognizer {
       halfH = side;
     }
 
-    Vec2 toWorld(double u, double v) => Vec2(
-          u * cosA - v * sinA,
-          u * sinA + v * cosA,
-        );
+    Vec2 toWorld(double u, double v) =>
+        Vec2(u * cosA - v * sinA, u * sinA + v * cosA);
 
     final center = toWorld(cu, cv);
     final vertices = <Vec2>[

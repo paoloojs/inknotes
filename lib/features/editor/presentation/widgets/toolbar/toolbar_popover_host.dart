@@ -59,13 +59,8 @@ class ToolbarPopoverHost extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (activePopover) {
-      ToolbarPopoverKind.pen
-          when state.isPenActive && !state.readOnlyMode =>
-        PenSettingsPopover(
-          state: state,
-          notifier: notifier,
-          onClose: onClose,
-        ),
+      ToolbarPopoverKind.pen when state.isPenActive && !state.readOnlyMode =>
+        PenSettingsPopover(state: state, notifier: notifier, onClose: onClose),
       ToolbarPopoverKind.highlighter
           when state.activeMode == EditorActiveMode.highlighter &&
               !state.readOnlyMode =>
@@ -87,15 +82,12 @@ class ToolbarPopoverHost extends StatelessWidget {
         ),
       ToolbarPopoverKind.lasso
           when state.activeMode == EditorActiveMode.lasso =>
-        LassoSettingsPopover(
-          state: state,
-          notifier: notifier,
-        ),
+        LassoSettingsPopover(state: state, notifier: notifier),
       ToolbarPopoverKind.shape => ShapeSettingsPopover(
-          state: state,
-          notifier: notifier,
-          onClose: onClose,
-        ),
+        state: state,
+        notifier: notifier,
+        onClose: onClose,
+      ),
       ToolbarPopoverKind.geometry when !state.readOnlyMode =>
         ValueListenableBuilder<bool>(
           valueListenable: canvasController.geometryTool.visibleListenable,
@@ -113,16 +105,16 @@ class ToolbarPopoverHost extends StatelessWidget {
           },
         ),
       ToolbarPopoverKind.tuning => ToolTuningPanel(
-          state: state,
-          notifier: notifier,
-          notebook: notebook,
-          activePage: activePage,
-          isDark: isDark,
-          barBg: barBg,
-          barBorder: barBorder,
-          fgPrimary: fgPrimary,
-          fgMuted: fgMuted,
-        ),
+        state: state,
+        notifier: notifier,
+        notebook: notebook,
+        activePage: activePage,
+        isDark: isDark,
+        barBg: barBg,
+        barBorder: barBorder,
+        fgPrimary: fgPrimary,
+        fgMuted: fgMuted,
+      ),
       _ => const SizedBox.shrink(),
     };
   }

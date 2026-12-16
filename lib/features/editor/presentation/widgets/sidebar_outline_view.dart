@@ -215,14 +215,17 @@ class SidebarOutlineView extends StatelessWidget {
                       ),
                       for (var i = 0; i < pdfItems.length; i++)
                         _OutlineRowTile(
-                          key: ValueKey('outline_pdf_${i}_${pdfItems[i].pageIndex}'),
+                          key: ValueKey(
+                            'outline_pdf_${i}_${pdfItems[i].pageIndex}',
+                          ),
                           item: pdfItems[i],
                           isSelected: pdfItems[i].pageIndex == activeIndex,
                           isDark: isDark,
                           titleColor: titleColor,
                           subColor: subColor,
-                          onTap: () => notebookController
-                              .selectPage(pdfItems[i].pageIndex),
+                          onTap: () => notebookController.selectPage(
+                            pdfItems[i].pageIndex,
+                          ),
                         ),
                     ],
                   ],
@@ -234,10 +237,7 @@ class SidebarOutlineView extends StatelessWidget {
 }
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.label,
-    required this.color,
-  });
+  const _SectionHeader({required this.label, required this.color});
 
   final String label;
   final Color color;
@@ -313,8 +313,9 @@ class _OutlineRowTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
                       color: isSelected
                           ? (isDark ? Colors.white : const Color(0xFF1D4ED8))
                           : titleColor,
@@ -342,8 +343,8 @@ class _OutlineRowTile extends StatelessWidget {
                     color: isSelected
                         ? const Color(0xFF2563EB)
                         : (isDark
-                            ? const Color(0xFF1F2736)
-                            : const Color(0xFFE2E8F0)),
+                              ? const Color(0xFF1F2736)
+                              : const Color(0xFFE2E8F0)),
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
@@ -354,8 +355,8 @@ class _OutlineRowTile extends StatelessWidget {
                       color: isSelected
                           ? Colors.white
                           : (isDark
-                              ? const Color(0xFFCBD5E1)
-                              : const Color(0xFF334155)),
+                                ? const Color(0xFFCBD5E1)
+                                : const Color(0xFF334155)),
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),

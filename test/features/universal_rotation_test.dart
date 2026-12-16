@@ -121,389 +121,381 @@ void _dragLassoRotationHandle({
 }
 
 void main() {
-  group('Universal Rotation — Lasso Engine, Magnetic Snap & Toolbar Avoidance',
-      () {
-    test(
-      'magneticSnapAngleRadians supports fluid continuous angles and snaps within ±4° of 15° steps',
-      () {
-        // Within ±4° of 15° increments -> snaps cleanly.
-        expect(
-          AdvancedLassoEngine.magneticSnapAngleRadians(13.0 * math.pi / 180.0),
-          closeTo(15.0 * math.pi / 180.0, 1e-6),
+  group('Universal Rotation — Lasso Engine, Magnetic Snap & Toolbar Avoidance', () {
+    test('magneticSnapAngleRadians supports fluid continuous angles and snaps within ±4° of 15° steps', () {
+      // Within ±4° of 15° increments -> snaps cleanly.
+      expect(
+        AdvancedLassoEngine.magneticSnapAngleRadians(13.0 * math.pi / 180.0),
+        closeTo(15.0 * math.pi / 180.0, 1e-6),
+      );
+      expect(
+        AdvancedLassoEngine.magneticSnapAngleRadians(48.0 * math.pi / 180.0),
+        closeTo(45.0 * math.pi / 180.0, 1e-6),
+      );
+      expect(
+        AdvancedLassoEngine.magneticSnapAngleRadians(-2.5 * math.pi / 180.0),
+        closeTo(0.0, 1e-9),
+      );
+
+      // Outside ±4° of any 15° increment -> fluid continuous angle preserved.
+      final freeAngle = 22.0 * math.pi / 180.0;
+      expect(
+        AdvancedLassoEngine.magneticSnapAngleRadians(freeAngle),
+        closeTo(freeAngle, 1e-6),
+      );
+    });
+
+    test('LassoFloatingToolbar.computeClampedPosition never overlaps rotation handle in any viewport position', () {
+      const vp = Size(900, 650);
+      final scenarios = <(String, Rect, Rect)>[
+        (
+          'center page, handle above',
+          const Rect.fromLTWH(340, 240, 160, 120),
+          const Rect.fromLTWH(400, 192, 40, 40),
+        ),
+        (
+          'near top edge, handle flipped below',
+          const Rect.fromLTWH(340, 90, 160, 100),
+          const Rect.fromLTWH(400, 198, 40, 40),
+        ),
+        (
+          'near bottom edge, handle above',
+          const Rect.fromLTWH(340, 520, 160, 100),
+          const Rect.fromLTWH(400, 472, 40, 40),
+        ),
+        (
+          'near top-left corner, handle above',
+          const Rect.fromLTWH(10, 130, 140, 80),
+          const Rect.fromLTWH(60, 82, 40, 40),
+        ),
+        (
+          'tall full-viewport selection, handle above',
+          const Rect.fromLTWH(340, 120, 180, 490),
+          const Rect.fromLTWH(410, 72, 40, 40),
+        ),
+      ];
+
+      for (final (label, selRect, handleRect) in scenarios) {
+        final origin = LassoFloatingToolbar.computeClampedPosition(
+          selectionViewportRect: selRect,
+          viewportSize: vp,
+          avoidViewportRect: handleRect,
+        );
+        final toolbarRect = Rect.fromLTWH(
+          origin.dx,
+          origin.dy,
+          LassoFloatingToolbar.estimatedWidth,
+          LassoFloatingToolbar.estimatedHeight,
         );
         expect(
-          AdvancedLassoEngine.magneticSnapAngleRadians(48.0 * math.pi / 180.0),
-          closeTo(45.0 * math.pi / 180.0, 1e-6),
+          toolbarRect.overlaps(handleRect),
+          isFalse,
+          reason:
+              'Toolbar ($toolbarRect) must never overlap rotation handle ($handleRect) for "$label"',
         );
+        expect(toolbarRect.left, greaterThanOrEqualTo(0.0));
+        expect(toolbarRect.right, lessThanOrEqualTo(vp.width + 0.01));
         expect(
-          AdvancedLassoEngine.magneticSnapAngleRadians(-2.5 * math.pi / 180.0),
-          closeTo(0.0, 1e-9),
+          toolbarRect.top,
+          greaterThanOrEqualTo(LassoFloatingToolbar.topSafeInset - 0.01),
         );
+        expect(toolbarRect.bottom, lessThanOrEqualTo(vp.height + 0.01));
+      }
+    });
 
-        // Outside ±4° of any 15° increment -> fluid continuous angle preserved.
-        final freeAngle = 22.0 * math.pi / 180.0;
-        expect(
-          AdvancedLassoEngine.magneticSnapAngleRadians(freeAngle),
-          closeTo(freeAngle, 1e-6),
-        );
-      },
-    );
+    test('Lasso rotates freehand handwriting stroke and Hold-to-Shape stroke with bounds/cache update and atomic Undo/Redo', () {
+      final page = EditorPageSession(id: 'p_strokes');
+      addTearDown(page.dispose);
+      final cc = page.canvasController;
 
-    test(
-      'LassoFloatingToolbar.computeClampedPosition never overlaps rotation handle in any viewport position',
-      () {
-        const vp = Size(900, 650);
-        final scenarios = <(String, Rect, Rect)>[
-          (
-            'center page, handle above',
-            const Rect.fromLTWH(340, 240, 160, 120),
-            const Rect.fromLTWH(400, 192, 40, 40),
-          ),
-          (
-            'near top edge, handle flipped below',
-            const Rect.fromLTWH(340, 90, 160, 100),
-            const Rect.fromLTWH(400, 198, 40, 40),
-          ),
-          (
-            'near bottom edge, handle above',
-            const Rect.fromLTWH(340, 520, 160, 100),
-            const Rect.fromLTWH(400, 472, 40, 40),
-          ),
-          (
-            'near top-left corner, handle above',
-            const Rect.fromLTWH(10, 130, 140, 80),
-            const Rect.fromLTWH(60, 82, 40, 40),
-          ),
-          (
-            'tall full-viewport selection, handle above',
-            const Rect.fromLTWH(340, 120, 180, 490),
-            const Rect.fromLTWH(410, 72, 40, 40),
-          ),
-        ];
+      final handwriting = _makeStroke(
+        id: 'freehand_1',
+        startX: 140,
+        startY: 220,
+        endX: 280,
+        endY: 220,
+        isUniformShape: false,
+        zIndex: 1,
+      );
+      final holdShape = _makeStroke(
+        id: 'hold_shape_1',
+        startX: 140,
+        startY: 260,
+        endX: 280,
+        endY: 260,
+        isUniformShape: true,
+        zIndex: 2,
+      );
+      cc.document.addStroke(handwriting);
+      cc.document.addStroke(holdShape);
 
-        for (final (label, selRect, handleRect) in scenarios) {
-          final origin = LassoFloatingToolbar.computeClampedPosition(
-            selectionViewportRect: selRect,
-            viewportSize: vp,
-            avoidViewportRect: handleRect,
-          );
-          final toolbarRect = Rect.fromLTWH(
-            origin.dx,
-            origin.dy,
-            LassoFloatingToolbar.estimatedWidth,
-            LassoFloatingToolbar.estimatedHeight,
-          );
-          expect(
-            toolbarRect.overlaps(handleRect),
-            isFalse,
-            reason:
-                'Toolbar ($toolbarRect) must never overlap rotation handle ($handleRect) for "$label"',
-          );
-          expect(toolbarRect.left, greaterThanOrEqualTo(0.0));
-          expect(toolbarRect.right, lessThanOrEqualTo(vp.width + 0.01));
-          expect(
-            toolbarRect.top,
-            greaterThanOrEqualTo(LassoFloatingToolbar.topSafeInset - 0.01),
-          );
-          expect(toolbarRect.bottom, lessThanOrEqualTo(vp.height + 0.01));
-        }
-      },
-    );
+      // Select both strokes via Lasso.
+      cc.setLassoSelection(strokeIds: const ['freehand_1', 'hold_shape_1']);
+      final origFreeFirst = cc.document.strokeById('freehand_1')!.points.first;
+      final origHoldLast = cc.document.strokeById('hold_shape_1')!.points.last;
+      final origBounds = cc.document.strokeById('freehand_1')!.bounds;
+      final versionBefore = cc.committedLayerVersion.value;
 
-    test(
-      'Lasso rotates freehand handwriting stroke and Hold-to-Shape stroke with bounds/cache update and atomic Undo/Redo',
-      () {
-        final page = EditorPageSession(id: 'p_strokes');
-        addTearDown(page.dispose);
-        final cc = page.canvasController;
+      // Rotate 90° clockwise around selection center via rotation stem.
+      _dragLassoRotationHandle(page: page, deltaRadians: math.pi / 2);
 
-        final handwriting = _makeStroke(
-          id: 'freehand_1',
-          startX: 140,
-          startY: 220,
-          endX: 280,
-          endY: 220,
-          isUniformShape: false,
+      final rotFree = cc.document.strokeById('freehand_1')!;
+      final rotHold = cc.document.strokeById('hold_shape_1')!;
+      expect(cc.committedLayerVersion.value, greaterThan(versionBefore));
+
+      // Horizontal stroke rotated 90° becomes vertical (height > width).
+      expect(rotFree.bounds.height, greaterThan(rotFree.bounds.width));
+      expect(rotFree.bounds, isNot(equals(origBounds)));
+      expect(rotHold.bounds.height, greaterThan(rotHold.bounds.width));
+      expect(
+        rotFree.points.first.position.distanceTo(origFreeFirst.position),
+        greaterThan(40.0),
+      );
+
+      // ONE atomic Undo reverts BOTH strokes cleanly.
+      cc.undo();
+      final undoneFree = cc.document.strokeById('freehand_1')!;
+      final undoneHold = cc.document.strokeById('hold_shape_1')!;
+      expect(undoneFree.points.first.x, closeTo(origFreeFirst.x, 1e-3));
+      expect(undoneFree.points.first.y, closeTo(origFreeFirst.y, 1e-3));
+      expect(undoneHold.points.last.x, closeTo(origHoldLast.x, 1e-3));
+      expect(undoneHold.points.last.y, closeTo(origHoldLast.y, 1e-3));
+
+      // ONE atomic Redo reapplies rotation.
+      cc.redo();
+      expect(
+        cc.document.strokeById('freehand_1')!.bounds.height,
+        greaterThan(cc.document.strokeById('freehand_1')!.bounds.width),
+      );
+    });
+
+    test('Lasso selects a previously placed ShapePageObject, rotates its rotationRadians, and supports Undo/Redo', () {
+      final page = EditorPageSession(
+        id: 'p_shape_lasso',
+        initialObjects: const [
+          ShapePageObject(
+            id: 'placed_shape',
+            x: 200,
+            y: 240,
+            width: 140,
+            height: 80,
+            shapeKind: PresetShapeKind.cuboid,
+            rotationRadians: 0.0,
+          ),
+        ],
+      );
+      addTearDown(page.dispose);
+      final cc = page.canvasController;
+      const lassoTool = EditorToolState(activeMode: EditorActiveMode.lasso);
+
+      // Tap-to-select the shape using Lasso tool.
+      cc.startPointer(
+        pointerId: 1,
+        pagePos: const Vec2(270, 280),
+        pressure: 0.5,
+        hasHardwarePressure: false,
+        tiltX: 0,
+        tiltY: 0,
+        timestampMicros: 1000,
+        kind: PointerDeviceKind.mouse,
+        toolState: lassoTool,
+      );
+      cc.endPointer(
+        pointerId: 1,
+        pagePos: const Vec2(270, 280),
+        pressure: 0.0,
+        tiltX: 0,
+        tiltY: 0,
+        timestampMicros: 5000,
+      );
+      expect(cc.advancedLassoSelection.objectIds, equals(['placed_shape']));
+      expect(cc.advancedLassoSelection.hasUnlockedContent, isTrue);
+
+      // Rotate ~45° (snaps cleanly to 45° = pi/4).
+      _dragLassoRotationHandle(
+        page: page,
+        deltaRadians: 46.0 * math.pi / 180.0,
+        pointerId: 2,
+      );
+
+      final rotated = page.objectById('placed_shape') as ShapePageObject;
+      expect(rotated.rotationRadians, closeTo(math.pi / 4, 1e-5));
+      // Selection bounds refreshed to rotatedBounds (taller than original 80pt).
+      expect(cc.advancedLassoSelection.bounds.height, greaterThan(110.0));
+
+      // Undo restores 0.0, Redo restores pi/4.
+      cc.undo();
+      expect(
+        (page.objectById('placed_shape') as ShapePageObject).rotationRadians,
+        closeTo(0.0, 1e-6),
+      );
+      cc.redo();
+      expect(
+        (page.objectById('placed_shape') as ShapePageObject).rotationRadians,
+        closeTo(math.pi / 4, 1e-5),
+      );
+    });
+
+    test('Lasso rotates mixed selection (stroke + shape + text + sticky + image) around shared pivot while protecting locked objects', () {
+      final page = EditorPageSession(
+        id: 'p_mixed',
+        initialObjects: const [
+          ShapePageObject(
+            id: 'mix_shape',
+            x: 120,
+            y: 160,
+            width: 80,
+            height: 60,
+            shapeKind: PresetShapeKind.triangle,
+          ),
+          TextPageObject(
+            id: 'mix_text',
+            x: 240,
+            y: 160,
+            width: 100,
+            height: 50,
+            text: 'Title',
+          ),
+          StickyNotePageObject(
+            id: 'mix_sticky',
+            x: 120,
+            y: 260,
+            width: 90,
+            height: 80,
+            text: 'Memo',
+          ),
+          ImagePageObject(
+            id: 'mix_image',
+            x: 250,
+            y: 260,
+            width: 90,
+            height: 70,
+            imageRelPath: 'assets/sample.png',
+          ),
+          ShapePageObject(
+            id: 'mix_locked',
+            x: 180,
+            y: 210,
+            width: 40,
+            height: 40,
+            shapeKind: PresetShapeKind.circle,
+            isLocked: true,
+          ),
+        ],
+      );
+      addTearDown(page.dispose);
+      final cc = page.canvasController;
+      cc.document.addStroke(
+        _makeStroke(
+          id: 'mix_stroke',
+          startX: 130,
+          startY: 130,
+          endX: 320,
+          endY: 130,
           zIndex: 1,
-        );
-        final holdShape = _makeStroke(
-          id: 'hold_shape_1',
-          startX: 140,
-          startY: 260,
-          endX: 280,
-          endY: 260,
-          isUniformShape: true,
-          zIndex: 2,
-        );
-        cc.document.addStroke(handwriting);
-        cc.document.addStroke(holdShape);
+        ),
+      );
 
-        // Select both strokes via Lasso.
-        cc.setLassoSelection(strokeIds: const ['freehand_1', 'hold_shape_1']);
-        final origFreeFirst = cc.document.strokeById('freehand_1')!.points.first;
-        final origHoldLast = cc.document.strokeById('hold_shape_1')!.points.last;
-        final origBounds = cc.document.strokeById('freehand_1')!.bounds;
-        final versionBefore = cc.committedLayerVersion.value;
+      cc.setLassoSelection(
+        strokeIds: const ['mix_stroke'],
+        objectIds: const [
+          'mix_shape',
+          'mix_text',
+          'mix_sticky',
+          'mix_image',
+          'mix_locked',
+        ],
+      );
 
-        // Rotate 90° clockwise around selection center via rotation stem.
-        _dragLassoRotationHandle(page: page, deltaRadians: math.pi / 2);
-
-        final rotFree = cc.document.strokeById('freehand_1')!;
-        final rotHold = cc.document.strokeById('hold_shape_1')!;
-        expect(cc.committedLayerVersion.value, greaterThan(versionBefore));
-
-        // Horizontal stroke rotated 90° becomes vertical (height > width).
-        expect(rotFree.bounds.height, greaterThan(rotFree.bounds.width));
-        expect(rotFree.bounds, isNot(equals(origBounds)));
-        expect(rotHold.bounds.height, greaterThan(rotHold.bounds.width));
-        expect(
-          rotFree.points.first.position.distanceTo(origFreeFirst.position),
-          greaterThan(40.0),
-        );
-
-        // ONE atomic Undo reverts BOTH strokes cleanly.
-        cc.undo();
-        final undoneFree = cc.document.strokeById('freehand_1')!;
-        final undoneHold = cc.document.strokeById('hold_shape_1')!;
-        expect(undoneFree.points.first.x, closeTo(origFreeFirst.x, 1e-3));
-        expect(undoneFree.points.first.y, closeTo(origFreeFirst.y, 1e-3));
-        expect(undoneHold.points.last.x, closeTo(origHoldLast.x, 1e-3));
-        expect(undoneHold.points.last.y, closeTo(origHoldLast.y, 1e-3));
-
-        // ONE atomic Redo reapplies rotation.
-        cc.redo();
-        expect(
-          cc.document.strokeById('freehand_1')!.bounds.height,
-          greaterThan(cc.document.strokeById('freehand_1')!.bounds.width),
-        );
-      },
-    );
-
-    test(
-      'Lasso selects a previously placed ShapePageObject, rotates its rotationRadians, and supports Undo/Redo',
-      () {
-        final page = EditorPageSession(
-          id: 'p_shape_lasso',
-          initialObjects: const [
-            ShapePageObject(
-              id: 'placed_shape',
-              x: 200,
-              y: 240,
-              width: 140,
-              height: 80,
-              shapeKind: PresetShapeKind.cuboid,
-              rotationRadians: 0.0,
-            ),
-          ],
-        );
-        addTearDown(page.dispose);
-        final cc = page.canvasController;
-        const lassoTool = EditorToolState(activeMode: EditorActiveMode.lasso);
-
-        // Tap-to-select the shape using Lasso tool.
-        cc.startPointer(
-          pointerId: 1,
-          pagePos: const Vec2(270, 280),
-          pressure: 0.5,
-          hasHardwarePressure: false,
-          tiltX: 0,
-          tiltY: 0,
-          timestampMicros: 1000,
-          kind: PointerDeviceKind.mouse,
-          toolState: lassoTool,
-        );
-        cc.endPointer(
-          pointerId: 1,
-          pagePos: const Vec2(270, 280),
-          pressure: 0.0,
-          tiltX: 0,
-          tiltY: 0,
-          timestampMicros: 5000,
-        );
-        expect(cc.advancedLassoSelection.objectIds, equals(['placed_shape']));
-        expect(cc.advancedLassoSelection.hasUnlockedContent, isTrue);
-
-        // Rotate ~45° (snaps cleanly to 45° = pi/4).
-        _dragLassoRotationHandle(
-          page: page,
-          deltaRadians: 46.0 * math.pi / 180.0,
-          pointerId: 2,
-        );
-
-        final rotated = page.objectById('placed_shape') as ShapePageObject;
-        expect(rotated.rotationRadians, closeTo(math.pi / 4, 1e-5));
-        // Selection bounds refreshed to rotatedBounds (taller than original 80pt).
-        expect(cc.advancedLassoSelection.bounds.height, greaterThan(110.0));
-
-        // Undo restores 0.0, Redo restores pi/4.
-        cc.undo();
-        expect(
-          (page.objectById('placed_shape') as ShapePageObject).rotationRadians,
-          closeTo(0.0, 1e-6),
-        );
-        cc.redo();
-        expect(
-          (page.objectById('placed_shape') as ShapePageObject).rotationRadians,
-          closeTo(math.pi / 4, 1e-5),
-        );
-      },
-    );
-
-    test(
-      'Lasso rotates mixed selection (stroke + shape + text + sticky + image) around shared pivot while protecting locked objects',
-      () {
-        final page = EditorPageSession(
-          id: 'p_mixed',
-          initialObjects: const [
-            ShapePageObject(
-              id: 'mix_shape',
-              x: 120,
-              y: 160,
-              width: 80,
-              height: 60,
-              shapeKind: PresetShapeKind.triangle,
-            ),
-            TextPageObject(
-              id: 'mix_text',
-              x: 240,
-              y: 160,
-              width: 100,
-              height: 50,
-              text: 'Title',
-            ),
-            StickyNotePageObject(
-              id: 'mix_sticky',
-              x: 120,
-              y: 260,
-              width: 90,
-              height: 80,
-              text: 'Memo',
-            ),
-            ImagePageObject(
-              id: 'mix_image',
-              x: 250,
-              y: 260,
-              width: 90,
-              height: 70,
-              imageRelPath: 'assets/sample.png',
-            ),
-            ShapePageObject(
-              id: 'mix_locked',
-              x: 180,
-              y: 210,
-              width: 40,
-              height: 40,
-              shapeKind: PresetShapeKind.circle,
-              isLocked: true,
-            ),
-          ],
-        );
-        addTearDown(page.dispose);
-        final cc = page.canvasController;
-        cc.document.addStroke(
-          _makeStroke(
-            id: 'mix_stroke',
-            startX: 130,
-            startY: 130,
-            endX: 320,
-            endY: 130,
-            zIndex: 1,
-          ),
-        );
-
-        cc.setLassoSelection(
-          strokeIds: const ['mix_stroke'],
-          objectIds: const [
-            'mix_shape',
-            'mix_text',
-            'mix_sticky',
-            'mix_image',
-            'mix_locked',
-          ],
-        );
-
-        final pivot = cc.advancedLassoSelection.bounds.center;
-        final origCenters = <String, Vec2>{
-          for (final id in const [
-            'mix_shape',
-            'mix_text',
-            'mix_sticky',
-            'mix_image',
-            'mix_locked',
-          ])
-            id: page.objectById(id)!.bounds.center,
-        };
-        final origStrokeFirst = cc.document.strokeById('mix_stroke')!.points.first;
-
-        // Rotate 90° clockwise around mixed selection center.
-        const angle = math.pi / 2;
-        _dragLassoRotationHandle(page: page, deltaRadians: angle, pointerId: 5);
-
-        final rotMatrix = Transform2D.rotationAround(angle, pivot);
-
-        // Stroke points rotated around pivot.
-        final rotStrokeFirst = cc.document.strokeById('mix_stroke')!.points.first;
-        final expectedStrokeFirst = rotMatrix.apply(origStrokeFirst.position);
-        expect(rotStrokeFirst.x, closeTo(expectedStrokeFirst.x, 1e-2));
-        expect(rotStrokeFirst.y, closeTo(expectedStrokeFirst.y, 1e-2));
-
-        // All 4 unlocked PageObjects orbited around pivot AND updated local rotationRadians.
+      final pivot = cc.advancedLassoSelection.bounds.center;
+      final origCenters = <String, Vec2>{
         for (final id in const [
           'mix_shape',
           'mix_text',
           'mix_sticky',
           'mix_image',
-        ]) {
-          final obj = page.objectById(id)!;
-          final expectedCenter = rotMatrix.apply(origCenters[id]!);
-          expect(obj.bounds.center.x, closeTo(expectedCenter.x, 1e-2));
-          expect(obj.bounds.center.y, closeTo(expectedCenter.y, 1e-2));
-          expect(obj.rotationRadians, closeTo(angle, 1e-5));
-        }
+          'mix_locked',
+        ])
+          id: page.objectById(id)!.bounds.center,
+      };
+      final origStrokeFirst = cc.document
+          .strokeById('mix_stroke')!
+          .points
+          .first;
 
-        // Locked object remained untouched.
-        final locked = page.objectById('mix_locked')!;
-        expect(locked.bounds.center.x, closeTo(origCenters['mix_locked']!.x, 1e-6));
-        expect(locked.bounds.center.y, closeTo(origCenters['mix_locked']!.y, 1e-6));
-        expect(locked.rotationRadians, closeTo(0.0, 1e-6));
+      // Rotate 90° clockwise around mixed selection center.
+      const angle = math.pi / 2;
+      _dragLassoRotationHandle(page: page, deltaRadians: angle, pointerId: 5);
 
-        // ONE atomic Undo restores stroke + all 4 objects simultaneously.
-        cc.undo();
-        expect(
-          cc.document.strokeById('mix_stroke')!.points.first.x,
-          closeTo(origStrokeFirst.x, 1e-2),
-        );
-        for (final id in const [
-          'mix_shape',
-          'mix_text',
-          'mix_sticky',
-          'mix_image',
-        ]) {
-          final obj = page.objectById(id)!;
-          expect(obj.bounds.center.x, closeTo(origCenters[id]!.x, 1e-2));
-          expect(obj.bounds.center.y, closeTo(origCenters[id]!.y, 1e-2));
-          expect(obj.rotationRadians, closeTo(0.0, 1e-6));
-        }
+      final rotMatrix = Transform2D.rotationAround(angle, pivot);
 
-        // ONE atomic Redo reapplies all of them.
-        cc.redo();
-        for (final id in const [
-          'mix_shape',
-          'mix_text',
-          'mix_sticky',
-          'mix_image',
-        ]) {
-          expect(page.objectById(id)!.rotationRadians, closeTo(angle, 1e-5));
-        }
-      },
-    );
+      // Stroke points rotated around pivot.
+      final rotStrokeFirst = cc.document.strokeById('mix_stroke')!.points.first;
+      final expectedStrokeFirst = rotMatrix.apply(origStrokeFirst.position);
+      expect(rotStrokeFirst.x, closeTo(expectedStrokeFirst.x, 1e-2));
+      expect(rotStrokeFirst.y, closeTo(expectedStrokeFirst.y, 1e-2));
+
+      // All 4 unlocked PageObjects orbited around pivot AND updated local rotationRadians.
+      for (final id in const [
+        'mix_shape',
+        'mix_text',
+        'mix_sticky',
+        'mix_image',
+      ]) {
+        final obj = page.objectById(id)!;
+        final expectedCenter = rotMatrix.apply(origCenters[id]!);
+        expect(obj.bounds.center.x, closeTo(expectedCenter.x, 1e-2));
+        expect(obj.bounds.center.y, closeTo(expectedCenter.y, 1e-2));
+        expect(obj.rotationRadians, closeTo(angle, 1e-5));
+      }
+
+      // Locked object remained untouched.
+      final locked = page.objectById('mix_locked')!;
+      expect(
+        locked.bounds.center.x,
+        closeTo(origCenters['mix_locked']!.x, 1e-6),
+      );
+      expect(
+        locked.bounds.center.y,
+        closeTo(origCenters['mix_locked']!.y, 1e-6),
+      );
+      expect(locked.rotationRadians, closeTo(0.0, 1e-6));
+
+      // ONE atomic Undo restores stroke + all 4 objects simultaneously.
+      cc.undo();
+      expect(
+        cc.document.strokeById('mix_stroke')!.points.first.x,
+        closeTo(origStrokeFirst.x, 1e-2),
+      );
+      for (final id in const [
+        'mix_shape',
+        'mix_text',
+        'mix_sticky',
+        'mix_image',
+      ]) {
+        final obj = page.objectById(id)!;
+        expect(obj.bounds.center.x, closeTo(origCenters[id]!.x, 1e-2));
+        expect(obj.bounds.center.y, closeTo(origCenters[id]!.y, 1e-2));
+        expect(obj.rotationRadians, closeTo(0.0, 1e-6));
+      }
+
+      // ONE atomic Redo reapplies all of them.
+      cc.redo();
+      for (final id in const [
+        'mix_shape',
+        'mix_text',
+        'mix_sticky',
+        'mix_image',
+      ]) {
+        expect(page.objectById(id)!.rotationRadians, closeTo(angle, 1e-5));
+      }
+    });
   });
 
-  group('Universal Rotation — JSON Compatibility, Hit-Testing, Screenshot & PDF',
-      () {
-    test(
-      'JSON round-trip preserves rotationRadians for Text, StickyNote, Image, and Shape with 0.0 legacy fallback',
-      () {
+  group(
+    'Universal Rotation — JSON Compatibility, Hit-Testing, Screenshot & PDF',
+    () {
+      test('JSON round-trip preserves rotationRadians for Text, StickyNote, Image, and Shape with 0.0 legacy fallback', () {
         const legacyJson = '''
 {
   "version": 1,
@@ -572,12 +564,9 @@ void main() {
             closeTo(rotatedObjects[i].rotationRadians, 1e-9),
           );
         }
-      },
-    );
+      });
 
-    test(
-      'Oriented hit-testing (containsPoint & Lasso selectByTap) works for rotated Text, StickyNote, and Image',
-      () {
+      test('Oriented hit-testing (containsPoint & Lasso selectByTap) works for rotated Text, StickyNote, and Image', () {
         final emptyIndex = QuadTreeSpatialIndex(
           bounds: const Rect2D(0, 0, 794, 1123),
         );
@@ -630,13 +619,12 @@ void main() {
           );
           expect(miss.objectIds, isEmpty);
         }
-      },
-    );
+      });
 
-    test(
-      'PdfExportService & LassoScreenshotService export rotated Text, StickyNote, Image, and Shape faithfully',
-      () async {
-        final tempDir = await Directory.systemTemp.createTemp('ink_rot_export_');
+      test('PdfExportService & LassoScreenshotService export rotated Text, StickyNote, Image, and Shape faithfully', () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'ink_rot_export_',
+        );
         addTearDown(() async {
           if (await tempDir.exists()) {
             await tempDir.delete(recursive: true);
@@ -740,12 +728,11 @@ void main() {
         expect(png!.length, greaterThan(100));
         // PNG magic header: 89 50 4E 47
         expect(png.sublist(0, 4), equals(<int>[0x89, 0x50, 0x4E, 0x47]));
-      },
-    );
-  });
+      });
+    },
+  );
 
-  group('Universal Rotation — Direct PageObjectsLayer & PageCanvasView Widgets',
-      () {
+  group('Universal Rotation — Direct PageObjectsLayer & PageCanvasView Widgets', () {
     testWidgets(
       'Direct selection enables rotation handle, live degree badge, Transform.rotate & atomic Undo/Redo for Text, StickyNote, and Image',
       (WidgetTester tester) async {
@@ -817,9 +804,9 @@ void main() {
                             onLiveUpdateObject: page.updateObject,
                             onCommitObjectTransform: (before, after) =>
                                 page.commitObjectUpdateUndoable(
-                              before: before,
-                              after: after,
-                            ),
+                                  before: before,
+                                  after: after,
+                                ),
                             onDeleteObject: (id) {
                               page.removeObjectUndoable(id);
                               setState(() {
@@ -1015,8 +1002,7 @@ void main() {
         expect(
           rotatedShape.rotationRadians.abs(),
           greaterThan(0.3),
-          reason:
-              'Dragging the Lasso rotation handle in PageCanvasView must rotate the selected ShapePageObject',
+          reason: 'Dragging the Lasso rotation handle in PageCanvasView must rotate the selected ShapePageObject',
         );
 
         await tester.runAsync(

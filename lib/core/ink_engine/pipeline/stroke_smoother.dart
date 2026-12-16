@@ -23,12 +23,12 @@ final class IncrementalStrokeSmoother {
     double stepLength = 0.9,
     int minSubdivisionsPerSegment = 5,
     bool extraFluid = false,
-  })  : _s = smoothing.clamp(0.0, 1.0),
-        _clampedStep = stepLength.clamp(0.35, 3.0),
-        _minSubdivisionsPerSegment = minSubdivisionsPerSegment,
-        _effectiveMin = extraFluid
-            ? math.max(minSubdivisionsPerSegment, 6)
-            : minSubdivisionsPerSegment;
+  }) : _s = smoothing.clamp(0.0, 1.0),
+       _clampedStep = stepLength.clamp(0.35, 3.0),
+       _minSubdivisionsPerSegment = minSubdivisionsPerSegment,
+       _effectiveMin = extraFluid
+           ? math.max(minSubdivisionsPerSegment, 6)
+           : minSubdivisionsPerSegment;
 
   final double _s;
   final double _clampedStep;
@@ -116,7 +116,9 @@ final class IncrementalStrokeSmoother {
         final i = _nextSegIdx;
         final p1 = _control[i];
         final p2 = _control[i + 1];
-        final p0 = i > 0 ? _control[i - 1] : StrokeSmoother._mirrorPhantom(p1, p2);
+        final p0 = i > 0
+            ? _control[i - 1]
+            : StrokeSmoother._mirrorPhantom(p1, p2);
         final p3 = _control[i + 2];
         _emitSegment(
           out: _finalized,
@@ -214,15 +216,20 @@ final class IncrementalStrokeSmoother {
     final lastCtrl = _clean.last;
     final lastDir = (lastCtrl.position - _control.last.position).normalized();
 
-    StrokePoint controlAt(int idx) => idx < _control.length ? _control[idx] : lastCtrl;
+    StrokePoint controlAt(int idx) =>
+        idx < _control.length ? _control[idx] : lastCtrl;
     Vec2 dirAt(int idx) => idx < _segDirs.length ? _segDirs[idx] : lastDir;
 
     final tail = <StrokePoint>[];
     for (var i = _nextSegIdx; i < n - 1; i++) {
       final p1 = controlAt(i);
       final p2 = controlAt(i + 1);
-      final p0 = i > 0 ? controlAt(i - 1) : StrokeSmoother._mirrorPhantom(p1, p2);
-      final p3 = i + 2 < n ? controlAt(i + 2) : StrokeSmoother._mirrorPhantom(p2, p1);
+      final p0 = i > 0
+          ? controlAt(i - 1)
+          : StrokeSmoother._mirrorPhantom(p1, p2);
+      final p3 = i + 2 < n
+          ? controlAt(i + 2)
+          : StrokeSmoother._mirrorPhantom(p2, p1);
       _emitSegment(
         out: tail,
         i: i,
@@ -344,8 +351,10 @@ abstract final class StrokeSmoother {
     final outLenSq = dOut.lengthSquared;
     if (inLenSq <= 1e-9 || outLenSq <= 1e-9) return curr;
 
-    final cosAngle = (dIn.dot(dOut) / math.sqrt(inLenSq * outLenSq))
-        .clamp(-1.0, 1.0);
+    final cosAngle = (dIn.dot(dOut) / math.sqrt(inLenSq * outLenSq)).clamp(
+      -1.0,
+      1.0,
+    );
 
     var isCoherentArc = false;
     final currCross = dIn.x * dOut.y - dIn.y * dOut.x;
@@ -460,7 +469,8 @@ abstract final class StrokeSmoother {
           pressure: p1.pressure + (p2.pressure - p1.pressure) * smoothU,
           tiltX: p1.tiltX + (p2.tiltX - p1.tiltX) * u,
           tiltY: p1.tiltY + (p2.tiltY - p1.tiltY) * u,
-          timestampMicros: p1.timestampMicros +
+          timestampMicros:
+              p1.timestampMicros +
               ((p2.timestampMicros - p1.timestampMicros) * u).round(),
         ),
       );

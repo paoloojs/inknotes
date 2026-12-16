@@ -98,11 +98,11 @@ final class SpaceCutSession implements GestureSession {
         onApplySideEffects: afterObjects.isEmpty
             ? null
             : () =>
-                host.pageObjects.onUpdateObjectsForLasso?.call(afterObjects),
+                  host.pageObjects.onUpdateObjectsForLasso?.call(afterObjects),
         onRevertSideEffects: beforeObjects.isEmpty
             ? null
             : () =>
-                host.pageObjects.onUpdateObjectsForLasso?.call(beforeObjects),
+                  host.pageObjects.onUpdateObjectsForLasso?.call(beforeObjects),
       );
       host.inkCache.invalidate();
       host.bumpCommittedLayer();

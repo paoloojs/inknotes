@@ -167,10 +167,12 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
 
     final barBgOpaque = isDark ? const Color(0xFF181F2B) : Colors.white;
     final barBg = barBgOpaque.withValues(alpha: 0.96);
-    final barBorder =
-        isDark ? const Color(0xFF2B3548) : const Color(0xFFE2E8F0);
-    final fgPrimary =
-        isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B);
+    final barBorder = isDark
+        ? const Color(0xFF2B3548)
+        : const Color(0xFFE2E8F0);
+    final fgPrimary = isDark
+        ? const Color(0xFFF1F5F9)
+        : const Color(0xFF1E293B);
     final fgMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     final chipBg = isDark ? const Color(0xFF222B3B) : const Color(0xFFF1F5F9);
 
@@ -300,8 +302,9 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                         border: Border.all(color: barBorder),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black
-                                .withValues(alpha: isDark ? 0.36 : 0.08),
+                            color: Colors.black.withValues(
+                              alpha: isDark ? 0.36 : 0.08,
+                            ),
                             blurRadius: 18,
                             offset: const Offset(0, 6),
                           ),
@@ -346,10 +349,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                                   isDark: isDark,
                                   fgPrimary: fgPrimary,
                                 ),
-                                Container(
-                                  height: 1,
-                                  color: barBorder,
-                                ),
+                                Container(height: 1, color: barBorder),
                                 SizedBox(
                                   key: const Key(
                                     'editor_toolbar_compact_tools_row',
@@ -359,7 +359,9 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                                   child: ScrollableToolbarCenter(
                                     key: const Key('toolbar_center_scroll'),
                                     fadeColor: barBgOpaque,
-                                    child: buildCenterTools(showUndoRedo: false),
+                                    child: buildCenterTools(
+                                      showUndoRedo: false,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -413,7 +415,8 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                                 ToolbarRightZone(
                                   activePage: activePage,
                                   readOnlyMode: state.readOnlyMode,
-                                  isTuningOpen: _activePopover ==
+                                  isTuningOpen:
+                                      _activePopover ==
                                       ToolbarPopoverKind.tuning,
                                   isDark: isDark,
                                   chipBg: chipBg,

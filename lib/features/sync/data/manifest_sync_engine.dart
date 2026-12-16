@@ -68,9 +68,10 @@ final class SyncProgress {
         final pageContribution = totalPages > 0
             ? (processedPages / totalPages).clamp(0.0, 1.0)
             : 0.0;
-        final ratio = ((processedNotebooks + pageContribution) /
-                (totalNotebooks + pageWeight))
-            .clamp(0.0, 1.0);
+        final ratio =
+            ((processedNotebooks + pageContribution) /
+                    (totalNotebooks + pageWeight))
+                .clamp(0.0, 1.0);
         return 0.35 + ratio * 0.60;
       case SyncPhase.finalizing:
         return 0.97;
@@ -238,8 +239,8 @@ final class SyncStateStore {
     required this._storage,
     LocalLogService? logger,
     DateTime Function()? clock,
-  })  : _logger = logger ?? LocalLogService.instance,
-        _clock = clock ?? DateTime.now;
+  }) : _logger = logger ?? LocalLogService.instance,
+       _clock = clock ?? DateTime.now;
 
   final PageStorageService _storage;
   final LocalLogService _logger;
@@ -363,19 +364,14 @@ final class SyncStateStore {
   }
 
   static Future<
-          ({
-            Map<String, NotebookManifest> manifests,
-            List<String> skippedEntries,
-          })>
-      _parseSyncStateInIsolate(
-    String raw,
-  ) =>
+    ({Map<String, NotebookManifest> manifests, List<String> skippedEntries})
+  >
+  _parseSyncStateInIsolate(String raw) =>
       Isolate.run(() => _parseSyncStateJson(raw));
 
   static Future<String> _encodeSyncStateInIsolate(
     Map<String, NotebookManifest> manifests,
-  ) =>
-      Isolate.run(() => _encodeSyncStateJson(manifests));
+  ) => Isolate.run(() => _encodeSyncStateJson(manifests));
 }
 
 /// Lightweight JSON lease stored at [remotePath] to serialize concurrent sync
@@ -409,14 +405,14 @@ final class SyncRemoteLock {
       nowUtc.toUtc().millisecondsSinceEpoch >= expiresAtUtcMs;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'schemaVersion': schemaVersion,
-        'lockId': lockId,
-        'ownerDeviceId': ownerDeviceId,
-        'acquiredAtUtcMs': acquiredAtUtcMs,
-        'acquiredAt': acquiredAtUtc.toIso8601String(),
-        'expiresAtUtcMs': expiresAtUtcMs,
-        'expiresAt': expiresAtUtc.toIso8601String(),
-      };
+    'schemaVersion': schemaVersion,
+    'lockId': lockId,
+    'ownerDeviceId': ownerDeviceId,
+    'acquiredAtUtcMs': acquiredAtUtcMs,
+    'acquiredAt': acquiredAtUtc.toIso8601String(),
+    'expiresAtUtcMs': expiresAtUtcMs,
+    'expiresAt': expiresAtUtc.toIso8601String(),
+  };
 
   String encodeJson() => const JsonEncoder.withIndent('  ').convert(toJson());
 
@@ -438,8 +434,9 @@ final class SyncRemoteLock {
       if (acquiredMs < 0 || expiresMs < 0) return null;
       final schemaRaw = (decoded['schemaVersion'] as num?)?.toInt();
       return SyncRemoteLock(
-        schemaVersion:
-            (schemaRaw != null && schemaRaw > 0) ? schemaRaw : currentSchemaVersion,
+        schemaVersion: (schemaRaw != null && schemaRaw > 0)
+            ? schemaRaw
+            : currentSchemaVersion,
         lockId: lockId.trim(),
         ownerDeviceId: ownerDeviceId.trim(),
         acquiredAtUtcMs: acquiredMs,
@@ -472,22 +469,19 @@ final class ManifestSyncEngine {
     DateTime Function()? clock,
     LocalLogService? logger,
     String? nodeId,
-  })  : assert(!maxClockSkew.isNegative, 'maxClockSkew must be non-negative'),
-        assert(
-          !tombstoneRetention.isNegative,
-          'tombstoneRetention must be non-negative',
-        ),
-        assert(
-          remoteLockTtl > Duration.zero,
-          'remoteLockTtl must be positive',
-        ),
-        _uuid = uuid ?? const Uuid(),
-        _maxClockSkew = maxClockSkew,
-        _tombstoneRetention = tombstoneRetention,
-        _remoteLockTtl = remoteLockTtl,
-        _clock = clock ?? DateTime.now,
-        _logger = logger ?? LocalLogService.instance,
-        _explicitNodeId = nodeId {
+  }) : assert(!maxClockSkew.isNegative, 'maxClockSkew must be non-negative'),
+       assert(
+         !tombstoneRetention.isNegative,
+         'tombstoneRetention must be non-negative',
+       ),
+       assert(remoteLockTtl > Duration.zero, 'remoteLockTtl must be positive'),
+       _uuid = uuid ?? const Uuid(),
+       _maxClockSkew = maxClockSkew,
+       _tombstoneRetention = tombstoneRetention,
+       _remoteLockTtl = remoteLockTtl,
+       _clock = clock ?? DateTime.now,
+       _logger = logger ?? LocalLogService.instance,
+       _explicitNodeId = nodeId {
     _stateStore = SyncStateStore(
       storage: _storage,
       logger: _logger,
@@ -591,8 +585,8 @@ final class ManifestSyncEngine {
       nextBaseState = Map<String, NotebookManifest>.from(baseManifests);
       final localTombstones = await _repository.tombstoneStore.loadAll();
       final explicitNodeId = _explicitNodeId;
-      final localNodeId = (explicitNodeId != null &&
-              explicitNodeId.trim().isNotEmpty)
+      final localNodeId =
+          (explicitNodeId != null && explicitNodeId.trim().isNotEmpty)
           ? explicitNodeId.trim()
           : await _repository.tombstoneStore.getOrCreateDeviceId();
 
@@ -705,7 +699,9 @@ final class ManifestSyncEngine {
           _throwIfCancelled(cancellationToken);
           final String normalized;
           try {
-            normalized = AppDirectories.normalizeRelativePath(file.relativePath);
+            normalized = AppDirectories.normalizeRelativePath(
+              file.relativePath,
+            );
           } on FormatException {
             continue;
           }
@@ -719,8 +715,9 @@ final class ManifestSyncEngine {
           }
 
           // Tombstone marker: `notebooks/<notebookId>.tombstone.json`.
-          final tombstoneId =
-              NotebookTombstone.parseNotebookIdFromRemotePath(normalized);
+          final tombstoneId = NotebookTombstone.parseNotebookIdFromRemotePath(
+            normalized,
+          );
           if (tombstoneId != null && _isValidSingleId(tombstoneId)) {
             try {
               final bytes = await provider.downloadFile(normalized);
@@ -805,8 +802,7 @@ final class ManifestSyncEngine {
         ...remoteManifests.keys,
         ...localTombstones.keys,
         ...remoteTombstones.keys,
-      }.toList()
-        ..sort();
+      }.toList()..sort();
 
       totalNotebooks = allNotebookIds.length;
       totalPages = _estimateTotalPages(
@@ -909,7 +905,8 @@ final class ManifestSyncEngine {
           );
 
           if (effectiveTombstone != null) {
-            final localIsNewerThanDeletion = local != null &&
+            final localIsNewerThanDeletion =
+                local != null &&
                 NotebookManifest.compareManifestToTombstone(
                       local,
                       effectiveTombstone,
@@ -917,7 +914,8 @@ final class ManifestSyncEngine {
                     0;
             // A future-skewed remote manifest cannot override a valid local
             // tombstone.
-            final remoteIsNewerThanDeletion = remote != null &&
+            final remoteIsNewerThanDeletion =
+                remote != null &&
                 !remoteManifestSkewed &&
                 NotebookManifest.compareManifestToTombstone(
                       remote,
@@ -1150,14 +1148,16 @@ final class ManifestSyncEngine {
     required DateTime nowUtc,
     required List<SyncWarning> warnings,
   }) async {
-    final conditional =
-        provider is ConditionalSyncRemoteProvider ? provider : null;
+    final conditional = provider is ConditionalSyncRemoteProvider
+        ? provider
+        : null;
     Uint8List? existingBytes;
     String? existingEtag;
 
     if (conditional != null) {
-      final obj =
-          await conditional.downloadFileWithEtag(SyncRemoteLock.remotePath);
+      final obj = await conditional.downloadFileWithEtag(
+        SyncRemoteLock.remotePath,
+      );
       existingBytes = obj?.bytes;
       existingEtag = obj?.etag;
     } else {
@@ -1182,11 +1182,7 @@ final class ManifestSyncEngine {
               detailPath: SyncRemoteLock.remotePath,
             ),
           );
-          _logger.log(
-            msg,
-            level: LogLevel.warn,
-            source: 'ManifestSyncEngine',
-          );
+          _logger.log(msg, level: LogLevel.warn, source: 'ManifestSyncEngine');
           return (acquired: false, lock: null);
         }
         replacingExisting = true;
@@ -1247,11 +1243,7 @@ final class ManifestSyncEngine {
             detailPath: SyncRemoteLock.remotePath,
           ),
         );
-        _logger.log(
-          msg,
-          level: LogLevel.warn,
-          source: 'ManifestSyncEngine',
-        );
+        _logger.log(msg, level: LogLevel.warn, source: 'ManifestSyncEngine');
         return (acquired: false, lock: null);
       }
       return (acquired: true, lock: newLock);
@@ -1273,11 +1265,7 @@ final class ManifestSyncEngine {
             detailPath: SyncRemoteLock.remotePath,
           ),
         );
-        _logger.log(
-          msg,
-          level: LogLevel.warn,
-          source: 'ManifestSyncEngine',
-        );
+        _logger.log(msg, level: LogLevel.warn, source: 'ManifestSyncEngine');
         return (acquired: false, lock: null);
       }
     }
@@ -1290,8 +1278,9 @@ final class ManifestSyncEngine {
     required SyncRemoteLock lock,
   }) async {
     try {
-      final currentBytes =
-          await provider.downloadFile(SyncRemoteLock.remotePath);
+      final currentBytes = await provider.downloadFile(
+        SyncRemoteLock.remotePath,
+      );
       if (currentBytes == null) return;
       final currentLock = SyncRemoteLock.tryDecodeBytes(currentBytes);
       if (currentLock != null && currentLock.lockId != lock.lockId) {
@@ -1351,12 +1340,9 @@ final class ManifestSyncEngine {
         !_hasManifestContentChanged(raw, base) &&
         latestMs <= base.maxPhysicalUtcMs) {
       return raw.copyWith(
-        hlc: base.hlc ??
-            HlcTimestamp(
-              physicalMs: latestMs,
-              logical: 0,
-              nodeId: nodeId,
-            ),
+        hlc:
+            base.hlc ??
+            HlcTimestamp(physicalMs: latestMs, logical: 0, nodeId: nodeId),
         revision: base.revision ?? 1,
       );
     }
@@ -1365,10 +1351,7 @@ final class ManifestSyncEngine {
       nodeId: nodeId,
       previous: base?.hlc,
     );
-    return raw.copyWith(
-      hlc: nextHlc,
-      revision: (base?.revision ?? 0) + 1,
-    );
+    return raw.copyWith(hlc: nextHlc, revision: (base?.revision ?? 0) + 1);
   }
 
   static bool _hasManifestContentChanged(
@@ -1453,8 +1436,10 @@ final class ManifestSyncEngine {
       final assetName = _extractSafeAssetFileName(notebookId, rawAssetKey);
       await _uploadLocalFileIfExists(
         provider: provider,
-        relativePath:
-            PageStorageService.relativeImageAssetPath(notebookId, assetName),
+        relativePath: PageStorageService.relativeImageAssetPath(
+          notebookId,
+          assetName,
+        ),
       );
     }
 
@@ -1470,8 +1455,10 @@ final class ManifestSyncEngine {
       if (page.sidecarSha256 != null) {
         await _uploadLocalFileIfExists(
           provider: provider,
-          relativePath:
-              PageStorageService.relativeSidecarPath(notebookId, page.id),
+          relativePath: PageStorageService.relativeSidecarPath(
+            notebookId,
+            page.id,
+          ),
         );
       }
       pagesUploaded++;
@@ -1491,7 +1478,7 @@ final class ManifestSyncEngine {
   // ---------------------------------------------------------------------------
 
   Future<({int downloadedPages, NotebookManifest baseManifest})>
-      _downloadWholeNotebook({
+  _downloadWholeNotebook({
     required SyncRemoteProvider provider,
     required NotebookManifest remote,
     required DateTime nowUtc,
@@ -1520,8 +1507,10 @@ final class ManifestSyncEngine {
     for (final entry in remote.assetHashes.entries) {
       _throwIfCancelled(cancellationToken);
       final assetName = _extractSafeAssetFileName(notebookId, entry.key);
-      final assetRelPath =
-          PageStorageService.relativeImageAssetPath(notebookId, assetName);
+      final assetRelPath = PageStorageService.relativeImageAssetPath(
+        notebookId,
+        assetName,
+      );
       stagedAssets[assetName] = await _downloadVerifiedBytes(
         provider: provider,
         relativePath: assetRelPath,
@@ -1608,8 +1597,9 @@ final class ManifestSyncEngine {
       notebookType: NotebookType.fromStorageName(remote.notebookType),
       coverColorArgb: remote.coverColorArgb,
       defaultTemplate: PaperTemplate.fromStorageName(remote.defaultTemplate),
-      defaultBackground:
-          PageBackground.fromStorageName(remote.defaultBackground),
+      defaultBackground: PageBackground.fromStorageName(
+        remote.defaultBackground,
+      ),
       sourcePdfRelPath: pdfBytes != null
           ? PageStorageService.relativeSourcePdfPath(notebookId)
           : null,
@@ -1636,8 +1626,10 @@ final class ManifestSyncEngine {
             background: PageBackground.fromStorageName(entry.backgroundType),
           ),
           pdfPageNumber: entry.pdfPageNumber,
-          inkFileRelPath:
-              PageStorageService.relativeInkPath(notebookId, entry.id),
+          inkFileRelPath: PageStorageService.relativeInkPath(
+            notebookId,
+            entry.id,
+          ),
           createdAt: safeCreatedAt,
           updatedAt: _clampTimestamp(
             entry.updatedAt,
@@ -1736,8 +1728,9 @@ final class ManifestSyncEngine {
       }
       if (local.isFavorite == base.isFavorite &&
           remote.isFavorite != base.isFavorite) {
-        updatedNotebook =
-            updatedNotebook.copyWith(isFavorite: remote.isFavorite);
+        updatedNotebook = updatedNotebook.copyWith(
+          isFavorite: remote.isFavorite,
+        );
         notebookRecordChanged = true;
       }
       if (local.isPinned == base.isPinned && remote.isPinned != base.isPinned) {
@@ -1746,22 +1739,26 @@ final class ManifestSyncEngine {
       }
       if (local.coverColorArgb == base.coverColorArgb &&
           remote.coverColorArgb != base.coverColorArgb) {
-        updatedNotebook =
-            updatedNotebook.copyWith(coverColorArgb: remote.coverColorArgb);
+        updatedNotebook = updatedNotebook.copyWith(
+          coverColorArgb: remote.coverColorArgb,
+        );
         notebookRecordChanged = true;
       }
       if (local.defaultTemplate == base.defaultTemplate &&
           remote.defaultTemplate != base.defaultTemplate) {
         updatedNotebook = updatedNotebook.copyWith(
-          defaultTemplate: PaperTemplate.fromStorageName(remote.defaultTemplate),
+          defaultTemplate: PaperTemplate.fromStorageName(
+            remote.defaultTemplate,
+          ),
         );
         notebookRecordChanged = true;
       }
       if (local.defaultBackground == base.defaultBackground &&
           remote.defaultBackground != base.defaultBackground) {
         updatedNotebook = updatedNotebook.copyWith(
-          defaultBackground:
-              PageBackground.fromStorageName(remote.defaultBackground),
+          defaultBackground: PageBackground.fromStorageName(
+            remote.defaultBackground,
+          ),
         );
         notebookRecordChanged = true;
       }
@@ -1786,8 +1783,10 @@ final class ManifestSyncEngine {
     for (final entry in remoteAssets.entries) {
       if (!localAssets.containsKey(entry.key)) {
         _throwIfCancelled(cancellationToken);
-        final assetRelPath =
-            PageStorageService.relativeImageAssetPath(notebookId, entry.key);
+        final assetRelPath = PageStorageService.relativeImageAssetPath(
+          notebookId,
+          entry.key,
+        );
         final bytes = await _downloadVerifiedBytes(
           provider: provider,
           relativePath: assetRelPath,
@@ -1803,8 +1802,10 @@ final class ManifestSyncEngine {
         _throwIfCancelled(cancellationToken);
         await _uploadLocalFileIfExists(
           provider: provider,
-          relativePath:
-              PageStorageService.relativeImageAssetPath(notebookId, assetName),
+          relativePath: PageStorageService.relativeImageAssetPath(
+            notebookId,
+            assetName,
+          ),
         );
       }
     }
@@ -1861,10 +1862,14 @@ final class ManifestSyncEngine {
     if (!_stringListEquals(localCommonOrder, remoteCommonOrder) &&
         !remoteClockSkewed) {
       if (base != null && baseCommonOrder.length == commonPageIds.length) {
-        final localOrderChanged =
-            !_stringListEquals(localCommonOrder, baseCommonOrder);
-        final remoteOrderChanged =
-            !_stringListEquals(remoteCommonOrder, baseCommonOrder);
+        final localOrderChanged = !_stringListEquals(
+          localCommonOrder,
+          baseCommonOrder,
+        );
+        final remoteOrderChanged = !_stringListEquals(
+          remoteCommonOrder,
+          baseCommonOrder,
+        );
         if (!localOrderChanged && remoteOrderChanged) {
           useRemoteCommonOrder = true;
         } else if (localOrderChanged && remoteOrderChanged) {
@@ -1872,8 +1877,7 @@ final class ManifestSyncEngine {
               NotebookManifest.compareOrder(remote, local) > 0;
         }
       } else {
-        useRemoteCommonOrder =
-            NotebookManifest.compareOrder(remote, local) > 0;
+        useRemoteCommonOrder = NotebookManifest.compareOrder(remote, local) > 0;
       }
     }
 
@@ -1918,7 +1922,8 @@ final class ManifestSyncEngine {
         for (final pg in currentActive)
           if (!orderedPageIds.contains(pg.id)) pg.id,
       ];
-      final needsReorder = denseOrder.length != currentActive.length ||
+      final needsReorder =
+          denseOrder.length != currentActive.length ||
           [
             for (var i = 0; i < denseOrder.length; i++)
               currentActive[i].id != denseOrder[i] ||
@@ -1954,12 +1959,14 @@ final class ManifestSyncEngine {
           } else {
             // Explicit anti-data-loss safety guard: NEVER move a local page to
             // local Trash if its remote `.ink` file still exists on the server.
-            final remoteInkPath =
-                PageStorageService.relativeInkPath(notebookId, pageId);
+            final remoteInkPath = PageStorageService.relativeInkPath(
+              notebookId,
+              pageId,
+            );
             final remoteInkBytes = await provider.downloadFile(remoteInkPath);
             final remoteInkStillExists =
                 remoteFilePaths.contains(remoteInkPath) ||
-                    remoteInkBytes != null;
+                remoteInkBytes != null;
             if (remoteInkStillExists) {
               final msg =
                   'Safety guard preserved local page "$pageId" in notebook '
@@ -2031,8 +2038,10 @@ final class ManifestSyncEngine {
                   background: PageBackground.fromStorageName(r.backgroundType),
                 ),
                 pdfPageNumber: r.pdfPageNumber,
-                inkFileRelPath:
-                    PageStorageService.relativeInkPath(notebookId, pageId),
+                inkFileRelPath: PageStorageService.relativeInkPath(
+                  notebookId,
+                  pageId,
+                ),
                 createdAt: _clampTimestamp(
                   remote.createdAt,
                   nowUtc,
@@ -2102,8 +2111,10 @@ final class ManifestSyncEngine {
                   background: PageBackground.fromStorageName(r.backgroundType),
                 ),
                 pdfPageNumber: r.pdfPageNumber,
-                inkFileRelPath:
-                    PageStorageService.relativeInkPath(notebookId, pageId),
+                inkFileRelPath: PageStorageService.relativeInkPath(
+                  notebookId,
+                  pageId,
+                ),
                 createdAt:
                     existingRecord?.createdAt ?? updatedNotebook.createdAt,
                 updatedAt: r.updatedAt,
@@ -2125,7 +2136,8 @@ final class ManifestSyncEngine {
             final remoteSidecar =
                 remotePayload.sidecar ?? PageSidecarData.empty;
             final existingOutlineTitle = remoteSidecar.outlineTitle;
-            final conflictTitle = (existingOutlineTitle != null &&
+            final conflictTitle =
+                (existingOutlineTitle != null &&
                     existingOutlineTitle.startsWith('[Conflict]'))
                 ? existingOutlineTitle
                 : '[Conflict] ${existingOutlineTitle ?? 'Page ${r.pageIndex + 1}'}';
@@ -2136,8 +2148,9 @@ final class ManifestSyncEngine {
               isBookmarked: remoteSidecar.isBookmarked,
               outlineTitle: conflictTitle,
             );
-            final conflictSidecarBytes =
-                Uint8List.fromList(utf8.encode(conflictSidecar.encodeJson()));
+            final conflictSidecarBytes = Uint8List.fromList(
+              utf8.encode(conflictSidecar.encodeJson()),
+            );
 
             await _storage.directories.notebookPagesDir(notebookId);
             if (remotePayload.inkBytes != null) {
@@ -2161,8 +2174,9 @@ final class ManifestSyncEngine {
             );
 
             final localPos = orderedPageIds.indexOf(pageId);
-            final insertPos =
-                localPos >= 0 ? localPos + 1 : orderedPageIds.length;
+            final insertPos = localPos >= 0
+                ? localPos + 1
+                : orderedPageIds.length;
             orderedPageIds.insert(insertPos, conflictPageId);
             conflictPageIds.add(conflictPageId);
             localPageOrderMutated = true;
@@ -2243,7 +2257,8 @@ final class ManifestSyncEngine {
         await _repository.getNotebook(notebookId) ?? updatedNotebook;
     final rebuilt = await _buildLocalManifestInIsolate(refreshedNotebook);
 
-    final mergedChanged = notebookRecordChanged ||
+    final mergedChanged =
+        notebookRecordChanged ||
         localPageOrderMutated ||
         deferredRemotePageDeletes.isNotEmpty ||
         uploadedPages > 0 ||
@@ -2259,7 +2274,8 @@ final class ManifestSyncEngine {
         : (remote.revision ?? 0);
 
     if (mergedChanged) {
-      final remoteHlcForMerge = remote.hlc ??
+      final remoteHlcForMerge =
+          remote.hlc ??
           HlcTimestamp(
             physicalMs: remote.latestTimestampUtcMs,
             logical: 0,
@@ -2270,8 +2286,7 @@ final class ManifestSyncEngine {
         nodeId: localNodeId,
         remote: remoteHlcForMerge,
         local: local.hlc,
-        maxPhysicalMs:
-            remoteClockSkewed ? nowUtc.millisecondsSinceEpoch : null,
+        maxPhysicalMs: remoteClockSkewed ? nowUtc.millisecondsSinceEpoch : null,
       );
       mergedRevision = maxRevision + 1;
     } else {
@@ -2280,7 +2295,8 @@ final class ManifestSyncEngine {
       if (localHlc != null && remoteHlc != null) {
         mergedHlc = localHlc.compareTo(remoteHlc) >= 0 ? localHlc : remoteHlc;
       } else {
-        mergedHlc = localHlc ??
+        mergedHlc =
+            localHlc ??
             remoteHlc ??
             HlcTimestamp(
               physicalMs: rebuilt.latestTimestampUtcMs,
@@ -2343,8 +2359,10 @@ final class ManifestSyncEngine {
     required ManifestPageEntry localEntry,
     required ManifestPageEntry? remoteEntry,
   }) async {
-    final inkRelPath =
-        PageStorageService.relativeInkPath(notebookId, localEntry.id);
+    final inkRelPath = PageStorageService.relativeInkPath(
+      notebookId,
+      localEntry.id,
+    );
     if (localEntry.inkSha256 != null) {
       await _uploadLocalFileIfExists(
         provider: provider,
@@ -2354,8 +2372,10 @@ final class ManifestSyncEngine {
       await provider.deleteFile(inkRelPath);
     }
 
-    final sidecarRelPath =
-        PageStorageService.relativeSidecarPath(notebookId, localEntry.id);
+    final sidecarRelPath = PageStorageService.relativeSidecarPath(
+      notebookId,
+      localEntry.id,
+    );
     if (localEntry.sidecarSha256 != null) {
       await _uploadLocalFileIfExists(
         provider: provider,
@@ -2427,10 +2447,11 @@ final class ManifestSyncEngine {
     final notebooksRoot = await _storage.directories.notebooksDir();
     final normalizedNbId = AppDirectories.normalizeRelativePath(notebook.id);
     final assetsPath = p.join(notebooksRoot.path, normalizedNbId, 'assets');
-    final safeAssetsDirPath = p.isWithin(
-      p.canonicalize(notebooksRoot.path),
-      p.canonicalize(assetsPath),
-    )
+    final safeAssetsDirPath =
+        p.isWithin(
+          p.canonicalize(notebooksRoot.path),
+          p.canonicalize(assetsPath),
+        )
         ? assetsPath
         : null;
 
@@ -2456,18 +2477,15 @@ final class ManifestSyncEngine {
 
   static Future<NotebookManifest> _runBuildLocalManifestIsolate(
     _LocalManifestBuildRequest request,
-  ) =>
-      Isolate.run(() => _buildLocalManifestIsolateEntry(request));
+  ) => Isolate.run(() => _buildLocalManifestIsolateEntry(request));
 
   static Future<NotebookManifest> _decodeRemoteManifestInIsolate(
     Uint8List bytes,
-  ) =>
-      Isolate.run(() => NotebookManifest.decodeJson(utf8.decode(bytes)));
+  ) => Isolate.run(() => NotebookManifest.decodeJson(utf8.decode(bytes)));
 
   static Future<NotebookTombstone> _decodeRemoteTombstoneInIsolate(
     Uint8List bytes,
-  ) =>
-      Isolate.run(() => NotebookTombstone.decodeJson(utf8.decode(bytes)));
+  ) => Isolate.run(() => NotebookTombstone.decodeJson(utf8.decode(bytes)));
 
   static Future<String> _computeSha256HexInIsolate(Uint8List bytes) =>
       Isolate.run(() => computeSha256Hex(bytes));
@@ -2476,30 +2494,28 @@ final class ManifestSyncEngine {
     required Uint8List bytes,
     required String normalizedPath,
     required String expectedSha256,
-  }) =>
-      Isolate.run(
-        () => _verifyAndValidateInkSync(
-          bytes: bytes,
-          normalizedPath: normalizedPath,
-          expectedSha256: expectedSha256,
-        ),
-      );
+  }) => Isolate.run(
+    () => _verifyAndValidateInkSync(
+      bytes: bytes,
+      normalizedPath: normalizedPath,
+      expectedSha256: expectedSha256,
+    ),
+  );
 
   static Future<({PageSidecarData data, Uint8List bytes})>
-      _verifyAndSanitizeSidecarInIsolate({
+  _verifyAndSanitizeSidecarInIsolate({
     required Uint8List rawBytes,
     required String normalizedPath,
     required String expectedSha256,
     required String notebookId,
-  }) =>
-          Isolate.run(
-            () => _verifyAndSanitizeSidecarSync(
-              rawBytes: rawBytes,
-              normalizedPath: normalizedPath,
-              expectedSha256: expectedSha256,
-              notebookId: notebookId,
-            ),
-          );
+  }) => Isolate.run(
+    () => _verifyAndSanitizeSidecarSync(
+      rawBytes: rawBytes,
+      normalizedPath: normalizedPath,
+      expectedSha256: expectedSha256,
+      notebookId: notebookId,
+    ),
+  );
 
   Future<({String normalizedPath, Uint8List bytes})> _downloadRawBytes({
     required SyncRemoteProvider provider,
@@ -2561,8 +2577,10 @@ final class ManifestSyncEngine {
     if (entry.sidecarSha256 != null) {
       final downloaded = await _downloadRawBytes(
         provider: provider,
-        relativePath:
-            PageStorageService.relativeSidecarPath(notebookId, entry.id),
+        relativePath: PageStorageService.relativeSidecarPath(
+          notebookId,
+          entry.id,
+        ),
       );
       final validated = await _verifyAndSanitizeSidecarInIsolate(
         rawBytes: downloaded.bytes,
@@ -2629,8 +2647,10 @@ final class ManifestSyncEngine {
     final sanitizedObjects = <PageObject>[];
     for (final obj in sidecar.objects) {
       if (obj is ImagePageObject) {
-        final confinedRelPath =
-            _sanitizeImageRelPath(notebookId, obj.imageRelPath);
+        final confinedRelPath = _sanitizeImageRelPath(
+          notebookId,
+          obj.imageRelPath,
+        );
         if (obj.fallbackAbsPath != null ||
             confinedRelPath != obj.imageRelPath) {
           modified = true;
@@ -2755,10 +2775,7 @@ final class _ValidatedPagePayload {
 }
 
 final class _StagedRemotePage {
-  const _StagedRemotePage({
-    required this.entry,
-    required this.payload,
-  });
+  const _StagedRemotePage({required this.entry, required this.payload});
 
   final ManifestPageEntry entry;
   final _ValidatedPagePayload payload;
@@ -2895,16 +2912,16 @@ Future<NotebookManifest> _buildLocalManifestIsolateEntry(
     final assetsDir = Directory(assetsDirPath);
     if (await assetsDir.exists()) {
       final entries = <File>[];
-      await for (final entity
-          in assetsDir.list(recursive: false, followLinks: false)) {
+      await for (final entity in assetsDir.list(
+        recursive: false,
+        followLinks: false,
+      )) {
         if (entity is! File) continue;
         final name = p.basename(entity.path);
         if (_shouldIgnoreSyncAssetFile(name)) continue;
         entries.add(entity);
       }
-      entries.sort(
-        (a, b) => p.basename(a.path).compareTo(p.basename(b.path)),
-      );
+      entries.sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
       for (final file in entries) {
         final name = p.basename(file.path);
         final digest = await _hashFileStreaming(file.path);
@@ -2940,10 +2957,8 @@ Future<NotebookManifest> _buildLocalManifestIsolateEntry(
   );
 }
 
-({
-  Map<String, NotebookManifest> manifests,
-  List<String> skippedEntries,
-}) _parseSyncStateJson(String raw) {
+({Map<String, NotebookManifest> manifests, List<String> skippedEntries})
+_parseSyncStateJson(String raw) {
   final decoded = jsonDecode(raw);
   if (decoded is! Map<String, Object?>) {
     throw const FormatException('sync_state.json root must be a JSON object.');
@@ -2981,14 +2996,12 @@ Future<NotebookManifest> _buildLocalManifestIsolateEntry(
 
 String _encodeSyncStateJson(Map<String, NotebookManifest> manifests) {
   final sortedIds = manifests.keys.toList()..sort();
-  return const JsonEncoder.withIndent('  ').convert(
-    <String, Object?>{
-      'schemaVersion': 1,
-      'notebooks': <String, Object?>{
-        for (final id in sortedIds) id: manifests[id]!.toJson(),
-      },
+  return const JsonEncoder.withIndent('  ').convert(<String, Object?>{
+    'schemaVersion': 1,
+    'notebooks': <String, Object?>{
+      for (final id in sortedIds) id: manifests[id]!.toJson(),
     },
-  );
+  });
 }
 
 void _verifyAndValidateInkSync({

@@ -81,8 +81,10 @@ Future<_PixelDiffResult> _measureLiveVsCommitted({
     final x = 300.0 + 230.0 * math.sin(t * math.pi * 5.0);
     final y = 60.0 + t * 680.0 + 24.0 * math.sin(t * math.pi * 14.0);
     final pressure = hasHardwarePressure
-        ? (0.18 + 0.74 * (0.5 + 0.5 * math.sin(t * math.pi * 11.0)))
-            .clamp(0.10, 0.98)
+        ? (0.18 + 0.74 * (0.5 + 0.5 * math.sin(t * math.pi * 11.0))).clamp(
+            0.10,
+            0.98,
+          )
         : 0.5;
     samples.add((pos: Vec2(x, y), pressure: pressure, ts: i * 8333));
   }
@@ -165,7 +167,7 @@ Future<_PixelDiffResult> _measureLiveVsCommitted({
 }
 
 ({int maskMismatch, int diffPixels, int strokePixels, int maxChannelDiff})
-    _compareBitmaps(
+_compareBitmaps(
   Uint8List a,
   Uint8List b,
   int width,
@@ -264,117 +266,120 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('CanvasController lazy activeOutline optimization', () {
-    test('defers tail outline build until read and caches within the same frame', () {
-      final controller = CanvasController();
-      addTearDown(controller.dispose);
+    test(
+      'defers tail outline build until read and caches within the same frame',
+      () {
+        final controller = CanvasController();
+        addTearDown(controller.dispose);
 
-      const toolState = EditorToolState(
-        activeMode: EditorActiveMode.fountainPen,
-        scribbleToEraseEnabled: false,
-        holdToShapeEnabled: false,
-      );
+        const toolState = EditorToolState(
+          activeMode: EditorActiveMode.fountainPen,
+          scribbleToEraseEnabled: false,
+          holdToShapeEnabled: false,
+        );
 
-      controller.startPointer(
-        pointerId: 1,
-        pagePos: const Vec2(20, 40),
-        pressure: 0.5,
-        hasHardwarePressure: true,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 0,
-        kind: ui.PointerDeviceKind.stylus,
-        toolState: toolState,
-      );
-
-      final initialOutline = controller.activeOutline;
-      expect(initialOutline.isDot, isTrue);
-
-      for (var i = 1; i <= 10; i++) {
-        controller.updatePointer(
+        controller.startPointer(
           pointerId: 1,
-          pagePos: Vec2(20.0 + i * 8.0, 40.0 + math.sin(i * 0.4) * 12.0),
-          pressure: 0.3 + i * 0.05,
+          pagePos: const Vec2(20, 40),
+          pressure: 0.5,
+          hasHardwarePressure: true,
           tiltX: 0,
           tiltY: 0,
-          timestampMicros: i * 8333,
+          timestampMicros: 0,
           kind: ui.PointerDeviceKind.stylus,
+          toolState: toolState,
         );
-      }
 
-      final firstRead = controller.activeOutline;
-      final secondRead = controller.activeOutline;
-      expect(firstRead.isDot, isFalse);
-      expect(firstRead.polygon, isNotEmpty);
-      expect(identical(firstRead, secondRead), isTrue);
+        final initialOutline = controller.activeOutline;
+        expect(initialOutline.isDot, isTrue);
 
-      controller.endPointer(
-        pointerId: 1,
-        pagePos: controller.activePoints.last.position,
-        pressure: 0.8,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 11 * 8333,
-      );
-      expect(controller.activeOutline.isEmpty, isTrue);
-    });
+        for (var i = 1; i <= 10; i++) {
+          controller.updatePointer(
+            pointerId: 1,
+            pagePos: Vec2(20.0 + i * 8.0, 40.0 + math.sin(i * 0.4) * 12.0),
+            pressure: 0.3 + i * 0.05,
+            tiltX: 0,
+            tiltY: 0,
+            timestampMicros: i * 8333,
+            kind: ui.PointerDeviceKind.stylus,
+          );
+        }
+
+        final firstRead = controller.activeOutline;
+        final secondRead = controller.activeOutline;
+        expect(firstRead.isDot, isFalse);
+        expect(firstRead.polygon, isNotEmpty);
+        expect(identical(firstRead, secondRead), isTrue);
+
+        controller.endPointer(
+          pointerId: 1,
+          pagePos: controller.activePoints.last.position,
+          pressure: 0.8,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 11 * 8333,
+        );
+        expect(controller.activeOutline.isEmpty, isTrue);
+      },
+    );
   });
 
   group('T2: live (incremental chunks + tail) vs committed pixel parity', () {
-    test(
-      'short stroke without chunk baking has 0 pixel diff (harness sanity check)',
-      () async {
-        final result = await _measureLiveVsCommitted(
-          mode: EditorActiveMode.fountainPen,
-          hasHardwarePressure: true,
-          kind: ui.PointerDeviceKind.stylus,
-          penWidth: 3.0,
-          totalSamples: 10,
-          channelTolerance: 0,
-        );
-        expect(result.bakedChunks, equals(0));
-        expect(result.strokePixels, greaterThan(0));
-        expect(result.maskMismatch, equals(0));
-        expect(result.diffPixels, equals(0));
-        expect(result.maxChannelDiff, equals(0));
-      },
-    );
+    test('short stroke without chunk baking has 0 pixel diff (harness sanity check)', () async {
+      final result = await _measureLiveVsCommitted(
+        mode: EditorActiveMode.fountainPen,
+        hasHardwarePressure: true,
+        kind: ui.PointerDeviceKind.stylus,
+        penWidth: 3.0,
+        totalSamples: 10,
+        channelTolerance: 0,
+      );
+      expect(result.bakedChunks, equals(0));
+      expect(result.strokePixels, greaterThan(0));
+      expect(result.maskMismatch, equals(0));
+      expect(result.diffPixels, equals(0));
+      expect(result.maxChannelDiff, equals(0));
+    });
 
-    final cases = <({
-      String name,
-      EditorActiveMode mode,
-      bool hasHardwarePressure,
-      ui.PointerDeviceKind kind,
-      double penWidth,
-    })>[
-      (
-        name: 'fountainPen + hardware pressure',
-        mode: EditorActiveMode.fountainPen,
-        hasHardwarePressure: true,
-        kind: ui.PointerDeviceKind.stylus,
-        penWidth: 3.0,
-      ),
-      (
-        name: 'fountainPen + simulated pressure (mouse)',
-        mode: EditorActiveMode.fountainPen,
-        hasHardwarePressure: false,
-        kind: ui.PointerDeviceKind.mouse,
-        penWidth: 3.0,
-      ),
-      (
-        name: 'brushPen + hardware pressure',
-        mode: EditorActiveMode.brushPen,
-        hasHardwarePressure: true,
-        kind: ui.PointerDeviceKind.stylus,
-        penWidth: 4.5,
-      ),
-      (
-        name: 'ballpoint + hardware pressure',
-        mode: EditorActiveMode.ballpoint,
-        hasHardwarePressure: true,
-        kind: ui.PointerDeviceKind.stylus,
-        penWidth: 2.6,
-      ),
-    ];
+    final cases =
+        <
+          ({
+            String name,
+            EditorActiveMode mode,
+            bool hasHardwarePressure,
+            ui.PointerDeviceKind kind,
+            double penWidth,
+          })
+        >[
+          (
+            name: 'fountainPen + hardware pressure',
+            mode: EditorActiveMode.fountainPen,
+            hasHardwarePressure: true,
+            kind: ui.PointerDeviceKind.stylus,
+            penWidth: 3.0,
+          ),
+          (
+            name: 'fountainPen + simulated pressure (mouse)',
+            mode: EditorActiveMode.fountainPen,
+            hasHardwarePressure: false,
+            kind: ui.PointerDeviceKind.mouse,
+            penWidth: 3.0,
+          ),
+          (
+            name: 'brushPen + hardware pressure',
+            mode: EditorActiveMode.brushPen,
+            hasHardwarePressure: true,
+            kind: ui.PointerDeviceKind.stylus,
+            penWidth: 4.5,
+          ),
+          (
+            name: 'ballpoint + hardware pressure',
+            mode: EditorActiveMode.ballpoint,
+            hasHardwarePressure: true,
+            kind: ui.PointerDeviceKind.stylus,
+            penWidth: 2.6,
+          ),
+        ];
 
     for (final c in cases) {
       test(c.name, () async {

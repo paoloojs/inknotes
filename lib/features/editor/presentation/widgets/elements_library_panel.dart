@@ -112,15 +112,13 @@ class _SaveElementDialogState extends State<_SaveElementDialog> {
   void _submit() {
     final title = _titleController.text.trim();
     if (title.isEmpty) return;
-    final category = ReusableElement.normalizeCategory(_categoryController.text);
+    final category = ReusableElement.normalizeCategory(
+      _categoryController.text,
+    );
     final rawTags = _tagsController.text.split(',');
     final tags = ReusableElement.normalizeTags(rawTags);
     Navigator.of(context).pop(
-      SaveElementDialogResult(
-        title: title,
-        category: category,
-        tags: tags,
-      ),
+      SaveElementDialogResult(title: title, category: category, tags: tags),
     );
   }
 
@@ -270,7 +268,9 @@ class _ElementsLibraryPanelState extends ConsumerState<ElementsLibraryPanel> {
       isRename: true,
     );
     if (!mounted || result == null) return;
-    await ref.read(elementsListProvider.notifier).renameElement(
+    await ref
+        .read(elementsListProvider.notifier)
+        .renameElement(
           element.id,
           title: result.title,
           category: result.category,
@@ -326,10 +326,7 @@ class _ElementsLibraryPanelState extends ConsumerState<ElementsLibraryPanel> {
 
     return Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 720,
-          maxHeight: maxHeight,
-        ),
+        constraints: BoxConstraints(maxWidth: 720, maxHeight: maxHeight),
         child: Material(
           color: surfaceBg,
           elevation: 16,
@@ -428,9 +425,7 @@ class _ElementsLibraryPanelState extends ConsumerState<ElementsLibraryPanel> {
                             label: Text(l10n.elementsCategoryAll),
                             selected: selectedCategory == null,
                             onSelected: (_) => ref
-                                .read(
-                                  elementsSelectedCategoryProvider.notifier,
-                                )
+                                .read(elementsSelectedCategoryProvider.notifier)
                                 .clear(),
                           ),
                         ),
@@ -463,9 +458,8 @@ class _ElementsLibraryPanelState extends ConsumerState<ElementsLibraryPanel> {
               // Catalog body
               Expanded(
                 child: filteredAsync.when(
-                  loading: () => const Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
                   error: (err, _) => Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -534,11 +528,11 @@ class _ElementsLibraryPanelState extends ConsumerState<ElementsLibraryPanel> {
                           padding: const EdgeInsets.all(14),
                           gridDelegate:
                               SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: cols,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                            childAspectRatio: 0.92,
-                          ),
+                                crossAxisCount: cols,
+                                crossAxisSpacing: 12,
+                                mainAxisSpacing: 12,
+                                childAspectRatio: 0.92,
+                              ),
                           itemCount: elements.length,
                           itemBuilder: (context, index) {
                             final element = elements[index];
@@ -702,9 +696,7 @@ class _ElementCard extends StatelessWidget {
                               vertical: 1.5,
                             ),
                             decoration: BoxDecoration(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .primary
+                              color: Theme.of(context).colorScheme.primary
                                   .withValues(alpha: isDark ? 0.20 : 0.10),
                               borderRadius: BorderRadius.circular(6),
                             ),
@@ -729,10 +721,7 @@ class _ElementCard extends StatelessWidget {
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: fgMuted,
-                            ),
+                            style: TextStyle(fontSize: 10, color: fgMuted),
                           ),
                         ),
                       ],

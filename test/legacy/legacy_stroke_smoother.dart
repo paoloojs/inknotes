@@ -121,8 +121,10 @@ abstract final class LegacyStrokeSmoother {
     final outLenSq = dOut.lengthSquared;
     if (inLenSq <= 1e-9 || outLenSq <= 1e-9) return curr;
 
-    final cosAngle = (dIn.dot(dOut) / math.sqrt(inLenSq * outLenSq))
-        .clamp(-1.0, 1.0);
+    final cosAngle = (dIn.dot(dOut) / math.sqrt(inLenSq * outLenSq)).clamp(
+      -1.0,
+      1.0,
+    );
 
     var isCoherentArc = false;
     final currCross = dIn.x * dOut.y - dIn.y * dOut.x;
@@ -245,7 +247,8 @@ abstract final class LegacyStrokeSmoother {
           pressure: p1.pressure + (p2.pressure - p1.pressure) * smoothU,
           tiltX: p1.tiltX + (p2.tiltX - p1.tiltX) * u,
           tiltY: p1.tiltY + (p2.tiltY - p1.tiltY) * u,
-          timestampMicros: p1.timestampMicros +
+          timestampMicros:
+              p1.timestampMicros +
               ((p2.timestampMicros - p1.timestampMicros) * u).round(),
         ),
       );

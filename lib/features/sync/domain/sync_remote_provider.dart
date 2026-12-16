@@ -17,10 +17,7 @@ final class SyncRemoteFile {
 
 /// Outcome of testing connectivity / writeability against a [SyncRemoteProvider].
 final class SyncConnectionResult {
-  const SyncConnectionResult({
-    required this.ok,
-    this.message,
-  });
+  const SyncConnectionResult({required this.ok, this.message});
 
   final bool ok;
   final String? message;
@@ -51,10 +48,7 @@ abstract interface class SyncRemoteProvider {
 
 /// Downloaded remote object payload paired with an optional server ETag.
 final class SyncRemoteObject {
-  const SyncRemoteObject({
-    required this.bytes,
-    this.etag,
-  });
+  const SyncRemoteObject({required this.bytes, this.etag});
 
   final Uint8List bytes;
   final String? etag;

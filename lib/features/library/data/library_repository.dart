@@ -16,11 +16,7 @@ import 'pdf_import_service.dart';
 import 'pdf_password_store.dart';
 
 /// Sorting criteria for notebooks in the Library screen.
-enum LibrarySortOption {
-  modifiedDesc,
-  nameAsc,
-  typeAsc,
-}
+enum LibrarySortOption { modifiedDesc, nameAsc, typeAsc }
 
 /// Transactional repository coordinating Drift SQLite metadata (`folders`,
 /// `notebooks`, `pages` with `deletedAt` soft-delete) and atomic filesystem
@@ -30,8 +26,8 @@ final class LibraryRepository {
     required db.LocalDatabase database,
     required this._storage,
     PdfPasswordStore? pdfPasswordStore,
-  })  : _db = database,
-        _pdfPasswordStore = pdfPasswordStore ?? PdfPasswordStore() {
+  }) : _db = database,
+       _pdfPasswordStore = pdfPasswordStore ?? PdfPasswordStore() {
     _pdfImport = PdfImportService(
       database: _db,
       storage: _storage,
@@ -45,8 +41,9 @@ final class LibraryRepository {
   final PageStorageService _storage;
   final PdfPasswordStore _pdfPasswordStore;
   late final PdfImportService _pdfImport;
-  late final NotebookTombstoneStore _tombstoneStore =
-      NotebookTombstoneStore(storage: _storage);
+  late final NotebookTombstoneStore _tombstoneStore = NotebookTombstoneStore(
+    storage: _storage,
+  );
 
   db.LocalDatabase get database => _db;
   PageStorageService get storage => _storage;
@@ -259,10 +256,10 @@ final class LibraryRepository {
       subF = (_db.select(_db.folders)..where((f) => f.deletedAt.isNotNull()))
           .watch()
           .listen((rows) {
-        latestFolders = rows;
-        hasFolders = true;
-        emit();
-      });
+            latestFolders = rows;
+            hasFolders = true;
+            emit();
+          });
       subN = _db.select(_db.notebooks).watch().listen((rows) {
         latestNotebooks = rows;
         hasNotebooks = true;
@@ -271,10 +268,10 @@ final class LibraryRepository {
       subP = (_db.select(_db.pages)..where((pg) => pg.deletedAt.isNotNull()))
           .watch()
           .listen((rows) {
-        latestPages = rows;
-        hasPages = true;
-        emit();
-      });
+            latestPages = rows;
+            hasPages = true;
+            emit();
+          });
     };
 
     controller.onCancel = () async {
@@ -289,35 +286,38 @@ final class LibraryRepository {
   // --- Queries ---
 
   Future<List<Folder>> getAllActiveFolders() async {
-    final rows = await (_db.select(_db.folders)
-          ..where((f) => f.deletedAt.isNull())
-          ..orderBy([(f) => OrderingTerm.asc(f.name)]))
-        .get();
+    final rows =
+        await (_db.select(_db.folders)
+              ..where((f) => f.deletedAt.isNull())
+              ..orderBy([(f) => OrderingTerm.asc(f.name)]))
+            .get();
     return rows.map(_mapFolder).toList();
   }
 
   Future<Folder?> getFolder(String folderId) async {
-    final row = await (_db.select(_db.folders)
-          ..where((f) => f.id.equals(folderId)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.folders,
+    )..where((f) => f.id.equals(folderId))).getSingleOrNull();
     return row == null ? null : _mapFolder(row);
   }
 
   Future<List<Notebook>> getAllActiveNotebooks() async {
-    final rows = await (_db.select(_db.notebooks)
-          ..where((n) => n.deletedAt.isNull())
-          ..orderBy([(n) => OrderingTerm.desc(n.updatedAt)]))
-        .get();
+    final rows =
+        await (_db.select(_db.notebooks)
+              ..where((n) => n.deletedAt.isNull())
+              ..orderBy([(n) => OrderingTerm.desc(n.updatedAt)]))
+            .get();
     return rows.map(_mapNotebook).toList();
   }
 
   /// Returns all notebooks currently in the local Trash (`deletedAt != null`),
   /// ordered newest-deleted first.
   Future<List<Notebook>> getTrashedNotebooks() async {
-    final rows = await (_db.select(_db.notebooks)
-          ..where((n) => n.deletedAt.isNotNull())
-          ..orderBy([(n) => OrderingTerm.desc(n.deletedAt)]))
-        .get();
+    final rows =
+        await (_db.select(_db.notebooks)
+              ..where((n) => n.deletedAt.isNotNull())
+              ..orderBy([(n) => OrderingTerm.desc(n.deletedAt)]))
+            .get();
     return rows.map(_mapNotebook).toList();
   }
 
@@ -347,15 +347,15 @@ final class LibraryRepository {
     int colorArgb = 0xFF3B82F6,
   }) async {
     final trimmed = name.trim();
-    final existing = await (_db.select(_db.folders)
-          ..where((f) {
-            final notDeleted = f.deletedAt.isNull();
-            final parentMatch = parentId == null
-                ? f.parentId.isNull()
-                : f.parentId.equals(parentId);
-            return notDeleted & parentMatch;
-          }))
-        .get();
+    final existing =
+        await (_db.select(_db.folders)..where((f) {
+              final notDeleted = f.deletedAt.isNull();
+              final parentMatch = parentId == null
+                  ? f.parentId.isNull()
+                  : f.parentId.equals(parentId);
+              return notDeleted & parentMatch;
+            }))
+            .get();
     final targetLower = trimmed.toLowerCase();
     for (final row in existing) {
       if (row.name.trim().toLowerCase() == targetLower) {
@@ -372,7 +372,9 @@ final class LibraryRepository {
   /// Upserts a [Folder] row with its explicit ID (used by `.inkpack` restore
   /// and offline-first sync reconciliation).
   Future<void> upsertFolderRecord(Folder folder) async {
-    await _db.into(_db.folders).insertOnConflictUpdate(
+    await _db
+        .into(_db.folders)
+        .insertOnConflictUpdate(
           db.FoldersCompanion.insert(
             id: folder.id,
             parentId: Value(folder.parentId),
@@ -388,7 +390,9 @@ final class LibraryRepository {
   /// Upserts a [Notebook] row with its explicit ID (used by `.inkpack` restore
   /// and offline-first sync reconciliation).
   Future<void> upsertNotebookRecord(Notebook notebook) async {
-    await _db.into(_db.notebooks).insertOnConflictUpdate(
+    await _db
+        .into(_db.notebooks)
+        .insertOnConflictUpdate(
           db.NotebooksCompanion.insert(
             id: notebook.id,
             folderId: Value(notebook.folderId),
@@ -413,7 +417,9 @@ final class LibraryRepository {
   /// Upserts a [PageRecord] row with its explicit ID (used by `.inkpack`
   /// restore and offline-first sync reconciliation).
   Future<void> upsertPageRecord(PageRecord page) async {
-    await _db.into(_db.pages).insertOnConflictUpdate(
+    await _db
+        .into(_db.pages)
+        .insertOnConflictUpdate(
           db.PagesCompanion.insert(
             id: page.id,
             notebookId: page.notebookId,
@@ -438,19 +444,21 @@ final class LibraryRepository {
   }
 
   Future<Notebook?> getNotebook(String notebookId) async {
-    final row = await (_db.select(_db.notebooks)
-          ..where((n) => n.id.equals(notebookId)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.notebooks,
+    )..where((n) => n.id.equals(notebookId))).getSingleOrNull();
     return row == null ? null : _mapNotebook(row);
   }
 
   Future<List<PageRecord>> getActivePages(String notebookId) async {
-    final rows = await (_db.select(_db.pages)
-          ..where(
-            (pg) => pg.notebookId.equals(notebookId) & pg.deletedAt.isNull(),
-          )
-          ..orderBy([(pg) => OrderingTerm.asc(pg.pageIndex)]))
-        .get();
+    final rows =
+        await (_db.select(_db.pages)
+              ..where(
+                (pg) =>
+                    pg.notebookId.equals(notebookId) & pg.deletedAt.isNull(),
+              )
+              ..orderBy([(pg) => OrderingTerm.asc(pg.pageIndex)]))
+            .get();
     return rows.map(_mapPage).toList();
   }
 
@@ -459,9 +467,9 @@ final class LibraryRepository {
     var currentId = folderId;
     final visited = <String>{};
     while (currentId != null && visited.add(currentId)) {
-      final row = await (_db.select(_db.folders)
-            ..where((f) => f.id.equals(currentId!)))
-          .getSingleOrNull();
+      final row = await (_db.select(
+        _db.folders,
+      )..where((f) => f.id.equals(currentId!))).getSingleOrNull();
       if (row == null) break;
       trail.insert(0, _mapFolder(row));
       currentId = row.parentId;
@@ -470,9 +478,9 @@ final class LibraryRepository {
   }
 
   Future<Map<String, int>> getActivePageCountsByNotebook() async {
-    final rows = await (_db.select(_db.pages)
-          ..where((pg) => pg.deletedAt.isNull()))
-        .get();
+    final rows = await (_db.select(
+      _db.pages,
+    )..where((pg) => pg.deletedAt.isNull())).get();
     final counts = <String, int>{};
     for (final r in rows) {
       counts[r.notebookId] = (counts[r.notebookId] ?? 0) + 1;
@@ -489,7 +497,9 @@ final class LibraryRepository {
   }) async {
     final now = DateTime.now();
     final id = _uuid.v4();
-    await _db.into(_db.folders).insert(
+    await _db
+        .into(_db.folders)
+        .insert(
           db.FoldersCompanion.insert(
             id: id,
             parentId: Value(parentId),
@@ -521,47 +531,44 @@ final class LibraryRepository {
   Future<void> softDeleteFolder(String folderId) async {
     final now = DateTime.now();
     await _db.transaction(() async {
-      await (_db.update(_db.folders)..where((f) => f.id.equals(folderId)))
-          .write(
-        db.FoldersCompanion(
-          deletedAt: Value(now),
-          updatedAt: Value(now),
-        ),
+      await (_db.update(
+        _db.folders,
+      )..where((f) => f.id.equals(folderId))).write(
+        db.FoldersCompanion(deletedAt: Value(now), updatedAt: Value(now)),
       );
       // Soft-delete direct notebooks inside the folder so Trash stays coherent.
       await (_db.update(_db.notebooks)
-            ..where(
-              (n) => n.folderId.equals(folderId) & n.deletedAt.isNull(),
-            ))
+            ..where((n) => n.folderId.equals(folderId) & n.deletedAt.isNull()))
           .write(
-        db.NotebooksCompanion(
-          deletedAt: Value(now),
-          updatedAt: Value(now),
-        ),
-      );
+            db.NotebooksCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+          );
     });
   }
 
   Future<void> restoreFolder(String folderId) async {
     final now = DateTime.now();
     final tombstones = await _tombstoneStore.loadAll();
-    final notebooksInFolder = await (_db.select(_db.notebooks)
-          ..where((n) => n.folderId.equals(folderId)))
-        .get();
+    final notebooksInFolder = await (_db.select(
+      _db.notebooks,
+    )..where((n) => n.folderId.equals(folderId))).get();
 
     await _db.transaction(() async {
-      await (_db.update(_db.folders)..where((f) => f.id.equals(folderId)))
-          .write(
+      await (_db.update(
+        _db.folders,
+      )..where((f) => f.id.equals(folderId))).write(
         db.FoldersCompanion(
           deletedAt: const Value(null),
           updatedAt: Value(now),
         ),
       );
       for (final nb in notebooksInFolder) {
-        final effectiveUpdatedAt =
-            _effectiveRestoreTimestamp(now, tombstones[nb.id]);
-        await (_db.update(_db.notebooks)..where((n) => n.id.equals(nb.id)))
-            .write(
+        final effectiveUpdatedAt = _effectiveRestoreTimestamp(
+          now,
+          tombstones[nb.id],
+        );
+        await (_db.update(
+          _db.notebooks,
+        )..where((n) => n.id.equals(nb.id))).write(
           db.NotebooksCompanion(
             deletedAt: const Value(null),
             updatedAt: Value(effectiveUpdatedAt),
@@ -575,9 +582,9 @@ final class LibraryRepository {
   }
 
   Future<void> purgeFolder(String folderId) async {
-    final notebooksInFolder = await (_db.select(_db.notebooks)
-          ..where((n) => n.folderId.equals(folderId)))
-        .get();
+    final notebooksInFolder = await (_db.select(
+      _db.notebooks,
+    )..where((n) => n.folderId.equals(folderId))).get();
     for (final nb in notebooksInFolder) {
       await purgeNotebook(nb.id);
     }
@@ -604,7 +611,9 @@ final class LibraryRepository {
     final notebookId = _uuid.v4();
 
     await _db.transaction(() async {
-      await _db.into(_db.notebooks).insert(
+      await _db
+          .into(_db.notebooks)
+          .insert(
             db.NotebooksCompanion.insert(
               id: notebookId,
               folderId: Value(folderId),
@@ -620,7 +629,9 @@ final class LibraryRepository {
 
       if (createStarterPage) {
         final pageId = _uuid.v4();
-        await _db.into(_db.pages).insert(
+        await _db
+            .into(_db.pages)
+            .insert(
               db.PagesCompanion.insert(
                 id: pageId,
                 notebookId: notebookId,
@@ -629,8 +640,10 @@ final class LibraryRepository {
                 heightPt: Value(heightPt),
                 templateType: Value(defaultTemplate.name),
                 backgroundType: Value(defaultBackground.name),
-                inkFileRelPath:
-                    PageStorageService.relativeInkPath(notebookId, pageId),
+                inkFileRelPath: PageStorageService.relativeInkPath(
+                  notebookId,
+                  pageId,
+                ),
                 createdAt: now,
                 updatedAt: now,
               ),
@@ -652,8 +665,9 @@ final class LibraryRepository {
   }
 
   Future<void> renameNotebook(String notebookId, String newTitle) async {
-    await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
-        .write(
+    await (_db.update(
+      _db.notebooks,
+    )..where((n) => n.id.equals(notebookId))).write(
       db.NotebooksCompanion(
         title: Value(newTitle.trim()),
         updatedAt: Value(DateTime.now()),
@@ -662,8 +676,9 @@ final class LibraryRepository {
   }
 
   Future<void> toggleFavorite(String notebookId, bool isFavorite) async {
-    await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
-        .write(
+    await (_db.update(
+      _db.notebooks,
+    )..where((n) => n.id.equals(notebookId))).write(
       db.NotebooksCompanion(
         isFavorite: Value(isFavorite),
         updatedAt: Value(DateTime.now()),
@@ -676,33 +691,26 @@ final class LibraryRepository {
     required bool isPinned,
   }) async {
     await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
-        .write(
-      db.NotebooksCompanion(
-        isPinned: Value(isPinned),
-      ),
-    );
+        .write(db.NotebooksCompanion(isPinned: Value(isPinned)));
   }
 
   Future<bool> toggleNotebookPinned(String notebookId) {
     return _db.transaction(() async {
-      final row = await (_db.select(_db.notebooks)
-            ..where((n) => n.id.equals(notebookId)))
-          .getSingleOrNull();
+      final row = await (_db.select(
+        _db.notebooks,
+      )..where((n) => n.id.equals(notebookId))).getSingleOrNull();
       if (row == null) return false;
       final nextPinned = !row.isPinned;
       await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
-          .write(
-        db.NotebooksCompanion(
-          isPinned: Value(nextPinned),
-        ),
-      );
+          .write(db.NotebooksCompanion(isPinned: Value(nextPinned)));
       return nextPinned;
     });
   }
 
   Future<void> moveNotebookToFolder(String notebookId, String? folderId) async {
-    await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
-        .write(
+    await (_db.update(
+      _db.notebooks,
+    )..where((n) => n.id.equals(notebookId))).write(
       db.NotebooksCompanion(
         folderId: Value(folderId),
         updatedAt: Value(DateTime.now()),
@@ -717,30 +725,28 @@ final class LibraryRepository {
   /// or `false` if it does not exist or is already in Trash.
   Future<bool> softDeleteNotebook(String notebookId) async {
     final now = DateTime.now();
-    final updatedRows = await (_db.update(_db.notebooks)
-          ..where((n) => n.id.equals(notebookId) & n.deletedAt.isNull()))
-        .write(
-      db.NotebooksCompanion(
-        deletedAt: Value(now),
-        updatedAt: Value(now),
-      ),
-    );
+    final updatedRows =
+        await (_db.update(
+          _db.notebooks,
+        )..where((n) => n.id.equals(notebookId) & n.deletedAt.isNull())).write(
+          db.NotebooksCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+        );
     return updatedRows > 0;
   }
 
   Future<void> restoreNotebook(String notebookId) async {
     final now = DateTime.now();
-    final nb = await (_db.select(_db.notebooks)
-          ..where((n) => n.id.equals(notebookId)))
-        .getSingleOrNull();
+    final nb = await (_db.select(
+      _db.notebooks,
+    )..where((n) => n.id.equals(notebookId))).getSingleOrNull();
     if (nb == null) return;
 
     // If parent folder was deleted, restore notebook to root.
     String? targetFolderId = nb.folderId;
     if (targetFolderId != null) {
-      final folder = await (_db.select(_db.folders)
-            ..where((f) => f.id.equals(targetFolderId!)))
-          .getSingleOrNull();
+      final folder = await (_db.select(
+        _db.folders,
+      )..where((f) => f.id.equals(targetFolderId!))).getSingleOrNull();
       if (folder == null || folder.deletedAt != null) {
         targetFolderId = null;
       }
@@ -750,11 +756,14 @@ final class LibraryRepository {
     // resolution in SQLite/Drift) is strictly newer than any recorded deletion
     // tombstone so a subsequent sync does not immediately re-trash it.
     final existingTombstone = (await _tombstoneStore.loadAll())[notebookId];
-    final effectiveUpdatedAt =
-        _effectiveRestoreTimestamp(now, existingTombstone);
+    final effectiveUpdatedAt = _effectiveRestoreTimestamp(
+      now,
+      existingTombstone,
+    );
 
-    await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
-        .write(
+    await (_db.update(
+      _db.notebooks,
+    )..where((n) => n.id.equals(notebookId))).write(
       db.NotebooksCompanion(
         folderId: Value(targetFolderId),
         deletedAt: const Value(null),
@@ -775,8 +784,10 @@ final class LibraryRepository {
       return now;
     }
     final minRestoredMs = ((tombstone.deletedAtUtcMs ~/ 1000) + 1) * 1000;
-    return DateTime.fromMillisecondsSinceEpoch(minRestoredMs, isUtc: true)
-        .toLocal();
+    return DateTime.fromMillisecondsSinceEpoch(
+      minRestoredMs,
+      isUtc: true,
+    ).toLocal();
   }
 
   Future<void> purgeNotebook(
@@ -785,10 +796,12 @@ final class LibraryRepository {
     DateTime? deletedAtUtc,
   }) async {
     await _db.transaction(() async {
-      await (_db.delete(_db.pages)..where((pg) => pg.notebookId.equals(notebookId)))
-          .go();
-      await (_db.delete(_db.notebooks)..where((n) => n.id.equals(notebookId)))
-          .go();
+      await (_db.delete(
+        _db.pages,
+      )..where((pg) => pg.notebookId.equals(notebookId))).go();
+      await (_db.delete(
+        _db.notebooks,
+      )..where((n) => n.id.equals(notebookId))).go();
     });
     await _storage.deleteNotebookFiles(notebookId);
     if (recordTombstone) {
@@ -807,23 +820,21 @@ final class LibraryRepository {
     required String sourcePdfPath,
     String? folderId,
     int coverColorArgb = 0xFFB91C1C,
-  }) =>
-      _pdfImport.importPdfAsNotebook(
-        sourcePdfPath: sourcePdfPath,
-        folderId: folderId,
-        coverColorArgb: coverColorArgb,
-      );
+  }) => _pdfImport.importPdfAsNotebook(
+    sourcePdfPath: sourcePdfPath,
+    folderId: folderId,
+    coverColorArgb: coverColorArgb,
+  );
 
   /// Copies [sourcePdfPath] into an existing notebook's local `source.pdf` and
   /// links it to the notebook record.
   Future<String> copyPdfForNotebook({
     required String notebookId,
     required String sourcePdfPath,
-  }) =>
-      _pdfImport.copyPdfForNotebook(
-        notebookId: notebookId,
-        sourcePdfPath: sourcePdfPath,
-      );
+  }) => _pdfImport.copyPdfForNotebook(
+    notebookId: notebookId,
+    sourcePdfPath: sourcePdfPath,
+  );
 
   /// Creates a new notebook containing one page per image in [imagePaths],
   /// copying each image into the notebook's local `assets/` folder and saving
@@ -916,15 +927,16 @@ final class LibraryRepository {
 
     await _db.transaction(() async {
       // Shift following pages forward so `pageIndex` stays densely ordered.
-      final existing = await (_db.select(_db.pages)
-            ..where(
-              (pg) =>
-                  pg.notebookId.equals(notebookId) &
-                  pg.deletedAt.isNull() &
-                  pg.pageIndex.isBiggerOrEqualValue(pageIndex),
-            )
-            ..orderBy([(pg) => OrderingTerm.desc(pg.pageIndex)]))
-          .get();
+      final existing =
+          await (_db.select(_db.pages)
+                ..where(
+                  (pg) =>
+                      pg.notebookId.equals(notebookId) &
+                      pg.deletedAt.isNull() &
+                      pg.pageIndex.isBiggerOrEqualValue(pageIndex),
+                )
+                ..orderBy([(pg) => OrderingTerm.desc(pg.pageIndex)]))
+              .get();
 
       for (final pg in existing) {
         await (_db.update(_db.pages)..where((p0) => p0.id.equals(pg.id))).write(
@@ -932,7 +944,9 @@ final class LibraryRepository {
         );
       }
 
-      await _db.into(_db.pages).insert(
+      await _db
+          .into(_db.pages)
+          .insert(
             db.PagesCompanion.insert(
               id: id,
               notebookId: notebookId,
@@ -966,7 +980,11 @@ final class LibraryRepository {
     );
   }
 
-  Future<void> updatePageStyle(String pageId, String notebookId, PageStyle style) async {
+  Future<void> updatePageStyle(
+    String pageId,
+    String notebookId,
+    PageStyle style,
+  ) async {
     final now = DateTime.now();
     await _db.transaction(() async {
       await (_db.update(_db.pages)..where((pg) => pg.id.equals(pageId))).write(
@@ -1001,10 +1019,7 @@ final class LibraryRepository {
     final now = DateTime.now();
     await _db.transaction(() async {
       await (_db.update(_db.pages)..where((pg) => pg.id.equals(pageId))).write(
-        db.PagesCompanion(
-          deletedAt: Value(now),
-          updatedAt: Value(now),
-        ),
+        db.PagesCompanion(deletedAt: Value(now), updatedAt: Value(now)),
       );
       await _reindexActivePages(notebookId);
       await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
@@ -1013,21 +1028,21 @@ final class LibraryRepository {
   }
 
   Future<void> restorePage(String pageId) async {
-    final row = await (_db.select(_db.pages)
-          ..where((pg) => pg.id.equals(pageId)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.pages,
+    )..where((pg) => pg.id.equals(pageId))).getSingleOrNull();
     if (row == null) return;
 
     final now = DateTime.now();
     await _db.transaction(() async {
-      final activeCount = (await (_db.select(_db.pages)
-                ..where(
-                  (pg) =>
-                      pg.notebookId.equals(row.notebookId) &
-                      pg.deletedAt.isNull(),
-                ))
-              .get())
-          .length;
+      final activeCount =
+          (await (_db.select(_db.pages)..where(
+                    (pg) =>
+                        pg.notebookId.equals(row.notebookId) &
+                        pg.deletedAt.isNull(),
+                  ))
+                  .get())
+              .length;
       await (_db.update(_db.pages)..where((pg) => pg.id.equals(pageId))).write(
         db.PagesCompanion(
           deletedAt: const Value(null),
@@ -1042,9 +1057,9 @@ final class LibraryRepository {
   }
 
   Future<void> purgePage(String pageId) async {
-    final row = await (_db.select(_db.pages)
-          ..where((pg) => pg.id.equals(pageId)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.pages,
+    )..where((pg) => pg.id.equals(pageId))).getSingleOrNull();
     if (row == null) return;
 
     await (_db.delete(_db.pages)..where((pg) => pg.id.equals(pageId))).go();
@@ -1052,15 +1067,15 @@ final class LibraryRepository {
   }
 
   Future<void> emptyTrash() async {
-    final deletedFolders = await (_db.select(_db.folders)
-          ..where((f) => f.deletedAt.isNotNull()))
-        .get();
-    final deletedNotebooks = await (_db.select(_db.notebooks)
-          ..where((n) => n.deletedAt.isNotNull()))
-        .get();
-    final deletedPages = await (_db.select(_db.pages)
-          ..where((pg) => pg.deletedAt.isNotNull()))
-        .get();
+    final deletedFolders = await (_db.select(
+      _db.folders,
+    )..where((f) => f.deletedAt.isNotNull())).get();
+    final deletedNotebooks = await (_db.select(
+      _db.notebooks,
+    )..where((n) => n.deletedAt.isNotNull())).get();
+    final deletedPages = await (_db.select(
+      _db.pages,
+    )..where((pg) => pg.deletedAt.isNotNull())).get();
 
     for (final nb in deletedNotebooks) {
       await purgeNotebook(nb.id);
@@ -1112,8 +1127,9 @@ final class LibraryRepository {
     );
     final now = DateTime.now();
     await _db.transaction(() async {
-      await (_db.update(_db.pages)..where((pg) => pg.id.equals(pageId)))
-          .write(db.PagesCompanion(updatedAt: Value(now)));
+      await (_db.update(_db.pages)..where((pg) => pg.id.equals(pageId))).write(
+        db.PagesCompanion(updatedAt: Value(now)),
+      );
       await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
           .write(db.NotebooksCompanion(updatedAt: Value(now)));
     });
@@ -1122,25 +1138,25 @@ final class LibraryRepository {
   Future<PageSidecarData> loadPageSidecar({
     required String notebookId,
     required String pageId,
-  }) =>
-      _storage.loadPageSidecar(notebookId: notebookId, pageId: pageId);
+  }) => _storage.loadPageSidecar(notebookId: notebookId, pageId: pageId);
 
   Future<String> copyImageForNotebook({
     required String notebookId,
     required String sourceImagePath,
-  }) =>
-      _storage.copyImageAsset(
-        notebookId: notebookId,
-        sourceFilePath: sourceImagePath,
-      );
+  }) => _storage.copyImageAsset(
+    notebookId: notebookId,
+    sourceFilePath: sourceImagePath,
+  );
 
   Future<void> _reindexActivePages(String notebookId) async {
-    final active = await (_db.select(_db.pages)
-          ..where(
-            (pg) => pg.notebookId.equals(notebookId) & pg.deletedAt.isNull(),
-          )
-          ..orderBy([(pg) => OrderingTerm.asc(pg.pageIndex)]))
-        .get();
+    final active =
+        await (_db.select(_db.pages)
+              ..where(
+                (pg) =>
+                    pg.notebookId.equals(notebookId) & pg.deletedAt.isNull(),
+              )
+              ..orderBy([(pg) => OrderingTerm.asc(pg.pageIndex)]))
+            .get();
     for (var i = 0; i < active.length; i++) {
       if (active[i].pageIndex != i) {
         await (_db.update(_db.pages)..where((pg) => pg.id.equals(active[i].id)))
@@ -1152,45 +1168,45 @@ final class LibraryRepository {
   // --- Mappers ---
 
   static Folder _mapFolder(db.Folder row) => Folder(
-        id: row.id,
-        name: row.name,
-        parentId: row.parentId,
-        colorArgb: row.colorArgb,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-        deletedAt: row.deletedAt,
-      );
+    id: row.id,
+    name: row.name,
+    parentId: row.parentId,
+    colorArgb: row.colorArgb,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    deletedAt: row.deletedAt,
+  );
 
   static Notebook _mapNotebook(db.Notebook row) => Notebook(
-        id: row.id,
-        title: row.title,
-        folderId: row.folderId,
-        notebookType: NotebookType.fromStorageName(row.notebookType),
-        coverColorArgb: row.coverColorArgb,
-        defaultTemplate: PaperTemplate.fromStorageName(row.defaultTemplate),
-        defaultBackground: PageBackground.fromStorageName(row.defaultBackground),
-        sourcePdfRelPath: row.sourcePdfRelPath,
-        isFavorite: row.isFavorite,
-        isPinned: row.isPinned,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-        deletedAt: row.deletedAt,
-      );
+    id: row.id,
+    title: row.title,
+    folderId: row.folderId,
+    notebookType: NotebookType.fromStorageName(row.notebookType),
+    coverColorArgb: row.coverColorArgb,
+    defaultTemplate: PaperTemplate.fromStorageName(row.defaultTemplate),
+    defaultBackground: PageBackground.fromStorageName(row.defaultBackground),
+    sourcePdfRelPath: row.sourcePdfRelPath,
+    isFavorite: row.isFavorite,
+    isPinned: row.isPinned,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    deletedAt: row.deletedAt,
+  );
 
   static PageRecord _mapPage(db.Page row) => PageRecord(
-        id: row.id,
-        notebookId: row.notebookId,
-        pageIndex: row.pageIndex,
-        widthPt: row.widthPt,
-        heightPt: row.heightPt,
-        style: PageStyle(
-          template: PaperTemplate.fromStorageName(row.templateType),
-          background: PageBackground.fromStorageName(row.backgroundType),
-        ),
-        pdfPageNumber: row.pdfPageNumber,
-        inkFileRelPath: row.inkFileRelPath,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-        deletedAt: row.deletedAt,
-      );
+    id: row.id,
+    notebookId: row.notebookId,
+    pageIndex: row.pageIndex,
+    widthPt: row.widthPt,
+    heightPt: row.heightPt,
+    style: PageStyle(
+      template: PaperTemplate.fromStorageName(row.templateType),
+      background: PageBackground.fromStorageName(row.backgroundType),
+    ),
+    pdfPageNumber: row.pdfPageNumber,
+    inkFileRelPath: row.inkFileRelPath,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    deletedAt: row.deletedAt,
+  );
 }

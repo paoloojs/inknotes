@@ -71,7 +71,11 @@ abstract final class InkBinaryCodec {
     final outputSink = _BoundedBytesSink(maxBytes);
     final inputSink = ZLibDecoder().startChunkedConversion(outputSink);
     try {
-      for (var offset = 0; offset < compressed.length; offset += _zlibChunkSize) {
+      for (
+        var offset = 0;
+        offset < compressed.length;
+        offset += _zlibChunkSize
+      ) {
         final end = offset + _zlibChunkSize < compressed.length
             ? offset + _zlibChunkSize
             : compressed.length;
@@ -96,8 +100,7 @@ abstract final class InkBinaryCodec {
   static List<Stroke> decodeZlib(
     List<int> compressed, {
     int maxBytes = maxDecompressedBytes,
-  }) =>
-      decode(decompressZlibBounded(compressed, maxBytes: maxBytes));
+  }) => decode(decompressZlibBounded(compressed, maxBytes: maxBytes));
 
   static Uint8List encode(List<Stroke> strokes) {
     final builder = BytesBuilder(copy: false);
@@ -141,7 +144,8 @@ abstract final class InkBinaryCodec {
       meta.setFloat32(offset, stroke.style.pressureSensitivity, Endian.little);
       offset += 4;
 
-      final hasTimestamps = stroke.points.isNotEmpty &&
+      final hasTimestamps =
+          stroke.points.isNotEmpty &&
           stroke.points.any((pt) => pt.timestampMicros != 0);
 
       var flags = 0;
@@ -259,8 +263,9 @@ abstract final class InkBinaryCodec {
       offset += 2;
 
       requireBytes(idLen, 'stroke id');
-      final id =
-          utf8.decode(Uint8List.sublistView(bytes, offset, offset + idLen));
+      final id = utf8.decode(
+        Uint8List.sublistView(bytes, offset, offset + idLen),
+      );
       offset += idLen;
 
       requireBytes(metaBytesAfterId, 'stroke metadata');
@@ -285,9 +290,7 @@ abstract final class InkBinaryCodec {
         offset += 4;
       }
 
-      if (!baseWidth.isFinite ||
-          baseWidth <= 0.0 ||
-          baseWidth > maxBaseWidth) {
+      if (!baseWidth.isFinite || baseWidth <= 0.0 || baseWidth > maxBaseWidth) {
         throw FormatException(
           'Invalid ink binary stroke baseWidth ($baseWidth) for stroke "$id".',
         );
@@ -307,12 +310,13 @@ abstract final class InkBinaryCodec {
 
       final flags = data.getUint8(offset++);
       final simulatePressure = (flags & _flagSimulatePressure) != 0;
-      final colorFollowsTheme =
-          version >= 2 ? (flags & _flagColorFollowsTheme) != 0 : false;
-      final isUniformShape =
-          version >= 3 ? (flags & _flagUniformShape) != 0 : false;
-      final hasTimestamps =
-          version >= 4 && (flags & _flagHasTimestamps) != 0;
+      final colorFollowsTheme = version >= 2
+          ? (flags & _flagColorFollowsTheme) != 0
+          : false;
+      final isUniformShape = version >= 3
+          ? (flags & _flagUniformShape) != 0
+          : false;
+      final hasTimestamps = version >= 4 && (flags & _flagHasTimestamps) != 0;
 
       var lineType = StrokeLineType.solid;
       if (version >= 2) {

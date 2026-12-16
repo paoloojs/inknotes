@@ -19,10 +19,7 @@ export '../data/library_preferences_store.dart'
     show LibraryPreferences, LibraryViewMode;
 
 /// Filter mode in the Library screen.
-enum LibraryFilter {
-  all,
-  favorites,
-}
+enum LibraryFilter { all, favorites }
 
 /// Root persistent storage paths (overridable in tests).
 final appDirectoriesProvider = Provider<AppDirectories>((ref) {
@@ -82,9 +79,8 @@ final pdfExportServiceProvider = Provider<PdfExportService>((ref) {
 /// Persistent local JSON store for library preferences
 /// (`<root>/library_preferences.json`).
 final libraryPreferencesStoreProvider = Provider<LibraryPreferencesStore>(
-  (ref) => LibraryPreferencesStore(
-    directories: ref.watch(appDirectoriesProvider),
-  ),
+  (ref) =>
+      LibraryPreferencesStore(directories: ref.watch(appDirectoriesProvider)),
 );
 
 /// Manages persistent Library presentation preferences (`viewMode` and
@@ -108,8 +104,7 @@ final class LibraryPreferencesNotifier extends Notifier<LibraryPreferences> {
   /// Waits for initial preferences hydration from `<root>/library_preferences.json`.
   Future<void> ensureLoaded() => _loadFuture ?? Future<void>.value();
 
-  Future<void> flushPendingSaves() =>
-      _activeSaveFuture ?? Future<void>.value();
+  Future<void> flushPendingSaves() => _activeSaveFuture ?? Future<void>.value();
 
   Future<void> _loadPersisted(LibraryPreferencesStore store) async {
     final loaded = await store.load();
@@ -144,10 +139,10 @@ final class LibraryPreferencesNotifier extends Notifier<LibraryPreferences> {
       _update(state.copyWith(viewMode: mode));
 
   Future<void> toggleViewMode() => setViewMode(
-        state.viewMode == LibraryViewMode.grid
-            ? LibraryViewMode.list
-            : LibraryViewMode.grid,
-      );
+    state.viewMode == LibraryViewMode.grid
+        ? LibraryViewMode.list
+        : LibraryViewMode.grid,
+  );
 
   Future<void> setKeepFoldersOnTop(bool value) =>
       _update(state.copyWith(keepFoldersOnTop: value));
@@ -158,17 +153,16 @@ final class LibraryPreferencesNotifier extends Notifier<LibraryPreferences> {
 
 final libraryPreferencesProvider =
     NotifierProvider<LibraryPreferencesNotifier, LibraryPreferences>(
-  LibraryPreferencesNotifier.new,
-);
+      LibraryPreferencesNotifier.new,
+    );
 
 final libraryViewModeProvider = Provider<LibraryViewMode>(
   (ref) => ref.watch(libraryPreferencesProvider.select((p) => p.viewMode)),
 );
 
 final keepFoldersOnTopProvider = Provider<bool>(
-  (ref) => ref.watch(
-    libraryPreferencesProvider.select((p) => p.keepFoldersOnTop),
-  ),
+  (ref) =>
+      ref.watch(libraryPreferencesProvider.select((p) => p.keepFoldersOnTop)),
 );
 
 /// Currently selected folder ID in the Library screen (`null` = root).
@@ -192,8 +186,8 @@ final class LibraryFilterNotifier extends Notifier<LibraryFilter> {
 
 final libraryFilterProvider =
     NotifierProvider<LibraryFilterNotifier, LibraryFilter>(
-  LibraryFilterNotifier.new,
-);
+      LibraryFilterNotifier.new,
+    );
 
 /// Active Library sorting option (`modifiedDesc`, `nameAsc`, `typeAsc`).
 final class LibrarySortNotifier extends Notifier<LibrarySortOption> {
@@ -205,8 +199,8 @@ final class LibrarySortNotifier extends Notifier<LibrarySortOption> {
 
 final librarySortProvider =
     NotifierProvider<LibrarySortNotifier, LibrarySortOption>(
-  LibrarySortNotifier.new,
-);
+      LibrarySortNotifier.new,
+    );
 
 /// Search filter in the Library screen.
 final class LibrarySearchNotifier extends Notifier<String> {
@@ -263,7 +257,9 @@ final folderBreadcrumbProvider = FutureProvider<List<Folder>>((ref) {
 });
 
 /// Runs an automatic SQLite backup check once per app session (non-blocking).
-final autoBackupTriggerProvider = FutureProvider<DatabaseBackupInfo?>((ref) async {
+final autoBackupTriggerProvider = FutureProvider<DatabaseBackupInfo?>((
+  ref,
+) async {
   final backupService = ref.watch(databaseBackupServiceProvider);
   return backupService.createBackupIfDue();
 });

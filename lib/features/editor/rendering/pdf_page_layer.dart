@@ -205,10 +205,7 @@ class _PdfPageLayerState extends State<PdfPageLayer> {
   Widget build(BuildContext context) {
     final painted = CustomPaint(
       size: Size(widget.pageWidth, widget.pageHeight),
-      painter: _PdfBitmapPainter(
-        image: _renderedImage,
-        hasError: _hasError,
-      ),
+      painter: _PdfBitmapPainter(image: _renderedImage, hasError: _hasError),
     );
     final matrix = widget.readingFilter.colorMatrix;
     if (matrix == null) return painted;
@@ -221,10 +218,7 @@ class _PdfPageLayerState extends State<PdfPageLayer> {
 }
 
 final class _PdfBitmapPainter extends CustomPainter {
-  const _PdfBitmapPainter({
-    required this.image,
-    required this.hasError,
-  });
+  const _PdfBitmapPainter({required this.image, required this.hasError});
 
   final ui.Image? image;
   final bool hasError;
@@ -232,10 +226,7 @@ final class _PdfBitmapPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     // Crisp white PDF sheet base while loading.
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = Colors.white,
-    );
+    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
 
     final img = image;
     if (img != null) {

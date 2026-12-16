@@ -10,10 +10,7 @@ import 'stroke_renderer.dart';
 /// - [highlighters]: rendered first with optical blend over PDF/paper
 /// - [pens]: rendered on top so dark/adaptive pen ink stays crisp
 final class CachedInkPictures {
-  const CachedInkPictures({
-    required this.highlighters,
-    required this.pens,
-  });
+  const CachedInkPictures({required this.highlighters, required this.pens});
 
   final ui.Picture highlighters;
   final ui.Picture pens;
@@ -90,12 +87,7 @@ final class _StrokeGroupPictureCache {
     if (!hasAny) {
       return const ui.Rect.fromLTRB(-1000.0, -1000.0, 1000.0, 1000.0);
     }
-    return ui.Rect.fromLTRB(
-      minX - 64.0,
-      minY - 64.0,
-      maxX + 64.0,
-      maxY + 64.0,
-    );
+    return ui.Rect.fromLTRB(minX - 64.0, minY - 64.0, maxX + 64.0, maxY + 64.0);
   }
 }
 
@@ -110,7 +102,7 @@ final class _StrokeGroupPictureCache {
 /// repaint without touching committed ink geometry.
 final class PageInkCache {
   PageInkCache({PageCacheBudget? budget})
-      : _budget = budget ?? PageCacheBudget.shared {
+    : _budget = budget ?? PageCacheBudget.shared {
     strokeRasterCache = PageStrokeCache(
       pathCache: pathCache,
       enableIncrementalAppend: true,
@@ -220,12 +212,11 @@ final class PageInkCache {
   ui.Picture obtainLassoPicture(
     List<Stroke> strokes, {
     required bool isDarkBackground,
-  }) =>
-      _lassoPictureCache.obtain(
-        strokes,
-        isDarkBackground: isDarkBackground,
-        pathCache: pathCache,
-      );
+  }) => _lassoPictureCache.obtain(
+    strokes,
+    isDarkBackground: isDarkBackground,
+    pathCache: pathCache,
+  );
 
   void releaseLassoPicture() => _lassoPictureCache.release();
 
@@ -234,12 +225,11 @@ final class PageInkCache {
   ui.Picture obtainSpaceCutPicture(
     List<Stroke> strokes, {
     required bool isDarkBackground,
-  }) =>
-      _spaceCutPictureCache.obtain(
-        strokes,
-        isDarkBackground: isDarkBackground,
-        pathCache: pathCache,
-      );
+  }) => _spaceCutPictureCache.obtain(
+    strokes,
+    isDarkBackground: isDarkBackground,
+    pathCache: pathCache,
+  );
 
   void releaseSpaceCutPicture() => _spaceCutPictureCache.release();
 

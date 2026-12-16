@@ -25,17 +25,16 @@ final class NotebookPdfCoordinator {
   /// current notebook page order.
   List<NotebookOutlineItem> buildManualOutlineItems(
     List<EditorPageSession> pages,
-  ) =>
-      <NotebookOutlineItem>[
-        for (var i = 0; i < pages.length; i++)
-          if (pages[i].hasOutlineTitle)
-            NotebookOutlineItem(
-              title: pages[i].outlineTitle!.trim(),
-              pageIndex: i,
-              source: OutlineItemSource.manual,
-              pageId: pages[i].id,
-            ),
-      ];
+  ) => <NotebookOutlineItem>[
+    for (var i = 0; i < pages.length; i++)
+      if (pages[i].hasOutlineTitle)
+        NotebookOutlineItem(
+          title: pages[i].outlineTitle!.trim(),
+          pageIndex: i,
+          source: OutlineItemSource.manual,
+          pageId: pages[i].id,
+        ),
+  ];
 
   /// Embedded PDF Table of Contents entries resolved dynamically to current
   /// notebook page indices (survives page reordering and insertions).

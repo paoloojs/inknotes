@@ -35,13 +35,14 @@ class FloatingZoomPill extends StatelessWidget {
     final bg = isDark
         ? const Color(0xFF181F2B).withValues(alpha: 0.94)
         : Colors.white.withValues(alpha: 0.94);
-    final border =
-        isDark ? const Color(0xFF2B3548) : const Color(0xFFE2E8F0);
+    final border = isDark ? const Color(0xFF2B3548) : const Color(0xFFE2E8F0);
     final fg = isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B);
-    final fgDisabled =
-        isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1);
-    final lockActiveColor =
-        isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+    final fgDisabled = isDark
+        ? const Color(0xFF475569)
+        : const Color(0xFFCBD5E1);
+    final lockActiveColor = isDark
+        ? const Color(0xFF60A5FA)
+        : const Color(0xFF2563EB);
 
     return ValueListenableBuilder<double>(
       valueListenable: zoomNotifier,
@@ -103,11 +104,7 @@ class FloatingZoomPill extends StatelessWidget {
                 color: canZoomIn ? fg : fgDisabled,
                 onTap: canZoomIn ? onZoomIn : null,
               ),
-              Container(
-                width: 1,
-                height: 16,
-                color: border,
-              ),
+              Container(width: 1, height: 16, color: border),
               _ZoomPillIconButton(
                 key: const Key('zoom_lock_button'),
                 icon: isZoomLocked

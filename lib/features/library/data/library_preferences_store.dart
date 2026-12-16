@@ -33,16 +33,15 @@ final class LibraryPreferences {
   LibraryPreferences copyWith({
     LibraryViewMode? viewMode,
     bool? keepFoldersOnTop,
-  }) =>
-      LibraryPreferences(
-        viewMode: viewMode ?? this.viewMode,
-        keepFoldersOnTop: keepFoldersOnTop ?? this.keepFoldersOnTop,
-      );
+  }) => LibraryPreferences(
+    viewMode: viewMode ?? this.viewMode,
+    keepFoldersOnTop: keepFoldersOnTop ?? this.keepFoldersOnTop,
+  );
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'viewMode': viewMode.name,
-        'keepFoldersOnTop': keepFoldersOnTop,
-      };
+    'viewMode': viewMode.name,
+    'keepFoldersOnTop': keepFoldersOnTop,
+  };
 
   factory LibraryPreferences.fromJson(Map<String, Object?> json) {
     final rawViewMode = json['viewMode'];
@@ -51,8 +50,9 @@ final class LibraryPreferences {
       viewMode: LibraryViewMode.fromStorageName(
         rawViewMode is String ? rawViewMode : null,
       ),
-      keepFoldersOnTop:
-          rawKeepFoldersOnTop is bool ? rawKeepFoldersOnTop : true,
+      keepFoldersOnTop: rawKeepFoldersOnTop is bool
+          ? rawKeepFoldersOnTop
+          : true,
     );
   }
 
@@ -118,10 +118,7 @@ final class LibraryPreferencesStore {
         await parent.create(recursive: true);
       }
       final encoded = const JsonEncoder.withIndent('  ').convert(
-        <String, Object?>{
-          'version': currentVersion,
-          ...prefs.toJson(),
-        },
+        <String, Object?>{'version': currentVersion, ...prefs.toJson()},
       );
       final tmpFile = File('${file.path}.tmp');
       await tmpFile.writeAsString(encoded, flush: true);

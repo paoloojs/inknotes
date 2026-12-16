@@ -174,8 +174,7 @@ void main() {
     ];
 
     for (final (mode, expectedHash) in penCases) {
-      test('${mode.name}: draw, notifications, diagnostics, undo/redo, cancel',
-          () {
+      test('${mode.name}: draw, notifications, diagnostics, undo/redo, cancel', () {
         final controller = CanvasController();
         final counts = _SignalCounts(controller);
         final toolState = EditorToolState(
@@ -525,12 +524,12 @@ void main() {
       ];
       final bridge = controller.pageObjects;
       bridge.shapeTargetsProvider = () => <ScribbleShapeTarget>[
-            for (final o in shapes)
-              ScribbleShapeTarget(
-                id: o.id,
-                bounds: Rect2D(o.x, o.y, o.x + o.width, o.y + o.height),
-              ),
-          ];
+        for (final o in shapes)
+          ScribbleShapeTarget(
+            id: o.id,
+            bounds: Rect2D(o.x, o.y, o.x + o.width, o.y + o.height),
+          ),
+      ];
       bridge.onRemoveShapesForUndo = (ids) {
         final idSet = ids.toSet();
         final removed = shapes.where((o) => idSet.contains(o.id)).toList();
@@ -603,8 +602,7 @@ void main() {
     });
   });
 
-  group('CanvasController characterization — Eraser (whole, precision, forced, hover)',
-      () {
+  group('CanvasController characterization — Eraser (whole, precision, forced, hover)', () {
     test('whole-stroke eraser, notifications, callback, undo/redo, cancel', () {
       final controller = CanvasController(
         initialStrokes: <Stroke>[
@@ -616,8 +614,8 @@ void main() {
       final callbacks = <(bool didErase, bool wasForced)>[];
       controller.pageObjects.onEraseGestureCompleted =
           ({required bool didErase, required bool wasForcedEraser}) {
-        callbacks.add((didErase, wasForcedEraser));
-      };
+            callbacks.add((didErase, wasForcedEraser));
+          };
 
       // Hover updates when idle notify active layer.
       controller.updateEraserHover(
@@ -729,102 +727,105 @@ void main() {
       controller.dispose();
     });
 
-    test('precision partial eraser splits stroke & forced eraser sets flag', () {
-      final controller = CanvasController(
-        initialStrokes: <Stroke>[
-          _seedStroke(id: 's_split', startX: 0, endX: 200, y: 100, zIndex: 1),
-        ],
-      );
-      final counts = _SignalCounts(controller);
-      final callbacks = <(bool didErase, bool wasForced)>[];
-      controller.pageObjects.onEraseGestureCompleted =
-          ({required bool didErase, required bool wasForcedEraser}) {
-        callbacks.add((didErase, wasForcedEraser));
-      };
+    test(
+      'precision partial eraser splits stroke & forced eraser sets flag',
+      () {
+        final controller = CanvasController(
+          initialStrokes: <Stroke>[
+            _seedStroke(id: 's_split', startX: 0, endX: 200, y: 100, zIndex: 1),
+          ],
+        );
+        final counts = _SignalCounts(controller);
+        final callbacks = <(bool didErase, bool wasForced)>[];
+        controller.pageObjects.onEraseGestureCompleted =
+            ({required bool didErase, required bool wasForcedEraser}) {
+              callbacks.add((didErase, wasForcedEraser));
+            };
 
-      // Pen is selected, but forceEraser=true (inverted stylus tail) with precision mode.
-      const penWithPrecisionEraser = EditorToolState(
-        activeMode: EditorActiveMode.fountainPen,
-        eraserMode: EraserMode.precision,
-        eraserRadius: 12.0,
-      );
+        // Pen is selected, but forceEraser=true (inverted stylus tail) with precision mode.
+        const penWithPrecisionEraser = EditorToolState(
+          activeMode: EditorActiveMode.fountainPen,
+          eraserMode: EraserMode.precision,
+          eraserRadius: 12.0,
+        );
 
-      controller.startPointer(
-        pointerId: 32,
-        pagePos: const Vec2(100, 100),
-        pressure: 0.5,
-        hasHardwarePressure: true,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 1000,
-        kind: PointerDeviceKind.invertedStylus,
-        toolState: penWithPrecisionEraser,
-        forceEraser: true,
-      );
-      controller.updatePointer(
-        pointerId: 32,
-        pagePos: const Vec2(104, 100),
-        pressure: 0.5,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 9000,
-        kind: PointerDeviceKind.invertedStylus,
-      );
-      controller.endPointer(
-        pointerId: 32,
-        pagePos: const Vec2(104, 100),
-        pressure: 0.0,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 17000,
-      );
+        controller.startPointer(
+          pointerId: 32,
+          pagePos: const Vec2(100, 100),
+          pressure: 0.5,
+          hasHardwarePressure: true,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 1000,
+          kind: PointerDeviceKind.invertedStylus,
+          toolState: penWithPrecisionEraser,
+          forceEraser: true,
+        );
+        controller.updatePointer(
+          pointerId: 32,
+          pagePos: const Vec2(104, 100),
+          pressure: 0.5,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 9000,
+          kind: PointerDeviceKind.invertedStylus,
+        );
+        controller.endPointer(
+          pointerId: 32,
+          pagePos: const Vec2(104, 100),
+          pressure: 0.0,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 17000,
+        );
 
-      expect(controller.document.strokeCount, 2);
-      expect(callbacks, equals(<(bool, bool)>[(true, true)]));
-      expect(counts.snapshot(), (3, 0, 1, 2));
-      final splitHash = _docGeometryHash(controller.document);
+        expect(controller.document.strokeCount, 2);
+        expect(callbacks, equals(<(bool, bool)>[(true, true)]));
+        expect(counts.snapshot(), (3, 0, 1, 2));
+        final splitHash = _docGeometryHash(controller.document);
 
-      // Single undo restores the original unsplit stroke.
-      counts.reset();
-      controller.undo();
-      expect(controller.document.strokeCount, 1);
-      expect(controller.document.strokes.single.id, 's_split');
-      expect(counts.snapshot(), (0, 0, 1, 1));
+        // Single undo restores the original unsplit stroke.
+        counts.reset();
+        controller.undo();
+        expect(controller.document.strokeCount, 1);
+        expect(controller.document.strokes.single.id, 's_split');
+        expect(counts.snapshot(), (0, 0, 1, 1));
 
-      // Redo restores the 2 split fragments identically.
-      counts.reset();
-      controller.redo();
-      expect(controller.document.strokeCount, 2);
-      expect(_docGeometryHash(controller.document), splitHash);
-      expect(counts.snapshot(), (0, 0, 1, 1));
+        // Redo restores the 2 split fragments identically.
+        counts.reset();
+        controller.redo();
+        expect(controller.document.strokeCount, 2);
+        expect(_docGeometryHash(controller.document), splitHash);
+        expect(counts.snapshot(), (0, 0, 1, 1));
 
-      // Cancel mid-precision-erase removes transient fragments and restores originals.
-      counts.reset();
-      controller.startPointer(
-        pointerId: 33,
-        pagePos: const Vec2(40, 100),
-        pressure: 0.5,
-        hasHardwarePressure: true,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 30000,
-        kind: PointerDeviceKind.invertedStylus,
-        toolState: penWithPrecisionEraser,
-        forceEraser: true,
-      );
-      expect(controller.document.strokeCount, 3);
-      controller.cancelPointer(33);
-      expect(controller.document.strokeCount, 2);
-      // Cancel removes transient fragments and re-inserts the restored left
-      // fragment at the tail of document.strokes, producing a deterministic
-      // geometry hash ('8603153f' vs pre-cancel '0013737f').
-      expect(splitHash, '0013737f');
-      expect(_docGeometryHash(controller.document), '8603153f');
-      expect(counts.snapshot(), (2, 0, 0, 2));
+        // Cancel mid-precision-erase removes transient fragments and restores originals.
+        counts.reset();
+        controller.startPointer(
+          pointerId: 33,
+          pagePos: const Vec2(40, 100),
+          pressure: 0.5,
+          hasHardwarePressure: true,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 30000,
+          kind: PointerDeviceKind.invertedStylus,
+          toolState: penWithPrecisionEraser,
+          forceEraser: true,
+        );
+        expect(controller.document.strokeCount, 3);
+        controller.cancelPointer(33);
+        expect(controller.document.strokeCount, 2);
+        // Cancel removes transient fragments and re-inserts the restored left
+        // fragment at the tail of document.strokes, producing a deterministic
+        // geometry hash ('8603153f' vs pre-cancel '0013737f').
+        expect(splitHash, '0013737f');
+        expect(_docGeometryHash(controller.document), '8603153f');
+        expect(counts.snapshot(), (2, 0, 0, 2));
 
-      counts.dispose();
-      controller.dispose();
-    });
+        counts.dispose();
+        controller.dispose();
+      },
+    );
   });
 
   group('CanvasController characterization — Laser pointer', () {
@@ -888,7 +889,8 @@ void main() {
         expect(counts.snapshot(), (0, 1, 0, 0));
 
         // Explicit pruneExpiredLaserSamples drops samples older than laserLifetimeMs.
-        final futureNow = controller.laserSamples.last.createdAtMs +
+        final futureNow =
+            controller.laserSamples.last.createdAtMs +
             CanvasController.laserLifetimeMs +
             100;
         controller.pruneExpiredLaserSamples(futureNow);
@@ -929,128 +931,129 @@ void main() {
   });
 
   group('CanvasController characterization — Preset Shape creation', () {
-    test('drag creates exact shape, tap creates default 110x90, cancel aborts',
-        () {
-      final controller = CanvasController();
-      final counts = _SignalCounts(controller);
-      final createdShapes = <ShapePageObject>[];
-      controller.pageObjects.onShapeCreated = createdShapes.add;
+    test(
+      'drag creates exact shape, tap creates default 110x90, cancel aborts',
+      () {
+        final controller = CanvasController();
+        final counts = _SignalCounts(controller);
+        final createdShapes = <ShapePageObject>[];
+        controller.pageObjects.onShapeCreated = createdShapes.add;
 
-      const shapeTool = EditorToolState(
-        activeMode: EditorActiveMode.shape,
-        selectedShapeKind: PresetShapeKind.circle,
-        shapeColorArgb: 0xFFDC2626,
-        shapeStrokeWidth: 3.5,
-        shapeColorFollowsTheme: false,
-      );
+        const shapeTool = EditorToolState(
+          activeMode: EditorActiveMode.shape,
+          selectedShapeKind: PresetShapeKind.circle,
+          shapeColorArgb: 0xFFDC2626,
+          shapeStrokeWidth: 3.5,
+          shapeColorFollowsTheme: false,
+        );
 
-      // 1. Drag >= 12pt
-      controller.startPointer(
-        pointerId: 50,
-        pagePos: const Vec2(100, 120),
-        pressure: 0.5,
-        hasHardwarePressure: false,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 1000,
-        kind: PointerDeviceKind.mouse,
-        toolState: shapeTool,
-      );
-      expect(controller.activeShapePreview, isNotNull);
-      controller.updatePointer(
-        pointerId: 50,
-        pagePos: const Vec2(220, 200),
-        pressure: 0.5,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 9000,
-        kind: PointerDeviceKind.mouse,
-      );
-      expect(controller.activeShapePreview!.width, 120.0);
-      expect(controller.activeShapePreview!.height, 80.0);
-      controller.endPointer(
-        pointerId: 50,
-        pagePos: const Vec2(220, 200),
-        pressure: 0.0,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 17000,
-      );
+        // 1. Drag >= 12pt
+        controller.startPointer(
+          pointerId: 50,
+          pagePos: const Vec2(100, 120),
+          pressure: 0.5,
+          hasHardwarePressure: false,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 1000,
+          kind: PointerDeviceKind.mouse,
+          toolState: shapeTool,
+        );
+        expect(controller.activeShapePreview, isNotNull);
+        controller.updatePointer(
+          pointerId: 50,
+          pagePos: const Vec2(220, 200),
+          pressure: 0.5,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 9000,
+          kind: PointerDeviceKind.mouse,
+        );
+        expect(controller.activeShapePreview!.width, 120.0);
+        expect(controller.activeShapePreview!.height, 80.0);
+        controller.endPointer(
+          pointerId: 50,
+          pagePos: const Vec2(220, 200),
+          pressure: 0.0,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 17000,
+        );
 
-      expect(controller.activeShapePreview, isNull);
-      expect(createdShapes.length, 1);
-      expect(createdShapes.single.x, 100.0);
-      expect(createdShapes.single.y, 120.0);
-      expect(createdShapes.single.width, 120.0);
-      expect(createdShapes.single.height, 80.0);
-      expect(createdShapes.single.shapeKind, PresetShapeKind.circle);
-      expect(createdShapes.single.strokeColorArgb, 0xFFDC2626);
-      expect(createdShapes.single.strokeWidth, 3.5);
-      expect(counts.snapshot(), (3, 0, 0, 0));
+        expect(controller.activeShapePreview, isNull);
+        expect(createdShapes.length, 1);
+        expect(createdShapes.single.x, 100.0);
+        expect(createdShapes.single.y, 120.0);
+        expect(createdShapes.single.width, 120.0);
+        expect(createdShapes.single.height, 80.0);
+        expect(createdShapes.single.shapeKind, PresetShapeKind.circle);
+        expect(createdShapes.single.strokeColorArgb, 0xFFDC2626);
+        expect(createdShapes.single.strokeWidth, 3.5);
+        expect(counts.snapshot(), (3, 0, 0, 0));
 
-      // 2. Single tap (< 12pt) -> spawns default 110x90 centered at tap
-      counts.reset();
-      controller.startPointer(
-        pointerId: 51,
-        pagePos: const Vec2(200, 200),
-        pressure: 0.5,
-        hasHardwarePressure: false,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 20000,
-        kind: PointerDeviceKind.mouse,
-        toolState: shapeTool,
-      );
-      controller.endPointer(
-        pointerId: 51,
-        pagePos: const Vec2(200, 200),
-        pressure: 0.0,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 25000,
-      );
-      expect(createdShapes.length, 2);
-      expect(createdShapes[1].x, 145.0);
-      expect(createdShapes[1].y, 155.0);
-      expect(createdShapes[1].width, 110.0);
-      expect(createdShapes[1].height, 90.0);
-      expect(counts.snapshot(), (2, 0, 0, 0));
+        // 2. Single tap (< 12pt) -> spawns default 110x90 centered at tap
+        counts.reset();
+        controller.startPointer(
+          pointerId: 51,
+          pagePos: const Vec2(200, 200),
+          pressure: 0.5,
+          hasHardwarePressure: false,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 20000,
+          kind: PointerDeviceKind.mouse,
+          toolState: shapeTool,
+        );
+        controller.endPointer(
+          pointerId: 51,
+          pagePos: const Vec2(200, 200),
+          pressure: 0.0,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 25000,
+        );
+        expect(createdShapes.length, 2);
+        expect(createdShapes[1].x, 145.0);
+        expect(createdShapes[1].y, 155.0);
+        expect(createdShapes[1].width, 110.0);
+        expect(createdShapes[1].height, 90.0);
+        expect(counts.snapshot(), (2, 0, 0, 0));
 
-      // 3. Cancel mid-drag -> no callback, preview cleared
-      counts.reset();
-      controller.startPointer(
-        pointerId: 52,
-        pagePos: const Vec2(50, 50),
-        pressure: 0.5,
-        hasHardwarePressure: false,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 30000,
-        kind: PointerDeviceKind.mouse,
-        toolState: shapeTool,
-      );
-      controller.updatePointer(
-        pointerId: 52,
-        pagePos: const Vec2(150, 150),
-        pressure: 0.5,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 35000,
-        kind: PointerDeviceKind.mouse,
-      );
-      controller.cancelPointer(52);
-      expect(controller.activeShapePreview, isNull);
-      expect(controller.isSessionActive, isFalse);
-      expect(createdShapes.length, 2);
-      expect(counts.snapshot(), (3, 0, 0, 0));
+        // 3. Cancel mid-drag -> no callback, preview cleared
+        counts.reset();
+        controller.startPointer(
+          pointerId: 52,
+          pagePos: const Vec2(50, 50),
+          pressure: 0.5,
+          hasHardwarePressure: false,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 30000,
+          kind: PointerDeviceKind.mouse,
+          toolState: shapeTool,
+        );
+        controller.updatePointer(
+          pointerId: 52,
+          pagePos: const Vec2(150, 150),
+          pressure: 0.5,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 35000,
+          kind: PointerDeviceKind.mouse,
+        );
+        controller.cancelPointer(52);
+        expect(controller.activeShapePreview, isNull);
+        expect(controller.isSessionActive, isFalse);
+        expect(createdShapes.length, 2);
+        expect(counts.snapshot(), (3, 0, 0, 0));
 
-      counts.dispose();
-      controller.dispose();
-    });
+        counts.dispose();
+        controller.dispose();
+      },
+    );
   });
 
-  group('CanvasController characterization — Lasso gestures (draw/drag/resize/rotate)',
-      () {
+  group('CanvasController characterization — Lasso gestures (draw/drag/resize/rotate)', () {
     (CanvasController, List<PageObject>, _SignalCounts) makeLassoFixture() {
       final controller = CanvasController(
         initialStrokes: <Stroke>[
@@ -1097,170 +1100,180 @@ void main() {
       return (controller, objects, counts);
     }
 
-    test('freehand draw, rectangular draw, tap-to-select, and cancel mid-draw',
-        () {
-      final (controller, _, counts) = makeLassoFixture();
+    test(
+      'freehand draw, rectangular draw, tap-to-select, and cancel mid-draw',
+      () {
+        final (controller, _, counts) = makeLassoFixture();
 
-      // 1. Freehand lasso draw enclosing ls1 + lo1.
-      const freehandTool = EditorToolState(
-        activeMode: EditorActiveMode.lasso,
-        lassoMode: LassoMode.freehand,
-      );
-      final poly = <Vec2>[
-        const Vec2(80, 120),
-        const Vec2(220, 120),
-        const Vec2(220, 235),
-        const Vec2(80, 235),
-      ];
-      controller.startPointer(
-        pointerId: 60,
-        pagePos: poly.first,
-        pressure: 0.5,
-        hasHardwarePressure: false,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 1000,
-        kind: PointerDeviceKind.mouse,
-        toolState: freehandTool,
-      );
-      expect(controller.activeLassoDrawMode, LassoMode.freehand);
-      for (var i = 1; i < poly.length; i++) {
-        controller.updatePointer(
+        // 1. Freehand lasso draw enclosing ls1 + lo1.
+        const freehandTool = EditorToolState(
+          activeMode: EditorActiveMode.lasso,
+          lassoMode: LassoMode.freehand,
+        );
+        final poly = <Vec2>[
+          const Vec2(80, 120),
+          const Vec2(220, 120),
+          const Vec2(220, 235),
+          const Vec2(80, 235),
+        ];
+        controller.startPointer(
           pointerId: 60,
-          pagePos: poly[i],
+          pagePos: poly.first,
+          pressure: 0.5,
+          hasHardwarePressure: false,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 1000,
+          kind: PointerDeviceKind.mouse,
+          toolState: freehandTool,
+        );
+        expect(controller.activeLassoDrawMode, LassoMode.freehand);
+        for (var i = 1; i < poly.length; i++) {
+          controller.updatePointer(
+            pointerId: 60,
+            pagePos: poly[i],
+            pressure: 0.5,
+            tiltX: 0,
+            tiltY: 0,
+            timestampMicros: 1000 + i * 8000,
+            kind: PointerDeviceKind.mouse,
+          );
+        }
+        expect(controller.lassoTrail.length, 4);
+        controller.endPointer(
+          pointerId: 60,
+          pagePos: poly.last,
+          pressure: 0.0,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 40000,
+        );
+        expect(controller.hasLassoSelection, isTrue);
+        expect(controller.advancedLassoSelection.strokeIds, contains('ls1'));
+        expect(controller.advancedLassoSelection.objectIds, contains('lo1'));
+        expect(controller.lassoTrail, isEmpty);
+        // 1 start + 3 moves + 1 finish = 5 active; 1 toolbar.
+        expect(counts.snapshot(), (5, 0, 1, 0));
+
+        // setLassoZoomHint notifies activeLayer when selection non-empty.
+        counts.reset();
+        controller.setLassoZoomHint(1.5);
+        expect(controller.lassoZoomHint, 1.5);
+        expect(counts.snapshot(), (1, 0, 0, 0));
+        // Same zoom hint is a no-op.
+        counts.reset();
+        controller.setLassoZoomHint(1.5);
+        expect(counts.snapshot(), (0, 0, 0, 0));
+
+        // 2. Rectangular lasso draw + cancelPointer mid-draw
+        const rectTool = EditorToolState(
+          activeMode: EditorActiveMode.lasso,
+          lassoMode: LassoMode.rectangular,
+        );
+        counts.reset();
+        // Start outside existing selection bounds so it clears previous selection and begins draw.
+        controller.startPointer(
+          pointerId: 61,
+          pagePos: const Vec2(10, 10),
+          pressure: 0.5,
+          hasHardwarePressure: false,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 50000,
+          kind: PointerDeviceKind.mouse,
+          toolState: rectTool,
+        );
+        expect(controller.activeLassoDrawMode, LassoMode.rectangular);
+        controller.updatePointer(
+          pointerId: 61,
+          pagePos: const Vec2(250, 260),
           pressure: 0.5,
           tiltX: 0,
           tiltY: 0,
-          timestampMicros: 1000 + i * 8000,
+          timestampMicros: 58000,
           kind: PointerDeviceKind.mouse,
         );
-      }
-      expect(controller.lassoTrail.length, 4);
-      controller.endPointer(
-        pointerId: 60,
-        pagePos: poly.last,
-        pressure: 0.0,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 40000,
-      );
-      expect(controller.hasLassoSelection, isTrue);
-      expect(controller.advancedLassoSelection.strokeIds, contains('ls1'));
-      expect(controller.advancedLassoSelection.objectIds, contains('lo1'));
-      expect(controller.lassoTrail, isEmpty);
-      // 1 start + 3 moves + 1 finish = 5 active; 1 toolbar.
-      expect(counts.snapshot(), (5, 0, 1, 0));
+        expect(controller.lassoRectPreview, isNotNull);
+        controller.cancelPointer(61);
+        expect(controller.lassoRectPreview, isNull);
+        expect(controller.hasLassoSelection, isFalse);
+        // clearLassoSelection (1 active, 1 toolbar) + start (1 active) + move (1 active) + cancel (1 active) = 4 active, 1 toolbar.
+        expect(counts.snapshot(), (4, 0, 1, 0));
 
-      // setLassoZoomHint notifies activeLayer when selection non-empty.
-      counts.reset();
-      controller.setLassoZoomHint(1.5);
-      expect(controller.lassoZoomHint, 1.5);
-      expect(counts.snapshot(), (1, 0, 0, 0));
-      // Same zoom hint is a no-op.
-      counts.reset();
-      controller.setLassoZoomHint(1.5);
-      expect(counts.snapshot(), (0, 0, 0, 0));
+        // 3. Rectangular lasso draw completed
+        counts.reset();
+        controller.startPointer(
+          pointerId: 62,
+          pagePos: const Vec2(90, 140),
+          pressure: 0.5,
+          hasHardwarePressure: false,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 60000,
+          kind: PointerDeviceKind.mouse,
+          toolState: rectTool,
+        );
+        controller.updatePointer(
+          pointerId: 62,
+          pagePos: const Vec2(210, 270),
+          pressure: 0.5,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 68000,
+          kind: PointerDeviceKind.mouse,
+        );
+        controller.endPointer(
+          pointerId: 62,
+          pagePos: const Vec2(210, 270),
+          pressure: 0.0,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 76000,
+        );
+        expect(
+          controller.advancedLassoSelection.strokeIds,
+          equals(<String>['ls1']),
+        );
+        expect(
+          controller.advancedLassoSelection.objectIds,
+          containsAll(<String>['lo1', 'lo2']),
+        );
+        expect(counts.snapshot(), (3, 0, 1, 0));
 
-      // 2. Rectangular lasso draw + cancelPointer mid-draw
-      const rectTool = EditorToolState(
-        activeMode: EditorActiveMode.lasso,
-        lassoMode: LassoMode.rectangular,
-      );
-      counts.reset();
-      // Start outside existing selection bounds so it clears previous selection and begins draw.
-      controller.startPointer(
-        pointerId: 61,
-        pagePos: const Vec2(10, 10),
-        pressure: 0.5,
-        hasHardwarePressure: false,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 50000,
-        kind: PointerDeviceKind.mouse,
-        toolState: rectTool,
-      );
-      expect(controller.activeLassoDrawMode, LassoMode.rectangular);
-      controller.updatePointer(
-        pointerId: 61,
-        pagePos: const Vec2(250, 260),
-        pressure: 0.5,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 58000,
-        kind: PointerDeviceKind.mouse,
-      );
-      expect(controller.lassoRectPreview, isNotNull);
-      controller.cancelPointer(61);
-      expect(controller.lassoRectPreview, isNull);
-      expect(controller.hasLassoSelection, isFalse);
-      // clearLassoSelection (1 active, 1 toolbar) + start (1 active) + move (1 active) + cancel (1 active) = 4 active, 1 toolbar.
-      expect(counts.snapshot(), (4, 0, 1, 0));
+        // 4. Tap-to-select (drag < tapSlopPt) on stroke ls1
+        controller.clearLassoSelection();
+        counts.reset();
+        controller.startPointer(
+          pointerId: 63,
+          pagePos: const Vec2(150, 150),
+          pressure: 0.5,
+          hasHardwarePressure: false,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 80000,
+          kind: PointerDeviceKind.mouse,
+          toolState: freehandTool,
+        );
+        controller.endPointer(
+          pointerId: 63,
+          pagePos: const Vec2(151, 150),
+          pressure: 0.0,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 84000,
+        );
+        expect(
+          controller.advancedLassoSelection.strokeIds,
+          equals(<String>['ls1']),
+        );
+        expect(counts.snapshot(), (2, 0, 1, 0));
 
-      // 3. Rectangular lasso draw completed
-      counts.reset();
-      controller.startPointer(
-        pointerId: 62,
-        pagePos: const Vec2(90, 140),
-        pressure: 0.5,
-        hasHardwarePressure: false,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 60000,
-        kind: PointerDeviceKind.mouse,
-        toolState: rectTool,
-      );
-      controller.updatePointer(
-        pointerId: 62,
-        pagePos: const Vec2(210, 270),
-        pressure: 0.5,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 68000,
-        kind: PointerDeviceKind.mouse,
-      );
-      controller.endPointer(
-        pointerId: 62,
-        pagePos: const Vec2(210, 270),
-        pressure: 0.0,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 76000,
-      );
-      expect(controller.advancedLassoSelection.strokeIds, equals(<String>['ls1']));
-      expect(controller.advancedLassoSelection.objectIds, containsAll(<String>['lo1', 'lo2']));
-      expect(counts.snapshot(), (3, 0, 1, 0));
+        counts.dispose();
+        controller.dispose();
+      },
+    );
 
-      // 4. Tap-to-select (drag < tapSlopPt) on stroke ls1
-      controller.clearLassoSelection();
-      counts.reset();
-      controller.startPointer(
-        pointerId: 63,
-        pagePos: const Vec2(150, 150),
-        pressure: 0.5,
-        hasHardwarePressure: false,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 80000,
-        kind: PointerDeviceKind.mouse,
-        toolState: freehandTool,
-      );
-      controller.endPointer(
-        pointerId: 63,
-        pagePos: const Vec2(151, 150),
-        pressure: 0.0,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 84000,
-      );
-      expect(controller.advancedLassoSelection.strokeIds, equals(<String>['ls1']));
-      expect(counts.snapshot(), (2, 0, 1, 0));
-
-      counts.dispose();
-      controller.dispose();
-    });
-
-    test('lassoDrag, lassoResize, lassoRotate: commit, undo/redo, identity snap, cancel',
-        () {
+    test('lassoDrag, lassoResize, lassoRotate: commit, undo/redo, identity snap, cancel', () {
       final (controller, objects, counts) = makeLassoFixture();
       const lassoTool = EditorToolState(activeMode: EditorActiveMode.lasso);
 
@@ -1398,8 +1411,10 @@ void main() {
         timestampMicros: 46000,
       );
       expect(counts.snapshot(), (3, 0, 2, 2));
-      expect(controller.advancedLassoSelection.bounds.width,
-          greaterThan(boundsForResize.width));
+      expect(
+        controller.advancedLassoSelection.bounds.width,
+        greaterThan(boundsForResize.width),
+      );
 
       // --- 4. lassoRotate (rotateStem handle: non-identity + 0° identity snap) ---
       final bRot = controller.advancedLassoSelection.bounds;
@@ -1473,9 +1488,7 @@ void main() {
   });
 
   group('CanvasController characterization — Lasso commands & clipboard', () {
-    test(
-        'delete, duplicate, recolor, lock/unlock, copy, cut, paste + undo/redo & notification counts',
-        () {
+    test('delete, duplicate, recolor, lock/unlock, copy, cut, paste + undo/redo & notification counts', () {
       final controller = CanvasController(
         initialStrokes: <Stroke>[
           _seedStroke(id: 'c1', startX: 40, endX: 140, y: 80, zIndex: 1),
@@ -1544,10 +1557,14 @@ void main() {
       expect(counts.snapshot(), (0, 0, 1, 1));
       expect(controller.document.strokeById('c1')!.style.colorArgb, 0xFF16A34A);
       expect(
-          controller.document.strokeById('c1')!.style.colorFollowsTheme, isTrue);
+        controller.document.strokeById('c1')!.style.colorFollowsTheme,
+        isTrue,
+      );
       // Highlighter never sets colorFollowsTheme=true.
-      expect(controller.document.strokeById('c2')!.style.colorFollowsTheme,
-          isFalse);
+      expect(
+        controller.document.strokeById('c2')!.style.colorFollowsTheme,
+        isFalse,
+      );
       expect((objects[0] as ShapePageObject).strokeColorArgb, 0xFF16A34A);
       expect((objects[1] as TextPageObject).colorArgb, 0xFF16A34A);
       controller.undo();
@@ -1623,8 +1640,14 @@ void main() {
         isTrue,
       );
       // dx = (595 - 8) - 700 = -113; dy = (842 - 8) - 905 = -71
-      expect(controller.document.strokes.last.points.last.x, closeTo(587.0, 1e-6));
-      expect(controller.document.strokes.last.points.last.y, closeTo(829.0, 1e-6));
+      expect(
+        controller.document.strokes.last.points.last.x,
+        closeTo(587.0, 1e-6),
+      );
+      expect(
+        controller.document.strokes.last.points.last.y,
+        closeTo(829.0, 1e-6),
+      );
 
       // Paste with negative out-of-bounds clipboard (clamps left/top to 8.0).
       final negClip = LassoClipboardData(
@@ -1638,8 +1661,14 @@ void main() {
         controller.pasteLassoClipboard(negClip, applySamePageOffset: false),
         isTrue,
       );
-      expect(controller.document.strokes.last.points.first.x, closeTo(8.0, 1e-6));
-      expect(controller.document.strokes.last.points.first.y, closeTo(13.0, 1e-6));
+      expect(
+        controller.document.strokes.last.points.first.x,
+        closeTo(8.0, 1e-6),
+      );
+      expect(
+        controller.document.strokes.last.points.first.y,
+        closeTo(13.0, 1e-6),
+      );
 
       // 5. Cut (copies & deletes atomically)
       controller.setLassoSelection(
@@ -1673,93 +1702,102 @@ void main() {
     });
   });
 
-  group('CanvasController characterization — Page ops & diagnostics throttling',
-      () {
-    test('hydrateInitialStrokes, clearPage, recordRejectedTouch, diagnostics throttle',
-        () {
-      final controller = CanvasController();
-      final counts = _SignalCounts(controller);
+  group(
+    'CanvasController characterization — Page ops & diagnostics throttling',
+    () {
+      test('hydrateInitialStrokes, clearPage, recordRejectedTouch, diagnostics throttle', () {
+        final controller = CanvasController();
+        final counts = _SignalCounts(controller);
 
-      final s1 = _seedStroke(id: 'h1', startX: 10, endX: 50, y: 20, zIndex: 1);
-      controller.hydrateInitialStrokes(<Stroke>[s1]);
-      expect(controller.document.strokeCount, 1);
-      expect(controller.canUndo, isFalse);
-      expect(counts.snapshot(), (0, 0, 0, 1));
+        final s1 = _seedStroke(
+          id: 'h1',
+          startX: 10,
+          endX: 50,
+          y: 20,
+          zIndex: 1,
+        );
+        controller.hydrateInitialStrokes(<Stroke>[s1]);
+        expect(controller.document.strokeCount, 1);
+        expect(controller.canUndo, isFalse);
+        expect(counts.snapshot(), (0, 0, 0, 1));
 
-      // Duplicate id is ignored
-      counts.reset();
-      controller.hydrateInitialStrokes(<Stroke>[s1]);
-      expect(counts.snapshot(), (0, 0, 0, 0));
+        // Duplicate id is ignored
+        counts.reset();
+        controller.hydrateInitialStrokes(<Stroke>[s1]);
+        expect(counts.snapshot(), (0, 0, 0, 0));
 
-      // recordRejectedTouch
-      controller.recordRejectedTouch();
-      expect(controller.diagnostics.value.rejectedTouchEvents, 1);
-      expect(controller.diagnostics.value.lastPointerKind,
-          PointerDeviceKind.touch);
+        // recordRejectedTouch
+        controller.recordRejectedTouch();
+        expect(controller.diagnostics.value.rejectedTouchEvents, 1);
+        expect(
+          controller.diagnostics.value.lastPointerKind,
+          PointerDeviceKind.touch,
+        );
 
-      // notifyHistoryChanged
-      counts.reset();
-      controller.notifyHistoryChanged();
-      expect(counts.snapshot(), (0, 0, 1, 0));
+        // notifyHistoryChanged
+        counts.reset();
+        controller.notifyHistoryChanged();
+        expect(counts.snapshot(), (0, 0, 1, 0));
 
-      // Diagnostics throttle: updates on PointerMove ONLY when observed and >= 100ms elapsed.
-      var diagNotifications = 0;
-      void diagListener() => diagNotifications++;
-      controller.diagnostics.addListener(diagListener);
+        // Diagnostics throttle: updates on PointerMove ONLY when observed and >= 100ms elapsed.
+        var diagNotifications = 0;
+        void diagListener() => diagNotifications++;
+        controller.diagnostics.addListener(diagListener);
 
-      const penTool = EditorToolState(
-        activeMode: EditorActiveMode.ballpoint,
-        holdToShapeEnabled: false,
-        scribbleToEraseEnabled: false,
-      );
-      controller.startPointer(
-        pointerId: 90,
-        pagePos: const Vec2(20, 40),
-        pressure: 0.3,
-        hasHardwarePressure: true,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 100000,
-        kind: PointerDeviceKind.stylus,
-        toolState: penTool,
-      );
-      expect(diagNotifications, 1);
-      // +50ms -> throttled
-      controller.updatePointer(
-        pointerId: 90,
-        pagePos: const Vec2(30, 40),
-        pressure: 0.5,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 150000,
-        kind: PointerDeviceKind.stylus,
-      );
-      expect(diagNotifications, 1);
-      // +100ms -> fires!
-      controller.updatePointer(
-        pointerId: 90,
-        pagePos: const Vec2(40, 40),
-        pressure: 0.7,
-        tiltX: 0,
-        tiltY: 0,
-        timestampMicros: 200000,
-        kind: PointerDeviceKind.stylus,
-      );
-      expect(diagNotifications, 2);
-      expect(controller.diagnostics.value.lastPressure, 0.7);
-      controller.cancelPointer(90);
-      controller.diagnostics.removeListener(diagListener);
+        const penTool = EditorToolState(
+          activeMode: EditorActiveMode.ballpoint,
+          holdToShapeEnabled: false,
+          scribbleToEraseEnabled: false,
+        );
+        controller.startPointer(
+          pointerId: 90,
+          pagePos: const Vec2(20, 40),
+          pressure: 0.3,
+          hasHardwarePressure: true,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 100000,
+          kind: PointerDeviceKind.stylus,
+          toolState: penTool,
+        );
+        expect(diagNotifications, 1);
+        // +50ms -> throttled
+        controller.updatePointer(
+          pointerId: 90,
+          pagePos: const Vec2(30, 40),
+          pressure: 0.5,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 150000,
+          kind: PointerDeviceKind.stylus,
+        );
+        expect(diagNotifications, 1);
+        // +100ms -> fires!
+        controller.updatePointer(
+          pointerId: 90,
+          pagePos: const Vec2(40, 40),
+          pressure: 0.7,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: 200000,
+          kind: PointerDeviceKind.stylus,
+        );
+        expect(diagNotifications, 2);
+        expect(controller.diagnostics.value.lastPressure, 0.7);
+        controller.cancelPointer(90);
+        controller.diagnostics.removeListener(diagListener);
 
-      // clearPage + undo
-      counts.reset();
-      controller.clearPage();
-      expect(controller.document.strokeCount, 0);
-      expect(counts.snapshot(), (0, 0, 1, 1));
-      controller.undo();
-      expect(controller.document.strokeCount, 1);
+        // clearPage + undo
+        counts.reset();
+        controller.clearPage();
+        expect(controller.document.strokeCount, 0);
+        expect(counts.snapshot(), (0, 0, 1, 1));
+        controller.undo();
+        expect(controller.document.strokeCount, 1);
 
-      counts.dispose();
-      controller.dispose();
-    });
-  });
+        counts.dispose();
+        controller.dispose();
+      });
+    },
+  );
 }

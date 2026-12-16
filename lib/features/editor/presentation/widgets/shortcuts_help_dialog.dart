@@ -21,48 +21,105 @@ class ShortcutsHelpDialog extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final surfaceBg = isDark ? const Color(0xFF151C28) : Colors.white;
-    final borderColor =
-        isDark ? const Color(0xFF2B3548) : const Color(0xFFE2E8F0);
-    final fgPrimary =
-        isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
+    final borderColor = isDark
+        ? const Color(0xFF2B3548)
+        : const Color(0xFFE2E8F0);
+    final fgPrimary = isDark
+        ? const Color(0xFFF1F5F9)
+        : const Color(0xFF0F172A);
     final fgMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final sectionBg =
-        isDark ? const Color(0xFF1B2433) : const Color(0xFFF8FAFC);
+    final sectionBg = isDark
+        ? const Color(0xFF1B2433)
+        : const Color(0xFFF8FAFC);
 
     final toolsEntries = <_ShortcutEntry>[
-      _ShortcutEntry(l10n.shortcutPenSlots, const [['1'], ['2'], ['3']]),
-      _ShortcutEntry(l10n.shortcutHighlighter, const [['H']]),
-      _ShortcutEntry(l10n.shortcutEraser, const [['E']]),
-      _ShortcutEntry(l10n.shortcutLasso, const [['L']]),
-      _ShortcutEntry(l10n.shortcutShapes, const [['S']]),
-      _ShortcutEntry(l10n.shortcutGeometryTool, const [['R']]),
-      _ShortcutEntry(l10n.shortcutInsertSpace, const [['I']]),
-      _ShortcutEntry(l10n.shortcutTextBox, const [['T']]),
-      _ShortcutEntry(l10n.shortcutEquation, const [['Q']]),
-      _ShortcutEntry(l10n.shortcutStudyTape, const [['K']]),
+      _ShortcutEntry(l10n.shortcutPenSlots, const [
+        ['1'],
+        ['2'],
+        ['3'],
+      ]),
+      _ShortcutEntry(l10n.shortcutHighlighter, const [
+        ['H'],
+      ]),
+      _ShortcutEntry(l10n.shortcutEraser, const [
+        ['E'],
+      ]),
+      _ShortcutEntry(l10n.shortcutLasso, const [
+        ['L'],
+      ]),
+      _ShortcutEntry(l10n.shortcutShapes, const [
+        ['S'],
+      ]),
+      _ShortcutEntry(l10n.shortcutGeometryTool, const [
+        ['R'],
+      ]),
+      _ShortcutEntry(l10n.shortcutInsertSpace, const [
+        ['I'],
+      ]),
+      _ShortcutEntry(l10n.shortcutTextBox, const [
+        ['T'],
+      ]),
+      _ShortcutEntry(l10n.shortcutEquation, const [
+        ['Q'],
+      ]),
+      _ShortcutEntry(l10n.shortcutStudyTape, const [
+        ['K'],
+      ]),
     ];
 
     final navZoomEntries = <_ShortcutEntry>[
-      _ShortcutEntry(l10n.shortcutSearch, const [['Ctrl', 'F']]),
-      _ShortcutEntry(l10n.shortcutGoToPage, const [['Ctrl', 'G']]),
-      _ShortcutEntry(l10n.shortcutZoomIn, const [['Ctrl', '+']]),
-      _ShortcutEntry(l10n.shortcutZoomOut, const [['Ctrl', '-']]),
-      _ShortcutEntry(l10n.shortcutZoomReset, const [['Ctrl', '0']]),
-      _ShortcutEntry(l10n.shortcutFitToContent, const [['F']]),
-      _ShortcutEntry(l10n.shortcutToggleMinimap, const [['M']]),
+      _ShortcutEntry(l10n.shortcutSearch, const [
+        ['Ctrl', 'F'],
+      ]),
+      _ShortcutEntry(l10n.shortcutGoToPage, const [
+        ['Ctrl', 'G'],
+      ]),
+      _ShortcutEntry(l10n.shortcutZoomIn, const [
+        ['Ctrl', '+'],
+      ]),
+      _ShortcutEntry(l10n.shortcutZoomOut, const [
+        ['Ctrl', '-'],
+      ]),
+      _ShortcutEntry(l10n.shortcutZoomReset, const [
+        ['Ctrl', '0'],
+      ]),
+      _ShortcutEntry(l10n.shortcutFitToContent, const [
+        ['F'],
+      ]),
+      _ShortcutEntry(l10n.shortcutToggleMinimap, const [
+        ['M'],
+      ]),
     ];
 
     final editingViewEntries = <_ShortcutEntry>[
-      _ShortcutEntry(l10n.shortcutUndo, const [['Ctrl', 'Z']]),
-      _ShortcutEntry(l10n.shortcutRedo, const [['Ctrl', 'Y'], ['Ctrl', 'Shift', 'Z']]),
-      _ShortcutEntry(l10n.shortcutCopyCutPaste, const [['Ctrl', 'C'], ['X'], ['V']]),
-      _ShortcutEntry(l10n.shortcutDeleteSelection, const [['Del'], ['Backspace']]),
-      _ShortcutEntry(l10n.shortcutFullscreenZen, const [['F11']]),
-      _ShortcutEntry(l10n.shortcutHelpDialog, const [['?']]),
+      _ShortcutEntry(l10n.shortcutUndo, const [
+        ['Ctrl', 'Z'],
+      ]),
+      _ShortcutEntry(l10n.shortcutRedo, const [
+        ['Ctrl', 'Y'],
+        ['Ctrl', 'Shift', 'Z'],
+      ]),
+      _ShortcutEntry(l10n.shortcutCopyCutPaste, const [
+        ['Ctrl', 'C'],
+        ['X'],
+        ['V'],
+      ]),
+      _ShortcutEntry(l10n.shortcutDeleteSelection, const [
+        ['Del'],
+        ['Backspace'],
+      ]),
+      _ShortcutEntry(l10n.shortcutFullscreenZen, const [
+        ['F11'],
+      ]),
+      _ShortcutEntry(l10n.shortcutHelpDialog, const [
+        ['?'],
+      ]),
     ];
 
-    final maxDialogHeight =
-        (MediaQuery.sizeOf(context).height * 0.82).clamp(320.0, 680.0);
+    final maxDialogHeight = (MediaQuery.sizeOf(context).height * 0.82).clamp(
+      320.0,
+      680.0,
+    );
 
     return Dialog(
       key: const Key('shortcuts_help_dialog'),

@@ -34,8 +34,10 @@ abstract final class LegacyStrokeOutlineBuilder {
 
     final profile = PressureMapper.profileFor(style.toolType);
     final isBrush = style.toolType == InkToolType.brushPen;
-    final effectiveSmoothing =
-        (style.smoothing + profile.smoothingBoost).clamp(0.0, 1.0);
+    final effectiveSmoothing = (style.smoothing + profile.smoothingBoost).clamp(
+      0.0,
+      1.0,
+    );
 
     final smoothed = LegacyStrokeSmoother.smooth(
       rawPoints,
@@ -96,8 +98,9 @@ abstract final class LegacyStrokeOutlineBuilder {
         emaVelocity = i == 1 ? instVel : (emaVelocity * 0.76 + instVel * 0.24);
       } else {
         final proxyVel = (segLen * 120.0).clamp(0.0, 2600.0);
-        emaVelocity =
-            i == 1 ? proxyVel : (emaVelocity * 0.78 + proxyVel * 0.22);
+        emaVelocity = i == 1
+            ? proxyVel
+            : (emaVelocity * 0.78 + proxyVel * 0.22);
       }
       velocities[i] = emaVelocity;
     }
@@ -211,7 +214,8 @@ abstract final class LegacyStrokeOutlineBuilder {
       if (rawNormals[i - 1].dot(rawNormals[i + 1]) <= 0.25) {
         normals[i] = rawNormals[i];
       } else {
-        final blended = rawNormals[i - 1] * 0.12 +
+        final blended =
+            rawNormals[i - 1] * 0.12 +
             rawNormals[i] * 0.76 +
             rawNormals[i + 1] * 0.12;
         if (blended.lengthSquared > 1e-6) {

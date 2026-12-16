@@ -23,46 +23,45 @@ Stroke _sampleStroke({
   StrokeLineType lineType = StrokeLineType.solid,
   bool colorFollowsTheme = false,
   int zIndex = 0,
-}) =>
-    Stroke(
-      id: id,
-      zIndex: zIndex,
-      style: StrokeStyle(
-        toolType: toolType,
-        colorArgb: colorArgb,
-        baseWidth: baseWidth,
-        opacity: toolType == InkToolType.highlighter ? 0.35 : 1.0,
-        smoothing: 0.5,
-        streamline: 0.0,
-        pressureSensitivity: 0.75,
-        simulatePressure: false,
-        colorFollowsTheme: colorFollowsTheme,
-        lineType: lineType,
-      ),
-      points: <StrokePoint>[
-        StrokePoint(
-          x: offsetX,
-          y: offsetY,
-          pressure: 0.3,
-          tiltX: 0.1,
-          tiltY: -0.05,
-        ),
-        StrokePoint(
-          x: offsetX + 40.0,
-          y: offsetY + 15.0,
-          pressure: 0.85,
-          tiltX: 0.2,
-          tiltY: 0.05,
-        ),
-        StrokePoint(
-          x: offsetX + 80.0,
-          y: offsetY + 50.0,
-          pressure: 0.55,
-          tiltX: 0.0,
-          tiltY: 0.15,
-        ),
-      ],
-    );
+}) => Stroke(
+  id: id,
+  zIndex: zIndex,
+  style: StrokeStyle(
+    toolType: toolType,
+    colorArgb: colorArgb,
+    baseWidth: baseWidth,
+    opacity: toolType == InkToolType.highlighter ? 0.35 : 1.0,
+    smoothing: 0.5,
+    streamline: 0.0,
+    pressureSensitivity: 0.75,
+    simulatePressure: false,
+    colorFollowsTheme: colorFollowsTheme,
+    lineType: lineType,
+  ),
+  points: <StrokePoint>[
+    StrokePoint(
+      x: offsetX,
+      y: offsetY,
+      pressure: 0.3,
+      tiltX: 0.1,
+      tiltY: -0.05,
+    ),
+    StrokePoint(
+      x: offsetX + 40.0,
+      y: offsetY + 15.0,
+      pressure: 0.85,
+      tiltX: 0.2,
+      tiltY: 0.05,
+    ),
+    StrokePoint(
+      x: offsetX + 80.0,
+      y: offsetY + 50.0,
+      pressure: 0.55,
+      tiltX: 0.0,
+      tiltY: 0.15,
+    ),
+  ],
+);
 
 Rect2D _unionBounds(List<Stroke> strokes, List<PageObject> objects) {
   var minX = double.infinity;
@@ -194,8 +193,14 @@ void main() {
       );
 
       const targetCenter = Vec2(500.0, 400.0);
-      final first = element.instantiateAt(center: targetCenter, startZIndex: 10);
-      final second = element.instantiateAt(center: targetCenter, startZIndex: 20);
+      final first = element.instantiateAt(
+        center: targetCenter,
+        startZIndex: 10,
+      );
+      final second = element.instantiateAt(
+        center: targetCenter,
+        startZIndex: 20,
+      );
 
       expect(first.strokes.length, 2);
       expect(first.objects.length, 2);
@@ -340,8 +345,14 @@ void main() {
       expect(loaded.strokes[0].style.colorFollowsTheme, isTrue);
       expect(loaded.strokes[0].points.length, 3);
       expect(loaded.strokes[0].points[1].pressure, closeTo(0.85, 1e-4));
-      expect(loaded.strokes[0].points[1].x, closeTo(element.strokes[0].points[1].x, 1e-3));
-      expect(loaded.strokes[0].points[1].y, closeTo(element.strokes[0].points[1].y, 1e-3));
+      expect(
+        loaded.strokes[0].points[1].x,
+        closeTo(element.strokes[0].points[1].x, 1e-3),
+      );
+      expect(
+        loaded.strokes[0].points[1].y,
+        closeTo(element.strokes[0].points[1].y, 1e-3),
+      );
       expect(loaded.strokes[1].style.toolType, InkToolType.highlighter);
       expect(loaded.strokes[1].style.opacity, closeTo(0.35, 1e-4));
 
@@ -398,7 +409,14 @@ void main() {
         category: 'Circuits',
         tags: <String>['Transistor', 'Analog'],
         objects: const <PageObject>[
-          TextPageObject(id: 't1', x: 0, y: 0, width: 50, height: 20, text: 'M1'),
+          TextPageObject(
+            id: 't1',
+            x: 0,
+            y: 0,
+            width: 50,
+            height: 20,
+            text: 'M1',
+          ),
         ],
         now: DateTime.utc(2026, 1, 2, 10),
       );
@@ -545,10 +563,7 @@ void main() {
         'bad\x00id',
       ]) {
         expect(ElementsRepository.isValidElementId(badId), isFalse);
-        await expectLater(
-          () => repo.getElement(badId),
-          throwsFormatException,
-        );
+        await expectLater(() => repo.getElement(badId), throwsFormatException);
         await expectLater(
           () => repo.deleteElement(badId),
           throwsFormatException,
@@ -625,7 +640,14 @@ void main() {
         id: 'el-bad-obj',
         title: 'Corrupt Objects Only',
         objects: const <PageObject>[
-          TextPageObject(id: 'to', x: 0, y: 0, width: 60, height: 20, text: 'hi'),
+          TextPageObject(
+            id: 'to',
+            x: 0,
+            y: 0,
+            width: 60,
+            height: 20,
+            text: 'hi',
+          ),
         ],
         now: DateTime.utc(2026, 3, 1),
       );
@@ -634,7 +656,14 @@ void main() {
         title: 'Mixed Element',
         strokes: <Stroke>[_sampleStroke(id: 'sm', offsetX: 0, offsetY: 0)],
         objects: const <PageObject>[
-          TextPageObject(id: 'tm', x: 0, y: 0, width: 60, height: 20, text: 'ok'),
+          TextPageObject(
+            id: 'tm',
+            x: 0,
+            y: 0,
+            width: 60,
+            height: 20,
+            text: 'ok',
+          ),
         ],
         now: DateTime.utc(2026, 3, 4),
       );
@@ -711,17 +740,19 @@ void main() {
         ),
       );
 
-      expect(
-        container.read(elementsCategoriesProvider),
-        <String>['Circuits', 'Math'],
-      );
+      expect(container.read(elementsCategoriesProvider), <String>[
+        'Circuits',
+        'Math',
+      ]);
       expect(
         container.read(filteredElementsProvider).asData?.value.map((e) => e.id),
         <String>['p2', 'p1'],
       );
 
       // Filter by category.
-      container.read(elementsSelectedCategoryProvider.notifier).select('Circuits');
+      container
+          .read(elementsSelectedCategoryProvider.notifier)
+          .select('Circuits');
       expect(
         container.read(filteredElementsProvider).asData?.value.map((e) => e.id),
         <String>['p1'],
@@ -737,10 +768,7 @@ void main() {
 
       // Clear search query -> both visible.
       container.read(elementsSearchQueryProvider.notifier).clear();
-      expect(
-        container.read(filteredElementsProvider).asData?.value.length,
-        2,
-      );
+      expect(container.read(filteredElementsProvider).asData?.value.length, 2);
 
       // Rename updates list & categories reactively.
       await notifier.renameElement(
@@ -748,10 +776,10 @@ void main() {
         title: 'Full-Wave Rectifier',
         category: 'Power Electronics',
       );
-      expect(
-        container.read(elementsCategoriesProvider),
-        <String>['Math', 'Power Electronics'],
-      );
+      expect(container.read(elementsCategoriesProvider), <String>[
+        'Math',
+        'Power Electronics',
+      ]);
       expect(
         container
             .read(elementsListProvider)

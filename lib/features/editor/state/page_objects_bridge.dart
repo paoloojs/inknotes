@@ -13,7 +13,7 @@ final class PageObjectsBridge {
   /// [wasForcedEraser] is true when erasing was triggered via an inverted
   /// stylus tail while another tool remained selected.
   void Function({required bool didErase, required bool wasForcedEraser})?
-      onEraseGestureCompleted;
+  onEraseGestureCompleted;
 
   /// Providers wired by `EditorPageSession` so Scribble-to-erase and Advanced
   /// Lasso can query and mutate [PageObject]s together with ink strokes in ONE
@@ -25,7 +25,7 @@ final class PageObjectsBridge {
   void Function(Iterable<PageObject> added)? onAddObjectsForLasso;
   void Function(Iterable<PageObject> updated)? onUpdateObjectsForLasso;
   List<PageObject> Function(Iterable<String> removedIds)?
-      onRemoveObjectsForLasso;
+  onRemoveObjectsForLasso;
 
   List<PageObject> get currentPageObjects =>
       pageObjectsProvider?.call() ?? const <PageObject>[];

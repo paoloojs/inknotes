@@ -16,7 +16,7 @@ final class LocalFolderSyncProvider implements SyncRemoteProvider {
   LocalFolderSyncProvider({required this._rootDirectory});
 
   LocalFolderSyncProvider.fromPath(String path)
-      : _rootDirectory = Directory(path);
+    : _rootDirectory = Directory(path);
 
   final Directory _rootDirectory;
 
@@ -107,8 +107,10 @@ final class LocalFolderSyncProvider implements SyncRemoteProvider {
     final canonicalRoot = p.canonicalize(_rootDirectory.path);
     final results = <SyncRemoteFile>[];
 
-    await for (final entity
-        in targetDir.list(recursive: true, followLinks: false)) {
+    await for (final entity in targetDir.list(
+      recursive: true,
+      followLinks: false,
+    )) {
       if (entity is! File) continue;
       final canonicalEntity = p.canonicalize(entity.path);
       if (!p.isWithin(canonicalRoot, canonicalEntity)) {

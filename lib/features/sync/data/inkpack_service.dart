@@ -19,10 +19,7 @@ import '../../library/domain/notebook.dart';
 import '../../library/domain/page_record.dart';
 
 /// Scope of an `.inkpack` portable archive.
-enum InkpackScope {
-  notebook,
-  fullLibrary,
-}
+enum InkpackScope { notebook, fullLibrary }
 
 /// Exception thrown when exporting or importing an `.inkpack` archive fails
 /// validation, integrity verification, or filesystem I/O.
@@ -300,8 +297,10 @@ final class InkpackService {
         }
 
         String? sidecarDiskPath;
-        final sidecarRelPath =
-            PageStorageService.relativeSidecarPath(notebook.id, page.id);
+        final sidecarRelPath = PageStorageService.relativeSidecarPath(
+          notebook.id,
+          page.id,
+        );
         final sidecarFile = await _storage.resolveFile(sidecarRelPath);
         if (await sidecarFile.exists()) {
           sidecarDiskPath = sidecarFile.path;
@@ -342,10 +341,7 @@ final class InkpackService {
           }
           _validateSingleSegment(fileName, 'asset fileName');
           assetDtos.add(
-            _ExportAssetDto(
-              fileName: fileName,
-              diskPath: entity.path,
-            ),
+            _ExportAssetDto(fileName: fileName, diskPath: entity.path),
           );
         }
       }
@@ -469,8 +465,9 @@ final class InkpackService {
     final folderPathByOrigId = <String, List<String>>{};
 
     for (final f in orderedFolders) {
-      final parentResolved =
-          f.parentId == null ? null : resolvedFolderByOrigId[f.parentId!];
+      final parentResolved = f.parentId == null
+          ? null
+          : resolvedFolderByOrigId[f.parentId!];
       final parentPath = f.parentId == null
           ? const <String>[]
           : (folderPathByOrigId[f.parentId!] ?? const <String>[]);
@@ -525,8 +522,7 @@ final class InkpackService {
       final existingNotebook = await _repository.getNotebook(pkg.notebookId);
       final hasCollision = existingNotebook != null;
       final targetNotebookId = hasCollision ? _uuid.v4() : pkg.notebookId;
-      final targetTitle =
-          hasCollision ? '${pkg.title} (Imported)' : pkg.title;
+      final targetTitle = hasCollision ? '${pkg.title} (Imported)' : pkg.title;
       if (hasCollision) {
         renamedDueToCollisionCount++;
       }
@@ -545,20 +541,19 @@ final class InkpackService {
           File(pkg.stagedSourcePdfPath!),
           pdfFile,
         );
-        targetSourcePdfRelPath =
-            PageStorageService.relativeSourcePdfPath(targetNotebookId);
+        targetSourcePdfRelPath = PageStorageService.relativeSourcePdfPath(
+          targetNotebookId,
+        );
       }
 
       // Install assets atomically from staged disk files if present.
       if (pkg.stagedAssetsByFileName.isNotEmpty) {
-        final assetsDir =
-            await _storage.directories.notebookAssetsDir(targetNotebookId);
+        final assetsDir = await _storage.directories.notebookAssetsDir(
+          targetNotebookId,
+        );
         for (final entry in pkg.stagedAssetsByFileName.entries) {
           final assetFile = File(p.join(assetsDir.path, entry.key));
-          await _installStagedFileAtomically(
-            File(entry.value),
-            assetFile,
-          );
+          await _installStagedFileAtomically(File(entry.value), assetFile);
         }
       }
 
@@ -569,8 +564,9 @@ final class InkpackService {
       );
       Directory? pagesDir;
       if (hasPageFiles) {
-        pagesDir =
-            await _storage.directories.notebookPagesDir(targetNotebookId);
+        pagesDir = await _storage.directories.notebookPagesDir(
+          targetNotebookId,
+        );
       }
 
       for (final page in pkg.pages) {
@@ -589,8 +585,9 @@ final class InkpackService {
             availableAssetFileNames: availableAssetNames,
           );
           if (!rewritten.isEmpty) {
-            final sidecarFile =
-                File(p.join(pagesDir!.path, '$targetPageId.json'));
+            final sidecarFile = File(
+              p.join(pagesDir!.path, '$targetPageId.json'),
+            );
             await _storage.writeStringAtomically(
               sidecarFile,
               rewritten.encodeJson(),
@@ -938,16 +935,15 @@ final class InkpackService {
               );
             }
 
-            if (entry.size > request.maxDecompressedBytes - declaredTotalBytes) {
+            if (entry.size >
+                request.maxDecompressedBytes - declaredTotalBytes) {
               throw const InkpackException(
                 'Archive exceeds maximum allowed decompressed size',
               );
             }
             declaredTotalBytes += entry.size;
 
-            entriesToExtract.add(
-              (normalizedPath: normalized, entry: entry),
-            );
+            entriesToExtract.add((normalizedPath: normalized, entry: entry));
           },
         );
       } on InkpackException {
@@ -980,8 +976,7 @@ final class InkpackService {
           stagingRoot.path,
           'entry_${entryIndex++}.bin',
         );
-        final remainingBudget =
-            request.maxDecompressedBytes - actualTotalBytes;
+        final remainingBudget = request.maxDecompressedBytes - actualTotalBytes;
         final outStream = _BoundedHashingFileOutputStream(
           filePath: stagedPath,
           maxBytes: remainingBudget,
@@ -1100,16 +1095,22 @@ final class InkpackService {
       manifestEntry.diskPath,
       manifestPath,
     );
-    final schemaVersion =
-        _readRequiredInt(manifest, 'schemaVersion', manifestPath);
+    final schemaVersion = _readRequiredInt(
+      manifest,
+      'schemaVersion',
+      manifestPath,
+    );
     if (schemaVersion != _manifestSchemaVersion) {
       throw InkpackException(
         'Unsupported manifest schemaVersion $schemaVersion in "$manifestPath".',
       );
     }
 
-    final declaredId =
-        _readRequiredString(manifest, 'notebookId', manifestPath);
+    final declaredId = _readRequiredString(
+      manifest,
+      'notebookId',
+      manifestPath,
+    );
     if (declaredId != notebookId) {
       throw InkpackException(
         'Manifest notebookId "$declaredId" does not match path "$notebookId".',
@@ -1125,9 +1126,7 @@ final class InkpackService {
     String? folderId;
     if (rawFolderId != null) {
       if (rawFolderId is! String) {
-        throw InkpackException(
-          'Invalid "folderId" in "$manifestPath".',
-        );
+        throw InkpackException('Invalid "folderId" in "$manifestPath".');
       }
       _validateSingleSegment(rawFolderId, 'folderId');
       folderId = rawFolderId;
@@ -1149,14 +1148,17 @@ final class InkpackService {
       }
     }
 
-    final notebookType =
-        NotebookType.fromStorageName(manifest['notebookType'] as String?);
+    final notebookType = NotebookType.fromStorageName(
+      manifest['notebookType'] as String?,
+    );
     final coverColorArgb =
         (manifest['coverColorArgb'] as num?)?.toInt() ?? 0xFF1E293B;
-    final defaultTemplate =
-        PaperTemplate.fromStorageName(manifest['defaultTemplate'] as String?);
-    final defaultBackground =
-        PageBackground.fromStorageName(manifest['defaultBackground'] as String?);
+    final defaultTemplate = PaperTemplate.fromStorageName(
+      manifest['defaultTemplate'] as String?,
+    );
+    final defaultBackground = PageBackground.fromStorageName(
+      manifest['defaultBackground'] as String?,
+    );
     final isFavorite = (manifest['isFavorite'] as bool?) ?? false;
     final isPinned = (manifest['isPinned'] as bool?) ?? false;
     final createdAt = _parseTimestamp(
@@ -1214,8 +1216,12 @@ final class InkpackService {
             'Invalid SHA-256 hash for asset "$fileName" in "$manifestPath".',
           );
         }
-        final assetPath =
-            p.posix.join('notebooks', notebookId, 'assets', fileName);
+        final assetPath = p.posix.join(
+          'notebooks',
+          notebookId,
+          'assets',
+          fileName,
+        );
         final stagedAsset = stagedByPath[assetPath];
         if (stagedAsset == null) {
           throw InkpackException(
@@ -1240,9 +1246,7 @@ final class InkpackService {
 
     for (final rawPage in rawPages) {
       if (rawPage is! Map<String, Object?>) {
-        throw InkpackException(
-          'Invalid page entry in "$manifestPath".',
-        );
+        throw InkpackException('Invalid page entry in "$manifestPath".');
       }
       final pageId = _readRequiredString(rawPage, 'id', manifestPath);
       _validateSingleSegment(pageId, 'pageId');
@@ -1270,10 +1274,12 @@ final class InkpackService {
         );
       }
 
-      final templateType =
-          PaperTemplate.fromStorageName(rawPage['templateType'] as String?);
-      final backgroundType =
-          PageBackground.fromStorageName(rawPage['backgroundType'] as String?);
+      final templateType = PaperTemplate.fromStorageName(
+        rawPage['templateType'] as String?,
+      );
+      final backgroundType = PageBackground.fromStorageName(
+        rawPage['backgroundType'] as String?,
+      );
       final pdfPageNumber = (rawPage['pdfPageNumber'] as num?)?.toInt();
       final pageCreatedAt = _parseTimestamp(
         rawPage['createdAt'],
@@ -1294,8 +1300,12 @@ final class InkpackService {
           'Invalid "inkSha256" for page "$pageId" in "$manifestPath".',
         );
       }
-      final inkPath =
-          p.posix.join('notebooks', notebookId, 'pages', '$pageId.ink');
+      final inkPath = p.posix.join(
+        'notebooks',
+        notebookId,
+        'pages',
+        '$pageId.ink',
+      );
       String? stagedInkPath;
       if (rawInkHash is String && rawInkHash.isNotEmpty) {
         final stagedInk = stagedByPath[inkPath];
@@ -1327,8 +1337,12 @@ final class InkpackService {
           'Invalid "sidecarSha256" for page "$pageId" in "$manifestPath".',
         );
       }
-      final sidecarPath =
-          p.posix.join('notebooks', notebookId, 'pages', '$pageId.json');
+      final sidecarPath = p.posix.join(
+        'notebooks',
+        notebookId,
+        'pages',
+        '$pageId.json',
+      );
       PageSidecarData? sidecar;
       if (rawSidecarHash is String && rawSidecarHash.isNotEmpty) {
         final stagedSidecar = stagedByPath[sidecarPath];
@@ -1709,11 +1723,7 @@ final class InkpackService {
     return value;
   }
 
-  static DateTime _parseTimestamp(
-    Object? raw,
-    String key,
-    String source,
-  ) {
+  static DateTime _parseTimestamp(Object? raw, String key, String source) {
     if (raw == null) return DateTime.now().toUtc();
     if (raw is! String) {
       throw InkpackException('Invalid timestamp "$key" in $source.');
@@ -1754,8 +1764,11 @@ final class InkpackService {
         _validateSingleSegment(rawParentId, 'parentId');
         parentId = rawParentId;
       }
-      final name =
-          _readRequiredString(entry, 'name', 'inkpack.json.folders').trim();
+      final name = _readRequiredString(
+        entry,
+        'name',
+        'inkpack.json.folders',
+      ).trim();
       if (name.isEmpty) {
         throw const InkpackException(
           'Folder name in inkpack.json must not be empty.',
@@ -1858,9 +1871,9 @@ final class _BoundedHashingFileOutputStream extends OutputStream {
     required String filePath,
     required this.maxBytes,
     int bufferSize = 64 * 1024,
-  })  : _fileOut = OutputFileStream(filePath, bufferSize: bufferSize),
-        _digestSink = _SingleDigestSink(),
-        super(byteOrder: ByteOrder.littleEndian) {
+  }) : _fileOut = OutputFileStream(filePath, bufferSize: bufferSize),
+       _digestSink = _SingleDigestSink(),
+       super(byteOrder: ByteOrder.littleEndian) {
     _hashSink = sha256.startChunkedConversion(_digestSink);
   }
 
@@ -2082,10 +2095,7 @@ final class _ExportPageDto {
 }
 
 final class _ExportAssetDto {
-  const _ExportAssetDto({
-    required this.fileName,
-    required this.diskPath,
-  });
+  const _ExportAssetDto({required this.fileName, required this.diskPath});
 
   final String fileName;
   final String diskPath;
@@ -2130,10 +2140,7 @@ final class _StagedArchiveEntry {
 }
 
 final class _StagedImportPlan {
-  const _StagedImportPlan({
-    required this.folders,
-    required this.notebooks,
-  });
+  const _StagedImportPlan({required this.folders, required this.notebooks});
 
   final List<_ParsedFolderManifest> folders;
   final List<_ValidatedNotebookPackage> notebooks;

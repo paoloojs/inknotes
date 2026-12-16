@@ -58,30 +58,59 @@ enum PdfReadingFilter {
   /// Returns the 4x5 RGBA `ColorFilter.matrix` coefficients for screen-only
   /// PDF reading modes, or `null` for [PdfReadingFilter.original].
   List<double>? get colorMatrix => switch (this) {
-        PdfReadingFilter.original => null,
-        // Low-glare inverted dark slate: maps white (255) -> ~#1C222D and
-        // black (0) -> ~#E5E7EB so technical diagrams and text stay legible.
-        PdfReadingFilter.night => const <double>[
-            -0.82, 0.0, 0.0, 0.0, 232.0,
-            0.0, -0.80, 0.0, 0.0, 234.0,
-            0.0, 0.0, -0.76, 0.0, 238.0,
-            0.0, 0.0, 0.0, 1.0, 0.0,
-          ],
-        // Warm low-blue-light sepia paper tint preserving black text contrast.
-        PdfReadingFilter.sepia => const <double>[
-            0.96, 0.04, 0.0, 0.0, 6.0,
-            0.02, 0.91, 0.02, 0.0, 0.0,
-            0.0, 0.03, 0.77, 0.0, -4.0,
-            0.0, 0.0, 0.0, 1.0, 0.0,
-          ],
-      };
+    PdfReadingFilter.original => null,
+    // Low-glare inverted dark slate: maps white (255) -> ~#1C222D and
+    // black (0) -> ~#E5E7EB so technical diagrams and text stay legible.
+    PdfReadingFilter.night => const <double>[
+      -0.82,
+      0.0,
+      0.0,
+      0.0,
+      232.0,
+      0.0,
+      -0.80,
+      0.0,
+      0.0,
+      234.0,
+      0.0,
+      0.0,
+      -0.76,
+      0.0,
+      238.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+    ],
+    // Warm low-blue-light sepia paper tint preserving black text contrast.
+    PdfReadingFilter.sepia => const <double>[
+      0.96,
+      0.04,
+      0.0,
+      0.0,
+      6.0,
+      0.02,
+      0.91,
+      0.02,
+      0.0,
+      0.0,
+      0.0,
+      0.03,
+      0.77,
+      0.0,
+      -4.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+    ],
+  };
 }
 
 /// Scroll axis preference for navigating pages inside the editor.
-enum PageScrollDirection {
-  vertical,
-  horizontal,
-}
+enum PageScrollDirection { vertical, horizontal }
 
 /// Active interactive mode in the editor toolbar.
 enum EditorActiveMode {
@@ -140,10 +169,7 @@ enum PageBackground {
   cream(0xFFFBF5E6, isDark: false),
   dark(0xFF181C24, isDark: true);
 
-  const PageBackground(
-    this.colorArgb, {
-    required this.isDark,
-  });
+  const PageBackground(this.colorArgb, {required this.isDark});
 
   final int colorArgb;
   final bool isDark;
@@ -170,10 +196,7 @@ final class PageStyle {
   bool get isDark => background.isDark;
   int get backgroundColorArgb => background.colorArgb;
 
-  PageStyle copyWith({
-    PaperTemplate? template,
-    PageBackground? background,
-  }) =>
+  PageStyle copyWith({PaperTemplate? template, PageBackground? background}) =>
       PageStyle(
         template: template ?? this.template,
         background: background ?? this.background,
@@ -223,18 +246,17 @@ final class PenSlotConfig {
     bool? holdToShapeEnabled,
     double? streamline,
     List<int>? customColors,
-  }) =>
-      PenSlotConfig(
-        penMode: penMode ?? this.penMode,
-        colorArgb: colorArgb ?? this.colorArgb,
-        colorFollowsTheme: colorFollowsTheme ?? this.colorFollowsTheme,
-        width: width ?? this.width,
-        lineType: lineType ?? this.lineType,
-        pressureSensitivity: pressureSensitivity ?? this.pressureSensitivity,
-        holdToShapeEnabled: holdToShapeEnabled ?? this.holdToShapeEnabled,
-        streamline: streamline ?? this.streamline,
-        customColors: customColors ?? this.customColors,
-      );
+  }) => PenSlotConfig(
+    penMode: penMode ?? this.penMode,
+    colorArgb: colorArgb ?? this.colorArgb,
+    colorFollowsTheme: colorFollowsTheme ?? this.colorFollowsTheme,
+    width: width ?? this.width,
+    lineType: lineType ?? this.lineType,
+    pressureSensitivity: pressureSensitivity ?? this.pressureSensitivity,
+    holdToShapeEnabled: holdToShapeEnabled ?? this.holdToShapeEnabled,
+    streamline: streamline ?? this.streamline,
+    customColors: customColors ?? this.customColors,
+  );
 
   @override
   bool operator ==(Object other) {
@@ -258,16 +280,16 @@ final class PenSlotConfig {
 
   @override
   int get hashCode => Object.hash(
-        penMode,
-        colorArgb,
-        colorFollowsTheme,
-        width,
-        lineType,
-        pressureSensitivity,
-        holdToShapeEnabled,
-        streamline,
-        Object.hashAll(customColors),
-      );
+    penMode,
+    colorArgb,
+    colorFollowsTheme,
+    width,
+    lineType,
+    pressureSensitivity,
+    holdToShapeEnabled,
+    streamline,
+    Object.hashAll(customColors),
+  );
 }
 
 /// Immutable state for the editor toolbar and drawing preferences.
@@ -485,16 +507,16 @@ final class EditorToolState {
       activeMode.isPenTool || activeMode == EditorActiveMode.highlighter;
 
   int get activeColorArgb => switch (activeMode) {
-        EditorActiveMode.highlighter => highlighterColorArgb,
-        EditorActiveMode.shape => shapeColorArgb,
-        _ => penColorArgb,
-      };
+    EditorActiveMode.highlighter => highlighterColorArgb,
+    EditorActiveMode.shape => shapeColorArgb,
+    _ => penColorArgb,
+  };
 
   double get activeStrokeWidth => switch (activeMode) {
-        EditorActiveMode.highlighter => highlighterWidth,
-        EditorActiveMode.shape => shapeStrokeWidth,
-        _ => penWidth,
-      };
+    EditorActiveMode.highlighter => highlighterWidth,
+    EditorActiveMode.shape => shapeStrokeWidth,
+    _ => penWidth,
+  };
 
   StrokeStyle toStrokeStyle({EditorActiveMode? overrideMode}) {
     final mode = overrideMode ?? activeMode;
@@ -511,8 +533,7 @@ final class EditorToolState {
       EditorActiveMode.textBox ||
       EditorActiveMode.stickyNote ||
       EditorActiveMode.insertSpace ||
-      EditorActiveMode.studyTape =>
-        InkToolType.ballpoint,
+      EditorActiveMode.studyTape => InkToolType.ballpoint,
     };
 
     final isHighlighter = toolType == InkToolType.highlighter;
@@ -537,28 +558,28 @@ final class EditorToolState {
   }
 
   StrokeEraser toStrokeEraser() => StrokeEraser(
-        radius: eraserRadius,
-        eraseHighlightersOnly: eraseHighlightersOnly,
-      );
+    radius: eraserRadius,
+    eraseHighlightersOnly: eraseHighlightersOnly,
+  );
 
   /// Creates the active [EraserStrategy] matching [eraserMode].
   EraserStrategy toEraser() => switch (eraserMode) {
-        EraserMode.precision => PrecisionEraser(
-            radius: eraserRadius,
-            eraseHighlightersOnly: eraseHighlightersOnly,
-          ),
-        EraserMode.wholeStroke => toStrokeEraser(),
-      };
+    EraserMode.precision => PrecisionEraser(
+      radius: eraserRadius,
+      eraseHighlightersOnly: eraseHighlightersOnly,
+    ),
+    EraserMode.wholeStroke => toStrokeEraser(),
+  };
 
   /// Returns the current [LassoFilterConfig] for the Advanced Lasso engine.
   LassoFilterConfig toLassoFilterConfig() => LassoFilterConfig(
-        includeInk: lassoFilterInk,
-        includeShapes: lassoFilterShapes,
-        includeText: lassoFilterText,
-        includeImages: lassoFilterImages,
-        includeStickyNotes: lassoFilterStickyNotes,
-        fullSelectionOnly: lassoFullSelectionOnly,
-      );
+    includeInk: lassoFilterInk,
+    includeShapes: lassoFilterShapes,
+    includeText: lassoFilterText,
+    includeImages: lassoFilterImages,
+    includeStickyNotes: lassoFilterStickyNotes,
+    fullSelectionOnly: lassoFullSelectionOnly,
+  );
 
   EditorToolState copyWith({
     EditorActiveMode? activeMode,
@@ -618,80 +639,77 @@ final class EditorToolState {
     PdfReadingFilter? pdfReadingFilter,
     bool? showDiagnostics,
     AppLanguage? language,
-  }) =>
-      EditorToolState(
-        activeMode: activeMode ?? this.activeMode,
-        lastPenMode: lastPenMode ?? this.lastPenMode,
-        lastWritingMode: lastWritingMode ?? this.lastWritingMode,
-        penSlots: penSlots ?? this.penSlots,
-        activePenSlotIndex: activePenSlotIndex ?? this.activePenSlotIndex,
-        penColorArgb: penColorArgb ?? this.penColorArgb,
-        penColorFollowsTheme: penColorFollowsTheme ?? this.penColorFollowsTheme,
-        penLineType: penLineType ?? this.penLineType,
-        highlighterColorArgb: highlighterColorArgb ?? this.highlighterColorArgb,
-        highlighterCustomColors:
-            highlighterCustomColors ?? this.highlighterCustomColors,
-        penWidth: penWidth ?? this.penWidth,
-        highlighterWidth: highlighterWidth ?? this.highlighterWidth,
-        eraserMode: eraserMode ?? this.eraserMode,
-        eraserRadius: eraserRadius ?? this.eraserRadius,
-        eraseHighlightersOnly:
-            eraseHighlightersOnly ?? this.eraseHighlightersOnly,
-        eraserAutoDeselect: eraserAutoDeselect ?? this.eraserAutoDeselect,
-        lassoMode: lassoMode ?? this.lassoMode,
-        lassoFullSelectionOnly:
-            lassoFullSelectionOnly ?? this.lassoFullSelectionOnly,
-        lassoFilterInk: lassoFilterInk ?? this.lassoFilterInk,
-        lassoFilterShapes: lassoFilterShapes ?? this.lassoFilterShapes,
-        lassoFilterText: lassoFilterText ?? this.lassoFilterText,
-        lassoFilterImages: lassoFilterImages ?? this.lassoFilterImages,
-        lassoFilterStickyNotes:
-            lassoFilterStickyNotes ?? this.lassoFilterStickyNotes,
-        smoothing: smoothing ?? this.smoothing,
-        streamline: streamline ?? this.streamline,
-        pressureSensitivity: pressureSensitivity ?? this.pressureSensitivity,
-        simulatePressure: simulatePressure ?? this.simulatePressure,
-        scribbleToEraseEnabled:
-            scribbleToEraseEnabled ?? this.scribbleToEraseEnabled,
-        scribbleEraseShapesAndHighlighters:
-            scribbleEraseShapesAndHighlighters ??
-                this.scribbleEraseShapesAndHighlighters,
-        holdToShapeEnabled: holdToShapeEnabled ?? this.holdToShapeEnabled,
-        selectedShapeKind: selectedShapeKind ?? this.selectedShapeKind,
-        shapeColorArgb: shapeColorArgb ?? this.shapeColorArgb,
-        shapeColorFollowsTheme:
-            shapeColorFollowsTheme ?? this.shapeColorFollowsTheme,
-        shapeStrokeWidth: shapeStrokeWidth ?? this.shapeStrokeWidth,
-        shapeLineStyle: shapeLineStyle ?? this.shapeLineStyle,
-        shapeFillColorArgb: clearShapeFill
-            ? null
-            : (shapeFillColorArgb ?? this.shapeFillColorArgb),
-        shapeCustomColors: shapeCustomColors ?? this.shapeCustomColors,
-        cartesianAxesMode: cartesianAxesMode ?? this.cartesianAxesMode,
-        curlyBracketOrientation:
-            curlyBracketOrientation ?? this.curlyBracketOrientation,
-        polylineClosed: polylineClosed ?? this.polylineClosed,
-        selectedStickyColor: selectedStickyColor ?? this.selectedStickyColor,
-        scrollDirection: scrollDirection ?? this.scrollDirection,
-        pageLayoutMode: pageLayoutMode ?? this.pageLayoutMode,
-        rejectTouchForDrawing:
-            rejectTouchForDrawing ?? this.rejectTouchForDrawing,
-        stylusSideButtonAction:
-            stylusSideButtonAction ?? this.stylusSideButtonAction,
-        palmCooldownMs: palmCooldownMs ?? this.palmCooldownMs,
-        multiFingerUndoRedoEnabled:
-            multiFingerUndoRedoEnabled ?? this.multiFingerUndoRedoEnabled,
-        readOnlyMode: readOnlyMode ?? this.readOnlyMode,
-        lockZoom: lockZoom ?? this.lockZoom,
-        lockScrollAxisAtFitZoom:
-            lockScrollAxisAtFitZoom ?? this.lockScrollAxisAtFitZoom,
-        keepScreenOn: keepScreenOn ?? this.keepScreenOn,
-        paperTemplate: paperTemplate ?? this.paperTemplate,
-        pageBackground: pageBackground ?? this.pageBackground,
-        pdfReadingFilter: pdfReadingFilter ?? this.pdfReadingFilter,
-        showDiagnostics: showDiagnostics ?? this.showDiagnostics,
-        language: language ?? this.language,
-      );
+  }) => EditorToolState(
+    activeMode: activeMode ?? this.activeMode,
+    lastPenMode: lastPenMode ?? this.lastPenMode,
+    lastWritingMode: lastWritingMode ?? this.lastWritingMode,
+    penSlots: penSlots ?? this.penSlots,
+    activePenSlotIndex: activePenSlotIndex ?? this.activePenSlotIndex,
+    penColorArgb: penColorArgb ?? this.penColorArgb,
+    penColorFollowsTheme: penColorFollowsTheme ?? this.penColorFollowsTheme,
+    penLineType: penLineType ?? this.penLineType,
+    highlighterColorArgb: highlighterColorArgb ?? this.highlighterColorArgb,
+    highlighterCustomColors:
+        highlighterCustomColors ?? this.highlighterCustomColors,
+    penWidth: penWidth ?? this.penWidth,
+    highlighterWidth: highlighterWidth ?? this.highlighterWidth,
+    eraserMode: eraserMode ?? this.eraserMode,
+    eraserRadius: eraserRadius ?? this.eraserRadius,
+    eraseHighlightersOnly: eraseHighlightersOnly ?? this.eraseHighlightersOnly,
+    eraserAutoDeselect: eraserAutoDeselect ?? this.eraserAutoDeselect,
+    lassoMode: lassoMode ?? this.lassoMode,
+    lassoFullSelectionOnly:
+        lassoFullSelectionOnly ?? this.lassoFullSelectionOnly,
+    lassoFilterInk: lassoFilterInk ?? this.lassoFilterInk,
+    lassoFilterShapes: lassoFilterShapes ?? this.lassoFilterShapes,
+    lassoFilterText: lassoFilterText ?? this.lassoFilterText,
+    lassoFilterImages: lassoFilterImages ?? this.lassoFilterImages,
+    lassoFilterStickyNotes:
+        lassoFilterStickyNotes ?? this.lassoFilterStickyNotes,
+    smoothing: smoothing ?? this.smoothing,
+    streamline: streamline ?? this.streamline,
+    pressureSensitivity: pressureSensitivity ?? this.pressureSensitivity,
+    simulatePressure: simulatePressure ?? this.simulatePressure,
+    scribbleToEraseEnabled:
+        scribbleToEraseEnabled ?? this.scribbleToEraseEnabled,
+    scribbleEraseShapesAndHighlighters:
+        scribbleEraseShapesAndHighlighters ??
+        this.scribbleEraseShapesAndHighlighters,
+    holdToShapeEnabled: holdToShapeEnabled ?? this.holdToShapeEnabled,
+    selectedShapeKind: selectedShapeKind ?? this.selectedShapeKind,
+    shapeColorArgb: shapeColorArgb ?? this.shapeColorArgb,
+    shapeColorFollowsTheme:
+        shapeColorFollowsTheme ?? this.shapeColorFollowsTheme,
+    shapeStrokeWidth: shapeStrokeWidth ?? this.shapeStrokeWidth,
+    shapeLineStyle: shapeLineStyle ?? this.shapeLineStyle,
+    shapeFillColorArgb: clearShapeFill
+        ? null
+        : (shapeFillColorArgb ?? this.shapeFillColorArgb),
+    shapeCustomColors: shapeCustomColors ?? this.shapeCustomColors,
+    cartesianAxesMode: cartesianAxesMode ?? this.cartesianAxesMode,
+    curlyBracketOrientation:
+        curlyBracketOrientation ?? this.curlyBracketOrientation,
+    polylineClosed: polylineClosed ?? this.polylineClosed,
+    selectedStickyColor: selectedStickyColor ?? this.selectedStickyColor,
+    scrollDirection: scrollDirection ?? this.scrollDirection,
+    pageLayoutMode: pageLayoutMode ?? this.pageLayoutMode,
+    rejectTouchForDrawing: rejectTouchForDrawing ?? this.rejectTouchForDrawing,
+    stylusSideButtonAction:
+        stylusSideButtonAction ?? this.stylusSideButtonAction,
+    palmCooldownMs: palmCooldownMs ?? this.palmCooldownMs,
+    multiFingerUndoRedoEnabled:
+        multiFingerUndoRedoEnabled ?? this.multiFingerUndoRedoEnabled,
+    readOnlyMode: readOnlyMode ?? this.readOnlyMode,
+    lockZoom: lockZoom ?? this.lockZoom,
+    lockScrollAxisAtFitZoom:
+        lockScrollAxisAtFitZoom ?? this.lockScrollAxisAtFitZoom,
+    keepScreenOn: keepScreenOn ?? this.keepScreenOn,
+    paperTemplate: paperTemplate ?? this.paperTemplate,
+    pageBackground: pageBackground ?? this.pageBackground,
+    pdfReadingFilter: pdfReadingFilter ?? this.pdfReadingFilter,
+    showDiagnostics: showDiagnostics ?? this.showDiagnostics,
+    language: language ?? this.language,
+  );
 
   static bool _listEquals<T>(List<T> a, List<T> b) {
     if (identical(a, b)) return true;
@@ -766,63 +784,63 @@ final class EditorToolState {
 
   @override
   int get hashCode => Object.hashAll(<Object?>[
-        activeMode,
-        lastPenMode,
-        lastWritingMode,
-        Object.hashAll(penSlots),
-        activePenSlotIndex,
-        penColorArgb,
-        penColorFollowsTheme,
-        penLineType,
-        highlighterColorArgb,
-        Object.hashAll(highlighterCustomColors),
-        penWidth,
-        highlighterWidth,
-        eraserMode,
-        eraserRadius,
-        eraseHighlightersOnly,
-        eraserAutoDeselect,
-        lassoMode,
-        lassoFullSelectionOnly,
-        lassoFilterInk,
-        lassoFilterShapes,
-        lassoFilterText,
-        lassoFilterImages,
-        lassoFilterStickyNotes,
-        smoothing,
-        streamline,
-        pressureSensitivity,
-        simulatePressure,
-        scribbleToEraseEnabled,
-        scribbleEraseShapesAndHighlighters,
-        holdToShapeEnabled,
-        selectedShapeKind,
-        shapeColorArgb,
-        shapeColorFollowsTheme,
-        shapeStrokeWidth,
-        shapeLineStyle,
-        shapeFillColorArgb,
-        Object.hashAll(shapeCustomColors),
-        cartesianAxesMode,
-        curlyBracketOrientation,
-        polylineClosed,
-        selectedStickyColor,
-        scrollDirection,
-        pageLayoutMode,
-        rejectTouchForDrawing,
-        stylusSideButtonAction,
-        palmCooldownMs,
-        multiFingerUndoRedoEnabled,
-        readOnlyMode,
-        lockZoom,
-        lockScrollAxisAtFitZoom,
-        keepScreenOn,
-        paperTemplate,
-        pageBackground,
-        pdfReadingFilter,
-        showDiagnostics,
-        language,
-      ]);
+    activeMode,
+    lastPenMode,
+    lastWritingMode,
+    Object.hashAll(penSlots),
+    activePenSlotIndex,
+    penColorArgb,
+    penColorFollowsTheme,
+    penLineType,
+    highlighterColorArgb,
+    Object.hashAll(highlighterCustomColors),
+    penWidth,
+    highlighterWidth,
+    eraserMode,
+    eraserRadius,
+    eraseHighlightersOnly,
+    eraserAutoDeselect,
+    lassoMode,
+    lassoFullSelectionOnly,
+    lassoFilterInk,
+    lassoFilterShapes,
+    lassoFilterText,
+    lassoFilterImages,
+    lassoFilterStickyNotes,
+    smoothing,
+    streamline,
+    pressureSensitivity,
+    simulatePressure,
+    scribbleToEraseEnabled,
+    scribbleEraseShapesAndHighlighters,
+    holdToShapeEnabled,
+    selectedShapeKind,
+    shapeColorArgb,
+    shapeColorFollowsTheme,
+    shapeStrokeWidth,
+    shapeLineStyle,
+    shapeFillColorArgb,
+    Object.hashAll(shapeCustomColors),
+    cartesianAxesMode,
+    curlyBracketOrientation,
+    polylineClosed,
+    selectedStickyColor,
+    scrollDirection,
+    pageLayoutMode,
+    rejectTouchForDrawing,
+    stylusSideButtonAction,
+    palmCooldownMs,
+    multiFingerUndoRedoEnabled,
+    readOnlyMode,
+    lockZoom,
+    lockScrollAxisAtFitZoom,
+    keepScreenOn,
+    paperTemplate,
+    pageBackground,
+    pdfReadingFilter,
+    showDiagnostics,
+    language,
+  ]);
 
   static const List<int> penPalette = <int>[
     0xFF1A1D24, // Ink Black

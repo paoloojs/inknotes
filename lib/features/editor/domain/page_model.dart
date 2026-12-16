@@ -32,15 +32,14 @@ final class EditorPageSession {
     Iterable<Stroke> initialStrokes = const <Stroke>[],
     Iterable<PageObject> initialObjects = const <PageObject>[],
     PageCacheBudget? cacheBudget,
-  })  : style = style ??
-            PageStyle(template: template ?? PaperTemplate.dotted),
-        canvasController = CanvasController(
-          pageWidth: width,
-          pageHeight: height,
-          initialStrokes: initialStrokes,
-          cacheBudget: cacheBudget,
-        ),
-        _objects = List<PageObject>.of(initialObjects) {
+  }) : style = style ?? PageStyle(template: template ?? PaperTemplate.dotted),
+       canvasController = CanvasController(
+         pageWidth: width,
+         pageHeight: height,
+         initialStrokes: initialStrokes,
+         cacheBudget: cacheBudget,
+       ),
+       _objects = List<PageObject>.of(initialObjects) {
     final bridge = canvasController.pageObjects;
     bridge.shapeTargetsProvider = () => _objects
         .whereType<ShapePageObject>()
@@ -159,11 +158,11 @@ final class EditorPageSession {
   }
 
   PageSidecarData toSidecarData() => PageSidecarData(
-        objects: List<PageObject>.of(_objects),
-        rotationQuarterTurns: rotationQuarterTurns % 4,
-        isBookmarked: isBookmarked,
-        outlineTitle: hasOutlineTitle ? outlineTitle!.trim() : null,
-      );
+    objects: List<PageObject>.of(_objects),
+    rotationQuarterTurns: rotationQuarterTurns % 4,
+    isBookmarked: isBookmarked,
+    outlineTitle: hasOutlineTitle ? outlineTitle!.trim() : null,
+  );
 
   /// Hydrates a lazily-loaded page from disk (`.ink` + `.json` sidecar) without
   /// pushing to Undo history or losing any concurrent in-memory edits.

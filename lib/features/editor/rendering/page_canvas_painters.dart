@@ -47,12 +47,12 @@ final class CommittedInkPainter extends CustomPainter {
     this.useRasterCache = false,
     this.allowZoomReschedule = true,
   }) : super(
-          repaint: Listenable.merge(<Listenable>[
-            controller.committedLayerVersion,
-            controller.spaceCutActiveListenable,
-            if (useRasterCache) controller.inkCache.strokeRasterCache,
-          ]),
-        );
+         repaint: Listenable.merge(<Listenable>[
+           controller.committedLayerVersion,
+           controller.spaceCutActiveListenable,
+           if (useRasterCache) controller.inkCache.strokeRasterCache,
+         ]),
+       );
 
   final CanvasController controller;
   final bool isDarkBackground;
@@ -139,8 +139,7 @@ final class CommittedInkPainter extends CustomPainter {
         );
       }
     }
-    if (layer == CommittedInkLayer.all ||
-        layer == CommittedInkLayer.pensOnly) {
+    if (layer == CommittedInkLayer.all || layer == CommittedInkLayer.pensOnly) {
       final penImg = snapshot.pensImage;
       if (penImg != null) {
         final srcRect = ui.Rect.fromLTWH(
@@ -189,10 +188,10 @@ final class ViewportTransformPainter extends CustomPainter {
     required this.child,
     Listenable? childRepaint,
   }) : super(
-          repaint: childRepaint == null
-              ? viewport
-              : Listenable.merge(<Listenable>[viewport, childRepaint]),
-        );
+         repaint: childRepaint == null
+             ? viewport
+             : Listenable.merge(<Listenable>[viewport, childRepaint]),
+       );
 
   final ViewportController viewport;
   final CustomPainter child;
@@ -641,10 +640,22 @@ final class ActiveOverlayPainter extends CustomPainter {
 
   static Float64List _transform2DToMatrix4(Transform2D t) =>
       Float64List.fromList(<double>[
-        t.a, t.b, 0.0, 0.0,
-        t.c, t.d, 0.0, 0.0,
-        0.0, 0.0, 1.0, 0.0,
-        t.tx, t.ty, 0.0, 1.0,
+        t.a,
+        t.b,
+        0.0,
+        0.0,
+        t.c,
+        t.d,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        t.tx,
+        t.ty,
+        0.0,
+        1.0,
       ]);
 
   static void _drawRotationHandle(
@@ -888,7 +899,7 @@ final class ActiveOverlayPainter extends CustomPainter {
 /// `MaskFilter.blur` passes.
 final class LaserOverlayPainter extends CustomPainter {
   LaserOverlayPainter({required this.controller})
-      : super(repaint: controller.laserLayerListenable);
+    : super(repaint: controller.laserLayerListenable);
 
   final CanvasController controller;
 
@@ -949,8 +960,7 @@ final class LaserOverlayPainter extends CustomPainter {
           const Color(0xFFFF3B30),
           Colors.white,
           t * 0.58,
-        )!
-            .withValues(alpha: (t * 0.96).clamp(0.0, 1.0))
+        )!.withValues(alpha: (t * 0.96).clamp(0.0, 1.0))
         ..strokeWidth = 2.0 + 1.8 * t;
       canvas.drawPath(bucketPaths[b], innerCorePaint);
     }
@@ -963,12 +973,14 @@ final class LaserOverlayPainter extends CustomPainter {
       canvas.drawCircle(
         tipOffset,
         9.0 * tipLife,
-        Paint()..color = const Color(0xFFFF1E1E).withValues(alpha: tipLife * 0.24),
+        Paint()
+          ..color = const Color(0xFFFF1E1E).withValues(alpha: tipLife * 0.24),
       );
       canvas.drawCircle(
         tipOffset,
         5.2 * tipLife,
-        Paint()..color = const Color(0xFFFF2D2D).withValues(alpha: tipLife * 0.55),
+        Paint()
+          ..color = const Color(0xFFFF2D2D).withValues(alpha: tipLife * 0.55),
       );
       canvas.drawCircle(
         tipOffset,

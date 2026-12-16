@@ -7,10 +7,7 @@ import '../../domain/stylus_gesture_policy.dart';
 /// Compact non-interactive floating pill indicating when a stylus side-button
 /// or eraser-tail latch is temporarily overriding the active editor tool.
 class StylusLatchBadge extends StatelessWidget {
-  const StylusLatchBadge({
-    super.key,
-    required this.activeLatch,
-  });
+  const StylusLatchBadge({super.key, required this.activeLatch});
 
   final ValueListenable<StylusSideButtonAction?> activeLatch;
 

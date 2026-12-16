@@ -34,10 +34,7 @@ class EraserVectorIcon extends StatelessWidget {
 }
 
 class _EraserVectorIconPainter extends CustomPainter {
-  const _EraserVectorIconPainter({
-    required this.color,
-    this.accentColor,
-  });
+  const _EraserVectorIconPainter({required this.color, this.accentColor});
 
   final Color color;
   final Color? accentColor;
@@ -210,8 +207,8 @@ class EraserSettingsPopover extends StatelessWidget {
                             accentColor: modeAccent,
                             selected:
                                 (state.eraserRadius - sizePresets[i].radius)
-                                        .abs() <
-                                    1.5,
+                                    .abs() <
+                                1.5,
                             onTap: () =>
                                 notifier.setEraserRadius(sizePresets[i].radius),
                           ),
@@ -320,7 +317,8 @@ class EraserSettingsPopover extends StatelessWidget {
                           borderRadius: BorderRadius.circular(11),
                           border: Border.all(
                             color: canClearPage
-                                ? const Color(0xFFEF4444).withValues(alpha: 0.45)
+                                ? const Color(0xFFEF4444)
+                                      .withValues(alpha: 0.45)
                                 : const Color(0xFF2F3A4E),
                           ),
                         ),
@@ -355,7 +353,7 @@ class EraserSettingsPopover extends StatelessWidget {
                                 fontSize: 10.5,
                                 color: canClearPage
                                     ? const Color(0xFFFCA5A5)
-                                        .withValues(alpha: 0.85)
+                                          .withValues(alpha: 0.85)
                                     : const Color(0xFF64748B),
                               ),
                             ),

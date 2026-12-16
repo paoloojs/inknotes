@@ -39,8 +39,9 @@ import 'golden_test_harness.dart';
 
 void main() {
   group('STEM rendering & Library UI goldens', () {
-    testWidgets('renders STEM LaTeX equation blocks with InkNotesMath',
-        (tester) async {
+    testWidgets('renders STEM LaTeX equation blocks with InkNotesMath', (
+      tester,
+    ) async {
       const surfaceSize = Size(520.0, 220.0);
       configureGoldenSurface(tester, surfaceSize);
 
@@ -59,8 +60,7 @@ void main() {
             y: 16.0,
             width: 472.0,
             height: 92.0,
-            latex:
-                r'\int_{-\infty}^{\infty} e^{-\alpha x^2}\,dx = \sqrt{\frac{\pi}{\alpha}}',
+            latex: r'\int_{-\infty}^{\infty} e^{-\alpha x^2}\,dx = \sqrt{\frac{\pi}{\alpha}}',
             colorArgb: 0xFF0F172A,
             colorFollowsTheme: false,
             fontSizePt: 26.0,
@@ -71,7 +71,8 @@ void main() {
             y: 118.0,
             width: 472.0,
             height: 82.0,
-            latex: r'\nabla \times \vec{E} = -\frac{\partial \vec{B}}{\partial t}',
+            latex:
+                r'\nabla \times \vec{E} = -\frac{\partial \vec{B}}{\partial t}',
             colorArgb: 0xFF1D4ED8,
             colorFollowsTheme: false,
             fontSizePt: 24.0,
@@ -119,8 +120,9 @@ void main() {
       );
     });
 
-    testWidgets('renders LibraryScreen empty state deterministically',
-        (tester) async {
+    testWidgets('renders LibraryScreen empty state deterministically', (
+      tester,
+    ) async {
       const surfaceSize = Size(960.0, 640.0);
       configureGoldenSurface(tester, surfaceSize);
 
@@ -133,9 +135,7 @@ void main() {
             currentNotebooksProvider.overrideWith(
               (ref) => Stream<List<Notebook>>.value(const <Notebook>[]),
             ),
-            favoritesCountProvider.overrideWith(
-              (ref) => Stream<int>.value(0),
-            ),
+            favoritesCountProvider.overrideWith((ref) => Stream<int>.value(0)),
             trashItemsProvider.overrideWith(
               (ref) => Stream<List<TrashItem>>.value(const <TrashItem>[]),
             ),
@@ -162,8 +162,9 @@ void main() {
       );
     });
 
-    testWidgets('renders NotebookCard with deterministic metadata and cover',
-        (tester) async {
+    testWidgets('renders NotebookCard with deterministic metadata and cover', (
+      tester,
+    ) async {
       const surfaceSize = Size(280.0, 275.0);
       configureGoldenSurface(tester, surfaceSize);
 

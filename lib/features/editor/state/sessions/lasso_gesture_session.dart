@@ -10,12 +10,7 @@ import '../canvas_host.dart';
 import '../tools/lasso_selection_controller.dart';
 import 'gesture_session.dart';
 
-enum _LassoSubState {
-  draw,
-  drag,
-  resize,
-  rotate,
-}
+enum _LassoSubState { draw, drag, resize, rotate }
 
 /// Ephemeral gesture session for Advanced Lasso interactions:
 /// Freehand/Rectangular/Tap selection drawing and interactive Drag, Corner
@@ -48,10 +43,7 @@ final class LassoGestureSession implements GestureSession {
       }
 
       if (currentSel.bounds.inflate(8.0).contains(startPos)) {
-        _beginTransform(
-          subState: _LassoSubState.drag,
-          pagePos: startPos,
-        );
+        _beginTransform(subState: _LassoSubState.drag, pagePos: startPos);
         return;
       }
     }
@@ -157,8 +149,9 @@ final class LassoGestureSession implements GestureSession {
       case _LassoSubState.rotate:
         CrossPageLassoRegistry.clearDragState(host);
         if (_transformOriginalObjects.isNotEmpty) {
-          host.pageObjects.onUpdateObjectsForLasso
-              ?.call(_transformOriginalObjects);
+          host.pageObjects.onUpdateObjectsForLasso?.call(
+            _transformOriginalObjects,
+          );
         }
         _hiddenStrokeIds.clear();
         _transformOriginalStrokes = const <Stroke>[];
@@ -237,7 +230,8 @@ final class LassoGestureSession implements GestureSession {
 
   void _finishDraw() {
     final start = _drawStartPos;
-    final wasTap = _maxDragDistSq <
+    final wasTap =
+        _maxDragDistSq <
         AdvancedLassoEngine.tapSlopPt * AdvancedLassoEngine.tapSlopPt;
 
     if (wasTap && start != null) {
@@ -365,7 +359,8 @@ final class LassoGestureSession implements GestureSession {
     if (subState == _LassoSubState.drag &&
         (origStrokes.isNotEmpty || origObjects.isNotEmpty)) {
       final binding = CrossPageLassoRegistry.bindingFor(host);
-      final transferred = binding?.onResolveDropTransfer?.call(
+      final transferred =
+          binding?.onResolveDropTransfer?.call(
             initialBounds: initialBounds,
             dragDelta: delta,
             originalStrokes: origStrokes,
@@ -390,7 +385,8 @@ final class LassoGestureSession implements GestureSession {
       }
     }
 
-    final isIdentity = (effectiveMatrix.a - 1.0).abs() < 1e-4 &&
+    final isIdentity =
+        (effectiveMatrix.a - 1.0).abs() < 1e-4 &&
         effectiveMatrix.b.abs() < 1e-4 &&
         effectiveMatrix.c.abs() < 1e-4 &&
         (effectiveMatrix.d - 1.0).abs() < 1e-4 &&

@@ -92,12 +92,7 @@ List<StrokePoint> _randomTrajectory({
     final pressure = varyingPressure
         ? (0.15 + 0.80 * rng.nextDouble()).clamp(0.10, 0.98)
         : 0.5;
-    return StrokePoint(
-      x: x,
-      y: y,
-      pressure: pressure,
-      timestampMicros: ts,
-    );
+    return StrokePoint(x: x, y: y, pressure: pressure, timestampMicros: ts);
   });
 }
 
@@ -195,7 +190,8 @@ void main() {
                   _expectOutlineExact(
                     t2,
                     t1,
-                    label: '${styleEntry.key}/trial$trial/i=$i tail idempotence',
+                    label:
+                        '${styleEntry.key}/trial$trial/i=$i tail idempotence',
                   );
 
                   // Calling finish() mid-stroke must also be idempotent and
@@ -265,129 +261,125 @@ void main() {
       }
     }
 
-    test(
-      'single finalized sample trap: tail()/finish() do not leak _velocities[0] backfill',
-      () {
-        const style = StrokeStyle(
-          toolType: InkToolType.fountainPen,
-          colorArgb: 0xFF1A1D24,
-          baseWidth: 3.4,
-          smoothing: 0.35,
-          streamline: 0.0,
-          simulatePressure: true,
-        );
+    test('single finalized sample trap: tail()/finish() do not leak _velocities[0] backfill', () {
+      const style = StrokeStyle(
+        toolType: InkToolType.fountainPen,
+        colorArgb: 0xFF1A1D24,
+        baseWidth: 3.4,
+        smoothing: 0.35,
+        streamline: 0.0,
+        simulatePressure: true,
+      );
 
-        // Constant pressure -> velocity directly drives simulated pressure and
-        // radii, so any leaked _velocities[0] backfill changes sample 0's radius.
-        final points = <StrokePoint>[
-          const StrokePoint(x: 10, y: 10, pressure: 0.5, timestampMicros: 0),
-          // Fast jump at point 1 -> provisional tail yields a high velocity for idx 1.
-          const StrokePoint(x: 34, y: 12, pressure: 0.5, timestampMicros: 8000),
-          // Then point 2 alters Catmull-Rom tangent/step lengths so real finalized
-          // point 1 differs from the provisional lerp point 1.
-          const StrokePoint(x: 36, y: 40, pressure: 0.5, timestampMicros: 40000),
-          for (var i = 3; i < 60; i++)
-            StrokePoint(
-              x: 36.0 + i * 5.0,
-              y: 40.0 + math.sin(i * 0.3) * 18.0,
-              pressure: 0.5,
-              timestampMicros: 40000 + (i - 2) * 8333,
-            ),
-        ];
+      // Constant pressure -> velocity directly drives simulated pressure and
+      // radii, so any leaked _velocities[0] backfill changes sample 0's radius.
+      final points = <StrokePoint>[
+        const StrokePoint(x: 10, y: 10, pressure: 0.5, timestampMicros: 0),
+        // Fast jump at point 1 -> provisional tail yields a high velocity for idx 1.
+        const StrokePoint(x: 34, y: 12, pressure: 0.5, timestampMicros: 8000),
+        // Then point 2 alters Catmull-Rom tangent/step lengths so real finalized
+        // point 1 differs from the provisional lerp point 1.
+        const StrokePoint(x: 36, y: 40, pressure: 0.5, timestampMicros: 40000),
+        for (var i = 3; i < 60; i++)
+          StrokePoint(
+            x: 36.0 + i * 5.0,
+            y: 40.0 + math.sin(i * 0.3) * 18.0,
+            pressure: 0.5,
+            timestampMicros: 40000 + (i - 2) * 8333,
+          ),
+      ];
 
-        final ref = IncrementalStrokeOutlineBuilder(style);
-        final probed = IncrementalStrokeOutlineBuilder(style);
+      final ref = IncrementalStrokeOutlineBuilder(style);
+      final probed = IncrementalStrokeOutlineBuilder(style);
 
-        for (var i = 0; i < points.length; i++) {
-          ref.add(points[i]);
-          probed.add(points[i]);
-          if (i <= 4) {
-            // Exercise tail() and finish() while only 1 finalized sample exists.
-            final t1 = probed.tail();
-            final t2 = probed.tail();
-            _expectOutlineExact(t2, t1, label: 'i=$i repeated tail()');
-            probed.finish();
-          }
+      for (var i = 0; i < points.length; i++) {
+        ref.add(points[i]);
+        probed.add(points[i]);
+        if (i <= 4) {
+          // Exercise tail() and finish() while only 1 finalized sample exists.
+          final t1 = probed.tail();
+          final t2 = probed.tail();
+          _expectOutlineExact(t2, t1, label: 'i=$i repeated tail()');
+          probed.finish();
         }
+      }
 
-        expect(probed.settledSampleCount, equals(ref.settledSampleCount));
-        _expectVec2ListExact(
-          probed.settledLeftChain,
-          ref.settledLeftChain,
-          label: 'settledLeftChain',
-        );
-        _expectVec2ListExact(
-          probed.settledRightChain,
-          ref.settledRightChain,
-          label: 'settledRightChain',
-        );
-        _expectChunksExact(
-          probed.finalizedChunks,
-          ref.finalizedChunks,
-          label: 'finalizedChunks',
-        );
-        _expectOutlineExact(probed.finish(), ref.finish(), label: 'finish()');
-      },
-    );
+      expect(probed.settledSampleCount, equals(ref.settledSampleCount));
+      _expectVec2ListExact(
+        probed.settledLeftChain,
+        ref.settledLeftChain,
+        label: 'settledLeftChain',
+      );
+      _expectVec2ListExact(
+        probed.settledRightChain,
+        ref.settledRightChain,
+        label: 'settledRightChain',
+      );
+      _expectChunksExact(
+        probed.finalizedChunks,
+        ref.finalizedChunks,
+        label: 'finalizedChunks',
+      );
+      _expectOutlineExact(probed.finish(), ref.finish(), label: 'finish()');
+    });
 
-    test(
-      'pre-latch trap (< 12 points): speculative constant-pressure latch does not stick when varying pressure arrives later',
-      () {
-        const style = StrokeStyle(
-          toolType: InkToolType.brushPen,
-          colorArgb: 0xFFDC2626,
-          baseWidth: 4.5,
-          smoothing: 0.35,
-          streamline: 0.0,
-          simulatePressure: true,
-        );
+    test('pre-latch trap (< 12 points): speculative constant-pressure latch does not stick when varying pressure arrives later', () {
+      const style = StrokeStyle(
+        toolType: InkToolType.brushPen,
+        colorArgb: 0xFFDC2626,
+        baseWidth: 4.5,
+        smoothing: 0.35,
+        streamline: 0.0,
+        simulatePressure: true,
+      );
 
-        // First 6 points have constant pressure 0.5 (would look constant if
-        // latched early), then points 6..11 vary strongly so the true causal
-        // latch at kPressureLatchPoints=12 must resolve as hardware pressure.
-        final points = <StrokePoint>[
-          for (var i = 0; i < 80; i++)
-            StrokePoint(
-              x: 20.0 + i * 6.0,
-              y: 100.0 + math.sin(i * 0.25) * 28.0,
-              pressure: i < 6
-                  ? 0.5
-                  : (0.15 + 0.80 * (0.5 + 0.5 * math.sin(i * 0.7)))
-                      .clamp(0.10, 0.98),
-              timestampMicros: i * 8333,
-            ),
-        ];
+      // First 6 points have constant pressure 0.5 (would look constant if
+      // latched early), then points 6..11 vary strongly so the true causal
+      // latch at kPressureLatchPoints=12 must resolve as hardware pressure.
+      final points = <StrokePoint>[
+        for (var i = 0; i < 80; i++)
+          StrokePoint(
+            x: 20.0 + i * 6.0,
+            y: 100.0 + math.sin(i * 0.25) * 28.0,
+            pressure: i < 6
+                ? 0.5
+                : (0.15 + 0.80 * (0.5 + 0.5 * math.sin(i * 0.7))).clamp(
+                    0.10,
+                    0.98,
+                  ),
+            timestampMicros: i * 8333,
+          ),
+      ];
 
-        final ref = IncrementalStrokeOutlineBuilder(style);
-        final probed = IncrementalStrokeOutlineBuilder(style);
+      final ref = IncrementalStrokeOutlineBuilder(style);
+      final probed = IncrementalStrokeOutlineBuilder(style);
 
-        for (var i = 0; i < points.length; i++) {
-          ref.add(points[i]);
-          probed.add(points[i]);
-          if (i < IncrementalStrokeOutlineBuilder.kPressureLatchPoints) {
-            probed.tail();
-            probed.finish();
-          }
+      for (var i = 0; i < points.length; i++) {
+        ref.add(points[i]);
+        probed.add(points[i]);
+        if (i < IncrementalStrokeOutlineBuilder.kPressureLatchPoints) {
+          probed.tail();
+          probed.finish();
         }
+      }
 
-        expect(probed.settledSampleCount, equals(ref.settledSampleCount));
-        _expectVec2ListExact(
-          probed.settledLeftChain,
-          ref.settledLeftChain,
-          label: 'settledLeftChain',
-        );
-        _expectVec2ListExact(
-          probed.settledRightChain,
-          ref.settledRightChain,
-          label: 'settledRightChain',
-        );
-        _expectChunksExact(
-          probed.finalizedChunks,
-          ref.finalizedChunks,
-          label: 'finalizedChunks',
-        );
-        _expectOutlineExact(probed.finish(), ref.finish(), label: 'finish()');
-      },
-    );
+      expect(probed.settledSampleCount, equals(ref.settledSampleCount));
+      _expectVec2ListExact(
+        probed.settledLeftChain,
+        ref.settledLeftChain,
+        label: 'settledLeftChain',
+      );
+      _expectVec2ListExact(
+        probed.settledRightChain,
+        ref.settledRightChain,
+        label: 'settledRightChain',
+      );
+      _expectChunksExact(
+        probed.finalizedChunks,
+        ref.finalizedChunks,
+        label: 'finalizedChunks',
+      );
+      _expectOutlineExact(probed.finish(), ref.finish(), label: 'finish()');
+    });
   });
 }

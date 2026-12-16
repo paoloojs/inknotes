@@ -22,17 +22,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 Stroke _makeStroke(String id, {double x0 = 20, double y0 = 30}) => Stroke(
-      id: id,
-      style: const StrokeStyle(
-        toolType: InkToolType.fountainPen,
-        colorArgb: 0xFF1A1D24,
-        baseWidth: 2.5,
-      ),
-      points: [
-        StrokePoint(x: x0, y: y0, pressure: 0.5),
-        StrokePoint(x: x0 + 80, y: y0 + 40, pressure: 0.8),
-      ],
-    );
+  id: id,
+  style: const StrokeStyle(
+    toolType: InkToolType.fountainPen,
+    colorArgb: 0xFF1A1D24,
+    baseWidth: 2.5,
+  ),
+  points: [
+    StrokePoint(x: x0, y: y0, pressure: 0.5),
+    StrokePoint(x: x0 + 80, y: y0 + 40, pressure: 0.8),
+  ],
+);
 
 void _seedLegacySchema(dynamic rawDb, {required int version}) {
   final ts = DateTime.utc(2026, 1, 15, 10, 0).millisecondsSinceEpoch ~/ 1000;
@@ -187,8 +187,9 @@ void main() {
             NativeDatabase(
               dbFile,
               setup: (rawDb) {
-                final uv = rawDb.select('PRAGMA user_version;').first.values.first
-                    as int;
+                final uv =
+                    rawDb.select('PRAGMA user_version;').first.values.first
+                        as int;
                 if (uv == 0) {
                   _seedLegacySchema(rawDb, version: startVersion);
                 }
@@ -203,7 +204,9 @@ void main() {
           final pages = await db.select(db.pages).get();
 
           // Verify user_version is now 4.
-          final uvRow = await db.customSelect('PRAGMA user_version;').getSingle();
+          final uvRow = await db
+              .customSelect('PRAGMA user_version;')
+              .getSingle();
           expect(uvRow.data.values.first, 4);
 
           // Verify all valid folders & notebooks survived and dangling refs were sanitized.
@@ -214,8 +217,9 @@ void main() {
           });
           final childFolder = folders.firstWhere((f) => f.id == 'f-child');
           expect(childFolder.parentId, 'f-root');
-          final danglingFolder =
-              folders.firstWhere((f) => f.id == 'f-dangling');
+          final danglingFolder = folders.firstWhere(
+            (f) => f.id == 'f-dangling',
+          );
           expect(danglingFolder.parentId, isNull);
 
           expect(notebooks.map((n) => n.id).toSet(), {
@@ -246,25 +250,30 @@ void main() {
                 "SELECT name FROM sqlite_master WHERE type = 'index';",
               )
               .get();
-          final indexNames =
-              indexRows.map((r) => r.read<String>('name')).toSet();
+          final indexNames = indexRows
+              .map((r) => r.read<String>('name'))
+              .toSet();
           expect(indexNames, contains('idx_pages_notebook_order'));
           expect(indexNames, contains('idx_notebooks_folder'));
           expect(indexNames, contains('idx_folders_parent'));
 
           // Verify PRAGMA foreign_key_check returns 0 violations.
-          final fkViolations =
-              await db.customSelect('PRAGMA foreign_key_check;').get();
+          final fkViolations = await db
+              .customSelect('PRAGMA foreign_key_check;')
+              .get();
           expect(fkViolations, isEmpty);
 
           // Verify live FK constraints are active on the migrated tables.
           await expectLater(
-            db.into(db.pages).insert(
+            db
+                .into(db.pages)
+                .insert(
                   PagesCompanion.insert(
                     id: 'pg-bad',
                     notebookId: 'nb-does-not-exist',
                     pageIndex: 0,
-                    inkFileRelPath: 'notebooks/nb-does-not-exist/pages/pg-bad.ink',
+                    inkFileRelPath:
+                        'notebooks/nb-does-not-exist/pages/pg-bad.ink',
                     createdAt: DateTime.now(),
                     updatedAt: DateTime.now(),
                   ),
@@ -299,89 +308,88 @@ void main() {
       }
     });
 
-    test(
-      'enforces FK on insert, cascades page deletion, and sets folder refs to NULL',
-      () async {
-        // Confirm PRAGMA foreign_keys = ON.
-        final fkPragma =
-            await db.customSelect('PRAGMA foreign_keys;').getSingle();
-        expect(fkPragma.data.values.first, 1);
+    test('enforces FK on insert, cascades page deletion, and sets folder refs to NULL', () async {
+      // Confirm PRAGMA foreign_keys = ON.
+      final fkPragma = await db
+          .customSelect('PRAGMA foreign_keys;')
+          .getSingle();
+      expect(fkPragma.data.values.first, 1);
 
-        // Confirm indexes exist on fresh create too.
-        final indexRows = await db
-            .customSelect(
-              "SELECT name FROM sqlite_master WHERE type = 'index';",
-            )
-            .get();
-        final indexNames = indexRows.map((r) => r.read<String>('name')).toSet();
-        expect(indexNames, contains('idx_pages_notebook_order'));
-        expect(indexNames, contains('idx_notebooks_folder'));
-        expect(indexNames, contains('idx_folders_parent'));
+      // Confirm indexes exist on fresh create too.
+      final indexRows = await db
+          .customSelect("SELECT name FROM sqlite_master WHERE type = 'index';")
+          .get();
+      final indexNames = indexRows.map((r) => r.read<String>('name')).toSet();
+      expect(indexNames, contains('idx_pages_notebook_order'));
+      expect(indexNames, contains('idx_notebooks_folder'));
+      expect(indexNames, contains('idx_folders_parent'));
 
-        // 1. Inserting a page referencing a non-existent notebook fails with SQLite FK error.
-        await expectLater(
-          db.into(db.pages).insert(
-                PagesCompanion.insert(
-                  id: 'orphan-page',
-                  notebookId: 'non-existent-notebook',
-                  pageIndex: 0,
-                  inkFileRelPath:
-                      'notebooks/non-existent-notebook/pages/orphan-page.ink',
-                  createdAt: DateTime.now(),
-                  updatedAt: DateTime.now(),
-                ),
+      // 1. Inserting a page referencing a non-existent notebook fails with SQLite FK error.
+      await expectLater(
+        db
+            .into(db.pages)
+            .insert(
+              PagesCompanion.insert(
+                id: 'orphan-page',
+                notebookId: 'non-existent-notebook',
+                pageIndex: 0,
+                inkFileRelPath:
+                    'notebooks/non-existent-notebook/pages/orphan-page.ink',
+                createdAt: DateTime.now(),
+                updatedAt: DateTime.now(),
               ),
-          throwsA(
-            predicate<Object>(
-              (e) => e.toString().toUpperCase().contains('FOREIGN KEY'),
             ),
+        throwsA(
+          predicate<Object>(
+            (e) => e.toString().toUpperCase().contains('FOREIGN KEY'),
           ),
-        );
+        ),
+      );
 
-        // 2. Deleting a folder sets child folder parent_id and child notebook folder_id to NULL.
-        final parentFolder = await repo.createFolder(name: 'Parent');
-        final childFolder = await repo.createFolder(
-          name: 'Child',
-          parentId: parentFolder.id,
-        );
-        final nb = await repo.createNotebook(
-          title: 'Signals & Systems',
-          folderId: parentFolder.id,
-        );
-        expect((await repo.getActivePages(nb.id)).length, 1);
+      // 2. Deleting a folder sets child folder parent_id and child notebook folder_id to NULL.
+      final parentFolder = await repo.createFolder(name: 'Parent');
+      final childFolder = await repo.createFolder(
+        name: 'Child',
+        parentId: parentFolder.id,
+      );
+      final nb = await repo.createNotebook(
+        title: 'Signals & Systems',
+        folderId: parentFolder.id,
+      );
+      expect((await repo.getActivePages(nb.id)).length, 1);
 
-        // Direct SQL delete of parent folder triggers ON DELETE SET NULL.
-        await (db.delete(db.folders)
-              ..where((f) => f.id.equals(parentFolder.id)))
-            .go();
+      // Direct SQL delete of parent folder triggers ON DELETE SET NULL.
+      await (db.delete(
+        db.folders,
+      )..where((f) => f.id.equals(parentFolder.id))).go();
 
-        final reloadedChildFolder = await repo.getFolder(childFolder.id);
-        expect(reloadedChildFolder, isNotNull);
-        expect(reloadedChildFolder!.parentId, isNull);
+      final reloadedChildFolder = await repo.getFolder(childFolder.id);
+      expect(reloadedChildFolder, isNotNull);
+      expect(reloadedChildFolder!.parentId, isNull);
 
-        final reloadedNb = await repo.getNotebook(nb.id);
-        expect(reloadedNb, isNotNull);
-        expect(reloadedNb!.folderId, isNull);
+      final reloadedNb = await repo.getNotebook(nb.id);
+      expect(reloadedNb, isNotNull);
+      expect(reloadedNb!.folderId, isNull);
 
-        // 3. Upserting an existing notebook preserves its pages (no accidental cascade).
-        await repo.upsertNotebookRecord(
-          reloadedNb.copyWith(title: 'Signals & Systems (Updated)'),
-        );
-        expect((await repo.getActivePages(nb.id)).length, 1);
+      // 3. Upserting an existing notebook preserves its pages (no accidental cascade).
+      await repo.upsertNotebookRecord(
+        reloadedNb.copyWith(title: 'Signals & Systems (Updated)'),
+      );
+      expect((await repo.getActivePages(nb.id)).length, 1);
 
-        // 4. Direct delete of parent notebook cascades to its pages (ON DELETE CASCADE).
-        await (db.delete(db.notebooks)..where((n) => n.id.equals(nb.id))).go();
-        final pagesAfterCascade = await (db.select(db.pages)
-              ..where((pg) => pg.notebookId.equals(nb.id)))
-            .get();
-        expect(pagesAfterCascade, isEmpty);
+      // 4. Direct delete of parent notebook cascades to its pages (ON DELETE CASCADE).
+      await (db.delete(db.notebooks)..where((n) => n.id.equals(nb.id))).go();
+      final pagesAfterCascade = await (db.select(
+        db.pages,
+      )..where((pg) => pg.notebookId.equals(nb.id))).get();
+      expect(pagesAfterCascade, isEmpty);
 
-        // Zero FK violations overall.
-        final fkViolations =
-            await db.customSelect('PRAGMA foreign_key_check;').get();
-        expect(fkViolations, isEmpty);
-      },
-    );
+      // Zero FK violations overall.
+      final fkViolations = await db
+          .customSelect('PRAGMA foreign_key_check;')
+          .get();
+      expect(fkViolations, isEmpty);
+    });
   });
 
   group('LibraryIntegrityService scan() & non-destructive repair()', () {
@@ -394,8 +402,9 @@ void main() {
     late LibraryIntegrityService integrity;
 
     setUp(() async {
-      tempRoot =
-          await Directory.systemTemp.createTemp('ink_notes_integrity_test_');
+      tempRoot = await Directory.systemTemp.createTemp(
+        'ink_notes_integrity_test_',
+      );
       dirs = AppDirectories(overrideRootDir: tempRoot);
       final dbFile = await dirs.databaseFile();
       db = LocalDatabase.forTesting(NativeDatabase(dbFile));
@@ -421,253 +430,235 @@ void main() {
       }
     });
 
-    test(
-      'clean healthy library (including trashed notebook, sidecar assets, and .bak) reports 0 issues',
-      () async {
-        final folder = await repo.createFolder(name: 'STEM');
-        final activeNb = await repo.createNotebook(
-          title: 'Active Notebook',
-          folderId: folder.id,
-        );
-        final activePage = (await repo.getActivePages(activeNb.id)).single;
+    test('clean healthy library (including trashed notebook, sidecar assets, and .bak) reports 0 issues', () async {
+      final folder = await repo.createFolder(name: 'STEM');
+      final activeNb = await repo.createNotebook(
+        title: 'Active Notebook',
+        folderId: folder.id,
+      );
+      final activePage = (await repo.getActivePages(activeNb.id)).single;
 
-        // Save strokes twice so both `.ink` and `.ink.bak` exist.
-        await repo.savePageInk(
-          notebookId: activeNb.id,
-          pageId: activePage.id,
-          strokes: [_makeStroke('s1')],
-        );
-        await repo.savePageInk(
-          notebookId: activeNb.id,
-          pageId: activePage.id,
-          strokes: [_makeStroke('s1'), _makeStroke('s2', x0: 40)],
-        );
+      // Save strokes twice so both `.ink` and `.ink.bak` exist.
+      await repo.savePageInk(
+        notebookId: activeNb.id,
+        pageId: activePage.id,
+        strokes: [_makeStroke('s1')],
+      );
+      await repo.savePageInk(
+        notebookId: activeNb.id,
+        pageId: activePage.id,
+        strokes: [_makeStroke('s1'), _makeStroke('s2', x0: 40)],
+      );
 
-        // Save session metadata and an image asset referenced by sidecar JSON.
-        await storage.saveLastOpenedPageIndex(activeNb.id, 0);
-        final externalImg = File(p.join(tempRoot.path, 'diagram.png'));
-        await externalImg.writeAsBytes(const <int>[137, 80, 78, 71], flush: true);
-        final assetRel = await repo.copyImageForNotebook(
-          notebookId: activeNb.id,
-          sourceImagePath: externalImg.path,
-        );
-        await repo.savePageSidecar(
-          notebookId: activeNb.id,
-          pageId: activePage.id,
-          data: PageSidecarData(
-            objects: [
-              ImagePageObject(
-                id: 'img-1',
-                x: 10,
-                y: 10,
-                width: 100,
-                height: 80,
-                imageRelPath: assetRel,
-              ),
-            ],
-          ),
-        );
+      // Save session metadata and an image asset referenced by sidecar JSON.
+      await storage.saveLastOpenedPageIndex(activeNb.id, 0);
+      final externalImg = File(p.join(tempRoot.path, 'diagram.png'));
+      await externalImg.writeAsBytes(const <int>[137, 80, 78, 71], flush: true);
+      final assetRel = await repo.copyImageForNotebook(
+        notebookId: activeNb.id,
+        sourceImagePath: externalImg.path,
+      );
+      await repo.savePageSidecar(
+        notebookId: activeNb.id,
+        pageId: activePage.id,
+        data: PageSidecarData(
+          objects: [
+            ImagePageObject(
+              id: 'img-1',
+              x: 10,
+              y: 10,
+              width: 100,
+              height: 80,
+              imageRelPath: assetRel,
+            ),
+          ],
+        ),
+      );
 
-        // Create a second notebook with valid ink and move it to Trash.
-        final trashedNb = await repo.createNotebook(title: 'Trashed Notes');
-        final trashedPage = (await repo.getActivePages(trashedNb.id)).single;
-        await repo.savePageInk(
-          notebookId: trashedNb.id,
-          pageId: trashedPage.id,
-          strokes: [_makeStroke('trashed-s1')],
-        );
-        await repo.softDeleteNotebook(trashedNb.id);
+      // Create a second notebook with valid ink and move it to Trash.
+      final trashedNb = await repo.createNotebook(title: 'Trashed Notes');
+      final trashedPage = (await repo.getActivePages(trashedNb.id)).single;
+      await repo.savePageInk(
+        notebookId: trashedNb.id,
+        pageId: trashedPage.id,
+        strokes: [_makeStroke('trashed-s1')],
+      );
+      await repo.softDeleteNotebook(trashedNb.id);
 
-        final report = await integrity.scan();
-        expect(report.isHealthy, isTrue);
-        expect(report.hasIssues, isFalse);
-        expect(report.totalIssues, 0);
-        expect(report.checkedFolders, 1);
-        expect(report.checkedNotebooks, 2);
-        expect(report.checkedPages, 2);
-        expect(report.missingFiles, isEmpty);
-        expect(report.orphanFiles, isEmpty);
-        expect(report.recoverableCorruptPages, isEmpty);
-        expect(report.unrecoverableCorruptPages, isEmpty);
-      },
-    );
+      final report = await integrity.scan();
+      expect(report.isHealthy, isTrue);
+      expect(report.hasIssues, isFalse);
+      expect(report.totalIssues, 0);
+      expect(report.checkedFolders, 1);
+      expect(report.checkedNotebooks, 2);
+      expect(report.checkedPages, 2);
+      expect(report.missingFiles, isEmpty);
+      expect(report.orphanFiles, isEmpty);
+      expect(report.recoverableCorruptPages, isEmpty);
+      expect(report.unrecoverableCorruptPages, isEmpty);
+    });
 
-    test(
-      'detects missing .ink and missing source.pdf without deleting DB records on repair',
-      () async {
-        final nb = await repo.createNotebook(title: 'Missing Ink NB');
-        final page = (await repo.getActivePages(nb.id)).single;
-        // Never wrote `.ink` -> missing `.ink`.
-        // Also attach a sourcePdfRelPath pointing to a nonexistent PDF.
-        final pdfRel = PageStorageService.relativeSourcePdfPath(nb.id);
-        await (db.update(db.notebooks)..where((n) => n.id.equals(nb.id))).write(
-          NotebooksCompanion(sourcePdfRelPath: drift.Value(pdfRel)),
-        );
+    test('detects missing .ink and missing source.pdf without deleting DB records on repair', () async {
+      final nb = await repo.createNotebook(title: 'Missing Ink NB');
+      final page = (await repo.getActivePages(nb.id)).single;
+      // Never wrote `.ink` -> missing `.ink`.
+      // Also attach a sourcePdfRelPath pointing to a nonexistent PDF.
+      final pdfRel = PageStorageService.relativeSourcePdfPath(nb.id);
+      await (db.update(db.notebooks)..where((n) => n.id.equals(nb.id))).write(
+        NotebooksCompanion(sourcePdfRelPath: drift.Value(pdfRel)),
+      );
 
-        final report = await integrity.scan();
-        expect(report.hasIssues, isTrue);
-        expect(report.hasRepairableIssues, isFalse);
-        expect(report.missingFiles.length, 2);
-        expect(
-          report.missingFiles.map((m) => m.kind).toSet(),
-          {MissingFileKind.pageInk, MissingFileKind.sourcePdf},
-        );
-        expect(
-          report.missingFiles
-              .firstWhere((m) => m.kind == MissingFileKind.pageInk)
-              .pageId,
-          page.id,
-        );
+      final report = await integrity.scan();
+      expect(report.hasIssues, isTrue);
+      expect(report.hasRepairableIssues, isFalse);
+      expect(report.missingFiles.length, 2);
+      expect(report.missingFiles.map((m) => m.kind).toSet(), {
+        MissingFileKind.pageInk,
+        MissingFileKind.sourcePdf,
+      });
+      expect(
+        report.missingFiles
+            .firstWhere((m) => m.kind == MissingFileKind.pageInk)
+            .pageId,
+        page.id,
+      );
 
-        // Repair must remain non-destructive and keep DB rows intact.
-        final repairResult = await integrity.repair(report: report);
-        expect(repairResult.totalRepaired, 0);
-        expect(repairResult.unresolvedMissingFiles.length, 2);
-        expect(await repo.getNotebook(nb.id), isNotNull);
-        expect((await repo.getActivePages(nb.id)).length, 1);
-      },
-    );
+      // Repair must remain non-destructive and keep DB rows intact.
+      final repairResult = await integrity.repair(report: report);
+      expect(repairResult.totalRepaired, 0);
+      expect(repairResult.unresolvedMissingFiles.length, 2);
+      expect(await repo.getNotebook(nb.id), isNotNull);
+      expect((await repo.getActivePages(nb.id)).length, 1);
+    });
 
-    test(
-      'detects orphan files and moves them non-destructively to quarantine preserving content',
-      () async {
-        final nb = await repo.createNotebook(title: 'Clean NB');
-        final page = (await repo.getActivePages(nb.id)).single;
-        await repo.savePageInk(
-          notebookId: nb.id,
-          pageId: page.id,
-          strokes: [_makeStroke('keep-me')],
-        );
+    test('detects orphan files and moves them non-destructively to quarantine preserving content', () async {
+      final nb = await repo.createNotebook(title: 'Clean NB');
+      final page = (await repo.getActivePages(nb.id)).single;
+      await repo.savePageInk(
+        notebookId: nb.id,
+        pageId: page.id,
+        strokes: [_makeStroke('keep-me')],
+      );
 
-        // Create two orphan files inside notebooks/:
-        // 1) Stray file inside an unknown notebook folder
-        final orphanDir = Directory(
-          p.join((await dirs.notebooksDir()).path, 'ghost-notebook', 'pages'),
-        );
-        await orphanDir.create(recursive: true);
-        final orphan1 = File(p.join(orphanDir.path, 'stray-page.ink'));
-        const orphan1Payload = 'preserved orphan payload #1';
-        await orphan1.writeAsString(orphan1Payload, flush: true);
+      // Create two orphan files inside notebooks/:
+      // 1) Stray file inside an unknown notebook folder
+      final orphanDir = Directory(
+        p.join((await dirs.notebooksDir()).path, 'ghost-notebook', 'pages'),
+      );
+      await orphanDir.create(recursive: true);
+      final orphan1 = File(p.join(orphanDir.path, 'stray-page.ink'));
+      const orphan1Payload = 'preserved orphan payload #1';
+      await orphan1.writeAsString(orphan1Payload, flush: true);
 
-        // 2) Unreferenced asset inside an active notebook's assets/ folder
-        final assetsDir = await dirs.notebookAssetsDir(nb.id);
-        final orphan2 = File(p.join(assetsDir.path, 'unused-photo.png'));
-        const orphan2Payload = <int>[1, 2, 3, 4, 5, 6, 7];
-        await orphan2.writeAsBytes(orphan2Payload, flush: true);
+      // 2) Unreferenced asset inside an active notebook's assets/ folder
+      final assetsDir = await dirs.notebookAssetsDir(nb.id);
+      final orphan2 = File(p.join(assetsDir.path, 'unused-photo.png'));
+      const orphan2Payload = <int>[1, 2, 3, 4, 5, 6, 7];
+      await orphan2.writeAsBytes(orphan2Payload, flush: true);
 
-        final scanBefore = await integrity.scan();
-        expect(scanBefore.orphanFiles.length, 2);
-        expect(scanBefore.hasRepairableIssues, isTrue);
+      final scanBefore = await integrity.scan();
+      expect(scanBefore.orphanFiles.length, 2);
+      expect(scanBefore.hasRepairableIssues, isTrue);
 
-        final repairResult = await integrity.repair(report: scanBefore);
-        expect(repairResult.hasErrors, isFalse);
-        expect(repairResult.quarantinedOrphans.length, 2);
-        expect(repairResult.quarantineDirectoryPath, isNotNull);
+      final repairResult = await integrity.repair(report: scanBefore);
+      expect(repairResult.hasErrors, isFalse);
+      expect(repairResult.quarantinedOrphans.length, 2);
+      expect(repairResult.quarantineDirectoryPath, isNotNull);
 
-        // Original locations are gone, quarantined files exist with identical content.
-        expect(await orphan1.exists(), isFalse);
-        expect(await orphan2.exists(), isFalse);
+      // Original locations are gone, quarantined files exist with identical content.
+      expect(await orphan1.exists(), isFalse);
+      expect(await orphan2.exists(), isFalse);
 
-        final q1 = repairResult.quarantinedOrphans.firstWhere(
-          (r) => r.originalRelativePath.endsWith('stray-page.ink'),
-        );
-        expect(await File(q1.quarantinedPath).readAsString(), orphan1Payload);
-        expect(
-          p.isWithin(
-            p.join(tempRoot.path, 'quarantine'),
-            q1.quarantinedPath,
-          ),
-          isTrue,
-        );
+      final q1 = repairResult.quarantinedOrphans.firstWhere(
+        (r) => r.originalRelativePath.endsWith('stray-page.ink'),
+      );
+      expect(await File(q1.quarantinedPath).readAsString(), orphan1Payload);
+      expect(
+        p.isWithin(p.join(tempRoot.path, 'quarantine'), q1.quarantinedPath),
+        isTrue,
+      );
 
-        final q2 = repairResult.quarantinedOrphans.firstWhere(
-          (r) => r.originalRelativePath.endsWith('unused-photo.png'),
-        );
-        expect(await File(q2.quarantinedPath).readAsBytes(), orphan2Payload);
+      final q2 = repairResult.quarantinedOrphans.firstWhere(
+        (r) => r.originalRelativePath.endsWith('unused-photo.png'),
+      );
+      expect(await File(q2.quarantinedPath).readAsBytes(), orphan2Payload);
 
-        // Re-scanning after repair reports 0 issues.
-        final scanAfter = await integrity.scan();
-        expect(scanAfter.isHealthy, isTrue);
-        expect(scanAfter.orphanFiles, isEmpty);
-      },
-    );
+      // Re-scanning after repair reports 0 issues.
+      final scanAfter = await integrity.scan();
+      expect(scanAfter.isHealthy, isTrue);
+      expect(scanAfter.orphanFiles, isEmpty);
+    });
 
-    test(
-      'detects corrupt .ink with valid .bak, quarantines corrupt file, and restores readable strokes',
-      () async {
-        final nb = await repo.createNotebook(title: 'Recoverable NB');
-        final page = (await repo.getActivePages(nb.id)).single;
+    test('detects corrupt .ink with valid .bak, quarantines corrupt file, and restores readable strokes', () async {
+      final nb = await repo.createNotebook(title: 'Recoverable NB');
+      final page = (await repo.getActivePages(nb.id)).single;
 
-        // First save writes primary `.ink`; second save creates `.ink.bak` with v1 strokes.
-        await repo.savePageInk(
-          notebookId: nb.id,
-          pageId: page.id,
-          strokes: [_makeStroke('v1-backup-stroke', x0: 15, y0: 25)],
-        );
-        await repo.savePageInk(
-          notebookId: nb.id,
-          pageId: page.id,
-          strokes: [_makeStroke('v2-primary-stroke', x0: 50, y0: 60)],
-        );
+      // First save writes primary `.ink`; second save creates `.ink.bak` with v1 strokes.
+      await repo.savePageInk(
+        notebookId: nb.id,
+        pageId: page.id,
+        strokes: [_makeStroke('v1-backup-stroke', x0: 15, y0: 25)],
+      );
+      await repo.savePageInk(
+        notebookId: nb.id,
+        pageId: page.id,
+        strokes: [_makeStroke('v2-primary-stroke', x0: 50, y0: 60)],
+      );
 
-        // Corrupt primary `.ink` on disk while leaving `.ink.bak` intact.
-        final inkFile = await storage.resolveFile(page.inkFileRelPath);
-        const corruptBytes = <int>[0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x42];
-        await inkFile.writeAsBytes(corruptBytes, flush: true);
+      // Corrupt primary `.ink` on disk while leaving `.ink.bak` intact.
+      final inkFile = await storage.resolveFile(page.inkFileRelPath);
+      const corruptBytes = <int>[0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x42];
+      await inkFile.writeAsBytes(corruptBytes, flush: true);
 
-        final scanBefore = await integrity.scan();
-        expect(scanBefore.recoverableCorruptPages.length, 1);
-        expect(scanBefore.unrecoverableCorruptPages, isEmpty);
-        expect(scanBefore.recoverableCorruptPages.single.pageId, page.id);
-        expect(scanBefore.recoverableCorruptPages.single.hasValidBackup, isTrue);
+      final scanBefore = await integrity.scan();
+      expect(scanBefore.recoverableCorruptPages.length, 1);
+      expect(scanBefore.unrecoverableCorruptPages, isEmpty);
+      expect(scanBefore.recoverableCorruptPages.single.pageId, page.id);
+      expect(scanBefore.recoverableCorruptPages.single.hasValidBackup, isTrue);
 
-        final repairResult = await integrity.repair(report: scanBefore);
-        expect(repairResult.hasErrors, isFalse);
-        expect(repairResult.restoredPages.length, 1);
-        final restored = repairResult.restoredPages.single;
-        expect(restored.pageId, page.id);
-        expect(restored.quarantinedCorruptPath, isNotNull);
-        expect(
-          await File(restored.quarantinedCorruptPath!).readAsBytes(),
-          equals(corruptBytes),
-        );
+      final repairResult = await integrity.repair(report: scanBefore);
+      expect(repairResult.hasErrors, isFalse);
+      expect(repairResult.restoredPages.length, 1);
+      final restored = repairResult.restoredPages.single;
+      expect(restored.pageId, page.id);
+      expect(restored.quarantinedCorruptPath, isNotNull);
+      expect(
+        await File(restored.quarantinedCorruptPath!).readAsBytes(),
+        equals(corruptBytes),
+      );
 
-        // Page strokes now decode cleanly from the restored `.bak` payload.
-        final reloadedStrokes = await repo.loadPageInk(page);
-        expect(reloadedStrokes.map((s) => s.id).toList(), ['v1-backup-stroke']);
+      // Page strokes now decode cleanly from the restored `.bak` payload.
+      final reloadedStrokes = await repo.loadPageInk(page);
+      expect(reloadedStrokes.map((s) => s.id).toList(), ['v1-backup-stroke']);
 
-        // Subsequent scan is completely healthy (`.corrupt.<ts>` is not flagged as orphan).
-        final scanAfter = await integrity.scan();
-        expect(scanAfter.isHealthy, isTrue);
-        expect(scanAfter.totalIssues, 0);
-      },
-    );
+      // Subsequent scan is completely healthy (`.corrupt.<ts>` is not flagged as orphan).
+      final scanAfter = await integrity.scan();
+      expect(scanAfter.isHealthy, isTrue);
+      expect(scanAfter.totalIssues, 0);
+    });
 
-    test(
-      'detects corrupt .ink without valid .bak as unrecoverable and leaves file untouched on repair',
-      () async {
-        final nb = await repo.createNotebook(title: 'Unrecoverable NB');
-        final page = (await repo.getActivePages(nb.id)).single;
-        final inkFile = await storage.resolveFile(page.inkFileRelPath);
-        await inkFile.parent.create(recursive: true);
+    test('detects corrupt .ink without valid .bak as unrecoverable and leaves file untouched on repair', () async {
+      final nb = await repo.createNotebook(title: 'Unrecoverable NB');
+      final page = (await repo.getActivePages(nb.id)).single;
+      final inkFile = await storage.resolveFile(page.inkFileRelPath);
+      await inkFile.parent.create(recursive: true);
 
-        const corruptBytes = <int>[0x10, 0x20, 0x30, 0x40];
-        await inkFile.writeAsBytes(corruptBytes, flush: true);
+      const corruptBytes = <int>[0x10, 0x20, 0x30, 0x40];
+      await inkFile.writeAsBytes(corruptBytes, flush: true);
 
-        final scanBefore = await integrity.scan();
-        expect(scanBefore.recoverableCorruptPages, isEmpty);
-        expect(scanBefore.unrecoverableCorruptPages.length, 1);
-        expect(scanBefore.unrecoverableCorruptPages.single.pageId, page.id);
-        expect(scanBefore.hasRepairableIssues, isFalse);
+      final scanBefore = await integrity.scan();
+      expect(scanBefore.recoverableCorruptPages, isEmpty);
+      expect(scanBefore.unrecoverableCorruptPages.length, 1);
+      expect(scanBefore.unrecoverableCorruptPages.single.pageId, page.id);
+      expect(scanBefore.hasRepairableIssues, isFalse);
 
-        final repairResult = await integrity.repair(report: scanBefore);
-        expect(repairResult.totalRepaired, 0);
-        expect(repairResult.unrecoverableCorruptPages.length, 1);
-        // Corrupt file must NOT be deleted or destroyed when no valid backup exists.
-        expect(await inkFile.exists(), isTrue);
-        expect(await inkFile.readAsBytes(), equals(corruptBytes));
-      },
-    );
+      final repairResult = await integrity.repair(report: scanBefore);
+      expect(repairResult.totalRepaired, 0);
+      expect(repairResult.unrecoverableCorruptPages.length, 1);
+      // Corrupt file must NOT be deleted or destroyed when no valid backup exists.
+      expect(await inkFile.exists(), isTrue);
+      expect(await inkFile.readAsBytes(), equals(corruptBytes));
+    });
   });
 
   group('SettingsDialog Verify & Repair Library UI', () {
@@ -745,7 +736,11 @@ void main() {
             strokes: [_makeStroke('ui-primary-stroke')],
           );
           final inkFile = await storage.resolveFile(page.inkFileRelPath);
-          await inkFile.writeAsBytes(const <int>[0xFF, 0xEE, 0xDD], flush: true);
+          await inkFile.writeAsBytes(const <int>[
+            0xFF,
+            0xEE,
+            0xDD,
+          ], flush: true);
 
           final strayFile = File(
             p.join((await dirs.notebooksDir()).path, 'stray_orphan.bin'),
@@ -776,7 +771,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final verifyBtn = find.byKey(const Key('settings_verify_library_button'));
+        final verifyBtn = find.byKey(
+          const Key('settings_verify_library_button'),
+        );
         expect(verifyBtn, findsOneWidget);
         await tester.ensureVisible(verifyBtn);
         await tester.pumpAndSettle();
@@ -793,7 +790,9 @@ void main() {
           find.byKey(const Key('settings_integrity_status_banner')),
           findsOneWidget,
         );
-        final repairBtn = find.byKey(const Key('settings_repair_library_button'));
+        final repairBtn = find.byKey(
+          const Key('settings_repair_library_button'),
+        );
         expect(repairBtn, findsOneWidget);
         await tester.ensureVisible(repairBtn);
         await tester.pump();
@@ -869,7 +868,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final verifyBtn = find.byKey(const Key('settings_verify_library_button'));
+        final verifyBtn = find.byKey(
+          const Key('settings_verify_library_button'),
+        );
         await tester.ensureVisible(verifyBtn);
         await tester.pumpAndSettle();
 
@@ -943,136 +944,127 @@ void main() {
       },
     );
 
-    test(
-      'rejects and discards a corrupt backup even when SQLite 3 header bytes are valid',
-      () async {
-        final dbFile = await dirs.databaseFile();
-        final interceptor = _FailingVacuumInterceptor();
-        final db = LocalDatabase.forTesting(
-          NativeDatabase(dbFile).interceptWith(interceptor),
-        );
-        addTearDown(db.close);
+    test('rejects and discards a corrupt backup even when SQLite 3 header bytes are valid', () async {
+      final dbFile = await dirs.databaseFile();
+      final interceptor = _FailingVacuumInterceptor();
+      final db = LocalDatabase.forTesting(
+        NativeDatabase(dbFile).interceptWith(interceptor),
+      );
+      addTearDown(db.close);
 
-        // Touch the DB so schema is initialized, then point backupService at
-        // a separate directory whose library.sqlite has a valid 16-byte
-        // "SQLite format 3\0" header followed by corrupt garbage bytes.
-        await db.select(db.notebooks).get();
+      // Touch the DB so schema is initialized, then point backupService at
+      // a separate directory whose library.sqlite has a valid 16-byte
+      // "SQLite format 3\0" header followed by corrupt garbage bytes.
+      await db.select(db.notebooks).get();
 
-        final corruptRoot = await Directory.systemTemp.createTemp(
-          'ink_notes_corrupt_backup_src_',
-        );
-        addTearDown(() async {
-          if (await corruptRoot.exists()) {
-            await corruptRoot.delete(recursive: true);
-          }
-        });
-        final corruptDirs = AppDirectories(overrideRootDir: corruptRoot);
-        final corruptSourceFile = await corruptDirs.databaseFile();
-        await corruptSourceFile.parent.create(recursive: true);
-
-        final sqliteHeaderBytes = <int>[
-          ...utf8.encode('SQLite format 3'),
-          0x00,
-        ];
-        final corruptPayload = <int>[
-          ...sqliteHeaderBytes,
-          ...List<int>.filled(4096 - sqliteHeaderBytes.length, 0xA5),
-        ];
-        await corruptSourceFile.writeAsBytes(corruptPayload, flush: true);
-
-        // Also plant a corrupt pre-existing snapshot with a valid SQLite header
-        // inside backupsDir to verify listValidBackups() rejects it too.
-        final backupsDir = await corruptDirs.backupsDir();
-        final plantedCorrupt = File(
-          p.join(backupsDir.path, 'library_backup_1700000000000.sqlite'),
-        );
-        await plantedCorrupt.writeAsBytes(corruptPayload, flush: true);
-
-        final backupService = DatabaseBackupService(
-          database: db,
-          directories: corruptDirs,
-          clock: () => DateTime.utc(2026, 12, 8, 10, 5, 0),
-          logService: logService,
-        );
-
-        // 1. Direct validation & listing reject the header-valid corrupt file.
-        expect(await backupService.validateBackupFile(plantedCorrupt), isFalse);
-        expect(await backupService.listValidBackups(), isEmpty);
-
-        // 2. End-to-end backup creation falls back to copying corruptSourceFile,
-        //    fails PRAGMA quick_check, deletes the temp file, and returns null.
-        final created = await backupService.createBackupIfDue(force: true);
-        expect(created, isNull);
-        expect(interceptor.walCheckpointCalled, isTrue);
-
-        // Verify no new .sqlite or .tmp file remains in backupsDir (and no lock).
-        final remainingNames = await backupsDir
-            .list()
-            .where((e) => e is File)
-            .map((e) => p.basename(e.path))
-            .toList();
-        expect(remainingNames, ['library_backup_1700000000000.sqlite']);
-
-        // Verify quick_check failure was logged to LocalLogService.
-        final logs = await logService.readLogs();
-        expect(logs, contains('DatabaseBackupService'));
-        expect(logs.toLowerCase(), contains('quickcheck'));
-      },
-    );
-
-    test(
-      'runs PRAGMA wal_checkpoint(TRUNCATE) before fallback file copy when VACUUM INTO fails',
-      () async {
-        final dbFile = await dirs.databaseFile();
-        final interceptor = _FailingVacuumInterceptor();
-        final db = LocalDatabase.forTesting(
-          NativeDatabase(
-            dbFile,
-            setup: (rawDb) {
-              rawDb.execute('PRAGMA journal_mode = WAL;');
-            },
-          ).interceptWith(interceptor),
-        );
-        addTearDown(db.close);
-
-        final storage = PageStorageService(directories: dirs);
-        final repo = LibraryRepository(database: db, storage: storage);
-        final createdNb = await repo.createNotebook(
-          title: 'WAL Checkpointed Notebook',
-        );
-
-        final backupService = DatabaseBackupService(
-          database: db,
-          directories: dirs,
-          clock: () => DateTime.utc(2026, 12, 8, 10, 10, 0),
-          logService: logService,
-        );
-
-        final backup = await backupService.createBackupIfDue(force: true);
-        expect(interceptor.walCheckpointCalled, isTrue);
-        expect(backup, isNotNull);
-        expect(await backup!.file.exists(), isTrue);
-
-        // Open the fallback backup snapshot independently and verify the
-        // WAL-committed notebook row was flushed into the copied snapshot.
-        final verifyExecutor = NativeDatabase(
-          backup.file,
-          enableMigrations: false,
-          cachePreparedStatements: false,
-          setup: (rawDb) => rawDb.execute('PRAGMA query_only = ON;'),
-        );
-        try {
-          await verifyExecutor.ensureOpen(_TestReadOnlyUser());
-          final rows = await verifyExecutor.runSelect(
-            'SELECT id FROM notebooks;',
-            const <Object?>[],
-          );
-          expect(rows.map((r) => r['id']), contains(createdNb.id));
-        } finally {
-          await verifyExecutor.close();
+      final corruptRoot = await Directory.systemTemp.createTemp(
+        'ink_notes_corrupt_backup_src_',
+      );
+      addTearDown(() async {
+        if (await corruptRoot.exists()) {
+          await corruptRoot.delete(recursive: true);
         }
-      },
-    );
+      });
+      final corruptDirs = AppDirectories(overrideRootDir: corruptRoot);
+      final corruptSourceFile = await corruptDirs.databaseFile();
+      await corruptSourceFile.parent.create(recursive: true);
+
+      final sqliteHeaderBytes = <int>[...utf8.encode('SQLite format 3'), 0x00];
+      final corruptPayload = <int>[
+        ...sqliteHeaderBytes,
+        ...List<int>.filled(4096 - sqliteHeaderBytes.length, 0xA5),
+      ];
+      await corruptSourceFile.writeAsBytes(corruptPayload, flush: true);
+
+      // Also plant a corrupt pre-existing snapshot with a valid SQLite header
+      // inside backupsDir to verify listValidBackups() rejects it too.
+      final backupsDir = await corruptDirs.backupsDir();
+      final plantedCorrupt = File(
+        p.join(backupsDir.path, 'library_backup_1700000000000.sqlite'),
+      );
+      await plantedCorrupt.writeAsBytes(corruptPayload, flush: true);
+
+      final backupService = DatabaseBackupService(
+        database: db,
+        directories: corruptDirs,
+        clock: () => DateTime.utc(2026, 12, 8, 10, 5, 0),
+        logService: logService,
+      );
+
+      // 1. Direct validation & listing reject the header-valid corrupt file.
+      expect(await backupService.validateBackupFile(plantedCorrupt), isFalse);
+      expect(await backupService.listValidBackups(), isEmpty);
+
+      // 2. End-to-end backup creation falls back to copying corruptSourceFile,
+      //    fails PRAGMA quick_check, deletes the temp file, and returns null.
+      final created = await backupService.createBackupIfDue(force: true);
+      expect(created, isNull);
+      expect(interceptor.walCheckpointCalled, isTrue);
+
+      // Verify no new .sqlite or .tmp file remains in backupsDir (and no lock).
+      final remainingNames = await backupsDir
+          .list()
+          .where((e) => e is File)
+          .map((e) => p.basename(e.path))
+          .toList();
+      expect(remainingNames, ['library_backup_1700000000000.sqlite']);
+
+      // Verify quick_check failure was logged to LocalLogService.
+      final logs = await logService.readLogs();
+      expect(logs, contains('DatabaseBackupService'));
+      expect(logs.toLowerCase(), contains('quickcheck'));
+    });
+
+    test('runs PRAGMA wal_checkpoint(TRUNCATE) before fallback file copy when VACUUM INTO fails', () async {
+      final dbFile = await dirs.databaseFile();
+      final interceptor = _FailingVacuumInterceptor();
+      final db = LocalDatabase.forTesting(
+        NativeDatabase(
+          dbFile,
+          setup: (rawDb) {
+            rawDb.execute('PRAGMA journal_mode = WAL;');
+          },
+        ).interceptWith(interceptor),
+      );
+      addTearDown(db.close);
+
+      final storage = PageStorageService(directories: dirs);
+      final repo = LibraryRepository(database: db, storage: storage);
+      final createdNb = await repo.createNotebook(
+        title: 'WAL Checkpointed Notebook',
+      );
+
+      final backupService = DatabaseBackupService(
+        database: db,
+        directories: dirs,
+        clock: () => DateTime.utc(2026, 12, 8, 10, 10, 0),
+        logService: logService,
+      );
+
+      final backup = await backupService.createBackupIfDue(force: true);
+      expect(interceptor.walCheckpointCalled, isTrue);
+      expect(backup, isNotNull);
+      expect(await backup!.file.exists(), isTrue);
+
+      // Open the fallback backup snapshot independently and verify the
+      // WAL-committed notebook row was flushed into the copied snapshot.
+      final verifyExecutor = NativeDatabase(
+        backup.file,
+        enableMigrations: false,
+        cachePreparedStatements: false,
+        setup: (rawDb) => rawDb.execute('PRAGMA query_only = ON;'),
+      );
+      try {
+        await verifyExecutor.ensureOpen(_TestReadOnlyUser());
+        final rows = await verifyExecutor.runSelect(
+          'SELECT id FROM notebooks;',
+          const <Object?>[],
+        );
+        expect(rows.map((r) => r['id']), contains(createdNb.id));
+      } finally {
+        await verifyExecutor.close();
+      }
+    });
 
     test(
       'rejects a real SQLite backup whose interior B-tree page is corrupted',

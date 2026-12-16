@@ -82,12 +82,7 @@ final class NotebookOutlineItem {
 }
 
 /// Content source of an in-notebook search match.
-enum NotebookSearchMatchKind {
-  outlineTitle,
-  textBox,
-  stickyNote,
-  pdfText,
-}
+enum NotebookSearchMatchKind { outlineTitle, textBox, stickyNote, pdfText }
 
 /// A single highlighted search result inside an open notebook.
 final class NotebookSearchResult {
@@ -117,9 +112,7 @@ final class NotebookSearchResult {
 /// 3. Sticky notes (`StickyNotePageObject`)
 /// 4. Embedded PDF page text (`PdfPage.loadText` via `pdfrx`, cached per page)
 final class NotebookSearchService {
-  NotebookSearchService({
-    this.pdfTextExtractor,
-  });
+  NotebookSearchService({this.pdfTextExtractor});
 
   /// Optional override for extracting text from a PDF page (used in tests or
   /// custom backends when native PDFium is not mounted).
@@ -429,10 +422,9 @@ abstract final class InternalLinkResolver {
     LibraryRepository? repository,
   }) async {
     final trimmedPageId = link.targetPageId?.trim();
-    final targetPageId =
-        (trimmedPageId != null && trimmedPageId.isNotEmpty)
-            ? trimmedPageId
-            : null;
+    final targetPageId = (trimmedPageId != null && trimmedPageId.isNotEmpty)
+        ? trimmedPageId
+        : null;
     final targetPageIndex = link.targetPageIndex;
 
     if (targetPageId == null && targetPageIndex == null) {
@@ -590,11 +582,11 @@ abstract final class InternalLinkResolver {
     required String pageId,
   }) async {
     final db = repository.database;
-    final row = await (db.select(db.pages)
-          ..where(
-            (pg) => pg.id.equals(pageId) & pg.notebookId.equals(notebookId),
-          ))
-        .getSingleOrNull();
+    final row =
+        await (db.select(db.pages)..where(
+              (pg) => pg.id.equals(pageId) & pg.notebookId.equals(notebookId),
+            ))
+            .getSingleOrNull();
     return row != null && row.deletedAt != null;
   }
 }

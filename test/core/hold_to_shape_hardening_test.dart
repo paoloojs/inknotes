@@ -12,16 +12,15 @@ List<StrokePoint> _circlePoints({
   required double ry,
   int steps = 28,
   int dtMicros = 8000,
-}) =>
-    <StrokePoint>[
-      for (var i = 0; i <= steps; i++)
-        StrokePoint(
-          x: center.x + math.cos(2.0 * math.pi * i / steps) * rx,
-          y: center.y + math.sin(2.0 * math.pi * i / steps) * ry,
-          pressure: 0.55,
-          timestampMicros: i * dtMicros,
-        ),
-    ];
+}) => <StrokePoint>[
+  for (var i = 0; i <= steps; i++)
+    StrokePoint(
+      x: center.x + math.cos(2.0 * math.pi * i / steps) * rx,
+      y: center.y + math.sin(2.0 * math.pi * i / steps) * ry,
+      pressure: 0.55,
+      timestampMicros: i * dtMicros,
+    ),
+];
 
 List<StrokePoint> _polyPoints(
   List<Vec2> verts, {
@@ -59,11 +58,11 @@ List<StrokePoint> _polyPoints(
 
 /// Small cursive 'o' (diameter 14 pt).
 List<StrokePoint> _smallLetterO({double size = 14.0}) => _circlePoints(
-      center: const Vec2(100, 100),
-      rx: size * 0.5,
-      ry: size * 0.5,
-      steps: 24,
-    );
+  center: const Vec2(100, 100),
+  rx: size * 0.5,
+  ry: size * 0.5,
+  steps: 24,
+);
 
 /// Small cursive 'e' (height ~14 pt).
 List<StrokePoint> _smallLetterE({double size = 14.0}) {
@@ -198,26 +197,30 @@ void main() {
   );
 
   group('HoldToShapeRecognizer hardening (P1.2)', () {
-    test('zero false positives on small closed letters o, e, a, d, g (8-18 pt)', () {
-      final letters = <String, List<StrokePoint>>{
-        'o (10pt)': _smallLetterO(size: 10.0),
-        'o (18pt)': _smallLetterO(size: 18.0),
-        'e (12pt)': _smallLetterE(size: 12.0),
-        'e (18pt)': _smallLetterE(size: 18.0),
-        'a (14pt)': _smallLetterA(size: 14.0),
-        'd (16pt)': _smallLetterD(size: 16.0),
-        'g (18pt)': _smallLetterG(size: 18.0),
-      };
+    test(
+      'zero false positives on small closed letters o, e, a, d, g (8-18 pt)',
+      () {
+        final letters = <String, List<StrokePoint>>{
+          'o (10pt)': _smallLetterO(size: 10.0),
+          'o (18pt)': _smallLetterO(size: 18.0),
+          'e (12pt)': _smallLetterE(size: 12.0),
+          'e (18pt)': _smallLetterE(size: 18.0),
+          'a (14pt)': _smallLetterA(size: 14.0),
+          'd (16pt)': _smallLetterD(size: 16.0),
+          'g (18pt)': _smallLetterG(size: 18.0),
+        };
 
-      for (final entry in letters.entries) {
-        final recognized = HoldToShapeRecognizer.recognize(entry.value);
-        expect(
-          recognized,
-          isNull,
-          reason: 'small letter ${entry.key} must not be recognized as a shape',
-        );
-      }
-    });
+        for (final entry in letters.entries) {
+          final recognized = HoldToShapeRecognizer.recognize(entry.value);
+          expect(
+            recognized,
+            isNull,
+            reason:
+                'small letter ${entry.key} must not be recognized as a shape',
+          );
+        }
+      },
+    );
 
     test('rejects sloppy closed blobs that previously triggered loose ellipse or fallback rectangle', () {
       // Irregular 5-lobe indented blob (~70pt wide) with avgEllipseErr ~0.18
@@ -227,7 +230,11 @@ void main() {
         for (var i = 0; i <= 40; i++)
           () {
             final theta = 2.0 * math.pi * i / 40;
-            final r = 35.0 * (1.0 + 0.28 * math.cos(2.0 * theta) + 0.22 * math.sin(5.0 * theta));
+            final r =
+                35.0 *
+                (1.0 +
+                    0.28 * math.cos(2.0 * theta) +
+                    0.22 * math.sin(5.0 * theta));
             return StrokePoint(
               x: 100 + math.cos(theta) * r,
               y: 100 + math.sin(theta) * r,
@@ -250,40 +257,51 @@ void main() {
             timestampMicros: i * 8000,
           ),
       ];
-      expect(HoldToShapeRecognizer.recognize(line)?.kind, RecognizedShapeKind.line);
+      expect(
+        HoldToShapeRecognizer.recognize(line)?.kind,
+        RecognizedShapeKind.line,
+      );
 
       // Circle (diameter 70 pt, diag ~99 pt)
-      final circle = _circlePoints(center: const Vec2(120, 120), rx: 35, ry: 35);
+      final circle = _circlePoints(
+        center: const Vec2(120, 120),
+        rx: 35,
+        ry: 35,
+      );
       expect(
         HoldToShapeRecognizer.recognize(circle)?.kind,
         RecognizedShapeKind.circle,
       );
 
       // Ellipse (120 x 56 pt)
-      final ellipse = _circlePoints(center: const Vec2(120, 120), rx: 60, ry: 28);
+      final ellipse = _circlePoints(
+        center: const Vec2(120, 120),
+        rx: 60,
+        ry: 28,
+      );
       expect(
         HoldToShapeRecognizer.recognize(ellipse)?.kind,
         RecognizedShapeKind.ellipse,
       );
 
       // Triangle (diag ~144 pt)
-      final triangle = _polyPoints(
-        const <Vec2>[Vec2(120, 40), Vec2(190, 150), Vec2(50, 150)],
-      );
+      final triangle = _polyPoints(const <Vec2>[
+        Vec2(120, 40),
+        Vec2(190, 150),
+        Vec2(50, 150),
+      ]);
       expect(
         HoldToShapeRecognizer.recognize(triangle)?.kind,
         RecognizedShapeKind.triangle,
       );
 
       // Rectangle (120 x 70 pt, diag ~139 pt)
-      final rect = _polyPoints(
-        const <Vec2>[
-          Vec2(60, 60),
-          Vec2(180, 60),
-          Vec2(180, 130),
-          Vec2(60, 130),
-        ],
-      );
+      final rect = _polyPoints(const <Vec2>[
+        Vec2(60, 60),
+        Vec2(180, 60),
+        Vec2(180, 130),
+        Vec2(60, 130),
+      ]);
       expect(
         HoldToShapeRecognizer.recognize(rect)?.kind,
         RecognizedShapeKind.rectangle,
@@ -374,7 +392,8 @@ void main() {
         expect(
           controller.isAdjustingHoldShape,
           isFalse,
-          reason: 'slow continuous motion (>= 8 pt/s) must not trigger mid-motion',
+          reason:
+              'slow continuous motion (>= 8 pt/s) must not trigger mid-motion',
         );
         controller.cancelPointer(200);
       },
@@ -405,20 +424,20 @@ void main() {
           ),
           (
             RecognizedShapeKind.triangle,
-            _polyPoints(
-              const <Vec2>[Vec2(200, 80), Vec2(280, 210), Vec2(120, 210)],
-            ),
+            _polyPoints(const <Vec2>[
+              Vec2(200, 80),
+              Vec2(280, 210),
+              Vec2(120, 210),
+            ]),
           ),
           (
             RecognizedShapeKind.rectangle,
-            _polyPoints(
-              const <Vec2>[
-                Vec2(100, 100),
-                Vec2(240, 100),
-                Vec2(240, 190),
-                Vec2(100, 190),
-              ],
-            ),
+            _polyPoints(const <Vec2>[
+              Vec2(100, 100),
+              Vec2(240, 100),
+              Vec2(240, 190),
+              Vec2(100, 190),
+            ]),
           ),
         ];
 
@@ -497,7 +516,10 @@ void main() {
         // After another 260ms (560ms since reset) -> NOW triggers.
         await tester.pump(const Duration(milliseconds: 260));
         expect(controller.isAdjustingHoldShape, isTrue);
-        expect(controller.recognizedShape?.kind, equals(RecognizedShapeKind.line));
+        expect(
+          controller.recognizedShape?.kind,
+          equals(RecognizedShapeKind.line),
+        );
 
         controller.cancelPointer(400);
       },

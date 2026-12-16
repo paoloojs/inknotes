@@ -33,11 +33,7 @@ final class PageRecord {
 }
 
 /// Kind of soft-deleted entity surfaced in the Trash UI.
-enum TrashItemKind {
-  folder,
-  notebook,
-  page,
-}
+enum TrashItemKind { folder, notebook, page }
 
 /// Unified entry for the local Trash view allowing recovery or permanent purge.
 ///

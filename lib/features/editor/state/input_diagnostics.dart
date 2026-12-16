@@ -44,20 +44,19 @@ final class InputDiagnostics {
     int? lastStrokeCommittedPoints,
     int? strokeCount,
     int? cacheRebuilds,
-  }) =>
-      InputDiagnostics(
-        lastPointerKind: lastPointerKind ?? this.lastPointerKind,
-        lastPressure: lastPressure ?? this.lastPressure,
-        rawPressure: rawPressure ?? this.rawPressure,
-        pressureMin: pressureMin ?? this.pressureMin,
-        pressureMax: pressureMax ?? this.pressureMax,
-        filteredPressure: filteredPressure ?? this.filteredPressure,
-        hasHardwarePressure: hasHardwarePressure ?? this.hasHardwarePressure,
-        rejectedTouchEvents: rejectedTouchEvents ?? this.rejectedTouchEvents,
-        lastStrokeRawPoints: lastStrokeRawPoints ?? this.lastStrokeRawPoints,
-        lastStrokeCommittedPoints:
-            lastStrokeCommittedPoints ?? this.lastStrokeCommittedPoints,
-        strokeCount: strokeCount ?? this.strokeCount,
-        cacheRebuilds: cacheRebuilds ?? this.cacheRebuilds,
-      );
+  }) => InputDiagnostics(
+    lastPointerKind: lastPointerKind ?? this.lastPointerKind,
+    lastPressure: lastPressure ?? this.lastPressure,
+    rawPressure: rawPressure ?? this.rawPressure,
+    pressureMin: pressureMin ?? this.pressureMin,
+    pressureMax: pressureMax ?? this.pressureMax,
+    filteredPressure: filteredPressure ?? this.filteredPressure,
+    hasHardwarePressure: hasHardwarePressure ?? this.hasHardwarePressure,
+    rejectedTouchEvents: rejectedTouchEvents ?? this.rejectedTouchEvents,
+    lastStrokeRawPoints: lastStrokeRawPoints ?? this.lastStrokeRawPoints,
+    lastStrokeCommittedPoints:
+        lastStrokeCommittedPoints ?? this.lastStrokeCommittedPoints,
+    strokeCount: strokeCount ?? this.strokeCount,
+    cacheRebuilds: cacheRebuilds ?? this.cacheRebuilds,
+  );
 }

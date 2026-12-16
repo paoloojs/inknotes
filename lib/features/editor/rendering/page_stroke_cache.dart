@@ -110,8 +110,9 @@ final class PageStrokeCache extends ChangeNotifier {
   static const Duration defaultZoomDebounce = Duration(milliseconds: 150);
   static const double defaultZoomRebuildRatio = 0.20;
   static const Duration defaultMutationDebounce = Duration(milliseconds: 120);
-  static const Duration defaultIncrementalMergeDebounce =
-      Duration(milliseconds: 300);
+  static const Duration defaultIncrementalMergeDebounce = Duration(
+    milliseconds: 300,
+  );
   static const int defaultMaxWarmStrokes = 24;
 
   final int maxTextureDimensionPx;
@@ -296,7 +297,8 @@ final class PageStrokeCache extends ChangeNotifier {
       return null;
     }
 
-    final matchesCached = _hasSnapshot &&
+    final matchesCached =
+        _hasSnapshot &&
         identical(_cachedDocument, document) &&
         _cachedRevision == document.revision &&
         _cachedDarkBackground == isDarkBackground &&
@@ -408,7 +410,8 @@ final class PageStrokeCache extends ChangeNotifier {
       );
     }
 
-    final matchesBaking = _isBaking &&
+    final matchesBaking =
+        _isBaking &&
         identical(_bakingDocument, document) &&
         _bakingRevision == document.revision &&
         _bakingDarkBackground == isDarkBackground &&
@@ -419,7 +422,8 @@ final class PageStrokeCache extends ChangeNotifier {
       return null;
     }
 
-    final matchesPendingMutation = _mutationDebounceTimer != null &&
+    final matchesPendingMutation =
+        _mutationDebounceTimer != null &&
         identical(_pendingMutationDocument, document) &&
         _pendingMutationRevision == document.revision &&
         _pendingMutationDarkBackground == isDarkBackground &&
@@ -589,7 +593,9 @@ final class PageStrokeCache extends ChangeNotifier {
     _cancelIncrementalMergeTimer();
     if (_isBaking && _activeBakeFuture != null) {
       await _activeBakeFuture;
-      if (_isDisposed || !_hasSnapshot || !identical(_cachedDocument, document)) {
+      if (_isDisposed ||
+          !_hasSnapshot ||
+          !identical(_cachedDocument, document)) {
         return null;
       }
     }
@@ -672,10 +678,12 @@ final class PageStrokeCache extends ChangeNotifier {
         pens.add(stroke);
       }
     }
-    _warmHighlighters =
-        hl.isEmpty ? const <Stroke>[] : List<Stroke>.unmodifiable(hl);
-    _warmPens =
-        pens.isEmpty ? const <Stroke>[] : List<Stroke>.unmodifiable(pens);
+    _warmHighlighters = hl.isEmpty
+        ? const <Stroke>[]
+        : List<Stroke>.unmodifiable(hl);
+    _warmPens = pens.isEmpty
+        ? const <Stroke>[]
+        : List<Stroke>.unmodifiable(pens);
     _warmCacheRevision = document.revision;
     _warmCacheBakedCount = _bakedStrokeCount;
   }
@@ -845,9 +853,7 @@ final class PageStrokeCache extends ChangeNotifier {
     });
   }
 
-  void _scheduleDebouncedIncrementalMerge({
-    required PageInkDocument document,
-  }) {
+  void _scheduleDebouncedIncrementalMerge({required PageInkDocument document}) {
     _cancelIncrementalMergeTimer();
     _scheduledMergeRevision = document.revision;
     final scheduledGeneration = _bakeGeneration;

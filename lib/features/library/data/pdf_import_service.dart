@@ -67,7 +67,9 @@ final class PdfImportService {
       }
 
       await _db.transaction(() async {
-        await _db.into(_db.notebooks).insert(
+        await _db
+            .into(_db.notebooks)
+            .insert(
               db.NotebooksCompanion.insert(
                 id: notebookId,
                 folderId: Value(folderId),
@@ -84,7 +86,9 @@ final class PdfImportService {
         for (var i = 0; i < pdfDoc.pages.length; i++) {
           final pdfPage = pdfDoc.pages[i];
           final pageId = _uuid.v4();
-          await _db.into(_db.pages).insert(
+          await _db
+              .into(_db.pages)
+              .insert(
                 db.PagesCompanion.insert(
                   id: pageId,
                   notebookId: notebookId,
@@ -94,8 +98,10 @@ final class PdfImportService {
                   templateType: Value(PaperTemplate.blank.name),
                   backgroundType: Value(PageBackground.white.name),
                   pdfPageNumber: Value(i + 1),
-                  inkFileRelPath:
-                      PageStorageService.relativeInkPath(notebookId, pageId),
+                  inkFileRelPath: PageStorageService.relativeInkPath(
+                    notebookId,
+                    pageId,
+                  ),
                   createdAt: now,
                   updatedAt: now,
                 ),
@@ -129,8 +135,9 @@ final class PdfImportService {
       notebookId: notebookId,
       sourceFilePath: sourcePdfPath,
     );
-    await (_db.update(_db.notebooks)..where((n) => n.id.equals(notebookId)))
-        .write(
+    await (_db.update(
+      _db.notebooks,
+    )..where((n) => n.id.equals(notebookId))).write(
       db.NotebooksCompanion(
         sourcePdfRelPath: Value(relPath),
         updatedAt: Value(DateTime.now()),

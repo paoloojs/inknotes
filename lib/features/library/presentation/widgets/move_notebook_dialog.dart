@@ -8,10 +8,7 @@ import '../../domain/folder.dart';
 /// Wrapping `folderId` in a dedicated class cleanly distinguishes "user chose
 /// root (`folderId == null`)" from "user cancelled the dialog (`null` return)".
 final class MoveNotebookDestination {
-  const MoveNotebookDestination({
-    required this.folderId,
-    required this.label,
-  });
+  const MoveNotebookDestination({required this.folderId, required this.label});
 
   final String? folderId;
   final String label;
@@ -81,8 +78,9 @@ class MoveNotebookDialog extends StatelessWidget {
     final entries = _buildOrderedEntries();
     final isCurrentlyAtRoot = currentFolderId == null;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final mutedColor =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+    final mutedColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF475569);
 
     return AlertDialog(
       title: Row(
@@ -146,10 +144,7 @@ class MoveNotebookDialog extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 12),
                       child: Text(
                         l10n.moveNotebookNoFoldersHint,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: mutedColor,
-                        ),
+                        style: TextStyle(fontSize: 12.5, color: mutedColor),
                       ),
                     ),
                 ],
@@ -189,16 +184,19 @@ class _DestinationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final leftPadding = 12.0 + (indentLevel.clamp(0, 4) * 18.0);
-    final currentBg =
-        isDark ? const Color(0xFF1D3461) : const Color(0xFFEFF6FF);
-    final currentBorder =
-        isDark ? const Color(0xFF3B82F6) : const Color(0xFF93C5FD);
-    final currentFg =
-        isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8);
-    final defaultFg =
-        isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
-    final badgeBg =
-        isDark ? const Color(0xFF1E40AF) : const Color(0xFFDBEAFE);
+    final currentBg = isDark
+        ? const Color(0xFF1D3461)
+        : const Color(0xFFEFF6FF);
+    final currentBorder = isDark
+        ? const Color(0xFF3B82F6)
+        : const Color(0xFF93C5FD);
+    final currentFg = isDark
+        ? const Color(0xFF93C5FD)
+        : const Color(0xFF1D4ED8);
+    final defaultFg = isDark
+        ? const Color(0xFFF1F5F9)
+        : const Color(0xFF0F172A);
+    final badgeBg = isDark ? const Color(0xFF1E40AF) : const Color(0xFFDBEAFE);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -253,11 +251,7 @@ class _DestinationTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Icon(
-                    Icons.check_rounded,
-                    size: 18,
-                    color: currentFg,
-                  ),
+                  Icon(Icons.check_rounded, size: 18, color: currentFg),
                 ],
               ],
             ),

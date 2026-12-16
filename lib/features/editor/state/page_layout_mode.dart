@@ -21,10 +21,7 @@ enum EditorPageLayoutMode {
 /// spread. When a notebook has an odd page count, the final spread carries
 /// `rightPageIndex == null`.
 final class PageSpreadPair {
-  const PageSpreadPair({
-    required this.leftPageIndex,
-    this.rightPageIndex,
-  });
+  const PageSpreadPair({required this.leftPageIndex, this.rightPageIndex});
 
   final int leftPageIndex;
   final int? rightPageIndex;
@@ -64,8 +61,7 @@ final class PageSpreadLayout {
   static EditorPageLayoutMode effectiveMode({
     required EditorPageLayoutMode preferredMode,
     required bool isWhiteboard,
-  }) =>
-      isWhiteboard ? EditorPageLayoutMode.singlePage : preferredMode;
+  }) => isWhiteboard ? EditorPageLayoutMode.singlePage : preferredMode;
 
   /// Groups `0..pageCount-1` into sequential [PageSpreadPair]s.
   ///

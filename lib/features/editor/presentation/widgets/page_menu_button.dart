@@ -178,14 +178,8 @@ class ActivePageMenuButton extends StatelessWidget {
       ],
       child: Container(
         padding: const EdgeInsets.all(7),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(
-          Icons.more_horiz_rounded,
-          size: 18,
-          color: fgPrimary,
-        ),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(8)),
+        child: Icon(Icons.more_horiz_rounded, size: 18, color: fgPrimary),
       ),
     );
   }
@@ -255,11 +249,7 @@ class PageTemplateQuickMenu extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              paperTemplateIcon(activeTemplate),
-              size: 15,
-              color: fgPrimary,
-            ),
+            Icon(paperTemplateIcon(activeTemplate), size: 15, color: fgPrimary),
             const SizedBox(width: 4),
             Text(
               localizedPaperTemplateLabel(l10n, activeTemplate),
@@ -269,11 +259,7 @@ class PageTemplateQuickMenu extends StatelessWidget {
                 color: fgPrimary,
               ),
             ),
-            Icon(
-              Icons.arrow_drop_down_rounded,
-              size: 16,
-              color: fgMuted,
-            ),
+            Icon(Icons.arrow_drop_down_rounded, size: 16, color: fgMuted),
           ],
         ),
       ),

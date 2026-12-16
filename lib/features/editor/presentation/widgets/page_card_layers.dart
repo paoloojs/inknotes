@@ -97,10 +97,10 @@ class PageCardLayers extends StatelessWidget {
   final VoidCallback? onActivatePage;
   final ValueChanged<String?>? onSelectObject;
   final void Function(EditorPageSession page, EquationPageObject eq)?
-      onEditEquation;
+  onEditEquation;
   final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
   final void Function(EditorPageSession page, InternalLinkPageObject link)?
-      onEditInternalLink;
+  onEditInternalLink;
   final ValueChanged<PageObject>? onSaveObjectAsElement;
   final Widget? activeOverlay;
 
@@ -219,11 +219,8 @@ class PageCardLayers extends StatelessWidget {
                   onUpdateObject: (updated) =>
                       page.updateObjectUndoable(updated),
                   onLiveUpdateObject: (updated) => page.updateObject(updated),
-                  onCommitObjectTransform: (before, after) =>
-                      page.commitObjectUpdateUndoable(
-                    before: before,
-                    after: after,
-                  ),
+                  onCommitObjectTransform: (before, after) => page
+                      .commitObjectUpdateUndoable(before: before, after: after),
                   onTextChanged: (updated) => page.updateObjectUndoable(
                     updated,
                     coalesceKey: 'text_${updated.id}',
@@ -246,8 +243,7 @@ class PageCardLayers extends StatelessWidget {
                       ? null
                       : (link) => onEditInternalLink!(page, link),
                   onSaveObjectAsElement: onSaveObjectAsElement,
-                  onToggleTape: (tape) =>
-                      page.toggleStudyTapeRevealed(tape.id),
+                  onToggleTape: (tape) => page.toggleStudyTapeRevealed(tape.id),
                 ),
               ),
 
@@ -269,7 +265,7 @@ class PageCardLayers extends StatelessWidget {
                       zoomListenable: zoomNotifier,
                       formatDeltaLabel:
                           AppLocalizations.of(context)?.spaceCutDeltaLabel ??
-                              (delta) => '$delta pt',
+                          (delta) => '$delta pt',
                     ),
                   ),
                 ),
@@ -333,8 +329,8 @@ class PageCardLayers extends StatelessWidget {
 
     final overlayActiveListenable =
         CrossPageLassoRegistry.overlayActiveListenableFor(
-      page.canvasController,
-    );
+          page.canvasController,
+        );
     if (overlayActiveListenable == null) {
       return activeOverlayChild;
     }
@@ -343,7 +339,8 @@ class PageCardLayers extends StatelessWidget {
       valueListenable: overlayActiveListenable,
       child: activeOverlayChild,
       builder: (context, isCrossPageDragActive, child) {
-        final suppressed = isCrossPageDragActive &&
+        final suppressed =
+            isCrossPageDragActive &&
             CrossPageLassoRegistry.isOverlayPainting(page.canvasController);
         return Visibility(
           visible: !suppressed,
@@ -434,16 +431,15 @@ final class CrossPageLassoOverlayController {
                   required Vec2 dragDelta,
                   required List<Stroke> originalStrokes,
                   required List<PageObject> originalObjects,
-                }) =>
-                    _resolveDropTransfer(
-                      notebook: notebook,
-                      sourceHost: host,
-                      slotsProvider: slotsProvider,
-                      initialBounds: initialBounds,
-                      dragDelta: dragDelta,
-                      originalStrokes: originalStrokes,
-                      originalObjects: originalObjects,
-                    )
+                }) => _resolveDropTransfer(
+                  notebook: notebook,
+                  sourceHost: host,
+                  slotsProvider: slotsProvider,
+                  initialBounds: initialBounds,
+                  dragDelta: dragDelta,
+                  originalStrokes: originalStrokes,
+                  originalObjects: originalObjects,
+                )
               : null,
         ),
       );
@@ -574,11 +570,11 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
     required this.transformProvider,
     required this.slotsProvider,
   }) : super(
-          repaint: Listenable.merge(<Listenable>[
-            dragStateListenable,
-            transformListenable,
-          ]),
-        );
+         repaint: Listenable.merge(<Listenable>[
+           dragStateListenable,
+           transformListenable,
+         ]),
+       );
 
   final ValueListenable<CrossPageLassoDragState?> dragStateListenable;
   final Listenable transformListenable;
@@ -616,8 +612,9 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
       pageHeight: sourceSlot.page.height,
       rotationQuarterTurns: sourceSlot.page.rotationQuarterTurns,
     );
-    final combinedMatrix =
-        _transform2DToMatrix4(state.liveTransform.compose(pageToWorld));
+    final combinedMatrix = _transform2DToMatrix4(
+      state.liveTransform.compose(pageToWorld),
+    );
 
     canvas.save();
     canvas.transform(transformProvider().storage);
@@ -683,13 +680,17 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
     CrossPageLassoDragState state, {
     required double zoom,
   }) {
-    final isAllLocked =
-        state.allObjectsLocked && state.draggedStrokes.isEmpty;
+    final isAllLocked = state.allObjectsLocked && state.draggedStrokes.isEmpty;
     final accentColor = isAllLocked
         ? const Color(0xFFF59E0B)
         : const Color(0xFF2563EB);
     final frame = AdvancedLassoEngine.selectionFrameRect(state.selectionBounds);
-    final rect = Rect.fromLTRB(frame.left, frame.top, frame.right, frame.bottom);
+    final rect = Rect.fromLTRB(
+      frame.left,
+      frame.top,
+      frame.right,
+      frame.bottom,
+    );
     final boxPath = ui.Path()
       ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(6)));
 
@@ -775,7 +776,9 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
       case ShapePageObject _:
         break;
       case TextPageObject t:
-        final color = Color(t.resolvedColorArgb(isDarkBackground: isDarkBackground));
+        final color = Color(
+          t.resolvedColorArgb(isDarkBackground: isDarkBackground),
+        );
         final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(4));
         canvas.drawRRect(
           rrect,
@@ -815,10 +818,7 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
         }
       case StickyNotePageObject sn:
         final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(8));
-        canvas.drawRRect(
-          rrect,
-          Paint()..color = Color(sn.noteColor.fillArgb),
-        );
+        canvas.drawRRect(rrect, Paint()..color = Color(sn.noteColor.fillArgb));
         canvas.drawRRect(
           rrect,
           Paint()
@@ -858,7 +858,9 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
             ..strokeWidth = 1.5,
         );
       case EquationPageObject eq:
-        final color = Color(eq.resolvedColorArgb(isDarkBackground: isDarkBackground));
+        final color = Color(
+          eq.resolvedColorArgb(isDarkBackground: isDarkBackground),
+        );
         final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
         canvas.drawRRect(
           rrect,
@@ -960,10 +962,22 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
 
   static Float64List _transform2DToMatrix4(Transform2D t) =>
       Float64List.fromList(<double>[
-        t.a, t.b, 0.0, 0.0,
-        t.c, t.d, 0.0, 0.0,
-        0.0, 0.0, 1.0, 0.0,
-        t.tx, t.ty, 0.0, 1.0,
+        t.a,
+        t.b,
+        0.0,
+        0.0,
+        t.c,
+        t.d,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        t.tx,
+        t.ty,
+        0.0,
+        1.0,
       ]);
 
   static void _drawHandleDot(

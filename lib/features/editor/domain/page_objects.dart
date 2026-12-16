@@ -204,16 +204,9 @@ sealed class PageObject {
     }
     final cosA = math.cos(rotationRadians);
     final sinA = math.sin(rotationRadians);
-    Vec2 rot(double lx, double ly) => Vec2(
-          c.x + lx * cosA - ly * sinA,
-          c.y + lx * sinA + ly * cosA,
-        );
-    return <Vec2>[
-      rot(-hw, -hh),
-      rot(hw, -hh),
-      rot(hw, hh),
-      rot(-hw, hh),
-    ];
+    Vec2 rot(double lx, double ly) =>
+        Vec2(c.x + lx * cosA - ly * sinA, c.y + lx * sinA + ly * cosA);
+    return <Vec2>[rot(-hw, -hh), rot(hw, -hh), rot(hw, hh), rot(-hw, hh)];
   }
 
   PageObject copyWithRect({
@@ -247,129 +240,131 @@ sealed class PageObject {
 
     return switch (type) {
       'shape' => ShapePageObject(
-          id: id,
-          x: x,
-          y: y,
-          width: width,
-          height: height,
-          zIndex: zIndex,
-          isLocked: isLocked,
-          rotationRadians: rotationRadians,
-          shapeKind: PresetShapeKind.fromName(json['shapeKind'] as String?),
-          strokeColorArgb:
-              (json['strokeColorArgb'] as num?)?.toInt() ?? 0xFF2563EB,
-          strokeWidth: (json['strokeWidth'] as num?)?.toDouble() ?? 2.5,
-          fillColorArgb:
-              ((json['fillColorArgb'] ?? json['fillColorValue']) as num?)
-                  ?.toInt(),
-          colorFollowsTheme: (json['colorFollowsTheme'] as bool?) ?? false,
-          lineStyle: _parseLineStyle(json['lineStyle'] as String?),
-          cartesianAxesMode:
-              CartesianAxesMode.fromName(json['axesMode'] as String?),
-          cartesianTickCount:
-              (json['axesTicks'] as num?)?.toInt().clamp(0, 12) ?? 4,
-          vectorStartNorm: _parseNormVec2(
-            json['vectorStart'],
-            const Vec2(0.08, 0.85),
-          ),
-          vectorEndNorm: _parseNormVec2(
-            json['vectorEnd'],
-            const Vec2(0.92, 0.15),
-          ),
-          bracketOrientation: CurlyBracketOrientation.fromName(
-            json['bracketOrientation'] as String?,
-          ),
-          polylinePoints: _parseNormVec2List(json['polylinePoints']),
-          polylineClosed: (json['polylineClosed'] as bool?) ?? false,
+        id: id,
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        zIndex: zIndex,
+        isLocked: isLocked,
+        rotationRadians: rotationRadians,
+        shapeKind: PresetShapeKind.fromName(json['shapeKind'] as String?),
+        strokeColorArgb:
+            (json['strokeColorArgb'] as num?)?.toInt() ?? 0xFF2563EB,
+        strokeWidth: (json['strokeWidth'] as num?)?.toDouble() ?? 2.5,
+        fillColorArgb:
+            ((json['fillColorArgb'] ?? json['fillColorValue']) as num?)
+                ?.toInt(),
+        colorFollowsTheme: (json['colorFollowsTheme'] as bool?) ?? false,
+        lineStyle: _parseLineStyle(json['lineStyle'] as String?),
+        cartesianAxesMode: CartesianAxesMode.fromName(
+          json['axesMode'] as String?,
         ),
+        cartesianTickCount:
+            (json['axesTicks'] as num?)?.toInt().clamp(0, 12) ?? 4,
+        vectorStartNorm: _parseNormVec2(
+          json['vectorStart'],
+          const Vec2(0.08, 0.85),
+        ),
+        vectorEndNorm: _parseNormVec2(
+          json['vectorEnd'],
+          const Vec2(0.92, 0.15),
+        ),
+        bracketOrientation: CurlyBracketOrientation.fromName(
+          json['bracketOrientation'] as String?,
+        ),
+        polylinePoints: _parseNormVec2List(json['polylinePoints']),
+        polylineClosed: (json['polylineClosed'] as bool?) ?? false,
+      ),
       'text' => TextPageObject(
-          id: id,
-          x: x,
-          y: y,
-          width: width,
-          height: height,
-          zIndex: zIndex,
-          isLocked: isLocked,
-          rotationRadians: rotationRadians,
-          text: (json['text'] as String?) ?? '',
-          fontSize: (json['fontSize'] as num?)?.toDouble() ?? 16.0,
-          isBold: (json['isBold'] as bool?) ?? false,
-          isItalic: (json['isItalic'] as bool?) ?? false,
-          align: TextObjectAlign.fromName(json['align'] as String?),
-          colorArgb: (json['colorArgb'] as num?)?.toInt() ?? 0xFF1A1D24,
-          colorFollowsTheme: (json['colorFollowsTheme'] as bool?) ?? true,
-        ),
+        id: id,
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        zIndex: zIndex,
+        isLocked: isLocked,
+        rotationRadians: rotationRadians,
+        text: (json['text'] as String?) ?? '',
+        fontSize: (json['fontSize'] as num?)?.toDouble() ?? 16.0,
+        isBold: (json['isBold'] as bool?) ?? false,
+        isItalic: (json['isItalic'] as bool?) ?? false,
+        align: TextObjectAlign.fromName(json['align'] as String?),
+        colorArgb: (json['colorArgb'] as num?)?.toInt() ?? 0xFF1A1D24,
+        colorFollowsTheme: (json['colorFollowsTheme'] as bool?) ?? true,
+      ),
       'image' => ImagePageObject(
-          id: id,
-          x: x,
-          y: y,
-          width: width,
-          height: height,
-          zIndex: zIndex,
-          isLocked: isLocked,
-          rotationRadians: rotationRadians,
-          imageRelPath: (json['imageRelPath'] as String?) ?? '',
-          fallbackAbsPath: json['fallbackAbsPath'] as String?,
-        ),
+        id: id,
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        zIndex: zIndex,
+        isLocked: isLocked,
+        rotationRadians: rotationRadians,
+        imageRelPath: (json['imageRelPath'] as String?) ?? '',
+        fallbackAbsPath: json['fallbackAbsPath'] as String?,
+      ),
       'sticky' => StickyNotePageObject(
-          id: id,
-          x: x,
-          y: y,
-          width: width,
-          height: height,
-          zIndex: zIndex,
-          isLocked: isLocked,
-          rotationRadians: rotationRadians,
-          text: (json['text'] as String?) ?? '',
-          noteColor: StickyNoteColor.fromName(json['noteColor'] as String?),
-          fontSize: (json['fontSize'] as num?)?.toDouble() ?? 14.0,
-        ),
+        id: id,
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        zIndex: zIndex,
+        isLocked: isLocked,
+        rotationRadians: rotationRadians,
+        text: (json['text'] as String?) ?? '',
+        noteColor: StickyNoteColor.fromName(json['noteColor'] as String?),
+        fontSize: (json['fontSize'] as num?)?.toDouble() ?? 14.0,
+      ),
       'equation' => EquationPageObject(
-          id: id,
-          x: x,
-          y: y,
-          width: width,
-          height: height,
-          zIndex: zIndex,
-          isLocked: isLocked,
-          rotationRadians: rotationRadians,
-          latex: (json['latex'] as String?) ?? '',
-          colorArgb: (json['colorArgb'] as num?)?.toInt() ?? 0xFF1A1D24,
-          colorFollowsTheme: (json['colorFollowsTheme'] as bool?) ?? true,
-          fontSizePt: (json['fontSizePt'] as num?)?.toDouble() ?? 22.0,
-        ),
+        id: id,
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        zIndex: zIndex,
+        isLocked: isLocked,
+        rotationRadians: rotationRadians,
+        latex: (json['latex'] as String?) ?? '',
+        colorArgb: (json['colorArgb'] as num?)?.toInt() ?? 0xFF1A1D24,
+        colorFollowsTheme: (json['colorFollowsTheme'] as bool?) ?? true,
+        fontSizePt: (json['fontSizePt'] as num?)?.toDouble() ?? 22.0,
+      ),
       'tape' => TapePageObject(
-          id: id,
-          x: x,
-          y: y,
-          width: width,
-          height: height,
-          zIndex: zIndex,
-          isLocked: isLocked,
-          rotationRadians: rotationRadians,
-          colorArgb: (json['colorArgb'] as num?)?.toInt() ??
-              TapePageObject.defaultColorArgb,
-          isRevealed: (json['isRevealed'] as bool?) ?? false,
-          label: json['label'] as String?,
-        ),
+        id: id,
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        zIndex: zIndex,
+        isLocked: isLocked,
+        rotationRadians: rotationRadians,
+        colorArgb:
+            (json['colorArgb'] as num?)?.toInt() ??
+            TapePageObject.defaultColorArgb,
+        isRevealed: (json['isRevealed'] as bool?) ?? false,
+        label: json['label'] as String?,
+      ),
       'internal_link' => InternalLinkPageObject(
-          id: id,
-          x: x.isFinite ? x : 40.0,
-          y: y.isFinite ? y : 40.0,
-          width: (width.isFinite && width > 0.0) ? width : 160.0,
-          height: (height.isFinite && height > 0.0) ? height : 36.0,
-          zIndex: zIndex,
-          isLocked: isLocked,
-          rotationRadians: rotationRadians.isFinite ? rotationRadians : 0.0,
-          targetNotebookId: _parseNonEmptyString(json['targetNotebookId']),
-          targetPageId: _parseNonEmptyString(json['targetPageId']),
-          targetPageIndex: _parseNonNegativeInt(json['targetPageIndex']),
-          label: (json['label'] as String?) ?? '',
-          colorArgb: (json['colorArgb'] as num?)?.toInt() ??
-              InternalLinkPageObject.defaultColorArgb,
-          targetNotebookTitle:
-              _parseNonEmptyString(json['targetNotebookTitle']),
-        ),
+        id: id,
+        x: x.isFinite ? x : 40.0,
+        y: y.isFinite ? y : 40.0,
+        width: (width.isFinite && width > 0.0) ? width : 160.0,
+        height: (height.isFinite && height > 0.0) ? height : 36.0,
+        zIndex: zIndex,
+        isLocked: isLocked,
+        rotationRadians: rotationRadians.isFinite ? rotationRadians : 0.0,
+        targetNotebookId: _parseNonEmptyString(json['targetNotebookId']),
+        targetPageId: _parseNonEmptyString(json['targetPageId']),
+        targetPageIndex: _parseNonNegativeInt(json['targetPageIndex']),
+        label: (json['label'] as String?) ?? '',
+        colorArgb:
+            (json['colorArgb'] as num?)?.toInt() ??
+            InternalLinkPageObject.defaultColorArgb,
+        targetNotebookTitle: _parseNonEmptyString(json['targetNotebookTitle']),
+      ),
       _ => null,
     };
   }
@@ -525,10 +520,14 @@ final class ShapePageObject extends PageObject {
         );
 
       case PresetShapeKind.arrow:
-        final headLen =
-            math.min(math.max(10.0, strokeWidth * 4.5), width * 0.42);
-        final headHalf =
-            math.min(math.max(8.0, strokeWidth * 3.4), height * 0.45);
+        final headLen = math.min(
+          math.max(10.0, strokeWidth * 4.5),
+          width * 0.42,
+        );
+        final headHalf = math.min(
+          math.max(8.0, strokeWidth * 3.4),
+          height * 0.45,
+        );
         final tip = Vec2(right, cy);
         return ScribbleShapeTarget(
           id: id,
@@ -735,30 +734,29 @@ final class ShapePageObject extends PageObject {
     List<Vec2>? polylinePoints,
     bool? polylineClosed,
     bool clearFill = false,
-  }) =>
-      ShapePageObject(
-        id: id ?? this.id,
-        x: x ?? this.x,
-        y: y ?? this.y,
-        width: width ?? this.width,
-        height: height ?? this.height,
-        zIndex: zIndex ?? this.zIndex,
-        isLocked: isLocked ?? this.isLocked,
-        shapeKind: shapeKind ?? this.shapeKind,
-        strokeColorArgb: strokeColorArgb ?? this.strokeColorArgb,
-        strokeWidth: strokeWidth ?? this.strokeWidth,
-        fillColorArgb: clearFill ? null : (fillColorArgb ?? this.fillColorArgb),
-        colorFollowsTheme: colorFollowsTheme ?? this.colorFollowsTheme,
-        lineStyle: lineStyle ?? this.lineStyle,
-        rotationRadians: rotationRadians ?? this.rotationRadians,
-        cartesianAxesMode: cartesianAxesMode ?? this.cartesianAxesMode,
-        cartesianTickCount: cartesianTickCount ?? this.cartesianTickCount,
-        vectorStartNorm: vectorStartNorm ?? this.vectorStartNorm,
-        vectorEndNorm: vectorEndNorm ?? this.vectorEndNorm,
-        bracketOrientation: bracketOrientation ?? this.bracketOrientation,
-        polylinePoints: polylinePoints ?? this.polylinePoints,
-        polylineClosed: polylineClosed ?? this.polylineClosed,
-      );
+  }) => ShapePageObject(
+    id: id ?? this.id,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    zIndex: zIndex ?? this.zIndex,
+    isLocked: isLocked ?? this.isLocked,
+    shapeKind: shapeKind ?? this.shapeKind,
+    strokeColorArgb: strokeColorArgb ?? this.strokeColorArgb,
+    strokeWidth: strokeWidth ?? this.strokeWidth,
+    fillColorArgb: clearFill ? null : (fillColorArgb ?? this.fillColorArgb),
+    colorFollowsTheme: colorFollowsTheme ?? this.colorFollowsTheme,
+    lineStyle: lineStyle ?? this.lineStyle,
+    rotationRadians: rotationRadians ?? this.rotationRadians,
+    cartesianAxesMode: cartesianAxesMode ?? this.cartesianAxesMode,
+    cartesianTickCount: cartesianTickCount ?? this.cartesianTickCount,
+    vectorStartNorm: vectorStartNorm ?? this.vectorStartNorm,
+    vectorEndNorm: vectorEndNorm ?? this.vectorEndNorm,
+    bracketOrientation: bracketOrientation ?? this.bracketOrientation,
+    polylinePoints: polylinePoints ?? this.polylinePoints,
+    polylineClosed: polylineClosed ?? this.polylineClosed,
+  );
 
   @override
   ShapePageObject copyWithRect({
@@ -766,8 +764,7 @@ final class ShapePageObject extends PageObject {
     double? y,
     double? width,
     double? height,
-  }) =>
-      copyWith(x: x, y: y, width: width, height: height);
+  }) => copyWith(x: x, y: y, width: width, height: height);
 
   @override
   ShapePageObject copyWithId(String newId) => copyWith(id: newId);
@@ -781,42 +778,41 @@ final class ShapePageObject extends PageObject {
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
-        'type': 'shape',
-        'id': id,
-        'x': x,
-        'y': y,
-        'width': width,
-        'height': height,
-        'zIndex': zIndex,
-        if (isLocked) 'isLocked': true,
-        'shapeKind': shapeKind.name,
-        'strokeColorArgb': strokeColorArgb,
-        'strokeWidth': strokeWidth,
-        'fillColorArgb': fillColorArgb,
-        'colorFollowsTheme': colorFollowsTheme,
-        if (lineStyle != StrokeLineType.solid) 'lineStyle': lineStyle.name,
-        if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
-        if (shapeKind == PresetShapeKind.cartesianAxes ||
-            cartesianAxesMode != CartesianAxesMode.fourQuadrant)
-          'axesMode': cartesianAxesMode.name,
-        if (shapeKind == PresetShapeKind.cartesianAxes ||
-            cartesianTickCount != 4)
-          'axesTicks': cartesianTickCount,
-        if (shapeKind == PresetShapeKind.vector ||
-            vectorStartNorm != const Vec2(0.08, 0.85))
-          'vectorStart': <double>[vectorStartNorm.x, vectorStartNorm.y],
-        if (shapeKind == PresetShapeKind.vector ||
-            vectorEndNorm != const Vec2(0.92, 0.15))
-          'vectorEnd': <double>[vectorEndNorm.x, vectorEndNorm.y],
-        if (shapeKind == PresetShapeKind.curlyBracket ||
-            bracketOrientation != CurlyBracketOrientation.left)
-          'bracketOrientation': bracketOrientation.name,
-        if (polylinePoints.isNotEmpty)
-          'polylinePoints': <List<double>>[
-            for (final p in polylinePoints) <double>[p.x, p.y],
-          ],
-        if (polylineClosed) 'polylineClosed': true,
-      };
+    'type': 'shape',
+    'id': id,
+    'x': x,
+    'y': y,
+    'width': width,
+    'height': height,
+    'zIndex': zIndex,
+    if (isLocked) 'isLocked': true,
+    'shapeKind': shapeKind.name,
+    'strokeColorArgb': strokeColorArgb,
+    'strokeWidth': strokeWidth,
+    'fillColorArgb': fillColorArgb,
+    'colorFollowsTheme': colorFollowsTheme,
+    if (lineStyle != StrokeLineType.solid) 'lineStyle': lineStyle.name,
+    if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
+    if (shapeKind == PresetShapeKind.cartesianAxes ||
+        cartesianAxesMode != CartesianAxesMode.fourQuadrant)
+      'axesMode': cartesianAxesMode.name,
+    if (shapeKind == PresetShapeKind.cartesianAxes || cartesianTickCount != 4)
+      'axesTicks': cartesianTickCount,
+    if (shapeKind == PresetShapeKind.vector ||
+        vectorStartNorm != const Vec2(0.08, 0.85))
+      'vectorStart': <double>[vectorStartNorm.x, vectorStartNorm.y],
+    if (shapeKind == PresetShapeKind.vector ||
+        vectorEndNorm != const Vec2(0.92, 0.15))
+      'vectorEnd': <double>[vectorEndNorm.x, vectorEndNorm.y],
+    if (shapeKind == PresetShapeKind.curlyBracket ||
+        bracketOrientation != CurlyBracketOrientation.left)
+      'bracketOrientation': bracketOrientation.name,
+    if (polylinePoints.isNotEmpty)
+      'polylinePoints': <List<double>>[
+        for (final p in polylinePoints) <double>[p.x, p.y],
+      ],
+    if (polylineClosed) 'polylineClosed': true,
+  };
 }
 
 final class TextPageObject extends PageObject {
@@ -867,24 +863,23 @@ final class TextPageObject extends PageObject {
     TextObjectAlign? align,
     int? colorArgb,
     bool? colorFollowsTheme,
-  }) =>
-      TextPageObject(
-        id: id ?? this.id,
-        x: x ?? this.x,
-        y: y ?? this.y,
-        width: width ?? this.width,
-        height: height ?? this.height,
-        zIndex: zIndex ?? this.zIndex,
-        isLocked: isLocked ?? this.isLocked,
-        rotationRadians: rotationRadians ?? this.rotationRadians,
-        text: text ?? this.text,
-        fontSize: fontSize ?? this.fontSize,
-        isBold: isBold ?? this.isBold,
-        isItalic: isItalic ?? this.isItalic,
-        align: align ?? this.align,
-        colorArgb: colorArgb ?? this.colorArgb,
-        colorFollowsTheme: colorFollowsTheme ?? this.colorFollowsTheme,
-      );
+  }) => TextPageObject(
+    id: id ?? this.id,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    zIndex: zIndex ?? this.zIndex,
+    isLocked: isLocked ?? this.isLocked,
+    rotationRadians: rotationRadians ?? this.rotationRadians,
+    text: text ?? this.text,
+    fontSize: fontSize ?? this.fontSize,
+    isBold: isBold ?? this.isBold,
+    isItalic: isItalic ?? this.isItalic,
+    align: align ?? this.align,
+    colorArgb: colorArgb ?? this.colorArgb,
+    colorFollowsTheme: colorFollowsTheme ?? this.colorFollowsTheme,
+  );
 
   @override
   TextPageObject copyWithRect({
@@ -892,8 +887,7 @@ final class TextPageObject extends PageObject {
     double? y,
     double? width,
     double? height,
-  }) =>
-      copyWith(x: x, y: y, width: width, height: height);
+  }) => copyWith(x: x, y: y, width: width, height: height);
 
   @override
   TextPageObject copyWithId(String newId) => copyWith(id: newId);
@@ -907,23 +901,23 @@ final class TextPageObject extends PageObject {
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
-        'type': 'text',
-        'id': id,
-        'x': x,
-        'y': y,
-        'width': width,
-        'height': height,
-        'zIndex': zIndex,
-        if (isLocked) 'isLocked': true,
-        if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
-        'text': text,
-        'fontSize': fontSize,
-        'isBold': isBold,
-        'isItalic': isItalic,
-        'align': align.name,
-        'colorArgb': colorArgb,
-        'colorFollowsTheme': colorFollowsTheme,
-      };
+    'type': 'text',
+    'id': id,
+    'x': x,
+    'y': y,
+    'width': width,
+    'height': height,
+    'zIndex': zIndex,
+    if (isLocked) 'isLocked': true,
+    if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
+    'text': text,
+    'fontSize': fontSize,
+    'isBold': isBold,
+    'isItalic': isItalic,
+    'align': align.name,
+    'colorArgb': colorArgb,
+    'colorFollowsTheme': colorFollowsTheme,
+  };
 }
 
 final class ImagePageObject extends PageObject {
@@ -957,19 +951,18 @@ final class ImagePageObject extends PageObject {
     double? rotationRadians,
     String? imageRelPath,
     String? fallbackAbsPath,
-  }) =>
-      ImagePageObject(
-        id: id ?? this.id,
-        x: x ?? this.x,
-        y: y ?? this.y,
-        width: width ?? this.width,
-        height: height ?? this.height,
-        zIndex: zIndex ?? this.zIndex,
-        isLocked: isLocked ?? this.isLocked,
-        rotationRadians: rotationRadians ?? this.rotationRadians,
-        imageRelPath: imageRelPath ?? this.imageRelPath,
-        fallbackAbsPath: fallbackAbsPath ?? this.fallbackAbsPath,
-      );
+  }) => ImagePageObject(
+    id: id ?? this.id,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    zIndex: zIndex ?? this.zIndex,
+    isLocked: isLocked ?? this.isLocked,
+    rotationRadians: rotationRadians ?? this.rotationRadians,
+    imageRelPath: imageRelPath ?? this.imageRelPath,
+    fallbackAbsPath: fallbackAbsPath ?? this.fallbackAbsPath,
+  );
 
   @override
   ImagePageObject copyWithRect({
@@ -977,8 +970,7 @@ final class ImagePageObject extends PageObject {
     double? y,
     double? width,
     double? height,
-  }) =>
-      copyWith(x: x, y: y, width: width, height: height);
+  }) => copyWith(x: x, y: y, width: width, height: height);
 
   @override
   ImagePageObject copyWithId(String newId) => copyWith(id: newId);
@@ -992,18 +984,18 @@ final class ImagePageObject extends PageObject {
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
-        'type': 'image',
-        'id': id,
-        'x': x,
-        'y': y,
-        'width': width,
-        'height': height,
-        'zIndex': zIndex,
-        if (isLocked) 'isLocked': true,
-        if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
-        'imageRelPath': imageRelPath,
-        if (fallbackAbsPath != null) 'fallbackAbsPath': fallbackAbsPath,
-      };
+    'type': 'image',
+    'id': id,
+    'x': x,
+    'y': y,
+    'width': width,
+    'height': height,
+    'zIndex': zIndex,
+    if (isLocked) 'isLocked': true,
+    if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
+    'imageRelPath': imageRelPath,
+    if (fallbackAbsPath != null) 'fallbackAbsPath': fallbackAbsPath,
+  };
 }
 
 final class StickyNotePageObject extends PageObject {
@@ -1037,20 +1029,19 @@ final class StickyNotePageObject extends PageObject {
     String? text,
     StickyNoteColor? noteColor,
     double? fontSize,
-  }) =>
-      StickyNotePageObject(
-        id: id ?? this.id,
-        x: x ?? this.x,
-        y: y ?? this.y,
-        width: width ?? this.width,
-        height: height ?? this.height,
-        zIndex: zIndex ?? this.zIndex,
-        isLocked: isLocked ?? this.isLocked,
-        rotationRadians: rotationRadians ?? this.rotationRadians,
-        text: text ?? this.text,
-        noteColor: noteColor ?? this.noteColor,
-        fontSize: fontSize ?? this.fontSize,
-      );
+  }) => StickyNotePageObject(
+    id: id ?? this.id,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    zIndex: zIndex ?? this.zIndex,
+    isLocked: isLocked ?? this.isLocked,
+    rotationRadians: rotationRadians ?? this.rotationRadians,
+    text: text ?? this.text,
+    noteColor: noteColor ?? this.noteColor,
+    fontSize: fontSize ?? this.fontSize,
+  );
 
   @override
   StickyNotePageObject copyWithRect({
@@ -1058,14 +1049,14 @@ final class StickyNotePageObject extends PageObject {
     double? y,
     double? width,
     double? height,
-  }) =>
-      copyWith(x: x, y: y, width: width, height: height);
+  }) => copyWith(x: x, y: y, width: width, height: height);
 
   @override
   StickyNotePageObject copyWithId(String newId) => copyWith(id: newId);
 
   @override
-  StickyNotePageObject copyWithLocked(bool locked) => copyWith(isLocked: locked);
+  StickyNotePageObject copyWithLocked(bool locked) =>
+      copyWith(isLocked: locked);
 
   @override
   StickyNotePageObject copyWithRotation(double rotationRadians) =>
@@ -1073,19 +1064,19 @@ final class StickyNotePageObject extends PageObject {
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
-        'type': 'sticky',
-        'id': id,
-        'x': x,
-        'y': y,
-        'width': width,
-        'height': height,
-        'zIndex': zIndex,
-        if (isLocked) 'isLocked': true,
-        if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
-        'text': text,
-        'noteColor': noteColor.name,
-        'fontSize': fontSize,
-      };
+    'type': 'sticky',
+    'id': id,
+    'x': x,
+    'y': y,
+    'width': width,
+    'height': height,
+    'zIndex': zIndex,
+    if (isLocked) 'isLocked': true,
+    if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
+    'text': text,
+    'noteColor': noteColor.name,
+    'fontSize': fontSize,
+  };
 }
 
 /// Vector LaTeX equation object placed on a notebook page.
@@ -1128,21 +1119,20 @@ final class EquationPageObject extends PageObject {
     int? colorArgb,
     bool? colorFollowsTheme,
     double? fontSizePt,
-  }) =>
-      EquationPageObject(
-        id: id ?? this.id,
-        x: x ?? this.x,
-        y: y ?? this.y,
-        width: width ?? this.width,
-        height: height ?? this.height,
-        zIndex: zIndex ?? this.zIndex,
-        isLocked: isLocked ?? this.isLocked,
-        rotationRadians: rotationRadians ?? this.rotationRadians,
-        latex: latex ?? this.latex,
-        colorArgb: colorArgb ?? this.colorArgb,
-        colorFollowsTheme: colorFollowsTheme ?? this.colorFollowsTheme,
-        fontSizePt: fontSizePt ?? this.fontSizePt,
-      );
+  }) => EquationPageObject(
+    id: id ?? this.id,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    zIndex: zIndex ?? this.zIndex,
+    isLocked: isLocked ?? this.isLocked,
+    rotationRadians: rotationRadians ?? this.rotationRadians,
+    latex: latex ?? this.latex,
+    colorArgb: colorArgb ?? this.colorArgb,
+    colorFollowsTheme: colorFollowsTheme ?? this.colorFollowsTheme,
+    fontSizePt: fontSizePt ?? this.fontSizePt,
+  );
 
   @override
   EquationPageObject copyWithRect({
@@ -1150,8 +1140,7 @@ final class EquationPageObject extends PageObject {
     double? y,
     double? width,
     double? height,
-  }) =>
-      copyWith(x: x, y: y, width: width, height: height);
+  }) => copyWith(x: x, y: y, width: width, height: height);
 
   @override
   EquationPageObject copyWithId(String newId) => copyWith(id: newId);
@@ -1165,20 +1154,20 @@ final class EquationPageObject extends PageObject {
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
-        'type': 'equation',
-        'id': id,
-        'x': x,
-        'y': y,
-        'width': width,
-        'height': height,
-        'zIndex': zIndex,
-        if (isLocked) 'isLocked': true,
-        if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
-        'latex': latex,
-        'colorArgb': colorArgb,
-        'colorFollowsTheme': colorFollowsTheme,
-        'fontSizePt': fontSizePt,
-      };
+    'type': 'equation',
+    'id': id,
+    'x': x,
+    'y': y,
+    'width': width,
+    'height': height,
+    'zIndex': zIndex,
+    if (isLocked) 'isLocked': true,
+    if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
+    'latex': latex,
+    'colorArgb': colorArgb,
+    'colorFollowsTheme': colorFollowsTheme,
+    'fontSizePt': fontSizePt,
+  };
 }
 
 /// Interactive active-recall Study Tape strip placed over notes to hide/reveal
@@ -1224,20 +1213,19 @@ final class TapePageObject extends PageObject {
     bool? isRevealed,
     String? label,
     bool clearLabel = false,
-  }) =>
-      TapePageObject(
-        id: id ?? this.id,
-        x: x ?? this.x,
-        y: y ?? this.y,
-        width: width ?? this.width,
-        height: height ?? this.height,
-        zIndex: zIndex ?? this.zIndex,
-        isLocked: isLocked ?? this.isLocked,
-        rotationRadians: rotationRadians ?? this.rotationRadians,
-        colorArgb: colorArgb ?? this.colorArgb,
-        isRevealed: isRevealed ?? this.isRevealed,
-        label: clearLabel ? null : (label ?? this.label),
-      );
+  }) => TapePageObject(
+    id: id ?? this.id,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    zIndex: zIndex ?? this.zIndex,
+    isLocked: isLocked ?? this.isLocked,
+    rotationRadians: rotationRadians ?? this.rotationRadians,
+    colorArgb: colorArgb ?? this.colorArgb,
+    isRevealed: isRevealed ?? this.isRevealed,
+    label: clearLabel ? null : (label ?? this.label),
+  );
 
   @override
   TapePageObject copyWithRect({
@@ -1245,8 +1233,7 @@ final class TapePageObject extends PageObject {
     double? y,
     double? width,
     double? height,
-  }) =>
-      copyWith(x: x, y: y, width: width, height: height);
+  }) => copyWith(x: x, y: y, width: width, height: height);
 
   @override
   TapePageObject copyWithId(String newId) => copyWith(id: newId);
@@ -1260,19 +1247,19 @@ final class TapePageObject extends PageObject {
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
-        'type': 'tape',
-        'id': id,
-        'x': x,
-        'y': y,
-        'width': width,
-        'height': height,
-        'zIndex': zIndex,
-        if (isLocked) 'isLocked': true,
-        if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
-        'colorArgb': colorArgb,
-        'isRevealed': isRevealed,
-        if (label != null) 'label': label,
-      };
+    'type': 'tape',
+    'id': id,
+    'x': x,
+    'y': y,
+    'width': width,
+    'height': height,
+    'zIndex': zIndex,
+    if (isLocked) 'isLocked': true,
+    if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
+    'colorArgb': colorArgb,
+    'isRevealed': isRevealed,
+    if (label != null) 'label': label,
+  };
 }
 
 /// Interactive internal hyperlink pill placed on a notebook page that jumps to
@@ -1346,30 +1333,30 @@ final class InternalLinkPageObject extends PageObject {
     int? colorArgb,
     String? targetNotebookTitle,
     bool clearTargetNotebookTitle = false,
-  }) =>
-      InternalLinkPageObject(
-        id: id ?? this.id,
-        x: x ?? this.x,
-        y: y ?? this.y,
-        width: width ?? this.width,
-        height: height ?? this.height,
-        zIndex: zIndex ?? this.zIndex,
-        isLocked: isLocked ?? this.isLocked,
-        rotationRadians: rotationRadians ?? this.rotationRadians,
-        targetNotebookId: clearTargetNotebookId
-            ? null
-            : (targetNotebookId ?? this.targetNotebookId),
-        targetPageId:
-            clearTargetPageId ? null : (targetPageId ?? this.targetPageId),
-        targetPageIndex: clearTargetPageIndex
-            ? null
-            : (targetPageIndex ?? this.targetPageIndex),
-        label: label ?? this.label,
-        colorArgb: colorArgb ?? this.colorArgb,
-        targetNotebookTitle: clearTargetNotebookTitle
-            ? null
-            : (targetNotebookTitle ?? this.targetNotebookTitle),
-      );
+  }) => InternalLinkPageObject(
+    id: id ?? this.id,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    zIndex: zIndex ?? this.zIndex,
+    isLocked: isLocked ?? this.isLocked,
+    rotationRadians: rotationRadians ?? this.rotationRadians,
+    targetNotebookId: clearTargetNotebookId
+        ? null
+        : (targetNotebookId ?? this.targetNotebookId),
+    targetPageId: clearTargetPageId
+        ? null
+        : (targetPageId ?? this.targetPageId),
+    targetPageIndex: clearTargetPageIndex
+        ? null
+        : (targetPageIndex ?? this.targetPageIndex),
+    label: label ?? this.label,
+    colorArgb: colorArgb ?? this.colorArgb,
+    targetNotebookTitle: clearTargetNotebookTitle
+        ? null
+        : (targetNotebookTitle ?? this.targetNotebookTitle),
+  );
 
   @override
   InternalLinkPageObject copyWithRect({
@@ -1377,8 +1364,7 @@ final class InternalLinkPageObject extends PageObject {
     double? y,
     double? width,
     double? height,
-  }) =>
-      copyWith(x: x, y: y, width: width, height: height);
+  }) => copyWith(x: x, y: y, width: width, height: height);
 
   @override
   InternalLinkPageObject copyWithId(String newId) => copyWith(id: newId);
@@ -1393,23 +1379,22 @@ final class InternalLinkPageObject extends PageObject {
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
-        'type': 'internal_link',
-        'id': id,
-        'x': x,
-        'y': y,
-        'width': width,
-        'height': height,
-        'zIndex': zIndex,
-        if (isLocked) 'isLocked': true,
-        if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
-        if (targetNotebookId != null) 'targetNotebookId': targetNotebookId,
-        if (targetPageId != null) 'targetPageId': targetPageId,
-        if (targetPageIndex != null) 'targetPageIndex': targetPageIndex,
-        'label': label,
-        'colorArgb': colorArgb,
-        if (targetNotebookTitle != null)
-          'targetNotebookTitle': targetNotebookTitle,
-      };
+    'type': 'internal_link',
+    'id': id,
+    'x': x,
+    'y': y,
+    'width': width,
+    'height': height,
+    'zIndex': zIndex,
+    if (isLocked) 'isLocked': true,
+    if (rotationRadians != 0.0) 'rotationRadians': rotationRadians,
+    if (targetNotebookId != null) 'targetNotebookId': targetNotebookId,
+    if (targetPageId != null) 'targetPageId': targetPageId,
+    if (targetPageIndex != null) 'targetPageIndex': targetPageIndex,
+    'label': label,
+    'colorArgb': colorArgb,
+    if (targetNotebookTitle != null) 'targetNotebookTitle': targetNotebookTitle,
+  };
 }
 
 /// Persisted sidecar payload saved alongside `<pageId>.ink` as `<pageId>.json`.

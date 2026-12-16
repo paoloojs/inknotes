@@ -11,11 +11,11 @@ import 'input_diagnostics.dart';
 /// previous emission.
 final class CanvasDiagnosticsTracker {
   CanvasDiagnosticsTracker({int initialStrokeCount = 0})
-      : _notifier = _DiagnosticsNotifier(
-          initialStrokeCount > 0
-              ? InputDiagnostics(strokeCount: initialStrokeCount)
-              : const InputDiagnostics(),
-        );
+    : _notifier = _DiagnosticsNotifier(
+        initialStrokeCount > 0
+            ? InputDiagnostics(strokeCount: initialStrokeCount)
+            : const InputDiagnostics(),
+      );
 
   static const int throttleMicros = 100000; // 100ms (max 10Hz)
 

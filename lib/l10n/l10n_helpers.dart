@@ -10,10 +10,10 @@ import 'app_localizations.dart';
 
 /// Maps persisted [AppLanguage] to a Flutter [Locale] (`null` = system default).
 Locale? localeForAppLanguage(AppLanguage language) => switch (language) {
-      AppLanguage.system => null,
-      AppLanguage.en => const Locale('en'),
-      AppLanguage.it => const Locale('it'),
-    };
+  AppLanguage.system => null,
+  AppLanguage.en => const Locale('en'),
+  AppLanguage.it => const Locale('it'),
+};
 
 String localizedPaperTemplateLabel(AppLocalizations l10n, PaperTemplate t) =>
     switch (t) {
@@ -39,21 +39,19 @@ String localizedPageBackgroundLabel(AppLocalizations l10n, PageBackground bg) =>
 String localizedPdfReadingFilterLabel(
   AppLocalizations l10n,
   PdfReadingFilter filter,
-) =>
-    switch (filter) {
-      PdfReadingFilter.original => l10n.pdfFilterOriginal,
-      PdfReadingFilter.night => l10n.pdfFilterNight,
-      PdfReadingFilter.sepia => l10n.pdfFilterSepia,
-    };
+) => switch (filter) {
+  PdfReadingFilter.original => l10n.pdfFilterOriginal,
+  PdfReadingFilter.night => l10n.pdfFilterNight,
+  PdfReadingFilter.sepia => l10n.pdfFilterSepia,
+};
 
 String localizedScrollDirectionLabel(
   AppLocalizations l10n,
   PageScrollDirection dir,
-) =>
-    switch (dir) {
-      PageScrollDirection.vertical => l10n.scrollVertical,
-      PageScrollDirection.horizontal => l10n.scrollHorizontal,
-    };
+) => switch (dir) {
+  PageScrollDirection.vertical => l10n.scrollVertical,
+  PageScrollDirection.horizontal => l10n.scrollHorizontal,
+};
 
 String localizedPenLabel(AppLocalizations l10n, EditorActiveMode mode) =>
     switch (mode) {
@@ -114,22 +112,20 @@ String localizedShapeKindLabel(AppLocalizations l10n, PresetShapeKind kind) =>
 String localizedStickyNoteColorLabel(
   AppLocalizations l10n,
   StickyNoteColor color,
-) =>
-    switch (color) {
-      StickyNoteColor.yellow => l10n.stickyColorYellow,
-      StickyNoteColor.blue => l10n.stickyColorBlue,
-      StickyNoteColor.pink => l10n.stickyColorPink,
-    };
+) => switch (color) {
+  StickyNoteColor.yellow => l10n.stickyColorYellow,
+  StickyNoteColor.blue => l10n.stickyColorBlue,
+  StickyNoteColor.pink => l10n.stickyColorPink,
+};
 
 String localizedSortOptionLabel(
   AppLocalizations l10n,
   LibrarySortOption option,
-) =>
-    switch (option) {
-      LibrarySortOption.modifiedDesc => l10n.sortModifiedDesc,
-      LibrarySortOption.nameAsc => l10n.sortNameAsc,
-      LibrarySortOption.typeAsc => l10n.sortTypeAsc,
-    };
+) => switch (option) {
+  LibrarySortOption.modifiedDesc => l10n.sortModifiedDesc,
+  LibrarySortOption.nameAsc => l10n.sortNameAsc,
+  LibrarySortOption.typeAsc => l10n.sortTypeAsc,
+};
 
 String localizedTrashTitle(AppLocalizations l10n, TrashItem item) {
   switch (item.kind) {
@@ -146,9 +142,7 @@ String localizedTrashSubtitle(AppLocalizations l10n, TrashItem item) {
     case TrashItemKind.folder:
       return l10n.trashKindFolder;
     case TrashItemKind.notebook:
-      return item.hasPdf
-          ? l10n.trashKindPdfNotebook
-          : l10n.trashKindNotebook;
+      return item.hasPdf ? l10n.trashKindPdfNotebook : l10n.trashKindNotebook;
     case TrashItemKind.page:
       return l10n.trashPageFromNotebook(item.parentNotebookTitle ?? '');
   }

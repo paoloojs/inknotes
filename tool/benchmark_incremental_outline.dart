@@ -64,8 +64,7 @@ void main() {
     for (var i = 0; i < stream.length; i++) {
       active.add(stream[i]);
       if (active.length - bakedEnd >= triggerTail) {
-        final sliceStart =
-            baked.isEmpty ? 0 : math.max(0, bakedEnd - overlap);
+        final sliceStart = baked.isEmpty ? 0 : math.max(0, bakedEnd - overlap);
         final sliceEnd = active.length - keepTail;
         if (sliceEnd - sliceStart >= 8) {
           baked.add(
@@ -78,10 +77,8 @@ void main() {
         }
       }
       if (i % paintEveryN == 0 || i == stream.length - 1) {
-        final tailStart =
-            baked.isEmpty ? 0 : math.max(0, bakedEnd - overlap);
-        final tailPts =
-            tailStart == 0 ? active : active.sublist(tailStart);
+        final tailStart = baked.isEmpty ? 0 : math.max(0, bakedEnd - overlap);
+        final tailPts = tailStart == 0 ? active : active.sublist(tailStart);
         final outline = LegacyStrokeOutlineBuilder.build(tailPts, style);
         tailVerts += outline.polygon.length;
       }
@@ -95,15 +92,8 @@ void main() {
   }
 
   // New IncrementalStrokeOutlineBuilder simulation.
-  ({
-    double usPerEvent,
-    int bakes,
-    int totalChunkRewalks,
-    int totalTailVerts,
-  }) runIncremental({
-    required int chunkSamples,
-    required int paintEveryN,
-  }) {
+  ({double usPerEvent, int bakes, int totalChunkRewalks, int totalTailVerts})
+  runIncremental({required int chunkSamples, required int paintEveryN}) {
     final sw = Stopwatch()..start();
     final builder = IncrementalStrokeOutlineBuilder(
       style,

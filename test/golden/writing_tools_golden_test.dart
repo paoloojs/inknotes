@@ -176,8 +176,9 @@ void main() {
         final t = i / (loopCount - 1);
         final x = 72.0 + t * 336.0 + 18.0 * math.sin(t * math.pi * 4.0);
         final y = 228.0 + 36.0 * math.cos(t * math.pi * 2.0);
-        final pressure =
-            (0.12 + 0.82 * math.sin(t * math.pi)).clamp(0.10, 0.96).toDouble();
+        final pressure = (0.12 + 0.82 * math.sin(t * math.pi))
+            .clamp(0.10, 0.96)
+            .toDouble();
         loopSamples.add((pos: Vec2(x, y), pressure: pressure));
       }
       _commitSimulatedStroke(
@@ -203,239 +204,236 @@ void main() {
     });
 
     testWidgets(
-        'highlighter with transparency and optical multiply blending beneath ink',
-        (tester) async {
-      configureGoldenSurface(tester, _kCanvasSurfaceSize);
+      'highlighter with transparency and optical multiply blending beneath ink',
+      (tester) async {
+        configureGoldenSurface(tester, _kCanvasSurfaceSize);
 
-      final controller = CanvasController(
-        pageWidth: _kCanvasSurfaceSize.width,
-        pageHeight: _kCanvasSurfaceSize.height,
-      );
-      addTearDown(controller.dispose);
+        final controller = CanvasController(
+          pageWidth: _kCanvasSurfaceSize.width,
+          pageHeight: _kCanvasSurfaceSize.height,
+        );
+        addTearDown(controller.dispose);
 
-      // 1. Committed dark pen strokes (two horizontal handwritten-style waves).
-      const penTool = EditorToolState(
-        activeMode: EditorActiveMode.fountainPen,
-        lastPenMode: EditorActiveMode.fountainPen,
-        lastWritingMode: EditorActiveMode.fountainPen,
-        penColorArgb: 0xFF0F172A,
-        penColorFollowsTheme: false,
-        penWidth: 3.4,
-        pressureSensitivity: 0.70,
-        simulatePressure: false,
-        holdToShapeEnabled: false,
-        scribbleToEraseEnabled: false,
-      );
+        // 1. Committed dark pen strokes (two horizontal handwritten-style waves).
+        const penTool = EditorToolState(
+          activeMode: EditorActiveMode.fountainPen,
+          lastPenMode: EditorActiveMode.fountainPen,
+          lastWritingMode: EditorActiveMode.fountainPen,
+          penColorArgb: 0xFF0F172A,
+          penColorFollowsTheme: false,
+          penWidth: 3.4,
+          pressureSensitivity: 0.70,
+          simulatePressure: false,
+          holdToShapeEnabled: false,
+          scribbleToEraseEnabled: false,
+        );
 
-      for (var row = 0; row < 2; row++) {
-        final baseY = row == 0 ? 118.0 : 196.0;
-        final pts = <({Vec2 pos, double pressure})>[];
-        for (var i = 0; i < 90; i++) {
-          final t = i / 89.0;
-          final x = 56.0 + t * 368.0;
-          final y = baseY +
-              12.0 * math.sin(t * math.pi * 8.0 + row * 1.1) +
-              5.0 * math.cos(t * math.pi * 3.0);
-          final pressure = 0.45 + 0.35 * math.sin(t * math.pi * 4.0).abs();
-          pts.add((pos: Vec2(x, y), pressure: pressure));
+        for (var row = 0; row < 2; row++) {
+          final baseY = row == 0 ? 118.0 : 196.0;
+          final pts = <({Vec2 pos, double pressure})>[];
+          for (var i = 0; i < 90; i++) {
+            final t = i / 89.0;
+            final x = 56.0 + t * 368.0;
+            final y =
+                baseY +
+                12.0 * math.sin(t * math.pi * 8.0 + row * 1.1) +
+                5.0 * math.cos(t * math.pi * 3.0);
+            final pressure = 0.45 + 0.35 * math.sin(t * math.pi * 4.0).abs();
+            pts.add((pos: Vec2(x, y), pressure: pressure));
+          }
+          _commitSimulatedStroke(
+            controller,
+            pointerId: 10 + row,
+            toolState: penTool,
+            samples: pts,
+            startTimestampMicros: row * 1_500_000,
+          );
         }
+
+        // 2. Translucent yellow highlighter band across the upper dark ink wave.
+        const yellowHighlighter = EditorToolState(
+          activeMode: EditorActiveMode.highlighter,
+          lastWritingMode: EditorActiveMode.highlighter,
+          highlighterColorArgb: 0xFFFFE066,
+          highlighterWidth: 26.0,
+          holdToShapeEnabled: false,
+          scribbleToEraseEnabled: false,
+        );
         _commitSimulatedStroke(
           controller,
-          pointerId: 10 + row,
-          toolState: penTool,
-          samples: pts,
-          startTimestampMicros: row * 1_500_000,
+          pointerId: 20,
+          toolState: yellowHighlighter,
+          hasHardwarePressure: false,
+          samples: <({Vec2 pos, double pressure})>[
+            for (var i = 0; i <= 40; i++)
+              (pos: Vec2(50.0 + (i / 40.0) * 380.0, 118.0), pressure: 0.5),
+          ],
+          startTimestampMicros: 4_000_000,
         );
-      }
 
-      // 2. Translucent yellow highlighter band across the upper dark ink wave.
-      const yellowHighlighter = EditorToolState(
-        activeMode: EditorActiveMode.highlighter,
-        lastWritingMode: EditorActiveMode.highlighter,
-        highlighterColorArgb: 0xFFFFE066,
-        highlighterWidth: 26.0,
-        holdToShapeEnabled: false,
-        scribbleToEraseEnabled: false,
-      );
-      _commitSimulatedStroke(
-        controller,
-        pointerId: 20,
-        toolState: yellowHighlighter,
-        hasHardwarePressure: false,
-        samples: <({Vec2 pos, double pressure})>[
-          for (var i = 0; i <= 40; i++)
-            (
-              pos: Vec2(50.0 + (i / 40.0) * 380.0, 118.0),
-              pressure: 0.5,
-            ),
-        ],
-        startTimestampMicros: 4_000_000,
-      );
-
-      // 3. Second translucent sky-cyan highlighter crossing diagonally over both
-      //    dark ink rows and overlapping the yellow band to verify multiply blend.
-      final cyanHighlighter = yellowHighlighter.copyWith(
-        highlighterColorArgb: 0xFF7DD3FC,
-        highlighterWidth: 24.0,
-      );
-      _commitSimulatedStroke(
-        controller,
-        pointerId: 21,
-        toolState: cyanHighlighter,
-        hasHardwarePressure: false,
-        samples: <({Vec2 pos, double pressure})>[
-          for (var i = 0; i <= 48; i++)
-            (
-              pos: Vec2(
-                110.0 + (i / 48.0) * 260.0,
-                64.0 + (i / 48.0) * 192.0,
+        // 3. Second translucent sky-cyan highlighter crossing diagonally over both
+        //    dark ink rows and overlapping the yellow band to verify multiply blend.
+        final cyanHighlighter = yellowHighlighter.copyWith(
+          highlighterColorArgb: 0xFF7DD3FC,
+          highlighterWidth: 24.0,
+        );
+        _commitSimulatedStroke(
+          controller,
+          pointerId: 21,
+          toolState: cyanHighlighter,
+          hasHardwarePressure: false,
+          samples: <({Vec2 pos, double pressure})>[
+            for (var i = 0; i <= 48; i++)
+              (
+                pos: Vec2(
+                  110.0 + (i / 48.0) * 260.0,
+                  64.0 + (i / 48.0) * 192.0,
+                ),
+                pressure: 0.5,
               ),
-              pressure: 0.5,
-            ),
-        ],
-        startTimestampMicros: 5_500_000,
-      );
+          ],
+          startTimestampMicros: 5_500_000,
+        );
 
-      // 4. Translucent pink highlighter across the lower row.
-      final pinkHighlighter = yellowHighlighter.copyWith(
-        highlighterColorArgb: 0xFFF9A8D4,
-        highlighterWidth: 24.0,
-      );
-      _commitSimulatedStroke(
-        controller,
-        pointerId: 22,
-        toolState: pinkHighlighter,
-        hasHardwarePressure: false,
-        samples: <({Vec2 pos, double pressure})>[
-          for (var i = 0; i <= 40; i++)
-            (
-              pos: Vec2(62.0 + (i / 40.0) * 356.0, 196.0),
-              pressure: 0.5,
-            ),
-        ],
-        startTimestampMicros: 7_000_000,
-      );
+        // 4. Translucent pink highlighter across the lower row.
+        final pinkHighlighter = yellowHighlighter.copyWith(
+          highlighterColorArgb: 0xFFF9A8D4,
+          highlighterWidth: 24.0,
+        );
+        _commitSimulatedStroke(
+          controller,
+          pointerId: 22,
+          toolState: pinkHighlighter,
+          hasHardwarePressure: false,
+          samples: <({Vec2 pos, double pressure})>[
+            for (var i = 0; i <= 40; i++)
+              (pos: Vec2(62.0 + (i / 40.0) * 356.0, 196.0), pressure: 0.5),
+          ],
+          startTimestampMicros: 7_000_000,
+        );
 
-      await tester.pumpWidget(
-        _buildCanvasStack(
-          controller: controller,
-          template: PaperTemplate.blank,
-        ),
-      );
-      await tester.pump();
+        await tester.pumpWidget(
+          _buildCanvasStack(
+            controller: controller,
+            template: PaperTemplate.blank,
+          ),
+        );
+        await tester.pump();
 
-      await expectLater(
-        find.byKey(const Key('golden_canvas_root')),
-        matchesGoldenFile('goldens/tool_highlighter_blending.png'),
-      );
-    });
+        await expectLater(
+          find.byKey(const Key('golden_canvas_root')),
+          matchesGoldenFile('goldens/tool_highlighter_blending.png'),
+        );
+      },
+    );
 
     testWidgets(
-        'active lasso selection overlay and precision eraser hover reticle',
-        (tester) async {
-      configureGoldenSurface(tester, _kCanvasSurfaceSize);
+      'active lasso selection overlay and precision eraser hover reticle',
+      (tester) async {
+        configureGoldenSurface(tester, _kCanvasSurfaceSize);
 
-      final controller = CanvasController(
-        pageWidth: _kCanvasSurfaceSize.width,
-        pageHeight: _kCanvasSurfaceSize.height,
-      );
-      addTearDown(controller.dispose);
+        final controller = CanvasController(
+          pageWidth: _kCanvasSurfaceSize.width,
+          pageHeight: _kCanvasSurfaceSize.height,
+        );
+        addTearDown(controller.dispose);
 
-      const penTool = EditorToolState(
-        activeMode: EditorActiveMode.fountainPen,
-        lastPenMode: EditorActiveMode.fountainPen,
-        lastWritingMode: EditorActiveMode.fountainPen,
-        penColorArgb: 0xFF1A1D24,
-        penColorFollowsTheme: false,
-        penWidth: 3.2,
-        pressureSensitivity: 0.72,
-        simulatePressure: false,
-        holdToShapeEnabled: false,
-        scribbleToEraseEnabled: false,
-      );
+        const penTool = EditorToolState(
+          activeMode: EditorActiveMode.fountainPen,
+          lastPenMode: EditorActiveMode.fountainPen,
+          lastWritingMode: EditorActiveMode.fountainPen,
+          penColorArgb: 0xFF1A1D24,
+          penColorFollowsTheme: false,
+          penWidth: 3.2,
+          pressureSensitivity: 0.72,
+          simulatePressure: false,
+          holdToShapeEnabled: false,
+          scribbleToEraseEnabled: false,
+        );
 
-      // Stroke 1 & 2 on the left: will be enclosed by the active lasso selection.
-      _commitSimulatedStroke(
-        controller,
-        pointerId: 30,
-        toolState: penTool,
-        samples: <({Vec2 pos, double pressure})>[
-          for (var i = 0; i <= 48; i++)
-            (
-              pos: Vec2(
-                74.0 + (i / 48.0) * 140.0,
-                136.0 - 30.0 * math.sin((i / 48.0) * math.pi),
+        // Stroke 1 & 2 on the left: will be enclosed by the active lasso selection.
+        _commitSimulatedStroke(
+          controller,
+          pointerId: 30,
+          toolState: penTool,
+          samples: <({Vec2 pos, double pressure})>[
+            for (var i = 0; i <= 48; i++)
+              (
+                pos: Vec2(
+                  74.0 + (i / 48.0) * 140.0,
+                  136.0 - 30.0 * math.sin((i / 48.0) * math.pi),
+                ),
+                pressure: 0.55 + 0.30 * math.sin((i / 48.0) * math.pi),
               ),
-              pressure: 0.55 + 0.30 * math.sin((i / 48.0) * math.pi),
-            ),
-        ],
-        startTimestampMicros: 0,
-      );
-      _commitSimulatedStroke(
-        controller,
-        pointerId: 31,
-        toolState: penTool.copyWith(penColorArgb: 0xFF1D4ED8),
-        samples: <({Vec2 pos, double pressure})>[
-          for (var i = 0; i <= 48; i++)
-            (
-              pos: Vec2(
-                82.0 + (i / 48.0) * 124.0,
-                182.0 + 24.0 * math.sin((i / 48.0) * math.pi * 2.0),
+          ],
+          startTimestampMicros: 0,
+        );
+        _commitSimulatedStroke(
+          controller,
+          pointerId: 31,
+          toolState: penTool.copyWith(penColorArgb: 0xFF1D4ED8),
+          samples: <({Vec2 pos, double pressure})>[
+            for (var i = 0; i <= 48; i++)
+              (
+                pos: Vec2(
+                  82.0 + (i / 48.0) * 124.0,
+                  182.0 + 24.0 * math.sin((i / 48.0) * math.pi * 2.0),
+                ),
+                pressure: 0.50 + 0.25 * math.cos((i / 48.0) * math.pi).abs(),
               ),
-              pressure: 0.50 + 0.25 * math.cos((i / 48.0) * math.pi).abs(),
-            ),
-        ],
-        startTimestampMicros: 1_000_000,
-      );
+          ],
+          startTimestampMicros: 1_000_000,
+        );
 
-      // Stroke 3 on the right: unselected, targeted by the precision eraser reticle.
-      _commitSimulatedStroke(
-        controller,
-        pointerId: 32,
-        toolState: penTool.copyWith(penColorArgb: 0xFFDC2626),
-        samples: <({Vec2 pos, double pressure})>[
-          for (var i = 0; i <= 48; i++)
-            (
-              pos: Vec2(
-                292.0 + (i / 48.0) * 136.0,
-                164.0 + 38.0 * math.sin((i / 48.0) * math.pi * 1.5),
+        // Stroke 3 on the right: unselected, targeted by the precision eraser reticle.
+        _commitSimulatedStroke(
+          controller,
+          pointerId: 32,
+          toolState: penTool.copyWith(penColorArgb: 0xFFDC2626),
+          samples: <({Vec2 pos, double pressure})>[
+            for (var i = 0; i <= 48; i++)
+              (
+                pos: Vec2(
+                  292.0 + (i / 48.0) * 136.0,
+                  164.0 + 38.0 * math.sin((i / 48.0) * math.pi * 1.5),
+                ),
+                pressure: 0.62,
               ),
-              pressure: 0.62,
-            ),
-        ],
-        startTimestampMicros: 2_000_000,
-      );
+          ],
+          startTimestampMicros: 2_000_000,
+        );
 
-      final committed = controller.document.strokes;
-      expect(committed.length, 3);
+        final committed = controller.document.strokes;
+        expect(committed.length, 3);
 
-      // Select the first two strokes to activate the real Lasso bounding box,
-      // dashed frame, 4 corner resize handles, and top rotation stem/handle.
-      controller.setLassoZoomHint(1.0);
-      controller.setLassoSelection(
-        strokeIds: <String>[committed[0].id, committed[1].id],
-      );
+        // Select the first two strokes to activate the real Lasso bounding box,
+        // dashed frame, 4 corner resize handles, and top rotation stem/handle.
+        controller.setLassoZoomHint(1.0);
+        controller.setLassoSelection(
+          strokeIds: <String>[committed[0].id, committed[1].id],
+        );
 
-      // Position the real bi-color Precision Eraser reticle over stroke 3.
-      controller.updateEraserHover(
-        const Vec2(356.0, 174.0),
-        radius: 18.0,
-        mode: EraserMode.precision,
-      );
+        // Position the real bi-color Precision Eraser reticle over stroke 3.
+        controller.updateEraserHover(
+          const Vec2(356.0, 174.0),
+          radius: 18.0,
+          mode: EraserMode.precision,
+        );
 
-      await tester.pumpWidget(
-        _buildCanvasStack(
-          controller: controller,
-          template: PaperTemplate.dotted,
-          includeOverlay: true,
-        ),
-      );
-      await tester.pump();
+        await tester.pumpWidget(
+          _buildCanvasStack(
+            controller: controller,
+            template: PaperTemplate.dotted,
+            includeOverlay: true,
+          ),
+        );
+        await tester.pump();
 
-      await expectLater(
-        find.byKey(const Key('golden_canvas_root')),
-        matchesGoldenFile('goldens/tool_eraser_and_lasso_state.png'),
-      );
-    });
+        await expectLater(
+          find.byKey(const Key('golden_canvas_root')),
+          matchesGoldenFile('goldens/tool_eraser_and_lasso_state.png'),
+        );
+      },
+    );
   });
 }

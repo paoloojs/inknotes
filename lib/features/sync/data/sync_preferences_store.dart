@@ -67,32 +67,32 @@ final class SyncPreferences {
     String? googleDriveClientSecret,
     DateTime? lastSyncedAt,
     bool clearLastSyncedAt = false,
-  }) =>
-      SyncPreferences(
-        mode: mode ?? this.mode,
-        syncthingFolderPath: syncthingFolderPath ?? this.syncthingFolderPath,
-        webdavUrl: webdavUrl ?? this.webdavUrl,
-        webdavUsername: webdavUsername ?? this.webdavUsername,
-        webdavRemoteRoot: webdavRemoteRoot ?? this.webdavRemoteRoot,
-        googleDriveScope: googleDriveScope ?? this.googleDriveScope,
-        googleDriveClientId: googleDriveClientId ?? this.googleDriveClientId,
-        googleDriveClientSecret:
-            googleDriveClientSecret ?? this.googleDriveClientSecret,
-        lastSyncedAt:
-            clearLastSyncedAt ? null : (lastSyncedAt ?? this.lastSyncedAt),
-      );
+  }) => SyncPreferences(
+    mode: mode ?? this.mode,
+    syncthingFolderPath: syncthingFolderPath ?? this.syncthingFolderPath,
+    webdavUrl: webdavUrl ?? this.webdavUrl,
+    webdavUsername: webdavUsername ?? this.webdavUsername,
+    webdavRemoteRoot: webdavRemoteRoot ?? this.webdavRemoteRoot,
+    googleDriveScope: googleDriveScope ?? this.googleDriveScope,
+    googleDriveClientId: googleDriveClientId ?? this.googleDriveClientId,
+    googleDriveClientSecret:
+        googleDriveClientSecret ?? this.googleDriveClientSecret,
+    lastSyncedAt: clearLastSyncedAt
+        ? null
+        : (lastSyncedAt ?? this.lastSyncedAt),
+  );
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'mode': mode.name,
-        'syncthingFolderPath': syncthingFolderPath,
-        'webdavUrl': webdavUrl,
-        'webdavUsername': webdavUsername,
-        'webdavRemoteRoot': webdavRemoteRoot,
-        'googleDriveScope': googleDriveScope.name,
-        'googleDriveClientId': googleDriveClientId,
-        if (lastSyncedAt != null)
-          'lastSyncedAt': lastSyncedAt!.toUtc().toIso8601String(),
-      };
+    'mode': mode.name,
+    'syncthingFolderPath': syncthingFolderPath,
+    'webdavUrl': webdavUrl,
+    'webdavUsername': webdavUsername,
+    'webdavRemoteRoot': webdavRemoteRoot,
+    'googleDriveScope': googleDriveScope.name,
+    'googleDriveClientId': googleDriveClientId,
+    if (lastSyncedAt != null)
+      'lastSyncedAt': lastSyncedAt!.toUtc().toIso8601String(),
+  };
 
   factory SyncPreferences.fromJson(Map<String, Object?> json) {
     final rawMode = json['mode'];
@@ -109,13 +109,11 @@ final class SyncPreferences {
       syncthingFolderPath: rawFolder is String ? rawFolder : '',
       webdavUrl: rawUrl is String ? rawUrl : '',
       webdavUsername: rawUser is String ? rawUser : '',
-      webdavRemoteRoot:
-          rawRemoteRoot is String ? rawRemoteRoot : 'InkNotes',
+      webdavRemoteRoot: rawRemoteRoot is String ? rawRemoteRoot : 'InkNotes',
       googleDriveScope: GoogleDriveScope.fromStorageName(
         rawGDriveScope is String ? rawGDriveScope : null,
       ),
-      googleDriveClientId:
-          rawGDriveClientId is String ? rawGDriveClientId : '',
+      googleDriveClientId: rawGDriveClientId is String ? rawGDriveClientId : '',
       lastSyncedAt: rawLastSynced is String
           ? DateTime.tryParse(rawLastSynced)?.toUtc()
           : null,
@@ -139,16 +137,16 @@ final class SyncPreferences {
 
   @override
   int get hashCode => Object.hash(
-        mode,
-        syncthingFolderPath,
-        webdavUrl,
-        webdavUsername,
-        webdavRemoteRoot,
-        googleDriveScope,
-        googleDriveClientId,
-        googleDriveClientSecret,
-        lastSyncedAt,
-      );
+    mode,
+    syncthingFolderPath,
+    webdavUrl,
+    webdavUsername,
+    webdavRemoteRoot,
+    googleDriveScope,
+    googleDriveClientId,
+    googleDriveClientSecret,
+    lastSyncedAt,
+  );
 
   @override
   String toString() =>
@@ -161,10 +159,7 @@ final class SyncPreferences {
 /// Atomic local JSON store for [SyncPreferences] persisted at
 /// `<root>/sync_preferences.json`.
 final class SyncPreferencesStore {
-  const SyncPreferencesStore({
-    required this._directories,
-    this._storage,
-  });
+  const SyncPreferencesStore({required this._directories, this._storage});
 
   static const int currentVersion = 1;
 
@@ -210,10 +205,7 @@ final class SyncPreferencesStore {
         await parent.create(recursive: true);
       }
       final encoded = const JsonEncoder.withIndent('  ').convert(
-        <String, Object?>{
-          'version': currentVersion,
-          ...prefs.toJson(),
-        },
+        <String, Object?>{'version': currentVersion, ...prefs.toJson()},
       );
       await _effectiveStorage.writeStringAtomically(file, encoded);
     } catch (e, st) {

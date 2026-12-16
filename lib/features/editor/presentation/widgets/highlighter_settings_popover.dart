@@ -177,11 +177,10 @@ class HighlighterSettingsPopover extends StatelessWidget {
                   runSpacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    for (final argb in EditorToolState.highlighterPopoverPalette)
+                    for (final argb
+                        in EditorToolState.highlighterPopoverPalette)
                       _HighlighterColorSwatch(
-                        key: Key(
-                          'highlighter_color_${argb.toRadixString(16)}',
-                        ),
+                        key: Key('highlighter_color_${argb.toRadixString(16)}'),
                         argb: argb,
                         selected: state.highlighterColorArgb == argb,
                         onTap: () => notifier.setHighlighterColor(argb),

@@ -53,16 +53,16 @@ class TwoPageSpreadView extends ConsumerStatefulWidget {
   final String? selectedObjectId;
   final ValueChanged<String?>? onSelectObject;
   final void Function(EditorPageSession page, EquationPageObject eq)?
-      onEditEquation;
+  onEditEquation;
   final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
   final void Function(EditorPageSession page, InternalLinkPageObject link)?
-      onEditInternalLink;
+  onEditInternalLink;
   final ValueChanged<PageObject>? onSaveObjectAsElement;
   final StylusSideButtonController? stylusSideButtonController;
   final VoidCallback? onMultiFingerUndo;
   final VoidCallback? onMultiFingerRedo;
   final Widget? Function(EditorPageSession page, Size pageSize)?
-      activePageOverlayBuilder;
+  activePageOverlayBuilder;
 
   @override
   ConsumerState<TwoPageSpreadView> createState() => TwoPageSpreadViewState();
@@ -181,9 +181,9 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
   }
 
   List<PageSlot> _currentSpreadSlots() => <PageSlot>[
-        ?_camera.leftSlot,
-        ?_camera.rightSlot,
-      ];
+    ?_camera.leftSlot,
+    ?_camera.rightSlot,
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -211,17 +211,18 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
         }
       },
     );
-    ref.listen<bool>(
-      editorToolProvider.select((s) => s.readOnlyMode),
-      (prev, next) {
-        if (next) {
-          _inputRouter.clearHoverCursor();
-          _cancelActivePolylineDrafts();
-        }
-      },
-    );
+    ref.listen<bool>(editorToolProvider.select((s) => s.readOnlyMode), (
+      prev,
+      next,
+    ) {
+      if (next) {
+        _inputRouter.clearHoverCursor();
+        _cancelActivePolylineDrafts();
+      }
+    });
 
-    final objectsInteractive = !toolState.readOnlyMode &&
+    final objectsInteractive =
+        !toolState.readOnlyMode &&
         (toolState.activeMode.isObjectTool || widget.selectedObjectId != null);
     final isDarkTheme = Theme.of(context).brightness == Brightness.dark;
 
@@ -233,20 +234,23 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
           if (pages.isEmpty) {
             _camera.leftSlot = null;
             _camera.rightSlot = null;
-            return Container(
-              color: Theme.of(context).scaffoldBackgroundColor,
-            );
+            return Container(color: Theme.of(context).scaffoldBackgroundColor);
           }
 
-          final activeIndex =
-              _notebook.currentPageIndex.clamp(0, pages.length - 1);
+          final activeIndex = _notebook.currentPageIndex.clamp(
+            0,
+            pages.length - 1,
+          );
           final pair = PageSpreadLayout.pairForPage(activeIndex, pages.length);
-          final spreadIndex =
-              PageSpreadLayout.spreadIndexForPage(activeIndex, pages.length);
+          final spreadIndex = PageSpreadLayout.spreadIndexForPage(
+            activeIndex,
+            pages.length,
+          );
 
           final leftPage = pages[pair.leftPageIndex];
-          final rightPage =
-              pair.rightPageIndex != null ? pages[pair.rightPageIndex!] : null;
+          final rightPage = pair.rightPageIndex != null
+              ? pages[pair.rightPageIndex!]
+              : null;
 
           final leftW = leftPage.visualWidth;
           final leftH = leftPage.visualHeight;
@@ -301,10 +305,7 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
           _crossPageLasso.syncBindings(
             notebook: _notebook,
             slotsProvider: _currentSpreadSlots,
-            pages: <EditorPageSession>[
-              leftPage,
-              ?rightPage,
-            ],
+            pages: <EditorPageSession>[leftPage, ?rightPage],
             enabled: !_notebook.isWhiteboard,
           );
 

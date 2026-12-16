@@ -106,8 +106,10 @@ Map<String, List<StrokePoint>> _buildTestStrokes({
   double pFor(int i, int total) {
     if (!varyingPressure) return 0.5;
     final t = total <= 1 ? 0.0 : i / (total - 1);
-    return (0.20 + 0.72 * (0.5 + 0.5 * math.sin(i * 0.45 + t * 3.0)))
-        .clamp(0.10, 0.98);
+    return (0.20 + 0.72 * (0.5 + 0.5 * math.sin(i * 0.45 + t * 3.0))).clamp(
+      0.10,
+      0.98,
+    );
   }
 
   return <String, List<StrokePoint>>{
@@ -117,11 +119,21 @@ Map<String, List<StrokePoint>> _buildTestStrokes({
     ],
     'coincident_duplicates': <StrokePoint>[
       const StrokePoint(x: 50, y: 80, pressure: 0.5, timestampMicros: 0),
-      const StrokePoint(x: 50.001, y: 80.001, pressure: 0.5, timestampMicros: 8333),
+      const StrokePoint(
+        x: 50.001,
+        y: 80.001,
+        pressure: 0.5,
+        timestampMicros: 8333,
+      ),
     ],
     'micro_stroke_dot': <StrokePoint>[
       const StrokePoint(x: 50, y: 80, pressure: 0.5, timestampMicros: 0),
-      const StrokePoint(x: 50.15, y: 80.10, pressure: 0.6, timestampMicros: 8333),
+      const StrokePoint(
+        x: 50.15,
+        y: 80.10,
+        pressure: 0.6,
+        timestampMicros: 8333,
+      ),
     ],
     'two_point_segment': <StrokePoint>[
       StrokePoint(x: 10, y: 20, pressure: pFor(0, 2), timestampMicros: 0),

@@ -49,7 +49,8 @@ class _GeometryToolOverlayState extends State<GeometryToolOverlay> {
   double? _rotateStartOffset;
   Vec2? _rotatePivot;
 
-  double get _currentZoom => (widget.zoomListenable?.value ?? 1.0).clamp(0.35, 5.0);
+  double get _currentZoom =>
+      (widget.zoomListenable?.value ?? 1.0).clamp(0.35, 5.0);
 
   Offset? _globalToPage(Offset globalPosition) {
     final box = context.findRenderObject() as RenderBox?;
@@ -75,10 +76,7 @@ class _GeometryToolOverlayState extends State<GeometryToolOverlay> {
     final local = _globalToPage(details.globalPosition);
     if (local == null) return;
     final pivot = _rotatePivot ?? widget.controller.state.center;
-    final pointerAngle = math.atan2(
-      local.dy - pivot.y,
-      local.dx - pivot.x,
-    );
+    final pointerAngle = math.atan2(local.dy - pivot.y, local.dx - pivot.x);
     widget.controller.setAngleRad(
       pointerAngle - startOffset,
       snapToCardinals: true,
@@ -109,8 +107,12 @@ class _GeometryToolOverlayState extends State<GeometryToolOverlay> {
     final pagePt = RulerEngine.localToPage(localPos, state);
     const margin = 14.0;
     return Offset(
-      pagePt.x.clamp(margin, math.max(margin, widget.pageWidth - margin)).toDouble(),
-      pagePt.y.clamp(margin, math.max(margin, widget.pageHeight - margin)).toDouble(),
+      pagePt.x
+          .clamp(margin, math.max(margin, widget.pageWidth - margin))
+          .toDouble(),
+      pagePt.y
+          .clamp(margin, math.max(margin, widget.pageHeight - margin))
+          .toDouble(),
     );
   }
 
@@ -146,9 +148,7 @@ class _GeometryToolOverlayState extends State<GeometryToolOverlay> {
 
     final double top;
     if (handleIsBelow) {
-      top = aboveTop >= 4.0
-          ? aboveTop
-          : belowTop.clamp(4.0, maxTop).toDouble();
+      top = aboveTop >= 4.0 ? aboveTop : belowTop.clamp(4.0, maxTop).toDouble();
     } else {
       top = belowTop <= maxTop
           ? belowTop
@@ -255,7 +255,8 @@ class _GeometryToolOverlayState extends State<GeometryToolOverlay> {
               behavior: HitTestBehavior.opaque,
               onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
               child: Tooltip(
-                message: l10n?.geometryToolRotateHandleTooltip ??
+                message:
+                    l10n?.geometryToolRotateHandleTooltip ??
                     'Drag to rotate (snaps to 0°/45°/90°)',
                 child: MouseRegion(
                   cursor: SystemMouseCursors.grab,
@@ -546,10 +547,7 @@ class _GeometryBodyHitRegion extends SingleChildRenderObjectWidget {
 }
 
 class _RenderGeometryBodyHitRegion extends RenderProxyBox {
-  _RenderGeometryBodyHitRegion({
-    required this.state,
-    required this.insetPt,
-  });
+  _RenderGeometryBodyHitRegion({required this.state, required this.insetPt});
 
   GeometryToolState state;
   double insetPt;

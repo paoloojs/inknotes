@@ -17,10 +17,7 @@ import 'package:ink_notes/shared/platform/app_directories.dart';
 import 'package:ink_notes/shared/platform/screen_wakelock_service.dart';
 import 'package:material_ui/material_ui.dart';
 
-Widget _wrapApp(
-  Widget child, {
-  required AppDirectories dirs,
-}) {
+Widget _wrapApp(Widget child, {required AppDirectories dirs}) {
   return ProviderScope(
     overrides: [
       appDirectoriesProvider.overrideWithValue(dirs),
@@ -29,10 +26,7 @@ Widget _wrapApp(
         const NoopScreenWakeLockService(),
       ),
     ],
-    child: InkNotesApp(
-      localeOverride: const Locale('en'),
-      home: child,
-    ),
+    child: InkNotesApp(localeOverride: const Locale('en'), home: child),
   );
 }
 
@@ -85,18 +79,18 @@ Future<void> _pumpUntilFound(
 }
 
 Stroke _sampleStroke(String id) => Stroke(
-      id: id,
-      style: const StrokeStyle(
-        toolType: InkToolType.ballpoint,
-        colorArgb: 0xFF2563EB,
-        baseWidth: 2.5,
-      ),
-      points: const <StrokePoint>[
-        StrokePoint(x: 10.0, y: 10.0, pressure: 0.5, timestampMicros: 1000),
-        StrokePoint(x: 60.0, y: 20.0, pressure: 0.6, timestampMicros: 2000),
-        StrokePoint(x: 110.0, y: 50.0, pressure: 0.5, timestampMicros: 3000),
-      ],
-    );
+  id: id,
+  style: const StrokeStyle(
+    toolType: InkToolType.ballpoint,
+    colorArgb: 0xFF2563EB,
+    baseWidth: 2.5,
+  ),
+  points: const <StrokePoint>[
+    StrokePoint(x: 10.0, y: 10.0, pressure: 0.5, timestampMicros: 1000),
+    StrokePoint(x: 60.0, y: 20.0, pressure: 0.6, timestampMicros: 2000),
+    StrokePoint(x: 110.0, y: 50.0, pressure: 0.5, timestampMicros: 3000),
+  ],
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -196,10 +190,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('element_card_el_opamp')), findsOneWidget);
-        expect(
-          find.byKey(const Key('element_card_el_parabola')),
-          findsNothing,
-        );
+        expect(find.byKey(const Key('element_card_el_parabola')), findsNothing);
 
         // Clear search and filter by category chip.
         await tester.tap(find.byKey(const Key('elements_search_clear_button')));
@@ -209,13 +200,12 @@ void main() {
           findsOneWidget,
         );
 
-        await tester.tap(find.byKey(const ValueKey('elements_category_Circuits')));
+        await tester.tap(
+          find.byKey(const ValueKey('elements_category_Circuits')),
+        );
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('element_card_el_opamp')), findsOneWidget);
-        expect(
-          find.byKey(const Key('element_card_el_parabola')),
-          findsNothing,
-        );
+        expect(find.byKey(const Key('element_card_el_parabola')), findsNothing);
 
         // Tap element card to stamp both strokes + objects onto active page.
         await tester.tap(find.byKey(const Key('element_card_el_opamp')));
@@ -356,7 +346,8 @@ void main() {
         List<ReusableElement> saved = const <ReusableElement>[];
         for (var i = 0; i < 60; i++) {
           await tester.pump(const Duration(milliseconds: 20));
-          saved = await tester.runAsync(
+          saved =
+              await tester.runAsync(
                 () => ElementsRepository(directories: dirs).listElements(),
               ) ??
               const <ReusableElement>[];
@@ -524,10 +515,7 @@ void main() {
         expect(notebook.currentPageIndex, 0);
         expect(notebook.canNavigateBack, isFalse);
         expect(find.byKey(const Key('internal_link_back_pill')), findsNothing);
-        expect(
-          find.text(l10n.internalLinkBrokenPageNotFound),
-          findsOneWidget,
-        );
+        expect(find.text(l10n.internalLinkBrokenPageNotFound), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await _pumpWithRealIo(tester);

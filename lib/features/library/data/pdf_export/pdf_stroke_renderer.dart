@@ -91,7 +91,8 @@ abstract final class PdfStrokeRenderer {
       canvas.setLineJoin(PdfLineJoin.round);
 
       final pts = stroke.points;
-      final isClosed = pts.length >= 4 &&
+      final isClosed =
+          pts.length >= 4 &&
           pts.first.position.distanceSquaredTo(pts.last.position) <= 4.0;
       final limit = isClosed ? pts.length - 1 : pts.length;
       canvas.moveTo(pts.first.x, pdfY(pts.first.y));

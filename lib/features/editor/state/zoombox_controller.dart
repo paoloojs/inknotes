@@ -16,16 +16,19 @@ final class ZoomboxController extends ChangeNotifier {
     double autoAdvanceZoneFraction = defaultAutoAdvanceZoneFraction,
     double horizontalOverlapFraction = defaultHorizontalOverlapFraction,
     Rect? initialTargetRect,
-  })  : _pageSize = Size(
-          math.max(1.0, pageSize.width),
-          math.max(1.0, pageSize.height),
-        ),
-        _magnification =
-            magnification.clamp(minMagnification, maxMagnification).toDouble(),
-        _autoAdvanceZoneFraction =
-            autoAdvanceZoneFraction.clamp(0.05, 0.5).toDouble(),
-        _horizontalOverlapFraction =
-            horizontalOverlapFraction.clamp(0.0, 0.8).toDouble() {
+  }) : _pageSize = Size(
+         math.max(1.0, pageSize.width),
+         math.max(1.0, pageSize.height),
+       ),
+       _magnification = magnification
+           .clamp(minMagnification, maxMagnification)
+           .toDouble(),
+       _autoAdvanceZoneFraction = autoAdvanceZoneFraction
+           .clamp(0.05, 0.5)
+           .toDouble(),
+       _horizontalOverlapFraction = horizontalOverlapFraction
+           .clamp(0.0, 0.8)
+           .toDouble() {
     _targetRect = _clampRect(
       initialTargetRect ?? _defaultTargetRect(_pageSize),
       _pageSize,
@@ -41,8 +44,9 @@ final class ZoomboxController extends ChangeNotifier {
   static const double defaultHorizontalOverlapFraction = 0.25;
   static const double minTargetWidth = 80.0;
   static const double minTargetHeight = 40.0;
-  static const Duration defaultAutoAdvanceDebounce =
-      Duration(milliseconds: 520);
+  static const Duration defaultAutoAdvanceDebounce = Duration(
+    milliseconds: 520,
+  );
 
   bool _isEnabled = false;
   Size _pageSize;
@@ -63,11 +67,11 @@ final class ZoomboxController extends ChangeNotifier {
   double get leftMarginX => _leftMarginX;
 
   static Rect _defaultTargetRect(Size pageSize) => Rect.fromLTWH(
-        pageSize.width * 0.08,
-        pageSize.height * 0.12,
-        pageSize.width * 0.42,
-        pageSize.height * 0.14,
-      );
+    pageSize.width * 0.08,
+    pageSize.height * 0.12,
+    pageSize.width * 0.42,
+    pageSize.height * 0.14,
+  );
 
   static Rect _clampRect(Rect rect, Size bounds) {
     final maxW = math.max(1.0, bounds.width);
@@ -136,9 +140,7 @@ final class ZoomboxController extends ChangeNotifier {
     final newH = (_targetRect.height + bottomRightDelta.dy)
         .clamp(minH, availH)
         .toDouble();
-    setTargetRect(
-      Rect.fromLTWH(_targetRect.left, _targetRect.top, newW, newH),
-    );
+    setTargetRect(Rect.fromLTWH(_targetRect.left, _targetRect.top, newW, newH));
   }
 
   void setMagnification(double value, {bool adjustTargetRect = false}) {
@@ -173,14 +175,14 @@ final class ZoomboxController extends ChangeNotifier {
   }
 
   void zoomIn() => setMagnification(
-        _magnification + magnificationStep,
-        adjustTargetRect: true,
-      );
+    _magnification + magnificationStep,
+    adjustTargetRect: true,
+  );
 
   void zoomOut() => setMagnification(
-        _magnification - magnificationStep,
-        adjustTargetRect: true,
-      );
+    _magnification - magnificationStep,
+    adjustTargetRect: true,
+  );
 
   void setAutoAdvanceEnabled(bool enabled) {
     if (_autoAdvanceEnabled == enabled) return;

@@ -15,11 +15,7 @@ import 'page_objects_layer.dart';
 import 'sidebar_outline_view.dart';
 
 /// Active tab of the 3-tab Editor sidebar (`Thumbnails` | `Outline` | `Bookmarks`).
-enum EditorSidebarTab {
-  thumbnails,
-  outline,
-  bookmarks,
-}
+enum EditorSidebarTab { thumbnails, outline, bookmarks }
 
 /// Actions available from both the thumbnail `...` menu and the active page `...` menu.
 enum PageMenuAction {
@@ -127,22 +123,24 @@ class _PageThumbnailsDrawerState extends State<PageThumbnailsDrawer> {
         ];
 
         final isDark = Theme.of(context).brightness == Brightness.dark;
-        final drawerBg =
-            isDark ? const Color(0xFF141923) : const Color(0xFFF8FAFC);
-        final borderColor =
-            isDark ? const Color(0xFF263042) : const Color(0xFFE2E8F0);
-        final titleColor =
-            isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
-        final subColor =
-            isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+        final drawerBg = isDark
+            ? const Color(0xFF141923)
+            : const Color(0xFFF8FAFC);
+        final borderColor = isDark
+            ? const Color(0xFF263042)
+            : const Color(0xFFE2E8F0);
+        final titleColor = isDark
+            ? const Color(0xFFF1F5F9)
+            : const Color(0xFF0F172A);
+        final subColor = isDark
+            ? const Color(0xFF94A3B8)
+            : const Color(0xFF64748B);
 
         return Container(
           width: 268,
           decoration: BoxDecoration(
             color: drawerBg,
-            border: Border(
-              right: BorderSide(color: borderColor),
-            ),
+            border: Border(right: BorderSide(color: borderColor)),
           ),
           child: Column(
             children: [
@@ -173,10 +171,7 @@ class _PageThumbnailsDrawerState extends State<PageThumbnailsDrawer> {
                           ),
                           Text(
                             l10n.thumbnailsPageCount(allPages.length),
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: subColor,
-                            ),
+                            style: TextStyle(fontSize: 11, color: subColor),
                           ),
                         ],
                       ),
@@ -291,104 +286,106 @@ class _PageThumbnailsDrawerState extends State<PageThumbnailsDrawer> {
               Expanded(
                 child: switch (_activeTab) {
                   EditorSidebarTab.thumbnails => ReorderableListView.builder(
-                      padding: const EdgeInsets.all(12),
-                      buildDefaultDragHandles: false,
-                      itemCount: allPages.length,
-                      onReorderItem: (oldIndex, newIndex) {
-                        widget.notebookController.movePage(oldIndex, newIndex);
-                      },
-                      itemBuilder: (context, index) {
-                        final page = allPages[index];
-                        if (!page.isHydrated) {
-                          unawaited(
-                            widget.notebookController.ensurePageLoaded(index),
-                          );
-                        }
-                        return Padding(
-                          key: ValueKey('thumb_${page.id}'),
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _PageThumbnailTile(
-                            page: page,
-                            pageIndex: index,
-                            isSelected: index == activeIndex,
-                            canDelete: allPages.length > 1 ||
-                                !page.isUntouchedStarter,
-                            canReorder: allPages.length > 1,
-                            pdfReadingFilter: widget.pdfReadingFilter,
-                            resolveImageFile: widget.resolveImageFile,
-                            onSelect: () =>
-                                widget.notebookController.selectPage(index),
-                            onAction: (action) =>
-                                _handlePageAction(action, index),
-                          ),
+                    padding: const EdgeInsets.all(12),
+                    buildDefaultDragHandles: false,
+                    itemCount: allPages.length,
+                    onReorderItem: (oldIndex, newIndex) {
+                      widget.notebookController.movePage(oldIndex, newIndex);
+                    },
+                    itemBuilder: (context, index) {
+                      final page = allPages[index];
+                      if (!page.isHydrated) {
+                        unawaited(
+                          widget.notebookController.ensurePageLoaded(index),
                         );
-                      },
-                    ),
+                      }
+                      return Padding(
+                        key: ValueKey('thumb_${page.id}'),
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _PageThumbnailTile(
+                          page: page,
+                          pageIndex: index,
+                          isSelected: index == activeIndex,
+                          canDelete:
+                              allPages.length > 1 || !page.isUntouchedStarter,
+                          canReorder: allPages.length > 1,
+                          pdfReadingFilter: widget.pdfReadingFilter,
+                          resolveImageFile: widget.resolveImageFile,
+                          onSelect: () =>
+                              widget.notebookController.selectPage(index),
+                          onAction: (action) =>
+                              _handlePageAction(action, index),
+                        ),
+                      );
+                    },
+                  ),
                   EditorSidebarTab.outline => SidebarOutlineView(
-                      notebookController: widget.notebookController,
-                      isDark: isDark,
-                      titleColor: titleColor,
-                      subColor: subColor,
-                      borderColor: borderColor,
-                      onEditHeading: _handleEditOutlineTitle,
-                    ),
-                  EditorSidebarTab.bookmarks => bookmarkedIndices.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.bookmark_border_rounded,
-                                  size: 32,
-                                  color: subColor,
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  l10n.thumbnailsNoBookmarks,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 12,
+                    notebookController: widget.notebookController,
+                    isDark: isDark,
+                    titleColor: titleColor,
+                    subColor: subColor,
+                    borderColor: borderColor,
+                    onEditHeading: _handleEditOutlineTitle,
+                  ),
+                  EditorSidebarTab.bookmarks =>
+                    bookmarkedIndices.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.bookmark_border_rounded,
+                                    size: 32,
                                     color: subColor,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    l10n.thumbnailsNoBookmarks,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: subColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: bookmarkedIndices.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (context, listPos) {
-                            final realIndex = bookmarkedIndices[listPos];
-                            final page = allPages[realIndex];
-                            if (!page.isHydrated) {
-                              unawaited(
-                                widget.notebookController.ensurePageLoaded(
-                                  realIndex,
-                                ),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.all(12),
+                            itemCount: bookmarkedIndices.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, listPos) {
+                              final realIndex = bookmarkedIndices[listPos];
+                              final page = allPages[realIndex];
+                              if (!page.isHydrated) {
+                                unawaited(
+                                  widget.notebookController.ensurePageLoaded(
+                                    realIndex,
+                                  ),
+                                );
+                              }
+                              return _PageThumbnailTile(
+                                key: ValueKey('bookmark_thumb_${page.id}'),
+                                page: page,
+                                pageIndex: realIndex,
+                                isSelected: realIndex == activeIndex,
+                                canDelete:
+                                    allPages.length > 1 ||
+                                    !page.isUntouchedStarter,
+                                canReorder: false,
+                                pdfReadingFilter: widget.pdfReadingFilter,
+                                resolveImageFile: widget.resolveImageFile,
+                                onSelect: () => widget.notebookController
+                                    .selectPage(realIndex),
+                                onAction: (action) =>
+                                    _handlePageAction(action, realIndex),
                               );
-                            }
-                            return _PageThumbnailTile(
-                              key: ValueKey('bookmark_thumb_${page.id}'),
-                              page: page,
-                              pageIndex: realIndex,
-                              isSelected: realIndex == activeIndex,
-                              canDelete: allPages.length > 1 ||
-                                  !page.isUntouchedStarter,
-                              canReorder: false,
-                              pdfReadingFilter: widget.pdfReadingFilter,
-                              resolveImageFile: widget.resolveImageFile,
-                              onSelect: () => widget.notebookController
-                                  .selectPage(realIndex),
-                              onAction: (action) =>
-                                  _handlePageAction(action, realIndex),
-                            );
-                          },
-                        ),
+                            },
+                          ),
                 },
               ),
             ],
@@ -751,11 +748,7 @@ class _PageThumbnailTile extends StatelessWidget {
 }
 
 class _MenuRow extends StatelessWidget {
-  const _MenuRow({
-    required this.icon,
-    required this.label,
-    this.color,
-  });
+  const _MenuRow({required this.icon, required this.label, this.color});
 
   final IconData icon;
   final String label;
@@ -768,10 +761,7 @@ class _MenuRow extends StatelessWidget {
       children: [
         Icon(icon, size: 17, color: color),
         const SizedBox(width: 8),
-        Text(
-          label,
-          style: TextStyle(fontSize: 13, color: color),
-        ),
+        Text(label, style: TextStyle(fontSize: 13, color: color)),
       ],
     );
   }

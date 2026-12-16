@@ -10,8 +10,8 @@ final class Stroke {
     required List<StrokePoint> points,
     this.zIndex = 0,
     Rect2D? bounds,
-  })  : points = List<StrokePoint>.unmodifiable(points),
-        bounds = bounds ?? computeBounds(points, style.maxRadius);
+  }) : points = List<StrokePoint>.unmodifiable(points),
+       bounds = bounds ?? computeBounds(points, style.maxRadius);
 
   final String id;
   final StrokeStyle style;
@@ -46,9 +46,7 @@ final class Stroke {
     final nextStyle = (scale - 1.0).abs() > 1e-4
         ? style.copyWith(baseWidth: (style.baseWidth * scale).clamp(0.4, 120.0))
         : style;
-    final transformedPoints = [
-      for (final p in points) p.transformed(matrix),
-    ];
+    final transformedPoints = [for (final p in points) p.transformed(matrix)];
     return Stroke(
       id: id,
       style: nextStyle,

@@ -14,9 +14,9 @@ final class EraserSession implements GestureSession {
     required EraserMode mode,
     required this._wasForcedEraser,
     required EraserHover hover,
-  })  : _eraser = eraser,
-        _mode = mode,
-        _cursor = startPos {
+  }) : _eraser = eraser,
+       _mode = mode,
+       _cursor = startPos {
     hover.syncFromActive(radius: eraser.radius, mode: mode);
     final result = eraser.erasePoint(startPos, host.document.spatialIndex);
     _applyTransientErase(result);
@@ -46,8 +46,11 @@ final class EraserSession implements GestureSession {
     final prev = _cursor;
     if (eraser == null || prev == null) return;
 
-    final result =
-        eraser.eraseSegment(prev, sample.pagePos, host.document.spatialIndex);
+    final result = eraser.eraseSegment(
+      prev,
+      sample.pagePos,
+      host.document.spatialIndex,
+    );
     _cursor = sample.pagePos;
     _applyTransientErase(result);
     host.notifyActiveLayer();
@@ -55,8 +58,7 @@ final class EraserSession implements GestureSession {
 
   @override
   void end(PointerSample sample) {
-    final hadChanges =
-        _erasedOriginals.isNotEmpty || _erasedCreated.isNotEmpty;
+    final hadChanges = _erasedOriginals.isNotEmpty || _erasedCreated.isNotEmpty;
     if (hadChanges) {
       final removedOrig = List<Stroke>.of(_erasedOriginals.values);
       final addedFinal = List<Stroke>.of(_erasedCreated.values);
@@ -69,8 +71,9 @@ final class EraserSession implements GestureSession {
         host.document.pushAppliedCustomAction(
           onApply: () {
             if (removedOrig.isNotEmpty) {
-              host.document
-                  .removeStrokeIdsInternal(removedOrig.map((s) => s.id));
+              host.document.removeStrokeIdsInternal(
+                removedOrig.map((s) => s.id),
+              );
             }
             if (addedFinal.isNotEmpty) {
               host.document.insertStrokesInternal(addedFinal);
@@ -78,8 +81,9 @@ final class EraserSession implements GestureSession {
           },
           onRevert: () {
             if (addedFinal.isNotEmpty) {
-              host.document
-                  .removeStrokeIdsInternal(addedFinal.map((s) => s.id));
+              host.document.removeStrokeIdsInternal(
+                addedFinal.map((s) => s.id),
+              );
             }
             if (removedOrig.isNotEmpty) {
               host.document.insertStrokesInternal(removedOrig);
@@ -104,8 +108,7 @@ final class EraserSession implements GestureSession {
 
   @override
   void cancel() {
-    final hadChanges =
-        _erasedOriginals.isNotEmpty || _erasedCreated.isNotEmpty;
+    final hadChanges = _erasedOriginals.isNotEmpty || _erasedCreated.isNotEmpty;
     if (_erasedCreated.isNotEmpty) {
       host.document.removeStrokeIdsInternal(_erasedCreated.keys);
       _erasedCreated.clear();
@@ -128,8 +131,9 @@ final class EraserSession implements GestureSession {
 
   void _applyTransientErase(EraserStepResult result) {
     if (!result.hasChanges) return;
-    final removed =
-        host.document.removeStrokesTransient(result.removedStrokeIds);
+    final removed = host.document.removeStrokesTransient(
+      result.removedStrokeIds,
+    );
     if (removed.isEmpty && result.addedStrokes.isEmpty) return;
 
     for (final s in removed) {

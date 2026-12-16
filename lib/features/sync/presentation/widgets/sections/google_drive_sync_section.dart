@@ -49,10 +49,7 @@ class GoogleDriveSyncSection extends StatelessWidget {
       children: [
         Text(
           l10n.syncGDriveScopeLabel,
-          style: const TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-          ),
+          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 6),
         Row(
@@ -114,8 +111,7 @@ class GoogleDriveSyncSection extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color:
-                  isDark ? const Color(0xFF2B210B) : const Color(0xFFFFFBEB),
+              color: isDark ? const Color(0xFF2B210B) : const Color(0xFFFFFBEB),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: isDark

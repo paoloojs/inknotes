@@ -60,10 +60,7 @@ final class StylusPalmCooldownTracker {
 }
 
 /// Discrete editor command recognized by [MultiFingerTapRecognizer].
-enum MultiFingerTapResult {
-  undo,
-  redo,
-}
+enum MultiFingerTapResult { undo, redo }
 
 /// Pure-Dart state machine recognizing quick two-finger tap (undo) and
 /// three-finger tap (redo) gestures with bounded displacement and duration.

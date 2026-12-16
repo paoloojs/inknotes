@@ -18,7 +18,7 @@ sealed class InkCommand {
 
 final class AddStrokesCommand extends InkCommand {
   AddStrokesCommand(Iterable<Stroke> strokes)
-      : strokes = List<Stroke>.unmodifiable(strokes);
+    : strokes = List<Stroke>.unmodifiable(strokes);
 
   final List<Stroke> strokes;
 
@@ -32,7 +32,7 @@ final class AddStrokesCommand extends InkCommand {
 
 final class RemoveStrokesCommand extends InkCommand {
   RemoveStrokesCommand(Iterable<Stroke> removedStrokes)
-      : removedStrokes = List<Stroke>.unmodifiable(removedStrokes);
+    : removedStrokes = List<Stroke>.unmodifiable(removedStrokes);
 
   final List<Stroke> removedStrokes;
 
@@ -49,8 +49,8 @@ final class TransformStrokesCommand extends InkCommand {
   TransformStrokesCommand({
     required Iterable<Stroke> before,
     required Iterable<Stroke> after,
-  })  : before = List<Stroke>.unmodifiable(before),
-        after = List<Stroke>.unmodifiable(after);
+  }) : before = List<Stroke>.unmodifiable(before),
+       after = List<Stroke>.unmodifiable(after);
 
   final List<Stroke> before;
   final List<Stroke> after;
@@ -59,12 +59,13 @@ final class TransformStrokesCommand extends InkCommand {
   void apply(InkDocumentTarget target) => target.replaceStrokesInternal(after);
 
   @override
-  void revert(InkDocumentTarget target) => target.replaceStrokesInternal(before);
+  void revert(InkDocumentTarget target) =>
+      target.replaceStrokesInternal(before);
 }
 
 final class ClearPageCommand extends InkCommand {
   ClearPageCommand(Iterable<Stroke> previousStrokes)
-      : previousStrokes = List<Stroke>.unmodifiable(previousStrokes);
+    : previousStrokes = List<Stroke>.unmodifiable(previousStrokes);
 
   final List<Stroke> previousStrokes;
 
@@ -124,8 +125,8 @@ final class SpaceCutCommand extends InkCommand {
     Iterable<Stroke> afterStrokes = const <Stroke>[],
     this.onApplySideEffects,
     this.onRevertSideEffects,
-  })  : beforeStrokes = List<Stroke>.unmodifiable(beforeStrokes),
-        afterStrokes = List<Stroke>.unmodifiable(afterStrokes);
+  }) : beforeStrokes = List<Stroke>.unmodifiable(beforeStrokes),
+       afterStrokes = List<Stroke>.unmodifiable(afterStrokes);
 
   final List<Stroke> beforeStrokes;
   final List<Stroke> afterStrokes;
@@ -153,11 +154,7 @@ final class SpaceCutCommand extends InkCommand {
 final class InkCommandStack {
   InkCommandStack({this.maxHistory = defaultMaxHistory}) {
     if (maxHistory < 1) {
-      throw ArgumentError.value(
-        maxHistory,
-        'maxHistory',
-        'Must be at least 1',
-      );
+      throw ArgumentError.value(maxHistory, 'maxHistory', 'Must be at least 1');
     }
   }
 

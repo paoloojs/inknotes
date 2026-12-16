@@ -10,14 +10,16 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// Optional build-time Google Drive OAuth 2.0 desktop client ID injected via
 /// `--dart-define=INKNOTES_GDRIVE_CLIENT_ID=...`.
-const String kCompiledGoogleDriveClientId =
-    String.fromEnvironment('INKNOTES_GDRIVE_CLIENT_ID');
+const String kCompiledGoogleDriveClientId = String.fromEnvironment(
+  'INKNOTES_GDRIVE_CLIENT_ID',
+);
 
 /// Optional build-time Google Drive OAuth 2.0 desktop client secret injected
 /// via `--dart-define=INKNOTES_GDRIVE_CLIENT_SECRET=...` (required by Google
 /// for "Desktop app" OAuth clients even when PKCE is enabled).
-const String kGoogleDriveClientSecret =
-    String.fromEnvironment('INKNOTES_GDRIVE_CLIENT_SECRET');
+const String kGoogleDriveClientSecret = String.fromEnvironment(
+  'INKNOTES_GDRIVE_CLIENT_SECRET',
+);
 
 /// Google Drive OAuth 2.0 scope choices supported by InkNotes.
 enum GoogleDriveScope {
@@ -114,18 +116,19 @@ final class GoogleDriveOAuthClient {
     Future<void> Function()? waitForForeground,
     this._tokenRetryDelay = const Duration(milliseconds: 1500),
     int maxTokenExchangeAttempts = 4,
-  })  : _effectiveClientId = (clientId != null && clientId.trim().isNotEmpty)
-            ? clientId.trim()
-            : kCompiledGoogleDriveClientId.trim(),
-        _clientSecret = _resolveClientSecret(clientSecret),
-        _authorizationEndpoint =
-            authorizationEndpoint ?? _defaultAuthorizationEndpoint,
-        _tokenEndpoint = tokenEndpoint ?? _defaultTokenEndpoint,
-        _revokeEndpoint = revokeEndpoint ?? _defaultRevokeEndpoint,
-        _launchBrowser = launchBrowser ?? _defaultLaunchBrowser,
-        _waitForForeground = waitForForeground ?? _defaultWaitForForeground,
-        _maxTokenExchangeAttempts =
-            maxTokenExchangeAttempts < 1 ? 1 : maxTokenExchangeAttempts;
+  }) : _effectiveClientId = (clientId != null && clientId.trim().isNotEmpty)
+           ? clientId.trim()
+           : kCompiledGoogleDriveClientId.trim(),
+       _clientSecret = _resolveClientSecret(clientSecret),
+       _authorizationEndpoint =
+           authorizationEndpoint ?? _defaultAuthorizationEndpoint,
+       _tokenEndpoint = tokenEndpoint ?? _defaultTokenEndpoint,
+       _revokeEndpoint = revokeEndpoint ?? _defaultRevokeEndpoint,
+       _launchBrowser = launchBrowser ?? _defaultLaunchBrowser,
+       _waitForForeground = waitForForeground ?? _defaultWaitForForeground,
+       _maxTokenExchangeAttempts = maxTokenExchangeAttempts < 1
+           ? 1
+           : maxTokenExchangeAttempts;
 
   static String? _resolveClientSecret(String? overrideSecret) {
     if (overrideSecret != null && overrideSecret.trim().isNotEmpty) {
@@ -135,19 +138,24 @@ final class GoogleDriveOAuthClient {
     return compiled.isNotEmpty ? compiled : null;
   }
 
-  static final Uri _defaultAuthorizationEndpoint =
-      Uri.parse('https://accounts.google.com/o/oauth2/v2/auth');
-  static final Uri _defaultTokenEndpoint =
-      Uri.parse('https://oauth2.googleapis.com/token');
-  static final Uri _defaultRevokeEndpoint =
-      Uri.parse('https://oauth2.googleapis.com/revoke');
+  static final Uri _defaultAuthorizationEndpoint = Uri.parse(
+    'https://accounts.google.com/o/oauth2/v2/auth',
+  );
+  static final Uri _defaultTokenEndpoint = Uri.parse(
+    'https://oauth2.googleapis.com/token',
+  );
+  static final Uri _defaultRevokeEndpoint = Uri.parse(
+    'https://oauth2.googleapis.com/revoke',
+  );
 
   static const Duration _connectionTimeout = Duration(seconds: 20);
   static const Duration _foregroundResumeTimeout = Duration(seconds: 30);
   static const int _maxSafeDescriptionLength = 200;
   static const String _pkceCharset =
       'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
-  static final RegExp _safeOAuthErrorPattern = RegExp(r'^[A-Za-z0-9_.-]{1,64}$');
+  static final RegExp _safeOAuthErrorPattern = RegExp(
+    r'^[A-Za-z0-9_.-]{1,64}$',
+  );
   static final RegExp _controlCharsPattern = RegExp(r'[\r\n\t\x00-\x1F\x7F]+');
 
   static const String _callbackSuccessHtml =
@@ -208,10 +216,7 @@ final class GoogleDriveOAuthClient {
       },
     );
     try {
-      await resumed.future.timeout(
-        _foregroundResumeTimeout,
-        onTimeout: () {},
-      );
+      await resumed.future.timeout(_foregroundResumeTimeout, onTimeout: () {});
     } finally {
       listener.dispose();
     }
@@ -285,8 +290,9 @@ final class GoogleDriveOAuthClient {
     }
 
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final redirectUri =
-        Uri.parse('http://127.0.0.1:${server.port}/oauth2redirect');
+    final redirectUri = Uri.parse(
+      'http://127.0.0.1:${server.port}/oauth2redirect',
+    );
     final codeVerifier = generateCodeVerifier();
     final codeChallenge = computeCodeChallengeS256(codeVerifier);
     final expectedState = _generateStateToken();
@@ -319,7 +325,9 @@ final class GoogleDriveOAuthClient {
               return;
             }
 
-            if (callbackAccepted || isDisposed || callbackCompleter.isCompleted) {
+            if (callbackAccepted ||
+                isDisposed ||
+                callbackCompleter.isCompleted) {
               request.response.statusCode = HttpStatus.badRequest;
               request.response.headers.contentType = ContentType.html;
               request.response.write(_callbackErrorHtml);
@@ -335,10 +343,12 @@ final class GoogleDriveOAuthClient {
               return;
             }
 
-            final queryParams =
-                Map<String, String>.from(request.uri.queryParameters);
+            final queryParams = Map<String, String>.from(
+              request.uri.queryParameters,
+            );
             final returnedState = queryParams['state'];
-            final hasValidState = returnedState != null &&
+            final hasValidState =
+                returnedState != null &&
                 _constantTimeEquals(returnedState, expectedState);
             final hasError = (queryParams['error'] ?? '').trim().isNotEmpty;
             final hasCode = (queryParams['code'] ?? '').trim().isNotEmpty;
@@ -499,9 +509,7 @@ final class GoogleDriveOAuthClient {
       );
     }
     if (refreshToken.trim().isEmpty) {
-      throw const GoogleDriveOAuthException(
-        'Refresh token must not be empty.',
-      );
+      throw const GoogleDriveOAuthException('Refresh token must not be empty.');
     }
 
     final fields = <String, String>{
@@ -543,8 +551,8 @@ final class GoogleDriveOAuthClient {
   }
 
   Future<T> _withClient<T>(Future<T> Function(HttpClient client) action) async {
-    final client = _httpClient ??
-        (HttpClient()..connectionTimeout = _connectionTimeout);
+    final client =
+        _httpClient ?? (HttpClient()..connectionTimeout = _connectionTimeout);
     try {
       return await action(client);
     } finally {
@@ -641,8 +649,8 @@ final class GoogleDriveOAuthClient {
     final rawRefreshToken = jsonMap['refresh_token'];
     final refreshToken =
         (rawRefreshToken is String && rawRefreshToken.trim().isNotEmpty)
-            ? rawRefreshToken
-            : fallbackRefreshToken;
+        ? rawRefreshToken
+        : fallbackRefreshToken;
 
     final rawExpiresIn = jsonMap['expires_in'];
     var expiresInSeconds = 3600;
@@ -655,8 +663,9 @@ final class GoogleDriveOAuthClient {
       }
     }
 
-    final expiresAtUtc =
-        DateTime.now().toUtc().add(Duration(seconds: expiresInSeconds));
+    final expiresAtUtc = DateTime.now().toUtc().add(
+      Duration(seconds: expiresInSeconds),
+    );
 
     return GoogleDriveTokens(
       accessToken: accessToken,
@@ -681,8 +690,9 @@ final class GoogleDriveOAuthClient {
     final rawError = decoded['error'];
     final rawDesc = decoded['error_description'];
     final safeError = rawError is String ? _sanitizeErrorCode(rawError) : null;
-    final safeDesc =
-        rawDesc is String ? _sanitizeErrorDescription(rawDesc) : null;
+    final safeDesc = rawDesc is String
+        ? _sanitizeErrorDescription(rawDesc)
+        : null;
     return _formatSafeErrorDetails(safeError, safeDesc);
   }
 

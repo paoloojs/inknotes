@@ -122,8 +122,9 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
         : EditorToolState.defaultPenSlots;
     final idx = index.clamp(0, source.length - 1);
     final slot = source[idx];
-    final penMode =
-        slot.penMode.isPenTool ? slot.penMode : EditorActiveMode.fountainPen;
+    final penMode = slot.penMode.isPenTool
+        ? slot.penMode
+        : EditorActiveMode.fountainPen;
     _update(
       state.copyWith(
         activeMode: penMode,
@@ -142,8 +143,7 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
   }
 
   void selectMode(EditorActiveMode mode) {
-    final isWriting =
-        mode.isPenTool || mode == EditorActiveMode.highlighter;
+    final isWriting = mode.isPenTool || mode == EditorActiveMode.highlighter;
     _update(
       state.copyWith(
         activeMode: mode,
@@ -158,8 +158,7 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
 
   void activatePen() {
     final slot = state.activePenSlot;
-    final penMode =
-        slot.penMode.isPenTool ? slot.penMode : state.lastPenMode;
+    final penMode = slot.penMode.isPenTool ? slot.penMode : state.lastPenMode;
     _update(
       state.copyWith(
         activeMode: penMode,
@@ -192,7 +191,8 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
   /// Eraser Auto-Deselect is enabled.
   void returnToPreviousWritingTool() {
     if (state.activeMode != EditorActiveMode.strokeEraser) return;
-    final target = (state.lastWritingMode.isPenTool ||
+    final target =
+        (state.lastWritingMode.isPenTool ||
             state.lastWritingMode == EditorActiveMode.highlighter)
         ? state.lastWritingMode
         : state.lastPenMode;
@@ -204,10 +204,7 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
       _update(state.copyWith(highlighterColorArgb: argb));
     } else if (state.activeMode == EditorActiveMode.shape) {
       _update(
-        state.copyWith(
-          shapeColorArgb: argb,
-          shapeColorFollowsTheme: false,
-        ),
+        state.copyWith(shapeColorArgb: argb, shapeColorFollowsTheme: false),
       );
     } else {
       _update(
@@ -397,7 +394,9 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     _update(
       state.copyWith(
         streamline: clamped,
-        penSlots: _withUpdatedActiveSlot((s) => s.copyWith(streamline: clamped)),
+        penSlots: _withUpdatedActiveSlot(
+          (s) => s.copyWith(streamline: clamped),
+        ),
       ),
     );
   }
@@ -448,19 +447,13 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
 
   void setShapeColor(int argb) {
     _update(
-      state.copyWith(
-        shapeColorArgb: argb,
-        shapeColorFollowsTheme: false,
-      ),
+      state.copyWith(shapeColorArgb: argb, shapeColorFollowsTheme: false),
     );
   }
 
   void setAdaptiveShapeColor() {
     _update(
-      state.copyWith(
-        shapeColorArgb: 0xFF1A1D24,
-        shapeColorFollowsTheme: true,
-      ),
+      state.copyWith(shapeColorArgb: 0xFF1A1D24, shapeColorFollowsTheme: true),
     );
   }
 
@@ -488,7 +481,9 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     if (argb == null) {
       _update(state.copyWith(clearShapeFill: true));
     } else {
-      _update(state.copyWith(shapeFillColorArgb: 0xFF000000 | (argb & 0x00FFFFFF)));
+      _update(
+        state.copyWith(shapeFillColorArgb: 0xFF000000 | (argb & 0x00FFFFFF)),
+      );
     }
   }
 
@@ -628,5 +623,5 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
 
 final editorToolProvider =
     NotifierProvider<EditorToolNotifier, EditorToolState>(
-  EditorToolNotifier.new,
-);
+      EditorToolNotifier.new,
+    );

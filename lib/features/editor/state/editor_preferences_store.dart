@@ -158,39 +158,55 @@ final class EditorPreferencesStore {
       json['lastPenMode'],
       defaults.lastPenMode,
     );
-    final parsedLastPen =
-        rawLastPen.isPenTool ? rawLastPen : defaults.lastPenMode;
+    final parsedLastPen = rawLastPen.isPenTool
+        ? rawLastPen
+        : defaults.lastPenMode;
     final rawLastWriting = _enumByName(
       EditorActiveMode.values,
       json['lastWritingMode'],
       parsedLastPen,
     );
-    final parsedLastWriting = (rawLastWriting.isPenTool ||
+    final parsedLastWriting =
+        (rawLastWriting.isPenTool ||
             rawLastWriting == EditorActiveMode.highlighter)
         ? rawLastWriting
         : parsedLastPen;
 
-    final parsedPenColorArgb =
-        _asInt(json['penColorArgb'], defaults.penColorArgb);
-    final parsedPenColorFollowsTheme =
-        _asBool(json['penColorFollowsTheme'], defaults.penColorFollowsTheme);
+    final parsedPenColorArgb = _asInt(
+      json['penColorArgb'],
+      defaults.penColorArgb,
+    );
+    final parsedPenColorFollowsTheme = _asBool(
+      json['penColorFollowsTheme'],
+      defaults.penColorFollowsTheme,
+    );
     final parsedPenLineType = _enumByName(
       StrokeLineType.values,
       json['penLineType'],
       defaults.penLineType,
     );
-    final parsedPenWidth =
-        _asDouble(json['penWidth'], defaults.penWidth, 0.8, 18.0);
+    final parsedPenWidth = _asDouble(
+      json['penWidth'],
+      defaults.penWidth,
+      0.8,
+      18.0,
+    );
     final parsedPressureSensitivity = _asDouble(
       json['pressureSensitivity'],
       defaults.pressureSensitivity,
       0.0,
       1.0,
     );
-    final parsedStreamline =
-        _asDouble(json['streamline'], defaults.streamline, 0.0, 1.0);
-    final parsedHoldToShape =
-        _asBool(json['holdToShapeEnabled'], defaults.holdToShapeEnabled);
+    final parsedStreamline = _asDouble(
+      json['streamline'],
+      defaults.streamline,
+      0.0,
+      1.0,
+    );
+    final parsedHoldToShape = _asBool(
+      json['holdToShapeEnabled'],
+      defaults.holdToShapeEnabled,
+    );
 
     final parsedPenSlots = _parsePenSlots(
       json['penSlots'],
@@ -221,8 +237,10 @@ final class EditorPreferencesStore {
       penColorArgb: parsedPenColorArgb,
       penColorFollowsTheme: parsedPenColorFollowsTheme,
       penLineType: parsedPenLineType,
-      highlighterColorArgb:
-          _asInt(json['highlighterColorArgb'], defaults.highlighterColorArgb),
+      highlighterColorArgb: _asInt(
+        json['highlighterColorArgb'],
+        defaults.highlighterColorArgb,
+      ),
       highlighterCustomColors: _asIntList(json['highlighterCustomColors']),
       penWidth: parsedPenWidth,
       highlighterWidth: _asDouble(
@@ -232,8 +250,12 @@ final class EditorPreferencesStore {
         42.0,
       ),
       eraserMode: EraserMode.fromStorageName(json['eraserMode'] as String?),
-      eraserRadius:
-          _asDouble(json['eraserRadius'], defaults.eraserRadius, 4.0, 40.0),
+      eraserRadius: _asDouble(
+        json['eraserRadius'],
+        defaults.eraserRadius,
+        4.0,
+        40.0,
+      ),
       eraseHighlightersOnly: _asBool(
         json['eraseHighlightersOnly'],
         defaults.eraseHighlightersOnly,
@@ -248,12 +270,18 @@ final class EditorPreferencesStore {
         defaults.lassoFullSelectionOnly,
       ),
       lassoFilterInk: _asBool(json['lassoFilterInk'], defaults.lassoFilterInk),
-      lassoFilterShapes:
-          _asBool(json['lassoFilterShapes'], defaults.lassoFilterShapes),
-      lassoFilterText:
-          _asBool(json['lassoFilterText'], defaults.lassoFilterText),
-      lassoFilterImages:
-          _asBool(json['lassoFilterImages'], defaults.lassoFilterImages),
+      lassoFilterShapes: _asBool(
+        json['lassoFilterShapes'],
+        defaults.lassoFilterShapes,
+      ),
+      lassoFilterText: _asBool(
+        json['lassoFilterText'],
+        defaults.lassoFilterText,
+      ),
+      lassoFilterImages: _asBool(
+        json['lassoFilterImages'],
+        defaults.lassoFilterImages,
+      ),
       lassoFilterStickyNotes: _asBool(
         json['lassoFilterStickyNotes'],
         defaults.lassoFilterStickyNotes,
@@ -261,8 +289,10 @@ final class EditorPreferencesStore {
       smoothing: _asDouble(json['smoothing'], defaults.smoothing, 0.0, 1.0),
       streamline: parsedStreamline,
       pressureSensitivity: parsedPressureSensitivity,
-      simulatePressure:
-          _asBool(json['simulatePressure'], defaults.simulatePressure),
+      simulatePressure: _asBool(
+        json['simulatePressure'],
+        defaults.simulatePressure,
+      ),
       scribbleToEraseEnabled: _asBool(
         json['scribbleToEraseEnabled'],
         defaults.scribbleToEraseEnabled,
@@ -296,8 +326,8 @@ final class EditorPreferencesStore {
       shapeFillColorArgb: json['shapeFillColorArgb'] is int
           ? json['shapeFillColorArgb'] as int
           : (json['shapeFillColorArgb'] is num
-              ? (json['shapeFillColorArgb'] as num).toInt()
-              : null),
+                ? (json['shapeFillColorArgb'] as num).toInt()
+                : null),
       shapeCustomColors: _asIntList(json['shapeCustomColors']),
       selectedStickyColor: _enumByName(
         StickyNoteColor.values,
@@ -339,15 +369,19 @@ final class EditorPreferencesStore {
         defaults.lockScrollAxisAtFitZoom,
       ),
       keepScreenOn: _asBool(json['keepScreenOn'], defaults.keepScreenOn),
-      paperTemplate:
-          PaperTemplate.fromStorageName(json['paperTemplate'] as String?),
-      pageBackground:
-          PageBackground.fromStorageName(json['pageBackground'] as String?),
+      paperTemplate: PaperTemplate.fromStorageName(
+        json['paperTemplate'] as String?,
+      ),
+      pageBackground: PageBackground.fromStorageName(
+        json['pageBackground'] as String?,
+      ),
       pdfReadingFilter: PdfReadingFilter.fromStorageName(
         json['pdfReadingFilter'] as String?,
       ),
-      showDiagnostics:
-          _asBool(json['showDiagnostics'], defaults.showDiagnostics),
+      showDiagnostics: _asBool(
+        json['showDiagnostics'],
+        defaults.showDiagnostics,
+      ),
       language: AppLanguage.fromStorageName(json['language'] as String?),
     );
   }
@@ -388,8 +422,10 @@ final class EditorPreferencesStore {
         PenSlotConfig(
           penMode: rawMode.isPenTool ? rawMode : fallback.penMode,
           colorArgb: _asInt(map['colorArgb'], fallback.colorArgb),
-          colorFollowsTheme:
-              _asBool(map['colorFollowsTheme'], fallback.colorFollowsTheme),
+          colorFollowsTheme: _asBool(
+            map['colorFollowsTheme'],
+            fallback.colorFollowsTheme,
+          ),
           width: _asDouble(map['width'], fallback.width, 0.8, 18.0),
           lineType: _enumByName(
             StrokeLineType.values,

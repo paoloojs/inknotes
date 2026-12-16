@@ -19,8 +19,9 @@ class TwoPageSpreadCamera {
   static const double bottomSafeMargin = 24.0;
   static const double sideMargin = 28.0;
 
-  final ValueNotifier<Matrix4> transformNotifier =
-      ValueNotifier<Matrix4>(Matrix4.identity());
+  final ValueNotifier<Matrix4> transformNotifier = ValueNotifier<Matrix4>(
+    Matrix4.identity(),
+  );
   final ValueNotifier<bool> isInteracting = ValueNotifier<bool>(false);
 
   ValueNotifier<double> zoomNotifier;
@@ -91,14 +92,15 @@ class TwoPageSpreadCamera {
     final targetScale = (isZoomLocked && !ignoreLock)
         ? _scale
         : math
-            .min(availW / spreadSize.width, availH / spreadSize.height)
-            .clamp(
-              ViewportController.minScale,
-              math.min(1.45, ViewportController.maxScale),
-            )
-            .toDouble();
+              .min(availW / spreadSize.width, availH / spreadSize.height)
+              .clamp(
+                ViewportController.minScale,
+                math.min(1.45, ViewportController.maxScale),
+              )
+              .toDouble();
     final targetX = (viewportSize.width - spreadSize.width * targetScale) * 0.5;
-    final targetY = topSafeMargin +
+    final targetY =
+        topSafeMargin +
         math.max(0.0, (availH - spreadSize.height * targetScale) * 0.5);
     return (scale: targetScale, pan: Offset(targetX, targetY));
   }
@@ -153,11 +155,11 @@ class TwoPageSpreadCamera {
   }
 
   Offset _clampPan(Offset raw) => ViewportController.clampPanOffset(
-        raw: raw,
-        stripSize: spreadSize,
-        viewport: viewportSize,
-        scale: _scale,
-      );
+    raw: raw,
+    stripSize: spreadSize,
+    viewport: viewportSize,
+    scale: _scale,
+  );
 
   void panBy(Offset delta) {
     if (viewportSize == Size.zero) return;
@@ -199,16 +201,20 @@ class TwoPageSpreadCamera {
       if (_scale <= minAllowedScale + 1e-4) {
         effectiveCenter = scaleDelta < 0.98 ? prevCenter : nextCenter;
       } else {
-        final f = ((minAllowedScale - _scale) / (rawNextScale - _scale))
-            .clamp(0.0, 1.0);
+        final f = ((minAllowedScale - _scale) / (rawNextScale - _scale)).clamp(
+          0.0,
+          1.0,
+        );
         effectiveCenter = Offset.lerp(prevCenter, nextCenter, f)!;
       }
     } else if (rawNextScale > maxAllowedScale) {
       if (_scale >= maxAllowedScale - 1e-4) {
         effectiveCenter = scaleDelta > 1.02 ? prevCenter : nextCenter;
       } else {
-        final f = ((maxAllowedScale - _scale) / (rawNextScale - _scale))
-            .clamp(0.0, 1.0);
+        final f = ((maxAllowedScale - _scale) / (rawNextScale - _scale)).clamp(
+          0.0,
+          1.0,
+        );
         effectiveCenter = Offset.lerp(prevCenter, nextCenter, f)!;
       }
     }

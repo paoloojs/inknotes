@@ -18,9 +18,9 @@ final class ReusableElementMetadata {
     required double height,
     this.strokeCount = 0,
     this.objectCount = 0,
-  })  : width = width.isFinite && width >= 1.0 ? width : 1.0,
-        height = height.isFinite && height >= 1.0 ? height : 1.0,
-        tags = List<String>.unmodifiable(ReusableElement.normalizeTags(tags));
+  }) : width = width.isFinite && width >= 1.0 ? width : 1.0,
+       height = height.isFinite && height >= 1.0 ? height : 1.0,
+       tags = List<String>.unmodifiable(ReusableElement.normalizeTags(tags));
 
   final String id;
   final String title;
@@ -34,17 +34,17 @@ final class ReusableElementMetadata {
   final int objectCount;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'id': id,
-        'title': title,
-        'category': category,
-        'tags': tags,
-        'createdAt': createdAt.toUtc().toIso8601String(),
-        'updatedAt': updatedAt.toUtc().toIso8601String(),
-        'width': width,
-        'height': height,
-        'strokeCount': strokeCount,
-        'objectCount': objectCount,
-      };
+    'id': id,
+    'title': title,
+    'category': category,
+    'tags': tags,
+    'createdAt': createdAt.toUtc().toIso8601String(),
+    'updatedAt': updatedAt.toUtc().toIso8601String(),
+    'width': width,
+    'height': height,
+    'strokeCount': strokeCount,
+    'objectCount': objectCount,
+  };
 
   static ReusableElementMetadata? fromJson(Map<String, Object?> json) {
     final rawId = json['id'];
@@ -72,11 +72,13 @@ final class ReusableElementMetadata {
 
     final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
     final rawCreated = json['createdAt'];
-    final createdAt = (rawCreated is String ? DateTime.tryParse(rawCreated) : null)
+    final createdAt =
+        (rawCreated is String ? DateTime.tryParse(rawCreated) : null)
             ?.toUtc() ??
         epoch;
     final rawUpdated = json['updatedAt'];
-    final updatedAt = (rawUpdated is String ? DateTime.tryParse(rawUpdated) : null)
+    final updatedAt =
+        (rawUpdated is String ? DateTime.tryParse(rawUpdated) : null)
             ?.toUtc() ??
         createdAt;
 
@@ -127,12 +129,12 @@ final class ReusableElement {
     required double height,
     Iterable<Stroke> strokes = const <Stroke>[],
     Iterable<PageObject> objects = const <PageObject>[],
-  })  : category = normalizeCategory(category),
-        width = width.isFinite && width >= 1.0 ? width : 1.0,
-        height = height.isFinite && height >= 1.0 ? height : 1.0,
-        tags = List<String>.unmodifiable(normalizeTags(tags)),
-        strokes = List<Stroke>.unmodifiable(strokes),
-        objects = List<PageObject>.unmodifiable(objects);
+  }) : category = normalizeCategory(category),
+       width = width.isFinite && width >= 1.0 ? width : 1.0,
+       height = height.isFinite && height >= 1.0 ? height : 1.0,
+       tags = List<String>.unmodifiable(normalizeTags(tags)),
+       strokes = List<Stroke>.unmodifiable(strokes),
+       objects = List<PageObject>.unmodifiable(objects);
 
   static const String defaultCategory = 'General';
   static const double defaultEmptyWidth = 120.0;
@@ -158,17 +160,17 @@ final class ReusableElement {
   Rect2D get bounds => Rect2D(0.0, 0.0, width, height);
 
   ReusableElementMetadata get metadata => ReusableElementMetadata(
-        id: id,
-        title: title,
-        category: category,
-        tags: tags,
-        createdAt: createdAt,
-        updatedAt: updatedAt,
-        width: width,
-        height: height,
-        strokeCount: strokeCount,
-        objectCount: objectCount,
-      );
+    id: id,
+    title: title,
+    category: category,
+    tags: tags,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    width: width,
+    height: height,
+    strokeCount: strokeCount,
+    objectCount: objectCount,
+  );
 
   /// Trims [raw] and falls back to [fallback] if blank.
   static String normalizeTitle(String raw, {String fallback = 'Untitled'}) {
@@ -293,10 +295,9 @@ final class ReusableElement {
 
     final instantiatedStrokes = <Stroke>[
       for (var i = 0; i < strokes.length; i++)
-        strokes[i].transformed(shift).copyWith(
-              id: nextId(),
-              zIndex: startZIndex + i,
-            ),
+        strokes[i]
+            .transformed(shift)
+            .copyWith(id: nextId(), zIndex: startZIndex + i),
     ];
 
     final instantiatedObjects = <PageObject>[
@@ -323,19 +324,18 @@ final class ReusableElement {
     double? height,
     Iterable<Stroke>? strokes,
     Iterable<PageObject>? objects,
-  }) =>
-      ReusableElement(
-        id: id ?? this.id,
-        title: title ?? this.title,
-        category: category ?? this.category,
-        tags: tags ?? this.tags,
-        createdAt: createdAt ?? this.createdAt,
-        updatedAt: updatedAt ?? this.updatedAt,
-        width: width ?? this.width,
-        height: height ?? this.height,
-        strokes: strokes ?? this.strokes,
-        objects: objects ?? this.objects,
-      );
+  }) => ReusableElement(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    category: category ?? this.category,
+    tags: tags ?? this.tags,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    strokes: strokes ?? this.strokes,
+    objects: objects ?? this.objects,
+  );
 
   Map<String, Object?> toIndexJson() => metadata.toJson();
 
@@ -343,11 +343,9 @@ final class ReusableElement {
       ReusableElementMetadata.fromJson(json);
 
   Map<String, Object?> objectsToJson() => <String, Object?>{
-        'version': objectsFormatVersion,
-        'objects': <Map<String, Object?>>[
-          for (final obj in objects) obj.toJson(),
-        ],
-      };
+    'version': objectsFormatVersion,
+    'objects': <Map<String, Object?>>[for (final obj in objects) obj.toJson()],
+  };
 
   static List<PageObject> objectsFromJson(Map<String, Object?> json) {
     final rawObjects = json['objects'];

@@ -140,16 +140,16 @@ class ToolTuningPanel extends StatelessWidget {
                     fgMuted: fgMuted,
                     onChanged: notifier.setSmoothing,
                   ),
-                    SwitchListTile.adaptive(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        l10n.tuningSimulatePressure,
-                        style: TextStyle(fontSize: 13, color: fgPrimary),
-                      ),
-                      value: state.simulatePressure,
-                      onChanged: notifier.setSimulatePressure,
+                  SwitchListTile.adaptive(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      l10n.tuningSimulatePressure,
+                      style: TextStyle(fontSize: 13, color: fgPrimary),
                     ),
+                    value: state.simulatePressure,
+                    onChanged: notifier.setSimulatePressure,
+                  ),
                 ],
                 SwitchListTile.adaptive(
                   key: const Key('tuning_keep_screen_on_switch'),
@@ -333,10 +333,7 @@ class _TuningSliderRow extends StatelessWidget {
       children: [
         SizedBox(
           width: 210,
-          child: Text(
-            label,
-            style: TextStyle(fontSize: 13, color: fgMuted),
-          ),
+          child: Text(label, style: TextStyle(fontSize: 13, color: fgMuted)),
         ),
         Expanded(
           child: Slider(

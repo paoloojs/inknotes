@@ -19,10 +19,10 @@ final class StylusSideButtonController {
   /// buttons (e.g. Samsung S Pen, Lenovo Precision Pen, USI 2.0 pens).
   static final Set<LogicalKeyboardKey> supportedHardwareKeys =
       <LogicalKeyboardKey>{
-    LogicalKeyboardKey.f20,
-    LogicalKeyboardKey.contextMenu,
-    LogicalKeyboardKey.launchAssistant,
-  };
+        LogicalKeyboardKey.f20,
+        LogicalKeyboardKey.contextMenu,
+        LogicalKeyboardKey.launchAssistant,
+      };
 
   final ValueNotifier<StylusSideButtonAction?> _activeLatch =
       ValueNotifier<StylusSideButtonAction?>(null);
@@ -122,10 +122,12 @@ final class StylusSideButtonController {
     }
     return switch (latch) {
       StylusSideButtonAction.none => baseState,
-      StylusSideButtonAction.eraser =>
-        baseState.copyWith(activeMode: EditorActiveMode.strokeEraser),
-      StylusSideButtonAction.lasso =>
-        baseState.copyWith(activeMode: EditorActiveMode.lasso),
+      StylusSideButtonAction.eraser => baseState.copyWith(
+        activeMode: EditorActiveMode.strokeEraser,
+      ),
+      StylusSideButtonAction.lasso => baseState.copyWith(
+        activeMode: EditorActiveMode.lasso,
+      ),
     };
   }
 
@@ -134,9 +136,8 @@ final class StylusSideButtonController {
     required bool readOnly,
   }) {
     final isHeld = _pointerSideButtonHeld || _heldHardwareKeys.isNotEmpty;
-    final next = (!readOnly &&
-            isHeld &&
-            configuredAction != StylusSideButtonAction.none)
+    final next =
+        (!readOnly && isHeld && configuredAction != StylusSideButtonAction.none)
         ? configuredAction
         : null;
     if (_activeLatch.value != next) {

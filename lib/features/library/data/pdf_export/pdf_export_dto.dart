@@ -168,13 +168,13 @@ List<PageObject> applyStudyTapeMode(
     PdfStudyTapeMode.exclude =>
       objects.where((o) => o is! TapePageObject).toList(growable: false),
     PdfStudyTapeMode.forceHidden => <PageObject>[
-        for (final o in objects)
-          o is TapePageObject ? o.copyWith(isRevealed: false) : o,
-      ],
+      for (final o in objects)
+        o is TapePageObject ? o.copyWith(isRevealed: false) : o,
+    ],
     PdfStudyTapeMode.forceRevealed => <PageObject>[
-        for (final o in objects)
-          o is TapePageObject ? o.copyWith(isRevealed: true) : o,
-      ],
+      for (final o in objects)
+        o is TapePageObject ? o.copyWith(isRevealed: true) : o,
+    ],
   };
 }
 
@@ -357,7 +357,5 @@ List<VectorPdfPageDto> expandWhiteboardDto(
           tileFormat: tileFormat,
           overlapPt: overlapPt,
         )
-      : <VectorPdfPageDto>[
-          prepareVectorWhiteboardPage(dto),
-        ];
+      : <VectorPdfPageDto>[prepareVectorWhiteboardPage(dto)];
 }

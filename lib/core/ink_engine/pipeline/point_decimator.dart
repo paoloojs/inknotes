@@ -87,7 +87,9 @@ abstract final class PointDecimator {
 
       var t = 0.0;
       if (abLenSq > 1e-9) {
-        t = (((p.x - a.x) * (b.x - a.x)) + ((p.y - a.y) * (b.y - a.y))) / abLenSq;
+        t =
+            (((p.x - a.x) * (b.x - a.x)) + ((p.y - a.y) * (b.y - a.y))) /
+            abLenSq;
         t = t.clamp(0.0, 1.0);
       }
       final expectedPressure = a.pressure + (b.pressure - a.pressure) * t;

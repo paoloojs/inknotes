@@ -15,10 +15,7 @@ Color adaptiveForegroundOnColor(Color background) {
 
 /// Result returned by [showHsvColorPickerDialog].
 final class ColorPickerResult {
-  const ColorPickerResult({
-    required this.argb,
-    required this.saveToPalette,
-  });
+  const ColorPickerResult({required this.argb, required this.saveToPalette});
 
   final int argb;
   final bool saveToPalette;
@@ -30,14 +27,13 @@ Future<ColorPickerResult?> showHsvColorPickerDialog(
   BuildContext context, {
   required int initialArgb,
   bool emphasizeSave = false,
-}) =>
-    showDialog<ColorPickerResult>(
-      context: context,
-      builder: (_) => _HsvColorPickerDialog(
-        initialArgb: 0xFF000000 | (initialArgb & 0x00FFFFFF),
-        emphasizeSave: emphasizeSave,
-      ),
-    );
+}) => showDialog<ColorPickerResult>(
+  context: context,
+  builder: (_) => _HsvColorPickerDialog(
+    initialArgb: 0xFF000000 | (initialArgb & 0x00FFFFFF),
+    emphasizeSave: emphasizeSave,
+  ),
+);
 
 /// Opens the pure-Flutter HSV + Hex custom color picker dialog for selecting a
 /// single opaque ARGB color (e.g. notebook covers) without palette saving.
@@ -212,12 +208,11 @@ class _HsvColorPickerDialogState extends State<_HsvColorPickerDialog> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   void pickAt(Offset local) {
-                    final s =
-                        (local.dx / math.max(1.0, constraints.maxWidth))
-                            .clamp(0.0, 1.0);
-                    final v = (1.0 -
-                            local.dy / math.max(1.0, constraints.maxHeight))
+                    final s = (local.dx / math.max(1.0, constraints.maxWidth))
                         .clamp(0.0, 1.0);
+                    final v =
+                        (1.0 - local.dy / math.max(1.0, constraints.maxHeight))
+                            .clamp(0.0, 1.0);
                     _updateHsv(_hsv.withSaturation(s).withValue(v));
                   }
 
@@ -227,9 +222,7 @@ class _HsvColorPickerDialogState extends State<_HsvColorPickerDialog> {
                     onPanUpdate: (d) => pickAt(d.localPosition),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(10),
-                      child: CustomPaint(
-                        painter: _SvSquarePainter(hsv: _hsv),
-                      ),
+                      child: CustomPaint(painter: _SvSquarePainter(hsv: _hsv)),
                     ),
                   );
                 },
@@ -244,9 +237,11 @@ class _HsvColorPickerDialogState extends State<_HsvColorPickerDialog> {
                 builder: (context, constraints) {
                   void pickHue(Offset local) {
                     final hue =
-                        ((local.dx / math.max(1.0, constraints.maxWidth))
-                                .clamp(0.0, 1.0)) *
-                            360.0;
+                        ((local.dx / math.max(1.0, constraints.maxWidth)).clamp(
+                          0.0,
+                          1.0,
+                        )) *
+                        360.0;
                     _updateHsv(_hsv.withHue(hue % 360.0));
                   }
 
@@ -254,9 +249,7 @@ class _HsvColorPickerDialogState extends State<_HsvColorPickerDialog> {
                     key: const Key('color_picker_hue_bar'),
                     onPanDown: (d) => pickHue(d.localPosition),
                     onPanUpdate: (d) => pickHue(d.localPosition),
-                    child: CustomPaint(
-                      painter: _HueBarPainter(hue: _hsv.hue),
-                    ),
+                    child: CustomPaint(painter: _HueBarPainter(hue: _hsv.hue)),
                   );
                 },
               ),
@@ -287,7 +280,9 @@ class _HsvColorPickerDialogState extends State<_HsvColorPickerDialog> {
                     controller: _hexController,
                     onChanged: _onHexChanged,
                     inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[#0-9a-fA-F]')),
+                      FilteringTextInputFormatter.allow(
+                        RegExp(r'[#0-9a-fA-F]'),
+                      ),
                       LengthLimitingTextInputFormatter(7),
                     ],
                     style: const TextStyle(
@@ -349,11 +344,11 @@ class _HsvColorPickerDialogState extends State<_HsvColorPickerDialog> {
               onPressed: _hexHasError
                   ? null
                   : () => Navigator.of(context).pop(
-                        ColorPickerResult(
-                          argb: _currentArgb,
-                          saveToPalette: false,
-                        ),
+                      ColorPickerResult(
+                        argb: _currentArgb,
+                        saveToPalette: false,
                       ),
+                    ),
               child: Text(
                 l10n.colorPickerApply,
                 style: const TextStyle(color: Color(0xFF93C5FD)),
@@ -364,11 +359,8 @@ class _HsvColorPickerDialogState extends State<_HsvColorPickerDialog> {
             onPressed: _hexHasError
                 ? null
                 : () => Navigator.of(context).pop(
-                      ColorPickerResult(
-                        argb: _currentArgb,
-                        saveToPalette: true,
-                      ),
-                    ),
+                    ColorPickerResult(argb: _currentArgb, saveToPalette: true),
+                  ),
             icon: const Icon(Icons.add_rounded, size: 16),
             label: Text(l10n.colorPickerSaveToPalette),
             style: FilledButton.styleFrom(
@@ -382,11 +374,8 @@ class _HsvColorPickerDialogState extends State<_HsvColorPickerDialog> {
             onPressed: _hexHasError
                 ? null
                 : () => Navigator.of(context).pop(
-                      ColorPickerResult(
-                        argb: _currentArgb,
-                        saveToPalette: false,
-                      ),
-                    ),
+                    ColorPickerResult(argb: _currentArgb, saveToPalette: false),
+                  ),
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFF2563EB),
               foregroundColor: Colors.white,
@@ -411,9 +400,8 @@ class _SvSquarePainter extends CustomPainter {
     canvas.drawRect(
       rect,
       Paint()
-        ..shader = LinearGradient(
-          colors: <Color>[Colors.white, pureHue],
-        ).createShader(rect),
+        ..shader = LinearGradient(colors: <Color>[Colors.white, pureHue])
+            .createShader(rect),
     );
     canvas.drawRect(
       rect,
@@ -459,8 +447,12 @@ class _HueBarPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final trackRect =
-        Rect.fromLTWH(0, size.height * 0.22, size.width, size.height * 0.56);
+    final trackRect = Rect.fromLTWH(
+      0,
+      size.height * 0.22,
+      size.width,
+      size.height * 0.56,
+    );
     final rrect = RRect.fromRectAndRadius(trackRect, const Radius.circular(6));
     canvas.drawRRect(
       rrect,

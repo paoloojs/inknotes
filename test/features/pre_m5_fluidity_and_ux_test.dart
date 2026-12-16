@@ -15,16 +15,16 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('Pre-M5 ink fluidity & ergonomics improvements', () {
-    test('EditorToolState defaults to zero-lag streamline and opt-in diagnostics',
-        () {
-      const defaults = EditorToolState();
-      expect(defaults.streamline, equals(0.0));
-      expect(defaults.showDiagnostics, isFalse);
-    });
-
     test(
-        'CanvasController skips diagnostics updates during PointerMove when unobserved and throttles >= 100ms when observed',
-        () {
+      'EditorToolState defaults to zero-lag streamline and opt-in diagnostics',
+      () {
+        const defaults = EditorToolState();
+        expect(defaults.streamline, equals(0.0));
+        expect(defaults.showDiagnostics, isFalse);
+      },
+    );
+
+    test('CanvasController skips diagnostics updates during PointerMove when unobserved and throttles >= 100ms when observed', () {
       final controller = CanvasController();
       addTearDown(controller.dispose);
       const toolState = EditorToolState();
@@ -112,9 +112,7 @@ void main() {
       expect(controller.diagnostics.value.lastPressure, closeTo(0.85, 1e-6));
     });
 
-    test(
-        'ViewportController.resetZoomInPlace preserves center anchor and pinchZoom freezes focal drift at scale limits',
-        () {
+    test('ViewportController.resetZoomInPlace preserves center anchor and pinchZoom freezes focal drift at scale limits', () {
       final notebook = NotebookEditorController();
       addTearDown(notebook.dispose);
       final viewport = ViewportController(
@@ -170,55 +168,60 @@ void main() {
     });
 
     testWidgets(
-        'EditorScreen renders floating zoom pill, 5 pen thickness presets, and isolated ink/image layers',
-        (WidgetTester tester) async {
-      await tester.binding.setSurfaceSize(const Size(1280, 800));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+      'EditorScreen renders floating zoom pill, 5 pen thickness presets, and isolated ink/image layers',
+      (WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(
-        const ProviderScope(child: InkNotesApp(home: EditorScreen())),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          const ProviderScope(child: InkNotesApp(home: EditorScreen())),
+        );
+        await tester.pumpAndSettle();
 
-      // 1. Floating zoom pill visible, zoom in and reset to 100% in-place.
-      expect(find.byKey(const Key('floating_zoom_pill')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('zoom_in_button')));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('zoom_percentage_button')));
-      await tester.pump();
-      expect(find.text('100%'), findsOneWidget);
+        // 1. Floating zoom pill visible, zoom in and reset to 100% in-place.
+        expect(find.byKey(const Key('floating_zoom_pill')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('zoom_in_button')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('zoom_percentage_button')));
+        await tester.pump();
+        expect(find.text('100%'), findsOneWidget);
 
-      // 2. Layer stack contains PageImageRasterLayer and split ink/highlighter painters
-      //    with RepaintBoundary around PageObjectsLayer & ActiveOverlayPainter.
-      expect(find.byType(PageImageRasterLayer), findsOneWidget);
-      final customPaints = tester
-          .widgetList<CustomPaint>(find.byType(CustomPaint))
-          .map((cp) => cp.painter)
-          .toList();
-      expect(customPaints.whereType<ActiveHighlighterPainter>().length, 1);
-      expect(
-        customPaints
-            .whereType<CommittedInkPainter>()
-            .map((p) => p.layer)
-            .toSet(),
-        containsAll(<CommittedInkLayer>{
-          CommittedInkLayer.highlightersOnly,
-          CommittedInkLayer.pensOnly,
-        }),
-      );
-      final activeOverlay =
-          customPaints.whereType<ActiveOverlayPainter>().single;
-      expect(activeOverlay.includeHighlighter, isFalse);
+        // 2. Layer stack contains PageImageRasterLayer and split ink/highlighter painters
+        //    with RepaintBoundary around PageObjectsLayer & ActiveOverlayPainter.
+        expect(find.byType(PageImageRasterLayer), findsOneWidget);
+        final customPaints = tester
+            .widgetList<CustomPaint>(find.byType(CustomPaint))
+            .map((cp) => cp.painter)
+            .toList();
+        expect(customPaints.whereType<ActiveHighlighterPainter>().length, 1);
+        expect(
+          customPaints
+              .whereType<CommittedInkPainter>()
+              .map((p) => p.layer)
+              .toSet(),
+          containsAll(<CommittedInkLayer>{
+            CommittedInkLayer.highlightersOnly,
+            CommittedInkLayer.pensOnly,
+          }),
+        );
+        final activeOverlay = customPaints
+            .whereType<ActiveOverlayPainter>()
+            .single;
+        expect(activeOverlay.includeHighlighter, isFalse);
 
-      // 3. Open Pen 1 popover and tap one-tap thickness preset chip (5pt).
-      await tester.tap(find.byKey(const Key('toolbar_pen_slot_1')));
-      await tester.pumpAndSettle();
-      for (final label in const ['1.5', '3', '5', '8', '14']) {
-        expect(find.byKey(ValueKey('pen_width_preset_$label')), findsOneWidget);
-      }
-      await tester.tap(find.byKey(const ValueKey('pen_width_preset_5')));
-      await tester.pumpAndSettle();
-      expect(find.text('5.0 pt'), findsOneWidget);
-    });
+        // 3. Open Pen 1 popover and tap one-tap thickness preset chip (5pt).
+        await tester.tap(find.byKey(const Key('toolbar_pen_slot_1')));
+        await tester.pumpAndSettle();
+        for (final label in const ['1.5', '3', '5', '8', '14']) {
+          expect(
+            find.byKey(ValueKey('pen_width_preset_$label')),
+            findsOneWidget,
+          );
+        }
+        await tester.tap(find.byKey(const ValueKey('pen_width_preset_5')));
+        await tester.pumpAndSettle();
+        expect(find.text('5.0 pt'), findsOneWidget);
+      },
+    );
   });
 }

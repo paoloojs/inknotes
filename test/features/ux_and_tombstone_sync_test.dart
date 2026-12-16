@@ -120,50 +120,43 @@ void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   group('Group 1: Google Drive Auto-Disconnect on Scope Change', () {
-    test(
-      'SyncPreferencesNotifier clears session tokens when Drive scope changes while connected',
-      () async {
-        final tempDir = await Directory.systemTemp.createTemp(
-          'inknotes_gdrive_scope_unit_',
-        );
-        addTearDown(() => _deleteTempDirSafely(tempDir));
+    test('SyncPreferencesNotifier clears session tokens when Drive scope changes while connected', () async {
+      final tempDir = await Directory.systemTemp.createTemp(
+        'inknotes_gdrive_scope_unit_',
+      );
+      addTearDown(() => _deleteTempDirSafely(tempDir));
 
-        final dirs = AppDirectories(overrideRootDir: tempDir);
-        final container = ProviderContainer(
-          overrides: [
-            appDirectoriesProvider.overrideWithValue(dirs),
-          ],
-        );
-        addTearDown(container.dispose);
+      final dirs = AppDirectories(overrideRootDir: tempDir);
+      final container = ProviderContainer(
+        overrides: [appDirectoriesProvider.overrideWithValue(dirs)],
+      );
+      addTearDown(container.dispose);
 
-        final notifier = container.read(syncPreferencesProvider.notifier);
-        final sampleTokens = GoogleDriveTokens(
-          accessToken: 'ya29.test-token',
-          refreshToken: '1//test-refresh',
-          expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
-          scope: GoogleDriveScope.appDataFolder,
-        );
-        notifier.setSessionGoogleDriveTokens(sampleTokens);
-        expect(container.read(googleDriveSessionTokensProvider), isNotNull);
+      final notifier = container.read(syncPreferencesProvider.notifier);
+      final sampleTokens = GoogleDriveTokens(
+        accessToken: 'ya29.test-token',
+        refreshToken: '1//test-refresh',
+        expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
+        scope: GoogleDriveScope.appDataFolder,
+      );
+      notifier.setSessionGoogleDriveTokens(sampleTokens);
+      expect(container.read(googleDriveSessionTokensProvider), isNotNull);
 
-        // Updating without changing scope keeps session tokens active.
-        await notifier.setGoogleDriveConfig(
-          scope: GoogleDriveScope.appDataFolder,
-          clientId: 'client-123',
-        );
-        expect(container.read(googleDriveSessionTokensProvider), isNotNull);
+      // Updating without changing scope keeps session tokens active.
+      await notifier.setGoogleDriveConfig(
+        scope: GoogleDriveScope.appDataFolder,
+        clientId: 'client-123',
+      );
+      expect(container.read(googleDriveSessionTokensProvider), isNotNull);
 
-        // Changing scope automatically disconnects session tokens.
-        await notifier.setGoogleDriveConfig(
-          scope: GoogleDriveScope.driveFile,
-        );
-        expect(container.read(googleDriveSessionTokensProvider), isNull);
-        expect(
-          container.read(syncPreferencesProvider).googleDriveScope,
-          GoogleDriveScope.driveFile,
-        );
-      },
-    );
+      // Changing scope automatically disconnects session tokens.
+      await notifier.setGoogleDriveConfig(scope: GoogleDriveScope.driveFile);
+      expect(container.read(googleDriveSessionTokensProvider), isNull);
+      expect(
+        container.read(syncPreferencesProvider).googleDriveScope,
+        GoogleDriveScope.driveFile,
+      );
+    });
 
     testWidgets(
       'SyncSettingsDialog disconnects Drive, reverts connect CTA, and shows warning when switching scope while connected',
@@ -242,13 +235,15 @@ void main() {
         container
             .read(syncPreferencesProvider.notifier)
             .setSessionGoogleDriveTokens(
-          GoogleDriveTokens(
-            accessToken: 'ya29.active-session',
-            refreshToken: '1//refresh',
-            expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
-            scope: GoogleDriveScope.appDataFolder,
-          ),
-        );
+              GoogleDriveTokens(
+                accessToken: 'ya29.active-session',
+                refreshToken: '1//refresh',
+                expiresAtUtc: DateTime.now().toUtc().add(
+                  const Duration(hours: 1),
+                ),
+                scope: GoogleDriveScope.appDataFolder,
+              ),
+            );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
 
@@ -453,812 +448,803 @@ void main() {
   });
 
   group('Group 3: Tombstone Sync Propagation', () {
-    test(
-      'Device A deletes notebook -> sync removes remote files + uploads tombstone -> second sync does NOT re-download',
-      () async {
-        final deviceA = await _TestDevice.create('inknotes_tomb_a_');
-        final sharedRemoteDir = await Directory.systemTemp.createTemp(
-          'inknotes_tomb_remote_1_',
-        );
-        addTearDown(() async {
-          await deviceA.dispose();
-          await _deleteTempDirSafely(sharedRemoteDir);
-        });
+    test('Device A deletes notebook -> sync removes remote files + uploads tombstone -> second sync does NOT re-download', () async {
+      final deviceA = await _TestDevice.create('inknotes_tomb_a_');
+      final sharedRemoteDir = await Directory.systemTemp.createTemp(
+        'inknotes_tomb_remote_1_',
+      );
+      addTearDown(() async {
+        await deviceA.dispose();
+        await _deleteTempDirSafely(sharedRemoteDir);
+      });
 
-        final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
+      final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
 
-        // 1. Create notebook on Device A and sync it to remote.
-        final nb = await deviceA.repo.createNotebook(title: 'Ephemeral Notes');
-        final pages = await deviceA.repo.getActivePages(nb.id);
-        await deviceA.repo.savePageInk(
-          notebookId: nb.id,
-          pageId: pages.first.id,
-          strokes: <Stroke>[_sampleStroke('s1')],
-        );
+      // 1. Create notebook on Device A and sync it to remote.
+      final nb = await deviceA.repo.createNotebook(title: 'Ephemeral Notes');
+      final pages = await deviceA.repo.getActivePages(nb.id);
+      await deviceA.repo.savePageInk(
+        notebookId: nb.id,
+        pageId: pages.first.id,
+        strokes: <Stroke>[_sampleStroke('s1')],
+      );
 
-        final firstSync = await deviceA.syncEngine.syncWith(provider);
-        expect(firstSync.hasErrors, isFalse);
-        expect(firstSync.uploadedNotebooks, 1);
-        expect(firstSync.deletedNotebooks, 0);
+      final firstSync = await deviceA.syncEngine.syncWith(provider);
+      expect(firstSync.hasErrors, isFalse);
+      expect(firstSync.uploadedNotebooks, 1);
+      expect(firstSync.deletedNotebooks, 0);
 
-        final remoteManifestPath = PageStorageService.relativeManifestPath(nb.id);
-        final remoteInkPath = PageStorageService.relativeInkPath(
-          nb.id,
-          pages.first.id,
-        );
-        expect(await provider.downloadFile(remoteManifestPath), isNotNull);
-        expect(await provider.downloadFile(remoteInkPath), isNotNull);
+      final remoteManifestPath = PageStorageService.relativeManifestPath(nb.id);
+      final remoteInkPath = PageStorageService.relativeInkPath(
+        nb.id,
+        pages.first.id,
+      );
+      expect(await provider.downloadFile(remoteManifestPath), isNotNull);
+      expect(await provider.downloadFile(remoteInkPath), isNotNull);
 
-        // 2. Permanently delete notebook on Device A (records persistent tombstone).
-        final deleteTimeUtc = DateTime.now().toUtc().add(
-          const Duration(seconds: 2),
-        );
-        await deviceA.repo.purgeNotebook(nb.id, deletedAtUtc: deleteTimeUtc);
+      // 2. Permanently delete notebook on Device A (records persistent tombstone).
+      final deleteTimeUtc = DateTime.now().toUtc().add(
+        const Duration(seconds: 2),
+      );
+      await deviceA.repo.purgeNotebook(nb.id, deletedAtUtc: deleteTimeUtc);
 
-        final localTombstones = await deviceA.repo.tombstoneStore.loadAll();
-        expect(localTombstones.containsKey(nb.id), isTrue);
+      final localTombstones = await deviceA.repo.tombstoneStore.loadAll();
+      expect(localTombstones.containsKey(nb.id), isTrue);
 
-        // 3. Sync Device A -> remote notebook files deleted & tombstone uploaded.
-        final deleteSync = await deviceA.syncEngine.syncWith(provider);
-        expect(deleteSync.hasErrors, isFalse);
-        expect(deleteSync.deletedNotebooks, 1);
-        expect(deleteSync.downloadedNotebooks, 0);
+      // 3. Sync Device A -> remote notebook files deleted & tombstone uploaded.
+      final deleteSync = await deviceA.syncEngine.syncWith(provider);
+      expect(deleteSync.hasErrors, isFalse);
+      expect(deleteSync.deletedNotebooks, 1);
+      expect(deleteSync.downloadedNotebooks, 0);
 
-        expect(await provider.downloadFile(remoteManifestPath), isNull);
-        expect(await provider.downloadFile(remoteInkPath), isNull);
+      expect(await provider.downloadFile(remoteManifestPath), isNull);
+      expect(await provider.downloadFile(remoteInkPath), isNull);
 
-        final tombstonePath = NotebookTombstone.remotePathFor(nb.id);
-        final remoteTombstoneBytes = await provider.downloadFile(tombstonePath);
-        expect(remoteTombstoneBytes, isNotNull);
+      final tombstonePath = NotebookTombstone.remotePathFor(nb.id);
+      final remoteTombstoneBytes = await provider.downloadFile(tombstonePath);
+      expect(remoteTombstoneBytes, isNotNull);
 
-        // 4. Sync Device A again -> notebook is NOT re-downloaded, no extra deletions.
-        final secondSync = await deviceA.syncEngine.syncWith(provider);
-        expect(secondSync.hasErrors, isFalse);
-        expect(secondSync.downloadedNotebooks, 0);
-        expect(secondSync.uploadedNotebooks, 0);
-        expect(secondSync.deletedNotebooks, 0);
-        expect(await deviceA.repo.getAllActiveNotebooks(), isEmpty);
-      },
-    );
+      // 4. Sync Device A again -> notebook is NOT re-downloaded, no extra deletions.
+      final secondSync = await deviceA.syncEngine.syncWith(provider);
+      expect(secondSync.hasErrors, isFalse);
+      expect(secondSync.downloadedNotebooks, 0);
+      expect(secondSync.uploadedNotebooks, 0);
+      expect(secondSync.deletedNotebooks, 0);
+      expect(await deviceA.repo.getAllActiveNotebooks(), isEmpty);
+    });
 
-    test(
-      'Remote tombstone propagates to Device B with an older local copy and moves it safely to local Trash',
-      () async {
-        final deviceA = await _TestDevice.create('inknotes_tomb_b1_a_');
-        final deviceB = await _TestDevice.create('inknotes_tomb_b1_b_');
-        final sharedRemoteDir = await Directory.systemTemp.createTemp(
-          'inknotes_tomb_remote_2_',
-        );
-        addTearDown(() async {
-          await deviceA.dispose();
-          await deviceB.dispose();
-          await _deleteTempDirSafely(sharedRemoteDir);
-        });
+    test('Remote tombstone propagates to Device B with an older local copy and moves it safely to local Trash', () async {
+      final deviceA = await _TestDevice.create('inknotes_tomb_b1_a_');
+      final deviceB = await _TestDevice.create('inknotes_tomb_b1_b_');
+      final sharedRemoteDir = await Directory.systemTemp.createTemp(
+        'inknotes_tomb_remote_2_',
+      );
+      addTearDown(() async {
+        await deviceA.dispose();
+        await deviceB.dispose();
+        await _deleteTempDirSafely(sharedRemoteDir);
+      });
 
-        final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
+      final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
 
-        // 1. Device A creates notebook -> syncs -> Device B downloads it.
-        final nb = await deviceA.repo.createNotebook(title: 'Shared Lecture');
-        final pagesA = await deviceA.repo.getActivePages(nb.id);
-        await deviceA.repo.savePageInk(
-          notebookId: nb.id,
-          pageId: pagesA.first.id,
-          strokes: <Stroke>[_sampleStroke('s_shared')],
-        );
+      // 1. Device A creates notebook -> syncs -> Device B downloads it.
+      final nb = await deviceA.repo.createNotebook(title: 'Shared Lecture');
+      final pagesA = await deviceA.repo.getActivePages(nb.id);
+      await deviceA.repo.savePageInk(
+        notebookId: nb.id,
+        pageId: pagesA.first.id,
+        strokes: <Stroke>[_sampleStroke('s_shared')],
+      );
 
-        await deviceA.syncEngine.syncWith(provider);
-        final bInitial = await deviceB.syncEngine.syncWith(provider);
-        expect(bInitial.downloadedNotebooks, 1);
-        expect((await deviceB.repo.getAllActiveNotebooks()).length, 1);
+      await deviceA.syncEngine.syncWith(provider);
+      final bInitial = await deviceB.syncEngine.syncWith(provider);
+      expect(bInitial.downloadedNotebooks, 1);
+      expect((await deviceB.repo.getAllActiveNotebooks()).length, 1);
 
-        // 2. Device A permanently deletes the notebook and syncs tombstone to remote.
-        final deleteTimeUtc = DateTime.now().toUtc().add(
-          const Duration(seconds: 5),
-        );
-        await deviceA.repo.purgeNotebook(nb.id, deletedAtUtc: deleteTimeUtc);
-        final aDeleteSync = await deviceA.syncEngine.syncWith(provider);
-        expect(aDeleteSync.deletedNotebooks, 1);
+      // 2. Device A permanently deletes the notebook and syncs tombstone to remote.
+      final deleteTimeUtc = DateTime.now().toUtc().add(
+        const Duration(seconds: 5),
+      );
+      await deviceA.repo.purgeNotebook(nb.id, deletedAtUtc: deleteTimeUtc);
+      final aDeleteSync = await deviceA.syncEngine.syncWith(provider);
+      expect(aDeleteSync.deletedNotebooks, 1);
 
-        // 3. Device B syncs -> older local copy is moved to local Trash (NOT
-        //    permanently purged) and tombstone is recorded locally.
-        final bDeleteSync = await deviceB.syncEngine.syncWith(provider);
-        expect(bDeleteSync.hasErrors, isFalse);
-        expect(bDeleteSync.deletedNotebooks, 1);
-        expect(bDeleteSync.uploadedNotebooks, 0);
-        expect(bDeleteSync.downloadedNotebooks, 0);
-        expect(await deviceB.repo.getAllActiveNotebooks(), isEmpty);
+      // 3. Device B syncs -> older local copy is moved to local Trash (NOT
+      //    permanently purged) and tombstone is recorded locally.
+      final bDeleteSync = await deviceB.syncEngine.syncWith(provider);
+      expect(bDeleteSync.hasErrors, isFalse);
+      expect(bDeleteSync.deletedNotebooks, 1);
+      expect(bDeleteSync.uploadedNotebooks, 0);
+      expect(bDeleteSync.downloadedNotebooks, 0);
+      expect(await deviceB.repo.getAllActiveNotebooks(), isEmpty);
 
-        final trashedRecord = await deviceB.repo.getNotebook(nb.id);
-        expect(trashedRecord, isNotNull);
-        expect(trashedRecord!.isDeleted, isTrue);
-        expect(trashedRecord.deletedAt, isNotNull);
+      final trashedRecord = await deviceB.repo.getNotebook(nb.id);
+      expect(trashedRecord, isNotNull);
+      expect(trashedRecord!.isDeleted, isTrue);
+      expect(trashedRecord.deletedAt, isNotNull);
 
-        final trashedNotebooks = await deviceB.repo.getTrashedNotebooks();
-        expect(trashedNotebooks.map((n) => n.id), <String>[nb.id]);
+      final trashedNotebooks = await deviceB.repo.getTrashedNotebooks();
+      expect(trashedNotebooks.map((n) => n.id), <String>[nb.id]);
 
-        final trashItems = await deviceB.repo.watchTrashItems().first;
-        expect(
-          trashItems.any(
-            (item) => item.id == nb.id && item.kind == TrashItemKind.notebook,
-          ),
-          isTrue,
-        );
+      final trashItems = await deviceB.repo.watchTrashItems().first;
+      expect(
+        trashItems.any(
+          (item) => item.id == nb.id && item.kind == TrashItemKind.notebook,
+        ),
+        isTrue,
+      );
 
-        // On-disk page files and ink data remain completely intact in Trash.
-        final bPagesInTrash = await deviceB.repo.getActivePages(nb.id);
-        expect(bPagesInTrash, hasLength(1));
-        final inkFile = await deviceB.storage.resolveFile(
-          bPagesInTrash.single.inkFileRelPath,
-        );
-        expect(await inkFile.exists(), isTrue);
-        final intactStrokes = await deviceB.repo.loadPageInk(
-          bPagesInTrash.single,
-        );
-        expect(intactStrokes.map((s) => s.id), <String>['s_shared']);
+      // On-disk page files and ink data remain completely intact in Trash.
+      final bPagesInTrash = await deviceB.repo.getActivePages(nb.id);
+      expect(bPagesInTrash, hasLength(1));
+      final inkFile = await deviceB.storage.resolveFile(
+        bPagesInTrash.single.inkFileRelPath,
+      );
+      expect(await inkFile.exists(), isTrue);
+      final intactStrokes = await deviceB.repo.loadPageInk(
+        bPagesInTrash.single,
+      );
+      expect(intactStrokes.map((s) => s.id), <String>['s_shared']);
 
-        final bTombstones = await deviceB.repo.tombstoneStore.loadAll();
-        expect(bTombstones.containsKey(nb.id), isTrue);
+      final bTombstones = await deviceB.repo.tombstoneStore.loadAll();
+      expect(bTombstones.containsKey(nb.id), isTrue);
 
-        // 4. Subsequent sync on Device B is a clean no-op: no errors, no
-        //    re-upload as active, and notebook remains safely in local Trash.
-        final bFollowUp = await deviceB.syncEngine.syncWith(provider);
-        expect(bFollowUp.hasErrors, isFalse);
-        expect(bFollowUp.deletedNotebooks, 0);
-        expect(bFollowUp.uploadedNotebooks, 0);
-        expect(bFollowUp.downloadedNotebooks, 0);
-        expect(await deviceB.repo.getAllActiveNotebooks(), isEmpty);
-        expect((await deviceB.repo.getNotebook(nb.id))?.isDeleted, isTrue);
-        expect(
-          await provider.downloadFile(
-            PageStorageService.relativeManifestPath(nb.id),
-          ),
-          isNull,
-        );
-      },
-    );
+      // 4. Subsequent sync on Device B is a clean no-op: no errors, no
+      //    re-upload as active, and notebook remains safely in local Trash.
+      final bFollowUp = await deviceB.syncEngine.syncWith(provider);
+      expect(bFollowUp.hasErrors, isFalse);
+      expect(bFollowUp.deletedNotebooks, 0);
+      expect(bFollowUp.uploadedNotebooks, 0);
+      expect(bFollowUp.downloadedNotebooks, 0);
+      expect(await deviceB.repo.getAllActiveNotebooks(), isEmpty);
+      expect((await deviceB.repo.getNotebook(nb.id))?.isDeleted, isTrue);
+      expect(
+        await provider.downloadFile(
+          PageStorageService.relativeManifestPath(nb.id),
+        ),
+        isNull,
+      );
+    });
 
-    test(
-      'Restoring a remote-tombstoned notebook from local Trash recovers all pages/strokes and survives subsequent sync',
-      () async {
-        final deviceA = await _TestDevice.create('inknotes_tomb_restore_a_');
-        final deviceB = await _TestDevice.create('inknotes_tomb_restore_b_');
-        final sharedRemoteDir = await Directory.systemTemp.createTemp(
-          'inknotes_tomb_remote_restore_',
-        );
-        addTearDown(() async {
-          await deviceA.dispose();
-          await deviceB.dispose();
-          await _deleteTempDirSafely(sharedRemoteDir);
-        });
+    test('Restoring a remote-tombstoned notebook from local Trash recovers all pages/strokes and survives subsequent sync', () async {
+      final deviceA = await _TestDevice.create('inknotes_tomb_restore_a_');
+      final deviceB = await _TestDevice.create('inknotes_tomb_restore_b_');
+      final sharedRemoteDir = await Directory.systemTemp.createTemp(
+        'inknotes_tomb_remote_restore_',
+      );
+      addTearDown(() async {
+        await deviceA.dispose();
+        await deviceB.dispose();
+        await _deleteTempDirSafely(sharedRemoteDir);
+      });
 
-        final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
+      final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
 
-        // 1. Device A creates a 2-page notebook with strokes, syncs to Device B.
-        final nb = await deviceA.repo.createNotebook(title: 'Recoverable Notes');
-        final page0 = (await deviceA.repo.getActivePages(nb.id)).single;
-        final page1 = await deviceA.repo.insertPage(
-          notebookId: nb.id,
-          pageIndex: 1,
-        );
-        await deviceA.repo.savePageInk(
-          notebookId: nb.id,
-          pageId: page0.id,
-          strokes: <Stroke>[_sampleStroke('s_page0')],
-        );
-        await deviceA.repo.savePageInk(
-          notebookId: nb.id,
-          pageId: page1.id,
-          strokes: <Stroke>[_sampleStroke('s_page1', x0: 42.0, y0: 58.0)],
-        );
+      // 1. Device A creates a 2-page notebook with strokes, syncs to Device B.
+      final nb = await deviceA.repo.createNotebook(title: 'Recoverable Notes');
+      final page0 = (await deviceA.repo.getActivePages(nb.id)).single;
+      final page1 = await deviceA.repo.insertPage(
+        notebookId: nb.id,
+        pageIndex: 1,
+      );
+      await deviceA.repo.savePageInk(
+        notebookId: nb.id,
+        pageId: page0.id,
+        strokes: <Stroke>[_sampleStroke('s_page0')],
+      );
+      await deviceA.repo.savePageInk(
+        notebookId: nb.id,
+        pageId: page1.id,
+        strokes: <Stroke>[_sampleStroke('s_page1', x0: 42.0, y0: 58.0)],
+      );
 
-        await deviceA.syncEngine.syncWith(provider);
-        await deviceB.syncEngine.syncWith(provider);
+      await deviceA.syncEngine.syncWith(provider);
+      await deviceB.syncEngine.syncWith(provider);
 
-        // 2. Device A permanently deletes the notebook (even with clock slightly
-        //    ahead) and syncs tombstone -> Device B moves it to local Trash.
-        final deleteTimeUtc = DateTime.now().toUtc().add(
-          const Duration(seconds: 5),
-        );
-        await deviceA.repo.purgeNotebook(nb.id, deletedAtUtc: deleteTimeUtc);
-        await deviceA.syncEngine.syncWith(provider);
+      // 2. Device A permanently deletes the notebook (even with clock slightly
+      //    ahead) and syncs tombstone -> Device B moves it to local Trash.
+      final deleteTimeUtc = DateTime.now().toUtc().add(
+        const Duration(seconds: 5),
+      );
+      await deviceA.repo.purgeNotebook(nb.id, deletedAtUtc: deleteTimeUtc);
+      await deviceA.syncEngine.syncWith(provider);
 
-        final bTrashSync = await deviceB.syncEngine.syncWith(provider);
-        expect(bTrashSync.hasErrors, isFalse);
-        expect(bTrashSync.deletedNotebooks, 1);
-        expect(await deviceB.repo.getAllActiveNotebooks(), isEmpty);
-        expect((await deviceB.repo.getNotebook(nb.id))?.isDeleted, isTrue);
+      final bTrashSync = await deviceB.syncEngine.syncWith(provider);
+      expect(bTrashSync.hasErrors, isFalse);
+      expect(bTrashSync.deletedNotebooks, 1);
+      expect(await deviceB.repo.getAllActiveNotebooks(), isEmpty);
+      expect((await deviceB.repo.getNotebook(nb.id))?.isDeleted, isTrue);
 
-        // 3. User on Device B restores the notebook from Trash.
-        await deviceB.repo.restoreNotebook(nb.id);
+      // 3. User on Device B restores the notebook from Trash.
+      await deviceB.repo.restoreNotebook(nb.id);
 
-        final activeAfterRestore = await deviceB.repo.getAllActiveNotebooks();
-        expect(activeAfterRestore, hasLength(1));
-        expect(activeAfterRestore.single.id, nb.id);
-        expect(activeAfterRestore.single.title, 'Recoverable Notes');
-        expect(activeAfterRestore.single.isDeleted, isFalse);
-        expect(await deviceB.repo.getTrashedNotebooks(), isEmpty);
-        expect(
-          (await deviceB.repo.tombstoneStore.loadAll()).containsKey(nb.id),
-          isFalse,
-        );
+      final activeAfterRestore = await deviceB.repo.getAllActiveNotebooks();
+      expect(activeAfterRestore, hasLength(1));
+      expect(activeAfterRestore.single.id, nb.id);
+      expect(activeAfterRestore.single.title, 'Recoverable Notes');
+      expect(activeAfterRestore.single.isDeleted, isFalse);
+      expect(await deviceB.repo.getTrashedNotebooks(), isEmpty);
+      expect(
+        (await deviceB.repo.tombstoneStore.loadAll()).containsKey(nb.id),
+        isFalse,
+      );
 
-        final restoredPages = await deviceB.repo.getActivePages(nb.id);
-        expect(restoredPages, hasLength(2));
-        expect(
-          (await deviceB.repo.loadPageInk(restoredPages[0])).map((s) => s.id),
-          <String>['s_page0'],
-        );
-        expect(
-          (await deviceB.repo.loadPageInk(restoredPages[1])).map((s) => s.id),
-          <String>['s_page1'],
-        );
+      final restoredPages = await deviceB.repo.getActivePages(nb.id);
+      expect(restoredPages, hasLength(2));
+      expect(
+        (await deviceB.repo.loadPageInk(restoredPages[0])).map((s) => s.id),
+        <String>['s_page0'],
+      );
+      expect(
+        (await deviceB.repo.loadPageInk(restoredPages[1])).map((s) => s.id),
+        <String>['s_page1'],
+      );
 
-        // 4. Subsequent sync on Device B keeps the restored notebook active,
-        //    clears the remote tombstone, and re-publishes it to remote.
-        final bPostRestoreSync = await deviceB.syncEngine.syncWith(provider);
-        expect(bPostRestoreSync.hasErrors, isFalse);
-        expect(bPostRestoreSync.deletedNotebooks, 0);
-        expect(bPostRestoreSync.uploadedNotebooks, 1);
-        expect(
-          await provider.downloadFile(NotebookTombstone.remotePathFor(nb.id)),
-          isNull,
-        );
-        expect(
-          await provider.downloadFile(
-            PageStorageService.relativeManifestPath(nb.id),
-          ),
-          isNotNull,
-        );
-      },
-    );
+      // 4. Subsequent sync on Device B keeps the restored notebook active,
+      //    clears the remote tombstone, and re-publishes it to remote.
+      final bPostRestoreSync = await deviceB.syncEngine.syncWith(provider);
+      expect(bPostRestoreSync.hasErrors, isFalse);
+      expect(bPostRestoreSync.deletedNotebooks, 0);
+      expect(bPostRestoreSync.uploadedNotebooks, 1);
+      expect(
+        await provider.downloadFile(NotebookTombstone.remotePathFor(nb.id)),
+        isNull,
+      );
+      expect(
+        await provider.downloadFile(
+          PageStorageService.relativeManifestPath(nb.id),
+        ),
+        isNotNull,
+      );
+    });
 
-    test(
-      'Remote tombstone handles a notebook already in local Trash without errors, churn, or re-upload',
-      () async {
-        final deviceA = await _TestDevice.create('inknotes_tomb_trashed_a_');
-        final deviceB = await _TestDevice.create('inknotes_tomb_trashed_b_');
-        final sharedRemoteDir = await Directory.systemTemp.createTemp(
-          'inknotes_tomb_remote_trashed_',
-        );
-        addTearDown(() async {
-          await deviceA.dispose();
-          await deviceB.dispose();
-          await _deleteTempDirSafely(sharedRemoteDir);
-        });
+    test('Remote tombstone handles a notebook already in local Trash without errors, churn, or re-upload', () async {
+      final deviceA = await _TestDevice.create('inknotes_tomb_trashed_a_');
+      final deviceB = await _TestDevice.create('inknotes_tomb_trashed_b_');
+      final sharedRemoteDir = await Directory.systemTemp.createTemp(
+        'inknotes_tomb_remote_trashed_',
+      );
+      addTearDown(() async {
+        await deviceA.dispose();
+        await deviceB.dispose();
+        await _deleteTempDirSafely(sharedRemoteDir);
+      });
 
-        final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
+      final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
 
-        // 1. Device A creates notebook -> syncs -> Device B downloads it.
-        final nb = await deviceA.repo.createNotebook(title: 'Already Trashed');
-        final pageA = (await deviceA.repo.getActivePages(nb.id)).single;
-        await deviceA.repo.savePageInk(
-          notebookId: nb.id,
-          pageId: pageA.id,
-          strokes: <Stroke>[_sampleStroke('s_trashed')],
-        );
+      // 1. Device A creates notebook -> syncs -> Device B downloads it.
+      final nb = await deviceA.repo.createNotebook(title: 'Already Trashed');
+      final pageA = (await deviceA.repo.getActivePages(nb.id)).single;
+      await deviceA.repo.savePageInk(
+        notebookId: nb.id,
+        pageId: pageA.id,
+        strokes: <Stroke>[_sampleStroke('s_trashed')],
+      );
 
-        await deviceA.syncEngine.syncWith(provider);
-        await deviceB.syncEngine.syncWith(provider);
+      await deviceA.syncEngine.syncWith(provider);
+      await deviceB.syncEngine.syncWith(provider);
 
-        // 2. User on Device B locally moves the notebook to Trash first.
-        final firstMove = await deviceB.repo.softDeleteNotebook(nb.id);
-        expect(firstMove, isTrue);
-        final originalDeletedAt = (await deviceB.repo.getNotebook(nb.id))!.deletedAt;
-        expect(originalDeletedAt, isNotNull);
+      // 2. User on Device B locally moves the notebook to Trash first.
+      final firstMove = await deviceB.repo.softDeleteNotebook(nb.id);
+      expect(firstMove, isTrue);
+      final originalDeletedAt = (await deviceB.repo.getNotebook(nb.id))!
+          .deletedAt;
+      expect(originalDeletedAt, isNotNull);
 
-        // Idempotency check: calling softDeleteNotebook again is a clean no-op.
-        final secondMove = await deviceB.repo.softDeleteNotebook(nb.id);
-        expect(secondMove, isFalse);
-        expect(
-          (await deviceB.repo.getNotebook(nb.id))!.deletedAt,
-          originalDeletedAt,
-        );
+      // Idempotency check: calling softDeleteNotebook again is a clean no-op.
+      final secondMove = await deviceB.repo.softDeleteNotebook(nb.id);
+      expect(secondMove, isFalse);
+      expect(
+        (await deviceB.repo.getNotebook(nb.id))!.deletedAt,
+        originalDeletedAt,
+      );
 
-        // 3. Device A purges the notebook and syncs tombstone to remote.
-        final deleteTimeUtc = DateTime.now().toUtc().add(
-          const Duration(seconds: 5),
-        );
-        await deviceA.repo.purgeNotebook(nb.id, deletedAtUtc: deleteTimeUtc);
-        await deviceA.syncEngine.syncWith(provider);
+      // 3. Device A purges the notebook and syncs tombstone to remote.
+      final deleteTimeUtc = DateTime.now().toUtc().add(
+        const Duration(seconds: 5),
+      );
+      await deviceA.repo.purgeNotebook(nb.id, deletedAtUtc: deleteTimeUtc);
+      await deviceA.syncEngine.syncWith(provider);
 
-        // 4. Device B syncs -> reconciles tombstone cleanly without errors,
-        //    duplicates, or re-uploading the trashed notebook.
-        final bSync1 = await deviceB.syncEngine.syncWith(provider);
-        expect(bSync1.hasErrors, isFalse);
-        expect(bSync1.deletedNotebooks, 0);
-        expect(bSync1.uploadedNotebooks, 0);
-        expect(bSync1.downloadedNotebooks, 0);
-        expect(await deviceB.repo.getAllActiveNotebooks(), isEmpty);
+      // 4. Device B syncs -> reconciles tombstone cleanly without errors,
+      //    duplicates, or re-uploading the trashed notebook.
+      final bSync1 = await deviceB.syncEngine.syncWith(provider);
+      expect(bSync1.hasErrors, isFalse);
+      expect(bSync1.deletedNotebooks, 0);
+      expect(bSync1.uploadedNotebooks, 0);
+      expect(bSync1.downloadedNotebooks, 0);
+      expect(await deviceB.repo.getAllActiveNotebooks(), isEmpty);
 
-        final trashedAfterSync1 = await deviceB.repo.getNotebook(nb.id);
-        expect(trashedAfterSync1, isNotNull);
-        expect(trashedAfterSync1!.isDeleted, isTrue);
-        expect(trashedAfterSync1.deletedAt, originalDeletedAt);
-        expect(
-          (await deviceB.repo.tombstoneStore.loadAll()).containsKey(nb.id),
-          isTrue,
-        );
+      final trashedAfterSync1 = await deviceB.repo.getNotebook(nb.id);
+      expect(trashedAfterSync1, isNotNull);
+      expect(trashedAfterSync1!.isDeleted, isTrue);
+      expect(trashedAfterSync1.deletedAt, originalDeletedAt);
+      expect(
+        (await deviceB.repo.tombstoneStore.loadAll()).containsKey(nb.id),
+        isTrue,
+      );
 
-        // On-disk ink file is still preserved while in local Trash.
-        final pagesB = await deviceB.repo.getActivePages(nb.id);
-        expect(pagesB, hasLength(1));
-        expect(
-          (await deviceB.repo.loadPageInk(pagesB.single)).map((s) => s.id),
-          <String>['s_trashed'],
-        );
+      // On-disk ink file is still preserved while in local Trash.
+      final pagesB = await deviceB.repo.getActivePages(nb.id);
+      expect(pagesB, hasLength(1));
+      expect(
+        (await deviceB.repo.loadPageInk(pagesB.single)).map((s) => s.id),
+        <String>['s_trashed'],
+      );
 
-        // 5. Repeat sync cycle -> still a clean no-op, not re-uploaded as active.
-        final bSync2 = await deviceB.syncEngine.syncWith(provider);
-        expect(bSync2.hasErrors, isFalse);
-        expect(bSync2.deletedNotebooks, 0);
-        expect(bSync2.uploadedNotebooks, 0);
-        expect(bSync2.downloadedNotebooks, 0);
-        expect(
-          await provider.downloadFile(
-            PageStorageService.relativeManifestPath(nb.id),
-          ),
-          isNull,
-        );
-      },
-    );
+      // 5. Repeat sync cycle -> still a clean no-op, not re-uploaded as active.
+      final bSync2 = await deviceB.syncEngine.syncWith(provider);
+      expect(bSync2.hasErrors, isFalse);
+      expect(bSync2.deletedNotebooks, 0);
+      expect(bSync2.uploadedNotebooks, 0);
+      expect(bSync2.downloadedNotebooks, 0);
+      expect(
+        await provider.downloadFile(
+          PageStorageService.relativeManifestPath(nb.id),
+        ),
+        isNull,
+      );
+    });
 
-    test(
-      'Newer edit on Device B after tombstone deletedAt wins, preserves notebook, clears tombstone, and re-publishes',
-      () async {
-        final deviceA = await _TestDevice.create('inknotes_tomb_c1_a_');
-        final deviceB = await _TestDevice.create('inknotes_tomb_c1_b_');
-        final sharedRemoteDir = await Directory.systemTemp.createTemp(
-          'inknotes_tomb_remote_3_',
-        );
-        addTearDown(() async {
-          await deviceA.dispose();
-          await deviceB.dispose();
-          await _deleteTempDirSafely(sharedRemoteDir);
-        });
+    test('Newer edit on Device B after tombstone deletedAt wins, preserves notebook, clears tombstone, and re-publishes', () async {
+      final deviceA = await _TestDevice.create('inknotes_tomb_c1_a_');
+      final deviceB = await _TestDevice.create('inknotes_tomb_c1_b_');
+      final sharedRemoteDir = await Directory.systemTemp.createTemp(
+        'inknotes_tomb_remote_3_',
+      );
+      addTearDown(() async {
+        await deviceA.dispose();
+        await deviceB.dispose();
+        await _deleteTempDirSafely(sharedRemoteDir);
+      });
 
-        final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
+      final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
 
-        // 1. Create notebook on A, sync to B.
-        final nb = await deviceA.repo.createNotebook(title: 'Calculus Draft');
-        final pagesA = await deviceA.repo.getActivePages(nb.id);
-        await deviceA.repo.savePageInk(
-          notebookId: nb.id,
-          pageId: pagesA.first.id,
-          strokes: <Stroke>[_sampleStroke('s_orig')],
-        );
+      // 1. Create notebook on A, sync to B.
+      final nb = await deviceA.repo.createNotebook(title: 'Calculus Draft');
+      final pagesA = await deviceA.repo.getActivePages(nb.id);
+      await deviceA.repo.savePageInk(
+        notebookId: nb.id,
+        pageId: pagesA.first.id,
+        strokes: <Stroke>[_sampleStroke('s_orig')],
+      );
 
-        await deviceA.syncEngine.syncWith(provider);
-        await deviceB.syncEngine.syncWith(provider);
+      await deviceA.syncEngine.syncWith(provider);
+      await deviceB.syncEngine.syncWith(provider);
 
-        // 2. Device A deletes the notebook at T = now + 2s and pushes tombstone.
-        final deleteTimeUtc = DateTime.now().toUtc().add(
-          const Duration(seconds: 2),
-        );
-        await deviceA.repo.purgeNotebook(nb.id, deletedAtUtc: deleteTimeUtc);
-        final aDeleteSync = await deviceA.syncEngine.syncWith(provider);
-        expect(aDeleteSync.deletedNotebooks, 1);
+      // 2. Device A deletes the notebook at T = now + 2s and pushes tombstone.
+      final deleteTimeUtc = DateTime.now().toUtc().add(
+        const Duration(seconds: 2),
+      );
+      await deviceA.repo.purgeNotebook(nb.id, deletedAtUtc: deleteTimeUtc);
+      final aDeleteSync = await deviceA.syncEngine.syncWith(provider);
+      expect(aDeleteSync.deletedNotebooks, 1);
 
-        final tombstonePath = NotebookTombstone.remotePathFor(nb.id);
-        expect(await provider.downloadFile(tombstonePath), isNotNull);
+      final tombstonePath = NotebookTombstone.remotePathFor(nb.id);
+      expect(await provider.downloadFile(tombstonePath), isNotNull);
 
-        // 3. Device B edits the notebook strictly AFTER deleteTimeUtc (T + 15s).
-        final bNotebook = (await deviceB.repo.getAllActiveNotebooks()).single;
-        final newerEditTimeUtc = deleteTimeUtc.add(const Duration(seconds: 15));
-        await deviceB.repo.upsertNotebookRecord(
-          bNotebook.copyWith(
-            title: 'Calculus Final Edition',
-            updatedAt: newerEditTimeUtc,
-          ),
-        );
+      // 3. Device B edits the notebook strictly AFTER deleteTimeUtc (T + 15s).
+      final bNotebook = (await deviceB.repo.getAllActiveNotebooks()).single;
+      final newerEditTimeUtc = deleteTimeUtc.add(const Duration(seconds: 15));
+      await deviceB.repo.upsertNotebookRecord(
+        bNotebook.copyWith(
+          title: 'Calculus Final Edition',
+          updatedAt: newerEditTimeUtc,
+        ),
+      );
 
-        // 4. Device B syncs -> newer edit beats tombstone, re-publishes notebook, removes remote tombstone.
-        final bResurrectSync = await deviceB.syncEngine.syncWith(provider);
-        expect(bResurrectSync.hasErrors, isFalse);
-        expect(bResurrectSync.deletedNotebooks, 0);
-        expect(bResurrectSync.uploadedNotebooks, 1);
+      // 4. Device B syncs -> newer edit beats tombstone, re-publishes notebook, removes remote tombstone.
+      final bResurrectSync = await deviceB.syncEngine.syncWith(provider);
+      expect(bResurrectSync.hasErrors, isFalse);
+      expect(bResurrectSync.deletedNotebooks, 0);
+      expect(bResurrectSync.uploadedNotebooks, 1);
 
-        final bNotebooksAfter = await deviceB.repo.getAllActiveNotebooks();
-        expect(bNotebooksAfter, hasLength(1));
-        expect(bNotebooksAfter.single.title, 'Calculus Final Edition');
-        expect(await provider.downloadFile(tombstonePath), isNull);
-        expect(
-          await provider.downloadFile(
-            PageStorageService.relativeManifestPath(nb.id),
-          ),
-          isNotNull,
-        );
+      final bNotebooksAfter = await deviceB.repo.getAllActiveNotebooks();
+      expect(bNotebooksAfter, hasLength(1));
+      expect(bNotebooksAfter.single.title, 'Calculus Final Edition');
+      expect(await provider.downloadFile(tombstonePath), isNull);
+      expect(
+        await provider.downloadFile(
+          PageStorageService.relativeManifestPath(nb.id),
+        ),
+        isNotNull,
+      );
 
-        // 5. Device A syncs -> sees newer remote notebook > its older local tombstone,
-        //    clears its local tombstone and downloads the resurrected notebook.
-        final aRehydrateSync = await deviceA.syncEngine.syncWith(provider);
-        expect(aRehydrateSync.hasErrors, isFalse);
-        expect(aRehydrateSync.downloadedNotebooks, 1);
-        expect(aRehydrateSync.deletedNotebooks, 0);
+      // 5. Device A syncs -> sees newer remote notebook > its older local tombstone,
+      //    clears its local tombstone and downloads the resurrected notebook.
+      final aRehydrateSync = await deviceA.syncEngine.syncWith(provider);
+      expect(aRehydrateSync.hasErrors, isFalse);
+      expect(aRehydrateSync.downloadedNotebooks, 1);
+      expect(aRehydrateSync.deletedNotebooks, 0);
 
-        final aNotebooksAfter = await deviceA.repo.getAllActiveNotebooks();
-        expect(aNotebooksAfter, hasLength(1));
-        expect(aNotebooksAfter.single.title, 'Calculus Final Edition');
-        expect(
-          (await deviceA.repo.tombstoneStore.loadAll()).containsKey(nb.id),
-          isFalse,
-        );
-      },
-    );
+      final aNotebooksAfter = await deviceA.repo.getAllActiveNotebooks();
+      expect(aNotebooksAfter, hasLength(1));
+      expect(aNotebooksAfter.single.title, 'Calculus Final Edition');
+      expect(
+        (await deviceA.repo.tombstoneStore.loadAll()).containsKey(nb.id),
+        isFalse,
+      );
+    });
 
-    test(
-      'Restoring or recreating a notebook with the same ID removes any stored tombstone',
-      () async {
-        final device = await _TestDevice.create('inknotes_tomb_clear_');
-        addTearDown(() => device.dispose());
+    test('Restoring or recreating a notebook with the same ID removes any stored tombstone', () async {
+      final device = await _TestDevice.create('inknotes_tomb_clear_');
+      addTearDown(() => device.dispose());
 
-        final nb = await device.repo.createNotebook(title: 'Phoenix Notes');
-        await device.repo.purgeNotebook(nb.id);
+      final nb = await device.repo.createNotebook(title: 'Phoenix Notes');
+      await device.repo.purgeNotebook(nb.id);
 
-        expect(
-          (await device.repo.tombstoneStore.loadAll()).containsKey(nb.id),
-          isTrue,
-        );
+      expect(
+        (await device.repo.tombstoneStore.loadAll()).containsKey(nb.id),
+        isTrue,
+      );
 
-        // Recreate / import active notebook with the same ID.
-        await device.repo.upsertNotebookRecord(
-          Notebook(
-            id: nb.id,
-            title: 'Phoenix Notes Restored',
-            createdAt: DateTime.now().toUtc(),
-            updatedAt: DateTime.now().toUtc(),
-          ),
-        );
+      // Recreate / import active notebook with the same ID.
+      await device.repo.upsertNotebookRecord(
+        Notebook(
+          id: nb.id,
+          title: 'Phoenix Notes Restored',
+          createdAt: DateTime.now().toUtc(),
+          updatedAt: DateTime.now().toUtc(),
+        ),
+      );
 
-        expect(
-          (await device.repo.tombstoneStore.loadAll()).containsKey(nb.id),
-          isFalse,
-        );
-      },
-    );
+      expect(
+        (await device.repo.tombstoneStore.loadAll()).containsKey(nb.id),
+        isFalse,
+      );
+    });
   });
 
   group('Group 4: Deterministic HLC Ordering & Clock-Skew Protection', () {
-    test(
-      'HlcTimestamp serializes cleanly, breaks physical ties via logical counter & nodeId, and decodes legacy manifests/tombstones without HLC',
-      () {
-        // 1. HlcTimestamp round-trip & total order (physical -> logical -> nodeId).
-        const h1 = HlcTimestamp(physicalMs: 1700000000000, logical: 0, nodeId: 'dev-a');
-        const h2 = HlcTimestamp(physicalMs: 1700000000000, logical: 1, nodeId: 'dev-a');
-        const h3 = HlcTimestamp(physicalMs: 1700000000000, logical: 1, nodeId: 'dev-b');
-        const h4 = HlcTimestamp(physicalMs: 1700000000001, logical: 0, nodeId: 'dev-a');
+    test('HlcTimestamp serializes cleanly, breaks physical ties via logical counter & nodeId, and decodes legacy manifests/tombstones without HLC', () {
+      // 1. HlcTimestamp round-trip & total order (physical -> logical -> nodeId).
+      const h1 = HlcTimestamp(
+        physicalMs: 1700000000000,
+        logical: 0,
+        nodeId: 'dev-a',
+      );
+      const h2 = HlcTimestamp(
+        physicalMs: 1700000000000,
+        logical: 1,
+        nodeId: 'dev-a',
+      );
+      const h3 = HlcTimestamp(
+        physicalMs: 1700000000000,
+        logical: 1,
+        nodeId: 'dev-b',
+      );
+      const h4 = HlcTimestamp(
+        physicalMs: 1700000000001,
+        logical: 0,
+        nodeId: 'dev-a',
+      );
 
-        expect(HlcTimestamp.tryFromJson(h2.toJson()), h2);
-        expect(h1.compareTo(h2), lessThan(0));
-        expect(h2.compareTo(h3), lessThan(0));
-        expect(h3.compareTo(h4), lessThan(0));
+      expect(HlcTimestamp.tryFromJson(h2.toJson()), h2);
+      expect(h1.compareTo(h2), lessThan(0));
+      expect(h2.compareTo(h3), lessThan(0));
+      expect(h3.compareTo(h4), lessThan(0));
 
-        // 2. Monotonic tick & receive with maxPhysicalMs clamping.
-        final tickedSameMs = HlcTimestamp.tick(
-          nowUtcMs: 1700000000000,
-          nodeId: 'dev-a',
-          previous: h1,
-        );
-        expect(tickedSameMs, h2);
+      // 2. Monotonic tick & receive with maxPhysicalMs clamping.
+      final tickedSameMs = HlcTimestamp.tick(
+        nowUtcMs: 1700000000000,
+        nodeId: 'dev-a',
+        previous: h1,
+      );
+      expect(tickedSameMs, h2);
 
-        final tickedFutureMs = HlcTimestamp.tick(
-          nowUtcMs: 1700000005000,
-          nodeId: 'dev-a',
-          previous: h2,
-        );
-        expect(tickedFutureMs.physicalMs, 1700000005000);
-        expect(tickedFutureMs.logical, 0);
+      final tickedFutureMs = HlcTimestamp.tick(
+        nowUtcMs: 1700000005000,
+        nodeId: 'dev-a',
+        previous: h2,
+      );
+      expect(tickedFutureMs.physicalMs, 1700000005000);
+      expect(tickedFutureMs.logical, 0);
 
-        final skewedRemote = const HlcTimestamp(
-          physicalMs: 1700009999000,
-          logical: 4,
-          nodeId: 'dev-skewed',
-        );
-        final clampedReceive = HlcTimestamp.receive(
-          nowUtcMs: 1700000000000,
-          nodeId: 'dev-local',
-          remote: skewedRemote,
-          local: h1,
-          maxPhysicalMs: 1700000000000,
-        );
-        expect(clampedReceive.physicalMs, 1700000000000);
-        expect(clampedReceive.logical, 5);
+      final skewedRemote = const HlcTimestamp(
+        physicalMs: 1700009999000,
+        logical: 4,
+        nodeId: 'dev-skewed',
+      );
+      final clampedReceive = HlcTimestamp.receive(
+        nowUtcMs: 1700000000000,
+        nodeId: 'dev-local',
+        remote: skewedRemote,
+        local: h1,
+        maxPhysicalMs: 1700000000000,
+      );
+      expect(clampedReceive.physicalMs, 1700000000000);
+      expect(clampedReceive.logical, 5);
 
-        // 3. Backwards-compatible decoding of legacy manifest JSON (no hlc/revision).
-        final legacyManifestJson = jsonEncode(<String, Object?>{
-          'schemaVersion': 1,
-          'notebookId': 'nb-legacy-1',
-          'title': 'Legacy Notes',
-          'createdAt': '2025-01-01T10:00:00.000Z',
-          'updatedAt': '2025-01-01T12:00:00.000Z',
-          'pages': const <Object?>[],
-          'assetHashes': const <String, String>{},
-        });
-        final parsedLegacyManifest = NotebookManifest.decodeJson(
-          legacyManifestJson,
-        );
-        expect(parsedLegacyManifest.notebookId, 'nb-legacy-1');
-        expect(parsedLegacyManifest.hlc, isNull);
-        expect(parsedLegacyManifest.revision, isNull);
+      // 3. Backwards-compatible decoding of legacy manifest JSON (no hlc/revision).
+      final legacyManifestJson = jsonEncode(<String, Object?>{
+        'schemaVersion': 1,
+        'notebookId': 'nb-legacy-1',
+        'title': 'Legacy Notes',
+        'createdAt': '2025-01-01T10:00:00.000Z',
+        'updatedAt': '2025-01-01T12:00:00.000Z',
+        'pages': const <Object?>[],
+        'assetHashes': const <String, String>{},
+      });
+      final parsedLegacyManifest = NotebookManifest.decodeJson(
+        legacyManifestJson,
+      );
+      expect(parsedLegacyManifest.notebookId, 'nb-legacy-1');
+      expect(parsedLegacyManifest.hlc, isNull);
+      expect(parsedLegacyManifest.revision, isNull);
 
-        // 4. Backwards-compatible decoding of legacy tombstone JSON (no hlc).
-        final legacyTombstoneJson = jsonEncode(<String, Object?>{
-          'schemaVersion': 1,
-          'notebookId': 'nb-legacy-1',
-          'deletedAtUtcMs': DateTime.utc(2025, 1, 1, 13, 0).millisecondsSinceEpoch,
-          'deviceId': 'old-device',
-        });
-        final parsedLegacyTombstone = NotebookTombstone.decodeJson(
-          legacyTombstoneJson,
-        );
-        expect(parsedLegacyTombstone.notebookId, 'nb-legacy-1');
-        expect(parsedLegacyTombstone.hlc, isNull);
+      // 4. Backwards-compatible decoding of legacy tombstone JSON (no hlc).
+      final legacyTombstoneJson = jsonEncode(<String, Object?>{
+        'schemaVersion': 1,
+        'notebookId': 'nb-legacy-1',
+        'deletedAtUtcMs': DateTime.utc(
+          2025,
+          1,
+          1,
+          13,
+          0,
+        ).millisecondsSinceEpoch,
+        'deviceId': 'old-device',
+      });
+      final parsedLegacyTombstone = NotebookTombstone.decodeJson(
+        legacyTombstoneJson,
+      );
+      expect(parsedLegacyTombstone.notebookId, 'nb-legacy-1');
+      expect(parsedLegacyTombstone.hlc, isNull);
 
-        // Fallback ordering works cleanly when comparing legacy payloads.
-        expect(
-          NotebookManifest.compareManifestToTombstone(
-            parsedLegacyManifest,
-            parsedLegacyTombstone,
-          ),
-          lessThan(0),
-        );
+      // Fallback ordering works cleanly when comparing legacy payloads.
+      expect(
+        NotebookManifest.compareManifestToTombstone(
+          parsedLegacyManifest,
+          parsedLegacyTombstone,
+        ),
+        lessThan(0),
+      );
 
-        // HLC tie-breaking between equal-millisecond manifest & tombstone.
-        final equalMs = DateTime.utc(2025, 6, 1, 12, 0).millisecondsSinceEpoch;
-        final manifestTie = parsedLegacyManifest.copyWith(
-          updatedAt: DateTime.fromMillisecondsSinceEpoch(equalMs, isUtc: true),
-          hlc: HlcTimestamp(physicalMs: equalMs, logical: 2, nodeId: 'dev-a'),
-          revision: 3,
-        );
-        final tombstoneTie = NotebookTombstone(
-          notebookId: 'nb-legacy-1',
-          deletedAtUtcMs: equalMs,
-          deviceId: 'dev-b',
-          hlc: HlcTimestamp(physicalMs: equalMs, logical: 1, nodeId: 'dev-b'),
-        );
-        expect(
-          NotebookManifest.compareManifestToTombstone(manifestTie, tombstoneTie),
-          greaterThan(0),
-        );
+      // HLC tie-breaking between equal-millisecond manifest & tombstone.
+      final equalMs = DateTime.utc(2025, 6, 1, 12, 0).millisecondsSinceEpoch;
+      final manifestTie = parsedLegacyManifest.copyWith(
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(equalMs, isUtc: true),
+        hlc: HlcTimestamp(physicalMs: equalMs, logical: 2, nodeId: 'dev-a'),
+        revision: 3,
+      );
+      final tombstoneTie = NotebookTombstone(
+        notebookId: 'nb-legacy-1',
+        deletedAtUtcMs: equalMs,
+        deviceId: 'dev-b',
+        hlc: HlcTimestamp(physicalMs: equalMs, logical: 1, nodeId: 'dev-b'),
+      );
+      expect(
+        NotebookManifest.compareManifestToTombstone(manifestTie, tombstoneTie),
+        greaterThan(0),
+      );
 
-        // Re-encoding with HLC & revision round-trips losslessly.
-        final roundTrippedManifest = NotebookManifest.decodeJson(
-          manifestTie.encodeJson(),
-        );
-        expect(roundTrippedManifest.hlc, manifestTie.hlc);
-        expect(roundTrippedManifest.revision, 3);
+      // Re-encoding with HLC & revision round-trips losslessly.
+      final roundTrippedManifest = NotebookManifest.decodeJson(
+        manifestTie.encodeJson(),
+      );
+      expect(roundTrippedManifest.hlc, manifestTie.hlc);
+      expect(roundTrippedManifest.revision, 3);
 
-        final roundTrippedTombstone = NotebookTombstone.decodeJson(
-          tombstoneTie.encodeJson(),
-        );
-        expect(roundTrippedTombstone.hlc, tombstoneTie.hlc);
-      },
-    );
+      final roundTrippedTombstone = NotebookTombstone.decodeJson(
+        tombstoneTie.encodeJson(),
+      );
+      expect(roundTrippedTombstone.hlc, tombstoneTie.hlc);
+    });
 
-    test(
-      'Future-skewed remote tombstone (>5 min ahead) emits SyncWarning + LocalLogService WARN and does NOT trash active local notebook',
-      () async {
-        final deviceB = await _TestDevice.create('inknotes_skew_tomb_b_');
-        final sharedRemoteDir = await Directory.systemTemp.createTemp(
-          'inknotes_skew_tomb_remote_',
-        );
-        final logRoot = await Directory.systemTemp.createTemp(
-          'inknotes_skew_tomb_logs_',
-        );
-        addTearDown(() async {
-          await deviceB.dispose();
-          await _deleteTempDirSafely(sharedRemoteDir);
-          await _deleteTempDirSafely(logRoot);
-        });
+    test('Future-skewed remote tombstone (>5 min ahead) emits SyncWarning + LocalLogService WARN and does NOT trash active local notebook', () async {
+      final deviceB = await _TestDevice.create('inknotes_skew_tomb_b_');
+      final sharedRemoteDir = await Directory.systemTemp.createTemp(
+        'inknotes_skew_tomb_remote_',
+      );
+      final logRoot = await Directory.systemTemp.createTemp(
+        'inknotes_skew_tomb_logs_',
+      );
+      addTearDown(() async {
+        await deviceB.dispose();
+        await _deleteTempDirSafely(sharedRemoteDir);
+        await _deleteTempDirSafely(logRoot);
+      });
 
-        final fixedNow = DateTime.utc(2026, 6, 15, 12, 0, 0);
-        final logger = LocalLogService(
-          rootDirectory: logRoot,
-          clock: () => fixedNow,
-        );
-        final engine = ManifestSyncEngine(
-          repository: deviceB.repo,
-          storage: deviceB.storage,
-          clock: () => fixedNow,
-          maxClockSkew: const Duration(minutes: 5),
-          logger: logger,
-          nodeId: 'device-b',
-        );
-        final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
+      final fixedNow = DateTime.utc(2026, 6, 15, 12, 0, 0);
+      final logger = LocalLogService(
+        rootDirectory: logRoot,
+        clock: () => fixedNow,
+      );
+      final engine = ManifestSyncEngine(
+        repository: deviceB.repo,
+        storage: deviceB.storage,
+        clock: () => fixedNow,
+        maxClockSkew: const Duration(minutes: 5),
+        logger: logger,
+        nodeId: 'device-b',
+      );
+      final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
 
-        // Device B has an active notebook with valuable ink strokes.
-        final nb = await deviceB.repo.createNotebook(title: 'Important Thesis');
-        final page = (await deviceB.repo.getActivePages(nb.id)).single;
-        await deviceB.repo.savePageInk(
-          notebookId: nb.id,
-          pageId: page.id,
-          strokes: <Stroke>[_sampleStroke('thesis-stroke-1')],
-        );
+      // Device B has an active notebook with valuable ink strokes.
+      final nb = await deviceB.repo.createNotebook(title: 'Important Thesis');
+      final page = (await deviceB.repo.getActivePages(nb.id)).single;
+      await deviceB.repo.savePageInk(
+        notebookId: nb.id,
+        pageId: page.id,
+        strokes: <Stroke>[_sampleStroke('thesis-stroke-1')],
+      );
 
-        // A remote device with a clock +20 minutes in the future uploads a
-        // tombstone for this notebook.
-        final skewedDeleteMs =
-            fixedNow.add(const Duration(minutes: 20)).millisecondsSinceEpoch;
-        final skewedTombstone = NotebookTombstone(
-          notebookId: nb.id,
-          deletedAtUtcMs: skewedDeleteMs,
-          deviceId: 'skewed-device',
-          hlc: HlcTimestamp(
-            physicalMs: skewedDeleteMs,
-            logical: 0,
-            nodeId: 'skewed-device',
-          ),
-        );
-        await provider.uploadFile(
-          NotebookTombstone.remotePathFor(nb.id),
-          Uint8List.fromList(utf8.encode(skewedTombstone.encodeJson())),
-        );
+      // A remote device with a clock +20 minutes in the future uploads a
+      // tombstone for this notebook.
+      final skewedDeleteMs = fixedNow
+          .add(const Duration(minutes: 20))
+          .millisecondsSinceEpoch;
+      final skewedTombstone = NotebookTombstone(
+        notebookId: nb.id,
+        deletedAtUtcMs: skewedDeleteMs,
+        deviceId: 'skewed-device',
+        hlc: HlcTimestamp(
+          physicalMs: skewedDeleteMs,
+          logical: 0,
+          nodeId: 'skewed-device',
+        ),
+      );
+      await provider.uploadFile(
+        NotebookTombstone.remotePathFor(nb.id),
+        Uint8List.fromList(utf8.encode(skewedTombstone.encodeJson())),
+      );
 
-        final report = await engine.syncWith(provider);
-        expect(report.hasErrors, isFalse);
-        expect(report.deletedNotebooks, 0);
-        expect(report.hasWarnings, isTrue);
-        expect(report.clockSkewWarningsCount, 1);
-        expect(
-          report.warnings.single.kind,
-          SyncWarningKind.clockSkewTombstone,
-        );
-        expect(report.warnings.single.notebookId, nb.id);
+      final report = await engine.syncWith(provider);
+      expect(report.hasErrors, isFalse);
+      expect(report.deletedNotebooks, 0);
+      expect(report.hasWarnings, isTrue);
+      expect(report.clockSkewWarningsCount, 1);
+      expect(report.warnings.single.kind, SyncWarningKind.clockSkewTombstone);
+      expect(report.warnings.single.notebookId, nb.id);
 
-        // LocalLogService recorded a WARN entry for the clock skew.
-        final logText = await logger.readLogs();
-        expect(logText, contains('[WARN]'));
-        expect(logText, contains('Clock skew detected'));
-        expect(logText, contains(nb.id));
+      // LocalLogService recorded a WARN entry for the clock skew.
+      final logText = await logger.readLogs();
+      expect(logText, contains('[WARN]'));
+      expect(logText, contains('Clock skew detected'));
+      expect(logText, contains(nb.id));
 
-        // Active local notebook & strokes remain completely intact (NOT trashed).
-        final activeNotebooks = await deviceB.repo.getAllActiveNotebooks();
-        expect(activeNotebooks, hasLength(1));
-        expect(activeNotebooks.single.id, nb.id);
-        expect(await deviceB.repo.getTrashedNotebooks(), isEmpty);
-        final intactStrokes = await deviceB.repo.loadPageInk(
-          (await deviceB.repo.getActivePages(nb.id)).single,
-        );
-        expect(intactStrokes.map((s) => s.id), <String>['thesis-stroke-1']);
+      // Active local notebook & strokes remain completely intact (NOT trashed).
+      final activeNotebooks = await deviceB.repo.getAllActiveNotebooks();
+      expect(activeNotebooks, hasLength(1));
+      expect(activeNotebooks.single.id, nb.id);
+      expect(await deviceB.repo.getTrashedNotebooks(), isEmpty);
+      final intactStrokes = await deviceB.repo.loadPageInk(
+        (await deviceB.repo.getActivePages(nb.id)).single,
+      );
+      expect(intactStrokes.map((s) => s.id), <String>['thesis-stroke-1']);
 
-        // Local tombstone store was NOT poisoned by the future-skewed tombstone.
-        expect(
-          (await deviceB.repo.tombstoneStore.loadAll()).containsKey(nb.id),
-          isFalse,
-        );
-      },
-    );
+      // Local tombstone store was NOT poisoned by the future-skewed tombstone.
+      expect(
+        (await deviceB.repo.tombstoneStore.loadAll()).containsKey(nb.id),
+        isFalse,
+      );
+    });
 
-    test(
-      'Future-skewed remote manifest (>5 min ahead) warns, logs WARN, protects local page as conflict instead of blind overwrite, and clamps committed HLC',
-      () async {
-        final deviceA = await _TestDevice.create('inknotes_skew_mf_a_');
-        final deviceB = await _TestDevice.create('inknotes_skew_mf_b_');
-        final sharedRemoteDir = await Directory.systemTemp.createTemp(
-          'inknotes_skew_mf_remote_',
-        );
-        final logRoot = await Directory.systemTemp.createTemp(
-          'inknotes_skew_mf_logs_',
-        );
-        addTearDown(() async {
-          await deviceA.dispose();
-          await deviceB.dispose();
-          await _deleteTempDirSafely(sharedRemoteDir);
-          await _deleteTempDirSafely(logRoot);
-        });
+    test('Future-skewed remote manifest (>5 min ahead) warns, logs WARN, protects local page as conflict instead of blind overwrite, and clamps committed HLC', () async {
+      final deviceA = await _TestDevice.create('inknotes_skew_mf_a_');
+      final deviceB = await _TestDevice.create('inknotes_skew_mf_b_');
+      final sharedRemoteDir = await Directory.systemTemp.createTemp(
+        'inknotes_skew_mf_remote_',
+      );
+      final logRoot = await Directory.systemTemp.createTemp(
+        'inknotes_skew_mf_logs_',
+      );
+      addTearDown(() async {
+        await deviceA.dispose();
+        await deviceB.dispose();
+        await _deleteTempDirSafely(sharedRemoteDir);
+        await _deleteTempDirSafely(logRoot);
+      });
 
-        final fixedNow = DateTime.utc(2026, 6, 15, 12, 0, 0);
-        final skewedFuture = fixedNow.add(const Duration(minutes: 30));
+      final fixedNow = DateTime.utc(2026, 6, 15, 12, 0, 0);
+      final skewedFuture = fixedNow.add(const Duration(minutes: 30));
 
-        final loggerB = LocalLogService(
-          rootDirectory: logRoot,
-          clock: () => fixedNow,
-        );
-        final engineA = ManifestSyncEngine(
-          repository: deviceA.repo,
-          storage: deviceA.storage,
-          clock: () => fixedNow,
-          nodeId: 'device-a',
-        );
-        final engineB = ManifestSyncEngine(
-          repository: deviceB.repo,
-          storage: deviceB.storage,
-          clock: () => fixedNow,
-          maxClockSkew: const Duration(minutes: 5),
-          logger: loggerB,
-          nodeId: 'device-b',
-        );
-        final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
+      final loggerB = LocalLogService(
+        rootDirectory: logRoot,
+        clock: () => fixedNow,
+      );
+      final engineA = ManifestSyncEngine(
+        repository: deviceA.repo,
+        storage: deviceA.storage,
+        clock: () => fixedNow,
+        nodeId: 'device-a',
+      );
+      final engineB = ManifestSyncEngine(
+        repository: deviceB.repo,
+        storage: deviceB.storage,
+        clock: () => fixedNow,
+        maxClockSkew: const Duration(minutes: 5),
+        logger: loggerB,
+        nodeId: 'device-b',
+      );
+      final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
 
-        // 1. Create baseline notebook on A, sync to B (both at fixedNow).
-        final nb = await deviceA.repo.createNotebook(title: 'Lab Report');
-        final page = (await deviceA.repo.getActivePages(nb.id)).single;
-        await deviceA.repo.savePageInk(
-          notebookId: nb.id,
-          pageId: page.id,
-          strokes: <Stroke>[_sampleStroke('baseline-stroke')],
-        );
-        await engineA.syncWith(provider);
-        await engineB.syncWith(provider);
+      // 1. Create baseline notebook on A, sync to B (both at fixedNow).
+      final nb = await deviceA.repo.createNotebook(title: 'Lab Report');
+      final page = (await deviceA.repo.getActivePages(nb.id)).single;
+      await deviceA.repo.savePageInk(
+        notebookId: nb.id,
+        pageId: page.id,
+        strokes: <Stroke>[_sampleStroke('baseline-stroke')],
+      );
+      await engineA.syncWith(provider);
+      await engineB.syncWith(provider);
 
-        // 2. Device A edits the page and uploads a manifest stamped +30 minutes
-        //    in the future (simulating a severely skewed remote device).
-        await deviceA.repo.savePageInk(
-          notebookId: nb.id,
-          pageId: page.id,
-          strokes: <Stroke>[_sampleStroke('skewed-remote-stroke', x0: 90)],
-        );
-        final nbA = (await deviceA.repo.getNotebook(nb.id))!;
-        await deviceA.repo.upsertNotebookRecord(
-          nbA.copyWith(title: 'Skewed Remote Title', updatedAt: skewedFuture),
-        );
-        await engineA.syncWith(provider);
+      // 2. Device A edits the page and uploads a manifest stamped +30 minutes
+      //    in the future (simulating a severely skewed remote device).
+      await deviceA.repo.savePageInk(
+        notebookId: nb.id,
+        pageId: page.id,
+        strokes: <Stroke>[_sampleStroke('skewed-remote-stroke', x0: 90)],
+      );
+      final nbA = (await deviceA.repo.getNotebook(nb.id))!;
+      await deviceA.repo.upsertNotebookRecord(
+        nbA.copyWith(title: 'Skewed Remote Title', updatedAt: skewedFuture),
+      );
+      await engineA.syncWith(provider);
 
-        // Verify the remote manifest indeed carries the +30 min timestamp.
-        final remoteManifestBytes = await provider.downloadFile(
-          PageStorageService.relativeManifestPath(nb.id),
-        );
-        final remoteManifest = NotebookManifest.decodeJson(
-          utf8.decode(remoteManifestBytes!),
-        );
-        expect(
-          remoteManifest.maxPhysicalUtcMs,
-          greaterThanOrEqualTo(skewedFuture.millisecondsSinceEpoch - 1000),
-        );
+      // Verify the remote manifest indeed carries the +30 min timestamp.
+      final remoteManifestBytes = await provider.downloadFile(
+        PageStorageService.relativeManifestPath(nb.id),
+      );
+      final remoteManifest = NotebookManifest.decodeJson(
+        utf8.decode(remoteManifestBytes!),
+      );
+      expect(
+        remoteManifest.maxPhysicalUtcMs,
+        greaterThanOrEqualTo(skewedFuture.millisecondsSinceEpoch - 1000),
+      );
 
-        // 3. Device B syncs -> MUST detect clock skew, log WARN, NOT overwrite
-        //    local title or local page in-place, create non-destructive
-        //    [Conflict] copy, and clamp committed HLC to <= fixedNow.
-        final reportB = await engineB.syncWith(provider);
-        expect(reportB.hasErrors, isFalse);
-        expect(reportB.hasWarnings, isTrue);
-        expect(reportB.clockSkewWarningsCount, 1);
-        expect(
-          reportB.warnings.single.kind,
-          SyncWarningKind.clockSkewManifest,
-        );
-        expect(reportB.conflictsCreated, hasLength(1));
+      // 3. Device B syncs -> MUST detect clock skew, log WARN, NOT overwrite
+      //    local title or local page in-place, create non-destructive
+      //    [Conflict] copy, and clamp committed HLC to <= fixedNow.
+      final reportB = await engineB.syncWith(provider);
+      expect(reportB.hasErrors, isFalse);
+      expect(reportB.hasWarnings, isTrue);
+      expect(reportB.clockSkewWarningsCount, 1);
+      expect(reportB.warnings.single.kind, SyncWarningKind.clockSkewManifest);
+      expect(reportB.conflictsCreated, hasLength(1));
 
-        final logText = await loggerB.readLogs();
-        expect(logText, contains('[WARN]'));
-        expect(logText, contains('Clock skew detected'));
+      final logText = await loggerB.readLogs();
+      expect(logText, contains('[WARN]'));
+      expect(logText, contains('Clock skew detected'));
 
-        // Local notebook title was protected against silent overwrite.
-        final nbBAfter = (await deviceB.repo.getNotebook(nb.id))!;
-        expect(nbBAfter.title, 'Lab Report');
+      // Local notebook title was protected against silent overwrite.
+      final nbBAfter = (await deviceB.repo.getNotebook(nb.id))!;
+      expect(nbBAfter.title, 'Lab Report');
 
-        // Local original page still contains baseline-stroke untouched, while
-        // remote strokes are preserved in the [Conflict] copy.
-        final pagesB = await deviceB.repo.getActivePages(nb.id);
-        expect(pagesB, hasLength(2));
-        final origPageB = pagesB.firstWhere((p) => p.id == page.id);
-        expect(
-          (await deviceB.repo.loadPageInk(origPageB)).map((s) => s.id),
-          <String>['baseline-stroke'],
-        );
-        final conflictPageB = pagesB.firstWhere(
-          (p) => p.id == reportB.conflictsCreated.single.conflictPageId,
-        );
-        expect(
-          (await deviceB.repo.loadPageInk(conflictPageB)).map((s) => s.id),
-          <String>['skewed-remote-stroke'],
-        );
+      // Local original page still contains baseline-stroke untouched, while
+      // remote strokes are preserved in the [Conflict] copy.
+      final pagesB = await deviceB.repo.getActivePages(nb.id);
+      expect(pagesB, hasLength(2));
+      final origPageB = pagesB.firstWhere((p) => p.id == page.id);
+      expect(
+        (await deviceB.repo.loadPageInk(origPageB)).map((s) => s.id),
+        <String>['baseline-stroke'],
+      );
+      final conflictPageB = pagesB.firstWhere(
+        (p) => p.id == reportB.conflictsCreated.single.conflictPageId,
+      );
+      expect(
+        (await deviceB.repo.loadPageInk(conflictPageB)).map((s) => s.id),
+        <String>['skewed-remote-stroke'],
+      );
 
-        // Committed canonical manifest HLC was clamped (not poisoned by +30m).
-        final savedState = await SyncStateStore(storage: deviceB.storage).load();
-        final committedManifest = savedState[nb.id]!;
-        expect(committedManifest.hlc, isNotNull);
-        expect(
-          committedManifest.hlc!.physicalMs,
-          lessThanOrEqualTo(fixedNow.millisecondsSinceEpoch),
-        );
-      },
-    );
+      // Committed canonical manifest HLC was clamped (not poisoned by +30m).
+      final savedState = await SyncStateStore(storage: deviceB.storage).load();
+      final committedManifest = savedState[nb.id]!;
+      expect(committedManifest.hlc, isNotNull);
+      expect(
+        committedManifest.hlc!.physicalMs,
+        lessThanOrEqualTo(fixedNow.millisecondsSinceEpoch),
+      );
+    });
   });
 
-  group('Group 5: Safe Tombstone Ordering & Conservative Retention Pruning', () {
-    test(
-      'Tombstone upload strictly precedes every remote deleteFile call for the deleted notebook',
-      () async {
+  group(
+    'Group 5: Safe Tombstone Ordering & Conservative Retention Pruning',
+    () {
+      test('Tombstone upload strictly precedes every remote deleteFile call for the deleted notebook', () async {
         final deviceA = await _TestDevice.create('inknotes_tomb_order_a_');
         final sharedRemoteDir = await Directory.systemTemp.createTemp(
           'inknotes_tomb_order_remote_',
@@ -1306,7 +1292,9 @@ void main() {
           ops: ops,
         );
 
-        final deleteReport = await deviceA.syncEngine.syncWith(recordingProvider);
+        final deleteReport = await deviceA.syncEngine.syncWith(
+          recordingProvider,
+        );
         expect(deleteReport.hasErrors, isFalse);
         expect(deleteReport.deletedNotebooks, 1);
 
@@ -1340,12 +1328,9 @@ void main() {
                 'remote delete ($deleteIdx: ${ops[deleteIdx].path})',
           );
         }
-      },
-    );
+      });
 
-    test(
-      'Conservative tombstone pruning retains <=90d tombstones, cleans files before pruning >90d, and prunes expired tombstones once both sides are empty',
-      () async {
+      test('Conservative tombstone pruning retains <=90d tombstones, cleans files before pruning >90d, and prunes expired tombstones once both sides are empty', () async {
         final deviceA = await _TestDevice.create('inknotes_tomb_prune_a_');
         final sharedRemoteDir = await Directory.systemTemp.createTemp(
           'inknotes_tomb_prune_remote_',
@@ -1372,7 +1357,9 @@ void main() {
           logger: logger,
           nodeId: 'prune-dev-a',
         );
-        final provider = LocalFolderSyncProvider(rootDirectory: sharedRemoteDir);
+        final provider = LocalFolderSyncProvider(
+          rootDirectory: sharedRemoteDir,
+        );
 
         // 1. Create & sync notebook at Day 0, then purge it at Day 0 + 10s.
         final nb = await deviceA.repo.createNotebook(title: 'Old Lecture');
@@ -1432,16 +1419,13 @@ void main() {
         final logs = await logger.readLogs();
         expect(logs, contains('Conservatively pruned expired tombstone'));
         expect(logs, contains(nb.id));
-      },
-    );
-  });
+      });
+    },
+  );
 }
 
 final class _TombstoneOrderRecordingProvider implements SyncRemoteProvider {
-  _TombstoneOrderRecordingProvider({
-    required this.delegate,
-    required this.ops,
-  });
+  _TombstoneOrderRecordingProvider({required this.delegate, required this.ops});
 
   final SyncRemoteProvider delegate;
   final List<({String op, String path})> ops;

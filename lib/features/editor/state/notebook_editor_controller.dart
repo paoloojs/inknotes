@@ -23,8 +23,7 @@ import 'notebook/notebook_pdf_coordinator.dart';
 import 'tools/lasso_selection_controller.dart';
 
 export 'notebook/notebook_autosave_coordinator.dart' show NotebookSaveStatus;
-export 'notebook/notebook_hydration_coordinator.dart'
-    show PageCorruptionNotice;
+export 'notebook/notebook_hydration_coordinator.dart' show PageCorruptionNotice;
 
 /// Manages all pages of the currently open notebook, active page navigation,
 /// per-page [PageStyle], page objects (shapes/text/images/sticky notes),
@@ -43,22 +42,20 @@ final class NotebookEditorController extends ChangeNotifier {
     PdfPasswordStore? pdfPasswordStore,
     this._autosaveDebounce = const Duration(milliseconds: 1200),
     PageCacheBudget? cacheBudget,
-  })  : _repository = repository,
-        _pdfPasswordStore = pdfPasswordStore ?? repository?.pdfPasswordStore,
-        _hydration = NotebookHydrationCoordinator(
-          cacheBudget: cacheBudget ?? PageCacheBudget.shared,
-        ),
-        _defaultStyle = initialTemplate != null
-            ? initialStyle.copyWith(template: initialTemplate)
-            : initialStyle,
-        _defaultPageWidth =
-            initialPageWidth.isFinite && initialPageWidth > 0
-                ? initialPageWidth
-                : 595.0,
-        _defaultPageHeight =
-            initialPageHeight.isFinite && initialPageHeight > 0
-                ? initialPageHeight
-                : 842.0 {
+  }) : _repository = repository,
+       _pdfPasswordStore = pdfPasswordStore ?? repository?.pdfPasswordStore,
+       _hydration = NotebookHydrationCoordinator(
+         cacheBudget: cacheBudget ?? PageCacheBudget.shared,
+       ),
+       _defaultStyle = initialTemplate != null
+           ? initialStyle.copyWith(template: initialTemplate)
+           : initialStyle,
+       _defaultPageWidth = initialPageWidth.isFinite && initialPageWidth > 0
+           ? initialPageWidth
+           : 595.0,
+       _defaultPageHeight = initialPageHeight.isFinite && initialPageHeight > 0
+           ? initialPageHeight
+           : 842.0 {
     _autosave = NotebookAutosaveCoordinator(
       notebookId: notebookId,
       repository: _repository,
@@ -275,7 +272,8 @@ final class NotebookEditorController extends ChangeNotifier {
     origStrokes.sort((a, b) => a.zIndex.compareTo(b.zIndex));
     origObjects.sort((a, b) => a.zIndex.compareTo(b.zIndex));
 
-    final baseTransform = sourceToTargetTransform ??
+    final baseTransform =
+        sourceToTargetTransform ??
         Transform2D.translation(targetOffset.x, targetOffset.y);
 
     var landedBounds = Rect2D.empty;
@@ -308,7 +306,9 @@ final class NotebookEditorController extends ChangeNotifier {
 
     final transferredStrokes = <Stroke>[
       for (final s in origStrokes)
-        s.transformed(finalTransform).copyWith(
+        s
+            .transformed(finalTransform)
+            .copyWith(
               id: targetDoc.strokeById(s.id) == null ? s.id : _uuid.v4(),
               zIndex: targetDoc.allocateZIndex(),
             ),
@@ -403,16 +403,15 @@ final class NotebookEditorController extends ChangeNotifier {
     PageObject obj, {
     required String id,
     required int zIndex,
-  }) =>
-      switch (obj) {
-        ShapePageObject s => s.copyWith(id: id, zIndex: zIndex),
-        TextPageObject t => t.copyWith(id: id, zIndex: zIndex),
-        ImagePageObject img => img.copyWith(id: id, zIndex: zIndex),
-        StickyNotePageObject sn => sn.copyWith(id: id, zIndex: zIndex),
-        EquationPageObject eq => eq.copyWith(id: id, zIndex: zIndex),
-        TapePageObject tape => tape.copyWith(id: id, zIndex: zIndex),
-        InternalLinkPageObject link => link.copyWith(id: id, zIndex: zIndex),
-      };
+  }) => switch (obj) {
+    ShapePageObject s => s.copyWith(id: id, zIndex: zIndex),
+    TextPageObject t => t.copyWith(id: id, zIndex: zIndex),
+    ImagePageObject img => img.copyWith(id: id, zIndex: zIndex),
+    StickyNotePageObject sn => sn.copyWith(id: id, zIndex: zIndex),
+    EquationPageObject eq => eq.copyWith(id: id, zIndex: zIndex),
+    TapePageObject tape => tape.copyWith(id: id, zIndex: zIndex),
+    InternalLinkPageObject link => link.copyWith(id: id, zIndex: zIndex),
+  };
 
   /// Loads persisted notebook metadata, local `source.pdf`, and lightweight page
   /// stubs instantly; hydrates `.ink` and `.json` sidecars lazily ONLY for the
@@ -486,14 +485,14 @@ final class NotebookEditorController extends ChangeNotifier {
   /// [index] if not yet hydrated. Safe to call repeatedly (deduplicates
   /// in-flight loads).
   Future<void> ensurePageLoaded(int index) => _hydration.ensurePageLoaded(
-        index: index,
-        pages: _pages,
-        notebookId: notebookId,
-        repository: _repository,
-        isDisposed: () => _isDisposed,
-        onMetadataChanged: _onHydrationMetadataChanged,
-        onPageCorrupted: _handlePageCorrupted,
-      );
+    index: index,
+    pages: _pages,
+    notebookId: notebookId,
+    repository: _repository,
+    isDisposed: () => _isDisposed,
+    onMetadataChanged: _onHydrationMetadataChanged,
+    onPageCorrupted: _handlePageCorrupted,
+  );
 
   /// Hydrates the active page at [centerIndex] first, followed by adjacent
   /// pages within `[centerIndex - radius, centerIndex + radius]`, and pins the
@@ -501,28 +500,27 @@ final class NotebookEditorController extends ChangeNotifier {
   Future<void> ensureWindowLoaded(
     int centerIndex, {
     int radius = lazyHydrationRadius,
-  }) =>
-      _hydration.ensureWindowLoaded(
-        centerIndex: centerIndex,
-        radius: radius,
-        pages: _pages,
-        notebookId: notebookId,
-        repository: _repository,
-        isDisposed: () => _isDisposed,
-        onMetadataChanged: _onHydrationMetadataChanged,
-        onPageCorrupted: _handlePageCorrupted,
-      );
+  }) => _hydration.ensureWindowLoaded(
+    centerIndex: centerIndex,
+    radius: radius,
+    pages: _pages,
+    notebookId: notebookId,
+    repository: _repository,
+    isDisposed: () => _isDisposed,
+    onMetadataChanged: _onHydrationMetadataChanged,
+    onPageCorrupted: _handlePageCorrupted,
+  );
 
   /// Forces hydration of every unhydrated page (required before full-notebook
   /// PDF export so annotations on unvisited pages are always included).
   Future<void> ensureAllPagesLoaded() => _hydration.ensureAllPagesLoaded(
-        pages: _pages,
-        notebookId: notebookId,
-        repository: _repository,
-        isDisposed: () => _isDisposed,
-        onMetadataChanged: _onHydrationMetadataChanged,
-        onPageCorrupted: _handlePageCorrupted,
-      );
+    pages: _pages,
+    notebookId: notebookId,
+    repository: _repository,
+    isDisposed: () => _isDisposed,
+    onMetadataChanged: _onHydrationMetadataChanged,
+    onPageCorrupted: _handlePageCorrupted,
+  );
 
   /// Reads a page's sidecar metadata (outline title & page objects) for
   /// in-notebook search **without** hydrating its `.ink` strokes or altering
@@ -920,12 +918,12 @@ final class NotebookEditorController extends ChangeNotifier {
     final fallbackStyle = removed.style;
     final fallbackWidth =
         removed.visualWidth.isFinite && removed.visualWidth > 0
-            ? removed.visualWidth
-            : _defaultPageWidth;
+        ? removed.visualWidth
+        : _defaultPageWidth;
     final fallbackHeight =
         removed.visualHeight.isFinite && removed.visualHeight > 0
-            ? removed.visualHeight
-            : _defaultPageHeight;
+        ? removed.visualHeight
+        : _defaultPageHeight;
     _autosave.detachPageListeners(removed);
     removed.dispose();
 
@@ -1031,9 +1029,7 @@ final class NotebookEditorController extends ChangeNotifier {
     notifyListeners();
 
     if (isPersistent) {
-      unawaited(
-        _repository!.updatePageStyle(page.id, notebookId!, style),
-      );
+      unawaited(_repository!.updatePageStyle(page.id, notebookId!, style));
     }
   }
 

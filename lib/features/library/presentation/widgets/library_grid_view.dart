@@ -69,42 +69,37 @@ class LibraryGridView extends ConsumerWidget {
           crossAxisSpacing: 16,
           mainAxisSpacing: 16,
         ),
-        delegate: SliverChildBuilderDelegate(
-          (context, index) {
-            final nb = items[index];
-            return NotebookCard(
-              notebook: nb,
-              templateLabel: templateLabel(nb.defaultTemplate),
-              updatedLabel: formatDateTime(nb.updatedAt),
-              onOpen: () => onOpenNotebook(nb),
-              onToggleFavorite: () => ref
-                  .read(libraryRepositoryProvider)
-                  .toggleFavorite(nb.id, !nb.isFavorite),
-              onTogglePinned: () {
-                if (onTogglePinned != null) {
-                  onTogglePinned!(nb);
-                } else {
-                  ref
-                      .read(libraryRepositoryProvider)
-                      .toggleNotebookPinned(nb.id);
-                }
-              },
-              onMove: () => onMoveNotebook(nb),
-              onRename: () => onRenameNotebook(nb),
-              onExportPdf: () => onExportNotebookPdf(nb),
-              onMoveToTrash: () => onMoveNotebookToTrash(nb),
-              selectionMode: selectionMode,
-              isSelected: selectedNotebookIds.contains(nb.id),
-              onToggleSelect: onToggleSelectNotebook == null
-                  ? null
-                  : () => onToggleSelectNotebook!(nb),
-              onLongPress: onLongPressNotebook == null
-                  ? null
-                  : () => onLongPressNotebook!(nb),
-            );
-          },
-          childCount: items.length,
-        ),
+        delegate: SliverChildBuilderDelegate((context, index) {
+          final nb = items[index];
+          return NotebookCard(
+            notebook: nb,
+            templateLabel: templateLabel(nb.defaultTemplate),
+            updatedLabel: formatDateTime(nb.updatedAt),
+            onOpen: () => onOpenNotebook(nb),
+            onToggleFavorite: () => ref
+                .read(libraryRepositoryProvider)
+                .toggleFavorite(nb.id, !nb.isFavorite),
+            onTogglePinned: () {
+              if (onTogglePinned != null) {
+                onTogglePinned!(nb);
+              } else {
+                ref.read(libraryRepositoryProvider).toggleNotebookPinned(nb.id);
+              }
+            },
+            onMove: () => onMoveNotebook(nb),
+            onRename: () => onRenameNotebook(nb),
+            onExportPdf: () => onExportNotebookPdf(nb),
+            onMoveToTrash: () => onMoveNotebookToTrash(nb),
+            selectionMode: selectionMode,
+            isSelected: selectedNotebookIds.contains(nb.id),
+            onToggleSelect: onToggleSelectNotebook == null
+                ? null
+                : () => onToggleSelectNotebook!(nb),
+            onLongPress: onLongPressNotebook == null
+                ? null
+                : () => onLongPressNotebook!(nb),
+          );
+        }, childCount: items.length),
       ),
     );
   }
@@ -177,13 +172,15 @@ class LibrarySliverShell extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     List<Folder> folders,
-  ) foldersSliverBuilder;
+  )
+  foldersSliverBuilder;
   final Widget Function(
     BuildContext context,
     WidgetRef ref,
     List<Notebook> notebooks, {
     required bool hasMoreBelow,
-  }) notebooksSliverBuilder;
+  })
+  notebooksSliverBuilder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -237,10 +234,12 @@ class LibrarySliverShell extends ConsumerWidget {
           ];
         }
 
-        final pinned =
-            notebooks.where((n) => n.isPinned).toList(growable: false);
-        final unpinned =
-            notebooks.where((n) => !n.isPinned).toList(growable: false);
+        final pinned = notebooks
+            .where((n) => n.isPinned)
+            .toList(growable: false);
+        final unpinned = notebooks
+            .where((n) => !n.isPinned)
+            .toList(growable: false);
         if (pinned.isEmpty) {
           return [
             notebooksSliverBuilder(
@@ -347,17 +346,19 @@ class LibraryFilterAndSortBar extends ConsumerWidget {
     final activeFilter = ref.watch(libraryFilterProvider);
     final activeSort = ref.watch(librarySortProvider);
     final keepFoldersOnTop = ref.watch(keepFoldersOnTopProvider);
-    final favoritesCount =
-        ref.watch(favoritesCountProvider).asData?.value ?? 0;
+    final favoritesCount = ref.watch(favoritesCountProvider).asData?.value ?? 0;
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryText =
-        isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
-    final secondaryText =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+    final primaryText = isDark
+        ? const Color(0xFFF1F5F9)
+        : const Color(0xFF0F172A);
+    final secondaryText = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF475569);
     final surfaceBg = isDark ? const Color(0xFF181F2B) : Colors.white;
-    final borderColor =
-        isDark ? const Color(0xFF263042) : const Color(0xFFE2E8F0);
+    final borderColor = isDark
+        ? const Color(0xFF263042)
+        : const Color(0xFFE2E8F0);
     final showingFavorites = activeFilter == LibraryFilter.favorites;
 
     return Padding(
@@ -513,10 +514,7 @@ class LibraryFilterAndSortBar extends ConsumerWidget {
               if (!showingFavorites)
                 OutlinedButton.icon(
                   onPressed: onCreateFolder,
-                  icon: const Icon(
-                    Icons.create_new_folder_outlined,
-                    size: 17,
-                  ),
+                  icon: const Icon(Icons.create_new_folder_outlined, size: 17),
                   label: Text(l10n.libraryNewFolder),
                 ),
             ],
@@ -540,12 +538,15 @@ class LibraryBreadcrumbBar extends ConsumerWidget {
     final activeFilter = ref.watch(libraryFilterProvider);
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryText =
-        isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
-    final secondaryText =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
-    final mutedText =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final primaryText = isDark
+        ? const Color(0xFFF1F5F9)
+        : const Color(0xFF0F172A);
+    final secondaryText = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF475569);
+    final mutedText = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
     final showingFavorites = activeFilter == LibraryFilter.favorites;
     final isSearching = searchQuery.trim().isNotEmpty;
 
@@ -554,11 +555,7 @@ class LibraryBreadcrumbBar extends ConsumerWidget {
       child: Row(
         children: [
           if (showingFavorites) ...[
-            const Icon(
-              Icons.star_rounded,
-              size: 18,
-              color: Color(0xFFFACC15),
-            ),
+            const Icon(Icons.star_rounded, size: 18, color: Color(0xFFFACC15)),
             const SizedBox(width: 6),
             Text(
               isSearching
@@ -572,15 +569,11 @@ class LibraryBreadcrumbBar extends ConsumerWidget {
             ),
           ] else ...[
             InkWell(
-              onTap: () => ref
-                  .read(currentFolderIdProvider.notifier)
-                  .openFolder(null),
+              onTap: () =>
+                  ref.read(currentFolderIdProvider.notifier).openFolder(null),
               borderRadius: BorderRadius.circular(6),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                 child: Text(
                   isSearching
                       ? l10n.librarySearchResults
@@ -590,8 +583,9 @@ class LibraryBreadcrumbBar extends ConsumerWidget {
                     fontWeight: currentFolderId == null
                         ? FontWeight.w700
                         : FontWeight.w500,
-                    color:
-                        currentFolderId == null ? primaryText : secondaryText,
+                    color: currentFolderId == null
+                        ? primaryText
+                        : secondaryText,
                   ),
                 ),
               ),
@@ -642,11 +636,7 @@ class LibraryBreadcrumbBar extends ConsumerWidget {
 
 /// Shared subtle section header (Folders, Pinned, Notebooks).
 class LibrarySectionHeader extends StatelessWidget {
-  const LibrarySectionHeader({
-    super.key,
-    required this.title,
-    this.icon,
-  });
+  const LibrarySectionHeader({super.key, required this.title, this.icon});
 
   final String title;
   final IconData? icon;
@@ -654,8 +644,9 @@ class LibrarySectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final mutedText =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final mutedText = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -704,13 +695,16 @@ class LibraryEmptyNotebooksState extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryText =
-        isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
-    final mutedText =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final primaryText = isDark
+        ? const Color(0xFFF1F5F9)
+        : const Color(0xFF0F172A);
+    final mutedText = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
     final surfaceBg = isDark ? const Color(0xFF181F2B) : Colors.white;
-    final borderColor =
-        isDark ? const Color(0xFF263042) : const Color(0xFFE2E8F0);
+    final borderColor = isDark
+        ? const Color(0xFF263042)
+        : const Color(0xFFE2E8F0);
 
     return Center(
       child: Padding(
@@ -738,8 +732,8 @@ class LibraryEmptyNotebooksState extends ConsumerWidget {
               isSearching
                   ? l10n.libraryEmptySearch(searchQuery)
                   : (showingFavorites
-                      ? l10n.libraryEmptyFavorites
-                      : l10n.libraryEmptyFolder),
+                        ? l10n.libraryEmptyFavorites
+                        : l10n.libraryEmptyFolder),
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -810,10 +804,12 @@ class _FilterPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final selectedBg =
-        isDark ? const Color(0xFF2563EB) : const Color(0xFF1E293B);
-    final unselectedFg =
-        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+    final selectedBg = isDark
+        ? const Color(0xFF2563EB)
+        : const Color(0xFF1E293B);
+    final unselectedFg = isDark
+        ? const Color(0xFFCBD5E1)
+        : const Color(0xFF475569);
 
     return Material(
       color: selected ? selectedBg : Colors.transparent,
@@ -868,12 +864,15 @@ class _FolderCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF181F2B) : Colors.white;
-    final borderColor =
-        isDark ? const Color(0xFF263042) : const Color(0xFFE2E8F0);
-    final titleColor =
-        isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
-    final iconColor =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final borderColor = isDark
+        ? const Color(0xFF263042)
+        : const Color(0xFFE2E8F0);
+    final titleColor = isDark
+        ? const Color(0xFFF1F5F9)
+        : const Color(0xFF0F172A);
+    final iconColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
 
     return Material(
       color: cardBg,

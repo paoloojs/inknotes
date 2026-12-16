@@ -100,10 +100,12 @@ class PopoverStepperSlider extends StatelessWidget {
                   inactiveTrackColor: const Color(0xFF2B3548),
                   thumbColor: Colors.white,
                   trackHeight: 3.2,
-                  overlayShape:
-                      const RoundSliderOverlayShape(overlayRadius: 11),
-                  thumbShape:
-                      const RoundSliderThumbShape(enabledThumbRadius: 6.5),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 11,
+                  ),
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 6.5,
+                  ),
                 ),
                 child: Slider(
                   key: sliderKey,

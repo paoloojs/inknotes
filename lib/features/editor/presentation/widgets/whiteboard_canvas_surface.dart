@@ -53,10 +53,10 @@ class WhiteboardCanvasSurface extends StatelessWidget {
   final String? selectedObjectId;
   final ValueChanged<String?>? onSelectObject;
   final void Function(EditorPageSession page, EquationPageObject eq)?
-      onEditEquation;
+  onEditEquation;
   final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
   final void Function(EditorPageSession page, InternalLinkPageObject link)?
-      onEditInternalLink;
+  onEditInternalLink;
   final ValueChanged<PageObject>? onSaveObjectAsElement;
 
   @override
@@ -188,9 +188,9 @@ class WhiteboardCanvasSurface extends StatelessWidget {
                         resolveImageFile: resolveImageFile,
                         onClaimPointer: (pointerId) =>
                             inputRouter.claimObjectPointer(
-                          pointerId,
-                          pageIndex: activeSlot.index,
-                        ),
+                              pointerId,
+                              pageIndex: activeSlot.index,
+                            ),
                         onSelectObject: (id) => onSelectObject?.call(id),
                         onUpdateObject: (updated) =>
                             activePage.updateObjectUndoable(updated),
@@ -198,14 +198,14 @@ class WhiteboardCanvasSurface extends StatelessWidget {
                             activePage.updateObject(updated),
                         onCommitObjectTransform: (before, after) =>
                             activePage.commitObjectUpdateUndoable(
-                          before: before,
-                          after: after,
-                        ),
+                              before: before,
+                              after: after,
+                            ),
                         onTextChanged: (updated) =>
                             activePage.updateObjectUndoable(
-                          updated,
-                          coalesceKey: 'text_${updated.id}',
-                        ),
+                              updated,
+                              coalesceKey: 'text_${updated.id}',
+                            ),
                         onDeleteObject: (id) {
                           activePage.removeObjectUndoable(id);
                           if (selectedObjectId == id) {
@@ -241,9 +241,9 @@ class WhiteboardCanvasSurface extends StatelessWidget {
                           zoomListenable: zoomNotifier,
                           onClaimPointer: (pointerId) =>
                               inputRouter.claimObjectPointer(
-                            pointerId,
-                            pageIndex: activeSlot.index,
-                          ),
+                                pointerId,
+                                pageIndex: activeSlot.index,
+                              ),
                         );
                       },
                     ),
@@ -290,7 +290,7 @@ class WhiteboardCanvasSurface extends StatelessWidget {
                       readZoom: () => zoomNotifier.value,
                       formatDeltaLabel:
                           AppLocalizations.of(context)?.spaceCutDeltaLabel ??
-                              (delta) => '$delta pt',
+                          (delta) => '$delta pt',
                     ),
                     childRepaint: cc.spaceCutPreview,
                   ),
@@ -306,9 +306,7 @@ class WhiteboardCanvasSurface extends StatelessWidget {
                 child: CustomPaint(
                   painter: ViewportTransformPainter(
                     viewport: viewport,
-                    child: LaserOverlayPainter(
-                      controller: cc,
-                    ),
+                    child: LaserOverlayPainter(controller: cc),
                     childRepaint: cc.laserLayerListenable,
                   ),
                 ),
@@ -367,20 +365,15 @@ class _RenderUnboundedHitTestBox extends RenderProxyBox {
 /// positioned children at negative or arbitrarily large whiteboard world
 /// coordinates remain interactive.
 class _UnboundedStack extends Stack {
-  const _UnboundedStack({
-    super.fit,
-    super.clipBehavior,
-    super.children,
-  });
+  const _UnboundedStack({super.fit, super.clipBehavior, super.children});
 
   @override
-  RenderStack createRenderObject(BuildContext context) =>
-      _RenderUnboundedStack(
-        alignment: alignment,
-        textDirection: textDirection ?? Directionality.maybeOf(context),
-        fit: fit,
-        clipBehavior: clipBehavior,
-      );
+  RenderStack createRenderObject(BuildContext context) => _RenderUnboundedStack(
+    alignment: alignment,
+    textDirection: textDirection ?? Directionality.maybeOf(context),
+    fit: fit,
+    clipBehavior: clipBehavior,
+  );
 }
 
 class _RenderUnboundedStack extends RenderStack {

@@ -25,13 +25,16 @@ class TrashView extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final repo = ref.read(libraryRepositoryProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryText =
-        isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
-    final mutedText =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final primaryText = isDark
+        ? const Color(0xFFF1F5F9)
+        : const Color(0xFF0F172A);
+    final mutedText = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
     final cardBg = isDark ? const Color(0xFF181F2B) : Colors.white;
-    final borderColor =
-        isDark ? const Color(0xFF263042) : const Color(0xFFE2E8F0);
+    final borderColor = isDark
+        ? const Color(0xFF263042)
+        : const Color(0xFFE2E8F0);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return trashAsync.when(
@@ -85,10 +88,7 @@ class TrashView extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Text(
                     l10n.trashItemCount(items.length),
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: mutedText,
-                    ),
+                    style: TextStyle(fontSize: 13, color: mutedText),
                   ),
                   const Spacer(),
                   FilledButton.tonalIcon(

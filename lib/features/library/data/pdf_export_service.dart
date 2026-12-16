@@ -109,12 +109,14 @@ final class PdfExportService {
       if (options.rasterizePages) {
         final expandedPages = rawPage.isWhiteboard
             ? (options.whiteboardMultiPageTiling
-                ? tileWhiteboardPageForExport(
-                    rawPage,
-                    tileFormat: options.whiteboardTileFormat,
-                    overlapPt: options.whiteboardTileOverlapPt,
-                  )
-                : <ExportablePageData>[prepareWhiteboardPageForExport(rawPage)])
+                  ? tileWhiteboardPageForExport(
+                      rawPage,
+                      tileFormat: options.whiteboardTileFormat,
+                      overlapPt: options.whiteboardTileOverlapPt,
+                    )
+                  : <ExportablePageData>[
+                      prepareWhiteboardPageForExport(rawPage),
+                    ])
             : <ExportablePageData>[rawPage];
 
         for (final page in expandedPages) {
@@ -124,12 +126,12 @@ final class PdfExportService {
             if (page.hasPdf) {
               pdfBackdropImage =
                   await PdfRasterRenderer.renderPdfBackdropUiImage(
-                page.pdfDocument!,
-                page.pdfPageNumber!,
-                page.widthPt,
-                page.heightPt,
-                options.rasterDpi,
-              );
+                    page.pdfDocument!,
+                    page.pdfPageNumber!,
+                    page.widthPt,
+                    page.heightPt,
+                    options.rasterDpi,
+                  );
             }
             pngBytes = await PdfRasterRenderer.renderRasterizedPagePng(
               page,
@@ -168,8 +170,9 @@ final class PdfExportService {
     Uint8List? mathFontBytes;
     if (hasVectorEquations) {
       if (mathFontBytesOverride != null) {
-        mathFontBytes =
-            mathFontBytesOverride.isEmpty ? null : mathFontBytesOverride;
+        mathFontBytes = mathFontBytesOverride.isEmpty
+            ? null
+            : mathFontBytesOverride;
       } else {
         mathFontBytes = await loadBundledMathFontBytes();
       }
@@ -234,8 +237,9 @@ final class PdfExportService {
       style: page.style,
       strokes: List<Stroke>.unmodifiable(page.strokes),
       objects: List<PageObject>.unmodifiable(page.objects),
-      imageBytesByObjectId:
-          Map<String, Uint8List>.unmodifiable(page.imageBytesByObjectId),
+      imageBytesByObjectId: Map<String, Uint8List>.unmodifiable(
+        page.imageBytesByObjectId,
+      ),
       rotationQuarterTurns: page.rotationQuarterTurns,
       hasPdf: page.hasPdf,
       pdfBackdropPngBytes: pdfBackdropPngBytes,
@@ -245,8 +249,7 @@ final class PdfExportService {
 
   static Future<Uint8List> _runBuildPdfBytesIsolate(
     PdfBuildPayloadDto payload,
-  ) =>
-      Isolate.run(() => buildPdfBytesInIsolate(payload));
+  ) => Isolate.run(() => buildPdfBytesInIsolate(payload));
 
   static VectorPdfPageDto _toWhiteboardDto(ExportablePageData page) =>
       VectorPdfPageDto(

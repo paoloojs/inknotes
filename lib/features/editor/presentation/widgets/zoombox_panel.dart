@@ -97,8 +97,7 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
     _autoAdvanceTimer = Timer(widget.autoAdvanceDebounce, () {
       _autoAdvanceTimer = null;
       if (!mounted) return;
-      if (widget.controller.isEnabled &&
-          widget.controller.autoAdvanceEnabled) {
+      if (widget.controller.isEnabled && widget.controller.autoAdvanceEnabled) {
         widget.controller.advanceOrCarriageReturn();
       }
     });
@@ -139,8 +138,10 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
       }
     }
 
-    final pageOffset =
-        widget.controller.panelToPage(event.localPosition, panelSize);
+    final pageOffset = widget.controller.panelToPage(
+      event.localPosition,
+      panelSize,
+    );
     final scale = _computeScale(panelSize);
     final forceEraser = kind == PointerDeviceKind.invertedStylus;
 
@@ -172,8 +173,10 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
 
   void _handlePointerMove(PointerMoveEvent event, Size panelSize) {
     if (_activePointerId != event.pointer) return;
-    final pageOffset =
-        widget.controller.panelToPage(event.localPosition, panelSize);
+    final pageOffset = widget.controller.panelToPage(
+      event.localPosition,
+      panelSize,
+    );
     widget.page.canvasController.updatePointer(
       pointerId: event.pointer,
       pagePos: Vec2(pageOffset.dx, pageOffset.dy),
@@ -194,8 +197,10 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
     _activePointerId = null;
     _activePointerMode = null;
 
-    final pageOffset =
-        widget.controller.panelToPage(event.localPosition, panelSize);
+    final pageOffset = widget.controller.panelToPage(
+      event.localPosition,
+      panelSize,
+    );
     widget.page.canvasController.endPointer(
       pointerId: event.pointer,
       pagePos: Vec2(pageOffset.dx, pageOffset.dy),
@@ -213,7 +218,8 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
     }
 
     final effectiveMode = startedMode ?? toolState.activeMode;
-    final isWritingTool = effectiveMode.isPenTool ||
+    final isWritingTool =
+        effectiveMode.isPenTool ||
         effectiveMode == EditorActiveMode.highlighter;
     if (widget.controller.autoAdvanceEnabled &&
         isWritingTool &&
@@ -280,17 +286,11 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
             color: colorScheme.surfaceContainerHighest.withValues(
               alpha: isDark ? 0.65 : 0.85,
             ),
-            border: Border(
-              bottom: BorderSide(color: dividerColor),
-            ),
+            border: Border(bottom: BorderSide(color: dividerColor)),
           ),
           child: Row(
             children: [
-              Icon(
-                Icons.zoom_in_rounded,
-                size: 16,
-                color: colorScheme.primary,
-              ),
+              Icon(Icons.zoom_in_rounded, size: 16, color: colorScheme.primary),
               const SizedBox(width: 6),
               Text(
                 widget.labels.title,
@@ -527,9 +527,7 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
             child: IgnorePointer(
               child: CustomPaint(
                 size: pageSize,
-                painter: LaserOverlayPainter(
-                  controller: page.canvasController,
-                ),
+                painter: LaserOverlayPainter(controller: page.canvasController),
               ),
             ),
           ),
@@ -603,8 +601,9 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
                                   color: _accentColor.withValues(alpha: 0.10),
                                   border: Border(
                                     left: BorderSide(
-                                      color:
-                                          _accentColor.withValues(alpha: 0.40),
+                                      color: _accentColor.withValues(
+                                        alpha: 0.40,
+                                      ),
                                       width: 1.5,
                                     ),
                                   ),
@@ -616,8 +615,9 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
                                     child: Icon(
                                       Icons.keyboard_double_arrow_right_rounded,
                                       size: 20,
-                                      color:
-                                          _accentColor.withValues(alpha: 0.45),
+                                      color: _accentColor.withValues(
+                                        alpha: 0.45,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -650,9 +650,7 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
       color: theme.colorScheme.surface,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(color: topBorderColor, width: 1.2),
-          ),
+          border: Border(top: BorderSide(color: topBorderColor, width: 1.2)),
         ),
         child: Column(
           children: [

@@ -25,10 +25,9 @@ enum PageSizePreset {
   final double baseWidthPt;
   final double baseHeightPt;
 
-  PageOrientation get defaultOrientation =>
-      this == PageSizePreset.widescreen
-          ? PageOrientation.landscape
-          : PageOrientation.portrait;
+  PageOrientation get defaultOrientation => this == PageSizePreset.widescreen
+      ? PageOrientation.landscape
+      : PageOrientation.portrait;
 
   ({double widthPt, double heightPt}) dimensionsFor(
     PageOrientation orientation,

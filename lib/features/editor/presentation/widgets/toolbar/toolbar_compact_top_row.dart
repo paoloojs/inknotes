@@ -259,8 +259,8 @@ class ToolbarCompactTopRow extends StatelessWidget {
                     : Icons.menu_book_outlined,
                 tooltip:
                     effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
-                        ? l10n.toolbarSinglePageViewTooltip
-                        : l10n.toolbarTwoPageSpreadTooltip,
+                    ? l10n.toolbarSinglePageViewTooltip
+                    : l10n.toolbarTwoPageSpreadTooltip,
                 active:
                     effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread,
                 isDark: isDark,
@@ -282,11 +282,7 @@ class ToolbarCompactTopRow extends StatelessWidget {
             onSelected: _handleMenuAction,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 220),
-            icon: Icon(
-              Icons.more_vert_rounded,
-              size: 19,
-              color: fgPrimary,
-            ),
+            icon: Icon(Icons.more_vert_rounded, size: 19, color: fgPrimary),
             itemBuilder: (context) => <PopupMenuEntry<_CompactToolbarAction>>[
               if (onToggleSearch != null)
                 PopupMenuItem(
@@ -304,11 +300,11 @@ class ToolbarCompactTopRow extends StatelessWidget {
                   value: _CompactToolbarAction.previousPage,
                   enabled:
                       effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
-                          ? PageSpreadLayout.canGoPreviousSpread(
-                              notebook.currentPageIndex,
-                              notebook.pageCount,
-                            )
-                          : notebook.canGoPrevious,
+                      ? PageSpreadLayout.canGoPreviousSpread(
+                          notebook.currentPageIndex,
+                          notebook.pageCount,
+                        )
+                      : notebook.canGoPrevious,
                   child: ToolbarMenuRow(
                     icon: Icons.chevron_left_rounded,
                     label: formatPlatformTooltip(
@@ -323,11 +319,11 @@ class ToolbarCompactTopRow extends StatelessWidget {
                   value: _CompactToolbarAction.nextPage,
                   enabled:
                       effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
-                          ? PageSpreadLayout.canGoNextSpread(
-                              notebook.currentPageIndex,
-                              notebook.pageCount,
-                            )
-                          : notebook.canGoNext,
+                      ? PageSpreadLayout.canGoNextSpread(
+                          notebook.currentPageIndex,
+                          notebook.pageCount,
+                        )
+                      : notebook.canGoNext,
                   child: ToolbarMenuRow(
                     icon: Icons.chevron_right_rounded,
                     label: formatPlatformTooltip(

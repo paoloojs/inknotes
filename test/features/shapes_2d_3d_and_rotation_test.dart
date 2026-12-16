@@ -24,295 +24,284 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('Extended 2D + 3D STEM Shapes — Models, Geometry, Lasso & PDF', () {
-    test('PresetShapeKind exposes 12 2D shapes, 9 3D solids, and 4 STEM shapes', () {
-      expect(PresetShapeKind.shapes2D.length, 12);
-      expect(PresetShapeKind.shapes3D.length, 9);
-      expect(PresetShapeKind.shapesStem.length, 4);
-      expect(PresetShapeKind.values.length, 24);
-      for (final kind in PresetShapeKind.shapes2D) {
-        expect(kind.is3D, isFalse);
+    test(
+      'PresetShapeKind exposes 12 2D shapes, 9 3D solids, and 4 STEM shapes',
+      () {
+        expect(PresetShapeKind.shapes2D.length, 12);
+        expect(PresetShapeKind.shapes3D.length, 9);
+        expect(PresetShapeKind.shapesStem.length, 4);
+        expect(PresetShapeKind.values.length, 24);
+        for (final kind in PresetShapeKind.shapes2D) {
+          expect(kind.is3D, isFalse);
+        }
+        for (final kind in PresetShapeKind.shapes3D) {
+          expect(kind.is3D, isTrue);
+        }
+      },
+    );
+
+    test('Backwards-compatible JSON round-trip for all 21 shapes, lineStyle, fillColorValue, and rotationRadians', () {
+      final objects = <PageObject>[
+        for (var i = 0; i < PresetShapeKind.values.length; i++)
+          ShapePageObject(
+            id: 'shape_$i',
+            x: 20.0 + i * 5,
+            y: 30.0 + i * 3,
+            width: 120.0,
+            height: 90.0,
+            shapeKind: PresetShapeKind.values[i],
+            strokeColorArgb: 0xFF2563EB,
+            colorFollowsTheme: i.isEven,
+            strokeWidth: 2.5,
+            fillColorArgb: i % 3 == 0 ? null : 0xFF22C55E,
+            lineStyle: StrokeLineType.values[i % StrokeLineType.values.length],
+            rotationRadians: (i - 10) * 0.17,
+            zIndex: i,
+          ),
+      ];
+
+      final sidecar = PageSidecarData(objects: objects);
+      final decoded = PageSidecarData.decodeJson(sidecar.encodeJson());
+
+      expect(decoded.objects.length, PresetShapeKind.values.length);
+      for (var i = 0; i < PresetShapeKind.values.length; i++) {
+        final orig = objects[i] as ShapePageObject;
+        final roundTripped = decoded.objects[i] as ShapePageObject;
+        expect(roundTripped.id, orig.id);
+        expect(roundTripped.shapeKind, orig.shapeKind);
+        expect(roundTripped.lineStyle, orig.lineStyle);
+        expect(roundTripped.fillColorArgb, orig.fillColorArgb);
+        expect(roundTripped.fillColorValue, orig.fillColorValue);
+        expect(
+          roundTripped.rotationRadians,
+          closeTo(orig.rotationRadians, 1e-9),
+        );
+        expect(roundTripped.colorFollowsTheme, orig.colorFollowsTheme);
+        expect(roundTripped.strokeColorArgb, orig.strokeColorArgb);
       }
-      for (final kind in PresetShapeKind.shapes3D) {
-        expect(kind.is3D, isTrue);
+
+      // Legacy JSON without lineStyle/rotationRadians and using fillColorValue alias
+      final legacyJson = <String, Object?>{
+        'type': 'shape',
+        'id': 'legacy-1',
+        'x': 50.0,
+        'y': 60.0,
+        'width': 100.0,
+        'height': 80.0,
+        'shapeKind': 'square',
+        'strokeColorArgb': 0xFF1A1D24,
+        'strokeWidth': 2.0,
+        'fillColorValue': 0xFFEF4444,
+      };
+      final legacy = PageObject.fromJson(legacyJson) as ShapePageObject;
+      expect(legacy.shapeKind, PresetShapeKind.square);
+      expect(legacy.lineStyle, StrokeLineType.solid);
+      expect(legacy.rotationRadians, 0.0);
+      expect(legacy.fillColorArgb, 0xFFEF4444);
+      expect(legacy.fillColorValue, 0xFFEF4444);
+    });
+
+    test('ShapeGeometry builds visible strokes for all 21 shapes and dashed hidden edges for all 9 3D solids', () {
+      for (final kind in PresetShapeKind.values) {
+        final spec = ShapeGeometry.build(
+          kind: kind,
+          left: 0,
+          top: 0,
+          right: 140,
+          bottom: 110,
+          strokeWidth: 2.0,
+        );
+        expect(
+          spec.visibleStrokes,
+          isNotEmpty,
+          reason: '${kind.name} must produce visible strokes',
+        );
+        if (kind.is3D) {
+          expect(
+            spec.hiddenStrokes,
+            isNotEmpty,
+            reason:
+                '3D solid ${kind.name} must produce dashed hidden back edges',
+          );
+          expect(
+            spec.fillPolygons,
+            isNotEmpty,
+            reason: '3D solid ${kind.name} must produce fill silhouette',
+          );
+        }
       }
     });
 
-    test(
-      'Backwards-compatible JSON round-trip for all 21 shapes, lineStyle, fillColorValue, and rotationRadians',
-      () {
-        final objects = <PageObject>[
-          for (var i = 0; i < PresetShapeKind.values.length; i++)
-            ShapePageObject(
-              id: 'shape_$i',
-              x: 20.0 + i * 5,
-              y: 30.0 + i * 3,
-              width: 120.0,
-              height: 90.0,
-              shapeKind: PresetShapeKind.values[i],
-              strokeColorArgb: 0xFF2563EB,
-              colorFollowsTheme: i.isEven,
-              strokeWidth: 2.5,
-              fillColorArgb: i % 3 == 0 ? null : 0xFF22C55E,
-              lineStyle:
-                  StrokeLineType.values[i % StrokeLineType.values.length],
-              rotationRadians: (i - 10) * 0.17,
-              zIndex: i,
-            ),
-        ];
-
-        final sidecar = PageSidecarData(objects: objects);
-        final decoded = PageSidecarData.decodeJson(sidecar.encodeJson());
-
-        expect(decoded.objects.length, PresetShapeKind.values.length);
-        for (var i = 0; i < PresetShapeKind.values.length; i++) {
-          final orig = objects[i] as ShapePageObject;
-          final roundTripped = decoded.objects[i] as ShapePageObject;
-          expect(roundTripped.id, orig.id);
-          expect(roundTripped.shapeKind, orig.shapeKind);
-          expect(roundTripped.lineStyle, orig.lineStyle);
-          expect(roundTripped.fillColorArgb, orig.fillColorArgb);
-          expect(roundTripped.fillColorValue, orig.fillColorValue);
-          expect(
-            roundTripped.rotationRadians,
-            closeTo(orig.rotationRadians, 1e-9),
-          );
-          expect(roundTripped.colorFollowsTheme, orig.colorFollowsTheme);
-          expect(roundTripped.strokeColorArgb, orig.strokeColorArgb);
-        }
-
-        // Legacy JSON without lineStyle/rotationRadians and using fillColorValue alias
-        final legacyJson = <String, Object?>{
-          'type': 'shape',
-          'id': 'legacy-1',
-          'x': 50.0,
-          'y': 60.0,
-          'width': 100.0,
-          'height': 80.0,
-          'shapeKind': 'square',
-          'strokeColorArgb': 0xFF1A1D24,
-          'strokeWidth': 2.0,
-          'fillColorValue': 0xFFEF4444,
-        };
-        final legacy = PageObject.fromJson(legacyJson) as ShapePageObject;
-        expect(legacy.shapeKind, PresetShapeKind.square);
-        expect(legacy.lineStyle, StrokeLineType.solid);
-        expect(legacy.rotationRadians, 0.0);
-        expect(legacy.fillColorArgb, 0xFFEF4444);
-        expect(legacy.fillColorValue, 0xFFEF4444);
-      },
-    );
-
-    test(
-      'ShapeGeometry builds visible strokes for all 21 shapes and dashed hidden edges for all 9 3D solids',
-      () {
-        for (final kind in PresetShapeKind.values) {
-          final spec = ShapeGeometry.build(
-            kind: kind,
-            left: 0,
-            top: 0,
-            right: 140,
-            bottom: 110,
-            strokeWidth: 2.0,
-          );
-          expect(
-            spec.visibleStrokes,
-            isNotEmpty,
-            reason: '${kind.name} must produce visible strokes',
-          );
-          if (kind.is3D) {
-            expect(
-              spec.hiddenStrokes,
-              isNotEmpty,
-              reason:
-                  '3D solid ${kind.name} must produce dashed hidden back edges',
-            );
-            expect(
-              spec.fillPolygons,
-              isNotEmpty,
-              reason: '3D solid ${kind.name} must produce fill silhouette',
-            );
-          }
-        }
-      },
-    );
-
-    test(
-      'EditorPreferencesStore persists shape lineStyle, fillColorArgb, and custom colors with legacy fallback',
-      () async {
-        final tmp = await Directory.systemTemp.createTemp('ink_shape_prefs_');
-        final container = ProviderContainer(
-          overrides: [
-            appDirectoriesProvider.overrideWithValue(
-              AppDirectories(overrideRootDir: tmp),
-            ),
-          ],
-        );
-        addTearDown(() async {
-          container.dispose();
-          if (await tmp.exists()) await tmp.delete(recursive: true);
-        });
-        final store = container.read(editorPreferencesStoreProvider);
-
-        // Legacy file without new shape keys loads safely
-        final legacyFile = File('${tmp.path}/preferences.json');
-        await legacyFile.writeAsString(
-          jsonEncode(<String, Object?>{
-            'version': 1,
-            'activeMode': 'shape',
-            'shapeStrokeWidth': 3.5,
-          }),
-        );
-        final loadedLegacy = await store.load();
-        expect(loadedLegacy.shapeLineStyle, StrokeLineType.solid);
-        expect(loadedLegacy.shapeFillColorArgb, isNull);
-        expect(loadedLegacy.shapeCustomColors, isEmpty);
-
-        // Save & reload with new shape keys
-        const updated = EditorToolState(
-          selectedShapeKind: PresetShapeKind.sphere,
-          shapeLineStyle: StrokeLineType.dashed,
-          shapeFillColorArgb: 0xFF3B82F6,
-          shapeCustomColors: <int>[0xFF14B8A6],
-        );
-        await store.save(updated);
-        final reloaded = await store.load();
-        expect(reloaded.selectedShapeKind, PresetShapeKind.sphere);
-        expect(reloaded.shapeLineStyle, StrokeLineType.dashed);
-        expect(reloaded.shapeFillColorArgb, 0xFF3B82F6);
-        expect(reloaded.shapeCustomColors, <int>[0xFF14B8A6]);
-
-        // Pure JSON round-trip with null fill (No fill)
-        final noFillJson = EditorPreferencesStore.toJson(
-          updated.copyWith(clearShapeFill: true),
-        );
-        final decodedNoFill = EditorPreferencesStore.fromJson(noFillJson);
-        expect(decodedNoFill.shapeFillColorArgb, isNull);
-      },
-    );
-
-    test(
-      'AdvancedLassoEngine hit-tests and rotates ShapePageObject respecting rotationRadians',
-      () {
-        // Wide flat rectangle rotated 90° becomes tall vertical rectangle.
-        const shape = ShapePageObject(
-          id: 'rot-rect',
-          x: 100,
-          y: 180,
-          width: 200,
-          height: 40,
-          shapeKind: PresetShapeKind.square,
-          rotationRadians: math.pi / 2,
-        );
-        final emptyIndex = QuadTreeSpatialIndex(
-          bounds: const Rect2D(0, 0, 794, 1123),
-        );
-
-        // Center is (200, 200). After 90° rotation, it spans x:[180, 220], y:[100, 300].
-        final hitRotated = AdvancedLassoEngine.selectByTap(
-          point: const Vec2(200, 120),
-          index: emptyIndex,
-          objects: const [shape],
-        );
-        expect(hitRotated.objectIds, contains('rot-rect'));
-
-        // Point that was inside unrotated rect (120, 200) is now outside rotated rect.
-        final missOldArea = AdvancedLassoEngine.selectByTap(
-          point: const Vec2(120, 200),
-          index: emptyIndex,
-          objects: const [shape],
-        );
-        expect(missOldArea.objectIds, isEmpty);
-
-        // Applying an additional 45° affine rotation accumulates rotationRadians.
-        final xform = Transform2D.rotationAround(
-          math.pi / 4,
-          const Vec2(200, 200),
-        );
-        final rotated = AdvancedLassoEngine.transformPageObject(shape, xform)
-            as ShapePageObject;
-        expect(rotated.rotationRadians, closeTo(3 * math.pi / 4, 1e-6));
-      },
-    );
-
-    test(
-      'PdfExportService exports rotated 2D & 3D STEM shapes with fill, No fill, and dashed/dotted borders',
-      () async {
-        final shapes = <PageObject>[
-          const ShapePageObject(
-            id: 'pdf-1',
-            x: 60,
-            y: 60,
-            width: 140,
-            height: 110,
-            shapeKind: PresetShapeKind.cuboid,
-            strokeColorArgb: 0xFF1D4ED8,
-            colorFollowsTheme: false,
-            strokeWidth: 2.2,
-            fillColorArgb: 0xFF60A5FA,
-            lineStyle: StrokeLineType.solid,
-            rotationRadians: 0.35,
+    test('EditorPreferencesStore persists shape lineStyle, fillColorArgb, and custom colors with legacy fallback', () async {
+      final tmp = await Directory.systemTemp.createTemp('ink_shape_prefs_');
+      final container = ProviderContainer(
+        overrides: [
+          appDirectoriesProvider.overrideWithValue(
+            AppDirectories(overrideRootDir: tmp),
           ),
-          const ShapePageObject(
-            id: 'pdf-2',
-            x: 240,
-            y: 80,
-            width: 120,
-            height: 120,
-            shapeKind: PresetShapeKind.sphere,
-            strokeColorArgb: 0xFFDC2626,
-            colorFollowsTheme: false,
-            strokeWidth: 2.0,
-            fillColorArgb: null, // No fill
-            lineStyle: StrokeLineType.dashed,
-            rotationRadians: -0.42,
-          ),
-          const ShapePageObject(
-            id: 'pdf-3',
-            x: 400,
-            y: 80,
-            width: 140,
-            height: 100,
-            shapeKind: PresetShapeKind.cartesianAxes,
-            strokeColorArgb: 0xFF15803D,
-            colorFollowsTheme: false,
-            strokeWidth: 2.0,
-            lineStyle: StrokeLineType.dotted,
-            rotationRadians: 0.15,
-          ),
-          const ShapePageObject(
-            id: 'pdf-4',
-            x: 80,
-            y: 260,
-            width: 130,
-            height: 110,
-            shapeKind: PresetShapeKind.hollowCylinder,
-            strokeColorArgb: 0xFF7C3AED,
-            colorFollowsTheme: false,
-            strokeWidth: 2.0,
-            fillColorArgb: 0xFFF59E0B,
-            lineStyle: StrokeLineType.solid,
-            rotationRadians: 0.5,
-          ),
-        ];
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        if (await tmp.exists()) await tmp.delete(recursive: true);
+      });
+      final store = container.read(editorPreferencesStoreProvider);
 
-        const exporter = PdfExportService();
-        final pdfBytes = await exporter.buildPdfBytes(
-          title: 'STEM Shapes Export',
-          pages: [
-            ExportablePageData(
-              widthPt: 794,
-              heightPt: 1123,
-              style: const PageStyle(template: PaperTemplate.grid),
-              strokes: const <Stroke>[],
-              objects: shapes,
-            ),
-          ],
-        );
+      // Legacy file without new shape keys loads safely
+      final legacyFile = File('${tmp.path}/preferences.json');
+      await legacyFile.writeAsString(
+        jsonEncode(<String, Object?>{
+          'version': 1,
+          'activeMode': 'shape',
+          'shapeStrokeWidth': 3.5,
+        }),
+      );
+      final loadedLegacy = await store.load();
+      expect(loadedLegacy.shapeLineStyle, StrokeLineType.solid);
+      expect(loadedLegacy.shapeFillColorArgb, isNull);
+      expect(loadedLegacy.shapeCustomColors, isEmpty);
 
-        expect(pdfBytes.length, greaterThan(1000));
-        expect(utf8.decode(pdfBytes.sublist(0, 5)), '%PDF-');
-      },
-    );
+      // Save & reload with new shape keys
+      const updated = EditorToolState(
+        selectedShapeKind: PresetShapeKind.sphere,
+        shapeLineStyle: StrokeLineType.dashed,
+        shapeFillColorArgb: 0xFF3B82F6,
+        shapeCustomColors: <int>[0xFF14B8A6],
+      );
+      await store.save(updated);
+      final reloaded = await store.load();
+      expect(reloaded.selectedShapeKind, PresetShapeKind.sphere);
+      expect(reloaded.shapeLineStyle, StrokeLineType.dashed);
+      expect(reloaded.shapeFillColorArgb, 0xFF3B82F6);
+      expect(reloaded.shapeCustomColors, <int>[0xFF14B8A6]);
+
+      // Pure JSON round-trip with null fill (No fill)
+      final noFillJson = EditorPreferencesStore.toJson(
+        updated.copyWith(clearShapeFill: true),
+      );
+      final decodedNoFill = EditorPreferencesStore.fromJson(noFillJson);
+      expect(decodedNoFill.shapeFillColorArgb, isNull);
+    });
+
+    test('AdvancedLassoEngine hit-tests and rotates ShapePageObject respecting rotationRadians', () {
+      // Wide flat rectangle rotated 90° becomes tall vertical rectangle.
+      const shape = ShapePageObject(
+        id: 'rot-rect',
+        x: 100,
+        y: 180,
+        width: 200,
+        height: 40,
+        shapeKind: PresetShapeKind.square,
+        rotationRadians: math.pi / 2,
+      );
+      final emptyIndex = QuadTreeSpatialIndex(
+        bounds: const Rect2D(0, 0, 794, 1123),
+      );
+
+      // Center is (200, 200). After 90° rotation, it spans x:[180, 220], y:[100, 300].
+      final hitRotated = AdvancedLassoEngine.selectByTap(
+        point: const Vec2(200, 120),
+        index: emptyIndex,
+        objects: const [shape],
+      );
+      expect(hitRotated.objectIds, contains('rot-rect'));
+
+      // Point that was inside unrotated rect (120, 200) is now outside rotated rect.
+      final missOldArea = AdvancedLassoEngine.selectByTap(
+        point: const Vec2(120, 200),
+        index: emptyIndex,
+        objects: const [shape],
+      );
+      expect(missOldArea.objectIds, isEmpty);
+
+      // Applying an additional 45° affine rotation accumulates rotationRadians.
+      final xform = Transform2D.rotationAround(
+        math.pi / 4,
+        const Vec2(200, 200),
+      );
+      final rotated = AdvancedLassoEngine.transformPageObject(
+        shape,
+        xform,
+      ) as ShapePageObject;
+      expect(rotated.rotationRadians, closeTo(3 * math.pi / 4, 1e-6));
+    });
+
+    test('PdfExportService exports rotated 2D & 3D STEM shapes with fill, No fill, and dashed/dotted borders', () async {
+      final shapes = <PageObject>[
+        const ShapePageObject(
+          id: 'pdf-1',
+          x: 60,
+          y: 60,
+          width: 140,
+          height: 110,
+          shapeKind: PresetShapeKind.cuboid,
+          strokeColorArgb: 0xFF1D4ED8,
+          colorFollowsTheme: false,
+          strokeWidth: 2.2,
+          fillColorArgb: 0xFF60A5FA,
+          lineStyle: StrokeLineType.solid,
+          rotationRadians: 0.35,
+        ),
+        const ShapePageObject(
+          id: 'pdf-2',
+          x: 240,
+          y: 80,
+          width: 120,
+          height: 120,
+          shapeKind: PresetShapeKind.sphere,
+          strokeColorArgb: 0xFFDC2626,
+          colorFollowsTheme: false,
+          strokeWidth: 2.0,
+          fillColorArgb: null, // No fill
+          lineStyle: StrokeLineType.dashed,
+          rotationRadians: -0.42,
+        ),
+        const ShapePageObject(
+          id: 'pdf-3',
+          x: 400,
+          y: 80,
+          width: 140,
+          height: 100,
+          shapeKind: PresetShapeKind.cartesianAxes,
+          strokeColorArgb: 0xFF15803D,
+          colorFollowsTheme: false,
+          strokeWidth: 2.0,
+          lineStyle: StrokeLineType.dotted,
+          rotationRadians: 0.15,
+        ),
+        const ShapePageObject(
+          id: 'pdf-4',
+          x: 80,
+          y: 260,
+          width: 130,
+          height: 110,
+          shapeKind: PresetShapeKind.hollowCylinder,
+          strokeColorArgb: 0xFF7C3AED,
+          colorFollowsTheme: false,
+          strokeWidth: 2.0,
+          fillColorArgb: 0xFFF59E0B,
+          lineStyle: StrokeLineType.solid,
+          rotationRadians: 0.5,
+        ),
+      ];
+
+      const exporter = PdfExportService();
+      final pdfBytes = await exporter.buildPdfBytes(
+        title: 'STEM Shapes Export',
+        pages: [
+          ExportablePageData(
+            widthPt: 794,
+            heightPt: 1123,
+            style: const PageStyle(template: PaperTemplate.grid),
+            strokes: const <Stroke>[],
+            objects: shapes,
+          ),
+        ],
+      );
+
+      expect(pdfBytes.length, greaterThan(1000));
+      expect(utf8.decode(pdfBytes.sublist(0, 5)), '%PDF-');
+    });
   });
 
   group('Shape Popover (2D/3D 2-Page Grid) — Widget Tests', () {
@@ -430,7 +419,10 @@ void main() {
           find.byKey(Key('shape_fill_color_${greenArgb.toRadixString(16)}')),
         );
         await tester.pump();
-        expect(container.read(editorToolProvider).shapeFillColorArgb, greenArgb);
+        expect(
+          container.read(editorToolProvider).shapeFillColorArgb,
+          greenArgb,
+        );
 
         await tester.tap(find.byKey(const Key('shape_fill_none')));
         await tester.pump();
@@ -665,7 +657,10 @@ void main() {
           find.byKey(const ValueKey('rotate_handle_shape-1')),
           findsNothing,
         );
-        expect(find.byKey(const ValueKey('lock_badge_shape-1')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('lock_badge_shape-1')),
+          findsOneWidget,
+        );
 
         await tester.tap(find.byKey(const ValueKey('object_lock_btn_shape-1')));
         await tester.pumpAndSettle();

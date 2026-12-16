@@ -96,10 +96,13 @@ void main() {
   );
 
   group('ScribbleDetector hardening (P0.2)', () {
-    test('EditorToolState defaults scribbleToEraseEnabled to false (opt-in)', () {
-      const defaults = EditorToolState();
-      expect(defaults.scribbleToEraseEnabled, isFalse);
-    });
+    test(
+      'EditorToolState defaults scribbleToEraseEnabled to false (opt-in)',
+      () {
+        const defaults = EditorToolState();
+        expect(defaults.scribbleToEraseEnabled, isFalse);
+      },
+    );
 
     test('zero false positives on cursive handwriting, Greek xi, and hatching', () {
       // 1. Single cursive 'm' (3 arches)
@@ -137,7 +140,12 @@ void main() {
       );
 
       // 4. Cursive 'eee' (connected loops)
-      final wordEee = _cursiveLoops(count: 4, spacing: 15.0, loopW: 9.0, loopH: 14.0);
+      final wordEee = _cursiveLoops(
+        count: 4,
+        spacing: 15.0,
+        loopW: 9.0,
+        loopH: 14.0,
+      );
       expect(
         ScribbleDetector.isScribbleGesture(wordEee),
         isFalse,
@@ -158,20 +166,17 @@ void main() {
       );
 
       // 6. Cursive 'come' (mixed curved/looped/arched word)
-      final wordCome = _densifyPolyline(
-        const <Vec2>[
-          // 'c'
-          Vec2(28, 88), Vec2(20, 92), Vec2(20, 100), Vec2(28, 100),
-          // 'o'
-          Vec2(34, 92), Vec2(42, 92), Vec2(42, 100), Vec2(34, 100), Vec2(36, 93),
-          // 'm'
-          Vec2(48, 100), Vec2(50, 86), Vec2(54, 100), Vec2(58, 86),
-          Vec2(62, 100), Vec2(66, 86), Vec2(70, 100),
-          // 'e'
-          Vec2(78, 94), Vec2(82, 88), Vec2(76, 88), Vec2(75, 98), Vec2(85, 100),
-        ],
-        step: 2.0,
-      );
+      final wordCome = _densifyPolyline(const <Vec2>[
+        // 'c'
+        Vec2(28, 88), Vec2(20, 92), Vec2(20, 100), Vec2(28, 100),
+        // 'o'
+        Vec2(34, 92), Vec2(42, 92), Vec2(42, 100), Vec2(34, 100), Vec2(36, 93),
+        // 'm'
+        Vec2(48, 100), Vec2(50, 86), Vec2(54, 100), Vec2(58, 86),
+        Vec2(62, 100), Vec2(66, 86), Vec2(70, 100),
+        // 'e'
+        Vec2(78, 94), Vec2(82, 88), Vec2(76, 88), Vec2(75, 98), Vec2(85, 100),
+      ], step: 2.0);
       expect(
         ScribbleDetector.isScribbleGesture(wordCome),
         isFalse,
@@ -179,20 +184,17 @@ void main() {
       );
 
       // 7. Greek 'ξ' (xi): top-to-bottom oscillating wiggles
-      final greekXi = _densifyPolyline(
-        const <Vec2>[
-          Vec2(50, 60),
-          Vec2(64, 62),
-          Vec2(52, 70),
-          Vec2(64, 74),
-          Vec2(50, 82),
-          Vec2(63, 88),
-          Vec2(51, 96),
-          Vec2(62, 102),
-          Vec2(54, 110),
-        ],
-        step: 2.0,
-      );
+      final greekXi = _densifyPolyline(const <Vec2>[
+        Vec2(50, 60),
+        Vec2(64, 62),
+        Vec2(52, 70),
+        Vec2(64, 74),
+        Vec2(50, 82),
+        Vec2(63, 88),
+        Vec2(51, 96),
+        Vec2(62, 102),
+        Vec2(54, 110),
+      ], step: 2.0);
       expect(
         ScribbleDetector.isScribbleGesture(greekXi),
         isFalse,
@@ -200,18 +202,22 @@ void main() {
       );
 
       // 8. Continuous hatching / tratteggio advancing along a band
-      final hatching = _densifyPolyline(
-        const <Vec2>[
-          Vec2(20, 120), Vec2(34, 96),
-          Vec2(28, 120), Vec2(44, 96),
-          Vec2(38, 120), Vec2(54, 96),
-          Vec2(48, 120), Vec2(64, 96),
-          Vec2(58, 120), Vec2(74, 96),
-          Vec2(68, 120), Vec2(84, 96),
-          Vec2(78, 120), Vec2(94, 96),
-        ],
-        step: 2.0,
-      );
+      final hatching = _densifyPolyline(const <Vec2>[
+        Vec2(20, 120),
+        Vec2(34, 96),
+        Vec2(28, 120),
+        Vec2(44, 96),
+        Vec2(38, 120),
+        Vec2(54, 96),
+        Vec2(48, 120),
+        Vec2(64, 96),
+        Vec2(58, 120),
+        Vec2(74, 96),
+        Vec2(68, 120),
+        Vec2(84, 96),
+        Vec2(78, 120),
+        Vec2(94, 96),
+      ], step: 2.0);
       expect(
         ScribbleDetector.isScribbleGesture(hatching),
         isFalse,
@@ -221,18 +227,15 @@ void main() {
 
     test('100% true positives on horizontal, vertical, and diagonal scribbles over strokes and shapes', () {
       // 1. Horizontal scribble (5 reversals back-and-forth over same horizontal band)
-      final horizontalScribble = _densifyPolyline(
-        const <Vec2>[
-          Vec2(50, 88),
-          Vec2(140, 92),
-          Vec2(52, 98),
-          Vec2(142, 103),
-          Vec2(54, 108),
-          Vec2(138, 114),
-          Vec2(56, 118),
-        ],
-        step: 3.0,
-      );
+      final horizontalScribble = _densifyPolyline(const <Vec2>[
+        Vec2(50, 88),
+        Vec2(140, 92),
+        Vec2(52, 98),
+        Vec2(142, 103),
+        Vec2(54, 108),
+        Vec2(138, 114),
+        Vec2(56, 118),
+      ], step: 3.0);
       expect(ScribbleDetector.isScribbleGesture(horizontalScribble), isTrue);
 
       final docH = PageInkDocument();
@@ -255,18 +258,15 @@ void main() {
       );
 
       // 2. Vertical scribble (5 reversals back-and-forth over same vertical band)
-      final verticalScribble = _densifyPolyline(
-        const <Vec2>[
-          Vec2(90, 50),
-          Vec2(94, 145),
-          Vec2(98, 52),
-          Vec2(102, 142),
-          Vec2(106, 54),
-          Vec2(110, 140),
-          Vec2(100, 58),
-        ],
-        step: 3.0,
-      );
+      final verticalScribble = _densifyPolyline(const <Vec2>[
+        Vec2(90, 50),
+        Vec2(94, 145),
+        Vec2(98, 52),
+        Vec2(102, 142),
+        Vec2(106, 54),
+        Vec2(110, 140),
+        Vec2(100, 58),
+      ], step: 3.0);
       expect(ScribbleDetector.isScribbleGesture(verticalScribble), isTrue);
 
       final docV = PageInkDocument();
@@ -289,18 +289,15 @@ void main() {
       );
 
       // 3. Diagonal scribble (5 reversals along 45-degree band)
-      final diagonalScribble = _densifyPolyline(
-        const <Vec2>[
-          Vec2(50, 50),
-          Vec2(130, 130),
-          Vec2(58, 44),
-          Vec2(138, 124),
-          Vec2(66, 38),
-          Vec2(144, 118),
-          Vec2(62, 52),
-        ],
-        step: 3.0,
-      );
+      final diagonalScribble = _densifyPolyline(const <Vec2>[
+        Vec2(50, 50),
+        Vec2(130, 130),
+        Vec2(58, 44),
+        Vec2(138, 124),
+        Vec2(66, 38),
+        Vec2(144, 118),
+        Vec2(62, 52),
+      ], step: 3.0);
       expect(ScribbleDetector.isScribbleGesture(diagonalScribble), isTrue);
 
       final docD = PageInkDocument();
@@ -454,21 +451,21 @@ void main() {
         ),
       );
 
-      final scribbleWithSingleGraze = _densifyPolyline(
-        const <Vec2>[
-          Vec2(55, 88),
-          Vec2(135, 92),
-          Vec2(55, 97),
-          Vec2(157, 101), // single grazing apex 3pt away from x=160
-          Vec2(55, 106),
-          Vec2(135, 111),
-          Vec2(55, 116),
-          Vec2(135, 102),
-        ],
-        step: 3.0,
-      );
+      final scribbleWithSingleGraze = _densifyPolyline(const <Vec2>[
+        Vec2(55, 88),
+        Vec2(135, 92),
+        Vec2(55, 97),
+        Vec2(157, 101), // single grazing apex 3pt away from x=160
+        Vec2(55, 106),
+        Vec2(135, 111),
+        Vec2(55, 116),
+        Vec2(135, 102),
+      ], step: 3.0);
 
-      expect(ScribbleDetector.isScribbleGesture(scribbleWithSingleGraze), isTrue);
+      expect(
+        ScribbleDetector.isScribbleGesture(scribbleWithSingleGraze),
+        isTrue,
+      );
       final hitIds = ScribbleDetector.detectErasedStrokeIds(
         points: scribbleWithSingleGraze,
         index: doc.spatialIndex,

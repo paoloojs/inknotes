@@ -93,45 +93,45 @@ class LibraryListView extends ConsumerWidget {
       ],
       notebooksSliverBuilder: (_, ref, items, {required hasMoreBelow}) =>
           SliverPadding(
-        padding: EdgeInsets.fromLTRB(20, 4, 20, hasMoreBelow ? 14 : 12),
-        sliver: SliverList.separated(
-          itemCount: items.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 8),
-          itemBuilder: (_, index) {
-            final nb = items[index];
-            return _NotebookListRow(
-              notebook: nb,
-              templateLabel: templateLabel(nb.defaultTemplate),
-              updatedLabel: formatDateTime(nb.updatedAt),
-              onOpen: () => onOpenNotebook(nb),
-              onToggleFavorite: () => ref
-                  .read(libraryRepositoryProvider)
-                  .toggleFavorite(nb.id, !nb.isFavorite),
-              onTogglePinned: () {
-                if (onTogglePinned != null) {
-                  onTogglePinned!(nb);
-                } else {
-                  ref
+            padding: EdgeInsets.fromLTRB(20, 4, 20, hasMoreBelow ? 14 : 12),
+            sliver: SliverList.separated(
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (_, index) {
+                final nb = items[index];
+                return _NotebookListRow(
+                  notebook: nb,
+                  templateLabel: templateLabel(nb.defaultTemplate),
+                  updatedLabel: formatDateTime(nb.updatedAt),
+                  onOpen: () => onOpenNotebook(nb),
+                  onToggleFavorite: () => ref
                       .read(libraryRepositoryProvider)
-                      .toggleNotebookPinned(nb.id);
-                }
+                      .toggleFavorite(nb.id, !nb.isFavorite),
+                  onTogglePinned: () {
+                    if (onTogglePinned != null) {
+                      onTogglePinned!(nb);
+                    } else {
+                      ref
+                          .read(libraryRepositoryProvider)
+                          .toggleNotebookPinned(nb.id);
+                    }
+                  },
+                  onMove: () => onMoveNotebook(nb),
+                  onRename: () => onRenameNotebook(nb),
+                  onExportPdf: () => onExportNotebookPdf(nb),
+                  onMoveToTrash: () => onMoveNotebookToTrash(nb),
+                  selectionMode: selectionMode,
+                  isSelected: selectedNotebookIds.contains(nb.id),
+                  onToggleSelect: onToggleSelectNotebook == null
+                      ? null
+                      : () => onToggleSelectNotebook!(nb),
+                  onLongPress: onLongPressNotebook == null
+                      ? null
+                      : () => onLongPressNotebook!(nb),
+                );
               },
-              onMove: () => onMoveNotebook(nb),
-              onRename: () => onRenameNotebook(nb),
-              onExportPdf: () => onExportNotebookPdf(nb),
-              onMoveToTrash: () => onMoveNotebookToTrash(nb),
-              selectionMode: selectionMode,
-              isSelected: selectedNotebookIds.contains(nb.id),
-              onToggleSelect: onToggleSelectNotebook == null
-                  ? null
-                  : () => onToggleSelectNotebook!(nb),
-              onLongPress: onLongPressNotebook == null
-                  ? null
-                  : () => onLongPressNotebook!(nb),
-            );
-          },
-        ),
-      ),
+            ),
+          ),
     );
   }
 }
@@ -271,16 +271,16 @@ class _NotebookListRow extends StatelessWidget {
   }
 
   Widget _badge(String label, Color bg, Color fg) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(5),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: fg),
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(5),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: fg),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -292,28 +292,29 @@ class _NotebookListRow extends StatelessWidget {
     final coverIcon = notebook.hasPdf
         ? Icons.picture_as_pdf_rounded
         : notebook.isWhiteboard
-            ? Icons.all_inclusive_rounded
-            : Icons.menu_book_rounded;
-    final subtitleColor =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final pinColor =
-        isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+        ? Icons.all_inclusive_rounded
+        : Icons.menu_book_rounded;
+    final subtitleColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
+    final pinColor = isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
 
     final showSelectedHighlight = selectionMode && isSelected;
-    final selectedBorderColor =
-        isDark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB);
+    final selectedBorderColor = isDark
+        ? const Color(0xFF3B82F6)
+        : const Color(0xFF2563EB);
 
     return GestureDetector(
       onSecondaryTapDown: selectionMode
           ? null
           : (details) async => _handleAction(
-                await showNotebookContextMenu(
-                  context,
-                  details,
-                  isPinned: notebook.isPinned,
-                  includePinAction: true,
-                ),
+              await showNotebookContextMenu(
+                context,
+                details,
+                isPinned: notebook.isPinned,
+                includePinAction: true,
               ),
+            ),
       child: Material(
         color: isDark ? const Color(0xFF181F2B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -329,8 +330,8 @@ class _NotebookListRow extends StatelessWidget {
                 color: showSelectedHighlight
                     ? selectedBorderColor
                     : (isDark
-                        ? const Color(0xFF283347)
-                        : const Color(0xFFE2E8F0)),
+                          ? const Color(0xFF283347)
+                          : const Color(0xFFE2E8F0)),
                 width: showSelectedHighlight ? 2.0 : 1.0,
               ),
             ),
@@ -360,11 +361,7 @@ class _NotebookListRow extends StatelessWidget {
                           )
                         : null,
                   ),
-                  child: Icon(
-                    coverIcon,
-                    size: 18,
-                    color: coverFg,
-                  ),
+                  child: Icon(coverIcon, size: 18, color: coverFg),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -378,7 +375,9 @@ class _NotebookListRow extends StatelessWidget {
                               message: l10n.notebookCardPinnedTooltip,
                               child: Icon(
                                 Icons.push_pin_rounded,
-                                key: Key('notebook_pinned_badge_${notebook.id}'),
+                                key: Key(
+                                  'notebook_pinned_badge_${notebook.id}',
+                                ),
                                 size: 14,
                                 color: pinColor,
                               ),
@@ -424,7 +423,7 @@ class _NotebookListRow extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: isDark
                                     ? const Color(0xFF334155)
-                                        .withValues(alpha: 0.55)
+                                          .withValues(alpha: 0.55)
                                     : const Color(0xFFE2E8F0),
                                 borderRadius: BorderRadius.circular(5),
                               ),
@@ -462,7 +461,7 @@ class _NotebookListRow extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: isDark
                                     ? const Color(0xFF1E3A8A)
-                                        .withValues(alpha: 0.45)
+                                          .withValues(alpha: 0.45)
                                     : const Color(0xFFDBEAFE),
                                 borderRadius: BorderRadius.circular(5),
                               ),
@@ -500,7 +499,7 @@ class _NotebookListRow extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: isDark
                                     ? const Color(0xFF7F1D1D)
-                                        .withValues(alpha: 0.45)
+                                          .withValues(alpha: 0.45)
                                     : const Color(0xFFFEE2E2),
                                 borderRadius: BorderRadius.circular(5),
                               ),

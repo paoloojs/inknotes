@@ -15,23 +15,23 @@ final class ShapeCreateSession implements GestureSession {
     required Vec2 startPos,
     required EditorToolState toolState,
     String? id,
-  })  : _start = startPos,
-        _preview = ShapePageObject(
-          id: id ?? _uuid.v4(),
-          x: startPos.x,
-          y: startPos.y,
-          width: 2.0,
-          height: 2.0,
-          shapeKind: toolState.selectedShapeKind,
-          strokeColorArgb: toolState.shapeColorArgb,
-          strokeWidth: toolState.shapeStrokeWidth,
-          fillColorArgb: toolState.shapeFillColorArgb,
-          colorFollowsTheme: toolState.shapeColorFollowsTheme,
-          lineStyle: toolState.shapeLineStyle,
-          cartesianAxesMode: toolState.cartesianAxesMode,
-          bracketOrientation: toolState.curlyBracketOrientation,
-          polylineClosed: toolState.polylineClosed,
-        ) {
+  }) : _start = startPos,
+       _preview = ShapePageObject(
+         id: id ?? _uuid.v4(),
+         x: startPos.x,
+         y: startPos.y,
+         width: 2.0,
+         height: 2.0,
+         shapeKind: toolState.selectedShapeKind,
+         strokeColorArgb: toolState.shapeColorArgb,
+         strokeWidth: toolState.shapeStrokeWidth,
+         fillColorArgb: toolState.shapeFillColorArgb,
+         colorFollowsTheme: toolState.shapeColorFollowsTheme,
+         lineStyle: toolState.shapeLineStyle,
+         cartesianAxesMode: toolState.cartesianAxesMode,
+         bracketOrientation: toolState.curlyBracketOrientation,
+         polylineClosed: toolState.polylineClosed,
+       ) {
     host.notifyActiveLayer();
   }
 
@@ -80,12 +80,7 @@ final class ShapeCreateSession implements GestureSession {
     final top = math.min(start.y, pagePos.y);
     final w = math.max(8.0, (pagePos.x - start.x).abs());
     final h = math.max(8.0, (pagePos.y - start.y).abs());
-    _preview = preview.copyWithRect(
-      x: left,
-      y: top,
-      width: w,
-      height: h,
-    );
+    _preview = preview.copyWithRect(x: left, y: top, width: w, height: h);
     host.notifyActiveLayer();
   }
 

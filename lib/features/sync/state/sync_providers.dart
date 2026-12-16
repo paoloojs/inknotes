@@ -36,10 +36,7 @@ export '../data/sync_preferences_store.dart' show SyncMode, SyncPreferences;
 final inkpackServiceProvider = Provider<InkpackService>((ref) {
   final repository = ref.watch(libraryRepositoryProvider);
   final storage = ref.watch(pageStorageServiceProvider);
-  return InkpackService(
-    repository: repository,
-    storage: storage,
-  );
+  return InkpackService(repository: repository, storage: storage);
 });
 
 /// Two-way manifest-based sync engine coordinating local notebooks with any
@@ -47,10 +44,7 @@ final inkpackServiceProvider = Provider<InkpackService>((ref) {
 final manifestSyncEngineProvider = Provider<ManifestSyncEngine>((ref) {
   final repository = ref.watch(libraryRepositoryProvider);
   final storage = ref.watch(pageStorageServiceProvider);
-  return ManifestSyncEngine(
-    repository: repository,
-    storage: storage,
-  );
+  return ManifestSyncEngine(repository: repository, storage: storage);
 });
 
 /// Persistent local JSON store for non-sensitive sync preferences
@@ -58,10 +52,7 @@ final manifestSyncEngineProvider = Provider<ManifestSyncEngine>((ref) {
 final syncPreferencesStoreProvider = Provider<SyncPreferencesStore>((ref) {
   final dirs = ref.watch(appDirectoriesProvider);
   final storage = ref.watch(pageStorageServiceProvider);
-  return SyncPreferencesStore(
-    directories: dirs,
-    storage: storage,
-  );
+  return SyncPreferencesStore(directories: dirs, storage: storage);
 });
 
 /// Platform-native secure credential store (Android Keystore, Windows DPAPI,
@@ -91,8 +82,8 @@ final class GoogleDriveSessionNotifier extends Notifier<GoogleDriveTokens?> {
 
 final googleDriveSessionTokensProvider =
     NotifierProvider<GoogleDriveSessionNotifier, GoogleDriveTokens?>(
-  GoogleDriveSessionNotifier.new,
-);
+      GoogleDriveSessionNotifier.new,
+    );
 
 /// Manages persistent cross-device sync preferences (`mode`, Syncthing folder,
 /// WebDAV endpoint/username, Google Drive scope/client ID, and `lastSyncedAt`)
@@ -120,9 +111,7 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
   void setSessionWebDavPassword(String value) {
     _hasLocalWebDavPasswordOverride = true;
     _sessionWebDavPassword = value;
-    unawaited(
-      _enqueueOperation(() => _credentials.writeWebDavPassword(value)),
-    );
+    unawaited(_enqueueOperation(() => _credentials.writeWebDavPassword(value)));
   }
 
   /// Active Google Drive OAuth tokens hydrated from [SecureCredentialStore]
@@ -181,8 +170,7 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
   Future<void> ensureLoaded() => _loadFuture ?? Future<void>.value();
 
   /// Waits for any queued preference and credential writes to complete.
-  Future<void> flushPendingSaves() =>
-      _activeSaveFuture ?? Future<void>.value();
+  Future<void> flushPendingSaves() => _activeSaveFuture ?? Future<void>.value();
 
   Future<void> _loadPersisted(
     SyncPreferencesStore store,
@@ -213,8 +201,8 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
     if (!_hasLocalOverride) {
       final hydrated =
           (storedClientSecret != null && storedClientSecret.isNotEmpty)
-              ? loaded.copyWith(googleDriveClientSecret: storedClientSecret)
-              : loaded;
+          ? loaded.copyWith(googleDriveClientSecret: storedClientSecret)
+          : loaded;
       if (state != hydrated) {
         state = hydrated;
       }
@@ -228,10 +216,7 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
     return next;
   }
 
-  Future<void> _update(
-    SyncPreferences next, {
-    String? clientSecretToPersist,
-  }) {
+  Future<void> _update(SyncPreferences next, {String? clientSecretToPersist}) {
     final firstLocalOverride = !_hasLocalOverride;
     _hasLocalOverride = true;
     final hasClientSecretWrite = clientSecretToPersist != null;
@@ -258,14 +243,13 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
     required String url,
     required String username,
     String? remoteRoot,
-  }) =>
-      _update(
-        state.copyWith(
-          webdavUrl: url,
-          webdavUsername: username,
-          webdavRemoteRoot: remoteRoot ?? state.webdavRemoteRoot,
-        ),
-      );
+  }) => _update(
+    state.copyWith(
+      webdavUrl: url,
+      webdavUsername: username,
+      webdavRemoteRoot: remoteRoot ?? state.webdavRemoteRoot,
+    ),
+  );
 
   Future<void> setGoogleDriveConfig({
     GoogleDriveScope? scope,
@@ -292,8 +276,8 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
 
 final syncPreferencesProvider =
     NotifierProvider<SyncPreferencesNotifier, SyncPreferences>(
-  SyncPreferencesNotifier.new,
-);
+      SyncPreferencesNotifier.new,
+    );
 
 /// Ephemeral runtime state for an active or recently finished user-triggered
 /// sync pass.
@@ -317,13 +301,12 @@ final class SyncRunState {
     SyncReport? lastReport,
     bool clearLastReport = false,
     bool? isCancelling,
-  }) =>
-      SyncRunState(
-        isRunning: isRunning ?? this.isRunning,
-        progress: clearProgress ? null : (progress ?? this.progress),
-        lastReport: clearLastReport ? null : (lastReport ?? this.lastReport),
-        isCancelling: isCancelling ?? this.isCancelling,
-      );
+  }) => SyncRunState(
+    isRunning: isRunning ?? this.isRunning,
+    progress: clearProgress ? null : (progress ?? this.progress),
+    lastReport: clearLastReport ? null : (lastReport ?? this.lastReport),
+    isCancelling: isCancelling ?? this.isCancelling,
+  );
 }
 
 /// Coordinates user-initiated sync execution, incremental [SyncProgress]

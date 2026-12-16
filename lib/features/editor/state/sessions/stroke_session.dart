@@ -31,17 +31,19 @@ final class StrokeSession implements GestureSession {
     required this._holdToShapeEnabled,
     double zoom = 1.0,
     GeometryToolController? geometryTool,
-  })  : _activeStyle = (hasHardwarePressure && style.simulatePressure)
-            ? style.copyWith(simulatePressure: false)
-            : style,
-        _scribbleEnabled = scribbleToEraseEnabled,
-        _holdTimerStartTsMicros = timestampMicros,
-        _holdStillnessRadiusSq = _stillnessRadiusSqForZoom(zoom) {
+  }) : _activeStyle = (hasHardwarePressure && style.simulatePressure)
+           ? style.copyWith(simulatePressure: false)
+           : style,
+       _scribbleEnabled = scribbleToEraseEnabled,
+       _holdTimerStartTsMicros = timestampMicros,
+       _holdStillnessRadiusSq = _stillnessRadiusSqForZoom(zoom) {
     var effectiveStartPos = startPos;
     if (geometryTool != null && geometryTool.isVisible) {
       final snapThreshold =
-          (RulerEngine.defaultSnapThresholdPt / zoom.clamp(0.75, 2.5))
-              .clamp(10.0, 26.0);
+          (RulerEngine.defaultSnapThresholdPt / zoom.clamp(0.75, 2.5)).clamp(
+            10.0,
+            26.0,
+          );
       final lock = RulerEngine.findSnapTarget(
         startPos,
         geometryTool.state,
@@ -88,7 +90,8 @@ final class StrokeSession implements GestureSession {
     if (pt != null) {
       _activePoints.add(pt);
       _outlineBuilder?.add(pt);
-      _activeOutline = _outlineBuilder?.tail() ??
+      _activeOutline =
+          _outlineBuilder?.tail() ??
           StrokeOutlineBuilder.build(_activePoints, effectiveStyle);
     } else {
       _activeOutline = StrokeOutline.empty;
@@ -297,8 +300,11 @@ final class StrokeSession implements GestureSession {
     final snapLock = _snapLock;
     final geometryTool = _geometryTool;
     if (snapLock != null && geometryTool != null) {
-      final snapped =
-          RulerEngine.projectPoint(sample.pagePos, geometryTool.state, snapLock);
+      final snapped = RulerEngine.projectPoint(
+        sample.pagePos,
+        geometryTool.state,
+        snapLock,
+      );
       pos = snapped.projectedPoint;
       geometryTool.updateSnapReadout(
         GeometrySnapReadout(
@@ -384,8 +390,10 @@ final class StrokeSession implements GestureSession {
       final curr = _recentMotionSamples[firstInWindowIdx];
       final dt = curr.timestampMicros - prev.timestampMicros;
       if (dt > 0) {
-        final frac =
-            ((windowStart - prev.timestampMicros) / dt).clamp(0.0, 1.0);
+        final frac = ((windowStart - prev.timestampMicros) / dt).clamp(
+          0.0,
+          1.0,
+        );
         anchorPos = Vec2.lerp(prev.pos, curr.pos, frac);
       } else {
         anchorPos = curr.pos;
@@ -452,11 +460,11 @@ final class StrokeSession implements GestureSession {
     final uniformWidth = currentStyle.isHighlighter
         ? currentStyle.baseWidth
         : (PressureMapper.radiusFor(
-                  pressure: shape.averagePressure,
-                  style: currentStyle,
-                ) *
-                2.0)
-            .clamp(0.8, 36.0);
+                    pressure: shape.averagePressure,
+                    style: currentStyle,
+                  ) *
+                  2.0)
+              .clamp(0.8, 36.0);
 
     _clearLiveBake();
     _subState = _StrokeSubState.shapeAdjust;
@@ -563,7 +571,7 @@ final class StrokeSession implements GestureSession {
 
         final shapeTargets = _scribbleEraseShapesAndHighlighters
             ? (host.pageObjects.shapeTargetsProvider?.call() ??
-                const <ScribbleShapeTarget>[])
+                  const <ScribbleShapeTarget>[])
             : const <ScribbleShapeTarget>[];
         final erasedShapeIds = shapeTargets.isEmpty
             ? const <String>[]
@@ -580,14 +588,16 @@ final class StrokeSession implements GestureSession {
               strokeIds: erasedStrokeIds,
               onApply: () {
                 removedShapesSnapshot =
-                    host.pageObjects.onRemoveShapesForUndo
-                            ?.call(erasedShapeIds) ??
-                        const <PageObject>[];
+                    host.pageObjects.onRemoveShapesForUndo?.call(
+                      erasedShapeIds,
+                    ) ??
+                    const <PageObject>[];
               },
               onRevert: () {
                 if (removedShapesSnapshot.isNotEmpty) {
-                  host.pageObjects.onRestoreShapesForUndo
-                      ?.call(removedShapesSnapshot);
+                  host.pageObjects.onRestoreShapesForUndo?.call(
+                    removedShapesSnapshot,
+                  );
                 }
               },
             );

@@ -165,11 +165,13 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
     final dims = _pageSize.dimensionsFor(_orientation);
     final dimensionsText =
         '${dims.widthPt.round()} × ${dims.heightPt.round()} pt';
-    final mutedText =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final mutedText = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
     final pillBg = isDark ? const Color(0xFF1E2635) : const Color(0xFFF1F5F9);
-    final availableTemplates =
-        isWhiteboard ? _whiteboardTemplates : PaperTemplate.values;
+    final availableTemplates = isWhiteboard
+        ? _whiteboardTemplates
+        : PaperTemplate.values;
 
     return AlertDialog(
       title: Text(
@@ -261,8 +263,8 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
                           border: Border.all(
                             color: _coverColorArgb == argb
                                 ? (isDark
-                                    ? const Color(0xFFF8FAFC)
-                                    : const Color(0xFF0F172A))
+                                      ? const Color(0xFFF8FAFC)
+                                      : const Color(0xFF0F172A))
                                 : Colors.transparent,
                             width: 2.5,
                           ),
@@ -409,8 +411,7 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
                   children: [
                     ChoiceChip(
                       key: const Key('orientation_chip_portrait'),
-                      avatar:
-                          const Icon(Icons.crop_portrait_rounded, size: 16),
+                      avatar: const Icon(Icons.crop_portrait_rounded, size: 16),
                       label: Text(
                         l10n.pageOrientationPortrait,
                         style: const TextStyle(fontSize: 12),
@@ -422,8 +423,10 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
                     ),
                     ChoiceChip(
                       key: const Key('orientation_chip_landscape'),
-                      avatar:
-                          const Icon(Icons.crop_landscape_rounded, size: 16),
+                      avatar: const Icon(
+                        Icons.crop_landscape_rounded,
+                        size: 16,
+                      ),
                       label: Text(
                         l10n.pageOrientationLandscape,
                         style: const TextStyle(fontSize: 12),
@@ -499,10 +502,7 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.commonCancel),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: Text(l10n.commonCreate),
-        ),
+        FilledButton(onPressed: _submit, child: Text(l10n.commonCreate)),
       ],
     );
   }

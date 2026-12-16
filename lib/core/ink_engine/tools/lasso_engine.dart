@@ -4,10 +4,8 @@ import '../spatial/spatial_index.dart';
 
 /// Immutable lasso selection snapshot.
 final class LassoSelection {
-  LassoSelection({
-    required List<String> strokeIds,
-    required this.bounds,
-  }) : strokeIds = List<String>.unmodifiable(strokeIds);
+  LassoSelection({required List<String> strokeIds, required this.bounds})
+    : strokeIds = List<String>.unmodifiable(strokeIds);
 
   static final LassoSelection empty = LassoSelection(
     strokeIds: const <String>[],
@@ -68,6 +66,5 @@ abstract final class LassoEngine {
   static List<Stroke> transformStrokes(
     Iterable<Stroke> strokes,
     Transform2D transform,
-  ) =>
-      [for (final s in strokes) s.transformed(transform)];
+  ) => [for (final s in strokes) s.transformed(transform)];
 }

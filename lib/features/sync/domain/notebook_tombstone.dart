@@ -15,8 +15,8 @@ final class HlcTimestamp implements Comparable<HlcTimestamp> {
     required this.physicalMs,
     this.logical = 0,
     required this.nodeId,
-  })  : assert(physicalMs >= 0, 'physicalMs must be non-negative'),
-        assert(logical >= 0, 'logical must be non-negative');
+  }) : assert(physicalMs >= 0, 'physicalMs must be non-negative'),
+       assert(logical >= 0, 'logical must be non-negative');
 
   final int physicalMs;
   final int logical;
@@ -35,11 +35,7 @@ final class HlcTimestamp implements Comparable<HlcTimestamp> {
     final safeNow = nowUtcMs < 0 ? 0 : nowUtcMs;
     final cleanNode = nodeId.trim().isEmpty ? 'unknown' : nodeId.trim();
     if (previous == null || safeNow > previous.physicalMs) {
-      return HlcTimestamp(
-        physicalMs: safeNow,
-        logical: 0,
-        nodeId: cleanNode,
-      );
+      return HlcTimestamp(physicalMs: safeNow, logical: 0, nodeId: cleanNode);
     }
     return HlcTimestamp(
       physicalMs: previous.physicalMs,
@@ -62,8 +58,8 @@ final class HlcTimestamp implements Comparable<HlcTimestamp> {
     final cleanNode = nodeId.trim().isEmpty ? 'unknown' : nodeId.trim();
     final clampedRemotePhys =
         maxPhysicalMs != null && remote.physicalMs > maxPhysicalMs
-            ? (maxPhysicalMs < 0 ? 0 : maxPhysicalMs)
-            : remote.physicalMs;
+        ? (maxPhysicalMs < 0 ? 0 : maxPhysicalMs)
+        : remote.physicalMs;
     final localPhys = local?.physicalMs ?? 0;
 
     var maxPhys = safeNow;
@@ -71,11 +67,10 @@ final class HlcTimestamp implements Comparable<HlcTimestamp> {
     if (clampedRemotePhys > maxPhys) maxPhys = clampedRemotePhys;
 
     final int nextLogical;
-    if (local != null &&
-        maxPhys == localPhys &&
-        maxPhys == clampedRemotePhys) {
-      final maxL =
-          local.logical > remote.logical ? local.logical : remote.logical;
+    if (local != null && maxPhys == localPhys && maxPhys == clampedRemotePhys) {
+      final maxL = local.logical > remote.logical
+          ? local.logical
+          : remote.logical;
       nextLogical = maxL + 1;
     } else if (local != null && maxPhys == localPhys) {
       nextLogical = local.logical + 1;
@@ -124,10 +119,10 @@ final class HlcTimestamp implements Comparable<HlcTimestamp> {
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'physicalMs': physicalMs,
-        'logical': logical,
-        'nodeId': nodeId,
-      };
+    'physicalMs': physicalMs,
+    'logical': logical,
+    'nodeId': nodeId,
+  };
 
   static HlcTimestamp? tryFromJson(Object? raw) {
     if (raw is! Map<String, Object?>) return null;
@@ -158,11 +153,7 @@ final class HlcTimestamp implements Comparable<HlcTimestamp> {
         ? rawNode.trim()
         : 'unknown';
 
-    return HlcTimestamp(
-      physicalMs: phys,
-      logical: logical,
-      nodeId: nodeId,
-    );
+    return HlcTimestamp(physicalMs: phys, logical: logical, nodeId: nodeId);
   }
 
   @override
@@ -220,10 +211,7 @@ final class NotebookTombstone {
   /// Returns `true` when this tombstone is strictly older than [retention]
   /// relative to [nowUtc], using [maxPhysicalUtcMs] conservatively so a
   /// recently updated HLC physical clock is never pruned prematurely.
-  bool isExpiredAt(
-    DateTime nowUtc, {
-    Duration retention = defaultRetention,
-  }) {
+  bool isExpiredAt(DateTime nowUtc, {Duration retention = defaultRetention}) {
     final nowMs = nowUtc.toUtc().millisecondsSinceEpoch;
     return (nowMs - maxPhysicalUtcMs) > retention.inMilliseconds;
   }
@@ -256,8 +244,10 @@ final class NotebookTombstone {
         fileName.length <= remoteFileSuffix.length) {
       return null;
     }
-    final notebookId =
-        fileName.substring(0, fileName.length - remoteFileSuffix.length);
+    final notebookId = fileName.substring(
+      0,
+      fileName.length - remoteFileSuffix.length,
+    );
     try {
       return _validateNotebookId(notebookId);
     } on FormatException {
@@ -266,13 +256,13 @@ final class NotebookTombstone {
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'schemaVersion': schemaVersion,
-        'notebookId': notebookId,
-        'deletedAtUtcMs': deletedAtUtcMs,
-        'deletedAt': deletedAtUtc.toIso8601String(),
-        'deviceId': deviceId,
-        if (hlc != null) 'hlc': hlc!.toJson(),
-      };
+    'schemaVersion': schemaVersion,
+    'notebookId': notebookId,
+    'deletedAtUtcMs': deletedAtUtcMs,
+    'deletedAt': deletedAtUtc.toIso8601String(),
+    'deviceId': deviceId,
+    if (hlc != null) 'hlc': hlc!.toJson(),
+  };
 
   String encodeJson() => const JsonEncoder.withIndent('  ').convert(toJson());
 
@@ -309,8 +299,9 @@ final class NotebookTombstone {
     final rawSchema = (json['schemaVersion'] as num?)?.toInt();
 
     return NotebookTombstone(
-      schemaVersion:
-          (rawSchema != null && rawSchema > 0) ? rawSchema : currentSchemaVersion,
+      schemaVersion: (rawSchema != null && rawSchema > 0)
+          ? rawSchema
+          : currentSchemaVersion,
       notebookId: notebookId,
       deletedAtUtcMs: deletedAtUtcMs,
       deviceId: deviceId,
@@ -358,10 +349,8 @@ final class NotebookTombstone {
 /// Atomic local store for notebook deletion tombstones persisted in
 /// `<root>/sync_tombstones.json` (strictly local alongside `sync_state.json`).
 final class NotebookTombstoneStore {
-  NotebookTombstoneStore({
-    required this._storage,
-    Uuid? uuid,
-  }) : _uuid = uuid ?? const Uuid();
+  NotebookTombstoneStore({required this._storage, Uuid? uuid})
+    : _uuid = uuid ?? const Uuid();
 
   final PageStorageService _storage;
   final Uuid _uuid;
@@ -380,14 +369,11 @@ final class NotebookTombstoneStore {
   }
 
   Future<({String deviceId, Map<String, NotebookTombstone> tombstones})>
-      _readSnapshot() async {
+  _readSnapshot() async {
     final file = await _storage.directories.syncTombstonesFile();
     await _storage.recoverOrphanTempFile(file);
     if (!await file.exists()) {
-      return (
-        deviceId: _uuid.v4(),
-        tombstones: <String, NotebookTombstone>{},
-      );
+      return (deviceId: _uuid.v4(), tombstones: <String, NotebookTombstone>{});
     }
 
     try {
@@ -426,10 +412,7 @@ final class NotebookTombstoneStore {
       }
       return (deviceId: deviceId, tombstones: tombstones);
     } on Object {
-      return (
-        deviceId: _uuid.v4(),
-        tombstones: <String, NotebookTombstone>{},
-      );
+      return (deviceId: _uuid.v4(), tombstones: <String, NotebookTombstone>{});
     }
   }
 
@@ -439,15 +422,14 @@ final class NotebookTombstoneStore {
   ) async {
     final file = await _storage.directories.syncTombstonesFile();
     final sortedIds = tombstones.keys.toList()..sort();
-    final payload = const JsonEncoder.withIndent('  ').convert(
-      <String, Object?>{
-        'schemaVersion': NotebookTombstone.currentSchemaVersion,
-        'deviceId': deviceId,
-        'tombstones': <String, Object?>{
-          for (final id in sortedIds) id: tombstones[id]!.toJson(),
-        },
-      },
-    );
+    final payload = const JsonEncoder.withIndent('  ')
+        .convert(<String, Object?>{
+          'schemaVersion': NotebookTombstone.currentSchemaVersion,
+          'deviceId': deviceId,
+          'tombstones': <String, Object?>{
+            for (final id in sortedIds) id: tombstones[id]!.toJson(),
+          },
+        });
     await _storage.writeStringAtomically(file, payload);
   }
 
@@ -455,49 +437,50 @@ final class NotebookTombstoneStore {
   /// on first call so HLC stamps across manifests and tombstones share the
   /// same node ID.
   Future<String> getOrCreateDeviceId() => _serialized(() async {
-        final file = await _storage.directories.syncTombstonesFile();
-        final existed = await file.exists();
-        final snap = await _readSnapshot();
-        if (!existed) {
-          await _writeSnapshot(snap.deviceId, snap.tombstones);
-        }
-        return snap.deviceId;
-      });
+    final file = await _storage.directories.syncTombstonesFile();
+    final existed = await file.exists();
+    final snap = await _readSnapshot();
+    if (!existed) {
+      await _writeSnapshot(snap.deviceId, snap.tombstones);
+    }
+    return snap.deviceId;
+  });
 
   /// Loads all locally persisted tombstones keyed by `notebookId`.
   Future<Map<String, NotebookTombstone>> loadAll() => _serialized(() async {
-        final snap = await _readSnapshot();
-        return Map<String, NotebookTombstone>.unmodifiable(snap.tombstones);
-      });
+    final snap = await _readSnapshot();
+    return Map<String, NotebookTombstone>.unmodifiable(snap.tombstones);
+  });
 
   /// Records a permanent local deletion tombstone for [notebookId].
   Future<NotebookTombstone> recordDeletion(
     String notebookId, {
     DateTime? deletedAtUtc,
-  }) =>
-      _serialized(() async {
-        final snap = await _readSnapshot();
-        final timestampMs =
-            (deletedAtUtc ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
-        final existing = snap.tombstones[notebookId];
-        final effectiveMs = existing != null && existing.deletedAtUtcMs > timestampMs
-            ? existing.deletedAtUtcMs
-            : timestampMs;
-        final nextHlc = HlcTimestamp.tick(
-          nowUtcMs: effectiveMs,
-          nodeId: snap.deviceId,
-          previous: existing?.hlc,
-        );
-        final tombstone = NotebookTombstone(
-          notebookId: notebookId,
-          deletedAtUtcMs: effectiveMs,
-          deviceId: snap.deviceId,
-          hlc: nextHlc,
-        );
-        snap.tombstones[notebookId] = tombstone;
-        await _writeSnapshot(snap.deviceId, snap.tombstones);
-        return tombstone;
-      });
+  }) => _serialized(() async {
+    final snap = await _readSnapshot();
+    final timestampMs = (deletedAtUtc ?? DateTime.now())
+        .toUtc()
+        .millisecondsSinceEpoch;
+    final existing = snap.tombstones[notebookId];
+    final effectiveMs =
+        existing != null && existing.deletedAtUtcMs > timestampMs
+        ? existing.deletedAtUtcMs
+        : timestampMs;
+    final nextHlc = HlcTimestamp.tick(
+      nowUtcMs: effectiveMs,
+      nodeId: snap.deviceId,
+      previous: existing?.hlc,
+    );
+    final tombstone = NotebookTombstone(
+      notebookId: notebookId,
+      deletedAtUtcMs: effectiveMs,
+      deviceId: snap.deviceId,
+      hlc: nextHlc,
+    );
+    snap.tombstones[notebookId] = tombstone;
+    await _writeSnapshot(snap.deviceId, snap.tombstones);
+    return tombstone;
+  });
 
   /// Persists [tombstone] locally, keeping the newer entry according to
   /// deterministic HLC / timestamp ordering if one already exists for the same
@@ -517,13 +500,13 @@ final class NotebookTombstoneStore {
   /// Removes any local tombstone for [notebookId] (e.g. upon restore or
   /// recreation with the same ID).
   Future<void> removeTombstone(String notebookId) => _serialized(() async {
-        final snap = await _readSnapshot();
-        if (!snap.tombstones.containsKey(notebookId)) {
-          return;
-        }
-        snap.tombstones.remove(notebookId);
-        await _writeSnapshot(snap.deviceId, snap.tombstones);
-      });
+    final snap = await _readSnapshot();
+    if (!snap.tombstones.containsKey(notebookId)) {
+      return;
+    }
+    snap.tombstones.remove(notebookId);
+    await _writeSnapshot(snap.deviceId, snap.tombstones);
+  });
 
   /// Conservatively prunes locally stored tombstones strictly older than
   /// [retention] relative to [nowUtc], skipping any IDs in
@@ -532,24 +515,23 @@ final class NotebookTombstoneStore {
     required DateTime nowUtc,
     Duration retention = NotebookTombstone.defaultRetention,
     Set<String> protectedNotebookIds = const <String>{},
-  }) =>
-      _serialized(() async {
-        final snap = await _readSnapshot();
-        final pruned = <String>[];
-        for (final entry in snap.tombstones.entries) {
-          if (protectedNotebookIds.contains(entry.key)) continue;
-          if (entry.value.isExpiredAt(nowUtc, retention: retention)) {
-            pruned.add(entry.key);
-          }
-        }
-        if (pruned.isEmpty) {
-          return const <String>[];
-        }
-        pruned.sort();
-        for (final id in pruned) {
-          snap.tombstones.remove(id);
-        }
-        await _writeSnapshot(snap.deviceId, snap.tombstones);
-        return pruned;
-      });
+  }) => _serialized(() async {
+    final snap = await _readSnapshot();
+    final pruned = <String>[];
+    for (final entry in snap.tombstones.entries) {
+      if (protectedNotebookIds.contains(entry.key)) continue;
+      if (entry.value.isExpiredAt(nowUtc, retention: retention)) {
+        pruned.add(entry.key);
+      }
+    }
+    if (pruned.isEmpty) {
+      return const <String>[];
+    }
+    pruned.sort();
+    for (final id in pruned) {
+      snap.tombstones.remove(id);
+    }
+    await _writeSnapshot(snap.deviceId, snap.tombstones);
+    return pruned;
+  });
 }

@@ -195,7 +195,9 @@ final class _CursiveGenerator {
         StrokePoint(
           x: center.x + math.cos(a) * rx,
           y: center.y + math.sin(a) * ry,
-          pressure: varyingPressure ? (0.30 + 0.45 * math.sin(t * math.pi)) : 0.5,
+          pressure: varyingPressure
+              ? (0.30 + 0.45 * math.sin(t * math.pi))
+              : 0.5,
           timestampMicros: ts,
         ),
       );
@@ -218,8 +220,12 @@ final class _CursiveGenerator {
     return <StrokePoint>[
       for (var i = 0; i <= samples; i++)
         StrokePoint(
-          x: center.x + math.cos(-0.5 * math.pi - 2 * math.pi * i / samples) * rx,
-          y: center.y + math.sin(-0.5 * math.pi - 2 * math.pi * i / samples) * ry,
+          x:
+              center.x +
+              math.cos(-0.5 * math.pi - 2 * math.pi * i / samples) * rx,
+          y:
+              center.y +
+              math.sin(-0.5 * math.pi - 2 * math.pi * i / samples) * ry,
           pressure: varyingPressure
               ? (0.30 + 0.45 * math.sin(i / samples * math.pi))
               : 0.5,
@@ -268,9 +274,7 @@ final class _CursiveGenerator {
           StrokePoint(
             x: x,
             y: y,
-            pressure: varyingPressure
-                ? (t > 0.65 ? 0.65 : 0.35)
-                : 0.5,
+            pressure: varyingPressure ? (t > 0.65 ? 0.65 : 0.35) : 0.5,
             timestampMicros: ts,
           ),
         );
@@ -288,7 +292,11 @@ double _directedPolylineDist(List<Vec2> a, List<Vec2> b) {
   for (final p in a) {
     var bestSq = double.infinity;
     for (var i = 0; i < b.length - 1; i++) {
-      final dSq = GeometryUtils.pointToSegmentDistanceSquared(p, b[i], b[i + 1]);
+      final dSq = GeometryUtils.pointToSegmentDistanceSquared(
+        p,
+        b[i],
+        b[i + 1],
+      );
       if (dSq < bestSq) bestSq = dSq;
     }
     if (bestSq > maxDistSq) maxDistSq = bestSq;
@@ -314,13 +322,16 @@ bool _segmentsCross(Vec2 a1, Vec2 a2, Vec2 b1, Vec2 b2) {
 }
 
 /// Inspects an outline polygon for ribbon bowties / spikes / self-intersections.
-({
-  int bowtieCrossings,
-  double maxSpikeDist,
-  int polygonLength,
-}) _inspectOutlineQuality(StrokeOutline outline, StrokeStyle style) {
-  if (outline.isDot || outline.polygon.length < 6 || outline.centerline.length < 2) {
-    return (bowtieCrossings: 0, maxSpikeDist: 0.0, polygonLength: outline.polygon.length);
+({int bowtieCrossings, double maxSpikeDist, int polygonLength})
+_inspectOutlineQuality(StrokeOutline outline, StrokeStyle style) {
+  if (outline.isDot ||
+      outline.polygon.length < 6 ||
+      outline.centerline.length < 2) {
+    return (
+      bowtieCrossings: 0,
+      maxSpikeDist: 0.0,
+      polygonLength: outline.polygon.length,
+    );
   }
 
   // Max distance of any polygon vertex from the centerline (detects miter/cusp spikes).
@@ -382,10 +393,8 @@ List<Vec2> _denseCursiveCReference({
   int leftRightBowties,
   int maxConsecutiveFlipCount,
   double maxPolygonSpike,
-}) _analyzeRibbonGeometry(
-  List<StrokePoint> filteredPoints,
-  StrokeStyle style,
-) {
+})
+_analyzeRibbonGeometry(List<StrokePoint> filteredPoints, StrokeStyle style) {
   final outline = StrokeOutlineBuilder.build(filteredPoints, style);
   final q = _inspectOutlineQuality(outline, style);
 
@@ -420,6 +429,7 @@ List<Vec2> _denseCursiveCReference({
       }
     }
   }
+
   checkChain(left);
   checkChain(right);
 
@@ -460,7 +470,8 @@ List<Vec2> _denseCursiveCReference({
   double liveToCommitPolygonJump,
   int worstJumpFrame,
   String worstJumpReason,
-}) _measureTemporalStability(
+})
+_measureTemporalStability(
   List<StrokePoint> rawPoints,
   StrokeStyle style, {
   required bool hasHardwarePressure,
@@ -509,10 +520,13 @@ List<Vec2> _denseCursiveCReference({
     final curCenter = liveFull.centerline;
     final curPoly = liveFull.polygon;
 
-    if (prevCenterline.length >= 4 && curCenter.length >= 4 && prevTip != null) {
+    if (prevCenterline.length >= 4 &&
+        curCenter.length >= 4 &&
+        prevTip != null) {
       final cum = List<double>.filled(prevCenterline.length, 0.0);
       for (var i = 1; i < prevCenterline.length; i++) {
-        cum[i] = cum[i - 1] + prevCenterline[i].distanceTo(prevCenterline[i - 1]);
+        cum[i] =
+            cum[i - 1] + prevCenterline[i].distanceTo(prevCenterline[i - 1]);
       }
       final prevTotal = cum.last;
 
@@ -566,17 +580,17 @@ List<Vec2> _denseCursiveCReference({
 
   final finalLive = builder.finish();
   final committed = StrokeOutlineBuilder.build(accepted, style);
-  final liveToCommitCenter = (finalLive.centerline.length >= 2 &&
-          committed.centerline.length >= 2)
+  final liveToCommitCenter =
+      (finalLive.centerline.length >= 2 && committed.centerline.length >= 2)
       ? _hausdorff(finalLive.centerline, committed.centerline)
       : 0.0;
   final liveToCommitPoly =
       (finalLive.polygon.length >= 3 && committed.polygon.length >= 3)
-          ? _hausdorff(
-              <Vec2>[...finalLive.polygon, finalLive.polygon.first],
-              <Vec2>[...committed.polygon, committed.polygon.first],
-            )
-          : 0.0;
+      ? _hausdorff(
+          <Vec2>[...finalLive.polygon, finalLive.polygon.first],
+          <Vec2>[...committed.polygon, committed.polygon.first],
+        )
+      : 0.0;
 
   return (
     maxSettledJump: maxSettledJump,
@@ -606,14 +620,15 @@ void main() {
               pressureSensitivity: 0.72,
             );
 
-            for (final spec in const <({double h, double w, int n, String label})>[
-              (h: 8.0, w: 6.0, n: 16, label: 'tiny-8px-120Hz'),
-              (h: 12.0, w: 9.0, n: 9, label: 'small-12px-rapid-9pt'),
-              (h: 16.0, w: 11.0, n: 8, label: 'med-16px-rapid-8pt'),
-              (h: 16.0, w: 11.0, n: 12, label: 'med-16px-fast'),
-              (h: 16.0, w: 11.0, n: 24, label: 'med-16px-120Hz'),
-              (h: 24.0, w: 16.0, n: 32, label: 'large-24px-240Hz'),
-            ]) {
+            for (final spec
+                in const <({double h, double w, int n, String label})>[
+                  (h: 8.0, w: 6.0, n: 16, label: 'tiny-8px-120Hz'),
+                  (h: 12.0, w: 9.0, n: 9, label: 'small-12px-rapid-9pt'),
+                  (h: 16.0, w: 11.0, n: 8, label: 'med-16px-rapid-8pt'),
+                  (h: 16.0, w: 11.0, n: 12, label: 'med-16px-fast'),
+                  (h: 16.0, w: 11.0, n: 24, label: 'med-16px-120Hz'),
+                  (h: 24.0, w: 16.0, n: 32, label: 'large-24px-240Hz'),
+                ]) {
               final raw = _CursiveGenerator.cursiveC(
                 height: spec.h,
                 width: spec.w,
@@ -654,33 +669,39 @@ void main() {
                 expect(
                   hausdorffToCurve,
                   lessThan(0.35),
-                  reason: '${spec.label} (s=0) hausdorffToCurve=$hausdorffToCurve',
+                  reason:
+                      '${spec.label} (s=0) hausdorffToCurve=$hausdorffToCurve',
                 );
                 expect(
                   widthRatio,
                   greaterThanOrEqualTo(0.95),
-                  reason: '${spec.label} (s=0) squashed horizontally: $widthRatio',
+                  reason:
+                      '${spec.label} (s=0) squashed horizontally: $widthRatio',
                 );
                 expect(
                   heightRatio,
                   greaterThanOrEqualTo(0.95),
-                  reason: '${spec.label} (s=0) squashed vertically: $heightRatio',
+                  reason:
+                      '${spec.label} (s=0) squashed vertically: $heightRatio',
                 );
               } else {
                 expect(
                   hausdorffToCurve,
                   lessThan(1.25),
-                  reason: '${spec.label} (s=$streamline) hausdorffToCurve=$hausdorffToCurve',
+                  reason:
+                      '${spec.label} (s=$streamline) hausdorffToCurve=$hausdorffToCurve',
                 );
                 expect(
                   widthRatio,
                   greaterThanOrEqualTo(0.90),
-                  reason: '${spec.label} (s=$streamline) squashed horizontally: $widthRatio',
+                  reason:
+                      '${spec.label} (s=$streamline) squashed horizontally: $widthRatio',
                 );
                 expect(
                   heightRatio,
                   greaterThanOrEqualTo(0.90),
-                  reason: '${spec.label} (s=$streamline) squashed vertically: $heightRatio',
+                  reason:
+                      '${spec.label} (s=$streamline) squashed vertically: $heightRatio',
                 );
               }
             }
@@ -756,12 +777,14 @@ void main() {
                 expect(
                   stability.maxCuspNeighborhoodJump,
                   lessThan(0.60),
-                  reason: 'cusp neighborhood jumped: ${stability.maxCuspNeighborhoodJump}',
+                  reason:
+                      'cusp neighborhood jumped: ${stability.maxCuspNeighborhoodJump}',
                 );
                 expect(
                   stability.maxEarlyCenterlineJump,
                   lessThan(0.50),
-                  reason: 'early centerline jumped: ${stability.worstJumpReason}',
+                  reason:
+                      'early centerline jumped: ${stability.worstJumpReason}',
                 );
                 expect(
                   stability.maxEarlyPolygonJump,
@@ -771,12 +794,14 @@ void main() {
                 expect(
                   geom.leftRightBowties,
                   equals(0),
-                  reason: 'left/right bowtie around cusp (h=$height, cusp=$cuspDeg°)',
+                  reason:
+                      'left/right bowtie around cusp (h=$height, cusp=$cuspDeg°)',
                 );
                 expect(
                   geom.swallowtailReversals,
                   equals(0),
-                  reason: 'swallowtail cusp foldback (h=$height, cusp=$cuspDeg°)',
+                  reason:
+                      'swallowtail cusp foldback (h=$height, cusp=$cuspDeg°)',
                 );
                 expect(
                   geom.maxConsecutiveFlipCount,
@@ -786,7 +811,8 @@ void main() {
                 expect(
                   geom.maxPolygonSpike,
                   lessThan(style.baseWidth * 1.15),
-                  reason: 'outline spike detected around cusp: ${geom.maxPolygonSpike}',
+                  reason:
+                      'outline spike detected around cusp: ${geom.maxPolygonSpike}',
                 );
               }
             }
@@ -795,47 +821,197 @@ void main() {
       }
     }
 
-    test(
-      'stylus starting near 0.50 pressure then ramping must NOT cause retroactive width jump on cursive "a" in StrokeSession',
-      () {
+    test('stylus starting near 0.50 pressure then ramping must NOT cause retroactive width jump on cursive "a" in StrokeSession', () {
+      final controller = CanvasController();
+      addTearDown(controller.dispose);
+
+      const toolState = EditorToolState(
+        activeMode: EditorActiveMode.fountainPen,
+        penWidth: 3.0,
+        smoothing: 0.35,
+        streamline: 0.0,
+        pressureSensitivity: 0.80,
+        simulatePressure: true,
+        scribbleToEraseEnabled: false,
+        holdToShapeEnabled: false,
+      );
+
+      final baseA = _CursiveGenerator.cursiveA(
+        height: 18.0,
+        width: 13.0,
+        varyingPressure: false,
+      );
+      final raw = <StrokePoint>[
+        for (var i = 0; i < baseA.length; i++)
+          baseA[i].copyWith(pressure: i < 7 ? 0.50 : 0.88),
+      ];
+
+      controller.startPointer(
+        pointerId: 1,
+        pagePos: raw.first.position,
+        pressure: raw.first.pressure,
+        hasHardwarePressure: true,
+        tiltX: 0,
+        tiltY: 0,
+        timestampMicros: raw.first.timestampMicros,
+        kind: ui.PointerDeviceKind.stylus,
+        toolState: toolState,
+      );
+
+      StrokeOutline? prevOutline;
+      var maxJumpOnLatchTransition = 0.0;
+      for (var i = 1; i < raw.length; i++) {
+        final p = raw[i];
+        controller.updatePointer(
+          pointerId: 1,
+          pagePos: p.position,
+          pressure: p.pressure,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: p.timestampMicros,
+          kind: ui.PointerDeviceKind.stylus,
+        );
+        final cur = StrokeOutlineBuilder.build(
+          controller.activePoints,
+          controller.activeStyle!,
+        );
+        if (i == 7 && prevOutline != null && prevOutline.polygon.length >= 6) {
+          final checkLen = math.min(
+            10,
+            math.min(prevOutline.polygon.length, cur.polygon.length),
+          );
+          for (var k = 0; k < checkLen; k++) {
+            final d = prevOutline.polygon[k].distanceTo(cur.polygon[k]);
+            if (d > maxJumpOnLatchTransition) maxJumpOnLatchTransition = d;
+          }
+        }
+        prevOutline = cur;
+      }
+
+      // ignore: avoid_print
+      print(
+        '[a stylus pre-latch transition] frame 6->7 startPolyMaxShift='
+        '${maxJumpOnLatchTransition.toStringAsFixed(3)}px',
+      );
+
+      expect(maxJumpOnLatchTransition, lessThan(0.20));
+
+      controller.endPointer(
+        pointerId: 1,
+        pagePos: raw.last.position,
+        pressure: 0.0,
+        tiltX: 0,
+        tiltY: 0,
+        timestampMicros: raw.last.timestampMicros + 4000,
+      );
+      expect(controller.document.strokeCount, equals(1));
+    });
+
+    test('tight cursive letters e, o, m, n preserve geometry, temporal stability, and clean ribbons', () {
+      const style = StrokeStyle(
+        toolType: InkToolType.fountainPen,
+        colorArgb: 0xFF1A1D24,
+        baseWidth: 2.6,
+        smoothing: 0.35,
+        streamline: 0.0,
+        pressureSensitivity: 0.72,
+      );
+
+      final letters = <String, List<StrokePoint>>{
+        'e-14px': _CursiveGenerator.cursiveE(height: 14.0, width: 10.0),
+        'o-12px': _CursiveGenerator.cursiveO(height: 12.0, width: 10.0),
+        'm-14px': _CursiveGenerator.cursiveHumps(humps: 3, height: 14.0),
+        'n-14px': _CursiveGenerator.cursiveHumps(humps: 2, height: 14.0),
+      };
+
+      for (final entry in letters.entries) {
+        final raw = entry.value;
+        final stability = _measureTemporalStability(
+          raw,
+          style,
+          hasHardwarePressure: true,
+        );
+        final filter = StrokeInputFilter(
+          style: style,
+          hasHardwarePressure: true,
+        );
+        final accepted = <StrokePoint>[];
+        for (var i = 0; i < raw.length; i++) {
+          final pt = filter.push(raw[i], forceAccept: i == 0);
+          if (pt != null) accepted.add(pt);
+        }
+        final geom = _analyzeRibbonGeometry(accepted, style);
+        final outline = StrokeOutlineBuilder.build(accepted, style);
+        final hausdorff = _hausdorff(outline.centerline, <Vec2>[
+          for (final p in raw) p.position,
+        ]);
+
+        // ignore: avoid_print
+        print(
+          '[letter ${entry.key}] hausdorff=${hausdorff.toStringAsFixed(3)}px, '
+          'earlyCenterJump=${stability.maxEarlyCenterlineJump.toStringAsFixed(3)}px, '
+          'earlyPolyJump=${stability.maxEarlyPolygonJump.toStringAsFixed(3)}px, '
+          'bowties=${geom.leftRightBowties}, '
+          'swallowtails=${geom.swallowtailReversals}, '
+          'normalFlips=${geom.maxConsecutiveFlipCount}, '
+          'maxSpike=${geom.maxPolygonSpike.toStringAsFixed(3)}px',
+        );
+
+        expect(hausdorff, lessThan(0.55), reason: '${entry.key} hausdorff');
+        expect(stability.maxSettledJump, lessThan(1e-9));
+        expect(stability.maxEarlyCenterlineJump, lessThan(0.50));
+        expect(stability.maxEarlyPolygonJump, lessThan(0.75));
+        expect(
+          geom.leftRightBowties,
+          equals(0),
+          reason: '${entry.key} bowties',
+        );
+        expect(
+          geom.swallowtailReversals,
+          equals(0),
+          reason: '${entry.key} swallowtails',
+        );
+      }
+    });
+
+    test('CanvasController + StrokeSession end-to-end cursive "a" with streamline > 0 has no PointerUp shift', () {
+      for (final streamline in const <double>[0.0, 0.35]) {
         final controller = CanvasController();
         addTearDown(controller.dispose);
 
-        const toolState = EditorToolState(
+        final toolState = EditorToolState(
           activeMode: EditorActiveMode.fountainPen,
-          penWidth: 3.0,
+          penWidth: 2.8,
           smoothing: 0.35,
-          streamline: 0.0,
-          pressureSensitivity: 0.80,
-          simulatePressure: true,
+          streamline: streamline,
+          pressureSensitivity: 0.72,
           scribbleToEraseEnabled: false,
-          holdToShapeEnabled: false,
+          holdToShapeEnabled: true,
         );
 
-        final baseA = _CursiveGenerator.cursiveA(
-          height: 18.0,
-          width: 13.0,
-          varyingPressure: false,
+        // Fast cursive 'a' with brisk exit tail (so One-Euro filter lags > 2px
+        // behind the raw pointer on lift-off when streamline > 0).
+        final raw = _CursiveGenerator.cursiveA(
+          height: 22.0,
+          width: 16.0,
+          bowlSamples: 14,
+          stemSamples: 6,
+          tailSamples: 4,
+          varyingPressure: true,
         );
-        final raw = <StrokePoint>[
-          for (var i = 0; i < baseA.length; i++)
-            baseA[i].copyWith(pressure: i < 7 ? 0.50 : 0.88),
-        ];
 
+        final first = raw.first;
         controller.startPointer(
           pointerId: 1,
-          pagePos: raw.first.position,
-          pressure: raw.first.pressure,
+          pagePos: first.position,
+          pressure: first.pressure,
           hasHardwarePressure: true,
           tiltX: 0,
           tiltY: 0,
-          timestampMicros: raw.first.timestampMicros,
+          timestampMicros: first.timestampMicros,
           kind: ui.PointerDeviceKind.stylus,
           toolState: toolState,
         );
-
-        StrokeOutline? prevOutline;
-        var maxJumpOnLatchTransition = 0.0;
         for (var i = 1; i < raw.length; i++) {
           final p = raw[i];
           controller.updatePointer(
@@ -847,335 +1023,197 @@ void main() {
             timestampMicros: p.timestampMicros,
             kind: ui.PointerDeviceKind.stylus,
           );
-          final cur = StrokeOutlineBuilder.build(
-            controller.activePoints,
-            controller.activeStyle!,
-          );
-          if (i == 7 && prevOutline != null && prevOutline.polygon.length >= 6) {
-            final checkLen = math.min(
-              10,
-              math.min(prevOutline.polygon.length, cur.polygon.length),
-            );
-            for (var k = 0; k < checkLen; k++) {
-              final d = prevOutline.polygon[k].distanceTo(cur.polygon[k]);
-              if (d > maxJumpOnLatchTransition) maxJumpOnLatchTransition = d;
-            }
-          }
-          prevOutline = cur;
         }
 
-        // ignore: avoid_print
-        print(
-          '[a stylus pre-latch transition] frame 6->7 startPolyMaxShift='
-          '${maxJumpOnLatchTransition.toStringAsFixed(3)}px',
+        final liveOutlineBeforeUp = StrokeOutlineBuilder.build(
+          controller.activePoints,
+          controller.activeStyle!,
         );
+        final liveCountBeforeUp = controller.activePoints.length;
 
-        expect(maxJumpOnLatchTransition, lessThan(0.20));
-
+        // PointerUp at the exact last raw position (simulating real stylus lift-off).
+        final last = raw.last;
         controller.endPointer(
           pointerId: 1,
-          pagePos: raw.last.position,
+          pagePos: last.position,
           pressure: 0.0,
           tiltX: 0,
           tiltY: 0,
-          timestampMicros: raw.last.timestampMicros + 4000,
+          timestampMicros: last.timestampMicros + 4000,
         );
+
         expect(controller.document.strokeCount, equals(1));
-      },
-    );
-
-    test(
-      'tight cursive letters e, o, m, n preserve geometry, temporal stability, and clean ribbons',
-      () {
-        const style = StrokeStyle(
-          toolType: InkToolType.fountainPen,
-          colorArgb: 0xFF1A1D24,
-          baseWidth: 2.6,
-          smoothing: 0.35,
-          streamline: 0.0,
-          pressureSensitivity: 0.72,
+        final committedStroke = controller.document.strokes.single;
+        final committedOutline = StrokeOutlineBuilder.build(
+          committedStroke.points,
+          committedStroke.style,
         );
 
-        final letters = <String, List<StrokePoint>>{
-          'e-14px': _CursiveGenerator.cursiveE(height: 14.0, width: 10.0),
-          'o-12px': _CursiveGenerator.cursiveO(height: 12.0, width: 10.0),
-          'm-14px': _CursiveGenerator.cursiveHumps(humps: 3, height: 14.0),
-          'n-14px': _CursiveGenerator.cursiveHumps(humps: 2, height: 14.0),
-        };
+        final shiftCenter = _hausdorff(
+          liveOutlineBeforeUp.centerline,
+          committedOutline.centerline,
+        );
+        final shiftPoly = _hausdorff(
+          <Vec2>[
+            ...liveOutlineBeforeUp.polygon,
+            liveOutlineBeforeUp.polygon.first,
+          ],
+          <Vec2>[...committedOutline.polygon, committedOutline.polygon.first],
+        );
 
-        for (final entry in letters.entries) {
-          final raw = entry.value;
-          final stability = _measureTemporalStability(
-            raw,
-            style,
-            hasHardwarePressure: true,
-          );
-          final filter = StrokeInputFilter(
-            style: style,
-            hasHardwarePressure: true,
-          );
-          final accepted = <StrokePoint>[];
-          for (var i = 0; i < raw.length; i++) {
-            final pt = filter.push(raw[i], forceAccept: i == 0);
-            if (pt != null) accepted.add(pt);
-          }
-          final geom = _analyzeRibbonGeometry(accepted, style);
-          final outline = StrokeOutlineBuilder.build(accepted, style);
-          final hausdorff = _hausdorff(
-            outline.centerline,
-            <Vec2>[for (final p in raw) p.position],
-          );
+        // ignore: avoid_print
+        print(
+          '[StrokeSession PointerUp s=$streamline] '
+          'pts=$liveCountBeforeUp->${committedStroke.points.length}, '
+          'centerShift=${shiftCenter.toStringAsFixed(4)}px, '
+          'polyShift=${shiftPoly.toStringAsFixed(4)}px',
+        );
 
-          // ignore: avoid_print
-          print(
-            '[letter ${entry.key}] hausdorff=${hausdorff.toStringAsFixed(3)}px, '
-            'earlyCenterJump=${stability.maxEarlyCenterlineJump.toStringAsFixed(3)}px, '
-            'earlyPolyJump=${stability.maxEarlyPolygonJump.toStringAsFixed(3)}px, '
-            'bowties=${geom.leftRightBowties}, '
-            'swallowtails=${geom.swallowtailReversals}, '
-            'normalFlips=${geom.maxConsecutiveFlipCount}, '
-            'maxSpike=${geom.maxPolygonSpike.toStringAsFixed(3)}px',
-          );
+        expect(shiftCenter, lessThan(0.25));
+        expect(shiftPoly, lessThan(0.35));
+      }
+    });
 
-          expect(hausdorff, lessThan(0.55), reason: '${entry.key} hausdorff');
-          expect(stability.maxSettledJump, lessThan(1e-9));
-          expect(stability.maxEarlyCenterlineJump, lessThan(0.50));
-          expect(stability.maxEarlyPolygonJump, lessThan(0.75));
-          expect(geom.leftRightBowties, equals(0), reason: '${entry.key} bowties');
-          expect(
-            geom.swallowtailReversals,
-            equals(0),
-            reason: '${entry.key} swallowtails',
-          );
-        }
-      },
-    );
+    test('live-vs-committed raster pixel parity on cursive "a" and "C" (maskMismatch == 0)', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const width = 240;
+      const height = 240;
+      const size = ui.Size(240.0, 240.0);
 
-    test(
-      'CanvasController + StrokeSession end-to-end cursive "a" with streamline > 0 has no PointerUp shift',
-      () {
-        for (final streamline in const <double>[0.0, 0.35]) {
-          final controller = CanvasController();
-          addTearDown(controller.dispose);
+      Future<Uint8List> raster(void Function(ui.Canvas c) paint) async {
+        final recorder = ui.PictureRecorder();
+        final canvas = ui.Canvas(
+          recorder,
+          const ui.Rect.fromLTWH(0, 0, 240, 240),
+        );
+        canvas.drawRect(
+          const ui.Rect.fromLTWH(0, 0, 240, 240),
+          ui.Paint()..color = const ui.Color(0xFFFFFFFF),
+        );
+        paint(canvas);
+        final pic = recorder.endRecording();
+        final img = await pic.toImage(width, height);
+        pic.dispose();
+        final bd = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+        img.dispose();
+        return bd!.buffer.asUint8List();
+      }
 
-          final toolState = EditorToolState(
-            activeMode: EditorActiveMode.fountainPen,
-            penWidth: 2.8,
-            smoothing: 0.35,
-            streamline: streamline,
-            pressureSensitivity: 0.72,
-            scribbleToEraseEnabled: false,
-            holdToShapeEnabled: true,
-          );
-
-          // Fast cursive 'a' with brisk exit tail (so One-Euro filter lags > 2px
-          // behind the raw pointer on lift-off when streamline > 0).
-          final raw = _CursiveGenerator.cursiveA(
-            height: 22.0,
-            width: 16.0,
-            bowlSamples: 14,
-            stemSamples: 6,
-            tailSamples: 4,
-            varyingPressure: true,
-          );
-
-          final first = raw.first;
-          controller.startPointer(
-            pointerId: 1,
-            pagePos: first.position,
-            pressure: first.pressure,
-            hasHardwarePressure: true,
-            tiltX: 0,
-            tiltY: 0,
-            timestampMicros: first.timestampMicros,
-            kind: ui.PointerDeviceKind.stylus,
-            toolState: toolState,
-          );
-          for (var i = 1; i < raw.length; i++) {
-            final p = raw[i];
-            controller.updatePointer(
-              pointerId: 1,
-              pagePos: p.position,
-              pressure: p.pressure,
-              tiltX: 0,
-              tiltY: 0,
-              timestampMicros: p.timestampMicros,
-              kind: ui.PointerDeviceKind.stylus,
-            );
-          }
-
-          final liveOutlineBeforeUp = StrokeOutlineBuilder.build(
-            controller.activePoints,
-            controller.activeStyle!,
-          );
-          final liveCountBeforeUp = controller.activePoints.length;
-
-          // PointerUp at the exact last raw position (simulating real stylus lift-off).
-          final last = raw.last;
-          controller.endPointer(
-            pointerId: 1,
-            pagePos: last.position,
-            pressure: 0.0,
-            tiltX: 0,
-            tiltY: 0,
-            timestampMicros: last.timestampMicros + 4000,
-          );
-
-          expect(controller.document.strokeCount, equals(1));
-          final committedStroke = controller.document.strokes.single;
-          final committedOutline = StrokeOutlineBuilder.build(
-            committedStroke.points,
-            committedStroke.style,
-          );
-
-          final shiftCenter = _hausdorff(
-            liveOutlineBeforeUp.centerline,
-            committedOutline.centerline,
-          );
-          final shiftPoly = _hausdorff(
-            <Vec2>[...liveOutlineBeforeUp.polygon, liveOutlineBeforeUp.polygon.first],
-            <Vec2>[...committedOutline.polygon, committedOutline.polygon.first],
-          );
-
-          // ignore: avoid_print
-          print(
-            '[StrokeSession PointerUp s=$streamline] '
-            'pts=$liveCountBeforeUp->${committedStroke.points.length}, '
-            'centerShift=${shiftCenter.toStringAsFixed(4)}px, '
-            'polyShift=${shiftPoly.toStringAsFixed(4)}px',
-          );
-
-          expect(shiftCenter, lessThan(0.25));
-          expect(shiftPoly, lessThan(0.35));
-        }
-      },
-    );
-
-    test(
-      'live-vs-committed raster pixel parity on cursive "a" and "C" (maskMismatch == 0)',
-      () async {
-        TestWidgetsFlutterBinding.ensureInitialized();
-        const width = 240;
-        const height = 240;
-        const size = ui.Size(240.0, 240.0);
-
-        Future<Uint8List> raster(void Function(ui.Canvas c) paint) async {
-          final recorder = ui.PictureRecorder();
-          final canvas = ui.Canvas(
-            recorder,
-            const ui.Rect.fromLTWH(0, 0, 240, 240),
-          );
-          canvas.drawRect(
-            const ui.Rect.fromLTWH(0, 0, 240, 240),
-            ui.Paint()..color = const ui.Color(0xFFFFFFFF),
-          );
-          paint(canvas);
-          final pic = recorder.endRecording();
-          final img = await pic.toImage(width, height);
-          pic.dispose();
-          final bd = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
-          img.dispose();
-          return bd!.buffer.asUint8List();
-        }
-
-        bool isInk(Uint8List d, int i) => 765 - (d[i] + d[i + 1] + d[i + 2]) > 384;
-        int maskMismatch(Uint8List a, Uint8List b) {
-          bool near(Uint8List m, int x, int y) {
-            for (var dy = -1; dy <= 1; dy++) {
-              for (var dx = -1; dx <= 1; dx++) {
-                final xx = x + dx;
-                final yy = y + dy;
-                if (xx < 0 || yy < 0 || xx >= width || yy >= height) continue;
-                if (isInk(m, (yy * width + xx) * 4)) return true;
-              }
-            }
-            return false;
-          }
-          var m = 0;
-          for (var y = 0; y < height; y++) {
-            for (var x = 0; x < width; x++) {
-              final i = (y * width + x) * 4;
-              if (isInk(a, i) && !near(b, x, y)) m++;
-              if (isInk(b, i) && !near(a, x, y)) m++;
+      bool isInk(Uint8List d, int i) =>
+          765 - (d[i] + d[i + 1] + d[i + 2]) > 384;
+      int maskMismatch(Uint8List a, Uint8List b) {
+        bool near(Uint8List m, int x, int y) {
+          for (var dy = -1; dy <= 1; dy++) {
+            for (var dx = -1; dx <= 1; dx++) {
+              final xx = x + dx;
+              final yy = y + dy;
+              if (xx < 0 || yy < 0 || xx >= width || yy >= height) continue;
+              if (isInk(m, (yy * width + xx) * 4)) return true;
             }
           }
-          return m;
+          return false;
         }
 
-        final cases = <({String name, List<StrokePoint> pts, double s})>[
-          (name: 'cursive-a s=0.0', pts: _CursiveGenerator.cursiveA(height: 22.0, width: 16.0), s: 0.0),
-          (name: 'cursive-a s=0.35', pts: _CursiveGenerator.cursiveA(height: 22.0, width: 16.0), s: 0.35),
-          (name: 'cursive-C s=0.0', pts: _CursiveGenerator.cursiveC(height: 20.0, width: 14.0), s: 0.0),
-          (name: 'cursive-C s=0.35', pts: _CursiveGenerator.cursiveC(height: 20.0, width: 14.0), s: 0.35),
-        ];
-
-        for (final c in cases) {
-          final controller = CanvasController(pageWidth: 240, pageHeight: 240);
-          addTearDown(controller.dispose);
-          final toolState = EditorToolState(
-            activeMode: EditorActiveMode.fountainPen,
-            penWidth: 2.8,
-            penColorArgb: 0xFF1A1D24,
-            penColorFollowsTheme: false,
-            smoothing: 0.35,
-            streamline: c.s,
-            pressureSensitivity: 0.72,
-            scribbleToEraseEnabled: false,
-            holdToShapeEnabled: false,
-          );
-          final first = c.pts.first;
-          controller.startPointer(
-            pointerId: 1,
-            pagePos: first.position,
-            pressure: first.pressure,
-            hasHardwarePressure: true,
-            tiltX: 0,
-            tiltY: 0,
-            timestampMicros: first.timestampMicros,
-            kind: ui.PointerDeviceKind.stylus,
-            toolState: toolState,
-          );
-          for (var i = 1; i < c.pts.length; i++) {
-            final p = c.pts[i];
-            controller.updatePointer(
-              pointerId: 1,
-              pagePos: p.position,
-              pressure: p.pressure,
-              tiltX: 0,
-              tiltY: 0,
-              timestampMicros: p.timestampMicros,
-              kind: ui.PointerDeviceKind.stylus,
-            );
+        var m = 0;
+        for (var y = 0; y < height; y++) {
+          for (var x = 0; x < width; x++) {
+            final i = (y * width + x) * 4;
+            if (isInk(a, i) && !near(b, x, y)) m++;
+            if (isInk(b, i) && !near(a, x, y)) m++;
           }
-          final liveBytes = await raster((canvas) {
-            ActiveOverlayPainter(
-              controller: controller,
-              isDarkBackground: false,
-              includeHighlighter: false,
-            ).paint(canvas, size);
-          });
-          final last = c.pts.last;
-          controller.endPointer(
+        }
+        return m;
+      }
+
+      final cases = <({String name, List<StrokePoint> pts, double s})>[
+        (
+          name: 'cursive-a s=0.0',
+          pts: _CursiveGenerator.cursiveA(height: 22.0, width: 16.0),
+          s: 0.0,
+        ),
+        (
+          name: 'cursive-a s=0.35',
+          pts: _CursiveGenerator.cursiveA(height: 22.0, width: 16.0),
+          s: 0.35,
+        ),
+        (
+          name: 'cursive-C s=0.0',
+          pts: _CursiveGenerator.cursiveC(height: 20.0, width: 14.0),
+          s: 0.0,
+        ),
+        (
+          name: 'cursive-C s=0.35',
+          pts: _CursiveGenerator.cursiveC(height: 20.0, width: 14.0),
+          s: 0.35,
+        ),
+      ];
+
+      for (final c in cases) {
+        final controller = CanvasController(pageWidth: 240, pageHeight: 240);
+        addTearDown(controller.dispose);
+        final toolState = EditorToolState(
+          activeMode: EditorActiveMode.fountainPen,
+          penWidth: 2.8,
+          penColorArgb: 0xFF1A1D24,
+          penColorFollowsTheme: false,
+          smoothing: 0.35,
+          streamline: c.s,
+          pressureSensitivity: 0.72,
+          scribbleToEraseEnabled: false,
+          holdToShapeEnabled: false,
+        );
+        final first = c.pts.first;
+        controller.startPointer(
+          pointerId: 1,
+          pagePos: first.position,
+          pressure: first.pressure,
+          hasHardwarePressure: true,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: first.timestampMicros,
+          kind: ui.PointerDeviceKind.stylus,
+          toolState: toolState,
+        );
+        for (var i = 1; i < c.pts.length; i++) {
+          final p = c.pts[i];
+          controller.updatePointer(
             pointerId: 1,
-            pagePos: last.position,
-            pressure: 0.0,
+            pagePos: p.position,
+            pressure: p.pressure,
             tiltX: 0,
             tiltY: 0,
-            timestampMicros: last.timestampMicros + 4000,
+            timestampMicros: p.timestampMicros,
+            kind: ui.PointerDeviceKind.stylus,
           );
-          final committedBytes = await raster((canvas) {
-            CommittedInkPainter(
-              controller: controller,
-              isDarkBackground: false,
-              layer: CommittedInkLayer.pensOnly,
-            ).paint(canvas, size);
-          });
-          final mm = maskMismatch(liveBytes, committedBytes);
-          // ignore: avoid_print
-          print('[cursive raster parity] ${c.name}: maskMismatch=$mm');
-          expect(mm, equals(0), reason: '${c.name} live vs committed mismatch');
         }
-      },
-    );
+        final liveBytes = await raster((canvas) {
+          ActiveOverlayPainter(
+            controller: controller,
+            isDarkBackground: false,
+            includeHighlighter: false,
+          ).paint(canvas, size);
+        });
+        final last = c.pts.last;
+        controller.endPointer(
+          pointerId: 1,
+          pagePos: last.position,
+          pressure: 0.0,
+          tiltX: 0,
+          tiltY: 0,
+          timestampMicros: last.timestampMicros + 4000,
+        );
+        final committedBytes = await raster((canvas) {
+          CommittedInkPainter(
+            controller: controller,
+            isDarkBackground: false,
+            layer: CommittedInkLayer.pensOnly,
+          ).paint(canvas, size);
+        });
+        final mm = maskMismatch(liveBytes, committedBytes);
+        // ignore: avoid_print
+        print('[cursive raster parity] ${c.name}: maskMismatch=$mm');
+        expect(mm, equals(0), reason: '${c.name} live vs committed mismatch');
+      }
+    });
   });
 }

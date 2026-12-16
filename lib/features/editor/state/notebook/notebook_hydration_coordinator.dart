@@ -152,8 +152,9 @@ final class NotebookHydrationCoordinator {
       );
     }
 
-    final savedPageIndex =
-        await repository.storage.loadLastOpenedPageIndex(notebookId);
+    final savedPageIndex = await repository.storage.loadLastOpenedPageIndex(
+      notebookId,
+    );
 
     return LoadedNotebookStubs(
       title: notebook?.title,
@@ -192,7 +193,8 @@ final class NotebookHydrationCoordinator {
     if (existing != null) return existing;
 
     final record = _pageRecordsById[page.id];
-    final inkRelPath = record?.inkFileRelPath ??
+    final inkRelPath =
+        record?.inkFileRelPath ??
         page.inkFileRelPath ??
         PageStorageService.relativeInkPath(notebookId, page.id);
 
@@ -200,8 +202,9 @@ final class NotebookHydrationCoordinator {
       try {
         final strokesFuture = () async {
           try {
-            return await repository.storage
-                .loadPageStrokesWithRecovery(inkRelPath);
+            return await repository.storage.loadPageStrokesWithRecovery(
+              inkRelPath,
+            );
           } catch (e) {
             debugPrint('Page stroke hydration error (${page.id}): $e');
             return const PageInkLoadResult(strokes: <Stroke>[]);

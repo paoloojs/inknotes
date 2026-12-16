@@ -255,10 +255,12 @@ class _AnimatedSpeedDialPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final surfaceBg = isDark ? const Color(0xFF1E2635) : Colors.white;
-    final borderColor =
-        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final labelColor =
-        isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
+    final borderColor = isDark
+        ? const Color(0xFF334155)
+        : const Color(0xFFE2E8F0);
+    final labelColor = isDark
+        ? const Color(0xFFF1F5F9)
+        : const Color(0xFF0F172A);
 
     final t = animation.value.clamp(0.0, 1.0);
     final scale = 0.88 + 0.12 * t;
@@ -274,8 +276,7 @@ class _AnimatedSpeedDialPill extends StatelessWidget {
           child: Material(
             color: surfaceBg,
             elevation: 4,
-            shadowColor:
-                Colors.black.withValues(alpha: isDark ? 0.45 : 0.16),
+            shadowColor: Colors.black.withValues(alpha: isDark ? 0.45 : 0.16),
             borderRadius: BorderRadius.circular(24),
             child: InkWell(
               key: pillKey,

@@ -32,10 +32,7 @@ abstract interface class EraserStrategy {
 /// Whole-stroke eraser (v1): removes any stroke whose geometry intersects the
 /// eraser trail capsule (`from -> to` inflated by [radius]).
 final class StrokeEraser implements EraserStrategy {
-  const StrokeEraser({
-    this.radius = 10.0,
-    this.eraseHighlightersOnly = false,
-  });
+  const StrokeEraser({this.radius = 10.0, this.eraseHighlightersOnly = false});
 
   @override
   final double radius;

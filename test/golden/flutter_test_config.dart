@@ -20,12 +20,9 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
 
 Future<void> _loadGoldenFonts() async {
   // 1. Always load the bundled STEM math font declared in pubspec.yaml.
-  await _loadFontFamilyFromFiles(
-    'InkNotesMath',
-    <File>[
-      _resolveRepoAsset('assets/fonts/STIXTwoMath-Regular.ttf'),
-    ],
-  );
+  await _loadFontFamilyFromFiles('InkNotesMath', <File>[
+    _resolveRepoAsset('assets/fonts/STIXTwoMath-Regular.ttf'),
+  ]);
 
   // 2. Load Flutter SDK's bundled Roboto & MaterialIcons if accessible on disk
   //    (falls back gracefully when absent so tests remain 100% deterministic
@@ -33,25 +30,19 @@ Future<void> _loadGoldenFonts() async {
   final materialFontsDir = _findFlutterMaterialFontsDir();
   if (materialFontsDir == null) return;
 
-  await _loadFontFamilyFromFiles(
-    'Roboto',
-    <File>[
-      File(p.join(materialFontsDir.path, 'roboto-regular.ttf')),
-      File(p.join(materialFontsDir.path, 'roboto-medium.ttf')),
-      File(p.join(materialFontsDir.path, 'roboto-bold.ttf')),
-      File(p.join(materialFontsDir.path, 'roboto-light.ttf')),
-      File(p.join(materialFontsDir.path, 'roboto-italic.ttf')),
-      File(p.join(materialFontsDir.path, 'roboto-bolditalic.ttf')),
-      File(p.join(materialFontsDir.path, 'roboto-mediumitalic.ttf')),
-    ],
-  );
+  await _loadFontFamilyFromFiles('Roboto', <File>[
+    File(p.join(materialFontsDir.path, 'roboto-regular.ttf')),
+    File(p.join(materialFontsDir.path, 'roboto-medium.ttf')),
+    File(p.join(materialFontsDir.path, 'roboto-bold.ttf')),
+    File(p.join(materialFontsDir.path, 'roboto-light.ttf')),
+    File(p.join(materialFontsDir.path, 'roboto-italic.ttf')),
+    File(p.join(materialFontsDir.path, 'roboto-bolditalic.ttf')),
+    File(p.join(materialFontsDir.path, 'roboto-mediumitalic.ttf')),
+  ]);
 
-  await _loadFontFamilyFromFiles(
-    'MaterialIcons',
-    <File>[
-      File(p.join(materialFontsDir.path, 'materialicons-regular.otf')),
-    ],
-  );
+  await _loadFontFamilyFromFiles('MaterialIcons', <File>[
+    File(p.join(materialFontsDir.path, 'materialicons-regular.otf')),
+  ]);
 }
 
 File _resolveRepoAsset(String relativePosixPath) {
@@ -82,11 +73,11 @@ Directory? _findFlutterMaterialFontsDir() {
   var dir = File(Platform.resolvedExecutable).parent;
   for (var i = 0; i < 8; i++) {
     candidates.add(
-      Directory(p.join(dir.path, 'bin', 'cache', 'artifacts', 'material_fonts')),
+      Directory(
+        p.join(dir.path, 'bin', 'cache', 'artifacts', 'material_fonts'),
+      ),
     );
-    candidates.add(
-      Directory(p.join(dir.path, 'artifacts', 'material_fonts')),
-    );
+    candidates.add(Directory(p.join(dir.path, 'artifacts', 'material_fonts')));
     final parent = dir.parent;
     if (parent.path == dir.path) break;
     dir = parent;
@@ -98,10 +89,7 @@ Directory? _findFlutterMaterialFontsDir() {
   return null;
 }
 
-Future<void> _loadFontFamilyFromFiles(
-  String family,
-  List<File> files,
-) async {
+Future<void> _loadFontFamilyFromFiles(String family, List<File> files) async {
   final existing = <File>[
     for (final file in files)
       if (file.existsSync()) file,
