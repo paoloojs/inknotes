@@ -299,6 +299,40 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
     return false;
   }
 
+  static const List<String> _transientHttpExceptionPatterns = <String>[
+    'connection abort',
+    'connection reset',
+    'connection closed',
+    'broken pipe',
+  ];
+
+  /// Returns `true` when [error] is a transient [HttpException] caused by an
+  /// abrupt socket or connection drop (for example, Android's
+  /// `HttpException: Software caused connection abort`).
+  static bool isTransientHttpException(HttpException error) {
+    final messageLower = error.message.toLowerCase();
+    for (final pattern in _transientHttpExceptionPatterns) {
+      if (messageLower.contains(pattern)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Returns `true` when [error] is a transient transport or TLS handshake
+  /// failure that is safe to retry for idempotent Google Drive requests.
+  static bool isRetryableNetworkException(Object error) {
+    if (error is SocketException ||
+        error is TimeoutException ||
+        error is HandshakeException) {
+      return true;
+    }
+    if (error is HttpException) {
+      return isTransientHttpException(error);
+    }
+    return false;
+  }
+
   static bool _isTransientHttpStatus(int statusCode, Uint8List body) {
     if (statusCode == _statusTooManyRequests ||
         statusCode == HttpStatus.internalServerError ||
@@ -428,7 +462,10 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
           headers: headers,
           body: body,
         );
-      } on SocketException catch (e) {
+      } on Object catch (e) {
+        if (!isRetryableNetworkException(e)) {
+          rethrow;
+        }
         if (!allowSocketRetry || retryAttempt >= maxRetries) {
           _logger.log(
             'Google Drive $method ${_safeLogUri(uri)} failed with '
@@ -444,26 +481,6 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
           'Google Drive $method ${_safeLogUri(uri)} hit transient '
           '${e.runtimeType}; retrying ($retryAttempt/$maxRetries) in '
           '${delay.inMilliseconds}ms.',
-          level: LogLevel.warn,
-          source: _logSource,
-        );
-        await _delayFn(delay);
-        continue;
-      } on TimeoutException catch (e) {
-        if (!allowSocketRetry || retryAttempt >= maxRetries) {
-          _logger.log(
-            'Google Drive $method ${_safeLogUri(uri)} failed with '
-            '${e.runtimeType} after $retryAttempt retries.',
-            level: LogLevel.error,
-            source: _logSource,
-          );
-          rethrow;
-        }
-        final delay = _computeRetryDelay(retryAttempt);
-        retryAttempt++;
-        _logger.log(
-          'Google Drive $method ${_safeLogUri(uri)} timed out; retrying '
-          '($retryAttempt/$maxRetries) in ${delay.inMilliseconds}ms.',
           level: LogLevel.warn,
           source: _logSource,
         );
