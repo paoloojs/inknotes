@@ -72,7 +72,7 @@ jobs:
           rm -f "${report_file}"
 
           test_exit=0
-          flutter test --coverage --reporter=expanded --file-reporter="json:${report_file}" || test_exit=$?
+          flutter test --exclude-tags golden --coverage --reporter=expanded --file-reporter="json:${report_file}" || test_exit=$?
 
           python3 - "${report_file}" "${test_exit}" "${FLUTTER_VERSION:-unknown}" "${GITHUB_STEP_SUMMARY:-}" <<'PY'
           import json
@@ -258,6 +258,9 @@ jobs:
 
       - name: Run full test suite
         run: flutter test
+
+      - name: Run golden visual regression tests (Windows canonical baselines)
+        run: flutter test --tags golden
 
       - name: Run ink regression tests (T0–T5)
         shell: pwsh

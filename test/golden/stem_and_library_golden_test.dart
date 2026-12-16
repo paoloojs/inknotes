@@ -9,6 +9,11 @@ library;
 //   - LibraryScreen empty state (Locale('en'), AppTheme.light(), zero DB I/O)
 //   - NotebookCard with deterministic date, title, page count, and cover color
 //
+// Canonical baseline platform: Windows (DirectWrite font rasterization).
+// Linux/Ubuntu CI excludes the `golden` tag (`--exclude-tags golden`) to avoid
+// cross-OS DirectWrite vs. FreeType anti-aliasing mismatches, while Windows CI
+// enforces the full golden suite (`flutter test --tags golden`).
+//
 // To regenerate golden PNG baselines on Windows after an intentional visual
 // change, run:
 //   flutter test --update-goldens test/golden/
