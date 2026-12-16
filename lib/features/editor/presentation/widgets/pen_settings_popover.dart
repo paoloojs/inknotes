@@ -3,12 +3,13 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/ink_engine/ink_engine.dart';
+import '../../../../core/widgets/custom_color_picker_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../rendering/stroke_renderer.dart';
 import '../../state/editor_providers.dart';
-import 'hsv_color_picker_dialog.dart';
+import 'popover_stepper_slider.dart';
 
 /// Dark floating popover for configuring one of the 3 independent toolbar pens
 /// (`Pen 1` / `Pen 2` / `Pen 3`) with a live sinusoidal preview, pen type cards,

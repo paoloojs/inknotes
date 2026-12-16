@@ -1,13 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/ink_engine/ink_engine.dart';
+import '../../../../core/widgets/custom_color_picker_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/page_objects.dart';
 import '../../rendering/shape_object_painter.dart';
 import '../../state/editor_providers.dart';
-import 'hsv_color_picker_dialog.dart';
+import 'popover_stepper_slider.dart';
 
 /// Complete dark floating popover for the extended 2D/3D STEM Shapes tool:
 /// - Live shape preview reflecting shape, border style, border width, border

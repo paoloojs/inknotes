@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/ink_engine/ink_engine.dart';
+import '../../../../core/widgets/custom_color_picker_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/page_objects.dart';
-import 'hsv_color_picker_dialog.dart';
+import 'popover_stepper_slider.dart';
 
 enum _ShapeBarSubPopover { none, borderColor, borderWidth, fillColor }
 

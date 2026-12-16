@@ -2,14 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
 
-export '../../../../core/widgets/custom_color_picker_dialog.dart'
-    show
-        ColorPickerResult,
-        RainbowWheelButton,
-        adaptiveForegroundOnColor,
-        showCustomColorPickerDialog,
-        showHsvColorPickerDialog;
-
 /// Reusable dark-popover slider row with numeric readout, `-`/`+` stepper
 /// buttons, and optional informational tooltip icon.
 class PopoverStepperSlider extends StatelessWidget {
