@@ -1450,5 +1450,83 @@
   "internalLinkBrokenInvalidTarget": "This internal link has no valid target.",
 
   "settingsLockScrollAxisTitle": "Cardinal scroll lock at fit zoom",
-  "settingsLockScrollAxisSub": "Lock panning to horizontal or vertical directions when fitted to screen; free 360° pan resumes when zoomed in."
+  "settingsLockScrollAxisSub": "Lock panning to horizontal or vertical directions when fitted to screen; free 360° pan resumes when zoomed in.",
+
+  "notebookImportedBadge": "Imported",
+  "@notebookImportedBadge": {
+    "description": "Badge shown on library notebooks imported as a duplicate copy from an .inkpack archive."
+  },
+  "pageConflictBadge": "Conflict",
+  "@pageConflictBadge": {
+    "description": "Short badge shown on pages created as non-destructive 3-way sync conflict copies."
+  },
+  "pageConflictLabelWithTitle": "Conflict — {title}",
+  "@pageConflictLabelWithTitle": {
+    "description": "Formatted outline or page heading for a sync conflict copy that has an original outline title.",
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "pageConflictLabelPage": "Conflict — Page {pageNumber}",
+  "@pageConflictLabelPage": {
+    "description": "Formatted outline or page heading for an untitled sync conflict copy referencing its 1-based page number.",
+    "placeholders": {
+      "pageNumber": {"type": "int"}
+    }
+  },
+  "inkpackCollisionDialogTitle": "Existing notebooks found",
+  "@inkpackCollisionDialogTitle": {
+    "description": "Title of the dialog asking how to handle colliding notebooks when importing an .inkpack archive."
+  },
+  "inkpackCollisionDialogSubtitle": "{count, plural, =1{1 notebook in this archive already exists in your library. Choose how to handle it:} other{{count} notebooks in this archive already exist in your library. Choose how to handle them:}}",
+  "@inkpackCollisionDialogSubtitle": {
+    "description": "Subtitle describing how many notebooks in the .inkpack archive collide with local notebooks.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "inkpackCollisionApplyAllLabel": "Apply to all",
+  "@inkpackCollisionApplyAllLabel": {
+    "description": "Label above quick buttons that apply the same collision policy to all colliding notebooks."
+  },
+  "inkpackCollisionActionSkip": "Skip",
+  "@inkpackCollisionActionSkip": {
+    "description": "Collision policy option to skip importing a colliding notebook and keep the local version untouched."
+  },
+  "inkpackCollisionActionOverwrite": "Overwrite",
+  "@inkpackCollisionActionOverwrite": {
+    "description": "Collision policy option to replace the local notebook with the version from the .inkpack archive."
+  },
+  "inkpackCollisionActionCopy": "Import as copy",
+  "@inkpackCollisionActionCopy": {
+    "description": "Collision policy option to import the archive notebook as a separate copy alongside the local notebook."
+  },
+  "inkpackCollisionIncomingMeta": "Archive: {pages, plural, =1{1 page} other{{pages} pages}}",
+  "@inkpackCollisionIncomingMeta": {
+    "description": "Page count metadata for the incoming notebook inside an .inkpack archive.",
+    "placeholders": {
+      "pages": {"type": "int"}
+    }
+  },
+  "inkpackCollisionExistingMeta": "Local: \"{title}\" ({pages, plural, =1{1 page} other{{pages} pages}})",
+  "@inkpackCollisionExistingMeta": {
+    "description": "Existing local notebook title and page count shown next to an incoming colliding notebook.",
+    "placeholders": {
+      "title": {"type": "String"},
+      "pages": {"type": "int"}
+    }
+  },
+  "inkpackCollisionConfirmButton": "Continue import",
+  "@inkpackCollisionConfirmButton": {
+    "description": "Primary confirmation button in the .inkpack collision resolution dialog."
+  },
+  "syncImportSuccessWithSkipped": "Imported {notebooks} notebook(s) ({pages} page(s)), skipped {skipped}",
+  "@syncImportSuccessWithSkipped": {
+    "description": "Feedback shown after importing an .inkpack archive when one or more colliding notebooks were skipped.",
+    "placeholders": {
+      "notebooks": {"type": "int"},
+      "pages": {"type": "int"},
+      "skipped": {"type": "int"}
+    }
+  }
 }

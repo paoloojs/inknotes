@@ -331,6 +331,7 @@ abstract final class PdfObjectsRenderer {
     required PdfFont? labelFont,
     PdfFont? subtitleFont,
     required bool isDarkSurface,
+    String Function(int pageNumber)? pageLabelBuilder,
   }) {
     if (!size.x.isFinite ||
         !size.y.isFinite ||
@@ -434,16 +435,22 @@ abstract final class PdfObjectsRenderer {
     // 4. Sanitized primary label (+ optional subtle cross-notebook subtitle).
     final availW = size.x - textLeft - padX;
     if (labelFont != null && availW >= 6.0 && size.y >= 8.0) {
-      final rawLabel = formatInternalLinkPdfLabel(link);
+      final rawLabel = formatInternalLinkPdfLabel(
+        link,
+        pageLabelBuilder: pageLabelBuilder,
+      );
       var cleanLabel = PdfLatexRenderer.sanitizeWinAnsi(rawLabel).trim();
       if (cleanLabel.isEmpty) {
         final pageIdx = link.targetPageIndex;
         cleanLabel = (pageIdx != null && pageIdx >= 0)
-            ? 'Page ${pageIdx + 1}'
+            ? (pageLabelBuilder?.call(pageIdx + 1) ?? 'p. ${pageIdx + 1}')
             : 'Link';
       }
 
-      final rawSubtitle = formatInternalLinkPdfSubtitle(link);
+      final rawSubtitle = formatInternalLinkPdfSubtitle(
+        link,
+        pageLabelBuilder: pageLabelBuilder,
+      );
       final cleanSubtitle = rawSubtitle == null
           ? ''
           : PdfLatexRenderer.sanitizeWinAnsi(rawSubtitle).trim();

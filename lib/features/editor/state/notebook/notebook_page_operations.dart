@@ -180,6 +180,8 @@ abstract final class NotebookPageOperations {
       rotationQuarterTurns: source.rotationQuarterTurns,
       isBookmarked: source.isBookmarked,
       outlineTitle: source.outlineTitle,
+      isConflictCopy: source.isConflictCopy,
+      conflictSourcePageIndex: source.conflictSourcePageIndex,
       initialStrokes: copiedStrokes,
       initialObjects: copiedObjects,
       cacheBudget: cacheBudget,
@@ -226,6 +228,8 @@ abstract final class NotebookPageOperations {
           rotationQuarterTurns: source.rotationQuarterTurns,
           isBookmarked: source.isBookmarked,
           outlineTitle: source.outlineTitle,
+          isConflictCopy: source.isConflictCopy,
+          conflictSourcePageIndex: source.conflictSourcePageIndex,
         );
         hydration.runWhileHydrating(copy.id, () {
           copy.isHydrated = false;

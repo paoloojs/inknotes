@@ -595,6 +595,21 @@ class $NotebooksTable extends Notebooks
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _isImportedCopyMeta = const VerificationMeta(
+    'isImportedCopy',
+  );
+  @override
+  late final GeneratedColumn<bool> isImportedCopy = GeneratedColumn<bool>(
+    'is_imported_copy',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_imported_copy" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -640,6 +655,7 @@ class $NotebooksTable extends Notebooks
     sourcePdfRelPath,
     isFavorite,
     isPinned,
+    isImportedCopy,
     createdAt,
     updatedAt,
     deletedAt,
@@ -732,6 +748,15 @@ class $NotebooksTable extends Notebooks
         isPinned.isAcceptableOrUnknown(data['is_pinned']!, _isPinnedMeta),
       );
     }
+    if (data.containsKey('is_imported_copy')) {
+      context.handle(
+        _isImportedCopyMeta,
+        isImportedCopy.isAcceptableOrUnknown(
+          data['is_imported_copy']!,
+          _isImportedCopyMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -803,6 +828,10 @@ class $NotebooksTable extends Notebooks
         DriftSqlType.bool,
         data['${effectivePrefix}is_pinned'],
       )!,
+      isImportedCopy: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_imported_copy'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -835,6 +864,7 @@ class Notebook extends DataClass implements Insertable<Notebook> {
   final String? sourcePdfRelPath;
   final bool isFavorite;
   final bool isPinned;
+  final bool isImportedCopy;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -849,6 +879,7 @@ class Notebook extends DataClass implements Insertable<Notebook> {
     this.sourcePdfRelPath,
     required this.isFavorite,
     required this.isPinned,
+    required this.isImportedCopy,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -870,6 +901,7 @@ class Notebook extends DataClass implements Insertable<Notebook> {
     }
     map['is_favorite'] = Variable<bool>(isFavorite);
     map['is_pinned'] = Variable<bool>(isPinned);
+    map['is_imported_copy'] = Variable<bool>(isImportedCopy);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
@@ -894,6 +926,7 @@ class Notebook extends DataClass implements Insertable<Notebook> {
           : Value(sourcePdfRelPath),
       isFavorite: Value(isFavorite),
       isPinned: Value(isPinned),
+      isImportedCopy: Value(isImportedCopy),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -918,6 +951,7 @@ class Notebook extends DataClass implements Insertable<Notebook> {
       sourcePdfRelPath: serializer.fromJson<String?>(json['sourcePdfRelPath']),
       isFavorite: serializer.fromJson<bool>(json['isFavorite']),
       isPinned: serializer.fromJson<bool>(json['isPinned']),
+      isImportedCopy: serializer.fromJson<bool>(json['isImportedCopy']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -937,6 +971,7 @@ class Notebook extends DataClass implements Insertable<Notebook> {
       'sourcePdfRelPath': serializer.toJson<String?>(sourcePdfRelPath),
       'isFavorite': serializer.toJson<bool>(isFavorite),
       'isPinned': serializer.toJson<bool>(isPinned),
+      'isImportedCopy': serializer.toJson<bool>(isImportedCopy),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -954,6 +989,7 @@ class Notebook extends DataClass implements Insertable<Notebook> {
     Value<String?> sourcePdfRelPath = const Value.absent(),
     bool? isFavorite,
     bool? isPinned,
+    bool? isImportedCopy,
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -970,6 +1006,7 @@ class Notebook extends DataClass implements Insertable<Notebook> {
         : this.sourcePdfRelPath,
     isFavorite: isFavorite ?? this.isFavorite,
     isPinned: isPinned ?? this.isPinned,
+    isImportedCopy: isImportedCopy ?? this.isImportedCopy,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -998,6 +1035,9 @@ class Notebook extends DataClass implements Insertable<Notebook> {
           ? data.isFavorite.value
           : this.isFavorite,
       isPinned: data.isPinned.present ? data.isPinned.value : this.isPinned,
+      isImportedCopy: data.isImportedCopy.present
+          ? data.isImportedCopy.value
+          : this.isImportedCopy,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -1017,6 +1057,7 @@ class Notebook extends DataClass implements Insertable<Notebook> {
           ..write('sourcePdfRelPath: $sourcePdfRelPath, ')
           ..write('isFavorite: $isFavorite, ')
           ..write('isPinned: $isPinned, ')
+          ..write('isImportedCopy: $isImportedCopy, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -1036,6 +1077,7 @@ class Notebook extends DataClass implements Insertable<Notebook> {
     sourcePdfRelPath,
     isFavorite,
     isPinned,
+    isImportedCopy,
     createdAt,
     updatedAt,
     deletedAt,
@@ -1054,6 +1096,7 @@ class Notebook extends DataClass implements Insertable<Notebook> {
           other.sourcePdfRelPath == this.sourcePdfRelPath &&
           other.isFavorite == this.isFavorite &&
           other.isPinned == this.isPinned &&
+          other.isImportedCopy == this.isImportedCopy &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -1070,6 +1113,7 @@ class NotebooksCompanion extends UpdateCompanion<Notebook> {
   final Value<String?> sourcePdfRelPath;
   final Value<bool> isFavorite;
   final Value<bool> isPinned;
+  final Value<bool> isImportedCopy;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -1085,6 +1129,7 @@ class NotebooksCompanion extends UpdateCompanion<Notebook> {
     this.sourcePdfRelPath = const Value.absent(),
     this.isFavorite = const Value.absent(),
     this.isPinned = const Value.absent(),
+    this.isImportedCopy = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -1101,6 +1146,7 @@ class NotebooksCompanion extends UpdateCompanion<Notebook> {
     this.sourcePdfRelPath = const Value.absent(),
     this.isFavorite = const Value.absent(),
     this.isPinned = const Value.absent(),
+    this.isImportedCopy = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
@@ -1120,6 +1166,7 @@ class NotebooksCompanion extends UpdateCompanion<Notebook> {
     Expression<String>? sourcePdfRelPath,
     Expression<bool>? isFavorite,
     Expression<bool>? isPinned,
+    Expression<bool>? isImportedCopy,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -1136,6 +1183,7 @@ class NotebooksCompanion extends UpdateCompanion<Notebook> {
       if (sourcePdfRelPath != null) 'source_pdf_rel_path': sourcePdfRelPath,
       if (isFavorite != null) 'is_favorite': isFavorite,
       if (isPinned != null) 'is_pinned': isPinned,
+      if (isImportedCopy != null) 'is_imported_copy': isImportedCopy,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -1154,6 +1202,7 @@ class NotebooksCompanion extends UpdateCompanion<Notebook> {
     Value<String?>? sourcePdfRelPath,
     Value<bool>? isFavorite,
     Value<bool>? isPinned,
+    Value<bool>? isImportedCopy,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -1170,6 +1219,7 @@ class NotebooksCompanion extends UpdateCompanion<Notebook> {
       sourcePdfRelPath: sourcePdfRelPath ?? this.sourcePdfRelPath,
       isFavorite: isFavorite ?? this.isFavorite,
       isPinned: isPinned ?? this.isPinned,
+      isImportedCopy: isImportedCopy ?? this.isImportedCopy,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -1210,6 +1260,9 @@ class NotebooksCompanion extends UpdateCompanion<Notebook> {
     if (isPinned.present) {
       map['is_pinned'] = Variable<bool>(isPinned.value);
     }
+    if (isImportedCopy.present) {
+      map['is_imported_copy'] = Variable<bool>(isImportedCopy.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1238,6 +1291,7 @@ class NotebooksCompanion extends UpdateCompanion<Notebook> {
           ..write('sourcePdfRelPath: $sourcePdfRelPath, ')
           ..write('isFavorite: $isFavorite, ')
           ..write('isPinned: $isPinned, ')
+          ..write('isImportedCopy: $isImportedCopy, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -2459,6 +2513,7 @@ typedef $$NotebooksTableCreateCompanionBuilder = NotebooksCompanion Function({
   Value<String?> sourcePdfRelPath,
   Value<bool> isFavorite,
   Value<bool> isPinned,
+  Value<bool> isImportedCopy,
   required DateTime createdAt,
   required DateTime updatedAt,
   Value<DateTime?> deletedAt,
@@ -2475,6 +2530,7 @@ typedef $$NotebooksTableUpdateCompanionBuilder = NotebooksCompanion Function({
   Value<String?> sourcePdfRelPath,
   Value<bool> isFavorite,
   Value<bool> isPinned,
+  Value<bool> isImportedCopy,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
@@ -2573,6 +2629,11 @@ class $$NotebooksTableFilterComposer
 
   ColumnFilters<bool> get isPinned => $composableBuilder(
     column: $table.isPinned,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isImportedCopy => $composableBuilder(
+    column: $table.isImportedCopy,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2694,6 +2755,11 @@ class $$NotebooksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isImportedCopy => $composableBuilder(
+    column: $table.isImportedCopy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -2780,6 +2846,11 @@ class $$NotebooksTableAnnotationComposer
 
   GeneratedColumn<bool> get isPinned =>
       $composableBuilder(column: $table.isPinned, builder: (column) => column);
+
+  GeneratedColumn<bool> get isImportedCopy => $composableBuilder(
+    column: $table.isImportedCopy,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -2877,6 +2948,7 @@ class $$NotebooksTableTableManager
                 Value<String?> sourcePdfRelPath = const Value.absent(),
                 Value<bool> isFavorite = const Value.absent(),
                 Value<bool> isPinned = const Value.absent(),
+                Value<bool> isImportedCopy = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -2892,6 +2964,7 @@ class $$NotebooksTableTableManager
                 sourcePdfRelPath: sourcePdfRelPath,
                 isFavorite: isFavorite,
                 isPinned: isPinned,
+                isImportedCopy: isImportedCopy,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -2909,6 +2982,7 @@ class $$NotebooksTableTableManager
                 Value<String?> sourcePdfRelPath = const Value.absent(),
                 Value<bool> isFavorite = const Value.absent(),
                 Value<bool> isPinned = const Value.absent(),
+                Value<bool> isImportedCopy = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -2924,6 +2998,7 @@ class $$NotebooksTableTableManager
                 sourcePdfRelPath: sourcePdfRelPath,
                 isFavorite: isFavorite,
                 isPinned: isPinned,
+                isImportedCopy: isImportedCopy,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,

@@ -639,11 +639,33 @@ class _PageThumbnailTile extends StatelessWidget {
                   ),
                 ),
               ],
-              if (page.hasOutlineTitle) ...[
+              if (page.isEffectiveConflictCopy) ...[
+                const SizedBox(width: 5),
+                Container(
+                  key: Key('conflict_badge_${page.id}'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    l10n.pageConflictBadge,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFB45309),
+                    ),
+                  ),
+                ),
+              ],
+              if (page.cleanOutlineTitle != null) ...[
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    page.outlineTitle!.trim(),
+                    page.cleanOutlineTitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(

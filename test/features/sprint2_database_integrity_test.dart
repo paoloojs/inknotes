@@ -206,11 +206,11 @@ void main() {
           final notebooks = await db.select(db.notebooks).get();
           final pages = await db.select(db.pages).get();
 
-          // Verify user_version is now 4.
+          // Verify user_version matches current schemaVersion.
           final uvRow = await db
               .customSelect('PRAGMA user_version;')
               .getSingle();
-          expect(uvRow.data.values.first, 4);
+          expect(uvRow.data.values.first, db.schemaVersion);
 
           // Verify all valid folders & notebooks survived and dangling refs were sanitized.
           expect(folders.map((f) => f.id).toSet(), {

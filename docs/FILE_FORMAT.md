@@ -156,7 +156,7 @@ When all points in a stroke have `timestampMicros == 0` (or `ptCount == 0`), `_f
 
 Implemented by `PageSidecarData` and the `PageObject` sealed hierarchy in `lib/features/editor/domain/page_objects.dart`. Sidecars store non-stroke page metadata and interactive objects without altering SQLite or `.ink` compatibility.
 
-When a page has no objects, `rotationQuarterTurns == 0`, `isBookmarked == false`, and no `outlineTitle` (`PageSidecarData.isEmpty`), `PageStorageService.savePageSidecar` removes any existing `<pageId>.json` file instead of keeping an empty sidecar on disk.
+When a page has no objects, `rotationQuarterTurns == 0`, `isBookmarked == false`, no `outlineTitle`, and no conflict metadata (`PageSidecarData.isEmpty`), `PageStorageService.savePageSidecar` removes any existing `<pageId>.json` file instead of keeping an empty sidecar on disk.
 
 ### Top-Level Schema
 
@@ -166,6 +166,8 @@ When a page has no objects, `rotationQuarterTurns == 0`, `isBookmarked == false`
   "rotationQuarterTurns": 0,
   "isBookmarked": false,
   "outlineTitle": "Chapter 1: Kinematics",
+  "isConflictCopy": false,
+  "conflictSourcePageIndex": 0,
   "objects": [ ]
 }
 ```
@@ -175,7 +177,9 @@ When a page has no objects, `rotationQuarterTurns == 0`, `isBookmarked == false`
 | `version` | `int` | `1` | Sidecar schema version |
 | `rotationQuarterTurns` | `int` | `0` | Clockwise 90° increments (`0`, `1`, `2`, `3`) |
 | `isBookmarked` | `bool` | `false` | Whether the page appears in the Bookmarks tab |
-| `outlineTitle` | `string` | Omitted if empty | Optional user-defined manual Outline / TOC heading |
+| `outlineTitle` | `string` | Omitted if empty | Optional user-defined manual Outline / TOC heading (clean, never prefixed with localized conflict markers) |
+| `isConflictCopy` | `bool` | Omitted when `false` | Structured marker indicating a non-destructive 3-way sync conflict copy (rendered with localized badges/labels in the UI; legacy sidecars with `[Conflict] ...` prefixes remain readable) |
+| `conflictSourcePageIndex` | `int` | Omitted when `null` | Optional 0-based page index of the conflicting source page when `isConflictCopy` is `true` |
 | `objects` | `object[]` | `[]` | Ordered list of serialized `PageObject` records |
 
 ### `PageObject` Subtypes
@@ -242,20 +246,21 @@ Accepted values are `"dark"` (default), `"light"`, and `"system"`.
 
 ## 6. Local SQLite Database (`library.sqlite`) & Rotating Backups
 
-### 6.1 Drift Schema (`schemaVersion = 4`)
+### 6.1 Drift Schema (`schemaVersion = 5`)
 
 Defined in `lib/features/library/data/local_database.dart` with `PRAGMA foreign_keys = ON;` and three indexes (`idx_pages_notebook_order` on `(notebook_id, page_index)`, `idx_notebooks_folder` on `(folder_id, updated_at)`, and `idx_folders_parent` on `(parent_id)`):
 
 | Table | Primary Key | Key Columns |
 | :--- | :--- | :--- |
 | **`folders`** | `id` (`TEXT`) | `parent_id` (`REFERENCES folders(id) ON DELETE SET NULL`), `name`, `color_argb`, `created_at`, `updated_at`, `deleted_at` (nullable soft-delete) |
-| **`notebooks`** | `id` (`TEXT`) | `folder_id` (`REFERENCES folders(id) ON DELETE SET NULL`), `title`, `notebook_type` (`'notebook'` / `'whiteboard'`, added in v2), `cover_color_argb`, `default_template`, `default_background`, `source_pdf_rel_path`, `is_favorite`, `is_pinned` (added in v3), `created_at`, `updated_at`, `deleted_at` |
+| **`notebooks`** | `id` (`TEXT`) | `folder_id` (`REFERENCES folders(id) ON DELETE SET NULL`), `title`, `notebook_type` (`'notebook'` / `'whiteboard'`, added in v2), `cover_color_argb`, `default_template`, `default_background`, `source_pdf_rel_path`, `is_favorite`, `is_pinned` (added in v3), `is_imported_copy` (added in v5), `created_at`, `updated_at`, `deleted_at` |
 | **`pages`** | `id` (`TEXT`) | `notebook_id` (`REFERENCES notebooks(id) ON DELETE CASCADE`), `page_index`, `width_pt` (default `595.0`), `height_pt` (default `842.0`), `template_type`, `background_type`, `pdf_page_number` (1-based, nullable), `ink_file_rel_path` (POSIX relative path), `created_at`, `updated_at`, `deleted_at` |
 
 #### Migration History
 - **v2:** Added `notebooks.notebook_type` (default `'notebook'`).
 - **v3:** Added `notebooks.is_pinned` (default `false`).
 - **v4:** Sanitized any legacy dangling references (`folders.parent_id`, `notebooks.folder_id`, orphan `pages` rows without deleting on-disk files), rebuilt `folders`, `notebooks`, and `pages` in parent-first topological order via `TableMigration` to enforce real SQLite `REFERENCES` / `ON DELETE` foreign-key constraints, added `idx_folders_parent`, and enabled post-upgrade `PRAGMA foreign_key_check` logging.
+- **v5:** Added `notebooks.is_imported_copy` (default `false`) to mark `.inkpack` collision copies via structured metadata instead of appending hardcoded `(Imported)` suffixes to notebook titles.
 
 All schema upgrades must remain strictly additive and non-destructive.
 
@@ -277,7 +282,7 @@ Managed by `DatabaseBackupService` (`lib/features/library/data/database_backup_s
 Implemented in `lib/features/sync/data/inkpack_service.dart`. `.inkpack` files are standard ZIP archives storing lossless snapshots of a single notebook or the entire library (excluding `library.sqlite`):
 
 - **Contents:** Root archive manifest (`manifest.json`, `formatVersion: 1`) listing folders, notebooks, pages, assets, and lowercase hex **SHA-256** checksums alongside `notebooks/<notebookId>/pages/<pageId>.ink`, `.json` sidecars, optional `source.pdf`, and `assets/<file>`.
-- **Security & validation before mutation:** `InkpackService.importInkpack` validates ZIP CRCs, rejects path-traversal / zip-slip entries and `.sqlite` files, enforces a `256 MB` decompressed payload cap (`defaultMaxDecompressedBytes`), verifies every SHA-256 digest, and validates every `.ink` stream via `InkBinaryCodec` before writing to local storage or SQLite. On notebook ID collision, imported copies are preserved non-destructively with an `(Imported)` suffix.
+- **Security & transactional commit before mutation:** `InkpackService.importInkpack` validates ZIP CRCs, rejects path-traversal / zip-slip entries and `.sqlite` files, enforces a `256 MB` decompressed payload cap (`defaultMaxDecompressedBytes`), verifies every SHA-256 digest, and validates every `.ink` stream via `InkBinaryCodec` before committing. `InkpackImportCommitter` commits all folders, notebooks, and pages inside a single SQLite transaction with full filesystem rollback (deleting newly created directories and restoring swapped overwrite backups if any filesystem or database error occurs mid-import). On notebook ID collision, callers and UI can choose `skip`, `overwrite`, or `importAsCopy` (which preserves the original title cleanly and sets `notebooks.is_imported_copy = true` for localized UI badge rendering).
 
 ### 7.2 Sync Deletion Tombstones (`NotebookTombstone` / `NotebookTombstoneStore`)
 

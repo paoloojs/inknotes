@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import '../../../core/document_model/page_conflict_metadata.dart';
 import '../../../core/ink_engine/serialization/ink_binary_codec.dart';
 import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
@@ -183,14 +184,16 @@ final class SyncConflictRecord {
     required this.notebookTitle,
     required this.originalPageId,
     required this.conflictPageId,
-    required this.conflictPageTitle,
+    required this.originalPageIndex,
+    this.originalOutlineTitle,
   });
 
   final String notebookId;
   final String notebookTitle;
   final String originalPageId;
   final String conflictPageId;
-  final String conflictPageTitle;
+  final int originalPageIndex;
+  final String? originalOutlineTitle;
 }
 
 /// Alias kept for convenience alongside [SyncReport].
@@ -1787,18 +1790,17 @@ final class ManifestSyncEngine {
             final conflictPageId = _uuid.v4();
             final remoteSidecar =
                 remotePayload.sidecar ?? PageSidecarData.empty;
-            final existingOutlineTitle = remoteSidecar.outlineTitle;
-            final conflictTitle =
-                (existingOutlineTitle != null &&
-                    existingOutlineTitle.startsWith('[Conflict]'))
-                ? existingOutlineTitle
-                : '[Conflict] ${existingOutlineTitle ?? 'Page ${r.pageIndex + 1}'}';
-
+            final cleanOutlineTitle = PageConflictMetadata.cleanOutlineTitle(
+              isConflictCopy: true,
+              rawOutlineTitle: remoteSidecar.outlineTitle,
+            );
             final conflictSidecar = PageSidecarData(
               objects: remoteSidecar.objects,
               rotationQuarterTurns: remoteSidecar.rotationQuarterTurns,
               isBookmarked: remoteSidecar.isBookmarked,
-              outlineTitle: conflictTitle,
+              outlineTitle: cleanOutlineTitle,
+              isConflictCopy: true,
+              conflictSourcePageIndex: r.pageIndex,
             );
             final conflictSidecarBytes = Uint8List.fromList(
               utf8.encode(conflictSidecar.encodeJson()),
@@ -1883,7 +1885,8 @@ final class ManifestSyncEngine {
                 notebookTitle: updatedNotebook.title,
                 originalPageId: pageId,
                 conflictPageId: conflictPageId,
-                conflictPageTitle: conflictTitle,
+                originalPageIndex: r.pageIndex,
+                originalOutlineTitle: cleanOutlineTitle,
               ),
             );
           }
@@ -2360,6 +2363,8 @@ final class ManifestSyncEngine {
         rotationQuarterTurns: sidecar.rotationQuarterTurns,
         isBookmarked: sidecar.isBookmarked,
         outlineTitle: sidecar.outlineTitle,
+        isConflictCopy: sidecar.isConflictCopy,
+        conflictSourcePageIndex: sidecar.conflictSourcePageIndex,
       ),
       modified: true,
     );

@@ -72,6 +72,8 @@ final class NotebookOutlineItem {
     required this.source,
     this.depth = 0,
     this.pageId,
+    this.isConflictCopy = false,
+    this.conflictSourcePageIndex,
   });
 
   final String title;
@@ -79,6 +81,8 @@ final class NotebookOutlineItem {
   final OutlineItemSource source;
   final int depth;
   final String? pageId;
+  final bool isConflictCopy;
+  final int? conflictSourcePageIndex;
 }
 
 /// Content source of an in-notebook search match.

@@ -230,6 +230,7 @@ class NotebookCard extends StatelessWidget {
         : l10n.notebookCardAddFavorite;
     final cardSemanticLabel = [
       notebook.title,
+      if (notebook.isImportedCopy) l10n.notebookImportedBadge,
       if (notebook.isPinned) l10n.notebookCardPinnedTooltip,
       typeLabel,
       '$templateLabel · $backgroundLabel',
@@ -385,8 +386,11 @@ class NotebookCard extends StatelessWidget {
                             ),
                           Align(
                             alignment: Alignment.topRight,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                            child: Wrap(
+                              alignment: WrapAlignment.end,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 4,
+                              runSpacing: 4,
                               children: [
                                 if (!notebook.isWhiteboard && !notebook.hasPdf)
                                   ExcludeSemantics(
@@ -475,9 +479,7 @@ class NotebookCard extends StatelessWidget {
                                       ),
                                     ),
                                   ),
-                                if (notebook.hasPdf) ...[
-                                  if (notebook.isWhiteboard)
-                                    const SizedBox(width: 4),
+                                if (notebook.hasPdf)
                                   ExcludeSemantics(
                                     child: Container(
                                       key: Key('pdf_badge_${notebook.id}'),
@@ -507,8 +509,38 @@ class NotebookCard extends StatelessWidget {
                                       ),
                                     ),
                                   ),
-                                ],
-                                const SizedBox(width: 4),
+                                if (notebook.isImportedCopy)
+                                  ExcludeSemantics(
+                                    child: Container(
+                                      key: Key(
+                                        'imported_copy_badge_${notebook.id}',
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.92,
+                                        ),
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: isLightCover
+                                            ? Border.all(
+                                                color: const Color(0xFF0F766E)
+                                                    .withValues(alpha: 0.24),
+                                              )
+                                            : null,
+                                      ),
+                                      child: Text(
+                                        l10n.notebookImportedBadge,
+                                        style: const TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF0F766E),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 Semantics(
                                   container: true,
                                   button: true,

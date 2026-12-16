@@ -556,6 +556,9 @@ final class NotebookEditorController extends ChangeNotifier {
     final mergedOutline = page.hasOutlineTitle
         ? page.outlineTitle!.trim()
         : diskSidecar.outlineTitle;
+    final mergedIsConflict = page.isConflictCopy || diskSidecar.isConflictCopy;
+    final mergedConflictSourceIndex =
+        page.conflictSourcePageIndex ?? diskSidecar.conflictSourcePageIndex;
     if (page.objects.isEmpty) {
       return PageSidecarData(
         objects: diskSidecar.objects,
@@ -564,6 +567,8 @@ final class NotebookEditorController extends ChangeNotifier {
             : diskSidecar.rotationQuarterTurns,
         isBookmarked: page.isBookmarked || diskSidecar.isBookmarked,
         outlineTitle: mergedOutline,
+        isConflictCopy: mergedIsConflict,
+        conflictSourcePageIndex: mergedConflictSourceIndex,
       );
     }
 
@@ -581,6 +586,8 @@ final class NotebookEditorController extends ChangeNotifier {
           : diskSidecar.rotationQuarterTurns,
       isBookmarked: page.isBookmarked || diskSidecar.isBookmarked,
       outlineTitle: mergedOutline,
+      isConflictCopy: mergedIsConflict,
+      conflictSourcePageIndex: mergedConflictSourceIndex,
     );
   }
 

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/notebook_navigation.dart';
 import '../../state/notebook_editor_controller.dart';
+import 'page_conflict_label.dart';
 
 /// Prompts the user to set, edit, or remove the manual outline heading
 /// (`PageSidecarData.outlineTitle`) for [pageIndex] (0-based).
@@ -281,10 +282,20 @@ class _OutlineRowTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final indent = (item.depth * 12.0).clamp(0.0, 48.0);
     final selectedBg = isDark
         ? const Color(0xFF1E3A5F).withValues(alpha: 0.65)
         : const Color(0xFFDBEAFE);
+    final displayTitle = item.isConflictCopy
+        ? PageConflictLabelFormatter.formatHeading(
+            l10n,
+            pageIndex: item.pageIndex,
+            isConflictCopy: item.isConflictCopy,
+            conflictSourcePageIndex: item.conflictSourcePageIndex,
+            rawOutlineTitle: item.title,
+          )
+        : item.title;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 3),
@@ -299,16 +310,20 @@ class _OutlineRowTile extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  item.source == OutlineItemSource.pdf
-                      ? Icons.subdirectory_arrow_right_rounded
-                      : Icons.label_outline_rounded,
+                  item.isConflictCopy
+                      ? Icons.warning_amber_rounded
+                      : (item.source == OutlineItemSource.pdf
+                            ? Icons.subdirectory_arrow_right_rounded
+                            : Icons.label_outline_rounded),
                   size: 14,
-                  color: isSelected ? const Color(0xFF2563EB) : subColor,
+                  color: item.isConflictCopy
+                      ? const Color(0xFFD97706)
+                      : (isSelected ? const Color(0xFF2563EB) : subColor),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    item.title,
+                    displayTitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

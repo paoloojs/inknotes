@@ -10,6 +10,8 @@ import '../../../l10n/app_localizations.dart';
 import '../../../l10n/l10n_helpers.dart';
 import '../../editor/domain/page_objects.dart';
 import '../../editor/presentation/editor_screen.dart';
+import '../../sync/domain/inkpack_import_models.dart';
+import '../../sync/presentation/widgets/inkpack_collision_dialog.dart';
 import '../../sync/presentation/widgets/sync_settings_dialog.dart';
 import '../../sync/state/sync_providers.dart';
 import '../data/notebook_export_helper.dart';
@@ -271,16 +273,29 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       }
 
       setState(() => _isBusy = true);
-      final result = await ref
-          .read(inkpackServiceProvider)
-          .importInkpack(archiveFilePath: archivePath);
-      if (!mounted) return;
-      _showMessage(
-        l10n.syncImportSuccess(
-          result.importedNotebooks.length,
-          result.importedPagesCount,
-        ),
+      final inkpackService = ref.read(inkpackServiceProvider);
+      final inspection = await inkpackService.inspectInkpack(
+        archiveFilePath: archivePath,
       );
+      if (!mounted) return;
+
+      Map<String, InkpackCollisionPolicy>? policies;
+      if (inspection.hasCollisions) {
+        setState(() => _isBusy = false);
+        policies = await showInkpackCollisionDialog(
+          context,
+          collisions: inspection.collisions,
+        );
+        if (!mounted || policies == null) return;
+        setState(() => _isBusy = true);
+      }
+
+      final result = await inkpackService.importInkpack(
+        archiveFilePath: archivePath,
+        collisionPoliciesByNotebookId: policies,
+      );
+      if (!mounted) return;
+      _showMessage(formatInkpackImportFeedback(l10n, result));
     } catch (e) {
       if (!mounted) return;
       _showMessage(l10n.syncErrorMessage('$e'));

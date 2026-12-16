@@ -27,12 +27,14 @@ final class NotebookPdfCoordinator {
     List<EditorPageSession> pages,
   ) => <NotebookOutlineItem>[
     for (var i = 0; i < pages.length; i++)
-      if (pages[i].hasOutlineTitle)
+      if (pages[i].hasOutlineTitle || pages[i].isEffectiveConflictCopy)
         NotebookOutlineItem(
-          title: pages[i].outlineTitle!.trim(),
+          title: pages[i].outlineTitle?.trim() ?? '',
           pageIndex: i,
           source: OutlineItemSource.manual,
           pageId: pages[i].id,
+          isConflictCopy: pages[i].isEffectiveConflictCopy,
+          conflictSourcePageIndex: pages[i].conflictSourcePageIndex,
         ),
   ];
 

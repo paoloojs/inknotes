@@ -531,6 +531,31 @@ class _NotebookListRow extends StatelessWidget {
                                 ],
                               ),
                             ),
+                          if (notebook.isImportedCopy)
+                            Container(
+                              key: Key('imported_copy_badge_${notebook.id}'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF134E4A)
+                                          .withValues(alpha: 0.5)
+                                    : const Color(0xFFCCFBF1),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Text(
+                                l10n.notebookImportedBadge,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: isDark
+                                      ? const Color(0xFF5EEAD4)
+                                      : const Color(0xFF0F766E),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ],

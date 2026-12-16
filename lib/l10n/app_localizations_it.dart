@@ -2116,7 +2116,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String syncCompletedSummary(int uploaded, int downloaded, int conflicts) {
-    return 'Sync completato: $uploaded caricati, $downloaded scaricati, $conflicts copie [Conflict]';
+    return 'Sync completato: $uploaded caricati, $downloaded scaricati, $conflicts copie in conflitto';
   }
 
   @override
@@ -2126,7 +2126,7 @@ class AppLocalizationsIt extends AppLocalizations {
     int deleted,
     int conflicts,
   ) {
-    return 'Sync completato: $uploaded caricati, $downloaded scaricati, $deleted eliminati, $conflicts copie [Conflict]';
+    return 'Sync completato: $uploaded caricati, $downloaded scaricati, $deleted eliminati, $conflicts copie in conflitto';
   }
 
   @override
@@ -2662,4 +2662,77 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get settingsLockScrollAxisSub =>
       'Blocca lo scorrimento sulle 4 direzioni cardinali a schermo intero; torna libero a 360° quando fai zoom.';
+
+  @override
+  String get notebookImportedBadge => 'Importato';
+
+  @override
+  String get pageConflictBadge => 'Conflitto';
+
+  @override
+  String pageConflictLabelWithTitle(String title) {
+    return 'Conflitto — $title';
+  }
+
+  @override
+  String pageConflictLabelPage(int pageNumber) {
+    return 'Conflitto — Pagina $pageNumber';
+  }
+
+  @override
+  String get inkpackCollisionDialogTitle => 'Quaderni già presenti';
+
+  @override
+  String inkpackCollisionDialogSubtitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count quaderni in questo archivio esistono già nella libreria. Scegli come gestirli:',
+      one: '1 quaderno in questo archivio esiste già nella libreria. Scegli come gestirlo:',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inkpackCollisionApplyAllLabel => 'Applica a tutti';
+
+  @override
+  String get inkpackCollisionActionSkip => 'Salta';
+
+  @override
+  String get inkpackCollisionActionOverwrite => 'Sovrascrivi';
+
+  @override
+  String get inkpackCollisionActionCopy => 'Importa come copia';
+
+  @override
+  String inkpackCollisionIncomingMeta(int pages) {
+    String _temp0 = intl.Intl.pluralLogic(
+      pages,
+      locale: localeName,
+      other: '$pages pagine',
+      one: '1 pagina',
+    );
+    return 'Archivio: $_temp0';
+  }
+
+  @override
+  String inkpackCollisionExistingMeta(String title, int pages) {
+    String _temp0 = intl.Intl.pluralLogic(
+      pages,
+      locale: localeName,
+      other: '$pages pagine',
+      one: '1 pagina',
+    );
+    return 'Locale: \"$title\" ($_temp0)';
+  }
+
+  @override
+  String get inkpackCollisionConfirmButton => 'Continua importazione';
+
+  @override
+  String syncImportSuccessWithSkipped(int notebooks, int pages, int skipped) {
+    return 'Importati $notebooks quaderni ($pages pagine), saltati $skipped';
+  }
 }

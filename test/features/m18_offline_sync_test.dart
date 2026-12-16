@@ -609,7 +609,8 @@ void main() {
 
       final importedCopy = importResult.importedNotebooks.single;
       expect(importedCopy.id, isNot(original.id));
-      expect(importedCopy.title, 'Linear Algebra (Imported)');
+      expect(importedCopy.title, 'Linear Algebra');
+      expect(importedCopy.isImportedCopy, isTrue);
 
       // Original notebook remains completely untouched.
       final stillOriginal = await lib.repo.getNotebook(original.id);
@@ -1380,9 +1381,10 @@ void main() {
       final conflict = reportB.conflictsCreated.single;
       expect(conflict.notebookId, nb.id);
       expect(conflict.originalPageId, page1.id);
-      expect(conflict.conflictPageTitle, contains('[Conflict]'));
+      expect(conflict.originalPageIndex, 0);
+      expect(conflict.originalOutlineTitle, isNull);
 
-      // Device B now has 2 active pages: its own preserved Page 1 + the [Conflict] copy containing Device A's strokes.
+      // Device B now has 2 active pages: its own preserved Page 1 + the structured conflict copy containing Device A's strokes.
       final pagesB = await deviceB.repo.getActivePages(nb.id);
       expect(pagesB.length, 2);
 
@@ -1400,8 +1402,9 @@ void main() {
         notebookId: nb.id,
         pageId: conflictPage.id,
       );
-      expect(conflictSidecar.outlineTitle, isNotNull);
-      expect(conflictSidecar.outlineTitle!, contains('[Conflict]'));
+      expect(conflictSidecar.isConflictCopy, isTrue);
+      expect(conflictSidecar.conflictSourcePageIndex, 0);
+      expect(conflictSidecar.outlineTitle, isNull);
     });
   });
 
@@ -2558,7 +2561,14 @@ void main() {
         notebookId: nb.id,
         pageId: conflictId,
       );
-      expect(conflictSidecarA.outlineTitle, contains('[Conflict]'));
+      expect(conflictSidecarA.isConflictCopy, isTrue);
+      expect(conflictSidecarA.conflictSourcePageIndex, 0);
+      expect(conflictSidecarA.outlineTitle, isNull);
+      expect(conflictSidecarA.isConflictCopy, conflictSidecarB.isConflictCopy);
+      expect(
+        conflictSidecarA.conflictSourcePageIndex,
+        conflictSidecarB.conflictSourcePageIndex,
+      );
       expect(conflictSidecarA.outlineTitle, conflictSidecarB.outlineTitle);
     });
   });

@@ -41,6 +41,8 @@ class Notebooks extends Table {
   TextColumn get sourcePdfRelPath => text().nullable()();
   BoolColumn get isFavorite => boolean().withDefault(const Constant(false))();
   BoolColumn get isPinned => boolean().withDefault(const Constant(false))();
+  BoolColumn get isImportedCopy =>
+      boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -88,7 +90,7 @@ final class LocalDatabase extends _$LocalDatabase {
   LocalDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   Future<void> _ensureIndexes() async {
     await customStatement(
@@ -142,8 +144,12 @@ final class LocalDatabase extends _$LocalDatabase {
         // Rebuild tables in topological parent-first order so SQLite
         // persists the real REFERENCES / ON DELETE constraints.
         await m.alterTable(TableMigration(folders));
-        await m.alterTable(TableMigration(notebooks));
+        await m.alterTable(
+          TableMigration(notebooks, newColumns: [notebooks.isImportedCopy]),
+        );
         await m.alterTable(TableMigration(pages));
+      } else if (from < 5) {
+        await m.addColumn(notebooks, notebooks.isImportedCopy);
       }
       await _ensureIndexes();
     },

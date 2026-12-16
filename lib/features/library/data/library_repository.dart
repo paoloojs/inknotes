@@ -387,9 +387,17 @@ final class LibraryRepository {
         );
   }
 
+  /// Runs [action] inside a single Drift SQLite transaction so multi-table
+  /// mutations commit atomically or roll back completely on any error.
+  Future<T> runInTransaction<T>(Future<T> Function() action) =>
+      _db.transaction(action);
+
   /// Upserts a [Notebook] row with its explicit ID (used by `.inkpack` restore
   /// and offline-first sync reconciliation).
-  Future<void> upsertNotebookRecord(Notebook notebook) async {
+  Future<void> upsertNotebookRecord(
+    Notebook notebook, {
+    bool removeTombstone = true,
+  }) async {
     await _db
         .into(_db.notebooks)
         .insertOnConflictUpdate(
@@ -404,12 +412,13 @@ final class LibraryRepository {
             sourcePdfRelPath: Value(notebook.sourcePdfRelPath),
             isFavorite: Value(notebook.isFavorite),
             isPinned: Value(notebook.isPinned),
+            isImportedCopy: Value(notebook.isImportedCopy),
             createdAt: notebook.createdAt,
             updatedAt: notebook.updatedAt,
             deletedAt: Value(notebook.deletedAt),
           ),
         );
-    if (notebook.deletedAt == null) {
+    if (removeTombstone && notebook.deletedAt == null) {
       await _tombstoneStore.removeTombstone(notebook.id);
     }
   }
@@ -441,6 +450,14 @@ final class LibraryRepository {
   /// sync reconciliation when files are managed separately).
   Future<void> deletePageRecordOnly(String pageId) async {
     await (_db.delete(_db.pages)..where((pg) => pg.id.equals(pageId))).go();
+  }
+
+  /// Deletes all page rows belonging to [notebookId] in SQLite without touching
+  /// files on disk (used inside transactional `.inkpack` overwrite commits).
+  Future<void> deletePagesForNotebookRecordsOnly(String notebookId) async {
+    await (_db.delete(
+      _db.pages,
+    )..where((pg) => pg.notebookId.equals(notebookId))).go();
   }
 
   Future<Notebook?> getNotebook(String notebookId) async {
@@ -1188,6 +1205,7 @@ final class LibraryRepository {
     sourcePdfRelPath: row.sourcePdfRelPath,
     isFavorite: row.isFavorite,
     isPinned: row.isPinned,
+    isImportedCopy: row.isImportedCopy,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     deletedAt: row.deletedAt,

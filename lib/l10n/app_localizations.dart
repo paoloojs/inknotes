@@ -4636,6 +4636,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lock panning to horizontal or vertical directions when fitted to screen; free 360° pan resumes when zoomed in.'**
   String get settingsLockScrollAxisSub;
+
+  /// Badge shown on library notebooks imported as a duplicate copy from an .inkpack archive.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported'**
+  String get notebookImportedBadge;
+
+  /// Short badge shown on pages created as non-destructive 3-way sync conflict copies.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflict'**
+  String get pageConflictBadge;
+
+  /// Formatted outline or page heading for a sync conflict copy that has an original outline title.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflict — {title}'**
+  String pageConflictLabelWithTitle(String title);
+
+  /// Formatted outline or page heading for an untitled sync conflict copy referencing its 1-based page number.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflict — Page {pageNumber}'**
+  String pageConflictLabelPage(int pageNumber);
+
+  /// Title of the dialog asking how to handle colliding notebooks when importing an .inkpack archive.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing notebooks found'**
+  String get inkpackCollisionDialogTitle;
+
+  /// Subtitle describing how many notebooks in the .inkpack archive collide with local notebooks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 notebook in this archive already exists in your library. Choose how to handle it:} other{{count} notebooks in this archive already exist in your library. Choose how to handle them:}}'**
+  String inkpackCollisionDialogSubtitle(int count);
+
+  /// Label above quick buttons that apply the same collision policy to all colliding notebooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to all'**
+  String get inkpackCollisionApplyAllLabel;
+
+  /// Collision policy option to skip importing a colliding notebook and keep the local version untouched.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get inkpackCollisionActionSkip;
+
+  /// Collision policy option to replace the local notebook with the version from the .inkpack archive.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite'**
+  String get inkpackCollisionActionOverwrite;
+
+  /// Collision policy option to import the archive notebook as a separate copy alongside the local notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Import as copy'**
+  String get inkpackCollisionActionCopy;
+
+  /// Page count metadata for the incoming notebook inside an .inkpack archive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive: {pages, plural, =1{1 page} other{{pages} pages}}'**
+  String inkpackCollisionIncomingMeta(int pages);
+
+  /// Existing local notebook title and page count shown next to an incoming colliding notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Local: \"{title}\" ({pages, plural, =1{1 page} other{{pages} pages}})'**
+  String inkpackCollisionExistingMeta(String title, int pages);
+
+  /// Primary confirmation button in the .inkpack collision resolution dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue import'**
+  String get inkpackCollisionConfirmButton;
+
+  /// Feedback shown after importing an .inkpack archive when one or more colliding notebooks were skipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {notebooks} notebook(s) ({pages} page(s)), skipped {skipped}'**
+  String syncImportSuccessWithSkipped(int notebooks, int pages, int skipped);
 }
 
 class _AppLocalizationsDelegate

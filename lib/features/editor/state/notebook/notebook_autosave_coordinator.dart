@@ -214,6 +214,8 @@ final class NotebookAutosaveCoordinator {
       rotationQuarterTurns: raw.rotationQuarterTurns,
       isBookmarked: raw.isBookmarked,
       outlineTitle: raw.outlineTitle,
+      isConflictCopy: raw.isConflictCopy,
+      conflictSourcePageIndex: raw.conflictSourcePageIndex,
     );
   }
 

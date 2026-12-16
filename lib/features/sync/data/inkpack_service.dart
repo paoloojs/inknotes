@@ -17,10 +17,17 @@ import '../../library/data/library_repository.dart';
 import '../../library/data/page_storage_service.dart';
 import '../../library/domain/folder.dart';
 import '../../library/domain/notebook.dart';
-import '../../library/domain/page_record.dart';
+import '../domain/inkpack_import_models.dart';
+import 'inkpack_import_committer.dart';
 
-/// Scope of an `.inkpack` portable archive.
-enum InkpackScope { notebook, fullLibrary }
+export '../domain/inkpack_import_models.dart'
+    show
+        InkpackCollisionEntry,
+        InkpackCollisionPolicy,
+        InkpackExportResult,
+        InkpackImportResult,
+        InkpackInspectionResult,
+        InkpackScope;
 
 /// Exception thrown when exporting or importing an `.inkpack` archive fails
 /// validation, integrity verification, or filesystem I/O.
@@ -31,38 +38,6 @@ final class InkpackException implements Exception {
 
   @override
   String toString() => 'InkpackException: $message';
-}
-
-/// Summary of a completed `.inkpack` export written to disk.
-final class InkpackExportResult {
-  const InkpackExportResult({
-    required this.archivePath,
-    required this.notebookCount,
-    required this.pageCount,
-    required this.assetCount,
-    required this.totalBytes,
-  });
-
-  final String archivePath;
-  final int notebookCount;
-  final int pageCount;
-  final int assetCount;
-  final int totalBytes;
-}
-
-/// Summary of a completed `.inkpack` import committed into the local library.
-final class InkpackImportResult {
-  const InkpackImportResult({
-    required this.importedNotebooks,
-    required this.importedFoldersCount,
-    required this.importedPagesCount,
-    required this.renamedDueToCollisionCount,
-  });
-
-  final List<Notebook> importedNotebooks;
-  final int importedFoldersCount;
-  final int importedPagesCount;
-  final int renamedDueToCollisionCount;
 }
 
 /// Pure-Dart offline service for building, validating, and importing portable
@@ -89,6 +64,11 @@ final class InkpackService {
   final PageStorageService _storage;
   final Uuid _uuid;
   final Directory? _tempBaseDir;
+  late final InkpackImportCommitter _committer = InkpackImportCommitter(
+    repository: _repository,
+    storage: _storage,
+    uuid: _uuid,
+  );
 
   /// Builds an `.inkpack` archive containing a single notebook, its ancestor
   /// folder metadata, pages (`.ink` + sanitized `.json` sidecars),
@@ -136,20 +116,113 @@ final class InkpackService {
     );
   }
 
-  /// Reads an `.inkpack` file from [archiveFilePath], streams and validates it
-  /// completely inside a background isolate against a temporary staging
-  /// directory, and commits its contents non-destructively into the local
-  /// library.
-  Future<InkpackImportResult> importInkpack({
+  /// Validates an `.inkpack` file without mutating local storage or SQLite and
+  /// returns its summary plus any notebooks colliding with existing local IDs.
+  Future<InkpackInspectionResult> inspectInkpack({
     required String archiveFilePath,
     int maxDecompressedBytes = defaultMaxDecompressedBytes,
   }) async {
+    _validateImportArgs(
+      archiveFilePath: archiveFilePath,
+      maxDecompressedBytes: maxDecompressedBytes,
+    );
+    await _ensureArchiveExistsAndNonEmpty(archiveFilePath);
+
+    final stagingDir = await _createTempDirectory('inkpack_inspect_');
+    try {
+      final request = _ImportJobRequest(
+        archiveFilePath: archiveFilePath,
+        stagingDirPath: stagingDir.path,
+        maxDecompressedBytes: maxDecompressedBytes,
+      );
+      final plan = await Isolate.run(
+        () => _runImportValidationIsolate(request),
+      );
+      final collisions = <InkpackCollisionEntry>[];
+      var totalPagesCount = 0;
+      for (final pkg in plan.notebooks) {
+        totalPagesCount += pkg.pages.length;
+        final existing = await _repository.getNotebook(pkg.notebookId);
+        if (existing != null) {
+          final existingPages = await _repository.getActivePages(existing.id);
+          collisions.add(
+            InkpackCollisionEntry(
+              notebookId: pkg.notebookId,
+              incomingTitle: pkg.title,
+              existingTitle: existing.title,
+              incomingPageCount: pkg.pages.length,
+              existingPageCount: existingPages.length,
+            ),
+          );
+        }
+      }
+      return InkpackInspectionResult(
+        scope: plan.scope,
+        foldersCount: plan.folders.length,
+        notebookCount: plan.notebooks.length,
+        totalPagesCount: totalPagesCount,
+        collisions: List<InkpackCollisionEntry>.unmodifiable(collisions),
+      );
+    } finally {
+      await _deleteDirectorySafely(stagingDir);
+    }
+  }
+
+  /// Reads an `.inkpack` file from [archiveFilePath], streams and validates it
+  /// completely inside a background isolate against a temporary staging
+  /// directory, and commits its contents transactionally into the local
+  /// library with full DB/filesystem rollback on error.
+  Future<InkpackImportResult> importInkpack({
+    required String archiveFilePath,
+    int maxDecompressedBytes = defaultMaxDecompressedBytes,
+    InkpackCollisionPolicy collisionPolicy =
+        InkpackCollisionPolicy.importAsCopy,
+    Map<String, InkpackCollisionPolicy>? collisionPoliciesByNotebookId,
+    Future<void> Function(String notebookId, String stage)?
+    onCommitStageForTesting,
+  }) async {
+    _validateImportArgs(
+      archiveFilePath: archiveFilePath,
+      maxDecompressedBytes: maxDecompressedBytes,
+    );
+    await _ensureArchiveExistsAndNonEmpty(archiveFilePath);
+
+    final stagingDir = await _createTempDirectory('inkpack_stage_');
+    try {
+      final request = _ImportJobRequest(
+        archiveFilePath: archiveFilePath,
+        stagingDirPath: stagingDir.path,
+        maxDecompressedBytes: maxDecompressedBytes,
+      );
+      final plan = await Isolate.run(
+        () => _runImportValidationIsolate(request),
+      );
+      return await _committer.commit(
+        plan,
+        collisionPolicy: collisionPolicy,
+        collisionPoliciesByNotebookId: collisionPoliciesByNotebookId,
+        onStageForTesting: onCommitStageForTesting,
+      );
+    } finally {
+      await _deleteDirectorySafely(stagingDir);
+    }
+  }
+
+  void _validateImportArgs({
+    required String archiveFilePath,
+    required int maxDecompressedBytes,
+  }) {
     if (maxDecompressedBytes <= 0) {
       throw const InkpackException(
         'maxDecompressedBytes must be a positive integer.',
       );
     }
+    if (archiveFilePath.trim().isEmpty) {
+      throw const InkpackException('Archive path must not be empty.');
+    }
+  }
 
+  Future<void> _ensureArchiveExistsAndNonEmpty(String archiveFilePath) async {
     final archiveFile = File(archiveFilePath);
     if (!await archiveFile.exists()) {
       throw InkpackException('Archive file not found: $archiveFilePath');
@@ -166,32 +239,18 @@ final class InkpackService {
     if (archiveLength <= 0) {
       throw const InkpackException('Archive payload is empty.');
     }
-
-    final stagingDir = await _createTempDirectory('inkpack_stage_');
-    try {
-      final request = _ImportJobRequest(
-        archiveFilePath: archiveFilePath,
-        stagingDirPath: stagingDir.path,
-        maxDecompressedBytes: maxDecompressedBytes,
-      );
-      final plan = await Isolate.run(
-        () => _runImportValidationIsolate(request),
-      );
-      return await _commitValidatedImportPlan(plan);
-    } finally {
-      await _deleteDirectorySafely(stagingDir);
-    }
   }
 
   /// Validates an in-memory `.inkpack` ZIP payload and imports its contents
-  /// non-destructively into the local library.
-  ///
-  /// Writes [archiveBytes] to a temporary file and delegates to [importInkpack]
-  /// so all decompression, security checks, SHA-256 verification, and `INK1`
-  /// validation stream through the background isolate with bounded RAM.
+  /// transactionally into the local library.
   Future<InkpackImportResult> importInkpackBytes(
     Uint8List archiveBytes, {
     int maxDecompressedBytes = defaultMaxDecompressedBytes,
+    InkpackCollisionPolicy collisionPolicy =
+        InkpackCollisionPolicy.importAsCopy,
+    Map<String, InkpackCollisionPolicy>? collisionPoliciesByNotebookId,
+    Future<void> Function(String notebookId, String stage)?
+    onCommitStageForTesting,
   }) async {
     if (maxDecompressedBytes <= 0) {
       throw const InkpackException(
@@ -215,6 +274,9 @@ final class InkpackService {
       return await importInkpack(
         archiveFilePath: tempArchive.path,
         maxDecompressedBytes: maxDecompressedBytes,
+        collisionPolicy: collisionPolicy,
+        collisionPoliciesByNotebookId: collisionPoliciesByNotebookId,
+        onCommitStageForTesting: onCommitStageForTesting,
       );
     } finally {
       await _deleteDirectorySafely(tempDir);
@@ -450,207 +512,6 @@ final class InkpackService {
     }
   }
 
-  // --- Main-Isolate Atomic Import Commit ---
-
-  Future<InkpackImportResult> _commitValidatedImportPlan(
-    _StagedImportPlan plan,
-  ) async {
-    final knownFolderIds = (await _repository.getAllActiveFolders())
-        .map((f) => f.id)
-        .toSet();
-    var importedFoldersCount = 0;
-
-    final folderColorByPathKey = <String, int>{};
-    final orderedFolders = _sortParsedFoldersTopologically(plan.folders);
-    final resolvedFolderByOrigId = <String, Folder>{};
-    final folderPathByOrigId = <String, List<String>>{};
-
-    for (final f in orderedFolders) {
-      final parentResolved = f.parentId == null
-          ? null
-          : resolvedFolderByOrigId[f.parentId!];
-      final parentPath = f.parentId == null
-          ? const <String>[]
-          : (folderPathByOrigId[f.parentId!] ?? const <String>[]);
-      final currentPath = <String>[...parentPath, f.name.trim()];
-      folderPathByOrigId[f.id] = currentPath;
-      folderColorByPathKey[_folderPathKey(currentPath)] = f.colorArgb;
-
-      final ensured = await _repository.ensureFolderByName(
-        f.name,
-        parentId: parentResolved?.id,
-        colorArgb: f.colorArgb,
-      );
-      if (knownFolderIds.add(ensured.id)) {
-        importedFoldersCount++;
-      }
-      resolvedFolderByOrigId[f.id] = ensured;
-    }
-
-    final importedNotebooks = <Notebook>[];
-    var importedPagesCount = 0;
-    var renamedDueToCollisionCount = 0;
-
-    for (final pkg in plan.notebooks) {
-      // Resolve folder hierarchy cleanly from folderPath (or fallback folderId).
-      String? targetFolderId;
-      if (pkg.folderPath.isNotEmpty) {
-        String? parentId;
-        final walked = <String>[];
-        for (final rawName in pkg.folderPath) {
-          final name = rawName.trim();
-          if (name.isEmpty) continue;
-          walked.add(name);
-          final colorArgb =
-              folderColorByPathKey[_folderPathKey(walked)] ?? 0xFF3B82F6;
-          final folder = await _repository.ensureFolderByName(
-            name,
-            parentId: parentId,
-            colorArgb: colorArgb,
-          );
-          if (knownFolderIds.add(folder.id)) {
-            importedFoldersCount++;
-          }
-          parentId = folder.id;
-        }
-        targetFolderId = parentId;
-      } else if (pkg.folderId != null &&
-          resolvedFolderByOrigId.containsKey(pkg.folderId!)) {
-        targetFolderId = resolvedFolderByOrigId[pkg.folderId!]!.id;
-      }
-
-      // Non-destructive ID collision handling.
-      final existingNotebook = await _repository.getNotebook(pkg.notebookId);
-      final hasCollision = existingNotebook != null;
-      final targetNotebookId = hasCollision ? _uuid.v4() : pkg.notebookId;
-      final targetTitle = hasCollision ? '${pkg.title} (Imported)' : pkg.title;
-      if (hasCollision) {
-        renamedDueToCollisionCount++;
-      }
-
-      final pageIdMap = <String, String>{
-        for (final page in pkg.pages)
-          page.id: hasCollision ? _uuid.v4() : page.id,
-      };
-
-      // Install source.pdf atomically from staged disk file if present.
-      String? targetSourcePdfRelPath;
-      if (pkg.stagedSourcePdfPath != null) {
-        final nbDir = await _storage.directories.notebookDir(targetNotebookId);
-        final pdfFile = File(p.join(nbDir.path, 'source.pdf'));
-        await _installStagedFileAtomically(
-          File(pkg.stagedSourcePdfPath!),
-          pdfFile,
-        );
-        targetSourcePdfRelPath = PageStorageService.relativeSourcePdfPath(
-          targetNotebookId,
-        );
-      }
-
-      // Install assets atomically from staged disk files if present.
-      if (pkg.stagedAssetsByFileName.isNotEmpty) {
-        final assetsDir = await _storage.directories.notebookAssetsDir(
-          targetNotebookId,
-        );
-        for (final entry in pkg.stagedAssetsByFileName.entries) {
-          final assetFile = File(p.join(assetsDir.path, entry.key));
-          await _installStagedFileAtomically(File(entry.value), assetFile);
-        }
-      }
-
-      // Install page .ink files and sanitized/rewritten .json sidecars atomically.
-      final availableAssetNames = pkg.stagedAssetsByFileName.keys.toSet();
-      final hasPageFiles = pkg.pages.any(
-        (pg) => pg.stagedInkPath != null || pg.sidecar != null,
-      );
-      Directory? pagesDir;
-      if (hasPageFiles) {
-        pagesDir = await _storage.directories.notebookPagesDir(
-          targetNotebookId,
-        );
-      }
-
-      for (final page in pkg.pages) {
-        final targetPageId = pageIdMap[page.id]!;
-        if (page.stagedInkPath != null) {
-          final inkFile = File(p.join(pagesDir!.path, '$targetPageId.ink'));
-          await _installStagedFileAtomically(
-            File(page.stagedInkPath!),
-            inkFile,
-          );
-        }
-        if (page.sidecar != null) {
-          final rewritten = _rewriteSidecarForImport(
-            page.sidecar!,
-            targetNotebookId: targetNotebookId,
-            availableAssetFileNames: availableAssetNames,
-          );
-          if (!rewritten.isEmpty) {
-            final sidecarFile = File(
-              p.join(pagesDir!.path, '$targetPageId.json'),
-            );
-            await _storage.writeStringAtomically(
-              sidecarFile,
-              rewritten.encodeJson(),
-              createBackup: false,
-            );
-          }
-        }
-      }
-
-      // Upsert notebook and pages into SQLite.
-      final importedNotebook = Notebook(
-        id: targetNotebookId,
-        title: targetTitle,
-        folderId: targetFolderId,
-        notebookType: pkg.notebookType,
-        coverColorArgb: pkg.coverColorArgb,
-        defaultTemplate: pkg.defaultTemplate,
-        defaultBackground: pkg.defaultBackground,
-        sourcePdfRelPath: targetSourcePdfRelPath,
-        isFavorite: pkg.isFavorite,
-        isPinned: pkg.isPinned,
-        createdAt: pkg.createdAt,
-        updatedAt: pkg.updatedAt,
-      );
-      await _repository.upsertNotebookRecord(importedNotebook);
-
-      for (final page in pkg.pages) {
-        final targetPageId = pageIdMap[page.id]!;
-        await _repository.upsertPageRecord(
-          PageRecord(
-            id: targetPageId,
-            notebookId: targetNotebookId,
-            pageIndex: page.pageIndex,
-            widthPt: page.widthPt,
-            heightPt: page.heightPt,
-            style: PageStyle(
-              template: page.templateType,
-              background: page.backgroundType,
-            ),
-            pdfPageNumber: page.pdfPageNumber,
-            inkFileRelPath: PageStorageService.relativeInkPath(
-              targetNotebookId,
-              targetPageId,
-            ),
-            createdAt: page.createdAt,
-            updatedAt: page.updatedAt,
-          ),
-        );
-        importedPagesCount++;
-      }
-
-      importedNotebooks.add(importedNotebook);
-    }
-
-    return InkpackImportResult(
-      importedNotebooks: importedNotebooks,
-      importedFoldersCount: importedFoldersCount,
-      importedPagesCount: importedPagesCount,
-      renamedDueToCollisionCount: renamedDueToCollisionCount,
-    );
-  }
-
   // --- Background Isolate Entry Points (Pure Dart, Strict Isolate-Safety) ---
 
   static _ExportJobSummary _runExportIsolate(_ExportJobRequest request) {
@@ -847,7 +708,7 @@ final class InkpackService {
     );
   }
 
-  static _StagedImportPlan _runImportValidationIsolate(
+  static InkpackStagedPlan _runImportValidationIsolate(
     _ImportJobRequest request,
   ) {
     if (request.maxDecompressedBytes <= 0) {
@@ -1032,8 +893,12 @@ final class InkpackService {
     }
 
     final scopeName = _readRequiredString(rootMeta, 'scope', 'inkpack.json');
-    if (scopeName != InkpackScope.notebook.name &&
-        scopeName != InkpackScope.fullLibrary.name) {
+    final InkpackScope scope;
+    if (scopeName == InkpackScope.notebook.name) {
+      scope = InkpackScope.notebook;
+    } else if (scopeName == InkpackScope.fullLibrary.name) {
+      scope = InkpackScope.fullLibrary;
+    } else {
       throw InkpackException('Invalid inkpack scope: "$scopeName"');
     }
 
@@ -1065,14 +930,15 @@ final class InkpackService {
     // 4 & 5. Validate every notebook manifest, SHA-256 hash, sidecar JSON, and
     // INK1 binary payload BEFORE returning any validated plan to the main
     // isolate.
-    final validatedNotebooks = <_ValidatedNotebookPackage>[];
+    final validatedNotebooks = <InkpackStagedNotebook>[];
     for (final notebookId in notebookIds) {
       validatedNotebooks.add(
         _validateNotebookPackage(notebookId, stagedByPath),
       );
     }
 
-    return _StagedImportPlan(
+    return InkpackStagedPlan(
+      scope: scope,
       folders: parsedFolders,
       notebooks: validatedNotebooks,
     );
@@ -1080,7 +946,7 @@ final class InkpackService {
 
   // --- Import Validation Helpers (Run Inside Background Isolate) ---
 
-  static _ValidatedNotebookPackage _validateNotebookPackage(
+  static InkpackStagedNotebook _validateNotebookPackage(
     String notebookId,
     Map<String, _StagedArchiveEntry> stagedByPath,
   ) {
@@ -1242,7 +1108,7 @@ final class InkpackService {
       );
     }
 
-    final validatedPages = <_ValidatedPagePayload>[];
+    final validatedPages = <InkpackStagedPage>[];
     final seenPageIds = <String>{};
 
     for (final rawPage in rawPages) {
@@ -1373,7 +1239,7 @@ final class InkpackService {
       }
 
       validatedPages.add(
-        _ValidatedPagePayload(
+        InkpackStagedPage(
           id: pageId,
           pageIndex: pageIndex,
           widthPt: widthPt,
@@ -1391,7 +1257,7 @@ final class InkpackService {
 
     validatedPages.sort((a, b) => a.pageIndex.compareTo(b.pageIndex));
 
-    return _ValidatedNotebookPackage(
+    return InkpackStagedNotebook(
       notebookId: notebookId,
       title: title,
       folderId: folderId,
@@ -1410,7 +1276,7 @@ final class InkpackService {
     );
   }
 
-  // --- Sidecar Sanitization & Rewriting ---
+  // --- Sidecar Sanitization ---
 
   static PageSidecarData _sanitizeSidecarForExport(PageSidecarData sidecar) {
     final sanitizedObjects = <PageObject>[
@@ -1436,64 +1302,8 @@ final class InkpackService {
       rotationQuarterTurns: sidecar.rotationQuarterTurns,
       isBookmarked: sidecar.isBookmarked,
       outlineTitle: sidecar.outlineTitle,
-    );
-  }
-
-  static PageSidecarData _rewriteSidecarForImport(
-    PageSidecarData sidecar, {
-    required String targetNotebookId,
-    required Set<String> availableAssetFileNames,
-  }) {
-    final rewrittenObjects = <PageObject>[
-      for (final obj in sidecar.objects)
-        if (obj is ImagePageObject)
-          _rewriteImageObjectForImport(
-            obj,
-            targetNotebookId: targetNotebookId,
-            availableAssetFileNames: availableAssetFileNames,
-          )
-        else
-          obj,
-    ];
-    return PageSidecarData(
-      objects: rewrittenObjects,
-      rotationQuarterTurns: sidecar.rotationQuarterTurns,
-      isBookmarked: sidecar.isBookmarked,
-      outlineTitle: sidecar.outlineTitle,
-    );
-  }
-
-  static ImagePageObject _rewriteImageObjectForImport(
-    ImagePageObject obj, {
-    required String targetNotebookId,
-    required Set<String> availableAssetFileNames,
-  }) {
-    var rewrittenRelPath = '';
-    if (obj.imageRelPath.isNotEmpty) {
-      final normalized = _safeNormalizeRelPath(obj.imageRelPath);
-      if (normalized.isNotEmpty) {
-        final fileName = p.posix.basename(normalized);
-        if (availableAssetFileNames.contains(fileName)) {
-          rewrittenRelPath = PageStorageService.relativeImageAssetPath(
-            targetNotebookId,
-            fileName,
-          );
-        } else {
-          rewrittenRelPath = normalized;
-        }
-      }
-    }
-    return ImagePageObject(
-      id: obj.id,
-      x: obj.x,
-      y: obj.y,
-      width: obj.width,
-      height: obj.height,
-      zIndex: obj.zIndex,
-      isLocked: obj.isLocked,
-      rotationRadians: obj.rotationRadians,
-      imageRelPath: rewrittenRelPath,
-      fallbackAbsPath: null,
+      isConflictCopy: sidecar.isConflictCopy,
+      conflictSourcePageIndex: sidecar.conflictSourcePageIndex,
     );
   }
 
@@ -1514,27 +1324,6 @@ final class InkpackService {
       await base.create(recursive: true);
     }
     return base.createTemp(prefix);
-  }
-
-  Future<void> _installStagedFileAtomically(
-    File stagedSource,
-    File targetFile,
-  ) async {
-    final parent = targetFile.parent;
-    if (!await parent.exists()) {
-      await parent.create(recursive: true);
-    }
-    final tmpFile = PageStorageService.tempFileFor(targetFile);
-    try {
-      await stagedSource.copy(tmpFile.path);
-      await _replaceFileAtomically(tmpFile, targetFile);
-    } on FileSystemException catch (e) {
-      throw InkpackException(
-        'Failed to install staged file to "${targetFile.path}": ${e.message}',
-      );
-    } finally {
-      await _deleteFileSafely(tmpFile);
-    }
   }
 
   static Future<void> _replaceFileAtomically(
@@ -1738,14 +1527,14 @@ final class InkpackService {
     return parsed;
   }
 
-  static List<_ParsedFolderManifest> _parseFoldersList(Object? rawFolders) {
-    if (rawFolders == null) return const <_ParsedFolderManifest>[];
+  static List<InkpackStagedFolder> _parseFoldersList(Object? rawFolders) {
+    if (rawFolders == null) return const <InkpackStagedFolder>[];
     if (rawFolders is! List<Object?>) {
       throw const InkpackException(
         'inkpack.json "folders" field must be an array.',
       );
     }
-    final out = <_ParsedFolderManifest>[];
+    final out = <InkpackStagedFolder>[];
     for (final entry in rawFolders) {
       if (entry is! Map<String, Object?>) {
         throw const InkpackException(
@@ -1777,7 +1566,7 @@ final class InkpackService {
       }
       final colorArgb = (entry['colorArgb'] as num?)?.toInt() ?? 0xFF3B82F6;
       out.add(
-        _ParsedFolderManifest(
+        InkpackStagedFolder(
           id: id,
           parentId: parentId,
           name: name,
@@ -1810,36 +1599,6 @@ final class InkpackService {
     }
     return result;
   }
-
-  static List<_ParsedFolderManifest> _sortParsedFoldersTopologically(
-    List<_ParsedFolderManifest> folders,
-  ) {
-    final byId = <String, _ParsedFolderManifest>{
-      for (final f in folders) f.id: f,
-    };
-    final result = <_ParsedFolderManifest>[];
-    final visited = <String>{};
-    final visiting = <String>{};
-
-    void visit(_ParsedFolderManifest folder) {
-      if (visited.contains(folder.id) || !visiting.add(folder.id)) return;
-      final parentId = folder.parentId;
-      if (parentId != null && byId.containsKey(parentId)) {
-        visit(byId[parentId]!);
-      }
-      visiting.remove(folder.id);
-      visited.add(folder.id);
-      result.add(folder);
-    }
-
-    for (final folder in folders) {
-      visit(folder);
-    }
-    return result;
-  }
-
-  static String _folderPathKey(List<String> segments) =>
-      segments.map((s) => s.trim().toLowerCase()).join('\u001F');
 }
 
 // --- Streaming SHA-256 + Size-Bounded OutputStream ---
@@ -2138,89 +1897,4 @@ final class _StagedArchiveEntry {
   final String diskPath;
   final String sha256Hex;
   final int byteLength;
-}
-
-final class _StagedImportPlan {
-  const _StagedImportPlan({required this.folders, required this.notebooks});
-
-  final List<_ParsedFolderManifest> folders;
-  final List<_ValidatedNotebookPackage> notebooks;
-}
-
-final class _ParsedFolderManifest {
-  const _ParsedFolderManifest({
-    required this.id,
-    required this.parentId,
-    required this.name,
-    required this.colorArgb,
-  });
-
-  final String id;
-  final String? parentId;
-  final String name;
-  final int colorArgb;
-}
-
-final class _ValidatedNotebookPackage {
-  const _ValidatedNotebookPackage({
-    required this.notebookId,
-    required this.title,
-    required this.folderId,
-    required this.folderPath,
-    required this.notebookType,
-    required this.coverColorArgb,
-    required this.defaultTemplate,
-    required this.defaultBackground,
-    required this.isFavorite,
-    required this.isPinned,
-    required this.createdAt,
-    required this.updatedAt,
-    required this.stagedSourcePdfPath,
-    required this.pages,
-    required this.stagedAssetsByFileName,
-  });
-
-  final String notebookId;
-  final String title;
-  final String? folderId;
-  final List<String> folderPath;
-  final NotebookType notebookType;
-  final int coverColorArgb;
-  final PaperTemplate defaultTemplate;
-  final PageBackground defaultBackground;
-  final bool isFavorite;
-  final bool isPinned;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-  final String? stagedSourcePdfPath;
-  final List<_ValidatedPagePayload> pages;
-  final Map<String, String> stagedAssetsByFileName;
-}
-
-final class _ValidatedPagePayload {
-  const _ValidatedPagePayload({
-    required this.id,
-    required this.pageIndex,
-    required this.widthPt,
-    required this.heightPt,
-    required this.templateType,
-    required this.backgroundType,
-    required this.pdfPageNumber,
-    required this.createdAt,
-    required this.updatedAt,
-    required this.stagedInkPath,
-    required this.sidecar,
-  });
-
-  final String id;
-  final int pageIndex;
-  final double widthPt;
-  final double heightPt;
-  final PaperTemplate templateType;
-  final PageBackground backgroundType;
-  final int? pdfPageNumber;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-  final String? stagedInkPath;
-  final PageSidecarData? sidecar;
 }

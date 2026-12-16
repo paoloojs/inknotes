@@ -1763,7 +1763,8 @@ void main() {
       final conflict = reportB.conflictsCreated.single;
       expect(conflict.notebookId, nb.id);
       expect(conflict.originalPageId, page1.id);
-      expect(conflict.conflictPageTitle, contains('[Conflict]'));
+      expect(conflict.originalPageIndex, 0);
+      expect(conflict.originalOutlineTitle, 'Lecture 1');
 
       final mergedPagesB = await deviceB.repo.getActivePages(nb.id);
       expect(mergedPagesB.length, 2);
