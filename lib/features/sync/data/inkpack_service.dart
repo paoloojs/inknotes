@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -1915,7 +1916,7 @@ final class _BoundedHashingFileOutputStream extends OutputStream {
 
   @override
   void clear() {
-    _fileOut.clear();
+    unawaited(_fileOut.clear());
   }
 
   @override

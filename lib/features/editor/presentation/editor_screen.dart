@@ -213,8 +213,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   void _syncZoomboxPageSize({bool resetRect = false}) {
-    if (!_notebookController.hasPages || _notebookController.isWhiteboard)
+    if (!_notebookController.hasPages || _notebookController.isWhiteboard) {
       return;
+    }
     final page = _notebookController.currentPage;
     _zoomboxController.setPageSize(
       Size(page.width, page.height),
@@ -229,8 +230,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       );
 
   void _handlePreviousPageOrSpread() {
-    if (!_notebookController.hasPages || _notebookController.isWhiteboard)
+    if (!_notebookController.hasPages || _notebookController.isWhiteboard) {
       return;
+    }
     if (_effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread) {
       final prevIdx = PageSpreadLayout.previousSpreadPageIndex(
         _notebookController.currentPageIndex,
@@ -245,8 +247,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   void _handleNextPageOrSpread() {
-    if (!_notebookController.hasPages || _notebookController.isWhiteboard)
+    if (!_notebookController.hasPages || _notebookController.isWhiteboard) {
       return;
+    }
     if (_effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread) {
       final nextIdx = PageSpreadLayout.nextSpreadPageIndex(
         _notebookController.currentPageIndex,
@@ -261,8 +264,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   void _handleToggleZoombox() {
-    if (_notebookController.isWhiteboard || !_notebookController.hasPages)
+    if (_notebookController.isWhiteboard || !_notebookController.hasPages) {
       return;
+    }
     _syncZoomboxPageSize();
     _zoomboxController.toggleEnabled();
   }

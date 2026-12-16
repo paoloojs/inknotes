@@ -34,10 +34,13 @@ Stroke _makeStroke(String id, {double x0 = 20, double y0 = 30}) => Stroke(
   ],
 );
 
-void _seedLegacySchema(dynamic rawDb, {required int version}) {
+void _seedLegacySchema(
+  void Function(String sql) execute, {
+  required int version,
+}) {
   final ts = DateTime.utc(2026, 1, 15, 10, 0).millisecondsSinceEpoch ~/ 1000;
 
-  rawDb.execute('''
+  execute('''
     CREATE TABLE folders (
       id TEXT NOT NULL PRIMARY KEY,
       parent_id TEXT NULL,
@@ -56,7 +59,7 @@ void _seedLegacySchema(dynamic rawDb, {required int version}) {
       ? 'is_pinned INTEGER NOT NULL DEFAULT 0 CHECK ("is_pinned" IN (0, 1)),'
       : '';
 
-  rawDb.execute('''
+  execute('''
     CREATE TABLE notebooks (
       id TEXT NOT NULL PRIMARY KEY,
       folder_id TEXT NULL,
@@ -74,7 +77,7 @@ void _seedLegacySchema(dynamic rawDb, {required int version}) {
     );
   ''');
 
-  rawDb.execute('''
+  execute('''
     CREATE TABLE pages (
       id TEXT NOT NULL PRIMARY KEY,
       notebook_id TEXT NOT NULL,
@@ -92,7 +95,7 @@ void _seedLegacySchema(dynamic rawDb, {required int version}) {
   ''');
 
   // Seed valid rows plus intentionally dangling references from pre-v4 schema.
-  rawDb.execute('''
+  execute('''
     INSERT INTO folders (id, parent_id, name, created_at, updated_at)
     VALUES
       ('f-root', NULL, 'Engineering', $ts, $ts),
@@ -101,21 +104,21 @@ void _seedLegacySchema(dynamic rawDb, {required int version}) {
   ''');
 
   if (version == 1) {
-    rawDb.execute('''
+    execute('''
       INSERT INTO notebooks (id, folder_id, title, created_at, updated_at)
       VALUES
         ('nb-valid', 'f-child', 'Thermodynamics', $ts, $ts),
         ('nb-dangling', 'f-missing-folder', 'Loose Notes', $ts, $ts);
     ''');
   } else if (version == 2) {
-    rawDb.execute('''
+    execute('''
       INSERT INTO notebooks (id, folder_id, title, notebook_type, created_at, updated_at)
       VALUES
         ('nb-valid', 'f-child', 'Thermodynamics', 'whiteboard', $ts, $ts),
         ('nb-dangling', 'f-missing-folder', 'Loose Notes', 'notebook', $ts, $ts);
     ''');
   } else {
-    rawDb.execute('''
+    execute('''
       INSERT INTO notebooks (id, folder_id, title, notebook_type, is_pinned, created_at, updated_at)
       VALUES
         ('nb-valid', 'f-child', 'Thermodynamics', 'whiteboard', 1, $ts, $ts),
@@ -123,14 +126,14 @@ void _seedLegacySchema(dynamic rawDb, {required int version}) {
     ''');
   }
 
-  rawDb.execute('''
+  execute('''
     INSERT INTO pages (id, notebook_id, page_index, ink_file_rel_path, created_at, updated_at)
     VALUES
       ('pg-1', 'nb-valid', 0, 'notebooks/nb-valid/pages/pg-1.ink', $ts, $ts),
       ('pg-orphan', 'nb-nonexistent', 0, 'notebooks/nb-nonexistent/pages/pg-orphan.ink', $ts, $ts);
   ''');
 
-  rawDb.execute('PRAGMA user_version = $version;');
+  execute('PRAGMA user_version = $version;');
 }
 
 final class _FailingVacuumInterceptor extends drift.QueryInterceptor {
@@ -191,7 +194,7 @@ void main() {
                     rawDb.select('PRAGMA user_version;').first.values.first
                         as int;
                 if (uv == 0) {
-                  _seedLegacySchema(rawDb, version: startVersion);
+                  _seedLegacySchema(rawDb.execute, version: startVersion);
                 }
               },
             ),

@@ -400,7 +400,7 @@ final class _MinimapCache {
       }
 
       switch (obj) {
-        case StickyNotePageObject sticky:
+        case final StickyNotePageObject sticky:
           picCanvas.drawRect(
             r,
             Paint()..color = Color(sticky.noteColor.fillArgb),
@@ -413,7 +413,7 @@ final class _MinimapCache {
               ..style = PaintingStyle.stroke
               ..strokeWidth = 0.7 * invScale,
           );
-        case ShapePageObject shape:
+        case final ShapePageObject shape:
           final strokeColor = Color(
             shape.resolvedStrokeColorArgb(isDarkBackground: isDarkPaper),
           );
@@ -519,7 +519,7 @@ final class _MinimapCache {
               ..style = PaintingStyle.stroke
               ..strokeWidth = 0.7 * invScale,
           );
-        case TextPageObject textObj:
+        case final TextPageObject textObj:
           final textColor = Color(
             textObj.resolvedColorArgb(isDarkBackground: isDarkPaper),
           );
@@ -527,7 +527,7 @@ final class _MinimapCache {
             r,
             Paint()..color = textColor.withValues(alpha: 0.22),
           );
-        case EquationPageObject eq:
+        case final EquationPageObject eq:
           final eqColor = Color(
             eq.resolvedColorArgb(isDarkBackground: isDarkPaper),
           );
@@ -542,7 +542,7 @@ final class _MinimapCache {
               ..style = PaintingStyle.stroke
               ..strokeWidth = 0.75 * invScale,
           );
-        case TapePageObject tape:
+        case final TapePageObject tape:
           final tapeColor = Color(tape.colorArgb);
           picCanvas.drawRect(
             r,
@@ -558,7 +558,7 @@ final class _MinimapCache {
               ..style = PaintingStyle.stroke
               ..strokeWidth = 0.75 * invScale,
           );
-        case InternalLinkPageObject link:
+        case final InternalLinkPageObject link:
           final linkColor = Color(link.colorArgb);
           final rr = RRect.fromRectAndRadius(
             r,

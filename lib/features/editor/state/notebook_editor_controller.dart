@@ -800,14 +800,16 @@ final class NotebookEditorController extends ChangeNotifier {
     if (isPersistent) {
       final repo = _repository!;
       final nbId = notebookId!;
-      _autosave.enqueue(
-        () => repo.insertPage(
-          notebookId: nbId,
-          pageId: created.session.id,
-          pageIndex: created.targetIndex,
-          widthPt: created.width,
-          heightPt: created.height,
-          style: created.style,
+      unawaited(
+        _autosave.enqueue(
+          () => repo.insertPage(
+            notebookId: nbId,
+            pageId: created.session.id,
+            pageIndex: created.targetIndex,
+            widthPt: created.width,
+            heightPt: created.height,
+            style: created.style,
+          ),
         ),
       );
     }
@@ -856,19 +858,21 @@ final class NotebookEditorController extends ChangeNotifier {
     if (isPersistent) {
       final repo = _repository!;
       final nbId = notebookId!;
-      _autosave.enqueue(
-        () => NotebookPageOperations.persistDuplicatedPage(
-          repository: repo,
-          notebookId: nbId,
-          source: src,
-          copy: cloned.copy,
-          copiedStrokes: cloned.copiedStrokes,
-          wasUnhydrated: cloned.wasUnhydrated,
-          insertIndex: cloned.insertIndex,
-          getPages: () => _pages,
-          ensurePageLoaded: ensurePageLoaded,
-          hydration: _hydration,
-          uuid: _uuid,
+      unawaited(
+        _autosave.enqueue(
+          () => NotebookPageOperations.persistDuplicatedPage(
+            repository: repo,
+            notebookId: nbId,
+            source: src,
+            copy: cloned.copy,
+            copiedStrokes: cloned.copiedStrokes,
+            wasUnhydrated: cloned.wasUnhydrated,
+            insertIndex: cloned.insertIndex,
+            getPages: () => _pages,
+            ensurePageLoaded: ensurePageLoaded,
+            hydration: _hydration,
+            uuid: _uuid,
+          ),
         ),
       );
     }
@@ -930,7 +934,7 @@ final class NotebookEditorController extends ChangeNotifier {
     if (isPersistent) {
       final repo = _repository!;
       final nbId = notebookId!;
-      _autosave.enqueue(() => repo.softDeletePage(removed.id, nbId));
+      unawaited(_autosave.enqueue(() => repo.softDeletePage(removed.id, nbId)));
     }
 
     if (_pages.isEmpty) {
@@ -952,14 +956,16 @@ final class NotebookEditorController extends ChangeNotifier {
       if (isPersistent) {
         final repo = _repository!;
         final nbId = notebookId!;
-        _autosave.enqueue(
-          () => repo.insertPage(
-            notebookId: nbId,
-            pageId: replacementId,
-            pageIndex: 0,
-            widthPt: fallbackWidth,
-            heightPt: fallbackHeight,
-            style: fallbackStyle,
+        unawaited(
+          _autosave.enqueue(
+            () => repo.insertPage(
+              notebookId: nbId,
+              pageId: replacementId,
+              pageIndex: 0,
+              widthPt: fallbackWidth,
+              heightPt: fallbackHeight,
+              style: fallbackStyle,
+            ),
           ),
         );
       }
@@ -994,13 +1000,15 @@ final class NotebookEditorController extends ChangeNotifier {
       final repo = _repository!;
       final nbId = notebookId!;
       final orderedIds = _pages.map((e) => e.id).toList(growable: false);
-      _autosave.enqueue(() async {
-        try {
-          await repo.updatePageOrder(nbId, orderedIds);
-        } catch (e) {
-          debugPrint('Page reorder persist warning: $e');
-        }
-      });
+      unawaited(
+        _autosave.enqueue(() async {
+          try {
+            await repo.updatePageOrder(nbId, orderedIds);
+          } catch (e) {
+            debugPrint('Page reorder persist warning: $e');
+          }
+        }),
+      );
     }
   }
 

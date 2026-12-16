@@ -812,7 +812,7 @@ final class _ElementPreviewPainter extends CustomPainter {
     for (final obj in element.objects) {
       final rect = Rect.fromLTWH(obj.x, obj.y, obj.width, obj.height);
       switch (obj) {
-        case ShapePageObject shape:
+        case final ShapePageObject shape:
           ShapeVectorPainter.drawShapeObject(
             canvas,
             shape,
@@ -820,7 +820,7 @@ final class _ElementPreviewPainter extends CustomPainter {
             isDarkBackground: isDarkPaper,
             applyRotation: true,
           );
-        case StickyNotePageObject sticky:
+        case final StickyNotePageObject sticky:
           final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
           canvas.drawRRect(
             rrect,
@@ -833,7 +833,7 @@ final class _ElementPreviewPainter extends CustomPainter {
               ..style = PaintingStyle.stroke
               ..strokeWidth = math.max(1.2, 1.0 * invScale),
           );
-        case TextPageObject textObj:
+        case final TextPageObject textObj:
           final textColor = Color(
             textObj.resolvedColorArgb(isDarkBackground: isDarkPaper),
           );
@@ -848,7 +848,7 @@ final class _ElementPreviewPainter extends CustomPainter {
               ..style = PaintingStyle.stroke
               ..strokeWidth = math.max(1.0, 0.9 * invScale),
           );
-        case EquationPageObject eq:
+        case final EquationPageObject eq:
           final eqColor = Color(
             eq.resolvedColorArgb(isDarkBackground: isDarkPaper),
           );
@@ -875,13 +875,13 @@ final class _ElementPreviewPainter extends CustomPainter {
               ..style = PaintingStyle.stroke
               ..strokeWidth = math.max(1.0, 0.9 * invScale),
           );
-        case TapePageObject tape:
+        case final TapePageObject tape:
           final c = Color(tape.colorArgb);
           canvas.drawRRect(
             RRect.fromRectAndRadius(rect, const Radius.circular(6)),
             Paint()..color = c.withValues(alpha: tape.isRevealed ? 0.20 : 0.85),
           );
-        case InternalLinkPageObject link:
+        case final InternalLinkPageObject link:
           final c = Color(link.colorArgb);
           final rr = RRect.fromRectAndRadius(rect, const Radius.circular(8));
           canvas.drawRRect(rr, Paint()..color = c.withValues(alpha: 0.22));

@@ -775,7 +775,7 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
     switch (obj) {
       case ShapePageObject _:
         break;
-      case TextPageObject t:
+      case final TextPageObject t:
         final color = Color(
           t.resolvedColorArgb(isDarkBackground: isDarkBackground),
         );
@@ -816,7 +816,7 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
           tp.paint(canvas, Offset(rect.left + 6.0, rect.top + 6.0));
           canvas.restore();
         }
-      case StickyNotePageObject sn:
+      case final StickyNotePageObject sn:
         final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(8));
         canvas.drawRRect(rrect, Paint()..color = Color(sn.noteColor.fillArgb));
         canvas.drawRRect(
@@ -857,7 +857,7 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.5,
         );
-      case EquationPageObject eq:
+      case final EquationPageObject eq:
         final color = Color(
           eq.resolvedColorArgb(isDarkBackground: isDarkBackground),
         );
@@ -899,7 +899,7 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
           );
           canvas.restore();
         }
-      case TapePageObject tape:
+      case final TapePageObject tape:
         final color = Color(tape.colorArgb);
         final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(4));
         canvas.drawRRect(
@@ -915,7 +915,7 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.5,
         );
-      case InternalLinkPageObject link:
+      case final InternalLinkPageObject link:
         final color = Color(link.colorArgb);
         final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(14));
         canvas.drawRRect(

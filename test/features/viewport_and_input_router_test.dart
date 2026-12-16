@@ -300,7 +300,7 @@ void main() {
 
       var spacePressed = false;
       var ctrlPressed = false;
-      var shiftPressed = false;
+      const shiftPressed = false;
       var toolState = const EditorToolState(
         activeMode: EditorActiveMode.fountainPen,
         rejectTouchForDrawing: true,

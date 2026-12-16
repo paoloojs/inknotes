@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -92,7 +93,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
   void initState() {
     super.initState();
     _syncTextController();
-    _loadImageIfNeeded();
+    unawaited(_loadImageIfNeeded());
     if (widget.isSelected && !widget.isThumbnail && _supportsTextEditing) {
       _requestTextFocusPostFrame();
     }
@@ -106,7 +107,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
       _cancelActivePointerTracking();
     }
     _syncTextController();
-    _loadImageIfNeeded();
+    unawaited(_loadImageIfNeeded());
     if (!oldWidget.isSelected &&
         widget.isSelected &&
         !widget.isThumbnail &&

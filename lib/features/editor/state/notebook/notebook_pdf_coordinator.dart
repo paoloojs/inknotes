@@ -243,7 +243,7 @@ final class NotebookPdfCoordinator {
 
   void dispose() {
     for (final pdfDoc in _ownedPdfDocuments) {
-      pdfDoc.dispose();
+      unawaited(pdfDoc.dispose());
     }
     _ownedPdfDocuments.clear();
     _pdfOutlines.clear();

@@ -43,7 +43,7 @@ Future<Uint8List> buildPdfBytesInIsolate(PdfBuildPayloadDto payload) async {
 
   for (final preparedPage in payload.pages) {
     switch (preparedPage) {
-      case RasterizedPdfPageDto rasterPage:
+      case final RasterizedPdfPageDto rasterPage:
         final pageFormat = PdfPageFormat(
           rasterPage.widthPt,
           rasterPage.heightPt,
@@ -69,7 +69,7 @@ Future<Uint8List> buildPdfBytesInIsolate(PdfBuildPayloadDto payload) async {
           ),
         );
 
-      case VectorPdfPageDto vectorPage:
+      case final VectorPdfPageDto vectorPage:
         final expandedPages = vectorPage.isWhiteboard
             ? expandWhiteboardDto(
                 vectorPage,

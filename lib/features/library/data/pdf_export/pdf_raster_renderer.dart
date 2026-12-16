@@ -208,7 +208,7 @@ abstract final class PdfRasterRenderer {
       //      internal hyperlink pills.
       for (final obj in sortedObjects) {
         switch (obj) {
-          case ShapePageObject shape:
+          case final ShapePageObject shape:
             ShapeVectorPainter.drawShapeObject(
               canvas,
               shape,
@@ -221,15 +221,15 @@ abstract final class PdfRasterRenderer {
               isDarkBackground: isDarkSurface,
               applyRotation: true,
             );
-          case TextPageObject textObj:
+          case final TextPageObject textObj:
             _paintRasterTextObject(canvas, textObj, isDarkSurface);
-          case StickyNotePageObject sticky:
+          case final StickyNotePageObject sticky:
             _paintRasterStickyNote(canvas, sticky);
-          case EquationPageObject eq:
+          case final EquationPageObject eq:
             _paintRasterEquationObject(canvas, eq, isDarkSurface);
-          case TapePageObject tape:
+          case final TapePageObject tape:
             _paintRasterTapeObject(canvas, tape);
-          case InternalLinkPageObject link:
+          case final InternalLinkPageObject link:
             _paintRasterInternalLinkObject(canvas, link, isDarkSurface);
           case ImagePageObject _:
             break;

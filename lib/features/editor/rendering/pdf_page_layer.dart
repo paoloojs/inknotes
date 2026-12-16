@@ -100,7 +100,7 @@ class _PdfPageLayerState extends State<PdfPageLayer> {
   void _scheduleRender({required bool immediate}) {
     _zoomDebounce?.cancel();
     if (immediate) {
-      _renderPage();
+      unawaited(_renderPage());
     } else {
       _zoomDebounce = Timer(const Duration(milliseconds: 120), _renderPage);
     }

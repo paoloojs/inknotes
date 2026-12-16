@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -83,7 +85,11 @@ class LibraryGridView extends ConsumerWidget {
               if (onTogglePinned != null) {
                 onTogglePinned!(nb);
               } else {
-                ref.read(libraryRepositoryProvider).toggleNotebookPinned(nb.id);
+                unawaited(
+                  ref
+                      .read(libraryRepositoryProvider)
+                      .toggleNotebookPinned(nb.id),
+                );
               }
             },
             onMove: () => onMoveNotebook(nb),
@@ -415,9 +421,11 @@ class LibraryFilterAndSortBar extends ConsumerWidget {
                   if (value is LibrarySortOption) {
                     ref.read(librarySortProvider.notifier).setSort(value);
                   } else if (value == _toggleFoldersOnTopToken) {
-                    ref
-                        .read(libraryPreferencesProvider.notifier)
-                        .toggleKeepFoldersOnTop();
+                    unawaited(
+                      ref
+                          .read(libraryPreferencesProvider.notifier)
+                          .toggleKeepFoldersOnTop(),
+                    );
                   }
                 },
                 itemBuilder: (_) => [

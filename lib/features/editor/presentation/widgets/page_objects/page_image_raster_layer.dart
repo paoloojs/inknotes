@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -101,13 +102,13 @@ class _ImageRasterTileState extends State<_ImageRasterTile> {
   @override
   void initState() {
     super.initState();
-    _loadIfNeeded();
+    unawaited(_loadIfNeeded());
   }
 
   @override
   void didUpdateWidget(covariant _ImageRasterTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _loadIfNeeded();
+    unawaited(_loadIfNeeded());
   }
 
   Future<void> _loadIfNeeded() async {

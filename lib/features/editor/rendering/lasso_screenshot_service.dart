@@ -117,7 +117,7 @@ abstract final class LassoScreenshotService {
       // 4. Shapes, Text boxes & Sticky notes above ink.
       for (final obj in intersectingObjects) {
         switch (obj) {
-          case ShapePageObject shape:
+          case final ShapePageObject shape:
             ShapeVectorPainter.drawShapeObject(
               canvas,
               shape,
@@ -130,15 +130,15 @@ abstract final class LassoScreenshotService {
               isDarkBackground: page.isDarkBackground,
               applyRotation: true,
             );
-          case TextPageObject textObj:
+          case final TextPageObject textObj:
             _paintTextObject(canvas, textObj, page.isDarkBackground);
-          case StickyNotePageObject sticky:
+          case final StickyNotePageObject sticky:
             _paintStickyNote(canvas, sticky);
-          case EquationPageObject eq:
+          case final EquationPageObject eq:
             _paintEquationObject(canvas, eq, page.isDarkBackground);
-          case TapePageObject tape:
+          case final TapePageObject tape:
             _paintTapeObject(canvas, tape);
-          case InternalLinkPageObject link:
+          case final InternalLinkPageObject link:
             _paintInternalLinkObject(canvas, link, page.isDarkBackground);
           case ImagePageObject _:
             break;
