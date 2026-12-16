@@ -108,8 +108,9 @@ class LassoSettingsPopover extends StatelessWidget {
                         icon: Icons.category_outlined,
                         label: l10n.lassoFilterShapes,
                         selected: state.lassoFilterShapes,
-                        onTap: () => notifier
-                            .setLassoFilterShapes(!state.lassoFilterShapes),
+                        onTap: () => notifier.setLassoFilterShapes(
+                          !state.lassoFilterShapes,
+                        ),
                       ),
                       _LassoFilterChip(
                         key: const Key('lasso_filter_text'),
@@ -124,8 +125,9 @@ class LassoSettingsPopover extends StatelessWidget {
                         icon: Icons.image_outlined,
                         label: l10n.lassoFilterImages,
                         selected: state.lassoFilterImages,
-                        onTap: () => notifier
-                            .setLassoFilterImages(!state.lassoFilterImages),
+                        onTap: () => notifier.setLassoFilterImages(
+                          !state.lassoFilterImages,
+                        ),
                       ),
                       _LassoFilterChip(
                         key: const Key('lasso_filter_sticky'),
@@ -263,8 +265,9 @@ class _LassoModeOption extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color:
-                            selected ? Colors.white : const Color(0xFFE2E8F0),
+                        color: selected
+                            ? Colors.white
+                            : const Color(0xFFE2E8F0),
                       ),
                     ),
                     Text(

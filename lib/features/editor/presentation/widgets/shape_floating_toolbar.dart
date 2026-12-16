@@ -63,7 +63,8 @@ class _ShapeFloatingToolbarState extends State<ShapeFloatingToolbar> {
   }
 
   void _toggleAxesMode() {
-    final next = widget.shape.cartesianAxesMode == CartesianAxesMode.fourQuadrant
+    final next =
+        widget.shape.cartesianAxesMode == CartesianAxesMode.fourQuadrant
         ? CartesianAxesMode.firstQuadrant
         : CartesianAxesMode.fourQuadrant;
     widget.onUpdate(widget.shape.copyWith(cartesianAxesMode: next));
@@ -85,13 +86,12 @@ class _ShapeFloatingToolbarState extends State<ShapeFloatingToolbar> {
   String _bracketOrientationTooltip(
     AppLocalizations l10n,
     CurlyBracketOrientation orientation,
-  ) =>
-      switch (orientation) {
-        CurlyBracketOrientation.left => l10n.shapeBracketLeft,
-        CurlyBracketOrientation.right => l10n.shapeBracketRight,
-        CurlyBracketOrientation.top => l10n.shapeBracketTop,
-        CurlyBracketOrientation.bottom => l10n.shapeBracketBottom,
-      };
+  ) => switch (orientation) {
+    CurlyBracketOrientation.left => l10n.shapeBracketLeft,
+    CurlyBracketOrientation.right => l10n.shapeBracketRight,
+    CurlyBracketOrientation.top => l10n.shapeBracketTop,
+    CurlyBracketOrientation.bottom => l10n.shapeBracketBottom,
+  };
 
   Future<void> _openColorPicker({
     required bool forFill,
@@ -286,15 +286,18 @@ class _ShapeFloatingToolbarState extends State<ShapeFloatingToolbar> {
                 if (shape.shapeKind == PresetShapeKind.cartesianAxes)
                   _ShapeBarIconButton(
                     key: Key('shape_bar_axes_mode_${shape.id}'),
-                    icon: shape.cartesianAxesMode ==
+                    icon:
+                        shape.cartesianAxesMode ==
                             CartesianAxesMode.fourQuadrant
                         ? Icons.grid_4x4_rounded
                         : Icons.stacked_line_chart_rounded,
-                    tooltip: shape.cartesianAxesMode ==
+                    tooltip:
+                        shape.cartesianAxesMode ==
                             CartesianAxesMode.fourQuadrant
                         ? l10n.shapeAxesFirstQuadrant
                         : l10n.shapeAxesFourQuadrant,
-                    active: shape.cartesianAxesMode ==
+                    active:
+                        shape.cartesianAxesMode ==
                         CartesianAxesMode.firstQuadrant,
                     onTap: _toggleAxesMode,
                   ),
@@ -358,10 +361,7 @@ class _ShapeFloatingToolbarState extends State<ShapeFloatingToolbar> {
     );
   }
 
-  Widget _buildColorSubPopover(
-    AppLocalizations l10n, {
-    required bool forFill,
-  }) {
+  Widget _buildColorSubPopover(AppLocalizations l10n, {required bool forFill}) {
     final shape = widget.shape;
     return Padding(
       padding: const EdgeInsets.only(top: 4),
@@ -465,16 +465,18 @@ class _ShapeFloatingToolbarState extends State<ShapeFloatingToolbar> {
                       shape: BoxShape.circle,
                       color: Color(argb),
                       border: Border.all(
-                        color: (forFill
+                        color:
+                            (forFill
                                 ? shape.fillColorArgb == argb
                                 : (!shape.colorFollowsTheme &&
-                                    shape.strokeColorArgb == argb))
+                                      shape.strokeColorArgb == argb))
                             ? const Color(0xFF60A5FA)
                             : Colors.white30,
-                        width: (forFill
+                        width:
+                            (forFill
                                 ? shape.fillColorArgb == argb
                                 : (!shape.colorFollowsTheme &&
-                                    shape.strokeColorArgb == argb))
+                                      shape.strokeColorArgb == argb))
                             ? 2.4
                             : 1.0,
                       ),

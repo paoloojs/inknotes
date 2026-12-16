@@ -38,8 +38,9 @@ class SyncOfflineNoticeBanner extends StatelessWidget {
               l10n.syncOfflineFirstNotice,
               style: TextStyle(
                 fontSize: 12,
-                color:
-                    isDark ? const Color(0xFFDBEAFE) : const Color(0xFF1E3A8A),
+                color: isDark
+                    ? const Color(0xFFDBEAFE)
+                    : const Color(0xFF1E3A8A),
               ),
             ),
           ),
@@ -74,10 +75,7 @@ class SyncModeSelectorSection extends StatelessWidget {
           header: true,
           child: Text(
             l10n.syncModeSectionTitle,
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-            ),
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
           ),
         ),
         const SizedBox(height: 10),
@@ -90,8 +88,9 @@ class SyncModeSelectorSection extends StatelessWidget {
                     key: const Key('sync_mode_disabled'),
                     label: l10n.syncModeDisabled,
                     selected: selectedMode == SyncMode.disabled,
-                    onTap:
-                        isBusy ? null : () => onSelectMode(SyncMode.disabled),
+                    onTap: isBusy
+                        ? null
+                        : () => onSelectMode(SyncMode.disabled),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -255,8 +254,7 @@ class SyncStatusBanner extends StatelessWidget {
         icon = Icons.info_outline_rounded;
     }
 
-    final subColor =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Semantics(
       liveRegion: true,
@@ -319,8 +317,7 @@ class SyncProgressPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final subColor =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     final phaseLabel = isCancelling
         ? l10n.syncCancellingLabel
         : syncPhaseLabel(l10n, progress?.phase ?? SyncPhase.preparing);

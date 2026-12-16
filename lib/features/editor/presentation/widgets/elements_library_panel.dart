@@ -112,15 +112,13 @@ class _SaveElementDialogState extends State<_SaveElementDialog> {
   void _submit() {
     final title = _titleController.text.trim();
     if (title.isEmpty) return;
-    final category = ReusableElement.normalizeCategory(_categoryController.text);
+    final category = ReusableElement.normalizeCategory(
+      _categoryController.text,
+    );
     final rawTags = _tagsController.text.split(',');
     final tags = ReusableElement.normalizeTags(rawTags);
     Navigator.of(context).pop(
-      SaveElementDialogResult(
-        title: title,
-        category: category,
-        tags: tags,
-      ),
+      SaveElementDialogResult(title: title, category: category, tags: tags),
     );
   }
 
@@ -270,7 +268,9 @@ class _ElementsLibraryPanelState extends ConsumerState<ElementsLibraryPanel> {
       isRename: true,
     );
     if (!mounted || result == null) return;
-    await ref.read(elementsListProvider.notifier).renameElement(
+    await ref
+        .read(elementsListProvider.notifier)
+        .renameElement(
           element.id,
           title: result.title,
           category: result.category,
@@ -326,10 +326,7 @@ class _ElementsLibraryPanelState extends ConsumerState<ElementsLibraryPanel> {
 
     return Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 720,
-          maxHeight: maxHeight,
-        ),
+        constraints: BoxConstraints(maxWidth: 720, maxHeight: maxHeight),
         child: Material(
           color: surfaceBg,
           elevation: 16,
@@ -428,9 +425,7 @@ class _ElementsLibraryPanelState extends ConsumerState<ElementsLibraryPanel> {
                             label: Text(l10n.elementsCategoryAll),
                             selected: selectedCategory == null,
                             onSelected: (_) => ref
-                                .read(
-                                  elementsSelectedCategoryProvider.notifier,
-                                )
+                                .read(elementsSelectedCategoryProvider.notifier)
                                 .clear(),
                           ),
                         ),
@@ -463,9 +458,8 @@ class _ElementsLibraryPanelState extends ConsumerState<ElementsLibraryPanel> {
               // Catalog body
               Expanded(
                 child: filteredAsync.when(
-                  loading: () => const Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
                   error: (err, _) => Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -534,11 +528,11 @@ class _ElementsLibraryPanelState extends ConsumerState<ElementsLibraryPanel> {
                           padding: const EdgeInsets.all(14),
                           gridDelegate:
                               SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: cols,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                            childAspectRatio: 0.92,
-                          ),
+                                crossAxisCount: cols,
+                                crossAxisSpacing: 12,
+                                mainAxisSpacing: 12,
+                                childAspectRatio: 0.92,
+                              ),
                           itemCount: elements.length,
                           itemBuilder: (context, index) {
                             final element = elements[index];
@@ -702,9 +696,7 @@ class _ElementCard extends StatelessWidget {
                               vertical: 1.5,
                             ),
                             decoration: BoxDecoration(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .primary
+                              color: Theme.of(context).colorScheme.primary
                                   .withValues(alpha: isDark ? 0.20 : 0.10),
                               borderRadius: BorderRadius.circular(6),
                             ),
@@ -729,10 +721,7 @@ class _ElementCard extends StatelessWidget {
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: fgMuted,
-                            ),
+                            style: TextStyle(fontSize: 10, color: fgMuted),
                           ),
                         ),
                       ],
@@ -823,7 +812,7 @@ final class _ElementPreviewPainter extends CustomPainter {
     for (final obj in element.objects) {
       final rect = Rect.fromLTWH(obj.x, obj.y, obj.width, obj.height);
       switch (obj) {
-        case ShapePageObject shape:
+        case final ShapePageObject shape:
           ShapeVectorPainter.drawShapeObject(
             canvas,
             shape,
@@ -831,7 +820,7 @@ final class _ElementPreviewPainter extends CustomPainter {
             isDarkBackground: isDarkPaper,
             applyRotation: true,
           );
-        case StickyNotePageObject sticky:
+        case final StickyNotePageObject sticky:
           final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
           canvas.drawRRect(
             rrect,
@@ -844,7 +833,7 @@ final class _ElementPreviewPainter extends CustomPainter {
               ..style = PaintingStyle.stroke
               ..strokeWidth = math.max(1.2, 1.0 * invScale),
           );
-        case TextPageObject textObj:
+        case final TextPageObject textObj:
           final textColor = Color(
             textObj.resolvedColorArgb(isDarkBackground: isDarkPaper),
           );
@@ -859,7 +848,7 @@ final class _ElementPreviewPainter extends CustomPainter {
               ..style = PaintingStyle.stroke
               ..strokeWidth = math.max(1.0, 0.9 * invScale),
           );
-        case EquationPageObject eq:
+        case final EquationPageObject eq:
           final eqColor = Color(
             eq.resolvedColorArgb(isDarkBackground: isDarkPaper),
           );
@@ -886,13 +875,13 @@ final class _ElementPreviewPainter extends CustomPainter {
               ..style = PaintingStyle.stroke
               ..strokeWidth = math.max(1.0, 0.9 * invScale),
           );
-        case TapePageObject tape:
+        case final TapePageObject tape:
           final c = Color(tape.colorArgb);
           canvas.drawRRect(
             RRect.fromRectAndRadius(rect, const Radius.circular(6)),
             Paint()..color = c.withValues(alpha: tape.isRevealed ? 0.20 : 0.85),
           );
-        case InternalLinkPageObject link:
+        case final InternalLinkPageObject link:
           final c = Color(link.colorArgb);
           final rr = RRect.fromRectAndRadius(rect, const Radius.circular(8));
           canvas.drawRRect(rr, Paint()..color = c.withValues(alpha: 0.22));

@@ -46,114 +46,119 @@ void main() {
     }
   });
 
-  test('Drift CRUD, soft-delete Trash recovery, and .ink ZLib binary storage',
-      () async {
-    final folder = await repo.createFolder(name: 'Matematica');
-    final notebook = await repo.createNotebook(
-      title: 'Analisi 1',
-      folderId: folder.id,
-      defaultTemplate: PaperTemplate.hexagonal,
-      defaultBackground: PageBackground.cream,
-    );
+  test(
+    'Drift CRUD, soft-delete Trash recovery, and .ink ZLib binary storage',
+    () async {
+      final folder = await repo.createFolder(name: 'Matematica');
+      final notebook = await repo.createNotebook(
+        title: 'Analisi 1',
+        folderId: folder.id,
+        defaultTemplate: PaperTemplate.hexagonal,
+        defaultBackground: PageBackground.cream,
+      );
 
-    final pages = await repo.getActivePages(notebook.id);
-    expect(pages.length, 1);
-    expect(pages.first.style.template, PaperTemplate.hexagonal);
-    expect(pages.first.style.background, PageBackground.cream);
+      final pages = await repo.getActivePages(notebook.id);
+      expect(pages.length, 1);
+      expect(pages.first.style.template, PaperTemplate.hexagonal);
+      expect(pages.first.style.background, PageBackground.cream);
 
-    // Save compressed binary .ink strokes and reload.
-    final sampleStroke = Stroke(
-      id: 'st-1',
-      style: const StrokeStyle(
-        toolType: InkToolType.fountainPen,
-        colorArgb: 0xFF1A1D24,
-        baseWidth: 2.8,
-        colorFollowsTheme: true,
-        lineType: StrokeLineType.dashed,
-      ),
-      points: const [
-        StrokePoint(x: 20, y: 30, pressure: 0.5),
-        StrokePoint(x: 120, y: 80, pressure: 0.9),
-      ],
-    );
-    await repo.savePageInk(
-      notebookId: notebook.id,
-      pageId: pages.first.id,
-      strokes: [sampleStroke],
-    );
-
-    final reloaded = await repo.loadPageInk(pages.first);
-    expect(reloaded.length, 1);
-    expect(reloaded.first.style.colorFollowsTheme, isTrue);
-    expect(reloaded.first.style.lineType, StrokeLineType.dashed);
-
-    // Soft-delete notebook -> verify Trash stream -> restore -> active again.
-    await repo.softDeleteNotebook(notebook.id);
-    final activeAfterDelete =
-        await repo.watchNotebooks(folderId: folder.id).first;
-    expect(activeAfterDelete, isEmpty);
-
-    final trash = await repo.watchTrashItems().first;
-    expect(trash.length, 1);
-    expect(trash.first.title, 'Analisi 1');
-
-    await repo.restoreNotebook(notebook.id);
-    final activeAfterRestore =
-        await repo.watchNotebooks(folderId: folder.id).first;
-    expect(activeAfterRestore.length, 1);
-    expect(activeAfterRestore.first.id, notebook.id);
-  });
-
-  test('NotebookEditorController silently autosaves ink and reloads cleanly',
-      () async {
-    final notebook = await repo.createNotebook(
-      title: 'Autosave Test',
-      defaultTemplate: PaperTemplate.dotted,
-      defaultBackground: PageBackground.dark,
-    );
-
-    final editor = NotebookEditorController(
-      notebookId: notebook.id,
-      repository: repo,
-      autosaveDebounce: const Duration(milliseconds: 20),
-    );
-    await editor.loadPersistedNotebook();
-    expect(editor.pageCount, 1);
-    expect(editor.currentPage.background, PageBackground.dark);
-
-    // Simulate a committed stroke via CanvasController.
-    editor.currentPage.canvasController.document.addStroke(
-      Stroke(
-        id: 'auto-s1',
+      // Save compressed binary .ink strokes and reload.
+      final sampleStroke = Stroke(
+        id: 'st-1',
         style: const StrokeStyle(
-          toolType: InkToolType.ballpoint,
+          toolType: InkToolType.fountainPen,
           colorArgb: 0xFF1A1D24,
-          baseWidth: 2.5,
+          baseWidth: 2.8,
           colorFollowsTheme: true,
+          lineType: StrokeLineType.dashed,
         ),
-        points: const [StrokePoint(x: 40, y: 40), StrokePoint(x: 140, y: 90)],
-      ),
-    );
-    editor.currentPage.canvasController.committedLayerVersion.value++;
-    await editor.flushPendingSaves();
-    editor.dispose();
+        points: const [
+          StrokePoint(x: 20, y: 30, pressure: 0.5),
+          StrokePoint(x: 120, y: 80, pressure: 0.9),
+        ],
+      );
+      await repo.savePageInk(
+        notebookId: notebook.id,
+        pageId: pages.first.id,
+        strokes: [sampleStroke],
+      );
 
-    // Open a brand new editor instance and confirm strokes persisted on disk.
-    final editor2 = NotebookEditorController(
-      notebookId: notebook.id,
-      repository: repo,
-    );
-    await editor2.loadPersistedNotebook();
-    expect(editor2.currentPage.canvasController.document.strokeCount, 1);
-    expect(
-      editor2.currentPage.canvasController.document.strokes.first.id,
-      'auto-s1',
-    );
-    editor2.dispose();
-  });
+      final reloaded = await repo.loadPageInk(pages.first);
+      expect(reloaded.length, 1);
+      expect(reloaded.first.style.colorFollowsTheme, isTrue);
+      expect(reloaded.first.style.lineType, StrokeLineType.dashed);
 
-  test('NotebookEditorController persists page objects, rotation, and bookmarks in sidecar JSON',
-      () async {
+      // Soft-delete notebook -> verify Trash stream -> restore -> active again.
+      await repo.softDeleteNotebook(notebook.id);
+      final activeAfterDelete = await repo
+          .watchNotebooks(folderId: folder.id)
+          .first;
+      expect(activeAfterDelete, isEmpty);
+
+      final trash = await repo.watchTrashItems().first;
+      expect(trash.length, 1);
+      expect(trash.first.title, 'Analisi 1');
+
+      await repo.restoreNotebook(notebook.id);
+      final activeAfterRestore = await repo
+          .watchNotebooks(folderId: folder.id)
+          .first;
+      expect(activeAfterRestore.length, 1);
+      expect(activeAfterRestore.first.id, notebook.id);
+    },
+  );
+
+  test(
+    'NotebookEditorController silently autosaves ink and reloads cleanly',
+    () async {
+      final notebook = await repo.createNotebook(
+        title: 'Autosave Test',
+        defaultTemplate: PaperTemplate.dotted,
+        defaultBackground: PageBackground.dark,
+      );
+
+      final editor = NotebookEditorController(
+        notebookId: notebook.id,
+        repository: repo,
+        autosaveDebounce: const Duration(milliseconds: 20),
+      );
+      await editor.loadPersistedNotebook();
+      expect(editor.pageCount, 1);
+      expect(editor.currentPage.background, PageBackground.dark);
+
+      // Simulate a committed stroke via CanvasController.
+      editor.currentPage.canvasController.document.addStroke(
+        Stroke(
+          id: 'auto-s1',
+          style: const StrokeStyle(
+            toolType: InkToolType.ballpoint,
+            colorArgb: 0xFF1A1D24,
+            baseWidth: 2.5,
+            colorFollowsTheme: true,
+          ),
+          points: const [StrokePoint(x: 40, y: 40), StrokePoint(x: 140, y: 90)],
+        ),
+      );
+      editor.currentPage.canvasController.committedLayerVersion.value++;
+      await editor.flushPendingSaves();
+      editor.dispose();
+
+      // Open a brand new editor instance and confirm strokes persisted on disk.
+      final editor2 = NotebookEditorController(
+        notebookId: notebook.id,
+        repository: repo,
+      );
+      await editor2.loadPersistedNotebook();
+      expect(editor2.currentPage.canvasController.document.strokeCount, 1);
+      expect(
+        editor2.currentPage.canvasController.document.strokes.first.id,
+        'auto-s1',
+      );
+      editor2.dispose();
+    },
+  );
+
+  test('NotebookEditorController persists page objects, rotation, and bookmarks in sidecar JSON', () async {
     final notebook = await repo.createNotebook(title: 'Objects Persistence');
     final editor = NotebookEditorController(
       notebookId: notebook.id,
@@ -197,240 +202,254 @@ void main() {
     expect(reloaded.currentPage.rotationQuarterTurns, 1);
     expect(reloaded.currentPage.isBookmarked, isTrue);
     expect(reloaded.currentPage.objects.length, 2);
-    expect((reloaded.currentPage.objects[0] as TextPageObject).text,
-        'Nota persistita');
-    expect((reloaded.currentPage.objects[1] as StickyNotePageObject).noteColor,
-        StickyNoteColor.blue);
+    expect(
+      (reloaded.currentPage.objects[0] as TextPageObject).text,
+      'Nota persistita',
+    );
+    expect(
+      (reloaded.currentPage.objects[1] as StickyNotePageObject).noteColor,
+      StickyNoteColor.blue,
+    );
     reloaded.dispose();
   });
 
-  test('DatabaseBackupService creates valid SQLite snapshots with rotation',
-      () async {
-    await repo.createNotebook(title: 'Backup Sample');
+  test(
+    'DatabaseBackupService creates valid SQLite snapshots with rotation',
+    () async {
+      await repo.createNotebook(title: 'Backup Sample');
 
-    var fakeNow = DateTime.utc(2026, 11, 22, 10, 0, 0);
-    final backupService = DatabaseBackupService(
-      database: db,
-      directories: dirs,
-      backupInterval: const Duration(hours: 1),
-      maxBackups: 2,
-      clock: () => fakeNow,
-    );
+      var fakeNow = DateTime.utc(2026, 11, 22, 10, 0, 0);
+      final backupService = DatabaseBackupService(
+        database: db,
+        directories: dirs,
+        backupInterval: const Duration(hours: 1),
+        maxBackups: 2,
+        clock: () => fakeNow,
+      );
 
-    final b1 = await backupService.createBackupIfDue();
-    expect(b1, isNotNull);
+      final b1 = await backupService.createBackupIfDue();
+      expect(b1, isNotNull);
 
-    // Within interval -> skipped automatically.
-    fakeNow = fakeNow.add(const Duration(minutes: 20));
-    final skipped = await backupService.createBackupIfDue();
-    expect(skipped, isNull);
+      // Within interval -> skipped automatically.
+      fakeNow = fakeNow.add(const Duration(minutes: 20));
+      final skipped = await backupService.createBackupIfDue();
+      expect(skipped, isNull);
 
-    // Advance past interval twice -> should rotate to maxBackups == 2.
-    fakeNow = fakeNow.add(const Duration(hours: 2));
-    final b2 = await backupService.createBackupIfDue();
-    expect(b2, isNotNull);
+      // Advance past interval twice -> should rotate to maxBackups == 2.
+      fakeNow = fakeNow.add(const Duration(hours: 2));
+      final b2 = await backupService.createBackupIfDue();
+      expect(b2, isNotNull);
 
-    fakeNow = fakeNow.add(const Duration(hours: 2));
-    final b3 = await backupService.createBackupIfDue();
-    expect(b3, isNotNull);
+      fakeNow = fakeNow.add(const Duration(hours: 2));
+      final b3 = await backupService.createBackupIfDue();
+      expect(b3, isNotNull);
 
-    final allBackups = await backupService.listValidBackups();
-    expect(allBackups.length, 2);
-  });
+      final allBackups = await backupService.listValidBackups();
+      expect(allBackups.length, 2);
+    },
+  );
 
-  test('PdfExportService generates valid vector PDF with/without template',
-      () async {
-    const exporter = PdfExportService();
-    final page = ExportablePageData(
-      widthPt: 595,
-      heightPt: 842,
-      style: const PageStyle(
-        template: PaperTemplate.grid,
-        background: PageBackground.cream,
-      ),
-      strokes: [
-        Stroke(
-          id: 'pdf-s1',
-          style: const StrokeStyle(
-            toolType: InkToolType.fountainPen,
-            colorArgb: 0xFF1D4ED8,
-            baseWidth: 3.0,
-          ),
-          points: const [
-            StrokePoint(x: 50, y: 100, pressure: 0.4),
-            StrokePoint(x: 200, y: 150, pressure: 0.8),
-            StrokePoint(x: 350, y: 120, pressure: 0.5),
-          ],
+  test(
+    'PdfExportService generates valid vector PDF with/without template',
+    () async {
+      const exporter = PdfExportService();
+      final page = ExportablePageData(
+        widthPt: 595,
+        heightPt: 842,
+        style: const PageStyle(
+          template: PaperTemplate.grid,
+          background: PageBackground.cream,
         ),
-        Stroke(
-          id: 'pdf-dashed',
-          style: const StrokeStyle(
-            toolType: InkToolType.ballpoint,
-            colorArgb: 0xFF1A1D24,
-            baseWidth: 2.0,
-            colorFollowsTheme: true,
-            lineType: StrokeLineType.dashed,
+        strokes: [
+          Stroke(
+            id: 'pdf-s1',
+            style: const StrokeStyle(
+              toolType: InkToolType.fountainPen,
+              colorArgb: 0xFF1D4ED8,
+              baseWidth: 3.0,
+            ),
+            points: const [
+              StrokePoint(x: 50, y: 100, pressure: 0.4),
+              StrokePoint(x: 200, y: 150, pressure: 0.8),
+              StrokePoint(x: 350, y: 120, pressure: 0.5),
+            ],
           ),
-          points: const [
-            StrokePoint(x: 60, y: 240),
-            StrokePoint(x: 320, y: 240),
-          ],
-        ),
-      ],
-    );
+          Stroke(
+            id: 'pdf-dashed',
+            style: const StrokeStyle(
+              toolType: InkToolType.ballpoint,
+              colorArgb: 0xFF1A1D24,
+              baseWidth: 2.0,
+              colorFollowsTheme: true,
+              lineType: StrokeLineType.dashed,
+            ),
+            points: const [
+              StrokePoint(x: 60, y: 240),
+              StrokePoint(x: 320, y: 240),
+            ],
+          ),
+        ],
+      );
 
-    final withTemplate = await exporter.buildPdfBytes(
-      title: 'Test PDF',
-      pages: [page],
-      options: const PdfExportOptions(includeTemplate: true),
-    );
-    final withoutTemplate = await exporter.buildPdfBytes(
-      title: 'Test PDF',
-      pages: [page],
-      options: const PdfExportOptions(includeTemplate: false),
-    );
+      final withTemplate = await exporter.buildPdfBytes(
+        title: 'Test PDF',
+        pages: [page],
+        options: const PdfExportOptions(includeTemplate: true),
+      );
+      final withoutTemplate = await exporter.buildPdfBytes(
+        title: 'Test PDF',
+        pages: [page],
+        options: const PdfExportOptions(includeTemplate: false),
+      );
 
-    expect(utf8.decode(withTemplate.sublist(0, 5)), '%PDF-');
-    expect(utf8.decode(withoutTemplate.sublist(0, 5)), '%PDF-');
-    expect(withTemplate.length, greaterThan(withoutTemplate.length));
+      expect(utf8.decode(withTemplate.sublist(0, 5)), '%PDF-');
+      expect(utf8.decode(withoutTemplate.sublist(0, 5)), '%PDF-');
+      expect(withTemplate.length, greaterThan(withoutTemplate.length));
 
-    final outFile = await exporter.exportToFile(
-      title: 'Test PDF',
-      pages: [page],
-      destinationPath: p.join(tempRoot.path, 'exported.pdf'),
-      options: const PdfExportOptions(includeTemplate: true),
-    );
-    expect(await outFile.exists(), isTrue);
-    expect(await outFile.length(), withTemplate.length);
-  });
+      final outFile = await exporter.exportToFile(
+        title: 'Test PDF',
+        pages: [page],
+        destinationPath: p.join(tempRoot.path, 'exported.pdf'),
+        options: const PdfExportOptions(includeTemplate: true),
+      );
+      expect(await outFile.exists(), isTrue);
+      expect(await outFile.length(), withTemplate.length);
+    },
+  );
 
-  test('LibraryRepository supports notebookType, Favorites filter, and sorting',
-      () async {
-    final folder = await repo.createFolder(name: 'Archivio');
-    final nbZ = await repo.createNotebook(
-      title: 'Zeta Appunti',
-      notebookType: NotebookType.notebook,
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    final nbA = await repo.createNotebook(
-      title: 'Alfa Quaderno',
-      folderId: folder.id,
-      notebookType: NotebookType.notebook,
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    final wb = await repo.createNotebook(
-      title: 'Lavagna Brainstorm',
-      notebookType: NotebookType.whiteboard,
-    );
+  test(
+    'LibraryRepository supports notebookType, Favorites filter, and sorting',
+    () async {
+      final folder = await repo.createFolder(name: 'Archivio');
+      final nbZ = await repo.createNotebook(
+        title: 'Zeta Appunti',
+        notebookType: NotebookType.notebook,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final nbA = await repo.createNotebook(
+        title: 'Alfa Quaderno',
+        folderId: folder.id,
+        notebookType: NotebookType.notebook,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final wb = await repo.createNotebook(
+        title: 'Lavagna Brainstorm',
+        notebookType: NotebookType.whiteboard,
+      );
 
-    expect(nbZ.notebookType, NotebookType.notebook);
-    expect(wb.notebookType, NotebookType.whiteboard);
+      expect(nbZ.notebookType, NotebookType.notebook);
+      expect(wb.notebookType, NotebookType.whiteboard);
 
-    // Mark Alfa (inside folder) as favorite -> Favorites view shows across folders.
-    await repo.toggleFavorite(nbA.id, true);
-    expect(await repo.watchFavoritesCount().first, 1);
+      // Mark Alfa (inside folder) as favorite -> Favorites view shows across folders.
+      await repo.toggleFavorite(nbA.id, true);
+      expect(await repo.watchFavoritesCount().first, 1);
 
-    final favs = await repo.watchNotebooks(favoritesOnly: true).first;
-    expect(favs.map((n) => n.id), [nbA.id]);
+      final favs = await repo.watchNotebooks(favoritesOnly: true).first;
+      expect(favs.map((n) => n.id), [nbA.id]);
 
-    // Name A-Z sort across all folders.
-    final byName = await repo
-        .watchNotebooks(allFolders: true, sort: LibrarySortOption.nameAsc)
-        .first;
-    expect(
-      byName.map((n) => n.title),
-      ['Alfa Quaderno', 'Lavagna Brainstorm', 'Zeta Appunti'],
-    );
+      // Name A-Z sort across all folders.
+      final byName = await repo
+          .watchNotebooks(allFolders: true, sort: LibrarySortOption.nameAsc)
+          .first;
+      expect(byName.map((n) => n.title), [
+        'Alfa Quaderno',
+        'Lavagna Brainstorm',
+        'Zeta Appunti',
+      ]);
 
-    // Type sort clusters notebooks first, then whiteboards.
-    final byType = await repo
-        .watchNotebooks(allFolders: true, sort: LibrarySortOption.typeAsc)
-        .first;
-    expect(byType.last.notebookType, NotebookType.whiteboard);
-    expect(byType.first.notebookType, NotebookType.notebook);
-  });
+      // Type sort clusters notebooks first, then whiteboards.
+      final byType = await repo
+          .watchNotebooks(allFolders: true, sort: LibrarySortOption.typeAsc)
+          .first;
+      expect(byType.last.notebookType, NotebookType.whiteboard);
+      expect(byType.first.notebookType, NotebookType.notebook);
+    },
+  );
 
   testWidgets(
-      'LibraryScreen creates and renames a folder via TextPromptDialog without lifecycle errors',
-      (WidgetTester tester) async {
-    await tester.binding.setSurfaceSize(const Size(1280, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    'LibraryScreen creates and renames a folder via TextPromptDialog without lifecycle errors',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    final widgetDb = LocalDatabase.forTesting(NativeDatabase.memory());
+      final widgetDb = LocalDatabase.forTesting(NativeDatabase.memory());
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          appDirectoriesProvider.overrideWithValue(dirs),
-          localDatabaseProvider.overrideWithValue(widgetDb),
-        ],
-        child: const InkNotesApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDirectoriesProvider.overrideWithValue(dirs),
+            localDatabaseProvider.overrideWithValue(widgetDb),
+          ],
+          child: const InkNotesApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
 
-    // Open "New folder" dialog, type a name, confirm, and settle exit animation.
-    await tester.tap(find.text(l10n.libraryNewFolder));
-    await tester.pumpAndSettle();
+      // Open "New folder" dialog, type a name, confirm, and settle exit animation.
+      await tester.tap(find.text(l10n.libraryNewFolder));
+      await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField).last, 'Università');
-    await tester.tap(find.text(l10n.commonCreate));
-    await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Università');
+      await tester.tap(find.text(l10n.commonCreate));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Università'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+      expect(find.text('Università'), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
-    // Create a notebook at root, move it into "Università", open the folder,
-    // verify it moved, then move it back to root.
-    final widgetRepo = LibraryRepository(database: widgetDb, storage: storage);
-    await tester.runAsync(
-      () => widgetRepo.createNotebook(title: 'Appunti Fisica'),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Appunti Fisica'), findsOneWidget);
+      // Create a notebook at root, move it into "Università", open the folder,
+      // verify it moved, then move it back to root.
+      final widgetRepo = LibraryRepository(
+        database: widgetDb,
+        storage: storage,
+      );
+      await tester.runAsync(
+        () => widgetRepo.createNotebook(title: 'Appunti Fisica'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Appunti Fisica'), findsOneWidget);
 
-    await tester.tap(find.byTooltip(l10n.notebookCardOptionsTooltip));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.notebookCardMoveTo));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(l10n.notebookCardOptionsTooltip));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.notebookCardMoveTo));
+      await tester.pumpAndSettle();
 
-    expect(find.text(l10n.moveNotebookRootTitle), findsOneWidget);
-    expect(find.text(l10n.moveNotebookCurrentBadge), findsOneWidget);
+      expect(find.text(l10n.moveNotebookRootTitle), findsOneWidget);
+      expect(find.text(l10n.moveNotebookCurrentBadge), findsOneWidget);
 
-    // Move into folder "Università".
-    await tester.tap(find.text('Università').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Appunti Fisica'), findsNothing);
+      // Move into folder "Università".
+      await tester.tap(find.text('Università').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Appunti Fisica'), findsNothing);
 
-    // Open folder "Università" and confirm notebook is inside.
-    await tester.tap(find.text('Università'));
-    await tester.pumpAndSettle();
-    expect(find.text('Appunti Fisica'), findsOneWidget);
+      // Open folder "Università" and confirm notebook is inside.
+      await tester.tap(find.text('Università'));
+      await tester.pumpAndSettle();
+      expect(find.text('Appunti Fisica'), findsOneWidget);
 
-    // Move notebook back out to root Library.
-    await tester.tap(find.byTooltip(l10n.notebookCardOptionsTooltip));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.notebookCardMoveTo));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.moveNotebookRootTitle));
-    await tester.pumpAndSettle();
-    expect(find.text('Appunti Fisica'), findsNothing);
+      // Move notebook back out to root Library.
+      await tester.tap(find.byTooltip(l10n.notebookCardOptionsTooltip));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.notebookCardMoveTo));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.moveNotebookRootTitle));
+      await tester.pumpAndSettle();
+      expect(find.text('Appunti Fisica'), findsNothing);
 
-    // Return to root via breadcrumb and confirm notebook is back at root.
-    await tester.tap(find.text(l10n.libraryAllNotebooks));
-    await tester.pumpAndSettle();
-    expect(find.text('Appunti Fisica'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+      // Return to root via breadcrumb and confirm notebook is back at root.
+      await tester.tap(find.text(l10n.libraryAllNotebooks));
+      await tester.pumpAndSettle();
+      expect(find.text('Appunti Fisica'), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
-    // Unmount widget tree and flush Drift's StreamQueryStore zero-duration cleanup timers.
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(milliseconds: 50));
-    await tester.runAsync(widgetDb.close);
-  });
+      // Unmount widget tree and flush Drift's StreamQueryStore zero-duration cleanup timers.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.runAsync(widgetDb.close);
+    },
+  );
 
-  test('AppDirectories.resolveRelativeFile resolves POSIX and legacy Windows paths identically',
-      () async {
+  test('AppDirectories.resolveRelativeFile resolves POSIX and legacy Windows paths identically', () async {
     expect(
       PageStorageService.relativeInkPath('a', 'b'),
       'notebooks/a/pages/b.ink',
@@ -452,10 +471,12 @@ void main() {
     final diskFile = File(p.join(pagesDir.path, 'b.ink'));
     await diskFile.writeAsBytes(const <int>[1, 2, 3, 4], flush: true);
 
-    final posixResolved =
-        await dirs.resolveRelativeFile('notebooks/a/pages/b.ink');
-    final windowsResolved =
-        await dirs.resolveRelativeFile(r'notebooks\a\pages\b.ink');
+    final posixResolved = await dirs.resolveRelativeFile(
+      'notebooks/a/pages/b.ink',
+    );
+    final windowsResolved = await dirs.resolveRelativeFile(
+      r'notebooks\a\pages\b.ink',
+    );
 
     expect(posixResolved.path, diskFile.path);
     expect(windowsResolved.path, diskFile.path);
@@ -474,20 +495,19 @@ void main() {
     expect(relImgPath.contains(r'\'), isFalse);
   });
 
-  test('PageInkCache avoids false cache-hits when hiddenStrokeIds changes (including swapped IDs)',
-      () {
+  test('PageInkCache avoids false cache-hits when hiddenStrokeIds changes (including swapped IDs)', () {
     Stroke makeStroke(String id, double y) => Stroke(
-          id: id,
-          style: const StrokeStyle(
-            toolType: InkToolType.ballpoint,
-            colorArgb: 0xFF1A1D24,
-            baseWidth: 2.0,
-          ),
-          points: [
-            StrokePoint(x: 20, y: y, pressure: 0.5),
-            StrokePoint(x: 120, y: y + 10, pressure: 0.7),
-          ],
-        );
+      id: id,
+      style: const StrokeStyle(
+        toolType: InkToolType.ballpoint,
+        colorArgb: 0xFF1A1D24,
+        baseWidth: 2.0,
+      ),
+      points: [
+        StrokePoint(x: 20, y: y, pressure: 0.5),
+        StrokePoint(x: 120, y: y + 10, pressure: 0.7),
+      ],
+    );
 
     final doc = PageInkDocument(
       initialStrokes: [
@@ -532,8 +552,7 @@ void main() {
     expect(cache.rebuildCount, 6);
   });
 
-  test('Library and Editor PDF export helpers produce identical ExportablePageData and PDF bytes',
-      () async {
+  test('Library and Editor PDF export helpers produce identical ExportablePageData and PDF bytes', () async {
     // Minimal valid 1x1 red PNG image.
     final tinyPng = Uint8List.fromList(
       base64Decode(
@@ -606,8 +625,7 @@ void main() {
         noteColor: StickyNoteColor.pink,
       ),
     );
-    final imgObj =
-        await editor.importImageToCurrentPage(externalImage.path);
+    final imgObj = await editor.importImageToCurrentPage(externalImage.path);
     expect(imgObj, isNotNull);
     expect(imgObj!.imageRelPath.contains(r'\'), isFalse);
 
@@ -665,17 +683,17 @@ void main() {
 
   group('Orphan .tmp validation and quarantine on recovery', () {
     Stroke makeStroke(String id, {double x0 = 20, double y0 = 30}) => Stroke(
-          id: id,
-          style: const StrokeStyle(
-            toolType: InkToolType.fountainPen,
-            colorArgb: 0xFF1A1D24,
-            baseWidth: 2.5,
-          ),
-          points: [
-            StrokePoint(x: x0, y: y0, pressure: 0.5),
-            StrokePoint(x: x0 + 80, y: y0 + 40, pressure: 0.8),
-          ],
-        );
+      id: id,
+      style: const StrokeStyle(
+        toolType: InkToolType.fountainPen,
+        colorArgb: 0xFF1A1D24,
+        baseWidth: 2.5,
+      ),
+      points: [
+        StrokePoint(x: x0, y: y0, pressure: 0.5),
+        StrokePoint(x: x0 + 80, y: y0 + 40, pressure: 0.8),
+      ],
+    );
 
     Uint8List encodeCompressedInk(List<Stroke> strokes) {
       final raw = InkBinaryCodec.encode(strokes);
@@ -713,200 +731,206 @@ void main() {
         expect(corruptFiles, isEmpty);
 
         final loaded = await storage.loadPageStrokes(relPath);
-        expect(loaded.map((s) => s.id).toList(), ['recovered-1', 'recovered-2']);
+        expect(loaded.map((s) => s.id).toList(), [
+          'recovered-1',
+          'recovered-2',
+        ]);
       },
     );
 
-    test(
-      'quarantines corrupt/truncated/empty orphan .tmp while preserving existing primary .ink and .bak',
-      () async {
-        const nbId = 'nb-corrupt-tmp-with-primary';
-        const pgId = 'pg-1';
+    test('quarantines corrupt/truncated/empty orphan .tmp while preserving existing primary .ink and .bak', () async {
+      const nbId = 'nb-corrupt-tmp-with-primary';
+      const pgId = 'pg-1';
 
-        final relPath = await storage.savePageStrokes(
-          notebookId: nbId,
-          pageId: pgId,
-          strokes: [makeStroke('bak-v1', x0: 12, y0: 18)],
-        );
-        await storage.savePageStrokes(
-          notebookId: nbId,
-          pageId: pgId,
-          strokes: [makeStroke('primary-v2', x0: 55, y0: 75)],
-        );
+      final relPath = await storage.savePageStrokes(
+        notebookId: nbId,
+        pageId: pgId,
+        strokes: [makeStroke('bak-v1', x0: 12, y0: 18)],
+      );
+      await storage.savePageStrokes(
+        notebookId: nbId,
+        pageId: pgId,
+        strokes: [makeStroke('primary-v2', x0: 55, y0: 75)],
+      );
 
-        final target = await storage.resolveFile(relPath);
-        final bak = PageStorageService.backupFileFor(target);
-        final tmp = PageStorageService.tempFileFor(target);
-        final originalPrimaryBytes = await target.readAsBytes();
-        final originalBakBytes = await bak.readAsBytes();
+      final target = await storage.resolveFile(relPath);
+      final bak = PageStorageService.backupFileFor(target);
+      final tmp = PageStorageService.tempFileFor(target);
+      final originalPrimaryBytes = await target.readAsBytes();
+      final originalBakBytes = await bak.readAsBytes();
 
-        // 1) Truncated / garbage .ink.tmp alongside valid primary and .bak.
-        const corruptBytes = <int>[0x78, 0x9C, 0xDE, 0xAD, 0xBE, 0xEF];
-        await tmp.writeAsBytes(corruptBytes, flush: true);
+      // 1) Truncated / garbage .ink.tmp alongside valid primary and .bak.
+      const corruptBytes = <int>[0x78, 0x9C, 0xDE, 0xAD, 0xBE, 0xEF];
+      await tmp.writeAsBytes(corruptBytes, flush: true);
 
-        final recoveredCorrupt = await storage.recoverOrphanTempFile(target);
-        expect(recoveredCorrupt, isFalse);
-        expect(await tmp.exists(), isFalse);
-        expect(await target.exists(), isTrue);
-        expect(await target.readAsBytes(), equals(originalPrimaryBytes));
-        expect(await bak.exists(), isTrue);
-        expect(await bak.readAsBytes(), equals(originalBakBytes));
+      final recoveredCorrupt = await storage.recoverOrphanTempFile(target);
+      expect(recoveredCorrupt, isFalse);
+      expect(await tmp.exists(), isFalse);
+      expect(await target.exists(), isTrue);
+      expect(await target.readAsBytes(), equals(originalPrimaryBytes));
+      expect(await bak.exists(), isTrue);
+      expect(await bak.readAsBytes(), equals(originalBakBytes));
 
-        final quarantinedAfterFirst = target.parent
-            .listSync()
-            .whereType<File>()
-            .where(
-              (f) => p.basename(f.path).startsWith('${p.basename(target.path)}.corrupt.'),
-            )
-            .toList();
-        expect(quarantinedAfterFirst.length, 1);
-        expect(await quarantinedAfterFirst.single.readAsBytes(), equals(corruptBytes));
+      final quarantinedAfterFirst = target.parent
+          .listSync()
+          .whereType<File>()
+          .where(
+            (f) => p
+                .basename(f.path)
+                .startsWith('${p.basename(target.path)}.corrupt.'),
+          )
+          .toList();
+      expect(quarantinedAfterFirst.length, 1);
+      expect(
+        await quarantinedAfterFirst.single.readAsBytes(),
+        equals(corruptBytes),
+      );
 
-        // 2) Empty (0-byte) .ink.tmp is also quarantined without touching primary/.bak.
-        await tmp.writeAsBytes(const <int>[], flush: true);
-        final recoveredEmpty = await storage.recoverOrphanTempFile(target);
-        expect(recoveredEmpty, isFalse);
-        expect(await tmp.exists(), isFalse);
-        expect(await target.readAsBytes(), equals(originalPrimaryBytes));
-        expect(await bak.readAsBytes(), equals(originalBakBytes));
+      // 2) Empty (0-byte) .ink.tmp is also quarantined without touching primary/.bak.
+      await tmp.writeAsBytes(const <int>[], flush: true);
+      final recoveredEmpty = await storage.recoverOrphanTempFile(target);
+      expect(recoveredEmpty, isFalse);
+      expect(await tmp.exists(), isFalse);
+      expect(await target.readAsBytes(), equals(originalPrimaryBytes));
+      expect(await bak.readAsBytes(), equals(originalBakBytes));
 
-        final quarantinedAfterSecond = target.parent
-            .listSync()
-            .whereType<File>()
-            .where(
-              (f) => p.basename(f.path).startsWith('${p.basename(target.path)}.corrupt.'),
-            )
-            .toList();
-        expect(quarantinedAfterSecond.length, 2);
+      final quarantinedAfterSecond = target.parent
+          .listSync()
+          .whereType<File>()
+          .where(
+            (f) => p
+                .basename(f.path)
+                .startsWith('${p.basename(target.path)}.corrupt.'),
+          )
+          .toList();
+      expect(quarantinedAfterSecond.length, 2);
 
-        // Primary .ink and .bak remain fully readable.
-        final loadedPrimary = await storage.loadPageStrokes(relPath);
-        expect(loadedPrimary.map((s) => s.id).toList(), ['primary-v2']);
-        final loadedBak = InkBinaryCodec.decodeZlib(await bak.readAsBytes());
-        expect(loadedBak.map((s) => s.id).toList(), ['bak-v1']);
-      },
-    );
+      // Primary .ink and .bak remain fully readable.
+      final loadedPrimary = await storage.loadPageStrokes(relPath);
+      expect(loadedPrimary.map((s) => s.id).toList(), ['primary-v2']);
+      final loadedBak = InkBinaryCodec.decodeZlib(await bak.readAsBytes());
+      expect(loadedBak.map((s) => s.id).toList(), ['bak-v1']);
+    });
 
-    test(
-      'quarantines corrupt orphan .tmp when primary is missing and preserves/restores valid .bak',
-      () async {
-        const nbId = 'nb-corrupt-tmp-missing-primary';
-        const pgId = 'pg-1';
+    test('quarantines corrupt orphan .tmp when primary is missing and preserves/restores valid .bak', () async {
+      const nbId = 'nb-corrupt-tmp-missing-primary';
+      const pgId = 'pg-1';
 
-        final relPath = await storage.savePageStrokes(
-          notebookId: nbId,
-          pageId: pgId,
-          strokes: [makeStroke('bak-survivor', x0: 25, y0: 35)],
-        );
-        await storage.savePageStrokes(
-          notebookId: nbId,
-          pageId: pgId,
-          strokes: [makeStroke('v2-lost-in-crash', x0: 90, y0: 110)],
-        );
+      final relPath = await storage.savePageStrokes(
+        notebookId: nbId,
+        pageId: pgId,
+        strokes: [makeStroke('bak-survivor', x0: 25, y0: 35)],
+      );
+      await storage.savePageStrokes(
+        notebookId: nbId,
+        pageId: pgId,
+        strokes: [makeStroke('v2-lost-in-crash', x0: 90, y0: 110)],
+      );
 
-        final target = await storage.resolveFile(relPath);
-        final bak = PageStorageService.backupFileFor(target);
-        final tmp = PageStorageService.tempFileFor(target);
-        final originalBakBytes = await bak.readAsBytes();
+      final target = await storage.resolveFile(relPath);
+      final bak = PageStorageService.backupFileFor(target);
+      final tmp = PageStorageService.tempFileFor(target);
+      final originalBakBytes = await bak.readAsBytes();
 
-        // Simulate crash after target deletion with a truncated/invalid .tmp left behind.
-        await target.delete();
-        final validZlib = encodeCompressedInk([makeStroke('truncated')]);
-        final truncatedZlib = validZlib.sublist(0, validZlib.length ~/ 2);
-        await tmp.writeAsBytes(truncatedZlib, flush: true);
+      // Simulate crash after target deletion with a truncated/invalid .tmp left behind.
+      await target.delete();
+      final validZlib = encodeCompressedInk([makeStroke('truncated')]);
+      final truncatedZlib = validZlib.sublist(0, validZlib.length ~/ 2);
+      await tmp.writeAsBytes(truncatedZlib, flush: true);
 
-        expect(await target.exists(), isFalse);
-        expect(await bak.exists(), isTrue);
-        expect(await tmp.exists(), isTrue);
+      expect(await target.exists(), isFalse);
+      expect(await bak.exists(), isTrue);
+      expect(await tmp.exists(), isTrue);
 
-        // Direct recoverOrphanTempFile must NOT promote corrupt .tmp and must leave .bak intact.
-        final promoted = await storage.recoverOrphanTempFile(target);
-        expect(promoted, isFalse);
-        expect(await tmp.exists(), isFalse);
-        expect(await target.exists(), isFalse);
-        expect(await bak.exists(), isTrue);
-        expect(await bak.readAsBytes(), equals(originalBakBytes));
+      // Direct recoverOrphanTempFile must NOT promote corrupt .tmp and must leave .bak intact.
+      final promoted = await storage.recoverOrphanTempFile(target);
+      expect(promoted, isFalse);
+      expect(await tmp.exists(), isFalse);
+      expect(await target.exists(), isFalse);
+      expect(await bak.exists(), isTrue);
+      expect(await bak.readAsBytes(), equals(originalBakBytes));
 
-        final quarantined = target.parent
-            .listSync()
-            .whereType<File>()
-            .where(
-              (f) => p.basename(f.path).startsWith('${p.basename(target.path)}.corrupt.'),
-            )
-            .toList();
-        expect(quarantined.length, 1);
-        expect(await quarantined.single.readAsBytes(), equals(truncatedZlib));
+      final quarantined = target.parent
+          .listSync()
+          .whereType<File>()
+          .where(
+            (f) => p
+                .basename(f.path)
+                .startsWith('${p.basename(target.path)}.corrupt.'),
+          )
+          .toList();
+      expect(quarantined.length, 1);
+      expect(await quarantined.single.readAsBytes(), equals(truncatedZlib));
 
-        // Now repeat with loadPageStrokesWithRecovery: corrupt .tmp is quarantined
-        // and valid .bak is restored cleanly.
-        await tmp.writeAsBytes(const <int>[0x49, 0x4E, 0x4B, 0x31], flush: true);
-        final result = await storage.loadPageStrokesWithRecovery(relPath);
-        expect(result.recoveredFromTemp, isFalse);
-        expect(result.wasCorrupted, isTrue);
-        expect(result.restoredFromBackup, isTrue);
-        expect(result.quarantinedCorruptPath, isNotNull);
-        expect(await File(result.quarantinedCorruptPath!).exists(), isTrue);
-        expect(await tmp.exists(), isFalse);
-        expect(result.strokes.map((s) => s.id).toList(), ['bak-survivor']);
-        expect(await target.exists(), isTrue);
-        expect(await bak.exists(), isTrue);
-        expect(await bak.readAsBytes(), equals(originalBakBytes));
-      },
-    );
+      // Now repeat with loadPageStrokesWithRecovery: corrupt .tmp is quarantined
+      // and valid .bak is restored cleanly.
+      await tmp.writeAsBytes(const <int>[0x49, 0x4E, 0x4B, 0x31], flush: true);
+      final result = await storage.loadPageStrokesWithRecovery(relPath);
+      expect(result.recoveredFromTemp, isFalse);
+      expect(result.wasCorrupted, isTrue);
+      expect(result.restoredFromBackup, isTrue);
+      expect(result.quarantinedCorruptPath, isNotNull);
+      expect(await File(result.quarantinedCorruptPath!).exists(), isTrue);
+      expect(await tmp.exists(), isFalse);
+      expect(result.strokes.map((s) => s.id).toList(), ['bak-survivor']);
+      expect(await target.exists(), isTrue);
+      expect(await bak.exists(), isTrue);
+      expect(await bak.readAsBytes(), equals(originalBakBytes));
+    });
 
-    test(
-      'validates .json sidecar orphan .tmp files and quarantines corrupt JSON .tmp without clobbering primary',
-      () async {
-        const nbId = 'nb-sidecar-tmp';
-        const pgId = 'pg-1';
-        final sidecarRel = PageStorageService.relativeSidecarPath(nbId, pgId);
-        final sidecarFile = await storage.resolveFile(sidecarRel);
-        await sidecarFile.parent.create(recursive: true);
-        final sidecarTmp = PageStorageService.tempFileFor(sidecarFile);
+    test('validates .json sidecar orphan .tmp files and quarantines corrupt JSON .tmp without clobbering primary', () async {
+      const nbId = 'nb-sidecar-tmp';
+      const pgId = 'pg-1';
+      final sidecarRel = PageStorageService.relativeSidecarPath(nbId, pgId);
+      final sidecarFile = await storage.resolveFile(sidecarRel);
+      await sidecarFile.parent.create(recursive: true);
+      final sidecarTmp = PageStorageService.tempFileFor(sidecarFile);
 
-        // 1) Valid orphan JSON .tmp when primary is missing -> promoted.
-        const validSidecar = PageSidecarData(
-          isBookmarked: true,
-          outlineTitle: 'Recovered heading',
-        );
-        await sidecarTmp.writeAsString(validSidecar.encodeJson(), flush: true);
+      // 1) Valid orphan JSON .tmp when primary is missing -> promoted.
+      const validSidecar = PageSidecarData(
+        isBookmarked: true,
+        outlineTitle: 'Recovered heading',
+      );
+      await sidecarTmp.writeAsString(validSidecar.encodeJson(), flush: true);
 
-        final loadedValid = await storage.loadPageSidecar(
-          notebookId: nbId,
-          pageId: pgId,
-        );
-        expect(loadedValid.isBookmarked, isTrue);
-        expect(loadedValid.outlineTitle, 'Recovered heading');
-        expect(await sidecarFile.exists(), isTrue);
-        expect(await sidecarTmp.exists(), isFalse);
+      final loadedValid = await storage.loadPageSidecar(
+        notebookId: nbId,
+        pageId: pgId,
+      );
+      expect(loadedValid.isBookmarked, isTrue);
+      expect(loadedValid.outlineTitle, 'Recovered heading');
+      expect(await sidecarFile.exists(), isTrue);
+      expect(await sidecarTmp.exists(), isFalse);
 
-        // 2) Corrupt truncated JSON .tmp alongside existing primary -> quarantined, primary intact.
-        final primaryContents = await sidecarFile.readAsString();
-        await sidecarTmp.writeAsString('{"isBookmarked": true, "objects": [', flush: true);
+      // 2) Corrupt truncated JSON .tmp alongside existing primary -> quarantined, primary intact.
+      final primaryContents = await sidecarFile.readAsString();
+      await sidecarTmp.writeAsString(
+        '{"isBookmarked": true, "objects": [',
+        flush: true,
+      );
 
-        final promotedCorrupt = await storage.recoverOrphanTempFile(sidecarFile);
-        expect(promotedCorrupt, isFalse);
-        expect(await sidecarTmp.exists(), isFalse);
-        expect(await sidecarFile.readAsString(), equals(primaryContents));
+      final promotedCorrupt = await storage.recoverOrphanTempFile(sidecarFile);
+      expect(promotedCorrupt, isFalse);
+      expect(await sidecarTmp.exists(), isFalse);
+      expect(await sidecarFile.readAsString(), equals(primaryContents));
 
-        final quarantinedJson = sidecarFile.parent
-            .listSync()
-            .whereType<File>()
-            .where(
-              (f) => p.basename(f.path).startsWith(
-                    '${p.basename(sidecarFile.path)}.corrupt.',
-                  ),
-            )
-            .toList();
-        expect(quarantinedJson.length, 1);
+      final quarantinedJson = sidecarFile.parent
+          .listSync()
+          .whereType<File>()
+          .where(
+            (f) => p
+                .basename(f.path)
+                .startsWith('${p.basename(sidecarFile.path)}.corrupt.'),
+          )
+          .toList();
+      expect(quarantinedJson.length, 1);
 
-        final reloaded = await storage.loadPageSidecar(
-          notebookId: nbId,
-          pageId: pgId,
-        );
-        expect(reloaded.isBookmarked, isTrue);
-        expect(reloaded.outlineTitle, 'Recovered heading');
-      },
-    );
+      final reloaded = await storage.loadPageSidecar(
+        notebookId: nbId,
+        pageId: pgId,
+      );
+      expect(reloaded.isBookmarked, isTrue);
+      expect(reloaded.outlineTitle, 'Recovered heading');
+    });
   });
 }

@@ -46,9 +46,7 @@ void main() {
       }
     });
 
-    test(
-        'EditorPreferencesStore persists language (en/it/system) in preferences.json and sanitizes invalid values',
-        () async {
+    test('EditorPreferencesStore persists language (en/it/system) in preferences.json and sanitizes invalid values', () async {
       final store = EditorPreferencesStore(directories: dirs);
 
       // Default is system.
@@ -58,7 +56,8 @@ void main() {
       await store.save(const EditorToolState(language: AppLanguage.it));
       final prefsFile = await dirs.preferencesFile();
       expect(await prefsFile.exists(), isTrue);
-      final raw = jsonDecode(await prefsFile.readAsString()) as Map<String, dynamic>;
+      final raw =
+          jsonDecode(await prefsFile.readAsString()) as Map<String, dynamic>;
       expect(raw['language'], 'it');
       expect((await store.load()).language, AppLanguage.it);
 
@@ -72,119 +71,119 @@ void main() {
     });
 
     test(
-        'EditorToolNotifier persists language change across simulated restarts',
-        () async {
-      final c1 = ProviderContainer(
-        overrides: [appDirectoriesProvider.overrideWithValue(dirs)],
-      );
-      final n1 = c1.read(editorToolProvider.notifier);
-      await n1.ensureLoaded();
-      expect(c1.read(editorToolProvider).language, AppLanguage.system);
+      'EditorToolNotifier persists language change across simulated restarts',
+      () async {
+        final c1 = ProviderContainer(
+          overrides: [appDirectoriesProvider.overrideWithValue(dirs)],
+        );
+        final n1 = c1.read(editorToolProvider.notifier);
+        await n1.ensureLoaded();
+        expect(c1.read(editorToolProvider).language, AppLanguage.system);
 
-      n1.setLanguage(AppLanguage.it);
-      await n1.flushSave();
-      c1.dispose();
+        n1.setLanguage(AppLanguage.it);
+        await n1.flushSave();
+        c1.dispose();
 
-      // Fresh container simulating app restart.
-      final c2 = ProviderContainer(
-        overrides: [appDirectoriesProvider.overrideWithValue(dirs)],
-      );
-      addTearDown(c2.dispose);
-      final n2 = c2.read(editorToolProvider.notifier);
-      await n2.ensureLoaded();
-      expect(c2.read(editorToolProvider).language, AppLanguage.it);
-    });
+        // Fresh container simulating app restart.
+        final c2 = ProviderContainer(
+          overrides: [appDirectoriesProvider.overrideWithValue(dirs)],
+        );
+        addTearDown(c2.dispose);
+        final n2 = c2.read(editorToolProvider.notifier);
+        await n2.ensureLoaded();
+        expect(c2.read(editorToolProvider).language, AppLanguage.it);
+      },
+    );
 
     testWidgets(
-        'SettingsDialog switches live UI between English and Italian and persists choice to preferences.json',
-        (WidgetTester tester) async {
-      await tester.binding.setSurfaceSize(const Size(1280, 800));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+      'SettingsDialog switches live UI between English and Italian and persists choice to preferences.json',
+      (WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      final widgetDb = LocalDatabase.forTesting(NativeDatabase.memory());
+        final widgetDb = LocalDatabase.forTesting(NativeDatabase.memory());
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            appDirectoriesProvider.overrideWithValue(dirs),
-            localDatabaseProvider.overrideWithValue(widgetDb),
-            autoBackupTriggerProvider.overrideWith((_) async => null),
-          ],
-          child: const InkNotesApp(),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDirectoriesProvider.overrideWithValue(dirs),
+              localDatabaseProvider.overrideWithValue(widgetDb),
+              autoBackupTriggerProvider.overrideWith((_) async => null),
+            ],
+            child: const InkNotesApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      // Test binding defaults to en_US, so English fallback is active initially.
-      expect(find.byTooltip('Create or import'), findsOneWidget);
-      expect(find.text('New folder'), findsOneWidget);
-      expect(find.text('Trash'), findsOneWidget);
+        // Test binding defaults to en_US, so English fallback is active initially.
+        expect(find.byTooltip('Create or import'), findsOneWidget);
+        expect(find.text('New folder'), findsOneWidget);
+        expect(find.text('Trash'), findsOneWidget);
 
-      // Open Settings dialog.
-      await tester.tap(find.byTooltip('Settings'));
-      await tester.pumpAndSettle();
-      expect(find.text('Settings'), findsOneWidget);
-      expect(find.text('Language'), findsOneWidget);
+        // Open Settings dialog.
+        await tester.tap(find.byTooltip('Settings'));
+        await tester.pumpAndSettle();
+        expect(find.text('Settings'), findsOneWidget);
+        expect(find.text('Language'), findsOneWidget);
 
-      // Switch language to Italian via Settings selector -> UI updates live!
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(Scaffold)),
-      );
-      await tester.tap(find.byKey(const Key('language_option_it')));
-      await tester.pump();
-      // Flush debounced preferences write inside runAsync before FakeAsync
-      // advances past the 350ms debounce timer.
-      await tester.runAsync(
-        () => container.read(editorToolProvider.notifier).flushSave(),
-      );
-      await tester.pumpAndSettle();
+        // Switch language to Italian via Settings selector -> UI updates live!
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(Scaffold)),
+        );
+        await tester.tap(find.byKey(const Key('language_option_it')));
+        await tester.pump();
+        // Flush debounced preferences write inside runAsync before FakeAsync
+        // advances past the 350ms debounce timer.
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).flushSave(),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Impostazioni'), findsOneWidget);
-      expect(find.text('Lingua'), findsOneWidget);
+        expect(find.text('Impostazioni'), findsOneWidget);
+        expect(find.text('Lingua'), findsOneWidget);
 
-      // Close Settings dialog and verify Library screen is now in Italian.
-      await tester.tap(find.text('Fatto'));
-      await tester.pumpAndSettle();
+        // Close Settings dialog and verify Library screen is now in Italian.
+        await tester.tap(find.text('Fatto'));
+        await tester.pumpAndSettle();
 
-      expect(find.byTooltip('Crea o importa'), findsOneWidget);
-      expect(find.text('Nuova cartella'), findsOneWidget);
-      expect(find.text('Cestino'), findsOneWidget);
+        expect(find.byTooltip('Crea o importa'), findsOneWidget);
+        expect(find.text('Nuova cartella'), findsOneWidget);
+        expect(find.text('Cestino'), findsOneWidget);
 
-      final persisted = await tester.runAsync(
-        () => EditorPreferencesStore(directories: dirs).load(),
-      );
-      expect(persisted?.language, AppLanguage.it);
+        final persisted = await tester.runAsync(
+          () => EditorPreferencesStore(directories: dirs).load(),
+        );
+        expect(persisted?.language, AppLanguage.it);
 
-      // Switch back to English via Settings -> UI returns to English immediately.
-      await tester.tap(find.byTooltip('Impostazioni'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('language_option_en')));
-      await tester.pump();
-      await tester.runAsync(
-        () => container.read(editorToolProvider.notifier).flushSave(),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Settings'), findsOneWidget);
-      await tester.tap(find.text('Done'));
-      await tester.pumpAndSettle();
+        // Switch back to English via Settings -> UI returns to English immediately.
+        await tester.tap(find.byTooltip('Impostazioni'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('language_option_en')));
+        await tester.pump();
+        await tester.runAsync(
+          () => container.read(editorToolProvider.notifier).flushSave(),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Settings'), findsOneWidget);
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
 
-      expect(find.byTooltip('Create or import'), findsOneWidget);
-      expect(find.text('Trash'), findsOneWidget);
+        expect(find.byTooltip('Create or import'), findsOneWidget);
+        expect(find.text('Trash'), findsOneWidget);
 
-      final persistedEn = await tester.runAsync(
-        () => EditorPreferencesStore(directories: dirs).load(),
-      );
-      expect(persistedEn?.language, AppLanguage.en);
+        final persistedEn = await tester.runAsync(
+          () => EditorPreferencesStore(directories: dirs).load(),
+        );
+        expect(persistedEn?.language, AppLanguage.en);
 
-      // Cleanly unmount widget tree & close Drift DB.
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.runAsync(widgetDb.close);
-    });
+        // Cleanly unmount widget tree & close Drift DB.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.runAsync(widgetDb.close);
+      },
+    );
 
-    test(
-        'LibraryRepository emits structured TrashItem metadata and l10n helpers format EN/IT labels',
-        () async {
+    test('LibraryRepository emits structured TrashItem metadata and l10n helpers format EN/IT labels', () async {
       final db = LocalDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
       final repo = LibraryRepository(
@@ -212,15 +211,18 @@ void main() {
 
       final activeNb = await repo.createNotebook(title: 'Mechanics');
       await repo.insertPage(notebookId: activeNb.id, pageIndex: 1);
-      final thirdPage =
-          await repo.insertPage(notebookId: activeNb.id, pageIndex: 2);
+      final thirdPage = await repo.insertPage(
+        notebookId: activeNb.id,
+        pageIndex: 2,
+      );
       await repo.softDeletePage(thirdPage.id, activeNb.id);
 
       final items = await repo.watchTrashItems().first;
       expect(items.length, 4);
 
-      final folderItem =
-          items.singleWhere((i) => i.kind == TrashItemKind.folder);
+      final folderItem = items.singleWhere(
+        (i) => i.kind == TrashItemKind.folder,
+      );
       final standardItem = items.singleWhere(
         (i) => i.kind == TrashItemKind.notebook && !i.hasPdf,
       );
@@ -292,111 +294,115 @@ void main() {
     });
 
     testWidgets(
-        'TrashView renders localized folder, notebook, PDF notebook, and page labels in EN and IT',
-        (WidgetTester tester) async {
-      await tester.binding.setSurfaceSize(const Size(1280, 800));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+      'TrashView renders localized folder, notebook, PDF notebook, and page labels in EN and IT',
+      (WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      final widgetDb = LocalDatabase.forTesting(NativeDatabase.memory());
-      final deletedAt = DateTime(2026, 6, 1, 10, 0);
-      final sampleItems = <TrashItem>[
-        TrashItem(
-          id: 'f1',
-          kind: TrashItemKind.folder,
-          title: 'Physics',
-          deletedAt: deletedAt,
-        ),
-        TrashItem(
-          id: 'n1',
-          kind: TrashItemKind.notebook,
-          title: 'Calculus',
-          hasPdf: false,
-          deletedAt: deletedAt,
-        ),
-        TrashItem(
-          id: 'n2',
-          kind: TrashItemKind.notebook,
-          title: 'Slides',
-          hasPdf: true,
-          deletedAt: deletedAt,
-        ),
-        TrashItem(
-          id: 'p1',
-          kind: TrashItemKind.page,
-          pageIndex: 1,
-          deletedAt: deletedAt,
-          parentNotebookId: 'active-nb',
-          parentNotebookTitle: 'Mechanics',
-        ),
-      ];
+        final widgetDb = LocalDatabase.forTesting(NativeDatabase.memory());
+        final deletedAt = DateTime(2026, 6, 1, 10, 0);
+        final sampleItems = <TrashItem>[
+          TrashItem(
+            id: 'f1',
+            kind: TrashItemKind.folder,
+            title: 'Physics',
+            deletedAt: deletedAt,
+          ),
+          TrashItem(
+            id: 'n1',
+            kind: TrashItemKind.notebook,
+            title: 'Calculus',
+            hasPdf: false,
+            deletedAt: deletedAt,
+          ),
+          TrashItem(
+            id: 'n2',
+            kind: TrashItemKind.notebook,
+            title: 'Slides',
+            hasPdf: true,
+            deletedAt: deletedAt,
+          ),
+          TrashItem(
+            id: 'p1',
+            kind: TrashItemKind.page,
+            pageIndex: 1,
+            deletedAt: deletedAt,
+            parentNotebookId: 'active-nb',
+            parentNotebookTitle: 'Mechanics',
+          ),
+        ];
 
-      final messages = <String>[];
+        final messages = <String>[];
 
-      Widget buildHarness(Locale locale) {
-        return ProviderScope(
-          overrides: [
-            appDirectoriesProvider.overrideWithValue(dirs),
-            localDatabaseProvider.overrideWithValue(widgetDb),
-            autoBackupTriggerProvider.overrideWith((_) async => null),
-          ],
-          child: InkNotesApp(
-            localeOverride: locale,
-            home: Scaffold(
-              body: TrashView(
-                trashAsync: AsyncValue.data(sampleItems),
-                formatDateTime: (_) => '2026-06-01',
-                onShowMessage: messages.add,
+        Widget buildHarness(Locale locale) {
+          return ProviderScope(
+            overrides: [
+              appDirectoriesProvider.overrideWithValue(dirs),
+              localDatabaseProvider.overrideWithValue(widgetDb),
+              autoBackupTriggerProvider.overrideWith((_) async => null),
+            ],
+            child: InkNotesApp(
+              localeOverride: locale,
+              home: Scaffold(
+                body: TrashView(
+                  trashAsync: AsyncValue.data(sampleItems),
+                  formatDateTime: (_) => '2026-06-01',
+                  onShowMessage: messages.add,
+                ),
               ),
             ),
-          ),
+          );
+        }
+
+        // English locale.
+        await tester.pumpWidget(buildHarness(const Locale('en')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Physics'), findsOneWidget);
+        expect(find.text('Folder · Deleted on 2026-06-01'), findsOneWidget);
+        expect(find.text('Calculus'), findsOneWidget);
+        expect(find.text('Notebook · Deleted on 2026-06-01'), findsOneWidget);
+        expect(find.text('Slides'), findsOneWidget);
+        expect(
+          find.text('PDF Notebook · Deleted on 2026-06-01'),
+          findsOneWidget,
         );
-      }
+        expect(find.text('Page 2'), findsOneWidget);
+        expect(
+          find.text('From "Mechanics" · Deleted on 2026-06-01'),
+          findsOneWidget,
+        );
 
-      // English locale.
-      await tester.pumpWidget(buildHarness(const Locale('en')));
-      await tester.pumpAndSettle();
+        // Tap Restore on the trashed page (4th item) -> localized EN message.
+        await tester.tap(find.text('Restore').last);
+        await tester.pumpAndSettle();
+        expect(messages.last, '"Page 2" restored.');
 
-      expect(find.text('Physics'), findsOneWidget);
-      expect(find.text('Folder · Deleted on 2026-06-01'), findsOneWidget);
-      expect(find.text('Calculus'), findsOneWidget);
-      expect(find.text('Notebook · Deleted on 2026-06-01'), findsOneWidget);
-      expect(find.text('Slides'), findsOneWidget);
-      expect(find.text('PDF Notebook · Deleted on 2026-06-01'), findsOneWidget);
-      expect(find.text('Page 2'), findsOneWidget);
-      expect(
-        find.text('From "Mechanics" · Deleted on 2026-06-01'),
-        findsOneWidget,
-      );
+        // Italian locale.
+        await tester.pumpWidget(buildHarness(const Locale('it')));
+        await tester.pumpAndSettle();
 
-      // Tap Restore on the trashed page (4th item) -> localized EN message.
-      await tester.tap(find.text('Restore').last);
-      await tester.pumpAndSettle();
-      expect(messages.last, '"Page 2" restored.');
+        expect(find.text('Cartella · Eliminato il 2026-06-01'), findsOneWidget);
+        expect(find.text('Quaderno · Eliminato il 2026-06-01'), findsOneWidget);
+        expect(
+          find.text('Quaderno PDF · Eliminato il 2026-06-01'),
+          findsOneWidget,
+        );
+        expect(find.text('Pagina 2'), findsOneWidget);
+        expect(
+          find.text('Da "Mechanics" · Eliminato il 2026-06-01'),
+          findsOneWidget,
+        );
 
-      // Italian locale.
-      await tester.pumpWidget(buildHarness(const Locale('it')));
-      await tester.pumpAndSettle();
+        // Tap Ripristina on the trashed page -> localized IT message.
+        await tester.tap(find.text('Ripristina').last);
+        await tester.pumpAndSettle();
+        expect(messages.last, '"Pagina 2" ripristinato.');
 
-      expect(find.text('Cartella · Eliminato il 2026-06-01'), findsOneWidget);
-      expect(find.text('Quaderno · Eliminato il 2026-06-01'), findsOneWidget);
-      expect(
-        find.text('Quaderno PDF · Eliminato il 2026-06-01'),
-        findsOneWidget,
-      );
-      expect(find.text('Pagina 2'), findsOneWidget);
-      expect(
-        find.text('Da "Mechanics" · Eliminato il 2026-06-01'),
-        findsOneWidget,
-      );
-
-      // Tap Ripristina on the trashed page -> localized IT message.
-      await tester.tap(find.text('Ripristina').last);
-      await tester.pumpAndSettle();
-      expect(messages.last, '"Pagina 2" ripristinato.');
-
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.runAsync(widgetDb.close);
-    });
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.runAsync(widgetDb.close);
+      },
+    );
   });
 }

@@ -60,10 +60,10 @@ class PageCanvasView extends ConsumerStatefulWidget {
   final VoidCallback? onLassoCut;
   final ValueChanged<EditorPageSession>? onLassoSaveToElements;
   final void Function(EditorPageSession page, EquationPageObject eq)?
-      onEditEquation;
+  onEditEquation;
   final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
   final void Function(EditorPageSession page, InternalLinkPageObject link)?
-      onEditInternalLink;
+  onEditInternalLink;
   final ValueChanged<PageObject>? onSaveObjectAsElement;
   final StylusSideButtonController? stylusSideButtonController;
   final VoidCallback? onMultiFingerUndo;
@@ -138,8 +138,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
   void didUpdateWidget(covariant PageCanvasView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.notebookController != widget.notebookController) {
-      oldWidget.notebookController
-          .removeListener(_syncCrossPageLassoBindings);
+      oldWidget.notebookController.removeListener(_syncCrossPageLassoBindings);
       widget.notebookController.addListener(_syncCrossPageLassoBindings);
       _syncCrossPageLassoBindings();
     }
@@ -153,7 +152,8 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     final gesturePageId = _inputRouter.activeGesturePageId.value;
     // Skip rebuilding the page stack on every PointerDown/PointerUp when the
     // gesture's page is already mounted inside the visible slot set.
-    if (gesturePageId != null && !_lastRenderedSlotIds.contains(gesturePageId)) {
+    if (gesturePageId != null &&
+        !_lastRenderedSlotIds.contains(gesturePageId)) {
       _cullingVersion.value++;
     }
   }
@@ -187,10 +187,10 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     if (_lastRenderedSlotIds.isEmpty) {
       _notebook.currentPage.canvasController.inkCache.strokeRasterCache
           .scheduleZoomUpdate(
-        zoomScale: zoom,
-        devicePixelRatio: _lastDevicePixelRatio,
-        isViewportInteracting: isInteracting,
-      );
+            zoomScale: zoom,
+            devicePixelRatio: _lastDevicePixelRatio,
+            isViewportInteracting: isInteracting,
+          );
       return;
     }
     for (final page in _notebook.pages) {
@@ -259,9 +259,12 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
   @override
   void dispose() {
     _viewport.cullingRevision.removeListener(_onViewportCullingChanged);
-    _viewport.interactingListenable
-        .removeListener(_onViewportInteractingChanged);
-    _inputRouter.activeGesturePageId.removeListener(_onActiveGesturePageChanged);
+    _viewport.interactingListenable.removeListener(
+      _onViewportInteractingChanged,
+    );
+    _inputRouter.activeGesturePageId.removeListener(
+      _onActiveGesturePageChanged,
+    );
     _inputRouter.isMousePanning.removeListener(_onMousePanningChanged);
     _notebook.removeListener(_syncCrossPageLassoBindings);
     _crossPageLasso.dispose();
@@ -343,10 +346,8 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
         pdfReadingFilter: pdfReadingFilter,
         resolveImageFile: widget.resolveImageFile,
         selectedObjectId: widget.selectedObjectId,
-        onClaimPointer: (pointerId) => _inputRouter.claimObjectPointer(
-          pointerId,
-          pageIndex: slot.index,
-        ),
+        onClaimPointer: (pointerId) =>
+            _inputRouter.claimObjectPointer(pointerId, pageIndex: slot.index),
         onActivatePage: () {
           if (slot.index != _notebook.currentPageIndex) {
             _notebook.setCurrentPageIndexFromScroll(slot.index);
@@ -407,16 +408,17 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
         }
       },
     );
-    ref.listen<bool>(
-      editorToolProvider.select((s) => s.readOnlyMode),
-      (prev, next) {
-        if (next) {
-          _inputRouter.clearHoverCursor();
-          _cancelActivePolylineDrafts();
-        }
-      },
-    );
-    final objectsInteractive = !toolState.readOnlyMode &&
+    ref.listen<bool>(editorToolProvider.select((s) => s.readOnlyMode), (
+      prev,
+      next,
+    ) {
+      if (next) {
+        _inputRouter.clearHoverCursor();
+        _cancelActivePolylineDrafts();
+      }
+    });
+    final objectsInteractive =
+        !toolState.readOnlyMode &&
         (toolState.activeMode.isObjectTool || widget.selectedObjectId != null);
 
     return ExcludeSemantics(
@@ -463,8 +465,9 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
           final activeIndex = _notebook.hasPages && layout.slots.isNotEmpty
               ? _notebook.currentPageIndex.clamp(0, layout.slots.length - 1)
               : 0;
-          final activeSlot =
-              layout.slots.isNotEmpty ? layout.slots[activeIndex] : null;
+          final activeSlot = layout.slots.isNotEmpty
+              ? layout.slots[activeIndex]
+              : null;
           final activePage = activeSlot?.page;
 
           final Widget canvasSurface;
@@ -612,8 +615,10 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
               // Interactive Polyline draft floating action pill (zero setState()).
               if (activePage != null)
                 ValueListenableBuilder<bool>(
-                  valueListenable:
-                      activePage.canvasController.polylineDraft.activeListenable,
+                  valueListenable: activePage
+                      .canvasController
+                      .polylineDraft
+                      .activeListenable,
                   builder: (context, isDraftActive, _) {
                     if (!isDraftActive) return const SizedBox.shrink();
                     final draft = activePage.canvasController.polylineDraft;

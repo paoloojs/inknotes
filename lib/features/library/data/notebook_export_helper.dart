@@ -83,9 +83,7 @@ abstract final class NotebookExportHelper {
         currentPageIndex: currentPageIndex,
         bookmarkedPageIndices: bookmarkedIndices,
       );
-      targetPages = <PageRecord>[
-        for (final idx in selectedIndices) pages[idx],
-      ];
+      targetPages = <PageRecord>[for (final idx in selectedIndices) pages[idx]];
     }
 
     pdfrx.PdfDocument? pdfDoc;
@@ -98,11 +96,11 @@ abstract final class NotebookExportHelper {
           await pdfrx.pdfrxFlutterInitialize();
           pdfDoc = await pdfrx.PdfDocument.openFile(
             pdfFile.path,
-            passwordProvider:
-                repository.pdfPasswordStore.createPasswordProvider(
-              filePath: pdfFile.path,
-              documentTitle: notebook.title,
-            ),
+            passwordProvider: repository.pdfPasswordStore
+                .createPasswordProvider(
+                  filePath: pdfFile.path,
+                  documentTitle: notebook.title,
+                ),
           );
         }
       }
@@ -183,7 +181,9 @@ abstract final class NotebookExportHelper {
       try {
         final pages = await repository.getActivePages(nb.id);
         if (pages.isEmpty) {
-          failedNotebooks[nb.title] = StateError('Notebook has no active pages');
+          failedNotebooks[nb.title] = StateError(
+            'Notebook has no active pages',
+          );
           continue;
         }
         final bytes = await buildPersistedNotebookPdfBytes(

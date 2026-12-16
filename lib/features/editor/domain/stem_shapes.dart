@@ -255,10 +255,7 @@ abstract final class StemShapesGeometry {
     }
 
     final angle = math.atan2(dy, dx);
-    final headLen = math.min(
-      math.max(9.0, strokeWidth * 4.2),
-      shaftLen * 0.36,
-    );
+    final headLen = math.min(math.max(9.0, strokeWidth * 4.2), shaftLen * 0.36);
     const halfAngle = 26.0 * math.pi / 180.0;
     final backAngle = angle + math.pi;
 
@@ -344,10 +341,7 @@ abstract final class StemShapesGeometry {
         : defaultPolylineNormalized;
     final pts = <Vec2>[
       for (final p in source)
-        Vec2(
-          left + p.x.clamp(0.0, 1.0) * w,
-          top + p.y.clamp(0.0, 1.0) * h,
-        ),
+        Vec2(left + p.x.clamp(0.0, 1.0) * w, top + p.y.clamp(0.0, 1.0) * h),
     ];
     final isClosed = closed && pts.length >= 3;
     final stroke = StemShapeStroke(pts, closed: isClosed);

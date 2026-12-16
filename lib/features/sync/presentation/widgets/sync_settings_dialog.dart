@@ -41,9 +41,10 @@ class SyncSettingsDialog extends ConsumerStatefulWidget {
   final SyncRemoteProvider Function(
     SyncPreferences prefs,
     String webDavPassword,
-  )? providerFactory;
+  )?
+  providerFactory;
   final GoogleDriveOAuthClient Function(String clientId)?
-      googleDriveOAuthFactory;
+  googleDriveOAuthFactory;
 
   @override
   ConsumerState<SyncSettingsDialog> createState() => _SyncSettingsDialogState();
@@ -75,9 +76,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     _syncthingFolderController = TextEditingController(
       text: initialPrefs.syncthingFolderPath,
     );
-    _webdavUrlController = TextEditingController(
-      text: initialPrefs.webdavUrl,
-    );
+    _webdavUrlController = TextEditingController(text: initialPrefs.webdavUrl);
     _webdavUsernameController = TextEditingController(
       text: initialPrefs.webdavUsername,
     );
@@ -214,10 +213,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
             SyncStatusTone.success,
           );
         } else {
-          _setStatus(
-            l10n.syncMissingConfigError,
-            SyncStatusTone.error,
-          );
+          _setStatus(l10n.syncMissingConfigError, SyncStatusTone.error);
         }
       }
     } catch (e) {
@@ -319,9 +315,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
             : null;
         final notifier = ref.read(syncPreferencesProvider.notifier);
         return GoogleDriveSyncProvider(
-          config: GoogleDriveConfig(
-            scope: prefs.googleDriveScope,
-          ),
+          config: GoogleDriveConfig(scope: prefs.googleDriveScope),
           tokens: tokens,
           oauthClient: oauthClient,
           onTokensRefreshed: (refreshed) {
@@ -340,10 +334,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     if (nextScope == currentScope) return;
     final wasConnected = ref.read(googleDriveSessionTokensProvider) != null;
     if (wasConnected) {
-      _setStatus(
-        l10n.syncGDriveScopeChangedReconnect,
-        SyncStatusTone.warning,
-      );
+      _setStatus(l10n.syncGDriveScopeChangedReconnect, SyncStatusTone.warning);
     }
     await ref
         .read(syncPreferencesProvider.notifier)
@@ -394,8 +385,9 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     setState(() => _isBusy = true);
     try {
       if (tokens != null) {
-        final oauthClient =
-            _createGoogleDriveOAuthClient(_effectiveGoogleDriveClientId());
+        final oauthClient = _createGoogleDriveOAuthClient(
+          _effectiveGoogleDriveClientId(),
+        );
         final tokenToRevoke = tokens.refreshToken ?? tokens.accessToken;
         if (tokenToRevoke.isNotEmpty) {
           try {
@@ -528,18 +520,17 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     try {
       final prefs = _effectivePrefsSnapshot().copyWith(mode: mode);
       final provider = _createProvider(prefs, password);
-      final report =
-          await ref.read(syncRunProvider.notifier).runSync(provider);
+      final report = await ref.read(syncRunProvider.notifier).runSync(provider);
       if (!mounted) return;
 
       if (report.cancelled) {
         final baseMsg =
             (report.uploadedNotebooks == 0 && report.downloadedNotebooks == 0)
-                ? l10n.syncCancelledIntact
-                : l10n.syncCancelledPartialSummary(
-                    report.uploadedNotebooks,
-                    report.downloadedNotebooks,
-                  );
+            ? l10n.syncCancelledIntact
+            : l10n.syncCancelledPartialSummary(
+                report.uploadedNotebooks,
+                report.downloadedNotebooks,
+              );
         final msg = report.clockSkewWarningsCount > 0
             ? '$baseMsg\n${l10n.syncClockSkewWarning(report.clockSkewWarningsCount)}'
             : baseMsg;
@@ -588,8 +579,9 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
   }
 
   void _syncWebDavPasswordFromNotifier() {
-    final hydratedPassword =
-        ref.read(syncPreferencesProvider.notifier).sessionWebDavPassword;
+    final hydratedPassword = ref
+        .read(syncPreferencesProvider.notifier)
+        .sessionWebDavPassword;
     if (!_hasEditedWebDavPassword &&
         _webdavPasswordController.text != hydratedPassword) {
       _webdavPasswordController.text = hydratedPassword;

@@ -14,13 +14,8 @@ import 'pdf_stroke_renderer.dart';
 ///
 /// Strictly pure-Dart: zero `dart:ui`, Flutter widgets, `material_ui`, or
 /// `pdfrx` imports exist in this module or any of its transitive imports.
-Future<Uint8List> buildPdfBytesInIsolate(
-  PdfBuildPayloadDto payload,
-) async {
-  final doc = pw.Document(
-    title: payload.title,
-    creator: 'InkNotes',
-  );
+Future<Uint8List> buildPdfBytesInIsolate(PdfBuildPayloadDto payload) async {
+  final doc = pw.Document(title: payload.title, creator: 'InkNotes');
 
   final tileFormat = PdfPageFormat(
     payload.whiteboardTileWidthPt,
@@ -48,7 +43,7 @@ Future<Uint8List> buildPdfBytesInIsolate(
 
   for (final preparedPage in payload.pages) {
     switch (preparedPage) {
-      case RasterizedPdfPageDto rasterPage:
+      case final RasterizedPdfPageDto rasterPage:
         final pageFormat = PdfPageFormat(
           rasterPage.widthPt,
           rasterPage.heightPt,
@@ -74,7 +69,7 @@ Future<Uint8List> buildPdfBytesInIsolate(
           ),
         );
 
-      case VectorPdfPageDto vectorPage:
+      case final VectorPdfPageDto vectorPage:
         final expandedPages = vectorPage.isWhiteboard
             ? expandWhiteboardDto(
                 vectorPage,
@@ -104,11 +99,7 @@ void _addVectorPdfPage(
   PdfBuildPayloadDto payload, {
   required PdfFont? Function(pw.Context context) resolveMathFont,
 }) {
-  final pageFormat = PdfPageFormat(
-    page.widthPt,
-    page.heightPt,
-    marginAll: 0,
-  );
+  final pageFormat = PdfPageFormat(page.widthPt, page.heightPt, marginAll: 0);
 
   final pdfBackdrop = page.pdfBackdropPngBytes != null
       ? pw.MemoryImage(page.pdfBackdropPngBytes!)
@@ -117,8 +108,10 @@ void _addVectorPdfPage(
   final isDarkSurface =
       !page.hasPdf && payload.includeBackgroundColor && page.style.isDark;
 
-  final effectiveObjects =
-      applyStudyTapeMode(page.objects, payload.studyTapeMode);
+  final effectiveObjects = applyStudyTapeMode(
+    page.objects,
+    payload.studyTapeMode,
+  );
   final sortedObjects = List<PageObject>.of(effectiveObjects)
     ..sort((a, b) => a.zIndex.compareTo(b.zIndex));
 
@@ -141,37 +134,37 @@ void _addVectorPdfPage(
         if (quarterTurns != 0) {
           context.page.rotate = PdfPageRotation.values[quarterTurns];
         }
-        final hasEquations =
-            sortedObjects.any((o) => o is EquationPageObject);
+        final hasEquations = sortedObjects.any((o) => o is EquationPageObject);
         final hasTapeLabels = sortedObjects.any(
           (o) =>
               o is TapePageObject &&
               !o.isRevealed &&
               (o.label?.trim().isNotEmpty ?? false),
         );
-        final hasInternalLinks =
-            sortedObjects.any((o) => o is InternalLinkPageObject);
+        final hasInternalLinks = sortedObjects.any(
+          (o) => o is InternalLinkPageObject,
+        );
         final eqMathFont = hasEquations ? resolveMathFont(context) : null;
-        final eqRomanFont =
-            hasEquations ? pw.Font.times().getFont(context) : null;
-        final eqItalicFont =
-            hasEquations ? pw.Font.timesItalic().getFont(context) : null;
+        final eqRomanFont = hasEquations
+            ? pw.Font.times().getFont(context)
+            : null;
+        final eqItalicFont = hasEquations
+            ? pw.Font.timesItalic().getFont(context)
+            : null;
         final helveticaFont = (hasTapeLabels || hasInternalLinks)
             ? pw.Font.helvetica().getFont(context)
             : null;
         final tapeLabelFont = hasTapeLabels ? helveticaFont : null;
-        final linkLabelFont =
-            hasInternalLinks ? pw.Font.helveticaBold().getFont(context) : null;
+        final linkLabelFont = hasInternalLinks
+            ? pw.Font.helveticaBold().getFont(context)
+            : null;
         final linkSubtitleFont = hasInternalLinks ? helveticaFont : null;
         return pw.Stack(
           overflow: pw.Overflow.clip,
           children: [
             if (pdfBackdrop != null)
               pw.Positioned.fill(
-                child: pw.Image(
-                  pdfBackdrop,
-                  fit: pw.BoxFit.fill,
-                ),
+                child: pw.Image(pdfBackdrop, fit: pw.BoxFit.fill),
               ),
             pw.Positioned.fill(
               child: pw.CustomPaint(

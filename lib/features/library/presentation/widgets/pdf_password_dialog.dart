@@ -14,10 +14,8 @@ Future<String?> showPdfPasswordDialog(
 }) {
   return showDialog<String>(
     context: context,
-    builder: (_) => PdfPasswordDialog(
-      documentTitle: documentTitle,
-      isRetry: isRetry,
-    ),
+    builder: (_) =>
+        PdfPasswordDialog(documentTitle: documentTitle, isRetry: isRetry),
   );
 }
 
@@ -70,9 +68,7 @@ class _PdfPasswordDialogState extends State<PdfPasswordDialog> {
         children: [
           const Icon(Icons.lock_outline_rounded),
           const SizedBox(width: 10),
-          Flexible(
-            child: Text(l10n.pdfPasswordDialogTitle),
-          ),
+          Flexible(child: Text(l10n.pdfPasswordDialogTitle)),
         ],
       ),
       content: SizedBox(

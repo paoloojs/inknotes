@@ -68,10 +68,7 @@ final class LatexTextNode extends LatexNode {
 
 /// Fraction node (`\frac{numerator}{denominator}`).
 final class LatexFractionNode extends LatexNode {
-  const LatexFractionNode({
-    required this.numerator,
-    required this.denominator,
-  });
+  const LatexFractionNode({required this.numerator, required this.denominator});
 
   final LatexNode numerator;
   final LatexNode denominator;
@@ -92,10 +89,7 @@ final class LatexFractionNode extends LatexNode {
 
 /// Radical / nth-root node (`\sqrt{radicand}` or `\sqrt[index]{radicand}`).
 final class LatexSqrtNode extends LatexNode {
-  const LatexSqrtNode({
-    required this.radicand,
-    this.index,
-  });
+  const LatexSqrtNode({required this.radicand, this.index});
 
   final LatexNode radicand;
   final LatexNode? index;
@@ -219,10 +213,7 @@ enum LatexMatrixKind {
 /// `\begin{bmatrix}...\end{bmatrix}`, `\begin{vmatrix}...\end{vmatrix}`,
 /// `\begin{matrix}...\end{matrix}`, `\begin{cases}...\end{cases}`).
 final class LatexMatrixNode extends LatexNode {
-  const LatexMatrixNode({
-    required this.kind,
-    required this.rows,
-  });
+  const LatexMatrixNode({required this.kind, required this.rows});
 
   final LatexMatrixKind kind;
   final List<List<LatexNode>> rows;
@@ -247,33 +238,20 @@ final class LatexMatrixNode extends LatexNode {
   }
 
   @override
-  int get hashCode => Object.hash(
-        kind,
-        Object.hashAll(rows.map(Object.hashAll)),
-      );
+  int get hashCode =>
+      Object.hash(kind, Object.hashAll(rows.map(Object.hashAll)));
 
   @override
   String toString() => 'LatexMatrixNode(kind=$kind, rows=$rows)';
 }
 
 /// Mathematical accent / over-decoration variant.
-enum LatexAccentKind {
-  vec,
-  hat,
-  overline,
-  bar,
-  dot,
-  ddot,
-  tilde,
-}
+enum LatexAccentKind { vec, hat, overline, bar, dot, ddot, tilde }
 
 /// Accented or over-decorated expression (`\vec{x}`, `\hat{x}`, `\overline{x}`,
 /// `\bar{x}`, `\dot{x}`, `\ddot{x}`, `\tilde{x}`).
 final class LatexAccentNode extends LatexNode {
-  const LatexAccentNode({
-    required this.kind,
-    required this.body,
-  });
+  const LatexAccentNode({required this.kind, required this.body});
 
   final LatexAccentKind kind;
   final LatexNode body;
@@ -292,10 +270,7 @@ final class LatexAccentNode extends LatexNode {
 
 /// Binomial coefficient node (`\binom{top}{bottom}`).
 final class LatexBinomNode extends LatexNode {
-  const LatexBinomNode({
-    required this.top,
-    required this.bottom,
-  });
+  const LatexBinomNode({required this.top, required this.bottom});
 
   final LatexNode top;
   final LatexNode bottom;
@@ -473,78 +448,20 @@ abstract final class LatexEngine {
       snippet: r'\sqrt{}',
       cursorBackOffset: 1,
     ),
-    LatexStemChip(
-      id: 'sup',
-      label: 'x²',
-      snippet: '^{}',
-      cursorBackOffset: 1,
-    ),
-    LatexStemChip(
-      id: 'sub',
-      label: 'xᵢ',
-      snippet: '_{}',
-      cursorBackOffset: 1,
-    ),
-    LatexStemChip(
-      id: 'sum',
-      label: '∑',
-      snippet: r'\sum ',
-    ),
-    LatexStemChip(
-      id: 'int',
-      label: '∫',
-      snippet: r'\int ',
-    ),
-    LatexStemChip(
-      id: 'alpha',
-      label: 'α',
-      snippet: r'\alpha ',
-    ),
-    LatexStemChip(
-      id: 'beta',
-      label: 'β',
-      snippet: r'\beta ',
-    ),
-    LatexStemChip(
-      id: 'theta',
-      label: 'θ',
-      snippet: r'\theta ',
-    ),
-    LatexStemChip(
-      id: 'pi',
-      label: 'π',
-      snippet: r'\pi ',
-    ),
-    LatexStemChip(
-      id: 'infty',
-      label: '∞',
-      snippet: r'\infty ',
-    ),
-    LatexStemChip(
-      id: 'pm',
-      label: '±',
-      snippet: r'\pm ',
-    ),
-    LatexStemChip(
-      id: 'le',
-      label: '≤',
-      snippet: r'\le ',
-    ),
-    LatexStemChip(
-      id: 'ge',
-      label: '≥',
-      snippet: r'\ge ',
-    ),
-    LatexStemChip(
-      id: 'neq',
-      label: '≠',
-      snippet: r'\neq ',
-    ),
-    LatexStemChip(
-      id: 'to',
-      label: '→',
-      snippet: r'\to ',
-    ),
+    LatexStemChip(id: 'sup', label: 'x²', snippet: '^{}', cursorBackOffset: 1),
+    LatexStemChip(id: 'sub', label: 'xᵢ', snippet: '_{}', cursorBackOffset: 1),
+    LatexStemChip(id: 'sum', label: '∑', snippet: r'\sum '),
+    LatexStemChip(id: 'int', label: '∫', snippet: r'\int '),
+    LatexStemChip(id: 'alpha', label: 'α', snippet: r'\alpha '),
+    LatexStemChip(id: 'beta', label: 'β', snippet: r'\beta '),
+    LatexStemChip(id: 'theta', label: 'θ', snippet: r'\theta '),
+    LatexStemChip(id: 'pi', label: 'π', snippet: r'\pi '),
+    LatexStemChip(id: 'infty', label: '∞', snippet: r'\infty '),
+    LatexStemChip(id: 'pm', label: '±', snippet: r'\pm '),
+    LatexStemChip(id: 'le', label: '≤', snippet: r'\le '),
+    LatexStemChip(id: 'ge', label: '≥', snippet: r'\ge '),
+    LatexStemChip(id: 'neq', label: '≠', snippet: r'\neq '),
+    LatexStemChip(id: 'to', label: '→', snippet: r'\to '),
   ];
 
   static const Set<String> _lowercaseGreekCommands = <String>{
@@ -703,14 +620,18 @@ abstract final class LatexEngine {
           final subText = _flattenNode(subscript).trim();
           if (subText.isNotEmpty) {
             buf.write('_');
-            buf.write(_isSimpleToken(subscript, subText) ? subText : '($subText)');
+            buf.write(
+              _isSimpleToken(subscript, subText) ? subText : '($subText)',
+            );
           }
         }
         if (superscript != null) {
           final supText = _flattenNode(superscript).trim();
           if (supText.isNotEmpty) {
             buf.write('^');
-            buf.write(_isSimpleToken(superscript, supText) ? supText : '($supText)');
+            buf.write(
+              _isSimpleToken(superscript, supText) ? supText : '($supText)',
+            );
           }
         }
         return buf.toString();
@@ -766,7 +687,8 @@ abstract final class LatexEngine {
 
       if (node is LatexTextNode && node.isOperator) {
         final isLargeOp = _largeOperatorChars.contains(node.text);
-        final isUnarySign = (node.text == '-' || node.text == '+') &&
+        final isUnarySign =
+            (node.text == '-' || node.text == '+') &&
             (prev == null ||
                 (prev is LatexTextNode &&
                     (prev.isOperator ||
@@ -1021,7 +943,8 @@ final class _LatexParser {
           superscript = arg;
         } else {
           // Malformed double superscript (e.g. `x^2^3`): wrap cleanly.
-          final stack = explicitStackLimits ??
+          final stack =
+              explicitStackLimits ??
               LatexEngine.supportsStackedLimits(currentBase);
           currentBase = LatexScriptNode(
             base: currentBase,
@@ -1040,7 +963,8 @@ final class _LatexParser {
           subscript = arg;
         } else {
           // Malformed double subscript (e.g. `x_a_b`): wrap cleanly.
-          final stack = explicitStackLimits ??
+          final stack =
+              explicitStackLimits ??
               LatexEngine.supportsStackedLimits(currentBase);
           currentBase = LatexScriptNode(
             base: currentBase,
@@ -1059,8 +983,8 @@ final class _LatexParser {
     }
 
     if (superscript != null || subscript != null) {
-      final stack = explicitStackLimits ??
-          LatexEngine.supportsStackedLimits(currentBase);
+      final stack =
+          explicitStackLimits ?? LatexEngine.supportsStackedLimits(currentBase);
       return LatexScriptNode(
         base: currentBase,
         superscript: superscript,
@@ -1404,11 +1328,7 @@ final class _LatexParser {
         ? bodyChildren.first
         : LatexGroupNode(List<LatexNode>.unmodifiable(bodyChildren));
 
-    return LatexDelimitedNode(
-      left: leftDelim,
-      right: rightDelim,
-      body: body,
-    );
+    return LatexDelimitedNode(left: leftDelim, right: rightDelim, body: body);
   }
 
   String? _readDelimiter() {
@@ -1655,7 +1575,8 @@ final class _LatexParser {
         if (_lookingAtCommand('end')) {
           final endInfo = _peekEndCommand();
           final endName = endInfo.name;
-          final matchesOuter = endName != null &&
+          final matchesOuter =
+              endName != null &&
               endName != envName &&
               _envStack.length > 1 &&
               _envStack.sublist(0, _envStack.length - 1).contains(endName);
@@ -1705,7 +1626,8 @@ final class _LatexParser {
       if (!_isAtEnd && _lookingAtCommand('end')) {
         final endInfo = _peekEndCommand();
         final endName = endInfo.name;
-        final matchesOuter = endName != null &&
+        final matchesOuter =
+            endName != null &&
             endName != envName &&
             _envStack.length > 1 &&
             _envStack.sublist(0, _envStack.length - 1).contains(endName);
@@ -1787,7 +1709,7 @@ final class _LatexParser {
   bool _lookingAtCommand(String commandName) {
     final needed = 1 + commandName.length;
     if (_pos + needed > _input.length) return false;
-    if (_input.codeUnitAt(_pos) != 0x5C /* \ */) return false;
+    if (_input.codeUnitAt(_pos) != 0x5C /* \ */ ) return false;
     for (var i = 0; i < commandName.length; i++) {
       if (_input.codeUnitAt(_pos + 1 + i) != commandName.codeUnitAt(i)) {
         return false;

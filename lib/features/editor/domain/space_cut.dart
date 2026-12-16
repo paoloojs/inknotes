@@ -51,10 +51,10 @@ final class SpaceCutPlan {
     Iterable<Stroke> afterStrokes = const <Stroke>[],
     Iterable<PageObject> beforeObjects = const <PageObject>[],
     Iterable<PageObject> afterObjects = const <PageObject>[],
-  })  : beforeStrokes = List<Stroke>.unmodifiable(beforeStrokes),
-        afterStrokes = List<Stroke>.unmodifiable(afterStrokes),
-        beforeObjects = List<PageObject>.unmodifiable(beforeObjects),
-        afterObjects = List<PageObject>.unmodifiable(afterObjects);
+  }) : beforeStrokes = List<Stroke>.unmodifiable(beforeStrokes),
+       afterStrokes = List<Stroke>.unmodifiable(afterStrokes),
+       beforeObjects = List<PageObject>.unmodifiable(beforeObjects),
+       afterObjects = List<PageObject>.unmodifiable(afterObjects);
 
   final double cutY;
   final double rawDeltaY;
@@ -77,24 +77,24 @@ final class SpaceCutPlan {
 
   /// IDs of strokes scheduled to be vertically translated.
   Set<String> get affectedStrokeIds => <String>{
-        for (final s in beforeStrokes) s.id,
-      };
+    for (final s in beforeStrokes) s.id,
+  };
 
   /// IDs of unlocked [PageObject]s scheduled to be vertically translated.
   Set<String> get affectedObjectIds => <String>{
-        for (final o in beforeObjects) o.id,
-      };
+    for (final o in beforeObjects) o.id,
+  };
 
   /// Projects this plan into a [SpaceCutPreviewState] backed by unmodifiable
   /// ID sets.
   SpaceCutPreviewState toPreviewState() => SpaceCutPreviewState(
-        cutY: cutY,
-        deltaY: deltaY,
-        affectedStrokeIds: Set<String>.unmodifiable(affectedStrokeIds),
-        affectedObjectIds: Set<String>.unmodifiable(affectedObjectIds),
-        minAllowedDeltaY: minAllowedDeltaY,
-        isClamped: isClamped,
-      );
+    cutY: cutY,
+    deltaY: deltaY,
+    affectedStrokeIds: Set<String>.unmodifiable(affectedStrokeIds),
+    affectedObjectIds: Set<String>.unmodifiable(affectedObjectIds),
+    minAllowedDeltaY: minAllowedDeltaY,
+    isClamped: isClamped,
+  );
 }
 
 /// Pure-Dart geometric domain engine for SpaceCut (Insert / Remove vertical
@@ -204,7 +204,10 @@ final class SpaceCutEngine {
     }
     ceilingY = ceilingY.clamp(0.0, safeCutY);
 
-    final limit = math.min(0.0, math.max(negSafeCutY, ceilingY - minAffectedTop));
+    final limit = math.min(
+      0.0,
+      math.max(negSafeCutY, ceilingY - minAffectedTop),
+    );
     return limit == 0.0 ? 0.0 : limit;
   }
 
@@ -225,10 +228,7 @@ final class SpaceCutEngine {
         isClamped: true,
       );
     }
-    return (
-      deltaY: rawDeltaY == 0.0 ? 0.0 : rawDeltaY,
-      isClamped: false,
-    );
+    return (deltaY: rawDeltaY == 0.0 ? 0.0 : rawDeltaY, isClamped: false);
   }
 
   /// Computes a full [SpaceCutPlan] for a horizontal cut at [cutY] dragged by
@@ -239,10 +239,12 @@ final class SpaceCutEngine {
     required Iterable<Stroke> strokes,
     required Iterable<PageObject> objects,
   }) {
-    final strokeList =
-        strokes is List<Stroke> ? strokes : strokes.toList(growable: false);
-    final objectList =
-        objects is List<PageObject> ? objects : objects.toList(growable: false);
+    final strokeList = strokes is List<Stroke>
+        ? strokes
+        : strokes.toList(growable: false);
+    final objectList = objects is List<PageObject>
+        ? objects
+        : objects.toList(growable: false);
 
     final beforeStrokes = <Stroke>[
       for (final s in strokeList)

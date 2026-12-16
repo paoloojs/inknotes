@@ -109,12 +109,7 @@ final class WhiteboardBackgroundPainter extends CustomPainter {
     }
   }
 
-  void _paintDotted(
-    Canvas canvas,
-    Rect worldRect,
-    double scale,
-    Offset pan,
-  ) {
+  void _paintDotted(Canvas canvas, Rect worldRect, double scale, Offset pan) {
     final step = _adaptiveSpacing(22.0, scale, minScreenStep: 12.0);
     final minIx = (worldRect.left / step).floor();
     final maxIx = (worldRect.right / step).ceil();
@@ -224,17 +219,17 @@ final class WhiteboardBackgroundPainter extends CustomPainter {
 
     final (minorColor, majorColor) = switch (style.background) {
       PageBackground.white => (
-          const Color(0xFF2E7D6B).withValues(alpha: 0.20),
-          const Color(0xFF2E7D6B).withValues(alpha: 0.45),
-        ),
+        const Color(0xFF2E7D6B).withValues(alpha: 0.20),
+        const Color(0xFF2E7D6B).withValues(alpha: 0.45),
+      ),
       PageBackground.cream => (
-          const Color(0xFF2D6A4F).withValues(alpha: 0.22),
-          const Color(0xFF2D6A4F).withValues(alpha: 0.48),
-        ),
+        const Color(0xFF2D6A4F).withValues(alpha: 0.22),
+        const Color(0xFF2D6A4F).withValues(alpha: 0.48),
+      ),
       PageBackground.dark => (
-          const Color(0xFF5EEAD4).withValues(alpha: 0.15),
-          const Color(0xFF5EEAD4).withValues(alpha: 0.34),
-        ),
+        const Color(0xFF5EEAD4).withValues(alpha: 0.15),
+        const Color(0xFF5EEAD4).withValues(alpha: 0.34),
+      ),
     };
 
     final drawMinor = minorStep * scale >= 10.0;
@@ -347,10 +342,8 @@ final class WhiteboardBackgroundPainter extends CustomPainter {
     }
 
     // +30° down-right family: wy(wx) = m * step + slope * wx.
-    final posMin =
-        ((worldRect.top - slope * worldRect.right) / step).floor();
-    final posMax =
-        ((worldRect.bottom - slope * worldRect.left) / step).ceil();
+    final posMin = ((worldRect.top - slope * worldRect.right) / step).floor();
+    final posMax = ((worldRect.bottom - slope * worldRect.left) / step).ceil();
     final wxLeft = worldRect.left;
     final wxRight = worldRect.right;
     final sxLeft = wxLeft * scale + pan.dx;
@@ -366,10 +359,8 @@ final class WhiteboardBackgroundPainter extends CustomPainter {
     }
 
     // 150° (-30°) up-right family: wy(wx) = m * step - slope * wx.
-    final negMin =
-        ((worldRect.top + slope * worldRect.left) / step).floor();
-    final negMax =
-        ((worldRect.bottom + slope * worldRect.right) / step).ceil();
+    final negMin = ((worldRect.top + slope * worldRect.left) / step).floor();
+    final negMax = ((worldRect.bottom + slope * worldRect.right) / step).ceil();
     for (var m = negMin; m <= negMax; m++) {
       final intercept = m * step;
       final sy0 = (intercept - slope * wxLeft) * scale + pan.dy;

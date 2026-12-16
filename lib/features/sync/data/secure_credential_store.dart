@@ -58,14 +58,11 @@ final class InMemorySecureCredentialStore implements SecureCredentialStore {
 /// - macOS: Data Protection Keychain
 /// - Linux: SecretService (`libsecret`)
 final class PlatformSecureCredentialStore implements SecureCredentialStore {
-  PlatformSecureCredentialStore({
-    FlutterSecureStorage? storage,
-  }) : _storage = storage ?? defaultStorage;
+  PlatformSecureCredentialStore({FlutterSecureStorage? storage})
+    : _storage = storage ?? defaultStorage;
 
   static const FlutterSecureStorage defaultStorage = FlutterSecureStorage(
-    aOptions: AndroidOptions(
-      storageNamespace: 'inknotes_sync_credentials',
-    ),
+    aOptions: AndroidOptions(storageNamespace: 'inknotes_sync_credentials'),
     wOptions: WindowsOptions.defaultOptions,
     mOptions: MacOsOptions(
       accountName: 'inknotes_sync_credentials',
@@ -411,10 +408,10 @@ final class SyncCredentialMigration {
       var migratedGoogleDriveTokens = false;
 
       // 1. Migrate legacy Google Drive client secret.
-      final legacyClientSecret = _firstNonEmptyString(
-        decoded,
-        const <String>['googleDriveClientSecret', 'google_drive_client_secret'],
-      );
+      final legacyClientSecret = _firstNonEmptyString(decoded, const <String>[
+        'googleDriveClientSecret',
+        'google_drive_client_secret',
+      ]);
       if (legacyClientSecret != null) {
         final existing = await _credentials.readGoogleDriveClientSecret();
         if (existing == null || existing.isEmpty) {
@@ -424,10 +421,10 @@ final class SyncCredentialMigration {
       }
 
       // 2. Migrate legacy WebDAV password (defensive).
-      final legacyWebDavPassword = _firstNonEmptyString(
-        decoded,
-        const <String>['webdavPassword', 'webdav_password'],
-      );
+      final legacyWebDavPassword = _firstNonEmptyString(decoded, const <String>[
+        'webdavPassword',
+        'webdav_password',
+      ]);
       if (legacyWebDavPassword != null) {
         final existing = await _credentials.readWebDavPassword();
         if (existing == null || existing.isEmpty) {
@@ -507,26 +504,22 @@ final class SyncCredentialMigration {
       if (parsed != null) return parsed;
     }
 
-    final accessToken = _firstNonEmptyString(
-      decoded,
-      const <String>['googleDriveAccessToken', 'google_drive_access_token'],
-    );
+    final accessToken = _firstNonEmptyString(decoded, const <String>[
+      'googleDriveAccessToken',
+      'google_drive_access_token',
+    ]);
     if (accessToken == null) return null;
 
-    final refreshToken = _firstNonEmptyString(
-      decoded,
-      const <String>['googleDriveRefreshToken', 'google_drive_refresh_token'],
-    );
-    final rawExpiry = _firstNonEmptyString(
-      decoded,
-      const <String>[
-        'googleDriveTokensExpiresAtUtc',
-        'google_drive_tokens_expires_at_utc',
-      ],
-    );
-    final expiresAtUtc = (rawExpiry != null
-            ? DateTime.tryParse(rawExpiry)?.toUtc()
-            : null) ??
+    final refreshToken = _firstNonEmptyString(decoded, const <String>[
+      'googleDriveRefreshToken',
+      'google_drive_refresh_token',
+    ]);
+    final rawExpiry = _firstNonEmptyString(decoded, const <String>[
+      'googleDriveTokensExpiresAtUtc',
+      'google_drive_tokens_expires_at_utc',
+    ]);
+    final expiresAtUtc =
+        (rawExpiry != null ? DateTime.tryParse(rawExpiry)?.toUtc() : null) ??
         DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 
     return GoogleDriveTokens(

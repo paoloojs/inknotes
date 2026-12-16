@@ -81,11 +81,7 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
       snippet: r'\sum_{}^{}',
       cursorBackOffset: 4,
     ),
-    LatexStemChip(
-      id: 'mathbb_r',
-      label: 'ℝ',
-      snippet: r'\mathbb{R}',
-    ),
+    LatexStemChip(id: 'mathbb_r', label: 'ℝ', snippet: r'\mathbb{R}'),
   ];
 
   static final List<LatexStemChip> _stemChips = _mergeStemChips();
@@ -179,10 +175,12 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
     final isEditing = widget.initialEquation != null;
 
     final surfaceBg = isDark ? const Color(0xFF151C28) : Colors.white;
-    final borderColor =
-        isDark ? const Color(0xFF2B3548) : const Color(0xFFE2E8F0);
-    final fgPrimary =
-        isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
+    final borderColor = isDark
+        ? const Color(0xFF2B3548)
+        : const Color(0xFFE2E8F0);
+    final fgPrimary = isDark
+        ? const Color(0xFFF1F5F9)
+        : const Color(0xFF0F172A);
     final fgMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     final inputBg = isDark ? const Color(0xFF1B2433) : const Color(0xFFF8FAFC);
 
@@ -196,8 +194,10 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
         ? const Color(0xFF94A3B8)
         : const Color(0xFF64748B);
 
-    final maxDialogHeight =
-        (MediaQuery.sizeOf(context).height * 0.86).clamp(360.0, 700.0);
+    final maxDialogHeight = (MediaQuery.sizeOf(context).height * 0.86).clamp(
+      360.0,
+      700.0,
+    );
 
     return Dialog(
       key: const Key('equation_editor_dialog'),
@@ -661,10 +661,7 @@ class _ColorSwatchCircle extends StatelessWidget {
           border: Border.all(color: ring, width: selected ? 2.2 : 1.2),
         ),
         child: Container(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Color(argb),
-          ),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: Color(argb)),
         ),
       ),
     );

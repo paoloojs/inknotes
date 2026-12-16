@@ -127,8 +127,9 @@ final class PdfVectorGlyphBox extends PdfMathBox {
       PdfLatexVectorGlyphs.isSupported(symbol);
 
   factory PdfVectorGlyphBox.create(String symbol, double fontSize) {
-    final (wFactor, ascFactor, descFactor) =
-        PdfLatexVectorGlyphs.metricsFor(symbol);
+    final (wFactor, ascFactor, descFactor) = PdfLatexVectorGlyphs.metricsFor(
+      symbol,
+    );
     return PdfVectorGlyphBox(
       symbol: symbol,
       fontSize: fontSize,
@@ -656,7 +657,8 @@ final class PdfSqrtBox extends PdfMathBox {
     final rx = originX + indexExtraLeft;
     final topY = baselineTopDownY - radTopOffset;
     final bottomY = baselineTopDownY + radBottomOffset;
-    final midY = baselineTopDownY -
+    final midY =
+        baselineTopDownY -
         math.max(fontSize * 0.24, (radTopOffset - radBottomOffset) * 0.35);
     double py(double y) => boxHeight - y;
 
@@ -895,14 +897,7 @@ final class PdfDelimitedBox extends PdfMathBox {
         );
         canvas.lineTo(l, py(midY));
         canvas.lineTo(midX, py(midY + h * 0.05));
-        canvas.curveTo(
-          midX,
-          py(midY + h * 0.08),
-          midX,
-          py(b),
-          r,
-          py(b),
-        );
+        canvas.curveTo(midX, py(midY + h * 0.08), midX, py(b), r, py(b));
         canvas.strokePath();
       case '}':
         canvas.moveTo(l, py(t));
@@ -916,14 +911,7 @@ final class PdfDelimitedBox extends PdfMathBox {
         );
         canvas.lineTo(r, py(midY));
         canvas.lineTo(midX, py(midY + h * 0.05));
-        canvas.curveTo(
-          midX,
-          py(midY + h * 0.08),
-          midX,
-          py(b),
-          l,
-          py(b),
-        );
+        canvas.curveTo(midX, py(midY + h * 0.08), midX, py(b), l, py(b));
         canvas.strokePath();
       case '|':
         canvas.moveTo(midX, py(t));

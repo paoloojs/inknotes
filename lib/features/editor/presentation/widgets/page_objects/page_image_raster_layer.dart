@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -63,7 +64,8 @@ class PageImageRasterLayer extends StatelessWidget {
                             resolveImageFile: resolveImageFile,
                           ),
                     builder: (context, preview, child) {
-                      final dy = (preview != null &&
+                      final dy =
+                          (preview != null &&
                               preview.affectedObjectIds.contains(img.id))
                           ? preview.deltaY
                           : 0.0;
@@ -84,10 +86,7 @@ class PageImageRasterLayer extends StatelessWidget {
 }
 
 class _ImageRasterTile extends StatefulWidget {
-  const _ImageRasterTile({
-    required this.image,
-    required this.resolveImageFile,
-  });
+  const _ImageRasterTile({required this.image, required this.resolveImageFile});
 
   final ImagePageObject image;
   final Future<File?> Function(ImagePageObject img) resolveImageFile;
@@ -103,13 +102,13 @@ class _ImageRasterTileState extends State<_ImageRasterTile> {
   @override
   void initState() {
     super.initState();
-    _loadIfNeeded();
+    unawaited(_loadIfNeeded());
   }
 
   @override
   void didUpdateWidget(covariant _ImageRasterTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _loadIfNeeded();
+    unawaited(_loadIfNeeded());
   }
 
   Future<void> _loadIfNeeded() async {

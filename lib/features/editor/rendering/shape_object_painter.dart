@@ -23,8 +23,9 @@ abstract final class ShapeVectorPainter {
       canvas,
       bounds: bounds,
       kind: shape.shapeKind,
-      strokeColorArgb:
-          shape.resolvedStrokeColorArgb(isDarkBackground: isDarkBackground),
+      strokeColorArgb: shape.resolvedStrokeColorArgb(
+        isDarkBackground: isDarkBackground,
+      ),
       strokeWidth: shape.strokeWidth,
       fillColorArgb: shape.fillColorArgb,
       lineStyle: shape.lineStyle,

@@ -70,10 +70,7 @@ final class LassoSelectionController {
     host.notifyToolbar();
   }
 
-  void clear({
-    bool hasActivePreview = false,
-    VoidCallback? onClearPreview,
-  }) {
+  void clear({bool hasActivePreview = false, VoidCallback? onClearPreview}) {
     if (_selection.isEmpty && !hasActivePreview) {
       return;
     }
@@ -111,7 +108,7 @@ final class LassoSelectionController {
         onApply: () {
           removedObjects =
               host.pageObjects.onRemoveObjectsForLasso?.call(unlockedObjIds) ??
-                  const <PageObject>[];
+              const <PageObject>[];
         },
         onRevert: () {
           if (removedObjects.isNotEmpty) {
@@ -145,10 +142,9 @@ final class LassoSelectionController {
       final s = host.document.strokeById(id);
       if (s == null) continue;
       newStrokes.add(
-        s.transformed(matrix).copyWith(
-              id: _uuid.v4(),
-              zIndex: host.document.allocateZIndex(),
-            ),
+        s
+            .transformed(matrix)
+            .copyWith(id: _uuid.v4(), zIndex: host.document.allocateZIndex()),
       );
     }
 
@@ -157,8 +153,10 @@ final class LassoSelectionController {
       final o = host.pageObjects.lookupPageObject(id);
       if (o == null || o.isLocked) continue;
       newObjects.add(
-        AdvancedLassoEngine.transformPageObject(o, matrix)
-            .copyWithId(_uuid.v4()),
+        AdvancedLassoEngine.transformPageObject(
+          o,
+          matrix,
+        ).copyWithId(_uuid.v4()),
       );
     }
 
@@ -198,10 +196,7 @@ final class LassoSelectionController {
 
   /// Recolors all selected strokes and unlocked shapes/text boxes in ONE
   /// atomic Undo/Redo step.
-  bool recolorSelection(
-    int colorArgb, {
-    bool colorFollowsTheme = false,
-  }) {
+  bool recolorSelection(int colorArgb, {bool colorFollowsTheme = false}) {
     if (_selection.isEmpty) return false;
 
     final beforeStrokes = <Stroke>[];
@@ -214,7 +209,9 @@ final class LassoSelectionController {
         s.copyWith(
           style: s.style.copyWith(
             colorArgb: colorArgb,
-            colorFollowsTheme: s.style.isHighlighter ? false : colorFollowsTheme,
+            colorFollowsTheme: s.style.isHighlighter
+                ? false
+                : colorFollowsTheme,
           ),
         ),
       );
@@ -251,14 +248,10 @@ final class LassoSelectionController {
         );
       } else if (o is TapePageObject) {
         beforeObjects.add(o);
-        afterObjects.add(
-          o.copyWith(colorArgb: colorArgb),
-        );
+        afterObjects.add(o.copyWith(colorArgb: colorArgb));
       } else if (o is InternalLinkPageObject) {
         beforeObjects.add(o);
-        afterObjects.add(
-          o.copyWith(colorArgb: colorArgb),
-        );
+        afterObjects.add(o.copyWith(colorArgb: colorArgb));
       }
     }
 
@@ -390,10 +383,9 @@ final class LassoSelectionController {
     final matrix = Transform2D.translation(offset.x, offset.y);
     final pastedStrokes = <Stroke>[
       for (final s in clipboard.strokes)
-        s.transformed(matrix).copyWith(
-              id: _uuid.v4(),
-              zIndex: host.document.allocateZIndex(),
-            ),
+        s
+            .transformed(matrix)
+            .copyWith(id: _uuid.v4(), zIndex: host.document.allocateZIndex()),
     ];
     final pastedObjects = <PageObject>[
       for (final o in clipboard.objects)
@@ -468,21 +460,20 @@ final class CrossPageLassoDragState {
   CrossPageLassoDragState copyWith({
     int? hoveredTargetPageIndex,
     bool clearHoveredTarget = false,
-  }) =>
-      CrossPageLassoDragState(
-        sourceHost: sourceHost,
-        selectionBounds: selectionBounds,
-        dragDelta: dragDelta,
-        liveTransform: liveTransform,
-        draggedStrokes: draggedStrokes,
-        draggedObjects: draggedObjects,
-        zoomHint: zoomHint,
-        hasLockedObjects: hasLockedObjects,
-        allObjectsLocked: allObjectsLocked,
-        hoveredTargetPageIndex: clearHoveredTarget
-            ? null
-            : (hoveredTargetPageIndex ?? this.hoveredTargetPageIndex),
-      );
+  }) => CrossPageLassoDragState(
+    sourceHost: sourceHost,
+    selectionBounds: selectionBounds,
+    dragDelta: dragDelta,
+    liveTransform: liveTransform,
+    draggedStrokes: draggedStrokes,
+    draggedObjects: draggedObjects,
+    zoomHint: zoomHint,
+    hasLockedObjects: hasLockedObjects,
+    allObjectsLocked: allObjectsLocked,
+    hoveredTargetPageIndex: clearHoveredTarget
+        ? null
+        : (hoveredTargetPageIndex ?? this.hoveredTargetPageIndex),
+  );
 }
 
 /// Callback invoked on `PointerUp` of a Lasso translation drag to resolve
@@ -522,8 +513,9 @@ final class CrossPageLassoHostBinding {
 abstract final class CrossPageLassoRegistry {
   static final Expando<CrossPageLassoHostBinding> _bindings =
       Expando<CrossPageLassoHostBinding>('cross_page_lasso_binding');
-  static final Expando<bool> _overlayPainting =
-      Expando<bool>('cross_page_lasso_overlay_painting');
+  static final Expando<bool> _overlayPainting = Expando<bool>(
+    'cross_page_lasso_overlay_painting',
+  );
 
   static void bind(CanvasHost host, CrossPageLassoHostBinding binding) {
     _bindings[host] = binding;
@@ -549,10 +541,7 @@ abstract final class CrossPageLassoRegistry {
   static ValueListenable<bool>? overlayActiveListenableFor(CanvasHost host) =>
       _bindings[host]?.overlayActiveListenable;
 
-  static void notifyDragState(
-    CanvasHost host,
-    CrossPageLassoDragState? state,
-  ) {
+  static void notifyDragState(CanvasHost host, CrossPageLassoDragState? state) {
     final binding = _bindings[host];
     if (binding == null || !binding.isOverlayActive) {
       _overlayPainting[host] = null;
@@ -590,13 +579,13 @@ abstract final class CrossPageLassoGeometry {
     return switch (((rotationQuarterTurns % 4) + 4) % 4) {
       1 => Transform2D(a: 0, b: 1, c: -1, d: 0, tx: l + pageHeight, ty: t),
       2 => Transform2D(
-          a: -1,
-          b: 0,
-          c: 0,
-          d: -1,
-          tx: l + pageWidth,
-          ty: t + pageHeight,
-        ),
+        a: -1,
+        b: 0,
+        c: 0,
+        d: -1,
+        tx: l + pageWidth,
+        ty: t + pageHeight,
+      ),
       3 => Transform2D(a: 0, b: -1, c: 1, d: 0, tx: l, ty: t + pageWidth),
       _ => Transform2D(a: 1, b: 0, c: 0, d: 1, tx: l, ty: t),
     };
@@ -615,13 +604,13 @@ abstract final class CrossPageLassoGeometry {
     return switch (((rotationQuarterTurns % 4) + 4) % 4) {
       1 => Transform2D(a: 0, b: -1, c: 1, d: 0, tx: -t, ty: pageHeight + l),
       2 => Transform2D(
-          a: -1,
-          b: 0,
-          c: 0,
-          d: -1,
-          tx: pageWidth + l,
-          ty: pageHeight + t,
-        ),
+        a: -1,
+        b: 0,
+        c: 0,
+        d: -1,
+        tx: pageWidth + l,
+        ty: pageHeight + t,
+      ),
       3 => Transform2D(a: 0, b: 1, c: -1, d: 0, tx: pageWidth + t, ty: -l),
       _ => Transform2D(a: 1, b: 0, c: 0, d: 1, tx: -l, ty: -t),
     };

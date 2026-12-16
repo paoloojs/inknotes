@@ -26,9 +26,7 @@ import 'package:path/path.dart' as p;
 
 void main() {
   group('Milestone 4: O(1) incremental live stroke baking', () {
-    test(
-        'long fountain & brush strokes bake incrementally in O(1) tail while committing full lossless points',
-        () {
+    test('long fountain & brush strokes bake incrementally in O(1) tail while committing full lossless points', () {
       for (final mode in const [
         EditorActiveMode.fountainPen,
         EditorActiveMode.brushPen,
@@ -104,9 +102,7 @@ void main() {
       }
     });
 
-    test(
-        'translucent and patterned tools (highlighter, pencil, dashed) stay on integral path without chunk baking',
-        () {
+    test('translucent and patterned tools (highlighter, pencil, dashed) stay on integral path without chunk baking', () {
       final tools = <EditorToolState>[
         const EditorToolState(
           activeMode: EditorActiveMode.highlighter,
@@ -170,66 +166,68 @@ void main() {
   });
 
   group('Milestone 4: PageCacheBudget LRU eviction', () {
-    test('evicts oldest unpinned PageInkCache pictures once budget is exceeded',
-        () {
-      final budget = PageCacheBudget(maxCachedPages: 3);
-      final docs = List<PageInkDocument>.generate(
-        6,
-        (i) => PageInkDocument(
-          initialStrokes: [
-            Stroke(
-              id: 'lru-s-$i',
-              style: const StrokeStyle(
-                toolType: InkToolType.ballpoint,
-                colorArgb: 0xFF1A1D24,
-                baseWidth: 2.0,
+    test(
+      'evicts oldest unpinned PageInkCache pictures once budget is exceeded',
+      () {
+        final budget = PageCacheBudget(maxCachedPages: 3);
+        final docs = List<PageInkDocument>.generate(
+          6,
+          (i) => PageInkDocument(
+            initialStrokes: [
+              Stroke(
+                id: 'lru-s-$i',
+                style: const StrokeStyle(
+                  toolType: InkToolType.ballpoint,
+                  colorArgb: 0xFF1A1D24,
+                  baseWidth: 2.0,
+                ),
+                points: const [
+                  StrokePoint(x: 20, y: 20),
+                  StrokePoint(x: 120, y: 60),
+                ],
               ),
-              points: const [
-                StrokePoint(x: 20, y: 20),
-                StrokePoint(x: 120, y: 60),
-              ],
-            ),
-          ],
-        ),
-      );
-      final caches = List<PageInkCache>.generate(
-        6,
-        (_) => PageInkCache(budget: budget),
-      );
-      addTearDown(() {
-        for (final c in caches) {
-          c.dispose();
+            ],
+          ),
+        );
+        final caches = List<PageInkCache>.generate(
+          6,
+          (_) => PageInkCache(budget: budget),
+        );
+        addTearDown(() {
+          for (final c in caches) {
+            c.dispose();
+          }
+        });
+
+        // Populate caches 0, 1, 2 -> at cap (3), 0 evictions.
+        for (var i = 0; i < 3; i++) {
+          caches[i].obtainPictures(docs[i]);
         }
-      });
+        expect(budget.cachedCount, 3);
+        expect(budget.evictionCount, 0);
+        expect(caches[0].hasCachedPictures, isTrue);
 
-      // Populate caches 0, 1, 2 -> at cap (3), 0 evictions.
-      for (var i = 0; i < 3; i++) {
-        caches[i].obtainPictures(docs[i]);
-      }
-      expect(budget.cachedCount, 3);
-      expect(budget.evictionCount, 0);
-      expect(caches[0].hasCachedPictures, isTrue);
+        // Pin cache 0 (active page), then populate caches 3 and 4 -> evicts 1 & 2.
+        budget.pin(caches[0]);
+        caches[3].obtainPictures(docs[3]);
+        caches[4].obtainPictures(docs[4]);
 
-      // Pin cache 0 (active page), then populate caches 3 and 4 -> evicts 1 & 2.
-      budget.pin(caches[0]);
-      caches[3].obtainPictures(docs[3]);
-      caches[4].obtainPictures(docs[4]);
+        expect(budget.cachedCount, 3);
+        expect(budget.evictionCount, 2);
+        expect(caches[0].hasCachedPictures, isTrue);
+        expect(caches[1].hasCachedPictures, isFalse);
+        expect(caches[2].hasCachedPictures, isFalse);
+        expect(caches[3].hasCachedPictures, isTrue);
+        expect(caches[4].hasCachedPictures, isTrue);
 
-      expect(budget.cachedCount, 3);
-      expect(budget.evictionCount, 2);
-      expect(caches[0].hasCachedPictures, isTrue);
-      expect(caches[1].hasCachedPictures, isFalse);
-      expect(caches[2].hasCachedPictures, isFalse);
-      expect(caches[3].hasCachedPictures, isTrue);
-      expect(caches[4].hasCachedPictures, isTrue);
-
-      // Re-accessing an evicted cache transparently rebuilds it.
-      final prevRebuilds = caches[1].rebuildCount;
-      caches[1].obtainPictures(docs[1]);
-      expect(caches[1].hasCachedPictures, isTrue);
-      expect(caches[1].rebuildCount, prevRebuilds + 1);
-      expect(budget.cachedCount, 3);
-    });
+        // Re-accessing an evicted cache transparently rebuilds it.
+        final prevRebuilds = caches[1].rebuildCount;
+        caches[1].obtainPictures(docs[1]);
+        expect(caches[1].hasCachedPictures, isTrue);
+        expect(caches[1].rebuildCount, prevRebuilds + 1);
+        expect(budget.cachedCount, 3);
+      },
+    );
   });
 
   group('Milestone 4: 50-page lazy hydration, lastOpenedPageIndex & export', () {
@@ -255,9 +253,7 @@ void main() {
       }
     });
 
-    test(
-        'opens 50-page notebook lazily (±2 window), restores lastOpenedPageIndex, duplicates unvisited page, and exports all annotations',
-        () async {
+    test('opens 50-page notebook lazily (±2 window), restores lastOpenedPageIndex, duplicates unvisited page, and exports all annotations', () async {
       final notebook = await repo.createNotebook(title: 'Corso Analisi 50p');
       final starterPages = await repo.getActivePages(notebook.id);
       final pageIds = <String>[starterPages.first.id];
@@ -383,78 +379,78 @@ void main() {
     });
   });
 
-  group('Sprint 1 (Task 1.1): Isolate-backed INK1 codec & concurrent autosave',
-      () {
-    late Directory tempRoot;
-    late AppDirectories dirs;
-    late LocalDatabase db;
-    late PageStorageService storage;
-    late LibraryRepository repo;
+  group(
+    'Sprint 1 (Task 1.1): Isolate-backed INK1 codec & concurrent autosave',
+    () {
+      late Directory tempRoot;
+      late AppDirectories dirs;
+      late LocalDatabase db;
+      late PageStorageService storage;
+      late LibraryRepository repo;
 
-    Stroke buildRichStroke(
-      String id, {
-      required InkToolType toolType,
-      int colorArgb = 0xFF1D4ED8,
-      double baseWidth = 2.75,
-      double opacity = 1.0,
-      StrokeLineType lineType = StrokeLineType.solid,
-      bool colorFollowsTheme = false,
-      bool isUniformShape = false,
-      bool simulatePressure = true,
-      double pressureSensitivity = 0.72,
-      int zIndex = 0,
-      int pointCount = 32,
-      double yOffset = 20.0,
-    }) {
-      return Stroke(
-        id: id,
-        zIndex: zIndex,
-        style: StrokeStyle(
-          toolType: toolType,
-          colorArgb: colorArgb,
-          baseWidth: baseWidth,
-          opacity: opacity,
-          smoothing: 0.55,
-          streamline: 0.25,
-          pressureSensitivity: pressureSensitivity,
-          simulatePressure: simulatePressure,
-          colorFollowsTheme: colorFollowsTheme,
-          lineType: lineType,
-          isUniformShape: isUniformShape,
-        ),
-        points: List<StrokePoint>.generate(
-          pointCount,
-          (i) => StrokePoint(
-            x: 15.0 + i * 4.5,
-            y: yOffset + math.sin(i * 0.25) * 18.0,
-            pressure: 0.25 + 0.65 * (i / math.max(1, pointCount - 1)),
-            tiltX: -0.35 + 0.7 * (i / math.max(1, pointCount - 1)),
-            tiltY: 0.25 - 0.5 * (i / math.max(1, pointCount - 1)),
+      Stroke buildRichStroke(
+        String id, {
+        required InkToolType toolType,
+        int colorArgb = 0xFF1D4ED8,
+        double baseWidth = 2.75,
+        double opacity = 1.0,
+        StrokeLineType lineType = StrokeLineType.solid,
+        bool colorFollowsTheme = false,
+        bool isUniformShape = false,
+        bool simulatePressure = true,
+        double pressureSensitivity = 0.72,
+        int zIndex = 0,
+        int pointCount = 32,
+        double yOffset = 20.0,
+      }) {
+        return Stroke(
+          id: id,
+          zIndex: zIndex,
+          style: StrokeStyle(
+            toolType: toolType,
+            colorArgb: colorArgb,
+            baseWidth: baseWidth,
+            opacity: opacity,
+            smoothing: 0.55,
+            streamline: 0.25,
+            pressureSensitivity: pressureSensitivity,
+            simulatePressure: simulatePressure,
+            colorFollowsTheme: colorFollowsTheme,
+            lineType: lineType,
+            isUniformShape: isUniformShape,
           ),
-        ),
-      );
-    }
-
-    setUp(() async {
-      tempRoot =
-          await Directory.systemTemp.createTemp('ink_notes_s1_isolate_test_');
-      dirs = AppDirectories(overrideRootDir: tempRoot);
-      final dbFile = await dirs.databaseFile();
-      db = LocalDatabase.forTesting(NativeDatabase(dbFile));
-      storage = PageStorageService(directories: dirs);
-      repo = LibraryRepository(database: db, storage: storage);
-    });
-
-    tearDown(() async {
-      await db.close();
-      if (await tempRoot.exists()) {
-        await tempRoot.delete(recursive: true);
+          points: List<StrokePoint>.generate(
+            pointCount,
+            (i) => StrokePoint(
+              x: 15.0 + i * 4.5,
+              y: yOffset + math.sin(i * 0.25) * 18.0,
+              pressure: 0.25 + 0.65 * (i / math.max(1, pointCount - 1)),
+              tiltX: -0.35 + 0.7 * (i / math.max(1, pointCount - 1)),
+              tiltY: 0.25 - 0.5 * (i / math.max(1, pointCount - 1)),
+            ),
+          ),
+        );
       }
-    });
 
-    test(
-      'round-trips multi-tool INK1 strokes across Isolate.run and preserves 128 MB cap & .tmp validation',
-      () async {
+      setUp(() async {
+        tempRoot = await Directory.systemTemp.createTemp(
+          'ink_notes_s1_isolate_test_',
+        );
+        dirs = AppDirectories(overrideRootDir: tempRoot);
+        final dbFile = await dirs.databaseFile();
+        db = LocalDatabase.forTesting(NativeDatabase(dbFile));
+        storage = PageStorageService(directories: dirs);
+        repo = LibraryRepository(database: db, storage: storage);
+      });
+
+      tearDown(() async {
+        await db.close();
+        if (await tempRoot.exists()) {
+          await tempRoot.delete(recursive: true);
+        }
+      });
+
+      test('round-trips multi-tool INK1 strokes across Isolate.run and preserves 128 MB cap & .tmp validation', () async {
         final richStrokes = <Stroke>[
           buildRichStroke(
             's-fountain',
@@ -533,13 +529,19 @@ void main() {
           expect(actual.zIndex, expected.zIndex);
           expect(actual.style.toolType, expected.style.toolType);
           expect(actual.style.colorArgb, expected.style.colorArgb);
-          expect(actual.style.baseWidth, closeTo(expected.style.baseWidth, 1e-4));
+          expect(
+            actual.style.baseWidth,
+            closeTo(expected.style.baseWidth, 1e-4),
+          );
           expect(actual.style.opacity, closeTo(expected.style.opacity, 1e-4));
           expect(
             actual.style.pressureSensitivity,
             closeTo(expected.style.pressureSensitivity, 1e-4),
           );
-          expect(actual.style.simulatePressure, expected.style.simulatePressure);
+          expect(
+            actual.style.simulatePressure,
+            expected.style.simulatePressure,
+          );
           expect(
             actual.style.colorFollowsTheme,
             expected.style.colorFollowsTheme,
@@ -579,8 +581,10 @@ void main() {
 
         // Orphan .tmp validation on isolate: oversized .tmp stays untouched,
         // corrupt .tmp is quarantined, valid .tmp is promoted.
-        final orphanRelPath =
-            PageStorageService.relativeInkPath('nb-isolate-rt', 'pg-orphan');
+        final orphanRelPath = PageStorageService.relativeInkPath(
+          'nb-isolate-rt',
+          'pg-orphan',
+        );
         final orphanTarget = await storage.resolveFile(orphanRelPath);
         final orphanTmp = PageStorageService.tempFileFor(orphanTarget);
 
@@ -594,8 +598,9 @@ void main() {
         expect(await orphanTarget.exists(), isFalse);
 
         // With normal cap, valid orphan .tmp promotes cleanly.
-        final validTmpPromoted =
-            await storage.recoverOrphanTempFile(orphanTarget);
+        final validTmpPromoted = await storage.recoverOrphanTempFile(
+          orphanTarget,
+        );
         expect(validTmpPromoted, isTrue);
         expect(await orphanTarget.exists(), isTrue);
         expect(await orphanTmp.exists(), isFalse);
@@ -605,21 +610,21 @@ void main() {
           Uint8List.fromList(const <int>[0x78, 0x9C, 0xFF, 0x00, 0xDE, 0xAD]),
           flush: true,
         );
-        final corruptPromoted =
-            await storage.recoverOrphanTempFile(orphanTarget);
+        final corruptPromoted = await storage.recoverOrphanTempFile(
+          orphanTarget,
+        );
         expect(corruptPromoted, isFalse);
         expect(await orphanTmp.exists(), isFalse);
         final quarantined = orphanTarget.parent
             .listSync()
-            .where((e) => p.basename(e.path).startsWith('pg-orphan.ink.corrupt.'))
+            .where(
+              (e) => p.basename(e.path).startsWith('pg-orphan.ink.corrupt.'),
+            )
             .toList();
         expect(quarantined.length, 1);
-      },
-    );
+      });
 
-    test(
-      'savePageStrokes freezes an immutable snapshot before awaiting isolate encode',
-      () async {
+      test('savePageStrokes freezes an immutable snapshot before awaiting isolate encode', () async {
         final mutableStrokes = <Stroke>[
           buildRichStroke(
             'snap-initial',
@@ -648,12 +653,9 @@ void main() {
         final relPath = await saveFuture;
         final loaded = await storage.loadPageStrokes(relPath);
         expect(loaded.map((s) => s.id).toList(), <String>['snap-initial']);
-      },
-    );
+      });
 
-    test(
-      'rapid back-to-back autosaves while mutating strokes have zero race conditions and persist the latest snapshot',
-      () async {
+      test('rapid back-to-back autosaves while mutating strokes have zero race conditions and persist the latest snapshot', () async {
         final notebook = await repo.createNotebook(title: 'Concurrent Burst');
         final pageRecord = (await repo.getActivePages(notebook.id)).single;
 
@@ -718,8 +720,9 @@ void main() {
 
         // Verify persisted .ink file contains EVERY stroke in order with zero
         // lost strokes or out-of-order clobbering.
-        final persistedStrokes =
-            await storage.loadPageStrokes(pageRecord.inkFileRelPath);
+        final persistedStrokes = await storage.loadPageStrokes(
+          pageRecord.inkFileRelPath,
+        );
         expect(
           persistedStrokes.map((s) => s.id).toList(),
           List<String>.generate(totalBursts, (i) => 'burst-stroke-$i'),
@@ -730,12 +733,9 @@ void main() {
           pageId: pageRecord.id,
         );
         expect(persistedSidecar.objects.length, 4);
-      },
-    );
+      });
 
-    test(
-      'edits arriving while an isolate-backed autosave is in flight stay dirty and flush via follow-up debounce',
-      () async {
+      test('edits arriving while an isolate-backed autosave is in flight stay dirty and flush via follow-up debounce', () async {
         final notebook = await repo.createNotebook(title: 'Mid-Flight Edits');
         final pageRecord = (await repo.getActivePages(notebook.id)).single;
 
@@ -770,10 +770,7 @@ void main() {
         // Newer strokes arrived after Batch 1's snapshot -> must remain dirty
         // (or already queued in-flight by the follow-up debounce) and not
         // falsely report saved until Batch 2 finishes writing.
-        expect(
-          editor.hasDirtyPages || editor.isSaving,
-          isTrue,
-        );
+        expect(editor.hasDirtyPages || editor.isSaving, isTrue);
         expect(editor.saveStatus.value, NotebookSaveStatus.saving);
 
         // Wait for debounce timer to trigger the follow-up save automatically.
@@ -789,18 +786,17 @@ void main() {
         expect(editor.hasDirtyPages, isFalse);
         expect(editor.saveStatus.value, NotebookSaveStatus.saved);
 
-        final persisted =
-            await storage.loadPageStrokes(pageRecord.inkFileRelPath);
-        expect(
-          persisted.map((s) => s.id).toList(),
-          <String>['first-wave', 'second-wave-a', 'second-wave-b'],
+        final persisted = await storage.loadPageStrokes(
+          pageRecord.inkFileRelPath,
         );
-      },
-    );
+        expect(persisted.map((s) => s.id).toList(), <String>[
+          'first-wave',
+          'second-wave-a',
+          'second-wave-b',
+        ]);
+      });
 
-    test(
-      'NotebookHydrationCoordinator safely ignores disposed/removed pages and preserves concurrent edits during isolate hydration',
-      () async {
+      test('NotebookHydrationCoordinator safely ignores disposed/removed pages and preserves concurrent edits during isolate hydration', () async {
         final notebook = await repo.createNotebook(title: 'Hydration Safety');
         final firstPageRec = (await repo.getActivePages(notebook.id)).single;
         final secondPageRec = await repo.insertPage(
@@ -898,7 +894,10 @@ void main() {
         // 2) Draw a concurrent stroke on unhydrated page 1 while its isolate
         //    decode is still in flight.
         page1.canvasController.document.addStroke(
-          buildRichStroke('live-concurrent-p1', toolType: InkToolType.ballpoint),
+          buildRichStroke(
+            'live-concurrent-p1',
+            toolType: InkToolType.ballpoint,
+          ),
         );
         page1.canvasController.committedLayerVersion.value++;
 
@@ -914,13 +913,14 @@ void main() {
 
         // Flushing saves both the hydrated disk stroke and the concurrent edit.
         await autosave.flushPendingSaves();
-        final mergedPersisted =
-            await storage.loadPageStrokes(firstPageRec.inkFileRelPath);
-        expect(
-          mergedPersisted.map((s) => s.id).toSet(),
-          <String>{'disk-p1', 'live-concurrent-p1'},
+        final mergedPersisted = await storage.loadPageStrokes(
+          firstPageRec.inkFileRelPath,
         );
-      },
-    );
-  });
+        expect(mergedPersisted.map((s) => s.id).toSet(), <String>{
+          'disk-p1',
+          'live-concurrent-p1',
+        });
+      });
+    },
+  );
 }

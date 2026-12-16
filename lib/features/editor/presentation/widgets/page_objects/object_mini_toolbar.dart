@@ -214,9 +214,8 @@ class ObjectMiniToolbar extends StatelessWidget {
                         : l10n.studyTapeRevealTooltip,
                     active: obj.isRevealed,
                     onClaimPointer: onClaimPointer,
-                    onTap: () => onUpdate(
-                      obj.copyWith(isRevealed: !obj.isRevealed),
-                    ),
+                    onTap: () =>
+                        onUpdate(obj.copyWith(isRevealed: !obj.isRevealed)),
                   ),
                   for (final colorArgb in TapePageObject.palette)
                     _MiniColorSwatch(
@@ -319,7 +318,7 @@ class _StylusTapTarget extends StatefulWidget {
   final VoidCallback onTap;
   final ValueChanged<int>? onClaimPointer;
   final Widget Function(BuildContext context, bool hovered, bool pressed)
-      builder;
+  builder;
 
   @override
   State<_StylusTapTarget> createState() => _StylusTapTargetState();

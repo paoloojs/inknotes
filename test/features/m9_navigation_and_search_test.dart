@@ -47,8 +47,7 @@ Widget _wrapWithApp(
 
 void main() {
   group('M9 — Sidecar outlineTitle & PdfReadingFilter persistence', () {
-    test('PageSidecarData encodes/decodes outlineTitle and keeps legacy compat',
-        () {
+    test('PageSidecarData encodes/decodes outlineTitle and keeps legacy compat', () {
       const legacyJson =
           '{"version":1,"rotationQuarterTurns":1,"isBookmarked":true,"objects":[]}';
       final decodedLegacy = PageSidecarData.decodeJson(legacyJson);
@@ -70,12 +69,13 @@ void main() {
       const blankTitle = PageSidecarData(outlineTitle: '   ');
       expect(blankTitle.hasOutlineTitle, isFalse);
       expect(blankTitle.isEmpty, isTrue);
-      expect(PageSidecarData.decodeJson(blankTitle.encodeJson()).outlineTitle,
-          isNull);
+      expect(
+        PageSidecarData.decodeJson(blankTitle.encodeJson()).outlineTitle,
+        isNull,
+      );
     });
 
-    test('PdfReadingFilter persists in EditorPreferencesStore with safe fallback',
-        () async {
+    test('PdfReadingFilter persists in EditorPreferencesStore with safe fallback', () async {
       final tmp = await Directory.systemTemp.createTemp('inknotes_m9_pref_');
       try {
         final dirs = AppDirectories(overrideRootDir: tmp);
@@ -113,59 +113,58 @@ void main() {
     });
   });
 
-  group('M9 — PDF TOC flattening, manual outline, Jump to Page & persistence',
-      () {
-    test('PdfOutlineEntry.flattenNodes flattens nested TOC and skips empty/null',
-        () {
-      const nodes = <PdfOutlineNode>[
-        PdfOutlineNode(
-          title: '  Part I: Mechanics  ',
-          dest: PdfDest(1, PdfDestCommand.fit, null),
-          children: <PdfOutlineNode>[
-            PdfOutlineNode(
-              title: '1.1 Kinematics',
-              dest: PdfDest(2, PdfDestCommand.fit, null),
-              children: <PdfOutlineNode>[
-                PdfOutlineNode(
-                  title: '1.1.1 Velocity',
-                  dest: PdfDest(3, PdfDestCommand.fit, null),
-                  children: <PdfOutlineNode>[],
-                ),
-              ],
-            ),
-            PdfOutlineNode(
-              title: '   ', // blank title ignored
-              dest: PdfDest(4, PdfDestCommand.fit, null),
-              children: <PdfOutlineNode>[],
-            ),
-            PdfOutlineNode(
-              title: 'No destination',
-              dest: null, // null dest ignored
-              children: <PdfOutlineNode>[],
-            ),
-          ],
-        ),
-      ];
-
-      final flat = PdfOutlineEntry.flattenNodes(nodes);
-      expect(flat.length, 3);
-      expect(flat[0].title, 'Part I: Mechanics');
-      expect(flat[0].pdfPageNumber, 1);
-      expect(flat[0].depth, 0);
-      expect(flat[1].title, '1.1 Kinematics');
-      expect(flat[1].pdfPageNumber, 2);
-      expect(flat[1].depth, 1);
-      expect(flat[2].title, '1.1.1 Velocity');
-      expect(flat[2].pdfPageNumber, 3);
-      expect(flat[2].depth, 2);
-
-      // Empty PDF TOC returns empty list safely.
-      expect(PdfOutlineEntry.flattenNodes(const <PdfOutlineNode>[]), isEmpty);
-    });
-
+  group('M9 — PDF TOC flattening, manual outline, Jump to Page & persistence', () {
     test(
-        'manual outline, jumpToPageNumber bounds, and page reorder persist across reopen',
-        () async {
+      'PdfOutlineEntry.flattenNodes flattens nested TOC and skips empty/null',
+      () {
+        const nodes = <PdfOutlineNode>[
+          PdfOutlineNode(
+            title: '  Part I: Mechanics  ',
+            dest: PdfDest(1, PdfDestCommand.fit, null),
+            children: <PdfOutlineNode>[
+              PdfOutlineNode(
+                title: '1.1 Kinematics',
+                dest: PdfDest(2, PdfDestCommand.fit, null),
+                children: <PdfOutlineNode>[
+                  PdfOutlineNode(
+                    title: '1.1.1 Velocity',
+                    dest: PdfDest(3, PdfDestCommand.fit, null),
+                    children: <PdfOutlineNode>[],
+                  ),
+                ],
+              ),
+              PdfOutlineNode(
+                title: '   ', // blank title ignored
+                dest: PdfDest(4, PdfDestCommand.fit, null),
+                children: <PdfOutlineNode>[],
+              ),
+              PdfOutlineNode(
+                title: 'No destination',
+                dest: null, // null dest ignored
+                children: <PdfOutlineNode>[],
+              ),
+            ],
+          ),
+        ];
+
+        final flat = PdfOutlineEntry.flattenNodes(nodes);
+        expect(flat.length, 3);
+        expect(flat[0].title, 'Part I: Mechanics');
+        expect(flat[0].pdfPageNumber, 1);
+        expect(flat[0].depth, 0);
+        expect(flat[1].title, '1.1 Kinematics');
+        expect(flat[1].pdfPageNumber, 2);
+        expect(flat[1].depth, 1);
+        expect(flat[2].title, '1.1.1 Velocity');
+        expect(flat[2].pdfPageNumber, 3);
+        expect(flat[2].depth, 2);
+
+        // Empty PDF TOC returns empty list safely.
+        expect(PdfOutlineEntry.flattenNodes(const <PdfOutlineNode>[]), isEmpty);
+      },
+    );
+
+    test('manual outline, jumpToPageNumber bounds, and page reorder persist across reopen', () async {
       final tmp = await Directory.systemTemp.createTemp('inknotes_m9_repo_');
       final db = LocalDatabase.forTesting(NativeDatabase.memory());
       try {
@@ -234,9 +233,7 @@ void main() {
   });
 
   group('M9 — Async In-Notebook Search Service', () {
-    test(
-        'searches outline titles, text boxes, sticky notes & PDF text case-insensitively',
-        () async {
+    test('searches outline titles, text boxes, sticky notes & PDF text case-insensitively', () async {
       final ctrl = NotebookEditorController(title: 'Signals');
       ctrl.addBlankPage();
       ctrl.addBlankPage();
@@ -291,8 +288,10 @@ void main() {
 
       // Highlight offsets match exact substring case-insensitively.
       for (final r in results) {
-        final matched =
-            r.snippet.substring(r.matchStart, r.matchStart + r.matchLength);
+        final matched = r.snippet.substring(
+          r.matchStart,
+          r.matchStart + r.matchLength,
+        );
         expect(matched.toLowerCase(), 'fourier');
       }
 
@@ -315,9 +314,7 @@ void main() {
       ctrl.dispose();
     });
 
-    test(
-        'searches unhydrated pages via sidecar JSON without hydrating .ink payloads',
-        () async {
+    test('searches unhydrated pages via sidecar JSON without hydrating .ink payloads', () async {
       final tmp = await Directory.systemTemp.createTemp('inknotes_m9_search_');
       final db = LocalDatabase.forTesting(NativeDatabase.memory());
       try {
@@ -423,8 +420,10 @@ void main() {
           );
 
           final service = NotebookSearchService();
-          final matches =
-              await service.search(notebook: reader, query: 'laplace');
+          final matches = await service.search(
+            notebook: reader,
+            query: 'laplace',
+          );
 
           // Page 5 MUST remain unhydrated with zero loaded .ink strokes in memory!
           expect(reader.pages[5].isHydrated, isFalse);
@@ -456,8 +455,9 @@ void main() {
           expect(reader.pages[5].isHydrated, isTrue);
           expect(reader.pages[5].canvasController.document.strokeCount, 1);
           expect(
-            reader.pages[5].canvasController.document
-                .strokeById('far_ink_stroke'),
+            reader.pages[5].canvasController.document.strokeById(
+              'far_ink_stroke',
+            ),
             isNotNull,
           );
         } finally {
@@ -471,8 +471,7 @@ void main() {
     });
   });
 
-  group('M9 — Widget integration (3-tab sidebar, Go to Page, Search, Shortcuts)',
-      () {
+  group('M9 — Widget integration (3-tab sidebar, Go to Page, Search, Shortcuts)', () {
     testWidgets(
       '3-tab sidebar switches between Pages, Outline (manual + PDF TOC) and Bookmarks',
       (tester) async {
@@ -519,8 +518,9 @@ void main() {
         expect(ctrl.currentPageIndex, 2);
 
         // Add manual outline heading on current page (page 3).
-        await tester
-            .tap(find.byKey(const Key('outline_edit_current_page_button')));
+        await tester.tap(
+          find.byKey(const Key('outline_edit_current_page_button')),
+        );
         await tester.pumpAndSettle();
         await tester.enterText(
           find.byKey(const Key('outline_heading_text_field')),
@@ -535,8 +535,10 @@ void main() {
         // Switch to Bookmarks tab -> shows bookmarked page 3.
         await tester.tap(find.byKey(const Key('sidebar_tab_bookmarks')));
         await tester.pumpAndSettle();
-        expect(find.byKey(ValueKey('bookmark_thumb_${ctrl.pages[2].id}')),
-            findsOneWidget);
+        expect(
+          find.byKey(ValueKey('bookmark_thumb_${ctrl.pages[2].id}')),
+          findsOneWidget,
+        );
 
         ctrl.dispose();
       },
@@ -560,10 +562,8 @@ void main() {
             Builder(
               builder: (ctx) => ElevatedButton(
                 key: const Key('open_jump'),
-                onPressed: () => showJumpToPageDialog(
-                  ctx,
-                  notebookController: ctrl,
-                ),
+                onPressed: () =>
+                    showJumpToPageDialog(ctx, notebookController: ctrl),
                 child: const Text('Jump'),
               ),
             ),
@@ -581,7 +581,10 @@ void main() {
         );
         await tester.tap(find.byKey(const Key('jump_to_page_confirm_button')));
         await tester.pumpAndSettle();
-        expect(find.byKey(const Key('jump_to_page_text_field')), findsOneWidget);
+        expect(
+          find.byKey(const Key('jump_to_page_text_field')),
+          findsOneWidget,
+        );
         expect(ctrl.currentPageIndex, 0);
 
         // Valid page 3 -> jumps to index 2 and closes dialog.
@@ -684,8 +687,9 @@ void main() {
         await tester.pumpAndSettle();
 
         // Enable Read-Only mode: navigation shortcuts Ctrl+F & Ctrl+G must still work!
-        final readOnlyFinder =
-            find.byKey(const Key('toolbar_read_only_button'));
+        final readOnlyFinder = find.byKey(
+          const Key('toolbar_read_only_button'),
+        );
         await tester.ensureVisible(readOnlyFinder);
         await tester.pumpAndSettle();
         await tester.tap(readOnlyFinder);
@@ -702,11 +706,13 @@ void main() {
         await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('notebook_search_overlay')), findsOneWidget);
+        expect(
+          find.byKey(const Key('notebook_search_overlay')),
+          findsOneWidget,
+        );
 
         // Close search bar via close button.
-        await tester
-            .tap(find.byKey(const Key('notebook_search_close_button')));
+        await tester.tap(find.byKey(const Key('notebook_search_close_button')));
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('notebook_search_overlay')), findsNothing);
 
@@ -717,7 +723,10 @@ void main() {
         await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('jump_to_page_text_field')), findsOneWidget);
+        expect(
+          find.byKey(const Key('jump_to_page_text_field')),
+          findsOneWidget,
+        );
       },
     );
   });

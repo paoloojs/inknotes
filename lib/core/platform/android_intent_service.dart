@@ -20,10 +20,7 @@ const String kAndroidIntentErrorFileTooLarge = 'file_too_large';
 const int kAndroidIntentMaxFileSizeMb = 100;
 
 /// Normalized category of files delivered by an Android incoming intent.
-enum IncomingIntentKind {
-  pdf,
-  images,
-}
+enum IncomingIntentKind { pdf, images }
 
 /// Single resolved local file staged by Android for import into InkNotes.
 final class IncomingIntentFile {
@@ -76,10 +73,9 @@ final class IncomingIntentFile {
 
     final rawName = raw['displayName'];
     final fallbackName = p.posix.basename(trimmedPath.replaceAll('\\', '/'));
-    final displayName =
-        (rawName is String && rawName.trim().isNotEmpty)
-            ? rawName.trim()
-            : fallbackName;
+    final displayName = (rawName is String && rawName.trim().isNotEmpty)
+        ? rawName.trim()
+        : fallbackName;
 
     return IncomingIntentFile(
       path: trimmedPath,
@@ -232,11 +228,9 @@ final class IncomingIntentImportResult {
 ///
 /// Safely acts as a no-op on non-Android platforms.
 final class AndroidIntentService {
-  AndroidIntentService({
-    MethodChannel? channel,
-    bool? isAndroidOverride,
-  })  : _channel = channel ?? const MethodChannel(kAndroidIntentsChannelName),
-        _isAndroid = isAndroidOverride ?? (!kIsWeb && Platform.isAndroid);
+  AndroidIntentService({MethodChannel? channel, bool? isAndroidOverride})
+    : _channel = channel ?? const MethodChannel(kAndroidIntentsChannelName),
+      _isAndroid = isAndroidOverride ?? (!kIsWeb && Platform.isAndroid);
 
   final MethodChannel _channel;
   final bool _isAndroid;

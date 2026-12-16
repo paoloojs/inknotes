@@ -115,11 +115,11 @@ class _NotebookSearchBarState extends State<NotebookSearchBar> {
       };
 
   IconData _kindIcon(NotebookSearchMatchKind kind) => switch (kind) {
-        NotebookSearchMatchKind.outlineTitle => Icons.label_outline_rounded,
-        NotebookSearchMatchKind.textBox => Icons.text_fields_rounded,
-        NotebookSearchMatchKind.stickyNote => Icons.sticky_note_2_outlined,
-        NotebookSearchMatchKind.pdfText => Icons.picture_as_pdf_outlined,
-      };
+    NotebookSearchMatchKind.outlineTitle => Icons.label_outline_rounded,
+    NotebookSearchMatchKind.textBox => Icons.text_fields_rounded,
+    NotebookSearchMatchKind.stickyNote => Icons.sticky_note_2_outlined,
+    NotebookSearchMatchKind.pdfText => Icons.picture_as_pdf_outlined,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -128,8 +128,7 @@ class _NotebookSearchBarState extends State<NotebookSearchBar> {
     final bg = isDark
         ? const Color(0xFF181F2B).withValues(alpha: 0.97)
         : Colors.white.withValues(alpha: 0.97);
-    final border =
-        isDark ? const Color(0xFF2B3548) : const Color(0xFFE2E8F0);
+    final border = isDark ? const Color(0xFF2B3548) : const Color(0xFFE2E8F0);
     final fg = isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B);
     final muted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     final hasQuery = _queryController.text.trim().isNotEmpty;
@@ -175,17 +174,16 @@ class _NotebookSearchBarState extends State<NotebookSearchBar> {
                           hintText: l10n.searchNotebookHint,
                           hintStyle: TextStyle(fontSize: 13, color: muted),
                           border: InputBorder.none,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 6),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 6,
+                          ),
                         ),
                         onChanged: _onQueryChanged,
                         onSubmitted: (_) {
                           if (_results.isNotEmpty) {
                             _stepResult(1);
                           } else if (_queryController.text.trim().isNotEmpty) {
-                            unawaited(
-                              _runSearch(_queryController.text.trim()),
-                            );
+                            unawaited(_runSearch(_queryController.text.trim()));
                           }
                         },
                       ),
@@ -219,25 +217,34 @@ class _NotebookSearchBarState extends State<NotebookSearchBar> {
                       ),
                     IconButton(
                       key: const Key('notebook_search_prev_button'),
-                      onPressed:
-                          _results.isEmpty ? null : () => _stepResult(-1),
+                      onPressed: _results.isEmpty
+                          ? null
+                          : () => _stepResult(-1),
                       tooltip: l10n.searchPreviousTooltip,
-                      icon: const Icon(Icons.keyboard_arrow_up_rounded, size: 18),
+                      icon: const Icon(
+                        Icons.keyboard_arrow_up_rounded,
+                        size: 18,
+                      ),
                       padding: EdgeInsets.zero,
-                      constraints:
-                          const BoxConstraints(minWidth: 28, minHeight: 28),
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
+                      ),
                       visualDensity: VisualDensity.compact,
                     ),
                     IconButton(
                       key: const Key('notebook_search_next_button'),
-                      onPressed:
-                          _results.isEmpty ? null : () => _stepResult(1),
+                      onPressed: _results.isEmpty ? null : () => _stepResult(1),
                       tooltip: l10n.searchNextTooltip,
-                      icon:
-                          const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+                      icon: const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 18,
+                      ),
                       padding: EdgeInsets.zero,
-                      constraints:
-                          const BoxConstraints(minWidth: 28, minHeight: 28),
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
+                      ),
                       visualDensity: VisualDensity.compact,
                     ),
                     IconButton(
@@ -246,8 +253,10 @@ class _NotebookSearchBarState extends State<NotebookSearchBar> {
                       tooltip: l10n.searchCloseTooltip,
                       icon: const Icon(Icons.close_rounded, size: 18),
                       padding: EdgeInsets.zero,
-                      constraints:
-                          const BoxConstraints(minWidth: 28, minHeight: 28),
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
+                      ),
                       visualDensity: VisualDensity.compact,
                     ),
                   ],
@@ -261,15 +270,18 @@ class _NotebookSearchBarState extends State<NotebookSearchBar> {
                     shrinkWrap: true,
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     itemCount: _results.length,
-                    separatorBuilder: (_, _) =>
-                        Divider(height: 1, color: border.withValues(alpha: 0.5)),
+                    separatorBuilder: (_, _) => Divider(
+                      height: 1,
+                      color: border.withValues(alpha: 0.5),
+                    ),
                     itemBuilder: (context, index) {
                       final r = _results[index];
                       final selected = index == _activeIndex;
                       final rowBg = selected
                           ? (isDark
-                              ? const Color(0xFF1E3A5F).withValues(alpha: 0.65)
-                              : const Color(0xFFEFF6FF))
+                                ? const Color(0xFF1E3A5F)
+                                      .withValues(alpha: 0.65)
+                                : const Color(0xFFEFF6FF))
                           : Colors.transparent;
                       return Material(
                         color: rowBg,
@@ -320,8 +332,8 @@ class _NotebookSearchBarState extends State<NotebookSearchBar> {
                                     color: selected
                                         ? const Color(0xFF2563EB)
                                         : (isDark
-                                            ? const Color(0xFF222B3B)
-                                            : const Color(0xFFF1F5F9)),
+                                              ? const Color(0xFF222B3B)
+                                              : const Color(0xFFF1F5F9)),
                                     borderRadius: BorderRadius.circular(5),
                                   ),
                                   child: Text(

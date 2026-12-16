@@ -181,19 +181,21 @@ void main() {
     });
 
     test('fromJson validates non-finite/negative values defensively', () {
-      final parsed = PageObject.fromJson(<String, Object?>{
-        'type': 'internal_link',
-        'id': 'link-sanitized',
-        'x': double.nan,
-        'y': double.infinity,
-        'width': -20.0,
-        'height': 0.0,
-        'rotationRadians': double.negativeInfinity,
-        'targetNotebookId': '   ',
-        'targetPageId': '',
-        'targetPageIndex': -3,
-        'targetNotebookTitle': '  ',
-      })! as InternalLinkPageObject;
+      final parsed =
+          PageObject.fromJson(<String, Object?>{
+                'type': 'internal_link',
+                'id': 'link-sanitized',
+                'x': double.nan,
+                'y': double.infinity,
+                'width': -20.0,
+                'height': 0.0,
+                'rotationRadians': double.negativeInfinity,
+                'targetNotebookId': '   ',
+                'targetPageId': '',
+                'targetPageIndex': -3,
+                'targetNotebookTitle': '  ',
+              })!
+              as InternalLinkPageObject;
 
       expect(parsed.x, 40.0);
       expect(parsed.y, 40.0);
@@ -313,18 +315,24 @@ void main() {
       );
 
       expect(
-        const LassoFilterConfig(includeText: true, includeShapes: false)
-            .matchesObject(link),
+        const LassoFilterConfig(
+          includeText: true,
+          includeShapes: false,
+        ).matchesObject(link),
         isTrue,
       );
       expect(
-        const LassoFilterConfig(includeText: false, includeShapes: true)
-            .matchesObject(link),
+        const LassoFilterConfig(
+          includeText: false,
+          includeShapes: true,
+        ).matchesObject(link),
         isTrue,
       );
       expect(
-        const LassoFilterConfig(includeText: false, includeShapes: false)
-            .matchesObject(link),
+        const LassoFilterConfig(
+          includeText: false,
+          includeShapes: false,
+        ).matchesObject(link),
         isFalse,
       );
 
@@ -392,114 +400,117 @@ void main() {
       );
       final idxResult = await controller.followInternalLink(indexLink);
       expect(idxResult, isA<InternalLinkSameNotebookJump>());
-      expect((idxResult as InternalLinkSameNotebookJump).targetPageId, page2.id);
+      expect(
+        (idxResult as InternalLinkSameNotebookJump).targetPageId,
+        page2.id,
+      );
       expect(controller.currentPageIndex, 1);
       expect(controller.navigationHistory.length, 2);
     });
 
-    test('chained jumps, LIFO navigateBack, deletion resilience & cap',
-        () async {
-      final controller = NotebookEditorController(title: 'Physics');
-      addTearDown(controller.dispose);
+    test(
+      'chained jumps, LIFO navigateBack, deletion resilience & cap',
+      () async {
+        final controller = NotebookEditorController(title: 'Physics');
+        addTearDown(controller.dispose);
 
-      final p0 = controller.pages[0];
-      final p1 = controller.addBlankPage();
-      final p2 = controller.addBlankPage();
-      final p3 = controller.addBlankPage();
-      controller.selectPage(0);
+        final p0 = controller.pages[0];
+        final p1 = controller.addBlankPage();
+        final p2 = controller.addBlankPage();
+        final p3 = controller.addBlankPage();
+        controller.selectPage(0);
 
-      // Jump 0 -> 1 -> 2 -> 3.
-      await controller.followInternalLink(
-        InternalLinkPageObject(
-          id: 'l1',
-          x: 0,
-          y: 0,
-          width: 100,
-          height: 30,
-          targetPageId: p1.id,
-        ),
-      );
-      await controller.followInternalLink(
-        InternalLinkPageObject(
-          id: 'l2',
-          x: 0,
-          y: 0,
-          width: 100,
-          height: 30,
-          targetPageId: p2.id,
-        ),
-      );
-      await controller.followInternalLink(
-        InternalLinkPageObject(
-          id: 'l3',
-          x: 0,
-          y: 0,
-          width: 100,
-          height: 30,
-          targetPageId: p3.id,
-        ),
-      );
-      expect(controller.currentPage.id, p3.id);
-      expect(
-        controller.navigationHistory.map((e) => e.pageId).toList(),
-        <String>[p0.id, p1.id, p2.id],
-      );
-
-      // Jumping to current page does NOT push to back-stack.
-      final selfJump = await controller.followInternalLink(
-        InternalLinkPageObject(
-          id: 'l-self',
-          x: 0,
-          y: 0,
-          width: 100,
-          height: 30,
-          targetPageId: p3.id,
-        ),
-      );
-      expect(selfJump, isA<InternalLinkSameNotebookJump>());
-      expect(controller.navigationHistory.length, 3);
-
-      // Delete p2 (top of back-stack), then navigateBack -> should skip p2 and land on p1.
-      controller.deletePage(2);
-      expect(controller.navigateBack(), isTrue);
-      expect(controller.currentPage.id, p1.id);
-      expect(controller.navigationHistory.length, 1);
-
-      // Navigate back again -> lands on p0 without pushing p1.
-      expect(controller.navigateBack(), isTrue);
-      expect(controller.currentPage.id, p0.id);
-      expect(controller.canNavigateBack, isFalse);
-      expect(controller.navigateBack(), isFalse);
-
-      // Test stack cap at maxNavigationHistoryLength (50).
-      for (var i = 0; i < 60; i++) {
-        final target = i.isEven ? p1.id : p0.id;
+        // Jump 0 -> 1 -> 2 -> 3.
         await controller.followInternalLink(
           InternalLinkPageObject(
-            id: 'cap-$i',
+            id: 'l1',
             x: 0,
             y: 0,
             width: 100,
             height: 30,
-            targetPageId: target,
+            targetPageId: p1.id,
           ),
         );
-      }
-      expect(
-        controller.navigationHistory.length,
-        NotebookEditorController.maxNavigationHistoryLength,
-      );
+        await controller.followInternalLink(
+          InternalLinkPageObject(
+            id: 'l2',
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 30,
+            targetPageId: p2.id,
+          ),
+        );
+        await controller.followInternalLink(
+          InternalLinkPageObject(
+            id: 'l3',
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 30,
+            targetPageId: p3.id,
+          ),
+        );
+        expect(controller.currentPage.id, p3.id);
+        expect(
+          controller.navigationHistory.map((e) => e.pageId).toList(),
+          <String>[p0.id, p1.id, p2.id],
+        );
 
-      controller.clearNavigationHistory();
-      expect(controller.canNavigateBack, isFalse);
-      expect(controller.navigationHistory, isEmpty);
-    });
+        // Jumping to current page does NOT push to back-stack.
+        final selfJump = await controller.followInternalLink(
+          InternalLinkPageObject(
+            id: 'l-self',
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 30,
+            targetPageId: p3.id,
+          ),
+        );
+        expect(selfJump, isA<InternalLinkSameNotebookJump>());
+        expect(controller.navigationHistory.length, 3);
+
+        // Delete p2 (top of back-stack), then navigateBack -> should skip p2 and land on p1.
+        controller.deletePage(2);
+        expect(controller.navigateBack(), isTrue);
+        expect(controller.currentPage.id, p1.id);
+        expect(controller.navigationHistory.length, 1);
+
+        // Navigate back again -> lands on p0 without pushing p1.
+        expect(controller.navigateBack(), isTrue);
+        expect(controller.currentPage.id, p0.id);
+        expect(controller.canNavigateBack, isFalse);
+        expect(controller.navigateBack(), isFalse);
+
+        // Test stack cap at maxNavigationHistoryLength (50).
+        for (var i = 0; i < 60; i++) {
+          final target = i.isEven ? p1.id : p0.id;
+          await controller.followInternalLink(
+            InternalLinkPageObject(
+              id: 'cap-$i',
+              x: 0,
+              y: 0,
+              width: 100,
+              height: 30,
+              targetPageId: target,
+            ),
+          );
+        }
+        expect(
+          controller.navigationHistory.length,
+          NotebookEditorController.maxNavigationHistoryLength,
+        );
+
+        controller.clearNavigationHistory();
+        expect(controller.canNavigateBack, isFalse);
+        expect(controller.navigationHistory, isEmpty);
+      },
+    );
   });
 
   group('Cross-notebook resolution, initialPageId & broken links', () {
-    test(
-        'resolves cross-notebook links with Drift DB, flushes saves, and opens directly on initialPageId',
-        () async {
+    test('resolves cross-notebook links with Drift DB, flushes saves, and opens directly on initialPageId', () async {
       final env = await _TestStorageEnv.create('inknotes_m20_cross_');
       addTearDown(env.dispose);
 
@@ -527,10 +538,11 @@ void main() {
         ),
       );
       // Reorder target notebook pages so targetPage2 sits at index 1.
-      await env.repo.updatePageOrder(
-        targetNb.id,
-        <String>[targetPage0.id, targetPage2.id, targetPage1.id],
-      );
+      await env.repo.updatePageOrder(targetNb.id, <String>[
+        targetPage0.id,
+        targetPage2.id,
+        targetPage1.id,
+      ]);
 
       final sourceController = NotebookEditorController(
         notebookId: sourceNb.id,
@@ -626,8 +638,8 @@ void main() {
         pageIndex: 1,
       );
       final nbTrashed = await env.repo.createNotebook(title: 'Old Notes');
-      final nbTrashedPage0 =
-          (await env.repo.getActivePages(nbTrashed.id)).first;
+      final nbTrashedPage0 = (await env.repo.getActivePages(nbTrashed.id))
+          .first;
       await env.repo.softDeleteNotebook(nbTrashed.id);
 
       // Soft-delete nbAPage1 and nbBPage1.

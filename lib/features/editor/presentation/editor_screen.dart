@@ -169,14 +169,17 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       },
       onFitToContent: _handleFitToContent,
       onToggleMinimap: _handleToggleMinimap,
-      onInsertEquation: () => unawaited(_documentActions.handleInsertEquation()),
+      onInsertEquation: () =>
+          unawaited(_documentActions.handleInsertEquation()),
       onConfirmActiveDraft: _handleConfirmActiveDraft,
       onStylusSideButtonKeyEvent: (event) =>
           _stylusSideButtonController.handleKeyEvent(
-        event,
-        configuredAction: ref.read(editorToolProvider).stylusSideButtonAction,
-        readOnly: _isReadOnly,
-      ),
+            event,
+            configuredAction: ref
+                .read(editorToolProvider)
+                .stylusSideButtonAction,
+            readOnly: _isReadOnly,
+          ),
     );
     HardwareKeyboard.instance.addHandler(_shortcutsHandler.handleKeyEvent);
   }
@@ -210,7 +213,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   void _syncZoomboxPageSize({bool resetRect = false}) {
-    if (!_notebookController.hasPages || _notebookController.isWhiteboard) return;
+    if (!_notebookController.hasPages || _notebookController.isWhiteboard) {
+      return;
+    }
     final page = _notebookController.currentPage;
     _zoomboxController.setPageSize(
       Size(page.width, page.height),
@@ -225,7 +230,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       );
 
   void _handlePreviousPageOrSpread() {
-    if (!_notebookController.hasPages || _notebookController.isWhiteboard) return;
+    if (!_notebookController.hasPages || _notebookController.isWhiteboard) {
+      return;
+    }
     if (_effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread) {
       final prevIdx = PageSpreadLayout.previousSpreadPageIndex(
         _notebookController.currentPageIndex,
@@ -240,7 +247,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   void _handleNextPageOrSpread() {
-    if (!_notebookController.hasPages || _notebookController.isWhiteboard) return;
+    if (!_notebookController.hasPages || _notebookController.isWhiteboard) {
+      return;
+    }
     if (_effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread) {
       final nextIdx = PageSpreadLayout.nextSpreadPageIndex(
         _notebookController.currentPageIndex,
@@ -255,7 +264,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   void _handleToggleZoombox() {
-    if (_notebookController.isWhiteboard || !_notebookController.hasPages) return;
+    if (_notebookController.isWhiteboard || !_notebookController.hasPages) {
+      return;
+    }
     _syncZoomboxPageSize();
     _zoomboxController.toggleEnabled();
   }
@@ -295,9 +306,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   Future<AppExitResponse> _handleExitRequested() async {
     try {
-      await _notebookController
-          .flushPendingSaves()
-          .timeout(const Duration(seconds: 3), onTimeout: () {});
+      await _notebookController.flushPendingSaves().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () {},
+      );
     } catch (e) {
       debugPrint('Exit autosave flush warning: $e');
     }
@@ -382,7 +394,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   bool get _isReadOnly => ref.read(editorToolProvider).readOnlyMode;
 
   void _handleDeleteShortcut() {
-    if (_isReadOnly || _isTypingInTextField() || !_notebookController.hasPages) {
+    if (_isReadOnly ||
+        _isTypingInTextField() ||
+        !_notebookController.hasPages) {
       return;
     }
     final activePage = _notebookController.currentPage;
@@ -408,7 +422,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   void _handleCutShortcut() {
-    if (_isReadOnly || _isTypingInTextField() || !_notebookController.hasPages) {
+    if (_isReadOnly ||
+        _isTypingInTextField() ||
+        !_notebookController.hasPages) {
       return;
     }
     if (_notebookController.cutCurrentPageLasso()) {
@@ -418,7 +434,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   void _handlePasteShortcut() {
-    if (_isReadOnly || _isTypingInTextField() || !_notebookController.hasPages) {
+    if (_isReadOnly ||
+        _isTypingInTextField() ||
+        !_notebookController.hasPages) {
       return;
     }
     _notebookController.pasteLassoToCurrentPage();
@@ -433,7 +451,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   void _handleUndoShortcut() {
-    if (_isReadOnly || _isTypingInTextField() || !_notebookController.hasPages) {
+    if (_isReadOnly ||
+        _isTypingInTextField() ||
+        !_notebookController.hasPages) {
       return;
     }
     _notebookController.currentPage.canvasController.undo();
@@ -441,7 +461,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   void _handleRedoShortcut() {
-    if (_isReadOnly || _isTypingInTextField() || !_notebookController.hasPages) {
+    if (_isReadOnly ||
+        _isTypingInTextField() ||
+        !_notebookController.hasPages) {
       return;
     }
     _notebookController.currentPage.canvasController.redo();
@@ -503,7 +525,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   bool _handleConfirmActiveDraft() {
     if (!_notebookController.hasPages) return false;
-    final draft = _notebookController.currentPage.canvasController.polylineDraft;
+    final draft =
+        _notebookController.currentPage.canvasController.polylineDraft;
     if (!draft.isActive) return false;
     draft.confirm();
     return true;
@@ -548,11 +571,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         // target page and bumped navigationRevision; viewport scrolls smoothly.
         break;
       case InternalLinkCrossNotebookJump(
-          :final targetNotebookId,
-          :final targetNotebookType,
-          :final targetPageId,
-          :final targetPageIndex,
-        ):
+        :final targetNotebookId,
+        :final targetNotebookType,
+        :final targetPageId,
+        :final targetPageIndex,
+      ):
         await Navigator.of(context).push<void>(
           MaterialPageRoute<void>(
             builder: (_) => EditorScreen(
@@ -649,28 +672,28 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         }
       },
     );
-    ref.listen<bool>(
-      editorToolProvider.select((s) => s.keepScreenOn),
-      (prev, next) {
-        unawaited(_wakeLockService.setEnabled(next));
-      },
-    );
-    ref.listen<bool>(
-      editorToolProvider.select((s) => s.readOnlyMode),
-      (prev, next) {
-        if (next) {
-          _stylusSideButtonController.clear();
-          FocusManager.instance.primaryFocus?.unfocus();
-          if (_notebookController.hasPages) {
-            _notebookController.currentPage.canvasController
-                .clearLassoSelection();
-          }
-          if (_selectedObjectId.value != null) {
-            _selectedObjectId.value = null;
-          }
+    ref.listen<bool>(editorToolProvider.select((s) => s.keepScreenOn), (
+      prev,
+      next,
+    ) {
+      unawaited(_wakeLockService.setEnabled(next));
+    });
+    ref.listen<bool>(editorToolProvider.select((s) => s.readOnlyMode), (
+      prev,
+      next,
+    ) {
+      if (next) {
+        _stylusSideButtonController.clear();
+        FocusManager.instance.primaryFocus?.unfocus();
+        if (_notebookController.hasPages) {
+          _notebookController.currentPage.canvasController
+              .clearLassoSelection();
         }
-      },
-    );
+        if (_selectedObjectId.value != null) {
+          _selectedObjectId.value = null;
+        }
+      }
+    });
     ref.listen<StylusSideButtonAction>(
       editorToolProvider.select((s) => s.stylusSideButtonAction),
       (prev, next) {
@@ -730,9 +753,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                             onEditEquation: (page, eq) => unawaited(
                               _documentActions.handleEditEquation(page, eq),
                             ),
-                            onFollowInternalLink: (link) => unawaited(
-                              _handleFollowInternalLink(link),
-                            ),
+                            onFollowInternalLink: (link) =>
+                                unawaited(_handleFollowInternalLink(link)),
                             onEditInternalLink: (page, link) => unawaited(
                               _documentActions.handleEditInternalLink(
                                 page,
@@ -748,10 +770,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                             onMultiFingerRedo: _handleMultiFingerRedo,
                             activePageOverlayBuilder: (page, pageSize) =>
                                 ZoomboxOverlay(
-                              controller: _zoomboxController,
-                              pageSize: pageSize,
-                              zoomListenable: _zoomNotifier,
-                            ),
+                                  controller: _zoomboxController,
+                                  pageSize: pageSize,
+                                  zoomListenable: _zoomNotifier,
+                                ),
                           );
                         }
                         return PageCanvasView(
@@ -784,14 +806,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                           onEditEquation: (page, eq) => unawaited(
                             _documentActions.handleEditEquation(page, eq),
                           ),
-                          onFollowInternalLink: (link) => unawaited(
-                            _handleFollowInternalLink(link),
-                          ),
+                          onFollowInternalLink: (link) =>
+                              unawaited(_handleFollowInternalLink(link)),
                           onEditInternalLink: (page, link) => unawaited(
-                            _documentActions.handleEditInternalLink(
-                              page,
-                              link,
-                            ),
+                            _documentActions.handleEditInternalLink(page, link),
                           ),
                           onSaveObjectAsElement: (obj) => unawaited(
                             _documentActions.handleSaveObjectAsElement(obj),
@@ -825,9 +843,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                     },
                     onToggleSearch: _toggleSearchOverlay,
                     onGoToPage: () => unawaited(_handleGoToPage()),
-                    onEditCurrentPageOutlineTitle: () => unawaited(
-                      _handleEditCurrentPageOutlineTitle(),
-                    ),
+                    onEditCurrentPageOutlineTitle: () =>
+                        unawaited(_handleEditCurrentPageOutlineTitle()),
                     onImportPdf: _documentActions.handleImportPdf,
                     onInsertImage: _documentActions.handleInsertImage,
                     onInsertEquation: () =>
@@ -838,12 +855,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                         unawaited(_documentActions.handleInsertInternalLink()),
                     onEditCurrentPageTemplate: () =>
                         _documentActions.handleEditPageTemplate(
-                      _notebookController.currentPageIndex,
-                    ),
+                          _notebookController.currentPageIndex,
+                        ),
                     onExportCurrentPagePdf: () =>
                         _documentActions.handleExportSinglePagePdf(
-                      _notebookController.currentPageIndex,
-                    ),
+                          _notebookController.currentPageIndex,
+                        ),
                     onExportPdf: _documentActions.handleExportPdf,
                     onBackToLibrary: _handleBackToLibrary,
                     onResetZoom: _resetViewport,

@@ -269,12 +269,16 @@ final class NotebookAutosaveCoordinator {
       if (!page.isHydrated) {
         unhydratedDirtyIds.add(page.id);
         if (isDirtyInk) {
-          unhydratedInkGenerations[page.id] =
-              _nextGeneration(_latestEnqueuedInkGeneration, page.id);
+          unhydratedInkGenerations[page.id] = _nextGeneration(
+            _latestEnqueuedInkGeneration,
+            page.id,
+          );
         }
         if (isDirtySidecar) {
-          unhydratedSidecarGenerations[page.id] =
-              _nextGeneration(_latestEnqueuedSidecarGeneration, page.id);
+          unhydratedSidecarGenerations[page.id] = _nextGeneration(
+            _latestEnqueuedSidecarGeneration,
+            page.id,
+          );
         }
         continue;
       }
@@ -286,8 +290,10 @@ final class NotebookAutosaveCoordinator {
       }
       if (isDirtySidecar) {
         sidecarSnapshots[page.id] = (
-          generation:
-              _nextGeneration(_latestEnqueuedSidecarGeneration, page.id),
+          generation: _nextGeneration(
+            _latestEnqueuedSidecarGeneration,
+            page.id,
+          ),
           data: _snapshotSidecar(page),
         );
       }

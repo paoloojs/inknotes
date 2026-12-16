@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -92,7 +93,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
   void initState() {
     super.initState();
     _syncTextController();
-    _loadImageIfNeeded();
+    unawaited(_loadImageIfNeeded());
     if (widget.isSelected && !widget.isThumbnail && _supportsTextEditing) {
       _requestTextFocusPostFrame();
     }
@@ -106,7 +107,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
       _cancelActivePointerTracking();
     }
     _syncTextController();
-    _loadImageIfNeeded();
+    unawaited(_loadImageIfNeeded());
     if (!oldWidget.isSelected &&
         widget.isSelected &&
         !widget.isThumbnail &&
@@ -160,8 +161,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
       return;
     }
     _itemPendingLocalDelta += event.localDelta;
-    final dragThreshold =
-        event.kind == PointerDeviceKind.mouse ? 4.0 : 12.0;
+    final dragThreshold = event.kind == PointerDeviceKind.mouse ? 4.0 : 12.0;
     if (!_itemDragStarted) {
       if (globalDist < dragThreshold) return;
       _itemDragStarted = true;
@@ -358,22 +358,21 @@ class _PageObjectItemState extends State<PageObjectItem> {
   static InputDecoration _transparentTextFieldDecoration({
     required String hintText,
     required TextStyle hintStyle,
-  }) =>
-      InputDecoration(
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        disabledBorder: InputBorder.none,
-        errorBorder: InputBorder.none,
-        focusedErrorBorder: InputBorder.none,
-        filled: false,
-        fillColor: Colors.transparent,
-        hoverColor: Colors.transparent,
-        isCollapsed: true,
-        contentPadding: EdgeInsets.zero,
-        hintText: hintText,
-        hintStyle: hintStyle,
-      );
+  }) => InputDecoration(
+    border: InputBorder.none,
+    enabledBorder: InputBorder.none,
+    focusedBorder: InputBorder.none,
+    disabledBorder: InputBorder.none,
+    errorBorder: InputBorder.none,
+    focusedErrorBorder: InputBorder.none,
+    filled: false,
+    fillColor: Colors.transparent,
+    hoverColor: Colors.transparent,
+    isCollapsed: true,
+    contentPadding: EdgeInsets.zero,
+    hintText: hintText,
+    hintStyle: hintStyle,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -381,12 +380,12 @@ class _PageObjectItemState extends State<PageObjectItem> {
 
     final body = switch (obj) {
       ShapePageObject shape => CustomPaint(
-          size: Size(shape.width, shape.height),
-          painter: SingleShapeObjectPainter(
-            shape: shape,
-            isDarkBackground: widget.page.isDarkBackground,
-          ),
+        size: Size(shape.width, shape.height),
+        painter: SingleShapeObjectPainter(
+          shape: shape,
+          isDarkBackground: widget.page.isDarkBackground,
         ),
+      ),
       TextPageObject textObj => _buildTextBox(textObj),
       ImagePageObject _ => _buildImageBox(),
       StickyNotePageObject sticky => _buildStickyNote(sticky),
@@ -448,7 +447,8 @@ class _PageObjectItemState extends State<PageObjectItem> {
 
     // Selected TextBox and StickyNote separate their dedicated drag bar from
     // the TextField body so clicks/typing never fight an outer pan recognizer.
-    final useDedicatedDragHandle = _supportsTextEditing &&
+    final useDedicatedDragHandle =
+        _supportsTextEditing &&
         widget.isSelected &&
         widget.interactive &&
         !widget.isThumbnail;
@@ -588,10 +588,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
         onPointerMove: _handleItemPointerMove,
         onPointerUp: _handleItemPointerUp,
         onPointerCancel: _handleItemPointerCancel,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: decorated,
-        ),
+        child: MouseRegion(cursor: SystemMouseCursors.click, child: decorated),
       );
     } else if (useDedicatedDragHandle) {
       interactiveChild = Listener(
@@ -600,10 +597,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
         onPointerMove: _handleItemPointerMove,
         onPointerUp: _handleItemPointerUp,
         onPointerCancel: _handleItemPointerCancel,
-        child: TapRegion(
-          groupId: widget.tapRegionGroupId,
-          child: decorated,
-        ),
+        child: TapRegion(groupId: widget.tapRegionGroupId, child: decorated),
       );
     } else if (obj is EquationPageObject) {
       interactiveChild = Listener(
@@ -630,10 +624,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
         onPointerMove: _handleItemPointerMove,
         onPointerUp: _handleItemPointerUp,
         onPointerCancel: _handleItemPointerCancel,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.grab,
-          child: decorated,
-        ),
+        child: MouseRegion(cursor: SystemMouseCursors.grab, child: decorated),
       );
     }
 
@@ -807,9 +798,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
       height: 18,
       decoration: BoxDecoration(
         color: accent.withValues(alpha: 0.28),
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(5),
-        ),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
       ),
       alignment: Alignment.center,
       child: Container(
@@ -865,9 +854,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
                   ? Text(
                       sticky.text.isEmpty ? l10n.objectStickyHint : sticky.text,
                       style: sticky.text.isEmpty
-                          ? textStyle.copyWith(
-                              color: const Color(0xFF475569),
-                            )
+                          ? textStyle.copyWith(color: const Color(0xFF475569))
                           : textStyle,
                     )
                   : TextField(
@@ -895,8 +882,9 @@ class _PageObjectItemState extends State<PageObjectItem> {
                       ),
                       onChanged: (value) {
                         final latest = widget.page.objectById(sticky.id);
-                        final current =
-                            latest is StickyNotePageObject ? latest : sticky;
+                        final current = latest is StickyNotePageObject
+                            ? latest
+                            : sticky;
                         widget.onTextChanged(current.copyWith(text: value));
                       },
                     ),
@@ -990,7 +978,8 @@ class _PageObjectItemState extends State<PageObjectItem> {
         : l10n.internalLinkDefaultLabel((link.targetPageIndex ?? 0) + 1);
     final subtitle = link.targetNotebookTitle?.trim();
     final isCrossNotebook =
-        link.targetNotebookId != null && (subtitle != null && subtitle.isNotEmpty);
+        link.targetNotebookId != null &&
+        (subtitle != null && subtitle.isNotEmpty);
     final fg = isDarkPaper
         ? Color.lerp(accent, Colors.white, 0.55)!
         : Color.lerp(accent, const Color(0xFF0F172A), 0.22)!;
@@ -1002,10 +991,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
       decoration: BoxDecoration(
         color: accent.withValues(alpha: isDarkPaper ? 0.24 : 0.12),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: accent.withValues(alpha: 0.74),
-          width: 1.4,
-        ),
+        border: Border.all(color: accent.withValues(alpha: 0.74), width: 1.4),
         boxShadow: [
           BoxShadow(
             color: accent.withValues(alpha: isDarkPaper ? 0.16 : 0.08),
@@ -1073,10 +1059,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
       button: true,
       label: tooltip,
       tooltip: tooltip,
-      child: Tooltip(
-        message: tooltip,
-        child: badge,
-      ),
+      child: Tooltip(message: tooltip, child: badge),
     );
   }
 }

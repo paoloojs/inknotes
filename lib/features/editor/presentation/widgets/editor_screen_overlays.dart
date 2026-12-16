@@ -44,10 +44,7 @@ class EditorLoadingView extends StatelessWidget {
 /// Floating top-right exit button shown while Zen / Fullscreen mode hides the
 /// main [EditorToolbar].
 class EditorExitZenButton extends StatelessWidget {
-  const EditorExitZenButton({
-    super.key,
-    required this.onExitZen,
-  });
+  const EditorExitZenButton({super.key, required this.onExitZen});
 
   final VoidCallback onExitZen;
 
@@ -55,8 +52,9 @@ class EditorExitZenButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = (isDark ? const Color(0xFF181F2B) : Colors.white)
-        .withValues(alpha: 0.92);
+    final bg = (isDark ? const Color(0xFF181F2B) : Colors.white).withValues(
+      alpha: 0.92,
+    );
     final border = isDark ? const Color(0xFF2B3548) : const Color(0xFFE2E8F0);
     final fg = isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B);
     final exitTooltip = formatPlatformTooltip(
@@ -98,11 +96,7 @@ class EditorExitZenButton extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: Icon(
-                  Icons.fullscreen_exit_rounded,
-                  size: 18,
-                  color: fg,
-                ),
+                child: Icon(Icons.fullscreen_exit_rounded, size: 18, color: fg),
               ),
             ),
           ),
@@ -183,7 +177,8 @@ class EditorTopBarOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isCompact =
-        MediaQuery.sizeOf(context).width < EditorToolbar.compactSplitWidthThreshold;
+        MediaQuery.sizeOf(context).width <
+        EditorToolbar.compactSplitWidthThreshold;
     final horizontalInset = isCompact ? 12.0 : 16.0;
 
     return Positioned(
@@ -225,14 +220,18 @@ class EditorTopBarOverlay extends StatelessWidget {
                 onResetZoom: onResetZoom,
                 onShowShortcuts: onShowShortcuts,
                 isMinimapVisible: isMinimapOpen.value,
-                onFitToContent:
-                    notebookController.isWhiteboard ? onFitToContent : null,
-                onToggleMinimap:
-                    notebookController.isWhiteboard ? onToggleMinimap : null,
-                isZoomboxEnabled: !notebookController.isWhiteboard &&
+                onFitToContent: notebookController.isWhiteboard
+                    ? onFitToContent
+                    : null,
+                onToggleMinimap: notebookController.isWhiteboard
+                    ? onToggleMinimap
+                    : null,
+                isZoomboxEnabled:
+                    !notebookController.isWhiteboard &&
                     zoomboxController.isEnabled,
-                onToggleZoombox:
-                    notebookController.isWhiteboard ? null : onToggleZoombox,
+                onToggleZoombox: notebookController.isWhiteboard
+                    ? null
+                    : onToggleZoombox,
                 effectiveLayoutMode: effectiveLayoutMode,
                 onTogglePageLayoutMode: notebookController.isWhiteboard
                     ? null
@@ -262,7 +261,8 @@ class EditorInternalLinkBackOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isCompact = MediaQuery.sizeOf(context).width <
+    final isCompact =
+        MediaQuery.sizeOf(context).width <
         EditorToolbar.compactSplitWidthThreshold;
     return Positioned(
       top: isCompact ? 108 : 72,
@@ -282,10 +282,10 @@ class EditorInternalLinkBackOverlay extends StatelessWidget {
           final bg = isDark
               ? const Color(0xFF1E293B).withValues(alpha: 0.96)
               : Colors.white.withValues(alpha: 0.96);
-          final border =
-              isDark ? const Color(0xFF3B82F6) : const Color(0xFF93C5FD);
-          final fg =
-              isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8);
+          final border = isDark
+              ? const Color(0xFF3B82F6)
+              : const Color(0xFF93C5FD);
+          final fg = isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8);
 
           return Semantics(
             container: true,
@@ -301,8 +301,9 @@ class EditorInternalLinkBackOverlay extends StatelessWidget {
                 key: const Key('internal_link_back_pill'),
                 color: bg,
                 elevation: 6,
-                shadowColor:
-                    Colors.black.withValues(alpha: isDark ? 0.40 : 0.14),
+                shadowColor: Colors.black.withValues(
+                  alpha: isDark ? 0.40 : 0.14,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
                   side: BorderSide(color: border, width: 1.2),
@@ -318,11 +319,7 @@ class EditorInternalLinkBackOverlay extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.arrow_back_rounded,
-                          size: 15,
-                          color: fg,
-                        ),
+                        Icon(Icons.arrow_back_rounded, size: 15, color: fg),
                         const SizedBox(width: 6),
                         Text(
                           backLabel,
@@ -369,11 +366,10 @@ class EditorDiagnosticsOverlay extends StatelessWidget {
           );
           if (!showDiagnostics) return const SizedBox.shrink();
           return Align(
-            alignment:
-                isWideScreen ? Alignment.bottomLeft : Alignment.bottomCenter,
-            child: DiagnosticsBar(
-              notebookController: notebookController,
-            ),
+            alignment: isWideScreen
+                ? Alignment.bottomLeft
+                : Alignment.bottomCenter,
+            child: DiagnosticsBar(notebookController: notebookController),
           );
         },
       ),
@@ -383,10 +379,7 @@ class EditorDiagnosticsOverlay extends StatelessWidget {
 
 /// Discreet fixed-width autosave indicator anchored at the bottom-left corner.
 class EditorSaveStatusOverlay extends StatelessWidget {
-  const EditorSaveStatusOverlay({
-    super.key,
-    required this.notebookController,
-  });
+  const EditorSaveStatusOverlay({super.key, required this.notebookController});
 
   final NotebookEditorController notebookController;
 
@@ -408,16 +401,13 @@ class EditorSaveStatusOverlay extends StatelessWidget {
                 editorToolProvider.select((s) => s.showDiagnostics),
               );
               return Padding(
-                padding: EdgeInsets.only(
-                  bottom: showDiagnostics ? 40 : 0,
-                ),
+                padding: EdgeInsets.only(bottom: showDiagnostics ? 40 : 0),
                 child: ToolbarSaveStatusBadge(
                   key: const Key('editor_save_status_indicator'),
                   saveStatus: notebookController.saveStatus,
                   isDark: Theme.of(context).brightness == Brightness.dark,
-                  onRetry: () => unawaited(
-                    notebookController.retryPendingSaves(),
-                  ),
+                  onRetry: () =>
+                      unawaited(notebookController.retryPendingSaves()),
                 ),
               );
             },

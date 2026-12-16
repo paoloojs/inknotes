@@ -41,10 +41,10 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
     this.receiveTimeout = defaultReceiveTimeout,
     this.maxBinaryResponseBytes = defaultMaxBinaryResponseBytes,
     this.maxMetadataResponseBytes = defaultMaxMetadataResponseBytes,
-  })  : assert(connectionTimeout > Duration.zero),
-        assert(receiveTimeout > Duration.zero),
-        assert(maxBinaryResponseBytes > 0),
-        assert(maxMetadataResponseBytes > 0);
+  }) : assert(connectionTimeout > Duration.zero),
+       assert(receiveTimeout > Duration.zero),
+       assert(maxBinaryResponseBytes > 0),
+       assert(maxMetadataResponseBytes > 0);
 
   /// Default timeout for establishing a TCP/TLS connection.
   static const Duration defaultConnectionTimeout = Duration(seconds: 15);
@@ -101,7 +101,8 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
     }
     if (scheme == 'http') {
       final hostLower = uri.host.toLowerCase();
-      final isLoopback = hostLower == 'localhost' ||
+      final isLoopback =
+          hostLower == 'localhost' ||
           hostLower == '127.0.0.1' ||
           hostLower == '::1' ||
           hostLower == '[::1]';
@@ -130,7 +131,10 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
     return normalized.split('/');
   }
 
-  String _validateRelativePath(String relativePath, {required bool allowEmpty}) {
+  String _validateRelativePath(
+    String relativePath, {
+    required bool allowEmpty,
+  }) {
     final normalized = AppDirectories.normalizeRelativePath(relativePath);
     if (!allowEmpty && normalized.isEmpty) {
       throw FormatException('Relative path must not be empty: "$relativePath"');
@@ -171,8 +175,8 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
   }
 
   Future<T> _withClient<T>(Future<T> Function(HttpClient client) action) async {
-    final client = _httpClient ??
-        (HttpClient()..connectionTimeout = connectionTimeout);
+    final client =
+        _httpClient ?? (HttpClient()..connectionTimeout = connectionTimeout);
     try {
       return await action(client);
     } finally {
@@ -615,7 +619,7 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
       uri.pathSegments.where((s) => s.isNotEmpty).join('/');
 
   ({List<SyncRemoteFile> files, List<String> collectionRelPaths})
-      _parseMultistatus(
+  _parseMultistatus(
     String xmlBody, {
     required Uri requestUri,
     required List<String> rootFullSegments,
@@ -630,8 +634,9 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
     final collectionRelPaths = <String>[];
     final seenFiles = <String>{};
 
-    for (final responseEl in document.descendantElements
-        .where((e) => e.name.local.toLowerCase() == 'response')) {
+    for (final responseEl in document.descendantElements.where(
+      (e) => e.name.local.toLowerCase() == 'response',
+    )) {
       final hrefEl = _firstChildLocal(responseEl, 'href');
       if (hrefEl == null) continue;
       final rawHref = hrefEl.innerText.trim();
@@ -640,8 +645,9 @@ final class WebDavSyncProvider implements SyncRemoteProvider {
       final resolvedHref = _resolveHrefUri(requestUri, rawHref);
       if (resolvedHref == null) continue;
 
-      final hrefSegments =
-          resolvedHref.pathSegments.where((s) => s.isNotEmpty).toList();
+      final hrefSegments = resolvedHref.pathSegments
+          .where((s) => s.isNotEmpty)
+          .toList();
       if (hrefSegments.length < rootFullSegments.length) {
         continue;
       }

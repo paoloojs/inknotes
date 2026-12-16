@@ -111,8 +111,11 @@ final class ElementsRepository {
         await _deleteFileAndSidecars(inkFile);
       }
 
-      final objectsFile =
-          _resolveElementFile(dir, normalized.id, '.objects.json');
+      final objectsFile = _resolveElementFile(
+        dir,
+        normalized.id,
+        '.objects.json',
+      );
       if (normalized.objects.isNotEmpty) {
         final encodedObjects = jsonEncode(normalized.objectsToJson());
         await _writeStringAtomically(objectsFile, encodedObjects);
@@ -162,8 +165,9 @@ final class ElementsRepository {
           : existing.tags;
 
       final now = DateTime.now().toUtc();
-      final nextUpdatedAt =
-          now.isBefore(existing.updatedAt) ? existing.updatedAt : now;
+      final nextUpdatedAt = now.isBefore(existing.updatedAt)
+          ? existing.updatedAt
+          : now;
 
       final updated = existing.copyWith(
         title: nextTitle,
@@ -223,9 +227,7 @@ final class ElementsRepository {
         categories.add(cat);
       }
     }
-    categories.sort(
-      (a, b) => a.toLowerCase().compareTo(b.toLowerCase()),
-    );
+    categories.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     return categories;
   }
 
@@ -250,10 +252,12 @@ final class ElementsRepository {
         continue;
       }
       if (normalizedQuery.isNotEmpty) {
-        final matchesTitle =
-            element.title.toLowerCase().contains(normalizedQuery);
-        final matchesCategory =
-            element.category.toLowerCase().contains(normalizedQuery);
+        final matchesTitle = element.title.toLowerCase().contains(
+          normalizedQuery,
+        );
+        final matchesCategory = element.category.toLowerCase().contains(
+          normalizedQuery,
+        );
         final matchesTag = element.tags.any(
           (tag) => tag.toLowerCase().contains(normalizedQuery),
         );
@@ -355,11 +359,7 @@ final class ElementsRepository {
         for (final meta in entries) meta.toJson(),
       ],
     });
-    await _writeStringAtomically(
-      _indexFile(dir),
-      payload,
-      createBackup: true,
-    );
+    await _writeStringAtomically(_indexFile(dir), payload, createBackup: true);
   }
 
   Future<ReusableElement?> _loadElementFromMetadata(
@@ -392,7 +392,9 @@ final class ElementsRepository {
         final raw = await objectsFile.readAsString();
         final decoded = jsonDecode(raw);
         if (decoded is! Map<String, Object?>) {
-          throw const FormatException('Objects payload root must be a JSON map.');
+          throw const FormatException(
+            'Objects payload root must be a JSON map.',
+          );
         }
         objects = ReusableElement.objectsFromJson(decoded);
       } catch (e, st) {
@@ -440,7 +442,8 @@ final class ElementsRepository {
         observedBytes: bytes.length,
       );
     }
-    final hasRawMagic = bytes.length >= 4 &&
+    final hasRawMagic =
+        bytes.length >= 4 &&
         bytes[0] == _inkMagic[0] &&
         bytes[1] == _inkMagic[1] &&
         bytes[2] == _inkMagic[2] &&
@@ -521,12 +524,11 @@ final class ElementsRepository {
     File targetFile,
     String content, {
     bool createBackup = false,
-  }) =>
-      _writeBytesAtomically(
-        targetFile,
-        utf8.encode(content),
-        createBackup: createBackup,
-      );
+  }) => _writeBytesAtomically(
+    targetFile,
+    utf8.encode(content),
+    createBackup: createBackup,
+  );
 
   Future<void> _createBackupIfExists(File targetFile) async {
     if (!await targetFile.exists()) return;

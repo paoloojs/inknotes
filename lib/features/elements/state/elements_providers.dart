@@ -80,8 +80,8 @@ final class ElementsListNotifier extends AsyncNotifier<List<ReusableElement>> {
 
 final elementsListProvider =
     AsyncNotifierProvider<ElementsListNotifier, List<ReusableElement>>(
-  ElementsListNotifier.new,
-);
+      ElementsListNotifier.new,
+    );
 
 /// Current search query in the Elements library UI.
 final class ElementsSearchQueryNotifier extends Notifier<String> {
@@ -95,8 +95,8 @@ final class ElementsSearchQueryNotifier extends Notifier<String> {
 
 final elementsSearchQueryProvider =
     NotifierProvider<ElementsSearchQueryNotifier, String>(
-  ElementsSearchQueryNotifier.new,
-);
+      ElementsSearchQueryNotifier.new,
+    );
 
 /// Currently selected category filter in the Elements library UI (`null` = All).
 final class ElementsSelectedCategoryNotifier extends Notifier<String?> {
@@ -113,8 +113,8 @@ final class ElementsSelectedCategoryNotifier extends Notifier<String?> {
 
 final elementsSelectedCategoryProvider =
     NotifierProvider<ElementsSelectedCategoryNotifier, String?>(
-  ElementsSelectedCategoryNotifier.new,
-);
+      ElementsSelectedCategoryNotifier.new,
+    );
 
 /// Distinct sorted categories derived from [elementsListProvider].
 final elementsCategoriesProvider = Provider<List<String>>((ref) {
@@ -125,8 +125,9 @@ final elementsCategoriesProvider = Provider<List<String>>((ref) {
 
 /// Elements filtered reactively by [elementsSearchQueryProvider] and
 /// [elementsSelectedCategoryProvider].
-final filteredElementsProvider =
-    Provider<AsyncValue<List<ReusableElement>>>((ref) {
+final filteredElementsProvider = Provider<AsyncValue<List<ReusableElement>>>((
+  ref,
+) {
   final elementsAsync = ref.watch(elementsListProvider);
   final query = ref.watch(elementsSearchQueryProvider);
   final category = ref.watch(elementsSelectedCategoryProvider);

@@ -173,10 +173,7 @@ class ToolbarLeftZone extends StatelessWidget {
               onTap: onGoToPage,
               borderRadius: BorderRadius.circular(6),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 3,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -198,9 +195,7 @@ class ToolbarLeftZone extends StatelessWidget {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: fgPrimary,
-                        fontFeatures: const [
-                          FontFeature.tabularFigures(),
-                        ],
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
@@ -246,10 +241,7 @@ class ToolbarLeftZone extends StatelessWidget {
               onTap: notebook.isImportingPdf ? null : onImportPdf,
               borderRadius: BorderRadius.circular(8),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 5,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -257,9 +249,7 @@ class ToolbarLeftZone extends StatelessWidget {
                       const SizedBox(
                         width: 14,
                         height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     else
                       const Icon(

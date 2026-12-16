@@ -9,10 +9,7 @@ import '../../state/notebook_editor_controller.dart';
 /// Compact live input & stroke diagnostics bar displayed at the bottom of the
 /// editor when diagnostics mode is toggled on.
 class DiagnosticsBar extends StatelessWidget {
-  const DiagnosticsBar({
-    super.key,
-    required this.notebookController,
-  });
+  const DiagnosticsBar({super.key, required this.notebookController});
 
   final NotebookEditorController notebookController;
 

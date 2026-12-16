@@ -103,8 +103,7 @@ class ToolbarRightZone extends StatelessWidget {
               tooltip: effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread
                   ? l10n.toolbarSinglePageViewTooltip
                   : l10n.toolbarTwoPageSpreadTooltip,
-              active:
-                  effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread,
+              active: effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread,
               isDark: isDark,
               onTap: onTogglePageLayoutMode!,
             ),
@@ -119,26 +118,20 @@ class ToolbarRightZone extends StatelessWidget {
               if (!page.hasStudyTapes) return const SizedBox.shrink();
               final areAllRevealed = page.areAllStudyTapesRevealed;
               final bg = areAllRevealed
-                  ? (isDark
-                      ? const Color(0xFF1E3A5F)
-                      : const Color(0xFFDBEAFE))
+                  ? (isDark ? const Color(0xFF1E3A5F) : const Color(0xFFDBEAFE))
                   : (isDark
-                      ? const Color(0xFF3B2A14)
-                      : const Color(0xFFFEF3C7));
+                        ? const Color(0xFF3B2A14)
+                        : const Color(0xFFFEF3C7));
               final border = areAllRevealed
-                  ? (isDark
-                      ? const Color(0xFF3B82F6)
-                      : const Color(0xFF93C5FD))
+                  ? (isDark ? const Color(0xFF3B82F6) : const Color(0xFF93C5FD))
                   : (isDark
-                      ? const Color(0xFFF59E0B)
-                      : const Color(0xFFFCD34D));
+                        ? const Color(0xFFF59E0B)
+                        : const Color(0xFFFCD34D));
               final fg = areAllRevealed
-                  ? (isDark
-                      ? const Color(0xFF93C5FD)
-                      : const Color(0xFF1D4ED8))
+                  ? (isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8))
                   : (isDark
-                      ? const Color(0xFFFBBF24)
-                      : const Color(0xFFB45309));
+                        ? const Color(0xFFFBBF24)
+                        : const Color(0xFFB45309));
               final label = areAllRevealed
                   ? l10n.studyTapeHideAll
                   : l10n.studyTapeShowAll;

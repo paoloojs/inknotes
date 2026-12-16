@@ -189,21 +189,22 @@ final class StrokeInputFilter {
     required this.style,
     this.hasHardwarePressure = false,
     this.minDistance = zeroLagMinDistance,
-  })  : _bypassPositionFilter = style.streamline <= 0.001,
-        _effectiveStreamline = _effectiveStreamlineFor(style),
-        _filterPos = _OneEuroFilter2D(
-          minCutoff: _minCutoffFor(_effectiveStreamlineFor(style)),
-          beta: _betaFor(_effectiveStreamlineFor(style)),
-          curvatureBoostGain:
-              _curvatureBoostGainFor(_effectiveStreamlineFor(style)),
-        ),
-        _filterPressure = OneEuroFilter1D(
-          minCutoff: _pressureMinCutoffFor(
-            style.toolType,
-            _effectiveStreamlineFor(style),
-          ),
-          beta: 0.06,
-        );
+  }) : _bypassPositionFilter = style.streamline <= 0.001,
+       _effectiveStreamline = _effectiveStreamlineFor(style),
+       _filterPos = _OneEuroFilter2D(
+         minCutoff: _minCutoffFor(_effectiveStreamlineFor(style)),
+         beta: _betaFor(_effectiveStreamlineFor(style)),
+         curvatureBoostGain: _curvatureBoostGainFor(
+           _effectiveStreamlineFor(style),
+         ),
+       ),
+       _filterPressure = OneEuroFilter1D(
+         minCutoff: _pressureMinCutoffFor(
+           style.toolType,
+           _effectiveStreamlineFor(style),
+         ),
+         beta: 0.06,
+       );
 
   /// Logical pixel distance gate used on the zero-lag path (`streamline <= 0.001`)
   /// to discard tablet micro-jitter while preserving dense samples on tight
@@ -326,8 +327,9 @@ final class StrokeInputFilter {
     }
 
     final dtMicros = point.timestampMicros - prevRaw.timestampMicros;
-    final dtSeconds =
-        dtMicros > 0 ? (dtMicros / 1e6).clamp(1 / 1000, 0.25) : 1 / 120;
+    final dtSeconds = dtMicros > 0
+        ? (dtMicros / 1e6).clamp(1 / 1000, 0.25)
+        : 1 / 120;
 
     if (_initialRawPressure != null &&
         (point.pressure - _initialRawPressure!).abs() > 0.008) {

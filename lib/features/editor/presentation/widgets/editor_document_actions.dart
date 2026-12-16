@@ -207,8 +207,9 @@ class EditorDocumentActions {
       strokes: strokes,
       objects: objects,
     );
-    final saved =
-        await ref.read(elementsListProvider.notifier).saveElement(element);
+    final saved = await ref
+        .read(elementsListProvider.notifier)
+        .saveElement(element);
     if (!isMounted()) return;
     final l10n = AppLocalizations.of(getContext());
     if (l10n != null) {
@@ -231,8 +232,9 @@ class EditorDocumentActions {
       tags: result.tags,
       objects: <PageObject>[object.copyWithLocked(false)],
     );
-    final saved =
-        await ref.read(elementsListProvider.notifier).saveElement(element);
+    final saved = await ref
+        .read(elementsListProvider.notifier)
+        .saveElement(element);
     if (!isMounted()) return;
     final l10n = AppLocalizations.of(getContext());
     if (l10n != null) {
@@ -331,7 +333,8 @@ class EditorDocumentActions {
     );
     if (!isMounted() || result == null) return;
 
-    final hasSubtitle = result.targetNotebookTitle != null &&
+    final hasSubtitle =
+        result.targetNotebookTitle != null &&
         result.targetNotebookTitle!.trim().isNotEmpty;
     final estimatedLabelWidth = result.label.length * 7.8 + 56.0;
     final boxW = estimatedLabelWidth.clamp(132.0, 260.0).toDouble();
@@ -383,7 +386,8 @@ class EditorDocumentActions {
     );
     if (!isMounted() || result == null) return;
 
-    final hasSubtitle = result.targetNotebookTitle != null &&
+    final hasSubtitle =
+        result.targetNotebookTitle != null &&
         result.targetNotebookTitle!.trim().isNotEmpty;
     final nextH = hasSubtitle ? math.max(link.height, 48.0) : link.height;
 
@@ -415,8 +419,9 @@ class EditorDocumentActions {
         showMessage(l10n.editorImagePathReadError);
         return;
       }
-      final created =
-          await notebookController.importImageToCurrentPage(filePath);
+      final created = await notebookController.importImageToCurrentPage(
+        filePath,
+      );
       if (!isMounted()) return;
       if (created != null) {
         selectedObjectId.value = created.id;
@@ -447,11 +452,10 @@ class EditorDocumentActions {
 
   Future<ExportablePageData> _buildExportablePageData(
     EditorPageSession session,
-  ) =>
-      ExportablePageData.fromSessionWithImages(
-        session,
-        resolveImageFile: notebookController.resolveImageFile,
-      );
+  ) => ExportablePageData.fromSessionWithImages(
+    session,
+    resolveImageFile: notebookController.resolveImageFile,
+  );
 
   Future<void> handleExportSinglePagePdf(int pageIndex) async {
     if (_isExportingPdf ||
@@ -480,8 +484,7 @@ class EditorDocumentActions {
     );
     if (!isMounted() || options == null) return;
 
-    final safeTitle =
-        pageTitle.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_').trim();
+    final safeTitle = pageTitle.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_').trim();
 
     _isExportingPdf = true;
     try {
@@ -489,7 +492,9 @@ class EditorDocumentActions {
       final exportPage = await _buildExportablePageData(
         notebookController.pages[pageIndex],
       );
-      final pdfBytes = await ref.read(pdfExportServiceProvider).buildPdfBytes(
+      final pdfBytes = await ref
+          .read(pdfExportServiceProvider)
+          .buildPdfBytes(
             title: pageTitle,
             pages: <ExportablePageData>[exportPage],
             options: options,
@@ -599,7 +604,9 @@ class EditorDocumentActions {
         );
       }
 
-      final pdfBytes = await ref.read(pdfExportServiceProvider).buildPdfBytes(
+      final pdfBytes = await ref
+          .read(pdfExportServiceProvider)
+          .buildPdfBytes(
             title: notebookController.title,
             pages: exportPages,
             options: options,

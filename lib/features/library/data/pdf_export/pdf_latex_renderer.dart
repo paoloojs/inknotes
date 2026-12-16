@@ -44,74 +44,74 @@ abstract final class PdfLatexRenderer {
   }) {
     return switch (node) {
       LatexGroupNode group => _layoutGroup(
-          group,
-          fontSize: fontSize,
-          romanFont: romanFont,
-          italicFont: italicFont,
-          mathFont: mathFont,
-        ),
+        group,
+        fontSize: fontSize,
+        romanFont: romanFont,
+        italicFont: italicFont,
+        mathFont: mathFont,
+      ),
       LatexTextNode text => _layoutText(
-          text,
-          fontSize: fontSize,
-          romanFont: romanFont,
-          italicFont: italicFont,
-          mathFont: mathFont,
-          isLeadingInGroup: isLeadingInGroup,
-        ),
+        text,
+        fontSize: fontSize,
+        romanFont: romanFont,
+        italicFont: italicFont,
+        mathFont: mathFont,
+        isLeadingInGroup: isLeadingInGroup,
+      ),
       LatexFractionNode frac => _layoutFraction(
-          frac,
-          fontSize: fontSize,
-          romanFont: romanFont,
-          italicFont: italicFont,
-          mathFont: mathFont,
-        ),
+        frac,
+        fontSize: fontSize,
+        romanFont: romanFont,
+        italicFont: italicFont,
+        mathFont: mathFont,
+      ),
       LatexSqrtNode sqrtNode => _layoutSqrt(
-          sqrtNode,
-          fontSize: fontSize,
-          romanFont: romanFont,
-          italicFont: italicFont,
-          mathFont: mathFont,
-        ),
+        sqrtNode,
+        fontSize: fontSize,
+        romanFont: romanFont,
+        italicFont: italicFont,
+        mathFont: mathFont,
+      ),
       LatexScriptNode script => _layoutScript(
-          script,
-          fontSize: fontSize,
-          romanFont: romanFont,
-          italicFont: italicFont,
-          mathFont: mathFont,
-        ),
+        script,
+        fontSize: fontSize,
+        romanFont: romanFont,
+        italicFont: italicFont,
+        mathFont: mathFont,
+      ),
       LatexDelimitedNode delim => _layoutDelimited(
-          delim,
-          fontSize: fontSize,
-          romanFont: romanFont,
-          italicFont: italicFont,
-          mathFont: mathFont,
-        ),
+        delim,
+        fontSize: fontSize,
+        romanFont: romanFont,
+        italicFont: italicFont,
+        mathFont: mathFont,
+      ),
       LatexMatrixNode matrix => _layoutMatrix(
-          matrix,
-          fontSize: fontSize,
-          romanFont: romanFont,
-          italicFont: italicFont,
-          mathFont: mathFont,
-        ),
+        matrix,
+        fontSize: fontSize,
+        romanFont: romanFont,
+        italicFont: italicFont,
+        mathFont: mathFont,
+      ),
       LatexAccentNode accent => _layoutAccent(
-          accent,
-          fontSize: fontSize,
-          romanFont: romanFont,
-          italicFont: italicFont,
-          mathFont: mathFont,
-        ),
+        accent,
+        fontSize: fontSize,
+        romanFont: romanFont,
+        italicFont: italicFont,
+        mathFont: mathFont,
+      ),
       LatexBinomNode binom => _layoutBinom(
-          binom,
-          fontSize: fontSize,
-          romanFont: romanFont,
-          italicFont: italicFont,
-          mathFont: mathFont,
-        ),
+        binom,
+        fontSize: fontSize,
+        romanFont: romanFont,
+        italicFont: italicFont,
+        mathFont: mathFont,
+      ),
       LatexSpaceNode space => PdfSpaceBox(
-          width: math.max(0.0, space.emWidth * fontSize),
-          ascent: fontSize * 0.72,
-          descent: fontSize * 0.22,
-        ),
+        width: math.max(0.0, space.emWidth * fontSize),
+        ascent: fontSize * 0.72,
+        descent: fontSize * 0.22,
+      ),
     };
   }
 
@@ -137,7 +137,8 @@ abstract final class PdfLatexRenderer {
 
     for (var i = 0; i < group.children.length; i++) {
       final child = group.children[i];
-      final prevIsOp = i > 0 &&
+      final prevIsOp =
+          i > 0 &&
           group.children[i - 1] is LatexTextNode &&
           (group.children[i - 1] as LatexTextNode).isOperator;
       final childBox = layout(
@@ -184,8 +185,9 @@ abstract final class PdfLatexRenderer {
     final fallbackFont = node.isMathItalic ? italicFont : romanFont;
     final isLargeDisplayOp =
         node.isOperator && _largeOperatorChars.contains(node.text.trim());
-    final effectiveSize =
-        isLargeDisplayOp && unicodeMathFont != null ? fontSize * 1.26 : fontSize;
+    final effectiveSize = isLargeDisplayOp && unicodeMathFont != null
+        ? fontSize * 1.26
+        : fontSize;
 
     final parts = <PdfMathBox>[];
     final textBuffer = StringBuffer();
@@ -197,10 +199,9 @@ abstract final class PdfLatexRenderer {
       final raw = textBuffer.toString();
       textBuffer.clear();
       final runFont = activeRunFont!;
-      final runText =
-          activeRunNeedsSanitize || runFont is! PdfTtfFont
-              ? sanitizeWinAnsi(raw)
-              : raw;
+      final runText = activeRunNeedsSanitize || runFont is! PdfTtfFont
+          ? sanitizeWinAnsi(raw)
+          : raw;
       if (runText.isEmpty) return;
 
       final metrics = runFont.stringMetrics(runText);
@@ -210,19 +211,28 @@ abstract final class PdfLatexRenderer {
       if (runFont is PdfTtfFont) {
         final actualTop = math.max(0.0, metrics.bottom) * effectiveSize;
         final actualBot = math.max(0.0, -metrics.top) * effectiveSize;
-        final cappedFontAsc =
-            math.min(metrics.ascent * effectiveSize, effectiveSize * 0.90);
-        final cappedFontDesc =
-            math.min((-metrics.descent) * effectiveSize, effectiveSize * 0.26);
-        asc = math.max(effectiveSize * 0.68, math.max(actualTop, cappedFontAsc));
+        final cappedFontAsc = math.min(
+          metrics.ascent * effectiveSize,
+          effectiveSize * 0.90,
+        );
+        final cappedFontDesc = math.min(
+          (-metrics.descent) * effectiveSize,
+          effectiveSize * 0.26,
+        );
+        asc = math.max(
+          effectiveSize * 0.68,
+          math.max(actualTop, cappedFontAsc),
+        );
         desc = math.max(
           effectiveSize * 0.20,
           math.max(actualBot, cappedFontDesc),
         );
       } else {
         asc = math.max(effectiveSize * 0.68, metrics.ascent * effectiveSize);
-        desc =
-            math.max(effectiveSize * 0.20, (-metrics.descent) * effectiveSize);
+        desc = math.max(
+          effectiveSize * 0.20,
+          (-metrics.descent) * effectiveSize,
+        );
       }
 
       parts.add(
@@ -333,7 +343,12 @@ abstract final class PdfLatexRenderer {
       if (c.ascent > asc) asc = c.ascent;
       if (c.descent > desc) desc = c.descent;
     }
-    return PdfGroupBox(children: children, width: w, ascent: asc, descent: desc);
+    return PdfGroupBox(
+      children: children,
+      width: w,
+      ascent: asc,
+      descent: desc,
+    );
   }
 
   static PdfMathBox _layoutFraction(
@@ -428,8 +443,10 @@ abstract final class PdfLatexRenderer {
         0.0,
         indexBox.width - (hookLead + hookDrop * 0.45) + fontSize * 0.06,
       );
-      final hookMidAbove =
-          math.max(fontSize * 0.24, (radTopOffset - radBottomOffset) * 0.35);
+      final hookMidAbove = math.max(
+        fontSize * 0.24,
+        (radTopOffset - radBottomOffset) * 0.35,
+      );
       indexBaselineAbove = hookMidAbove + indexBox.descent + fontSize * 0.10;
       final indexTopAbove = indexBaselineAbove + indexBox.ascent;
       if (indexTopAbove > ascent) ascent = indexTopAbove;
@@ -500,10 +517,12 @@ abstract final class PdfLatexRenderer {
         baseBox.width,
         math.max(supBox?.width ?? 0.0, subBox?.width ?? 0.0),
       );
-      final supShift =
-          supBox != null ? baseBox.ascent + vGap + supBox.descent : 0.0;
-      final subShift =
-          subBox != null ? baseBox.descent + vGap + subBox.ascent : 0.0;
+      final supShift = supBox != null
+          ? baseBox.ascent + vGap + supBox.descent
+          : 0.0;
+      final subShift = subBox != null
+          ? baseBox.descent + vGap + subBox.ascent
+          : 0.0;
 
       return PdfStackedScriptBox(
         base: baseBox,
@@ -521,8 +540,10 @@ abstract final class PdfLatexRenderer {
 
     final gap = fontSize * 0.05;
     var supShift = math.max(baseBox.ascent * 0.56, fontSize * 0.42);
-    var subShift =
-        math.max(baseBox.descent * 0.50 + fontSize * 0.22, fontSize * 0.24);
+    var subShift = math.max(
+      baseBox.descent * 0.50 + fontSize * 0.22,
+      fontSize * 0.24,
+    );
 
     if (supBox != null && subBox != null) {
       final minSep = fontSize * 0.10;
@@ -658,7 +679,8 @@ abstract final class PdfLatexRenderer {
         bottomExtent: bottomExtent,
         alignLeft: node.kind.isCases,
         fontSize: fontSize,
-        width: outerPad +
+        width:
+            outerPad +
             leftW +
             (leftW > 0.0 ? innerGap : 0.0) +
             emptyGridW +
@@ -676,8 +698,14 @@ abstract final class PdfLatexRenderer {
     );
     final minColW = fontSize * 0.22;
     final colWidths = List<double>.filled(numCols, minColW);
-    final rowAscents = List<double>.filled(node.rows.length, cellFontSize * 0.72);
-    final rowDescents = List<double>.filled(node.rows.length, cellFontSize * 0.22);
+    final rowAscents = List<double>.filled(
+      node.rows.length,
+      cellFontSize * 0.72,
+    );
+    final rowDescents = List<double>.filled(
+      node.rows.length,
+      cellFontSize * 0.22,
+    );
     final laidOutRows = <List<PdfMathBox>>[];
 
     for (var r = 0; r < node.rows.length; r++) {
@@ -714,13 +742,16 @@ abstract final class PdfLatexRenderer {
     final gridTopAboveBaseline = mathAxis + gridHeight * 0.5;
     final gridBottomBelowBaseline = gridHeight * 0.5 - mathAxis;
     final topExtent = math.max(gridTopAboveBaseline + padY, fontSize * 0.78);
-    final bottomExtent =
-        math.max(gridBottomBelowBaseline + padY, fontSize * 0.26);
+    final bottomExtent = math.max(
+      gridBottomBelowBaseline + padY,
+      fontSize * 0.26,
+    );
     final delimHeight = topExtent + bottomExtent;
 
     final leftW = _delimiterWidth(leftDelim, fontSize, delimHeight);
     final rightW = _delimiterWidth(rightDelim, fontSize, delimHeight);
-    final totalWidth = outerPad +
+    final totalWidth =
+        outerPad +
         leftW +
         (leftW > 0.0 ? innerGap : 0.0) +
         gridWidth +
@@ -788,8 +819,10 @@ abstract final class PdfLatexRenderer {
 
     final padY = fontSize * 0.10;
     final topExtent = math.max(topEdgeAboveBaseline + padY, fontSize * 0.78);
-    final bottomExtent =
-        math.max(bottomEdgeBelowBaseline + padY, fontSize * 0.26);
+    final bottomExtent = math.max(
+      bottomEdgeBelowBaseline + padY,
+      fontSize * 0.26,
+    );
     final delimH = topExtent + bottomExtent;
     final delimW = _delimiterWidth('(', fontSize, delimH);
     final innerGap = fontSize * 0.10;
@@ -807,7 +840,14 @@ abstract final class PdfLatexRenderer {
       topExtent: topExtent,
       bottomExtent: bottomExtent,
       fontSize: fontSize,
-      width: outerPad + delimW + innerGap + contentWidth + innerGap + delimW + outerPad,
+      width:
+          outerPad +
+          delimW +
+          innerGap +
+          contentWidth +
+          innerGap +
+          delimW +
+          outerPad,
       ascent: topExtent,
       descent: bottomExtent,
     );

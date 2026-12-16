@@ -55,23 +55,23 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
     DateTime Function()? clock,
     this.resumableUploadThresholdBytes = defaultResumableUploadThresholdBytes,
     this.resumableChunkSizeBytes = defaultResumableChunkSizeBytes,
-  })  : assert(maxRetries >= 0, 'maxRetries must be non-negative'),
-        assert(
-          !initialBackoff.isNegative,
-          'initialBackoff must be non-negative',
-        ),
-        assert(!maxBackoff.isNegative, 'maxBackoff must be non-negative'),
-        assert(
-          resumableUploadThresholdBytes >= 0,
-          'resumableUploadThresholdBytes must be non-negative',
-        ),
-        assert(
-          resumableChunkSizeBytes > 0,
-          'resumableChunkSizeBytes must be positive',
-        ),
-        _logger = logger ?? LocalLogService.instance,
-        _delayFn = delayFn ?? _defaultDelay,
-        _clock = clock ?? DateTime.now;
+  }) : assert(maxRetries >= 0, 'maxRetries must be non-negative'),
+       assert(
+         !initialBackoff.isNegative,
+         'initialBackoff must be non-negative',
+       ),
+       assert(!maxBackoff.isNegative, 'maxBackoff must be non-negative'),
+       assert(
+         resumableUploadThresholdBytes >= 0,
+         'resumableUploadThresholdBytes must be non-negative',
+       ),
+       assert(
+         resumableChunkSizeBytes > 0,
+         'resumableChunkSizeBytes must be positive',
+       ),
+       _logger = logger ?? LocalLogService.instance,
+       _delayFn = delayFn ?? _defaultDelay,
+       _clock = clock ?? DateTime.now;
 
   /// Default maximum number of retries for transient HTTP/network failures.
   static const int defaultMaxRetries = 4;
@@ -137,7 +137,8 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
     }
     if (scheme == 'http') {
       final hostLower = uri.host.toLowerCase();
-      final isLoopback = hostLower == 'localhost' ||
+      final isLoopback =
+          hostLower == 'localhost' ||
           hostLower == '127.0.0.1' ||
           hostLower == '::1' ||
           hostLower == '[::1]';
@@ -178,8 +179,9 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
     List<String> extraSegments, {
     Map<String, String>? queryParameters,
   }) {
-    final baseSegments =
-        baseUri.pathSegments.where((s) => s.isNotEmpty).toList(growable: false);
+    final baseSegments = baseUri.pathSegments
+        .where((s) => s.isNotEmpty)
+        .toList(growable: false);
     final allSegments = <String>[...baseSegments, ...extraSegments];
     final encodedPath = allSegments.isEmpty
         ? '/'
@@ -192,8 +194,8 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
   }
 
   Future<T> _withClient<T>(Future<T> Function(HttpClient client) action) async {
-    final client = _httpClient ??
-        (HttpClient()..connectionTimeout = _connectionTimeout);
+    final client =
+        _httpClient ?? (HttpClient()..connectionTimeout = _connectionTimeout);
     try {
       return await action(client);
     } finally {
@@ -205,7 +207,8 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
 
   Future<String> _ensureValidAccessToken({bool forceRefresh = false}) async {
     final refreshToken = _tokens.refreshToken;
-    final canRefresh = _oauthClient != null &&
+    final canRefresh =
+        _oauthClient != null &&
         refreshToken != null &&
         refreshToken.trim().isNotEmpty;
 
@@ -240,11 +243,11 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
       _tokens.refreshToken!.trim().isNotEmpty;
 
   static Uri _sanitizedUriForDiagnostics(Uri uri) => Uri(
-        scheme: uri.scheme,
-        host: uri.host,
-        port: uri.hasPort ? uri.port : null,
-        path: uri.path,
-      );
+    scheme: uri.scheme,
+    host: uri.host,
+    port: uri.hasPort ? uri.port : null,
+    path: uri.path,
+  );
 
   static String _safeLogUri(Uri uri) =>
       _sanitizedUriForDiagnostics(uri).toString();
@@ -374,10 +377,7 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
     }
   }
 
-  Duration _computeRetryDelay(
-    int retryAttempt, {
-    String? retryAfterHeader,
-  }) {
+  Duration _computeRetryDelay(int retryAttempt, {String? retryAfterHeader}) {
     final retryAfter = _parseRetryAfter(retryAfterHeader);
     if (retryAfter != null) {
       return retryAfter;
@@ -411,10 +411,7 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
     // leakage to untrusted origins and lets 308 Resume Incomplete pass through.
     request.followRedirects = false;
     request.maxRedirects = 0;
-    request.headers.set(
-      HttpHeaders.authorizationHeader,
-      'Bearer $accessToken',
-    );
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $accessToken');
     if (headers != null) {
       for (final entry in headers.entries) {
         request.headers.set(entry.key, entry.value);
@@ -559,7 +556,8 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
       apiBaseUri,
       const <String>['files'],
       queryParameters: <String, String>{
-        'q': "mimeType = '$_folderMimeType' and name = '$escapedName' "
+        'q':
+            "mimeType = '$_folderMimeType' and name = '$escapedName' "
             'and trashed = false',
         'fields': 'files(id,name)',
         'pageSize': '10',
@@ -644,7 +642,8 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
   ) async {
     final escapedParent = _escapeDriveQueryValue(parentId);
     final escapedPath = _escapeDriveQueryValue(normalizedPath);
-    final query = "'$escapedParent' in parents and trashed = false and "
+    final query =
+        "'$escapedParent' in parents and trashed = false and "
         "(appProperties has { key='$_inknotesPathProperty' and value='$escapedPath' } "
         "or name = '$escapedPath')";
 
@@ -660,11 +659,9 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
           'spaces': _appDataFolderParentId,
         if (pageToken != null && pageToken.isNotEmpty) 'pageToken': pageToken,
       };
-      final uri = _buildEndpointUri(
-        apiBaseUri,
-        const <String>['files'],
-        queryParameters: queryParams,
-      );
+      final uri = _buildEndpointUri(apiBaseUri, const <String>[
+        'files',
+      ], queryParameters: queryParams);
 
       final resp = await _sendAuthedRequest(
         client,
@@ -812,11 +809,9 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
           if (config.scope == GoogleDriveScope.appDataFolder)
             'spaces': _appDataFolderParentId,
         };
-        final uri = _buildEndpointUri(
-          apiBaseUri,
-          const <String>['files'],
-          queryParameters: queryParams,
-        );
+        final uri = _buildEndpointUri(apiBaseUri, const <String>[
+          'files',
+        ], queryParameters: queryParams);
         final resp = await _sendAuthedRequest(
           client,
           'GET',
@@ -839,8 +834,10 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
   @override
   Future<List<SyncRemoteFile>> listFiles({String prefix = ''}) async {
     final apiBaseUri = _validatedBaseUri(config.apiBaseUrl, 'API base URL');
-    final normalizedPrefix =
-        _normalizeAndValidatePath(prefix, allowEmpty: true);
+    final normalizedPrefix = _normalizeAndValidatePath(
+      prefix,
+      allowEmpty: true,
+    );
 
     return _withClient((client) async {
       final parentId = await _ensureParentFolderId(client, apiBaseUri);
@@ -854,18 +851,15 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
       while (true) {
         final queryParams = <String, String>{
           'q': query,
-          'fields':
-              'nextPageToken,files(id,name,mimeType,size,modifiedTime,md5Checksum,appProperties)',
+          'fields': 'nextPageToken,files(id,name,mimeType,size,modifiedTime,md5Checksum,appProperties)',
           'pageSize': '1000',
           if (config.scope == GoogleDriveScope.appDataFolder)
             'spaces': _appDataFolderParentId,
           if (pageToken != null && pageToken.isNotEmpty) 'pageToken': pageToken,
         };
-        final uri = _buildEndpointUri(
-          apiBaseUri,
-          const <String>['files'],
-          queryParameters: queryParams,
-        );
+        final uri = _buildEndpointUri(apiBaseUri, const <String>[
+          'files',
+        ], queryParameters: queryParams);
 
         final resp = await _sendAuthedRequest(
           client,
@@ -933,7 +927,12 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
 
     return _withClient((client) async {
       final parentId = await _ensureParentFolderId(client, apiBaseUri);
-      final fileId = await _findFileId(client, apiBaseUri, parentId, normalized);
+      final fileId = await _findFileId(
+        client,
+        apiBaseUri,
+        parentId,
+        normalized,
+      );
       if (fileId == null) {
         return null;
       }
@@ -977,17 +976,21 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
     final baseScheme = uploadBaseUri.scheme.toLowerCase();
     final baseHostLower = uploadBaseUri.host.toLowerCase();
 
-    final isLoopback = hostLower == 'localhost' ||
+    final isLoopback =
+        hostLower == 'localhost' ||
         hostLower == '127.0.0.1' ||
         hostLower == '::1' ||
         hostLower == '[::1]';
-    final schemeAllowed = scheme == 'https' ||
+    final schemeAllowed =
+        scheme == 'https' ||
         (scheme == 'http' && (config.allowInsecureHttp || isLoopback));
 
-    final sameOrigin = scheme == baseScheme &&
+    final sameOrigin =
+        scheme == baseScheme &&
         hostLower == baseHostLower &&
         candidate.port == uploadBaseUri.port;
-    final trustedGoogleApis = scheme == 'https' &&
+    final trustedGoogleApis =
+        scheme == 'https' &&
         baseScheme == 'https' &&
         _isTrustedGoogleApisHost(baseHostLower) &&
         _isTrustedGoogleApisHost(hostLower);
@@ -1170,21 +1173,25 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
   @override
   Future<void> uploadFile(String relativePath, Uint8List bytes) async {
     final apiBaseUri = _validatedBaseUri(config.apiBaseUrl, 'API base URL');
-    final uploadBaseUri =
-        _validatedBaseUri(config.uploadBaseUrl, 'upload base URL');
+    final uploadBaseUri = _validatedBaseUri(
+      config.uploadBaseUrl,
+      'upload base URL',
+    );
     final normalized = _normalizeAndValidatePath(relativePath);
 
     await _withClient((client) async {
       final parentId = await _ensureParentFolderId(client, apiBaseUri);
-      final existingId =
-          await _findFileId(client, apiBaseUri, parentId, normalized);
+      final existingId = await _findFileId(
+        client,
+        apiBaseUri,
+        parentId,
+        normalized,
+      );
 
       final metadata = <String, Object?>{
         'name': normalized,
         if (existingId == null) 'parents': <String>[parentId],
-        'appProperties': <String, String>{
-          _inknotesPathProperty: normalized,
-        },
+        'appProperties': <String, String>{_inknotesPathProperty: normalized},
       };
 
       if (bytes.length > resumableUploadThresholdBytes) {
@@ -1250,7 +1257,12 @@ final class GoogleDriveSyncProvider implements SyncRemoteProvider {
 
     await _withClient((client) async {
       final parentId = await _ensureParentFolderId(client, apiBaseUri);
-      final fileId = await _findFileId(client, apiBaseUri, parentId, normalized);
+      final fileId = await _findFileId(
+        client,
+        apiBaseUri,
+        parentId,
+        normalized,
+      );
       if (fileId == null) {
         return;
       }

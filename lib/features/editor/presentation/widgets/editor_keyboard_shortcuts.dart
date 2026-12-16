@@ -42,14 +42,15 @@ class EditorKeyboardShortcutsHandler {
     bool Function()? isMetaPressed,
     bool Function()? isShiftPressed,
     bool Function()? isAltPressed,
-  })  : _isControlPressed =
-            isControlPressed ?? (() => HardwareKeyboard.instance.isControlPressed),
-        _isMetaPressed =
-            isMetaPressed ?? (() => HardwareKeyboard.instance.isMetaPressed),
-        _isShiftPressed =
-            isShiftPressed ?? (() => HardwareKeyboard.instance.isShiftPressed),
-        _isAltPressed =
-            isAltPressed ?? (() => HardwareKeyboard.instance.isAltPressed);
+  }) : _isControlPressed =
+           isControlPressed ??
+           (() => HardwareKeyboard.instance.isControlPressed),
+       _isMetaPressed =
+           isMetaPressed ?? (() => HardwareKeyboard.instance.isMetaPressed),
+       _isShiftPressed =
+           isShiftPressed ?? (() => HardwareKeyboard.instance.isShiftPressed),
+       _isAltPressed =
+           isAltPressed ?? (() => HardwareKeyboard.instance.isAltPressed);
 
   final BuildContext Function() getContext;
   final bool Function() isMounted;
@@ -229,8 +230,7 @@ class EditorKeyboardShortcutsHandler {
     if (!isDown || isShift) return false;
 
     // Zoom Reset: Ctrl + `0` / Numpad `0`.
-    if (key == LogicalKeyboardKey.digit0 ||
-        key == LogicalKeyboardKey.numpad0) {
+    if (key == LogicalKeyboardKey.digit0 || key == LogicalKeyboardKey.numpad0) {
       onZoomReset();
       return true;
     }

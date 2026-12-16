@@ -55,10 +55,8 @@ final class Notebook {
   bool get isWhiteboard => notebookType == NotebookType.whiteboard;
   bool get isDeleted => deletedAt != null;
 
-  PageStyle get defaultPageStyle => PageStyle(
-        template: defaultTemplate,
-        background: defaultBackground,
-      );
+  PageStyle get defaultPageStyle =>
+      PageStyle(template: defaultTemplate, background: defaultBackground);
 
   Notebook copyWith({
     String? id,
@@ -77,22 +75,21 @@ final class Notebook {
     DateTime? updatedAt,
     DateTime? deletedAt,
     bool clearDeletedAt = false,
-  }) =>
-      Notebook(
-        id: id ?? this.id,
-        title: title ?? this.title,
-        folderId: clearFolderId ? null : (folderId ?? this.folderId),
-        notebookType: notebookType ?? this.notebookType,
-        coverColorArgb: coverColorArgb ?? this.coverColorArgb,
-        defaultTemplate: defaultTemplate ?? this.defaultTemplate,
-        defaultBackground: defaultBackground ?? this.defaultBackground,
-        sourcePdfRelPath: clearSourcePdfRelPath
-            ? null
-            : (sourcePdfRelPath ?? this.sourcePdfRelPath),
-        isFavorite: isFavorite ?? this.isFavorite,
-        isPinned: isPinned ?? this.isPinned,
-        createdAt: createdAt ?? this.createdAt,
-        updatedAt: updatedAt ?? this.updatedAt,
-        deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
-      );
+  }) => Notebook(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    folderId: clearFolderId ? null : (folderId ?? this.folderId),
+    notebookType: notebookType ?? this.notebookType,
+    coverColorArgb: coverColorArgb ?? this.coverColorArgb,
+    defaultTemplate: defaultTemplate ?? this.defaultTemplate,
+    defaultBackground: defaultBackground ?? this.defaultBackground,
+    sourcePdfRelPath: clearSourcePdfRelPath
+        ? null
+        : (sourcePdfRelPath ?? this.sourcePdfRelPath),
+    isFavorite: isFavorite ?? this.isFavorite,
+    isPinned: isPinned ?? this.isPinned,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
+  );
 }

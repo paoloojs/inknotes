@@ -56,8 +56,9 @@ class _BackupHistoryDialogState extends State<BackupHistoryDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final mutedColor =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+    final mutedColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF475569);
 
     return AlertDialog(
       title: Row(
@@ -78,17 +79,11 @@ class _BackupHistoryDialogState extends State<BackupHistoryDialog> {
                 widget.backupService.backupInterval.inHours,
                 widget.backupService.maxBackups,
               ),
-              style: TextStyle(
-                fontSize: 12.5,
-                color: mutedColor,
-              ),
+              style: TextStyle(fontSize: 12.5, color: mutedColor),
             ),
             const SizedBox(height: 12),
             if (_backups.isEmpty)
-              Text(
-                l10n.backupsEmpty,
-                style: const TextStyle(fontSize: 13),
-              )
+              Text(l10n.backupsEmpty, style: const TextStyle(fontSize: 13))
             else
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 220),

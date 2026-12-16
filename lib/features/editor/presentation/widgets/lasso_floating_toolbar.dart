@@ -57,12 +57,17 @@ class LassoFloatingToolbar extends StatefulWidget {
     double topInset = topSafeInset,
     double margin = edgeMargin,
   }) {
-    final maxLeft = math.max(margin, viewportSize.width - toolbarWidth - margin);
+    final maxLeft = math.max(
+      margin,
+      viewportSize.width - toolbarWidth - margin,
+    );
     final idealLeft = selectionViewportRect.center.dx - toolbarWidth * 0.5;
     var left = idealLeft.clamp(margin, maxLeft).toDouble();
 
-    final maxTop =
-        math.max(topInset, viewportSize.height - toolbarHeight - margin);
+    final maxTop = math.max(
+      topInset,
+      viewportSize.height - toolbarHeight - margin,
+    );
     const gap = 14.0;
 
     final double rawTop;
@@ -71,11 +76,11 @@ class LassoFloatingToolbar extends StatefulWidget {
           avoidViewportRect.center.dy <= selectionViewportRect.center.dy;
       final clearAboveTop =
           math.min(selectionViewportRect.top, avoidViewportRect.top) -
-              toolbarHeight -
-              gap;
+          toolbarHeight -
+          gap;
       final clearBelowTop =
           math.max(selectionViewportRect.bottom, avoidViewportRect.bottom) +
-              gap;
+          gap;
       final oppBelowTop = selectionViewportRect.bottom + gap;
       final oppAboveTop = selectionViewportRect.top - toolbarHeight - gap;
 
@@ -118,7 +123,8 @@ class LassoFloatingToolbar extends StatefulWidget {
     // [avoidViewportRect], shift vertically or horizontally clear of it.
     if (avoidViewportRect != null) {
       final guard = avoidViewportRect.inflate(6.0);
-      Rect toolbarRect() => Rect.fromLTWH(left, top, toolbarWidth, toolbarHeight);
+      Rect toolbarRect() =>
+          Rect.fromLTWH(left, top, toolbarWidth, toolbarHeight);
       if (toolbarRect().overlaps(guard)) {
         final belowGuard = guard.bottom + 6.0;
         final aboveGuard = guard.top - toolbarHeight - 6.0;
@@ -264,9 +270,7 @@ class _LassoFloatingToolbarState extends State<LassoFloatingToolbar> {
             Container(
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
               decoration: const BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: Color(0xFF2B3548)),
-                ),
+                border: Border(top: BorderSide(color: Color(0xFF2B3548))),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,

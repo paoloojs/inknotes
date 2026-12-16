@@ -38,12 +38,12 @@ final class CanvasController implements CanvasHost {
     double pageHeight = 842.0,
     Iterable<Stroke> initialStrokes = const <Stroke>[],
     PageCacheBudget? cacheBudget,
-  })  : document = PageInkDocument(
-          pageWidth: pageWidth,
-          pageHeight: pageHeight,
-          initialStrokes: initialStrokes,
-        ),
-        inkCache = PageInkCache(budget: cacheBudget) {
+  }) : document = PageInkDocument(
+         pageWidth: pageWidth,
+         pageHeight: pageHeight,
+         initialStrokes: initialStrokes,
+       ),
+       inkCache = PageInkCache(budget: cacheBudget) {
     _diagnosticsTracker = CanvasDiagnosticsTracker(
       initialStrokeCount: document.strokeCount,
     );
@@ -75,8 +75,9 @@ final class CanvasController implements CanvasHost {
     pageWidth: document.pageWidth,
     pageHeight: document.pageHeight,
   );
-  late final PolylineDraftController _polylineDraft =
-      PolylineDraftController(this);
+  late final PolylineDraftController _polylineDraft = PolylineDraftController(
+    this,
+  );
   late final CanvasGestureRouter _gestureRouter = CanvasGestureRouter(
     host: this,
     diagnosticsTracker: _diagnosticsTracker,
@@ -125,35 +126,36 @@ final class CanvasController implements CanvasHost {
   bool get isAdjustingHoldShape =>
       _gestureRouter.stroke?.isAdjustingHoldShape ?? false;
   ui.Picture? obtainLiveBakedPicture({required bool isDarkBackground}) =>
-      _gestureRouter.stroke
-          ?.obtainLiveBakedPicture(isDarkBackground: isDarkBackground);
+      _gestureRouter.stroke?.obtainLiveBakedPicture(
+        isDarkBackground: isDarkBackground,
+      );
 
-  Vec2? get eraserCursor => _gestureRouter.eraser?.cursor ?? _eraserHover.cursor;
+  Vec2? get eraserCursor =>
+      _gestureRouter.eraser?.cursor ?? _eraserHover.cursor;
   double get eraserRadius =>
       _gestureRouter.eraser?.radius ?? _eraserHover.radius;
   EraserMode get eraserCursorMode =>
       (_gestureRouter.eraser?.hasActiveEraser ?? false)
-          ? _gestureRouter.eraser!.mode
-          : _eraserHover.mode;
+      ? _gestureRouter.eraser!.mode
+      : _eraserHover.mode;
   bool get isEraserActivelyDragging => _gestureRouter.eraser != null;
 
   void updateEraserHover(
     Vec2 pagePos, {
     required double radius,
     required EraserMode mode,
-  }) =>
-      _eraserHover.update(
-        pagePos,
-        radius: radius,
-        mode: mode,
-        isErasing: isEraserActivelyDragging,
-        notifyActiveLayer: notifyActiveLayer,
-      );
+  }) => _eraserHover.update(
+    pagePos,
+    radius: radius,
+    mode: mode,
+    isErasing: isEraserActivelyDragging,
+    notifyActiveLayer: notifyActiveLayer,
+  );
 
   void clearEraserHover() => _eraserHover.clear(
-        isErasing: isEraserActivelyDragging,
-        notifyActiveLayer: notifyActiveLayer,
-      );
+    isErasing: isEraserActivelyDragging,
+    notifyActiveLayer: notifyActiveLayer,
+  );
 
   List<Vec2> get lassoTrail => _gestureRouter.lasso?.trail ?? const <Vec2>[];
   LassoMode get activeLassoDrawMode => _lassoSelection.lastDrawMode;
@@ -167,6 +169,7 @@ final class CanvasController implements CanvasHost {
     if (lassoHidden != null && lassoHidden.isNotEmpty) return lassoHidden;
     return _gestureRouter.spaceCut?.hiddenStrokeIds ?? const <String>{};
   }
+
   List<Stroke> get spaceCutAffectedStrokes =>
       _gestureRouter.spaceCut?.affectedStrokes ?? const <Stroke>[];
   List<Stroke> get lassoDraggedStrokes =>
@@ -181,7 +184,8 @@ final class CanvasController implements CanvasHost {
   void setLassoZoomHint(double zoom) => _lassoSelection.setZoomHint(zoom);
 
   List<LaserSample> get laserSamples => _laserTrail.samples;
-  void pruneExpiredLaserSamples([int? nowMs]) => _laserTrail.pruneExpired(nowMs);
+  void pruneExpiredLaserSamples([int? nowMs]) =>
+      _laserTrail.pruneExpired(nowMs);
 
   ShapePageObject? get activeShapePreview =>
       _gestureRouter.shapeCreate?.preview;
@@ -205,23 +209,22 @@ final class CanvasController implements CanvasHost {
     double? rawPressure,
     double pressureMin = 0.0,
     double pressureMax = 1.0,
-  }) =>
-      _gestureRouter.startPointer(
-        pointerId: pointerId,
-        pagePos: pagePos,
-        pressure: pressure,
-        hasHardwarePressure: hasHardwarePressure,
-        tiltX: tiltX,
-        tiltY: tiltY,
-        timestampMicros: timestampMicros,
-        kind: kind,
-        toolState: toolState,
-        forceEraser: forceEraser,
-        zoom: zoom,
-        rawPressure: rawPressure,
-        pressureMin: pressureMin,
-        pressureMax: pressureMax,
-      );
+  }) => _gestureRouter.startPointer(
+    pointerId: pointerId,
+    pagePos: pagePos,
+    pressure: pressure,
+    hasHardwarePressure: hasHardwarePressure,
+    tiltX: tiltX,
+    tiltY: tiltY,
+    timestampMicros: timestampMicros,
+    kind: kind,
+    toolState: toolState,
+    forceEraser: forceEraser,
+    zoom: zoom,
+    rawPressure: rawPressure,
+    pressureMin: pressureMin,
+    pressureMax: pressureMax,
+  );
 
   void updatePointer({
     required int pointerId,
@@ -234,19 +237,18 @@ final class CanvasController implements CanvasHost {
     double? rawPressure,
     double? pressureMin,
     double? pressureMax,
-  }) =>
-      _gestureRouter.updatePointer(
-        pointerId: pointerId,
-        pagePos: pagePos,
-        pressure: pressure,
-        tiltX: tiltX,
-        tiltY: tiltY,
-        timestampMicros: timestampMicros,
-        kind: kind,
-        rawPressure: rawPressure,
-        pressureMin: pressureMin,
-        pressureMax: pressureMax,
-      );
+  }) => _gestureRouter.updatePointer(
+    pointerId: pointerId,
+    pagePos: pagePos,
+    pressure: pressure,
+    tiltX: tiltX,
+    tiltY: tiltY,
+    timestampMicros: timestampMicros,
+    kind: kind,
+    rawPressure: rawPressure,
+    pressureMin: pressureMin,
+    pressureMax: pressureMax,
+  );
 
   void endPointer({
     required int pointerId,
@@ -255,15 +257,14 @@ final class CanvasController implements CanvasHost {
     required double tiltX,
     required double tiltY,
     required int timestampMicros,
-  }) =>
-      _gestureRouter.endPointer(
-        pointerId: pointerId,
-        pagePos: pagePos,
-        pressure: pressure,
-        tiltX: tiltX,
-        tiltY: tiltY,
-        timestampMicros: timestampMicros,
-      );
+  }) => _gestureRouter.endPointer(
+    pointerId: pointerId,
+    pagePos: pagePos,
+    pressure: pressure,
+    tiltX: tiltX,
+    tiltY: tiltY,
+    timestampMicros: timestampMicros,
+  );
 
   void cancelPointer(int pointerId) => _gestureRouter.cancelPointer(pointerId);
 
@@ -305,11 +306,10 @@ final class CanvasController implements CanvasHost {
   bool pasteLassoClipboard(
     LassoClipboardData clipboard, {
     bool applySamePageOffset = true,
-  }) =>
-      _lassoSelection.pasteClipboard(
-        clipboard,
-        applySamePageOffset: applySamePageOffset,
-      );
+  }) => _lassoSelection.pasteClipboard(
+    clipboard,
+    applySamePageOffset: applySamePageOffset,
+  );
 
   // --- History, page operations & CanvasHost signals ---
 

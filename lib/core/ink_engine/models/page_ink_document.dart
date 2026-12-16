@@ -16,16 +16,17 @@ final class PageInkDocument implements InkDocumentTarget {
     Iterable<Stroke> initialStrokes = const <Stroke>[],
     SpatialIndex? spatialIndex,
     InkCommandStack? history,
-  })  : _spatialIndex = spatialIndex ??
-            QuadTreeSpatialIndex(
-              bounds: Rect2D(
-                -pageWidth,
-                -pageHeight,
-                pageWidth * 2,
-                pageHeight * 2,
-              ),
-            ),
-        _history = history ?? InkCommandStack() {
+  }) : _spatialIndex =
+           spatialIndex ??
+           QuadTreeSpatialIndex(
+             bounds: Rect2D(
+               -pageWidth,
+               -pageHeight,
+               pageWidth * 2,
+               pageHeight * 2,
+             ),
+           ),
+       _history = history ?? InkCommandStack() {
     for (final s in initialStrokes) {
       _strokesById[s.id] = s;
       if (s.zIndex >= _nextZIndex) {
@@ -60,8 +61,9 @@ final class PageInkDocument implements InkDocumentTarget {
   Stroke? strokeById(String id) => _strokesById[id];
 
   void addStroke(Stroke stroke) {
-    final normalized =
-        stroke.zIndex == 0 && _nextZIndex > 0 ? stroke.copyWith(zIndex: allocateZIndex()) : stroke;
+    final normalized = stroke.zIndex == 0 && _nextZIndex > 0
+        ? stroke.copyWith(zIndex: allocateZIndex())
+        : stroke;
     if (normalized.zIndex >= _nextZIndex) {
       _nextZIndex = normalized.zIndex + 1;
     }

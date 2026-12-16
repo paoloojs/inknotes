@@ -112,10 +112,12 @@ class ToolbarCenterTools extends StatelessWidget {
             key: Key('toolbar_pen_slot_${i + 1}'),
             slotNumber: i + 1,
             slot: state.penSlots[i],
-            selected: state.isPenActive &&
+            selected:
+                state.isPenActive &&
                 !state.readOnlyMode &&
                 state.activePenSlotIndex == i,
-            isPopoverOpen: activePopover == ToolbarPopoverKind.pen &&
+            isPopoverOpen:
+                activePopover == ToolbarPopoverKind.pen &&
                 state.isPenActive &&
                 !state.readOnlyMode &&
                 state.activePenSlotIndex == i,
@@ -129,9 +131,11 @@ class ToolbarCenterTools extends StatelessWidget {
           tooltip: l10n.toolbarHighlighterTooltip,
           icon: Icons.border_color_rounded,
           label: l10n.toolbarHighlighter,
-          selected: state.activeMode == EditorActiveMode.highlighter &&
+          selected:
+              state.activeMode == EditorActiveMode.highlighter &&
               !state.readOnlyMode,
-          isPopoverOpen: activePopover == ToolbarPopoverKind.highlighter &&
+          isPopoverOpen:
+              activePopover == ToolbarPopoverKind.highlighter &&
               state.activeMode == EditorActiveMode.highlighter &&
               !state.readOnlyMode,
           fgPrimary: fgPrimary,
@@ -157,7 +161,8 @@ class ToolbarCenterTools extends StatelessWidget {
           ),
           label: l10n.toolbarEraser,
           selected: state.activeMode == EditorActiveMode.strokeEraser,
-          isPopoverOpen: activePopover == ToolbarPopoverKind.eraser &&
+          isPopoverOpen:
+              activePopover == ToolbarPopoverKind.eraser &&
               state.activeMode == EditorActiveMode.strokeEraser,
           fgPrimary: fgPrimary,
           fgMuted: fgMuted,
@@ -177,7 +182,8 @@ class ToolbarCenterTools extends StatelessWidget {
               : Icons.gesture_rounded,
           label: l10n.toolbarLasso,
           selected: state.activeMode == EditorActiveMode.lasso,
-          isPopoverOpen: activePopover == ToolbarPopoverKind.lasso &&
+          isPopoverOpen:
+              activePopover == ToolbarPopoverKind.lasso &&
               state.activeMode == EditorActiveMode.lasso,
           fgPrimary: fgPrimary,
           fgMuted: fgMuted,
@@ -212,7 +218,8 @@ class ToolbarCenterTools extends StatelessWidget {
             icon: Icons.straighten_rounded,
             label: l10n.toolbarGeometryTools,
             selected: isRulerVisible && !state.readOnlyMode,
-            isPopoverOpen: activePopover == ToolbarPopoverKind.geometry &&
+            isPopoverOpen:
+                activePopover == ToolbarPopoverKind.geometry &&
                 isRulerVisible &&
                 !state.readOnlyMode,
             fgPrimary: fgPrimary,
@@ -232,7 +239,8 @@ class ToolbarCenterTools extends StatelessWidget {
             key: const Key('toolbar_insert_space_button'),
             icon: Icons.expand_rounded,
             label: l10n.toolbarInsertSpace,
-            selected: state.activeMode == EditorActiveMode.insertSpace &&
+            selected:
+                state.activeMode == EditorActiveMode.insertSpace &&
                 !state.readOnlyMode,
             isDark: isDark,
             onTap: () => onSelectNonPenMode(EditorActiveMode.insertSpace),
@@ -271,10 +279,7 @@ class ToolbarCenterTools extends StatelessWidget {
           onTap: () => onSelectNonPenMode(EditorActiveMode.stickyNote),
         ),
         Tooltip(
-          message: formatPlatformTooltip(
-            l10n.toolbarEquationTooltip,
-            platform,
-          ),
+          message: formatPlatformTooltip(l10n.toolbarEquationTooltip, platform),
           child: ToolbarToolButton(
             key: const Key('toolbar_equation_button'),
             icon: Icons.functions_rounded,
@@ -293,7 +298,8 @@ class ToolbarCenterTools extends StatelessWidget {
             key: const Key('toolbar_study_tape_button'),
             icon: Icons.visibility_off_outlined,
             label: l10n.toolbarStudyTape,
-            selected: state.activeMode == EditorActiveMode.studyTape &&
+            selected:
+                state.activeMode == EditorActiveMode.studyTape &&
                 !state.readOnlyMode,
             isDark: isDark,
             onTap: () => onSelectNonPenMode(EditorActiveMode.studyTape),
@@ -340,10 +346,7 @@ class ToolbarCenterTools extends StatelessWidget {
               padding: const EdgeInsets.only(left: 4),
               child: FilledButton.tonalIcon(
                 onPressed: canvasController.deleteLassoSelection,
-                icon: const Icon(
-                  Icons.delete_outline_rounded,
-                  size: 15,
-                ),
+                icon: const Icon(Icons.delete_outline_rounded, size: 15),
                 label: Text(
                   l10n.toolbarDeleteSelection(sel.totalCount),
                   style: const TextStyle(fontSize: 11.5),

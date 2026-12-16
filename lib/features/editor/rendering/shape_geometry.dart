@@ -37,22 +37,21 @@ abstract final class ShapeGeometry {
     required double top,
     required double right,
     required double bottom,
-  }) =>
-      build(
-        kind: shape.shapeKind,
-        left: left,
-        top: top,
-        right: right,
-        bottom: bottom,
-        strokeWidth: shape.strokeWidth,
-        cartesianAxesMode: shape.cartesianAxesMode,
-        cartesianTickCount: shape.cartesianTickCount,
-        vectorStartNorm: shape.vectorStartNorm,
-        vectorEndNorm: shape.vectorEndNorm,
-        bracketOrientation: shape.bracketOrientation,
-        polylinePoints: shape.polylinePoints,
-        polylineClosed: shape.polylineClosed,
-      );
+  }) => build(
+    kind: shape.shapeKind,
+    left: left,
+    top: top,
+    right: right,
+    bottom: bottom,
+    strokeWidth: shape.strokeWidth,
+    cartesianAxesMode: shape.cartesianAxesMode,
+    cartesianTickCount: shape.cartesianTickCount,
+    vectorStartNorm: shape.vectorStartNorm,
+    vectorEndNorm: shape.vectorEndNorm,
+    bracketOrientation: shape.bracketOrientation,
+    polylinePoints: shape.polylinePoints,
+    polylineClosed: shape.polylineClosed,
+  );
 
   static ShapeGeometrySpec build({
     required PresetShapeKind kind,
@@ -113,15 +112,12 @@ abstract final class ShapeGeometry {
         );
 
       case PresetShapeKind.square:
-        final rect = ShapePathPrimitive(
-          <Vec2>[
-            Vec2(left, top),
-            Vec2(right, top),
-            Vec2(right, bottom),
-            Vec2(left, bottom),
-          ],
-          closed: true,
-        );
+        final rect = ShapePathPrimitive(<Vec2>[
+          Vec2(left, top),
+          Vec2(right, top),
+          Vec2(right, bottom),
+          Vec2(left, bottom),
+        ], closed: true);
         return ShapeGeometrySpec(
           fillPolygons: <ShapePathPrimitive>[rect],
           visibleStrokes: <ShapePathPrimitive>[rect],
@@ -152,20 +148,22 @@ abstract final class ShapeGeometry {
         );
 
       case PresetShapeKind.triangle:
-        final poly = ShapePathPrimitive(
-          <Vec2>[Vec2(cx, top), Vec2(right, bottom), Vec2(left, bottom)],
-          closed: true,
-        );
+        final poly = ShapePathPrimitive(<Vec2>[
+          Vec2(cx, top),
+          Vec2(right, bottom),
+          Vec2(left, bottom),
+        ], closed: true);
         return ShapeGeometrySpec(
           fillPolygons: <ShapePathPrimitive>[poly],
           visibleStrokes: <ShapePathPrimitive>[poly],
         );
 
       case PresetShapeKind.rightTriangle:
-        final poly = ShapePathPrimitive(
-          <Vec2>[Vec2(left, top), Vec2(right, bottom), Vec2(left, bottom)],
-          closed: true,
-        );
+        final poly = ShapePathPrimitive(<Vec2>[
+          Vec2(left, top),
+          Vec2(right, bottom),
+          Vec2(left, bottom),
+        ], closed: true);
         final m = math.min(w, h) * 0.16;
         final rightAngleMarker = ShapePathPrimitive(<Vec2>[
           Vec2(left, bottom - m),
@@ -178,15 +176,12 @@ abstract final class ShapeGeometry {
         );
 
       case PresetShapeKind.diamond:
-        final poly = ShapePathPrimitive(
-          <Vec2>[
-            Vec2(cx, top),
-            Vec2(right, cy),
-            Vec2(cx, bottom),
-            Vec2(left, cy),
-          ],
-          closed: true,
-        );
+        final poly = ShapePathPrimitive(<Vec2>[
+          Vec2(cx, top),
+          Vec2(right, cy),
+          Vec2(cx, bottom),
+          Vec2(left, cy),
+        ], closed: true);
         return ShapeGeometrySpec(
           fillPolygons: <ShapePathPrimitive>[poly],
           visibleStrokes: <ShapePathPrimitive>[poly],
@@ -273,10 +268,14 @@ abstract final class ShapeGeometry {
         final brt = Vec2(right, top);
         final brb = Vec2(right, bottom - dy);
         final blb = Vec2(left + dx, bottom - dy);
-        final silhouette = ShapePathPrimitive(
-          <Vec2>[flt, blt, brt, brb, frb, flb],
-          closed: true,
-        );
+        final silhouette = ShapePathPrimitive(<Vec2>[
+          flt,
+          blt,
+          brt,
+          brb,
+          frb,
+          flb,
+        ], closed: true);
         return ShapeGeometrySpec(
           fillPolygons: <ShapePathPrimitive>[silhouette],
           visibleStrokes: <ShapePathPrimitive>[
@@ -297,10 +296,12 @@ abstract final class ShapeGeometry {
         final br = Vec2(right, bottom - h * 0.22);
         final fl = Vec2(left, bottom);
         final fr = Vec2(right - w * 0.22, bottom);
-        final silhouette = ShapePathPrimitive(
-          <Vec2>[apex, br, fr, fl],
-          closed: true,
-        );
+        final silhouette = ShapePathPrimitive(<Vec2>[
+          apex,
+          br,
+          fr,
+          fl,
+        ], closed: true);
         return ShapeGeometrySpec(
           fillPolygons: <ShapePathPrimitive>[silhouette],
           visibleStrokes: <ShapePathPrimitive>[
@@ -324,10 +325,13 @@ abstract final class ShapeGeometry {
         final bt = Vec2(ft.x + dx, top);
         final bl = Vec2(fl.x + dx, bottom - dy);
         final br = Vec2(right, bottom - dy);
-        final silhouette = ShapePathPrimitive(
-          <Vec2>[fl, ft, bt, br, fr],
-          closed: true,
-        );
+        final silhouette = ShapePathPrimitive(<Vec2>[
+          fl,
+          ft,
+          bt,
+          br,
+          fr,
+        ], closed: true);
         return ShapeGeometrySpec(
           fillPolygons: <ShapePathPrimitive>[silhouette],
           visibleStrokes: <ShapePathPrimitive>[
@@ -362,17 +366,36 @@ abstract final class ShapeGeometry {
         final ey = h * 0.15;
         final baseY = bottom - ey;
         final apex = Vec2(cx, top);
-        final frontArc = _ellipseArc(cx, baseY, rx, ey, 0.0, math.pi, steps: 24);
-        final backArc =
-            _ellipseArc(cx, baseY, rx, ey, math.pi, math.pi * 2.0, steps: 24);
-        final silhouette = ShapePathPrimitive(
-          <Vec2>[apex, ...frontArc],
-          closed: true,
+        final frontArc = _ellipseArc(
+          cx,
+          baseY,
+          rx,
+          ey,
+          0.0,
+          math.pi,
+          steps: 24,
         );
+        final backArc = _ellipseArc(
+          cx,
+          baseY,
+          rx,
+          ey,
+          math.pi,
+          math.pi * 2.0,
+          steps: 24,
+        );
+        final silhouette = ShapePathPrimitive(<Vec2>[
+          apex,
+          ...frontArc,
+        ], closed: true);
         return ShapeGeometrySpec(
           fillPolygons: <ShapePathPrimitive>[silhouette],
           visibleStrokes: <ShapePathPrimitive>[
-            ShapePathPrimitive(<Vec2>[Vec2(left, baseY), apex, Vec2(right, baseY)]),
+            ShapePathPrimitive(<Vec2>[
+              Vec2(left, baseY),
+              apex,
+              Vec2(right, baseY),
+            ]),
             ShapePathPrimitive(frontArc),
           ],
           hiddenStrokes: <ShapePathPrimitive>[ShapePathPrimitive(backArc)],
@@ -382,17 +405,38 @@ abstract final class ShapeGeometry {
         final ey = h * 0.14;
         final topY = top + ey;
         final botY = bottom - ey;
-        final topOval =
-            _ellipseArc(cx, topY, rx, ey, 0.0, math.pi * 2.0, steps: 36);
-        final botFront = _ellipseArc(cx, botY, rx, ey, 0.0, math.pi, steps: 24);
-        final botBack =
-            _ellipseArc(cx, botY, rx, ey, math.pi, math.pi * 2.0, steps: 24);
-        final topBack =
-            _ellipseArc(cx, topY, rx, ey, math.pi, math.pi * 2.0, steps: 24);
-        final silhouette = ShapePathPrimitive(
-          <Vec2>[...topBack, ...botFront],
-          closed: true,
+        final topOval = _ellipseArc(
+          cx,
+          topY,
+          rx,
+          ey,
+          0.0,
+          math.pi * 2.0,
+          steps: 36,
         );
+        final botFront = _ellipseArc(cx, botY, rx, ey, 0.0, math.pi, steps: 24);
+        final botBack = _ellipseArc(
+          cx,
+          botY,
+          rx,
+          ey,
+          math.pi,
+          math.pi * 2.0,
+          steps: 24,
+        );
+        final topBack = _ellipseArc(
+          cx,
+          topY,
+          rx,
+          ey,
+          math.pi,
+          math.pi * 2.0,
+          steps: 24,
+        );
+        final silhouette = ShapePathPrimitive(<Vec2>[
+          ...topBack,
+          ...botFront,
+        ], closed: true);
         return ShapeGeometrySpec(
           fillPolygons: <ShapePathPrimitive>[silhouette],
           visibleStrokes: <ShapePathPrimitive>[
@@ -410,8 +454,15 @@ abstract final class ShapeGeometry {
         final botY = bottom - ey;
         final innerRx = rx * 0.46;
         final innerEy = ey * 0.46;
-        final topOuter =
-            _ellipseArc(cx, topY, rx, ey, 0.0, math.pi * 2.0, steps: 36);
+        final topOuter = _ellipseArc(
+          cx,
+          topY,
+          rx,
+          ey,
+          0.0,
+          math.pi * 2.0,
+          steps: 36,
+        );
         final topInner = _ellipseArc(
           cx,
           topY,
@@ -422,8 +473,15 @@ abstract final class ShapeGeometry {
           steps: 28,
         );
         final botFront = _ellipseArc(cx, botY, rx, ey, 0.0, math.pi, steps: 24);
-        final botBack =
-            _ellipseArc(cx, botY, rx, ey, math.pi, math.pi * 2.0, steps: 24);
+        final botBack = _ellipseArc(
+          cx,
+          botY,
+          rx,
+          ey,
+          math.pi,
+          math.pi * 2.0,
+          steps: 24,
+        );
         final botInner = _ellipseArc(
           cx,
           botY,
@@ -433,12 +491,19 @@ abstract final class ShapeGeometry {
           math.pi * 2.0,
           steps: 24,
         );
-        final topBack =
-            _ellipseArc(cx, topY, rx, ey, math.pi, math.pi * 2.0, steps: 24);
-        final silhouette = ShapePathPrimitive(
-          <Vec2>[...topBack, ...botFront],
-          closed: true,
+        final topBack = _ellipseArc(
+          cx,
+          topY,
+          rx,
+          ey,
+          math.pi,
+          math.pi * 2.0,
+          steps: 24,
         );
+        final silhouette = ShapePathPrimitive(<Vec2>[
+          ...topBack,
+          ...botFront,
+        ], closed: true);
         return ShapeGeometrySpec(
           fillPolygons: <ShapePathPrimitive>[silhouette],
           visibleStrokes: <ShapePathPrimitive>[
@@ -451,12 +516,14 @@ abstract final class ShapeGeometry {
           hiddenStrokes: <ShapePathPrimitive>[
             ShapePathPrimitive(botBack),
             ShapePathPrimitive(botInner, closed: true),
-            ShapePathPrimitive(
-              <Vec2>[Vec2(cx - innerRx, topY), Vec2(cx - innerRx, botY)],
-            ),
-            ShapePathPrimitive(
-              <Vec2>[Vec2(cx + innerRx, topY), Vec2(cx + innerRx, botY)],
-            ),
+            ShapePathPrimitive(<Vec2>[
+              Vec2(cx - innerRx, topY),
+              Vec2(cx - innerRx, botY),
+            ]),
+            ShapePathPrimitive(<Vec2>[
+              Vec2(cx + innerRx, topY),
+              Vec2(cx + innerRx, botY),
+            ]),
           ],
         );
 
@@ -470,13 +537,28 @@ abstract final class ShapeGeometry {
           final u = -1.0 + 2.0 * (i / steps);
           arch.add(Vec2(cx + u * rx, baseY - (1.0 - u * u) * domeH));
         }
-        final botFront = _ellipseArc(cx, baseY, rx, ey, 0.0, math.pi, steps: 24);
-        final botBack =
-            _ellipseArc(cx, baseY, rx, ey, math.pi, math.pi * 2.0, steps: 24);
-        final silhouette = ShapePathPrimitive(
-          <Vec2>[...arch, ...botFront],
-          closed: true,
+        final botFront = _ellipseArc(
+          cx,
+          baseY,
+          rx,
+          ey,
+          0.0,
+          math.pi,
+          steps: 24,
         );
+        final botBack = _ellipseArc(
+          cx,
+          baseY,
+          rx,
+          ey,
+          math.pi,
+          math.pi * 2.0,
+          steps: 24,
+        );
+        final silhouette = ShapePathPrimitive(<Vec2>[
+          ...arch,
+          ...botFront,
+        ], closed: true);
         return ShapeGeometrySpec(
           fillPolygons: <ShapePathPrimitive>[silhouette],
           visibleStrokes: <ShapePathPrimitive>[
@@ -510,19 +592,40 @@ abstract final class ShapeGeometry {
           math.pi * 2.0,
           steps: 20,
         );
-        final botFront = _ellipseArc(cx, botY, rx, botEy, 0.0, math.pi, steps: 24);
-        final botBack =
-            _ellipseArc(cx, botY, rx, botEy, math.pi, math.pi * 2.0, steps: 24);
-        final silhouette = ShapePathPrimitive(
-          <Vec2>[...topBack, ...botFront],
-          closed: true,
+        final botFront = _ellipseArc(
+          cx,
+          botY,
+          rx,
+          botEy,
+          0.0,
+          math.pi,
+          steps: 24,
         );
+        final botBack = _ellipseArc(
+          cx,
+          botY,
+          rx,
+          botEy,
+          math.pi,
+          math.pi * 2.0,
+          steps: 24,
+        );
+        final silhouette = ShapePathPrimitive(<Vec2>[
+          ...topBack,
+          ...botFront,
+        ], closed: true);
         return ShapeGeometrySpec(
           fillPolygons: <ShapePathPrimitive>[silhouette],
           visibleStrokes: <ShapePathPrimitive>[
             ShapePathPrimitive(topOval, closed: true),
-            ShapePathPrimitive(<Vec2>[Vec2(cx - topRx, topY), Vec2(left, botY)]),
-            ShapePathPrimitive(<Vec2>[Vec2(cx + topRx, topY), Vec2(right, botY)]),
+            ShapePathPrimitive(<Vec2>[
+              Vec2(cx - topRx, topY),
+              Vec2(left, botY),
+            ]),
+            ShapePathPrimitive(<Vec2>[
+              Vec2(cx + topRx, topY),
+              Vec2(right, botY),
+            ]),
             ShapePathPrimitive(botFront),
           ],
           hiddenStrokes: <ShapePathPrimitive>[ShapePathPrimitive(botBack)],
@@ -550,14 +653,13 @@ abstract final class ShapeGeometry {
     double startRad,
     double endRad, {
     int steps = 24,
-  }) =>
-      <Vec2>[
-        for (var i = 0; i <= steps; i++)
-          Vec2(
-            cx + math.cos(startRad + (endRad - startRad) * (i / steps)) * rx,
-            cy + math.sin(startRad + (endRad - startRad) * (i / steps)) * ry,
-          ),
-      ];
+  }) => <Vec2>[
+    for (var i = 0; i <= steps; i++)
+      Vec2(
+        cx + math.cos(startRad + (endRad - startRad) * (i / steps)) * rx,
+        cy + math.sin(startRad + (endRad - startRad) * (i / steps)) * ry,
+      ),
+  ];
 
   static List<Vec2> _regularPolygon(
     double cx,
@@ -566,14 +668,13 @@ abstract final class ShapeGeometry {
     double ry, {
     required int sides,
     required double startAngle,
-  }) =>
-      <Vec2>[
-        for (var i = 0; i < sides; i++)
-          Vec2(
-            cx + math.cos(startAngle + (2.0 * math.pi * i) / sides) * rx,
-            cy + math.sin(startAngle + (2.0 * math.pi * i) / sides) * ry,
-          ),
-      ];
+  }) => <Vec2>[
+    for (var i = 0; i < sides; i++)
+      Vec2(
+        cx + math.cos(startAngle + (2.0 * math.pi * i) / sides) * rx,
+        cy + math.sin(startAngle + (2.0 * math.pi * i) / sides) * ry,
+      ),
+  ];
 
   static List<Vec2> _roundedRectPoints({
     required double left,
@@ -594,10 +695,42 @@ abstract final class ShapeGeometry {
     }
     const arcSteps = 6;
     return <Vec2>[
-      ..._ellipseArc(right - r, top + r, r, r, -math.pi * 0.5, 0.0, steps: arcSteps),
-      ..._ellipseArc(right - r, bottom - r, r, r, 0.0, math.pi * 0.5, steps: arcSteps),
-      ..._ellipseArc(left + r, bottom - r, r, r, math.pi * 0.5, math.pi, steps: arcSteps),
-      ..._ellipseArc(left + r, top + r, r, r, math.pi, math.pi * 1.5, steps: arcSteps),
+      ..._ellipseArc(
+        right - r,
+        top + r,
+        r,
+        r,
+        -math.pi * 0.5,
+        0.0,
+        steps: arcSteps,
+      ),
+      ..._ellipseArc(
+        right - r,
+        bottom - r,
+        r,
+        r,
+        0.0,
+        math.pi * 0.5,
+        steps: arcSteps,
+      ),
+      ..._ellipseArc(
+        left + r,
+        bottom - r,
+        r,
+        r,
+        math.pi * 0.5,
+        math.pi,
+        steps: arcSteps,
+      ),
+      ..._ellipseArc(
+        left + r,
+        top + r,
+        r,
+        r,
+        math.pi,
+        math.pi * 1.5,
+        steps: arcSteps,
+      ),
     ];
   }
 }

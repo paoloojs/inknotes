@@ -13,10 +13,7 @@ import 'local_database.dart' as db;
 import 'page_storage_service.dart';
 
 /// Category of a missing file referenced by a SQLite library record.
-enum MissingFileKind {
-  pageInk,
-  sourcePdf,
-}
+enum MissingFileKind { pageInk, sourcePdf }
 
 /// A SQLite record whose expected on-disk file is missing.
 final class MissingFileIssue {
@@ -197,15 +194,14 @@ final class LibraryIntegrityService {
     LocalLogService? logService,
     DateTime Function()? clock,
     int maxInkDecompressedBytes = InkBinaryCodec.maxDecompressedBytes,
-  }) =>
-      LibraryIntegrityService(
-        database: repository.database,
-        directories: repository.storage.directories,
-        storage: repository.storage,
-        logService: logService,
-        clock: clock,
-        maxInkDecompressedBytes: maxInkDecompressedBytes,
-      );
+  }) => LibraryIntegrityService(
+    database: repository.database,
+    directories: repository.storage.directories,
+    storage: repository.storage,
+    logService: logService,
+    clock: clock,
+    maxInkDecompressedBytes: maxInkDecompressedBytes,
+  );
 
   final db.LocalDatabase _database;
   final AppDirectories _directories;
@@ -314,8 +310,10 @@ final class LibraryIntegrityService {
       }
 
       // Register sibling `.json` sidecar (and any image assets it references).
-      final sidecarRel =
-          PageStorageService.relativeSidecarPath(page.notebookId, page.id);
+      final sidecarRel = PageStorageService.relativeSidecarPath(
+        page.notebookId,
+        page.id,
+      );
       final sidecarFile = await _registerRelativePath(
         sidecarRel,
         referencedPathKeys,
@@ -330,10 +328,12 @@ final class LibraryIntegrityService {
 
     missingFiles.sort((a, b) => a.relativePath.compareTo(b.relativePath));
     orphanFiles.sort((a, b) => a.relativePath.compareTo(b.relativePath));
-    recoverableCorruptPages
-        .sort((a, b) => a.inkFileRelPath.compareTo(b.inkFileRelPath));
-    unrecoverableCorruptPages
-        .sort((a, b) => a.inkFileRelPath.compareTo(b.inkFileRelPath));
+    recoverableCorruptPages.sort(
+      (a, b) => a.inkFileRelPath.compareTo(b.inkFileRelPath),
+    );
+    unrecoverableCorruptPages.sort(
+      (a, b) => a.inkFileRelPath.compareTo(b.inkFileRelPath),
+    );
 
     final report = LibraryIntegrityReport(
       scannedAt: scannedAt,
@@ -342,10 +342,12 @@ final class LibraryIntegrityService {
       checkedPages: pages.length,
       missingFiles: List<MissingFileIssue>.unmodifiable(missingFiles),
       orphanFiles: List<OrphanFileIssue>.unmodifiable(orphanFiles),
-      recoverableCorruptPages:
-          List<CorruptPageIssue>.unmodifiable(recoverableCorruptPages),
-      unrecoverableCorruptPages:
-          List<CorruptPageIssue>.unmodifiable(unrecoverableCorruptPages),
+      recoverableCorruptPages: List<CorruptPageIssue>.unmodifiable(
+        recoverableCorruptPages,
+      ),
+      unrecoverableCorruptPages: List<CorruptPageIssue>.unmodifiable(
+        unrecoverableCorruptPages,
+      ),
     );
 
     _log(
@@ -411,9 +413,7 @@ final class LibraryIntegrityService {
               reason: 'Backup validation failed during restore',
             ),
           );
-          errors.add(
-            'Could not restore ${issue.inkFileRelPath} from backup.',
-          );
+          errors.add('Could not restore ${issue.inkFileRelPath} from backup.');
         }
       } catch (e) {
         remainingUnrecoverable.add(issue);
@@ -434,8 +434,9 @@ final class LibraryIntegrityService {
           final source = File(orphan.absolutePath);
           if (!await source.exists()) continue;
 
-          final normalizedRel =
-              AppDirectories.normalizeRelativePath(orphan.relativePath);
+          final normalizedRel = AppDirectories.normalizeRelativePath(
+            orphan.relativePath,
+          );
           final destPath = p.joinAll(<String>[
             batchDir.path,
             ...p.posix.split(normalizedRel),
@@ -466,10 +467,12 @@ final class LibraryIntegrityService {
     final result = LibraryIntegrityRepairResult(
       repairedAt: repairedAt,
       restoredPages: List<RestoredPageRecord>.unmodifiable(restoredPages),
-      quarantinedOrphans:
-          List<QuarantinedOrphanRecord>.unmodifiable(quarantinedOrphans),
-      quarantineDirectoryPath:
-          quarantinedOrphans.isEmpty ? null : quarantineDirPath,
+      quarantinedOrphans: List<QuarantinedOrphanRecord>.unmodifiable(
+        quarantinedOrphans,
+      ),
+      quarantineDirectoryPath: quarantinedOrphans.isEmpty
+          ? null
+          : quarantineDirPath,
       unresolvedMissingFiles: List<MissingFileIssue>.unmodifiable(
         activeReport.missingFiles,
       ),
@@ -538,8 +541,10 @@ final class LibraryIntegrityService {
     }
 
     final orphans = <OrphanFileIssue>[];
-    await for (final entity
-        in notebooksDir.list(recursive: true, followLinks: false)) {
+    await for (final entity in notebooksDir.list(
+      recursive: true,
+      followLinks: false,
+    )) {
       if (entity is! File) continue;
 
       final key = _pathKey(entity.path);
@@ -576,10 +581,7 @@ final class LibraryIntegrityService {
     return orphans;
   }
 
-  bool _isLegitimateCompanion(
-    String filePath,
-    Set<String> referencedPathKeys,
-  ) {
+  bool _isLegitimateCompanion(String filePath, Set<String> referencedPathKeys) {
     final lower = filePath.toLowerCase();
 
     // Companion `.bak` (e.g. `<page>.ink.bak`, `source.pdf.bak`).
@@ -647,7 +649,8 @@ final class LibraryIntegrityService {
   ) async {
     final utc = now.toUtc();
     String two(int n) => n.toString().padLeft(2, '0');
-    final stamp = '${utc.year}${two(utc.month)}${two(utc.day)}_'
+    final stamp =
+        '${utc.year}${two(utc.month)}${two(utc.day)}_'
         '${two(utc.hour)}${two(utc.minute)}${two(utc.second)}_'
         '${utc.millisecond.toString().padLeft(3, '0')}';
     var dir = Directory(p.join(root.path, 'quarantine', 'orphans_$stamp'));
@@ -701,10 +704,10 @@ final class _InkValidationResult {
   const _InkValidationResult.valid() : this._(isValid: true);
 
   const _InkValidationResult.invalid(String reason)
-      : this._(isValid: false, reason: reason);
+    : this._(isValid: false, reason: reason);
 
   const _InkValidationResult.payloadTooLarge(String reason)
-      : this._(isValid: false, isPayloadTooLarge: true, reason: reason);
+    : this._(isValid: false, isPayloadTooLarge: true, reason: reason);
 
   final bool isValid;
   final bool isPayloadTooLarge;
@@ -712,10 +715,7 @@ final class _InkValidationResult {
 }
 
 void _validateInkIsolate(({Uint8List compressed, int maxBytes}) args) {
-  InkBinaryCodec.decodeZlib(
-    args.compressed,
-    maxBytes: args.maxBytes,
-  );
+  InkBinaryCodec.decodeZlib(args.compressed, maxBytes: args.maxBytes);
 }
 
 Future<void> _runValidateInkBytes(

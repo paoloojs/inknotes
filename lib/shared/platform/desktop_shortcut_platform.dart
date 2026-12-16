@@ -4,15 +4,13 @@ import 'package:flutter/foundation.dart';
 /// primary (`windows`, `linux`, `macos`), and `false` on mobile/tablet touch
 /// platforms (`android`, `iOS`, `fuchsia`).
 bool isDesktopShortcutPlatform(TargetPlatform platform) => switch (platform) {
-      TargetPlatform.windows ||
-      TargetPlatform.linux ||
-      TargetPlatform.macOS =>
-        true,
-      TargetPlatform.android ||
-      TargetPlatform.iOS ||
-      TargetPlatform.fuchsia =>
-        false,
-    };
+  TargetPlatform.windows ||
+  TargetPlatform.linux ||
+  TargetPlatform.macOS => true,
+  TargetPlatform.android ||
+  TargetPlatform.iOS ||
+  TargetPlatform.fuchsia => false,
+};
 
 final RegExp _desktopShortcutSuffixPattern = RegExp(
   r'\s*\((?:'

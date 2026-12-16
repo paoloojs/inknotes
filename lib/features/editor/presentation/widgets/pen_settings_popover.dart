@@ -33,13 +33,7 @@ class PenSettingsPopover extends StatelessWidget {
     (mode: EditorActiveMode.pencil, icon: Icons.create_outlined),
   ];
 
-  static const List<double> _widthPresets = <double>[
-    1.5,
-    3.0,
-    5.0,
-    8.0,
-    14.0,
-  ];
+  static const List<double> _widthPresets = <double>[1.5, 3.0, 5.0, 8.0, 14.0];
 
   Future<void> _openColorPicker(
     BuildContext context, {
@@ -66,7 +60,10 @@ class PenSettingsPopover extends StatelessWidget {
     final activeSlot = state.activePenSlot;
     final previewStyle = state.toStrokeStyle(overrideMode: activePen);
 
-    final maxWidth = (MediaQuery.sizeOf(context).width - 24).clamp(240.0, 420.0);
+    final maxWidth = (MediaQuery.sizeOf(context).width - 24).clamp(
+      240.0,
+      420.0,
+    );
 
     return Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -169,7 +166,8 @@ class PenSettingsPopover extends StatelessWidget {
                           icon: _penTypes[i].icon,
                           name: localizedPenLabel(l10n, _penTypes[i].mode),
                           selected: activePen == _penTypes[i].mode,
-                          onTap: () => notifier.selectPenType(_penTypes[i].mode),
+                          onTap: () =>
+                              notifier.selectPenType(_penTypes[i].mode),
                         ),
                       ),
                     ],
@@ -274,7 +272,8 @@ class PenSettingsPopover extends StatelessWidget {
                           widthPt: _widthPresets[i],
                           selected:
                               (state.penWidth - _widthPresets[i]).abs() < 0.25,
-                          onTap: () => notifier.setStrokeWidth(_widthPresets[i]),
+                          onTap: () =>
+                              notifier.setStrokeWidth(_widthPresets[i]),
                         ),
                       ),
                     ],
@@ -359,7 +358,8 @@ class PenSettingsPopover extends StatelessWidget {
                       _PenColorSwatch(
                         key: Key('pen_color_${argb.toRadixString(16)}'),
                         argb: argb,
-                        selected: !state.penColorFollowsTheme &&
+                        selected:
+                            !state.penColorFollowsTheme &&
                             state.penColorArgb == argb,
                         onTap: () => notifier.setColor(argb),
                       ),
@@ -372,7 +372,8 @@ class PenSettingsPopover extends StatelessWidget {
                             'pen_custom_color_${customArgb.toRadixString(16)}',
                           ),
                           argb: customArgb,
-                          selected: !state.penColorFollowsTheme &&
+                          selected:
+                              !state.penColorFollowsTheme &&
                               state.penColorArgb == customArgb,
                           onTap: () => notifier.setColor(customArgb),
                           onLongPress: () =>
@@ -515,20 +516,15 @@ class _LiveStrokePreviewPainter extends CustomPainter {
       final wave = 0.5 + 0.45 * math.sin(t * math.pi * 2.5 - 0.35);
       final pressure = (0.14 + 0.84 * env * wave).clamp(0.10, 0.98);
       points.add(
-        StrokePoint(
-          x: x,
-          y: y,
-          pressure: pressure,
-          timestampMicros: i * 11000,
-        ),
+        StrokePoint(x: x, y: y, pressure: pressure, timestampMicros: i * 11000),
       );
     }
 
     final previewStyle = style.colorFollowsTheme
         ? style
         : (style.colorArgb == 0xFF1A1D24
-            ? style.copyWith(colorArgb: 0xFFF1F5F9)
-            : style);
+              ? style.copyWith(colorArgb: 0xFFF1F5F9)
+              : style);
 
     StrokeRenderer.drawRawStroke(
       canvas,
@@ -570,8 +566,9 @@ class _PenTypeCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(11),
             border: Border.all(
-              color:
-                  selected ? const Color(0xFF60A5FA) : const Color(0xFF2F3A4E),
+              color: selected
+                  ? const Color(0xFF60A5FA)
+                  : const Color(0xFF2F3A4E),
             ),
           ),
           child: Column(
@@ -636,10 +633,7 @@ class _SegmentedLineOption extends StatelessWidget {
               width: 22,
               height: 10,
               child: CustomPaint(
-                painter: _LineStyleIconPainter(
-                  lineType: lineType,
-                  color: fg,
-                ),
+                painter: _LineStyleIconPainter(lineType: lineType, color: fg),
               ),
             ),
             const SizedBox(width: 5),
@@ -663,10 +657,7 @@ class _SegmentedLineOption extends StatelessWidget {
 }
 
 class _LineStyleIconPainter extends CustomPainter {
-  const _LineStyleIconPainter({
-    required this.lineType,
-    required this.color,
-  });
+  const _LineStyleIconPainter({required this.lineType, required this.color});
 
   final StrokeLineType lineType;
   final Color color;
@@ -728,8 +719,9 @@ class _WidthPresetChip extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color:
-                  selected ? const Color(0xFF60A5FA) : const Color(0xFF2F3A4E),
+              color: selected
+                  ? const Color(0xFF60A5FA)
+                  : const Color(0xFF2F3A4E),
             ),
           ),
           child: FittedBox(

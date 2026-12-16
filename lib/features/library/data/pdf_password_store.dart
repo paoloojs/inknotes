@@ -103,8 +103,8 @@ final class PdfPasswordStore {
 
     final resolvedTitle =
         (documentTitle != null && documentTitle.trim().isNotEmpty)
-            ? documentTitle.trim()
-            : _extractDisplayName(filePath);
+        ? documentTitle.trim()
+        : _extractDisplayName(filePath);
 
     return () async {
       if (hasSubmittedAttempt) {

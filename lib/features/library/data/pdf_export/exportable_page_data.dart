@@ -30,19 +30,18 @@ final class ExportablePageData {
   factory ExportablePageData.fromSession(
     EditorPageSession session, {
     Map<String, Uint8List> imageBytesByObjectId = const <String, Uint8List>{},
-  }) =>
-      ExportablePageData(
-        widthPt: session.width,
-        heightPt: session.height,
-        style: session.style,
-        strokes: session.canvasController.document.strokes,
-        objects: List<PageObject>.unmodifiable(session.objects),
-        imageBytesByObjectId: imageBytesByObjectId,
-        rotationQuarterTurns: session.rotationQuarterTurns,
-        pdfDocument: session.pdfDocument,
-        pdfPageNumber: session.pdfPageNumber,
-        isWhiteboard: session.isWhiteboard,
-      );
+  }) => ExportablePageData(
+    widthPt: session.width,
+    heightPt: session.height,
+    style: session.style,
+    strokes: session.canvasController.document.strokes,
+    objects: List<PageObject>.unmodifiable(session.objects),
+    imageBytesByObjectId: imageBytesByObjectId,
+    rotationQuarterTurns: session.rotationQuarterTurns,
+    pdfDocument: session.pdfDocument,
+    pdfPageNumber: session.pdfPageNumber,
+    isWhiteboard: session.isWhiteboard,
+  );
 
   /// Computes the tight axis-aligned bounding box of all non-empty [strokes]
   /// and [objects] (supporting arbitrary negative and positive coordinates),
@@ -50,8 +49,7 @@ final class ExportablePageData {
   static Rect2D? computeContentBounds({
     required Iterable<Stroke> strokes,
     required Iterable<PageObject> objects,
-  }) =>
-      computePdfContentBounds(strokes: strokes, objects: objects);
+  }) => computePdfContentBounds(strokes: strokes, objects: objects);
 
   /// Loads raw image bytes for every [ImagePageObject] in [objects] using
   /// [resolveImageFile] so vector PDF exports from both the Editor and the

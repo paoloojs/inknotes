@@ -16,11 +16,7 @@ import '../shared/theme/app_theme.dart';
 import '../shared/theme/theme_provider.dart';
 
 class InkNotesApp extends ConsumerStatefulWidget {
-  const InkNotesApp({
-    super.key,
-    this.home,
-    this.localeOverride,
-  });
+  const InkNotesApp({super.key, this.home, this.localeOverride});
 
   /// Optional override for focused widget tests (defaults to [LibraryScreen]).
   final Widget? home;

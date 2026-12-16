@@ -98,56 +98,56 @@ abstract final class LatexCanvasRenderer {
   }) {
     return switch (node) {
       LatexGroupNode group => _layoutGroup(
-          group,
-          fontSize: fontSize,
-          color: color,
-        ),
+        group,
+        fontSize: fontSize,
+        color: color,
+      ),
       LatexTextNode text => _layoutText(
-          text,
-          fontSize: fontSize,
-          color: color,
-          isLeadingInGroup: isLeadingInGroup,
-        ),
+        text,
+        fontSize: fontSize,
+        color: color,
+        isLeadingInGroup: isLeadingInGroup,
+      ),
       LatexFractionNode frac => _layoutFraction(
-          frac,
-          fontSize: fontSize,
-          color: color,
-        ),
+        frac,
+        fontSize: fontSize,
+        color: color,
+      ),
       LatexSqrtNode sqrtNode => _layoutSqrt(
-          sqrtNode,
-          fontSize: fontSize,
-          color: color,
-        ),
+        sqrtNode,
+        fontSize: fontSize,
+        color: color,
+      ),
       LatexScriptNode script => _layoutScript(
-          script,
-          fontSize: fontSize,
-          color: color,
-        ),
+        script,
+        fontSize: fontSize,
+        color: color,
+      ),
       LatexDelimitedNode delim => _layoutDelimited(
-          delim,
-          fontSize: fontSize,
-          color: color,
-        ),
+        delim,
+        fontSize: fontSize,
+        color: color,
+      ),
       LatexSpaceNode space => _SpaceBox(
-          width: math.max(0.0, space.emWidth * fontSize),
-          ascent: fontSize * 0.72,
-          descent: fontSize * 0.22,
-        ),
+        width: math.max(0.0, space.emWidth * fontSize),
+        ascent: fontSize * 0.72,
+        descent: fontSize * 0.22,
+      ),
       LatexMatrixNode matrix => _layoutMatrix(
-          matrix,
-          fontSize: fontSize,
-          color: color,
-        ),
+        matrix,
+        fontSize: fontSize,
+        color: color,
+      ),
       LatexAccentNode accent => _layoutAccent(
-          accent,
-          fontSize: fontSize,
-          color: color,
-        ),
+        accent,
+        fontSize: fontSize,
+        color: color,
+      ),
       LatexBinomNode binom => _layoutBinom(
-          binom,
-          fontSize: fontSize,
-          color: color,
-        ),
+        binom,
+        fontSize: fontSize,
+        color: color,
+      ),
     };
   }
 
@@ -172,8 +172,9 @@ abstract final class LatexCanvasRenderer {
     for (var i = 0; i < group.children.length; i++) {
       final child = group.children[i];
       final prevIsOperator =
-          i > 0 && group.children[i - 1] is LatexTextNode &&
-              (group.children[i - 1] as LatexTextNode).isOperator;
+          i > 0 &&
+          group.children[i - 1] is LatexTextNode &&
+          (group.children[i - 1] as LatexTextNode).isOperator;
       final childBox = _layoutNode(
         child,
         fontSize: fontSize,
@@ -224,8 +225,9 @@ abstract final class LatexCanvasRenderer {
       textDirection: TextDirection.ltr,
     )..layout();
 
-    final rawBaseline =
-        painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+    final rawBaseline = painter.computeDistanceToActualBaseline(
+      TextBaseline.alphabetic,
+    );
     final ascent = rawBaseline.isFinite && rawBaseline > 0.0
         ? rawBaseline
         : painter.height * 0.78;
@@ -277,9 +279,16 @@ abstract final class LatexCanvasRenderer {
     required Color color,
   }) {
     final childSize = math.max(6.0, fontSize * 0.82);
-    final numBox = _layoutNode(node.numerator, fontSize: childSize, color: color);
-    final denBox =
-        _layoutNode(node.denominator, fontSize: childSize, color: color);
+    final numBox = _layoutNode(
+      node.numerator,
+      fontSize: childSize,
+      color: color,
+    );
+    final denBox = _layoutNode(
+      node.denominator,
+      fontSize: childSize,
+      color: color,
+    );
 
     final mathAxis = fontSize * 0.30;
     final barThickness = math.max(1.0, fontSize * 0.06);
@@ -344,8 +353,10 @@ abstract final class LatexCanvasRenderer {
         0.0,
         indexBox.width - (hookLead + hookDrop * 0.45) + fontSize * 0.06,
       );
-      final hookMidAbove =
-          math.max(fontSize * 0.24, (radTopOffset - radBottomOffset) * 0.35);
+      final hookMidAbove = math.max(
+        fontSize * 0.24,
+        (radTopOffset - radBottomOffset) * 0.35,
+      );
       indexBaselineAbove = hookMidAbove + indexBox.descent + fontSize * 0.10;
       final indexTopAbove = indexBaselineAbove + indexBox.ascent;
       if (indexTopAbove > ascent) {
@@ -397,7 +408,10 @@ abstract final class LatexCanvasRenderer {
 
     final gap = fontSize * 0.05;
     var supShift = math.max(baseBox.ascent * 0.56, fontSize * 0.42);
-    var subShift = math.max(baseBox.descent * 0.50 + fontSize * 0.22, fontSize * 0.24);
+    var subShift = math.max(
+      baseBox.descent * 0.50 + fontSize * 0.22,
+      fontSize * 0.24,
+    );
 
     // Ensure simultaneous superscript and subscript never overlap vertically.
     if (supBox != null && subBox != null) {
@@ -441,7 +455,8 @@ abstract final class LatexCanvasRenderer {
     required Color color,
   }) {
     final baseNode = node.base;
-    final isLargeOp = baseNode is LatexTextNode &&
+    final isLargeOp =
+        baseNode is LatexTextNode &&
         _largeOperatorChars.contains(baseNode.text);
     final baseFontSize = isLargeOp ? fontSize * 1.38 : fontSize;
     final baseBox = baseNode is LatexTextNode
@@ -469,10 +484,12 @@ abstract final class LatexCanvasRenderer {
     final baseBottomBelow = baseBox.descent + baseDrop;
 
     final limitGap = math.max(1.5, fontSize * (isLargeOp ? 0.06 : 0.08));
-    final supShift =
-        supBox != null ? baseTopAbove + limitGap + supBox.descent : 0.0;
-    final subShift =
-        subBox != null ? baseBottomBelow + limitGap + subBox.ascent : 0.0;
+    final supShift = supBox != null
+        ? baseTopAbove + limitGap + supBox.descent
+        : 0.0;
+    final subShift = subBox != null
+        ? baseBottomBelow + limitGap + subBox.ascent
+        : 0.0;
 
     final ascent = supBox != null
         ? supShift + supBox.ascent
@@ -523,7 +540,8 @@ abstract final class LatexCanvasRenderer {
 
     final colGap = node.kind.isCases ? fontSize * 0.90 : fontSize * 0.65;
     final rowGap = math.max(3.0, fontSize * 0.24);
-    final hasDelims = node.kind.leftDelimiter.isNotEmpty ||
+    final hasDelims =
+        node.kind.leftDelimiter.isNotEmpty ||
         node.kind.rightDelimiter.isNotEmpty;
 
     final List<double> colWidths;
@@ -553,7 +571,8 @@ abstract final class LatexCanvasRenderer {
         }
       }
 
-      contentW = colWidths.fold(0.0, (a, b) => a + b) +
+      contentW =
+          colWidths.fold(0.0, (a, b) => a + b) +
           colGap * math.max(0, colCount - 1);
       if (contentW <= 0.0 && hasDelims) {
         contentW = fontSize * 0.36;
@@ -604,7 +623,8 @@ abstract final class LatexCanvasRenderer {
       outerPad: outerPad,
       topExtent: topExtent,
       bottomExtent: bottomExtent,
-      width: outerPad + leftW + leftGap + contentW + rightGap + rightW + outerPad,
+      width:
+          outerPad + leftW + leftGap + contentW + rightGap + rightW + outerPad,
       ascent: topExtent,
       descent: bottomExtent,
     );
@@ -649,8 +669,11 @@ abstract final class LatexCanvasRenderer {
   }) {
     final childSize = math.max(6.0, fontSize * 0.82);
     final topBox = _layoutNode(node.top, fontSize: childSize, color: color);
-    final bottomBox =
-        _layoutNode(node.bottom, fontSize: childSize, color: color);
+    final bottomBox = _layoutNode(
+      node.bottom,
+      fontSize: childSize,
+      color: color,
+    );
 
     final mathAxis = fontSize * 0.30;
     final gap = math.max(2.5, fontSize * 0.22);
@@ -660,9 +683,14 @@ abstract final class LatexCanvasRenderer {
 
     final padY = fontSize * 0.10;
     final rawTopAbove = topShiftUp + topBox.ascent + padY;
-    final rawBottomBelow =
-        math.max(fontSize * 0.26, bottomShiftDown + bottomBox.descent + padY);
-    final halfSpan = math.max(rawTopAbove - mathAxis, rawBottomBelow + mathAxis);
+    final rawBottomBelow = math.max(
+      fontSize * 0.26,
+      bottomShiftDown + bottomBox.descent + padY,
+    );
+    final halfSpan = math.max(
+      rawTopAbove - mathAxis,
+      rawBottomBelow + mathAxis,
+    );
     final topExtent = halfSpan + mathAxis;
     final bottomExtent = math.max(fontSize * 0.22, halfSpan - mathAxis);
     final delimHeight = topExtent + bottomExtent;
@@ -671,8 +699,10 @@ abstract final class LatexCanvasRenderer {
     final rightW = _delimiterWidth(')', fontSize, delimHeight);
     final innerGap = fontSize * 0.10;
     final outerPad = fontSize * 0.05;
-    final innerW =
-        math.max(math.max(topBox.width, bottomBox.width), fontSize * 0.35);
+    final innerW = math.max(
+      math.max(topBox.width, bottomBox.width),
+      fontSize * 0.35,
+    );
 
     return _BinomBox(
       top: topBox,
@@ -688,7 +718,8 @@ abstract final class LatexCanvasRenderer {
       outerPad: outerPad,
       topExtent: topExtent,
       bottomExtent: bottomExtent,
-      width: outerPad + leftW + innerGap + innerW + innerGap + rightW + outerPad,
+      width:
+          outerPad + leftW + innerGap + innerW + innerGap + rightW + outerPad,
       ascent: topExtent,
       descent: bottomExtent,
     );
@@ -947,7 +978,8 @@ final class _SqrtBox extends _MathBox {
     final rx = baselineOrigin.dx + indexExtraLeft;
     final topY = baselineOrigin.dy - radTopOffset;
     final bottomY = baselineOrigin.dy + radBottomOffset;
-    final midY = baselineOrigin.dy -
+    final midY =
+        baselineOrigin.dy -
         math.max(fontSize * 0.24, (radTopOffset - radBottomOffset) * 0.35);
 
     final path = Path()
@@ -1314,8 +1346,7 @@ final class _MatrixBox extends _MathBox {
       var colX = contentLeft;
       for (var c = 0; c < row.length; c++) {
         final cell = row[c];
-        final cellX =
-            isCases ? colX : colX + (colWidths[c] - cell.width) * 0.5;
+        final cellX = isCases ? colX : colX + (colWidths[c] - cell.width) * 0.5;
         cell.paint(canvas, Offset(cellX, rowBaselineY));
         colX += colWidths[c] + colGap;
       }

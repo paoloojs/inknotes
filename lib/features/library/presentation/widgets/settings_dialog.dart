@@ -37,7 +37,7 @@ class SettingsDialog extends ConsumerStatefulWidget {
   final Future<bool> Function(Uri url)? onLaunchReleaseUrl;
   final LocalLogService? logService;
   final Future<String?> Function(Uint8List bytes, String suggestedFileName)?
-      onExportLogs;
+  onExportLogs;
   final LibraryIntegrityService? integrityService;
 
   @override
@@ -163,7 +163,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   }
 
   Future<void> _handleOpenReleaseUrl(Uri url) async {
-    final launcher = widget.onLaunchReleaseUrl ??
+    final launcher =
+        widget.onLaunchReleaseUrl ??
         ((uri) => launchUrl(uri, mode: LaunchMode.externalApplication));
     try {
       await launcher(url);
@@ -346,9 +347,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                       key: const Key('language_option_system'),
                       label: l10n.settingsLanguageSystem,
                       selected: currentLang == AppLanguage.system,
-                      onTap: () => editorNotifier.setLanguage(
-                        AppLanguage.system,
-                      ),
+                      onTap: () =>
+                          editorNotifier.setLanguage(AppLanguage.system),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -418,7 +418,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                     child: _OptionChip(
                       key: const Key('settings_stylus_side_button_eraser'),
                       label: l10n.settingsStylusSideButtonEraser,
-                      selected: stylusSideButtonAction ==
+                      selected:
+                          stylusSideButtonAction ==
                           StylusSideButtonAction.eraser,
                       onTap: () => editorNotifier.setStylusSideButtonAction(
                         StylusSideButtonAction.eraser,
@@ -430,7 +431,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                     child: _OptionChip(
                       key: const Key('settings_stylus_side_button_lasso'),
                       label: l10n.settingsStylusSideButtonLasso,
-                      selected: stylusSideButtonAction ==
+                      selected:
+                          stylusSideButtonAction ==
                           StylusSideButtonAction.lasso,
                       onTap: () => editorNotifier.setStylusSideButtonAction(
                         StylusSideButtonAction.lasso,
@@ -482,8 +484,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                         ? l10n.settingsPalmCooldownOff
                         : l10n.settingsPalmCooldownMsValue(ms);
                   },
-                  onChanged: (v) =>
-                      editorNotifier.setPalmCooldownMs(v.round()),
+                  onChanged: (v) => editorNotifier.setPalmCooldownMs(v.round()),
                 ),
               ),
               Text(
@@ -835,8 +836,8 @@ class _ThemeOptionTile extends StatelessWidget {
                   color: selected
                       ? const Color(0xFF60A5FA)
                       : (isDark
-                          ? const Color(0xFF94A3B8)
-                          : const Color(0xFF475569)),
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF475569)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -954,11 +955,13 @@ class _UpdateStatusBanner extends StatelessWidget {
         );
       case UpdateCheckStatus.updateAvailable:
         final bg = isDark ? const Color(0xFF132238) : const Color(0xFFEFF6FF);
-        final border =
-            isDark ? const Color(0xFF1E3A5F) : const Color(0xFFBFDBFE);
+        final border = isDark
+            ? const Color(0xFF1E3A5F)
+            : const Color(0xFFBFDBFE);
         final fg = isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8);
-        final subColor =
-            isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
+        final subColor = isDark
+            ? const Color(0xFFCBD5E1)
+            : const Color(0xFF334155);
         final notesSummary = currentResult.releaseNotesSummary?.trim();
         final releaseUrl = currentResult.releaseUrl;
 
@@ -1075,23 +1078,23 @@ class _LogExportStatusBanner extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final (Color bg, Color border, Color fg, IconData icon) = switch (tone) {
       _LogExportBannerTone.success => (
-          isDark ? const Color(0xFF0F291E) : const Color(0xFFECFDF5),
-          isDark ? const Color(0xFF166534) : const Color(0xFFA7F3D0),
-          isDark ? const Color(0xFF86EFAC) : const Color(0xFF065F46),
-          Icons.check_circle_outline_rounded,
-        ),
+        isDark ? const Color(0xFF0F291E) : const Color(0xFFECFDF5),
+        isDark ? const Color(0xFF166534) : const Color(0xFFA7F3D0),
+        isDark ? const Color(0xFF86EFAC) : const Color(0xFF065F46),
+        Icons.check_circle_outline_rounded,
+      ),
       _LogExportBannerTone.error => (
-          isDark ? const Color(0xFF2B210B) : const Color(0xFFFFFBEB),
-          isDark ? const Color(0xFF92400E) : const Color(0xFFFDE68A),
-          isDark ? const Color(0xFFFCD34D) : const Color(0xFF92400E),
-          Icons.warning_amber_rounded,
-        ),
+        isDark ? const Color(0xFF2B210B) : const Color(0xFFFFFBEB),
+        isDark ? const Color(0xFF92400E) : const Color(0xFFFDE68A),
+        isDark ? const Color(0xFFFCD34D) : const Color(0xFF92400E),
+        Icons.warning_amber_rounded,
+      ),
       _LogExportBannerTone.info => (
-          isDark ? const Color(0xFF131822) : const Color(0xFFF8FAFC),
-          isDark ? const Color(0xFF283244) : const Color(0xFFE2E8F0),
-          isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
-          Icons.info_outline_rounded,
-        ),
+        isDark ? const Color(0xFF131822) : const Color(0xFFF8FAFC),
+        isDark ? const Color(0xFF283244) : const Color(0xFFE2E8F0),
+        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+        Icons.info_outline_rounded,
+      ),
     };
 
     return Semantics(
@@ -1210,8 +1213,7 @@ class _LibraryIntegrityBanner extends StatelessWidget {
     final fg = isHealthy
         ? (isDark ? const Color(0xFF86EFAC) : const Color(0xFF065F46))
         : (isDark ? const Color(0xFFFCD34D) : const Color(0xFF92400E));
-    final subColor =
-        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
+    final subColor = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
 
     return Semantics(
       liveRegion: true,
@@ -1231,11 +1233,7 @@ class _LibraryIntegrityBanner extends StatelessWidget {
                 key: const Key('settings_integrity_repair_summary'),
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    Icons.build_circle_outlined,
-                    size: 17,
-                    color: fg,
-                  ),
+                  Icon(Icons.build_circle_outlined, size: 17, color: fg),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(

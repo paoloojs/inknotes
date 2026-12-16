@@ -60,11 +60,11 @@ final class Rect2D {
   static const Rect2D empty = Rect2D(0, 0, 0, 0);
 
   factory Rect2D.fromPoints(Vec2 a, Vec2 b) => Rect2D(
-        math.min(a.x, b.x),
-        math.min(a.y, b.y),
-        math.max(a.x, b.x),
-        math.max(a.y, b.y),
-      );
+    math.min(a.x, b.x),
+    math.min(a.y, b.y),
+    math.max(a.x, b.x),
+    math.max(a.y, b.y),
+  );
 
   factory Rect2D.fromCenter(Vec2 center, double halfWidth, double halfHeight) =>
       Rect2D(
@@ -160,8 +160,14 @@ final class Transform2D {
     required this.ty,
   });
 
-  static const Transform2D identity =
-      Transform2D(a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0);
+  static const Transform2D identity = Transform2D(
+    a: 1,
+    b: 0,
+    c: 0,
+    d: 1,
+    tx: 0,
+    ty: 0,
+  );
 
   factory Transform2D.translation(double dx, double dy) =>
       Transform2D(a: 1, b: 0, c: 0, d: 1, tx: dx, ty: dy);
@@ -206,13 +212,13 @@ final class Transform2D {
   }
 
   Transform2D compose(Transform2D next) => Transform2D(
-        a: next.a * a + next.c * b,
-        b: next.b * a + next.d * b,
-        c: next.a * c + next.c * d,
-        d: next.b * c + next.d * d,
-        tx: next.a * tx + next.c * ty + next.tx,
-        ty: next.b * tx + next.d * ty + next.ty,
-      );
+    a: next.a * a + next.c * b,
+    b: next.b * a + next.d * b,
+    c: next.a * c + next.c * d,
+    d: next.b * c + next.d * d,
+    tx: next.a * tx + next.c * ty + next.tx,
+    ty: next.b * tx + next.d * ty + next.ty,
+  );
 }
 
 /// Pure geometry helper functions for hit-testing and lasso selection.
@@ -291,9 +297,9 @@ abstract final class GeometryUtils {
     for (var i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
       final pi = polygon[i];
       final pj = polygon[j];
-      final intersects = ((pi.y > point.y) != (pj.y > point.y)) &&
-          (point.x <
-              (pj.x - pi.x) * (point.y - pi.y) / (pj.y - pi.y) + pi.x);
+      final intersects =
+          ((pi.y > point.y) != (pj.y > point.y)) &&
+          (point.x < (pj.x - pi.x) * (point.y - pi.y) / (pj.y - pi.y) + pi.x);
       if (intersects) {
         inside = !inside;
       }

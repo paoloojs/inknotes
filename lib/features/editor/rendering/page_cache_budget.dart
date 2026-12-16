@@ -7,7 +7,7 @@ import 'page_ink_cache.dart';
 /// by evicting off-screen page pictures once [maxCachedPages] is exceeded.
 final class PageCacheBudget {
   PageCacheBudget({this.maxCachedPages = defaultMaxCachedPages})
-      : assert(maxCachedPages >= 1, 'maxCachedPages must be >= 1');
+    : assert(maxCachedPages >= 1, 'maxCachedPages must be >= 1');
 
   /// Default cap of simultaneously cached page `ui.Picture` pairs in memory.
   static const int defaultMaxCachedPages = 12;

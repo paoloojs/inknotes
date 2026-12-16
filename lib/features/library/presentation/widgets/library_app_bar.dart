@@ -50,12 +50,15 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final appBarBg = isDark ? const Color(0xFF161C27) : Colors.white;
-    final dividerColor =
-        isDark ? const Color(0xFF263042) : const Color(0xFFE2E8F0);
-    final primaryText =
-        isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
-    final searchFill =
-        isDark ? const Color(0xFF1E2635) : const Color(0xFFF1F5F9);
+    final dividerColor = isDark
+        ? const Color(0xFF263042)
+        : const Color(0xFFE2E8F0);
+    final primaryText = isDark
+        ? const Color(0xFFF1F5F9)
+        : const Color(0xFF0F172A);
+    final searchFill = isDark
+        ? const Color(0xFF1E2635)
+        : const Color(0xFFF1F5F9);
     final pillBg = isDark ? const Color(0xFF1E2635) : const Color(0xFFF1F5F9);
     final pillFg = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
 
@@ -72,9 +75,7 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF2563EB)
-                  : const Color(0xFF1E293B),
+              color: isDark ? const Color(0xFF2563EB) : const Color(0xFF1E293B),
               borderRadius: BorderRadius.circular(8),
             ),
             child: const Icon(
@@ -161,8 +162,8 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
                   size: 20,
                   color: keepFoldersOnTop
                       ? (isDark
-                          ? const Color(0xFF60A5FA)
-                          : const Color(0xFF2563EB))
+                            ? const Color(0xFF60A5FA)
+                            : const Color(0xFF2563EB))
                       : pillFg,
                 ),
               ),
@@ -206,8 +207,8 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
                     size: 20,
                     color: selectionMode
                         ? (isDark
-                            ? const Color(0xFF60A5FA)
-                            : const Color(0xFF2563EB))
+                              ? const Color(0xFF60A5FA)
+                              : const Color(0xFF2563EB))
                         : pillFg,
                   ),
                 ),
@@ -241,14 +242,10 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
             onPressed: onToggleTrash,
             style: TextButton.styleFrom(
               backgroundColor: showingTrash
-                  ? (isDark
-                      ? const Color(0xFF451A1A)
-                      : const Color(0xFFFEE2E2))
+                  ? (isDark ? const Color(0xFF451A1A) : const Color(0xFFFEE2E2))
                   : pillBg,
               foregroundColor: showingTrash
-                  ? (isDark
-                      ? const Color(0xFFFCA5A5)
-                      : const Color(0xFFB91C1C))
+                  ? (isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C))
                   : pillFg,
             ),
             icon: Icon(
@@ -263,8 +260,8 @@ class LibraryAppBar extends StatelessWidget implements PreferredSizeWidget {
                 showingTrash
                     ? l10n.libraryLabel
                     : (trashCount > 0
-                        ? l10n.libraryTrashCount(trashCount)
-                        : l10n.libraryTrash),
+                          ? l10n.libraryTrashCount(trashCount)
+                          : l10n.libraryTrash),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),

@@ -143,8 +143,8 @@ final class _MockGitHubReleasesServer {
   final List<String?> acceptHeaders = <String?>[];
 
   Uri get endpointUri => Uri.parse(
-        'http://127.0.0.1:${server.port}/repos/paoloojs/inknotes/releases/latest',
-      );
+    'http://127.0.0.1:${server.port}/repos/paoloojs/inknotes/releases/latest',
+  );
 
   static Future<_MockGitHubReleasesServer> start({
     int statusCode = HttpStatus.ok,
@@ -154,10 +154,12 @@ final class _MockGitHubReleasesServer {
     final instance = _MockGitHubReleasesServer._(
       server: server,
       statusCode: statusCode,
-      jsonBody: jsonBody ??
+      jsonBody:
+          jsonBody ??
           <String, Object?>{
             'tag_name': 'v0.7.0',
-            'html_url': 'https://github.com/paoloojs/inknotes/releases/tag/v0.7.0',
+            'html_url':
+                'https://github.com/paoloojs/inknotes/releases/tag/v0.7.0',
             'body': 'Optional Google Drive sync and manual update checker.',
           },
     );
@@ -170,7 +172,9 @@ final class _MockGitHubReleasesServer {
   Future<void> _handleRequest(HttpRequest req) async {
     requestCount++;
     methods.add(req.method);
-    authorizationHeaders.add(req.headers.value(HttpHeaders.authorizationHeader));
+    authorizationHeaders.add(
+      req.headers.value(HttpHeaders.authorizationHeader),
+    );
     userAgents.add(req.headers.value(HttpHeaders.userAgentHeader));
     acceptHeaders.add(req.headers.value(HttpHeaders.acceptHeader));
 
@@ -337,15 +341,15 @@ final class _MockDriveRecord {
   bool trashed = false;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'id': id,
-        'name': name,
-        'mimeType': mimeType,
-        'parents': parents,
-        'size': '${bytes.length}',
-        'modifiedTime': modifiedTime.toUtc().toIso8601String(),
-        'md5Checksum': md5.convert(bytes).toString(),
-        if (appProperties.isNotEmpty) 'appProperties': appProperties,
-      };
+    'id': id,
+    'name': name,
+    'mimeType': mimeType,
+    'parents': parents,
+    'size': '${bytes.length}',
+    'modifiedTime': modifiedTime.toUtc().toIso8601String(),
+    'md5Checksum': md5.convert(bytes).toString(),
+    if (appProperties.isNotEmpty) 'appProperties': appProperties,
+  };
 }
 
 final class _ScriptedDriveFault {
@@ -421,8 +425,7 @@ final class _InMemoryGoogleDriveServer {
   final Map<String, int> _faultMatchCounts = <String, int>{};
 
   String get apiBaseUrl => 'http://127.0.0.1:${server.port}/drive/v3';
-  String get uploadBaseUrl =>
-      'http://127.0.0.1:${server.port}/upload/drive/v3';
+  String get uploadBaseUrl => 'http://127.0.0.1:${server.port}/upload/drive/v3';
 
   static Future<_InMemoryGoogleDriveServer> start({
     required String validAccessToken,
@@ -478,20 +481,22 @@ final class _InMemoryGoogleDriveServer {
       if (!record.trashed) return false;
     }
 
-    for (final m in RegExp(r"'((?:\\.|[^'\\])*)'\s+in\s+parents").allMatches(q)) {
+    for (final m in RegExp(
+      r"'((?:\\.|[^'\\])*)'\s+in\s+parents",
+    ).allMatches(q)) {
       final parent = _unescapeDriveValue(m.group(1)!);
       if (!record.parents.contains(parent)) return false;
     }
 
-    final mimeEq =
-        RegExp(r"\bmimeType\s*=\s*'((?:\\.|[^'\\])*)'").firstMatch(q);
+    final mimeEq = RegExp(r"\bmimeType\s*=\s*'((?:\\.|[^'\\])*)'")
+        .firstMatch(q);
     if (mimeEq != null) {
       final expectedMime = _unescapeDriveValue(mimeEq.group(1)!);
       if (record.mimeType != expectedMime) return false;
     }
 
-    final mimeNeq =
-        RegExp(r"\bmimeType\s*!=\s*'((?:\\.|[^'\\])*)'").firstMatch(q);
+    final mimeNeq = RegExp(r"\bmimeType\s*!=\s*'((?:\\.|[^'\\])*)'")
+        .firstMatch(q);
     if (mimeNeq != null) {
       final excludedMime = _unescapeDriveValue(mimeNeq.group(1)!);
       if (record.mimeType == excludedMime) return false;
@@ -543,11 +548,11 @@ final class _InMemoryGoogleDriveServer {
   }
 
   static ({Map<String, Object?> metadata, Uint8List payload})
-      _parseMultipartRelated(String contentType, Uint8List body) {
-    final boundaryMatch =
-        RegExp(r'boundary=([^;\s]+)', caseSensitive: false).firstMatch(
-      contentType,
-    );
+  _parseMultipartRelated(String contentType, Uint8List body) {
+    final boundaryMatch = RegExp(
+      r'boundary=([^;\s]+)',
+      caseSensitive: false,
+    ).firstMatch(contentType);
     if (boundaryMatch == null) {
       throw const FormatException('Missing multipart boundary');
     }
@@ -656,9 +661,11 @@ final class _InMemoryGoogleDriveServer {
 
       if (scriptedFaults.isNotEmpty) {
         final nextFault = scriptedFaults.first;
-        final methodMatches = nextFault.methodFilter == null ||
+        final methodMatches =
+            nextFault.methodFilter == null ||
             nextFault.methodFilter!.toUpperCase() == method;
-        final pathMatches = nextFault.pathPrefixFilter == null ||
+        final pathMatches =
+            nextFault.pathPrefixFilter == null ||
             path.startsWith(nextFault.pathPrefixFilter!);
         if (methodMatches && pathMatches) {
           final key =
@@ -688,17 +695,17 @@ final class _InMemoryGoogleDriveServer {
         final q = qp['q'];
         final spaces = qp['spaces'];
         final requestedPageSize = int.tryParse(qp['pageSize'] ?? '') ?? 100;
-        final effectivePageSize = (forcedPageSize != null &&
+        final effectivePageSize =
+            (forcedPageSize != null &&
                 forcedPageSize! > 0 &&
                 forcedPageSize! < requestedPageSize)
             ? forcedPageSize!
             : requestedPageSize;
         final offset = int.tryParse(qp['pageToken'] ?? '') ?? 0;
 
-        final matching = _records.values
-            .where((r) => _matchesQuery(r, q, spaces))
-            .toList()
-          ..sort((a, b) => a.id.compareTo(b.id));
+        final matching =
+            _records.values.where((r) => _matchesQuery(r, q, spaces)).toList()
+              ..sort((a, b) => a.id.compareTo(b.id));
 
         final start = offset.clamp(0, matching.length);
         final end = (start + effectivePageSize).clamp(0, matching.length);
@@ -728,8 +735,7 @@ final class _InMemoryGoogleDriveServer {
         final record = _MockDriveRecord(
           id: id,
           name: (meta['name'] as String?) ?? id,
-          mimeType:
-              (meta['mimeType'] as String?) ?? 'application/octet-stream',
+          mimeType: (meta['mimeType'] as String?) ?? 'application/octet-stream',
           parents: _extractStringList(meta['parents']),
           appProperties: _extractStringMap(meta['appProperties']),
           bytes: Uint8List(0),
@@ -745,7 +751,9 @@ final class _InMemoryGoogleDriveServer {
 
       // GET /drive/v3/files/{id}
       if (method == 'GET' && path.startsWith('/drive/v3/files/')) {
-        final id = Uri.decodeComponent(path.substring('/drive/v3/files/'.length));
+        final id = Uri.decodeComponent(
+          path.substring('/drive/v3/files/'.length),
+        );
         final record = _records[id];
         if (record == null || record.trashed) {
           res.statusCode = HttpStatus.notFound;
@@ -768,7 +776,9 @@ final class _InMemoryGoogleDriveServer {
 
       // DELETE /drive/v3/files/{id}
       if (method == 'DELETE' && path.startsWith('/drive/v3/files/')) {
-        final id = Uri.decodeComponent(path.substring('/drive/v3/files/'.length));
+        final id = Uri.decodeComponent(
+          path.substring('/drive/v3/files/'.length),
+        );
         final removed = _records.remove(id) != null;
         res.statusCode = removed ? HttpStatus.noContent : HttpStatus.notFound;
         await res.close();
@@ -787,8 +797,10 @@ final class _InMemoryGoogleDriveServer {
               ? decoded
               : <String, Object?>{};
           final totalLength =
-              int.tryParse(req.headers.value('x-upload-content-length') ?? '') ??
-                  0;
+              int.tryParse(
+                req.headers.value('x-upload-content-length') ?? '',
+              ) ??
+              0;
           final sessionId = 'resumable_sess_${_nextId++}';
           _resumableSessions[sessionId] = _ResumableUploadSession(
             sessionId: sessionId,
@@ -816,7 +828,8 @@ final class _InMemoryGoogleDriveServer {
         final record = _MockDriveRecord(
           id: id,
           name: (parsed.metadata['name'] as String?) ?? id,
-          mimeType: (parsed.metadata['mimeType'] as String?) ??
+          mimeType:
+              (parsed.metadata['mimeType'] as String?) ??
               'application/octet-stream',
           parents: _extractStringList(parsed.metadata['parents']),
           appProperties: _extractStringMap(parsed.metadata['appProperties']),
@@ -854,8 +867,10 @@ final class _InMemoryGoogleDriveServer {
               ? decoded
               : <String, Object?>{};
           final totalLength =
-              int.tryParse(req.headers.value('x-upload-content-length') ?? '') ??
-                  0;
+              int.tryParse(
+                req.headers.value('x-upload-content-length') ?? '',
+              ) ??
+              0;
           final sessionId = 'resumable_sess_${_nextId++}';
           _resumableSessions[sessionId] = _ResumableUploadSession(
             sessionId: sessionId,
@@ -883,7 +898,9 @@ final class _InMemoryGoogleDriveServer {
         if (parsed.metadata['name'] is String) {
           record.name = parsed.metadata['name'] as String;
         }
-        final updatedProps = _extractStringMap(parsed.metadata['appProperties']);
+        final updatedProps = _extractStringMap(
+          parsed.metadata['appProperties'],
+        );
         if (updatedProps.isNotEmpty) {
           record.appProperties = updatedProps;
         }
@@ -904,8 +921,9 @@ final class _InMemoryGoogleDriveServer {
           qp['uploadType'] == 'resumable') {
         resumablePutCount++;
         final sessionId = qp['upload_id'];
-        final session =
-            sessionId == null ? null : _resumableSessions[sessionId];
+        final session = sessionId == null
+            ? null
+            : _resumableSessions[sessionId];
         if (session == null) {
           await req.drain<void>();
           res.statusCode = HttpStatus.notFound;
@@ -976,7 +994,8 @@ final class _InMemoryGoogleDriveServer {
           record = _MockDriveRecord(
             id: id,
             name: (session.metadata['name'] as String?) ?? id,
-            mimeType: (session.metadata['mimeType'] as String?) ??
+            mimeType:
+                (session.metadata['mimeType'] as String?) ??
                 'application/octet-stream',
             parents: _extractStringList(session.metadata['parents']),
             appProperties: _extractStringMap(session.metadata['appProperties']),
@@ -1008,1459 +1027,1439 @@ void main() {
   });
 
   group('Group 1: Manual Update Checker (UpdateCheckerService)', () {
-    test(
-      '1. compareSemVer handles leading v, build metadata, major/minor/patch, and prerelease precedence',
-      () {
-        expect(compareSemVer('0.6.0', 'v0.7.0'), lessThan(0));
-        expect(compareSemVer('0.7.0+8', 'v0.7.0'), equals(0));
-        expect(compareSemVer('1.0.0', 'v0.9.9'), greaterThan(0));
-        expect(compareSemVer('1.0.0-beta.1', '1.0.0'), lessThan(0));
+    test('1. compareSemVer handles leading v, build metadata, major/minor/patch, and prerelease precedence', () {
+      expect(compareSemVer('0.6.0', 'v0.7.0'), lessThan(0));
+      expect(compareSemVer('0.7.0+8', 'v0.7.0'), equals(0));
+      expect(compareSemVer('1.0.0', 'v0.9.9'), greaterThan(0));
+      expect(compareSemVer('1.0.0-beta.1', '1.0.0'), lessThan(0));
 
-        // Direct validation of trusted vs untrusted release URLs.
-        expect(
-          validateReleaseUrl(
-            'https://github.com/paoloojs/inknotes/releases/tag/v0.7.0',
-          ),
-          equals(
-            Uri.parse(
-              'https://github.com/paoloojs/inknotes/releases/tag/v0.7.0',
-            ),
-          ),
-        );
-        expect(
-          validateReleaseUrl('https://evil.example.com/releases/v0.7.0'),
-          isNull,
-        );
-        expect(
-          validateReleaseUrl(
-            'http://github.com/paoloojs/inknotes/releases/tag/v0.7.0',
-          ),
-          isNull,
-        );
-      },
-    );
-
-    test(
-      '2. checkForUpdates parses GitHub release response, detects updateAvailable vs upToDate, and sends anonymous minimal headers',
-      () async {
-        final prevOverrides = HttpOverrides.current;
-        HttpOverrides.global = null;
-        addTearDown(() => HttpOverrides.global = prevOverrides);
-
-        final server = await _MockGitHubReleasesServer.start(
-          jsonBody: <String, Object?>{
-            'tag_name': 'v0.7.0',
-            'html_url':
-                'https://github.com/paoloojs/inknotes/releases/tag/v0.7.0',
-            'body': 'Adds opt-in Google Drive sync and manual update checker.',
-          },
-        );
-        addTearDown(server.close);
-
-        final service = UpdateCheckerService(
-          endpointUri: server.endpointUri,
-          allowInsecureHttp: true,
-        );
-
-        final available = await service.checkForUpdates(
-          currentVersion: '0.6.0',
-        );
-        expect(available.status, UpdateCheckStatus.updateAvailable);
-        expect(available.isUpdateAvailable, isTrue);
-        expect(available.isUpToDate, isFalse);
-        expect(available.hasError, isFalse);
-        expect(available.currentVersion, '0.6.0');
-        expect(available.latestVersion, '0.7.0');
-        expect(
-          available.releaseUrl,
+      // Direct validation of trusted vs untrusted release URLs.
+      expect(
+        validateReleaseUrl(
+          'https://github.com/paoloojs/inknotes/releases/tag/v0.7.0',
+        ),
+        equals(
           Uri.parse('https://github.com/paoloojs/inknotes/releases/tag/v0.7.0'),
-        );
-        expect(available.releaseNotesSummary, isNotEmpty);
-
-        final upToDate = await service.checkForUpdates(
-          currentVersion: '0.7.0+8',
-        );
-        expect(upToDate.status, UpdateCheckStatus.upToDate);
-        expect(upToDate.isUpToDate, isTrue);
-        expect(upToDate.isUpdateAvailable, isFalse);
-        expect(upToDate.hasError, isFalse);
-
-        // Verify strictly anonymous minimal headers (Invariant #4).
-        expect(server.requestCount, 2);
-        expect(server.methods, everyElement('GET'));
-        expect(server.authorizationHeaders, everyElement(isNull));
-        expect(server.userAgents, everyElement('InkNotes'));
-        expect(
-          server.acceptHeaders,
-          everyElement('application/vnd.github+json'),
-        );
-      },
-    );
-
-    test(
-      '3. security: rejects untrusted html_url outside https://github.com/paoloojs/inknotes/releases/',
-      () async {
-        final prevOverrides = HttpOverrides.current;
-        HttpOverrides.global = null;
-        addTearDown(() => HttpOverrides.global = prevOverrides);
-
-        final server = await _MockGitHubReleasesServer.start();
-        addTearDown(server.close);
-
-        final service = UpdateCheckerService(
-          endpointUri: server.endpointUri,
-          allowInsecureHttp: true,
-        );
-
-        final untrustedUrls = <String>[
-          'https://evil.example.com/releases/v0.7.0',
+        ),
+      );
+      expect(
+        validateReleaseUrl('https://evil.example.com/releases/v0.7.0'),
+        isNull,
+      );
+      expect(
+        validateReleaseUrl(
           'http://github.com/paoloojs/inknotes/releases/tag/v0.7.0',
-          'https://github.com/other/inknotes/releases/tag/v0.7.0',
-          'https://github.com/paoloojs/inknotes/releases/../../other/repo',
-        ];
+        ),
+        isNull,
+      );
+    });
 
-        for (final badUrl in untrustedUrls) {
-          server.jsonBody = <String, Object?>{
-            'tag_name': 'v0.7.0',
-            'html_url': badUrl,
-          };
-          final result = await service.checkForUpdates(currentVersion: '0.6.0');
-          expect(
-            result.status,
-            UpdateCheckStatus.error,
-            reason: 'Expected untrusted URL to be rejected: $badUrl',
-          );
-          expect(result.hasError, isTrue);
-          expect(result.releaseUrl, isNull);
-        }
-      },
-    );
+    test('2. checkForUpdates parses GitHub release response, detects updateAvailable vs upToDate, and sends anonymous minimal headers', () async {
+      final prevOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = prevOverrides);
 
-    test(
-      '4. handles HTTP 403, HTTP 500, and unreachable server cleanly without throwing',
-      () async {
-        final prevOverrides = HttpOverrides.current;
-        HttpOverrides.global = null;
-        addTearDown(() => HttpOverrides.global = prevOverrides);
+      final server = await _MockGitHubReleasesServer.start(
+        jsonBody: <String, Object?>{
+          'tag_name': 'v0.7.0',
+          'html_url':
+              'https://github.com/paoloojs/inknotes/releases/tag/v0.7.0',
+          'body': 'Adds opt-in Google Drive sync and manual update checker.',
+        },
+      );
+      addTearDown(server.close);
 
-        final server = await _MockGitHubReleasesServer.start(
-          statusCode: HttpStatus.forbidden,
-          jsonBody: <String, Object?>{'message': 'API rate limit exceeded'},
+      final service = UpdateCheckerService(
+        endpointUri: server.endpointUri,
+        allowInsecureHttp: true,
+      );
+
+      final available = await service.checkForUpdates(currentVersion: '0.6.0');
+      expect(available.status, UpdateCheckStatus.updateAvailable);
+      expect(available.isUpdateAvailable, isTrue);
+      expect(available.isUpToDate, isFalse);
+      expect(available.hasError, isFalse);
+      expect(available.currentVersion, '0.6.0');
+      expect(available.latestVersion, '0.7.0');
+      expect(
+        available.releaseUrl,
+        Uri.parse('https://github.com/paoloojs/inknotes/releases/tag/v0.7.0'),
+      );
+      expect(available.releaseNotesSummary, isNotEmpty);
+
+      final upToDate = await service.checkForUpdates(currentVersion: '0.7.0+8');
+      expect(upToDate.status, UpdateCheckStatus.upToDate);
+      expect(upToDate.isUpToDate, isTrue);
+      expect(upToDate.isUpdateAvailable, isFalse);
+      expect(upToDate.hasError, isFalse);
+
+      // Verify strictly anonymous minimal headers (Invariant #4).
+      expect(server.requestCount, 2);
+      expect(server.methods, everyElement('GET'));
+      expect(server.authorizationHeaders, everyElement(isNull));
+      expect(server.userAgents, everyElement('InkNotes'));
+      expect(server.acceptHeaders, everyElement('application/vnd.github+json'));
+    });
+
+    test('3. security: rejects untrusted html_url outside https://github.com/paoloojs/inknotes/releases/', () async {
+      final prevOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = prevOverrides);
+
+      final server = await _MockGitHubReleasesServer.start();
+      addTearDown(server.close);
+
+      final service = UpdateCheckerService(
+        endpointUri: server.endpointUri,
+        allowInsecureHttp: true,
+      );
+
+      final untrustedUrls = <String>[
+        'https://evil.example.com/releases/v0.7.0',
+        'http://github.com/paoloojs/inknotes/releases/tag/v0.7.0',
+        'https://github.com/other/inknotes/releases/tag/v0.7.0',
+        'https://github.com/paoloojs/inknotes/releases/../../other/repo',
+      ];
+
+      for (final badUrl in untrustedUrls) {
+        server.jsonBody = <String, Object?>{
+          'tag_name': 'v0.7.0',
+          'html_url': badUrl,
+        };
+        final result = await service.checkForUpdates(currentVersion: '0.6.0');
+        expect(
+          result.status,
+          UpdateCheckStatus.error,
+          reason: 'Expected untrusted URL to be rejected: $badUrl',
         );
-        addTearDown(server.close);
+        expect(result.hasError, isTrue);
+        expect(result.releaseUrl, isNull);
+      }
+    });
 
-        final service = UpdateCheckerService(
-          endpointUri: server.endpointUri,
-          allowInsecureHttp: true,
-          timeout: const Duration(seconds: 3),
-        );
+    test('4. handles HTTP 403, HTTP 500, and unreachable server cleanly without throwing', () async {
+      final prevOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = prevOverrides);
 
-        final rateLimited = await service.checkForUpdates(
-          currentVersion: '0.6.0',
-        );
-        expect(rateLimited.status, UpdateCheckStatus.error);
-        expect(rateLimited.hasError, isTrue);
-        expect(rateLimited.errorMessage, contains('403'));
+      final server = await _MockGitHubReleasesServer.start(
+        statusCode: HttpStatus.forbidden,
+        jsonBody: <String, Object?>{'message': 'API rate limit exceeded'},
+      );
+      addTearDown(server.close);
 
-        server.statusCode = HttpStatus.internalServerError;
-        final serverError = await service.checkForUpdates(
-          currentVersion: '0.6.0',
-        );
-        expect(serverError.status, UpdateCheckStatus.error);
-        expect(serverError.hasError, isTrue);
-        expect(serverError.errorMessage, contains('500'));
+      final service = UpdateCheckerService(
+        endpointUri: server.endpointUri,
+        allowInsecureHttp: true,
+        timeout: const Duration(seconds: 3),
+      );
 
-        // Reserve an ephemeral port and close it immediately to test unreachable host.
-        final deadServer = await HttpServer.bind(
-          InternetAddress.loopbackIPv4,
-          0,
-        );
-        final closedPort = deadServer.port;
-        await deadServer.close(force: true);
+      final rateLimited = await service.checkForUpdates(
+        currentVersion: '0.6.0',
+      );
+      expect(rateLimited.status, UpdateCheckStatus.error);
+      expect(rateLimited.hasError, isTrue);
+      expect(rateLimited.errorMessage, contains('403'));
 
-        final unreachableService = UpdateCheckerService(
-          endpointUri: Uri.parse(
-            'http://127.0.0.1:$closedPort/repos/paoloojs/inknotes/releases/latest',
-          ),
-          allowInsecureHttp: true,
-          timeout: const Duration(seconds: 3),
-        );
-        final unreachableResult = await unreachableService.checkForUpdates(
-          currentVersion: '0.6.0',
-        );
-        expect(unreachableResult.status, UpdateCheckStatus.error);
-        expect(unreachableResult.hasError, isTrue);
-        expect(unreachableResult.errorMessage, isNotEmpty);
-      },
-    );
+      server.statusCode = HttpStatus.internalServerError;
+      final serverError = await service.checkForUpdates(
+        currentVersion: '0.6.0',
+      );
+      expect(serverError.status, UpdateCheckStatus.error);
+      expect(serverError.hasError, isTrue);
+      expect(serverError.errorMessage, contains('500'));
+
+      // Reserve an ephemeral port and close it immediately to test unreachable host.
+      final deadServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final closedPort = deadServer.port;
+      await deadServer.close(force: true);
+
+      final unreachableService = UpdateCheckerService(
+        endpointUri: Uri.parse(
+          'http://127.0.0.1:$closedPort/repos/paoloojs/inknotes/releases/latest',
+        ),
+        allowInsecureHttp: true,
+        timeout: const Duration(seconds: 3),
+      );
+      final unreachableResult = await unreachableService.checkForUpdates(
+        currentVersion: '0.6.0',
+      );
+      expect(unreachableResult.status, UpdateCheckStatus.error);
+      expect(unreachableResult.hasError, isTrue);
+      expect(unreachableResult.errorMessage, isNotEmpty);
+    });
   });
 
   group('Group 2: Google Drive OAuth PKCE & GoogleDriveSyncProvider', () {
-    test(
-      '5. PKCE S256 generation, token exchange & refresh against local mock OAuth HttpServer, and safe toString()',
-      () async {
-        final prevOverrides = HttpOverrides.current;
-        HttpOverrides.global = null;
-        addTearDown(() => HttpOverrides.global = prevOverrides);
+    test('5. PKCE S256 generation, token exchange & refresh against local mock OAuth HttpServer, and safe toString()', () async {
+      final prevOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = prevOverrides);
 
-        final verifier = GoogleDriveOAuthClient.generateCodeVerifier();
-        expect(verifier.length, greaterThanOrEqualTo(43));
-        expect(verifier.length, lessThanOrEqualTo(128));
-        expect(RegExp(r'^[A-Za-z0-9\-._~]+$').hasMatch(verifier), isTrue);
+      final verifier = GoogleDriveOAuthClient.generateCodeVerifier();
+      expect(verifier.length, greaterThanOrEqualTo(43));
+      expect(verifier.length, lessThanOrEqualTo(128));
+      expect(RegExp(r'^[A-Za-z0-9\-._~]+$').hasMatch(verifier), isTrue);
 
-        final challenge = GoogleDriveOAuthClient.computeCodeChallengeS256(
-          verifier,
+      final challenge = GoogleDriveOAuthClient.computeCodeChallengeS256(
+        verifier,
+      );
+      final expectedChallenge = base64Url
+          .encode(sha256.convert(ascii.encode(verifier)).bytes)
+          .replaceAll('=', '');
+      expect(challenge, equals(expectedChallenge));
+      expect(challenge, isNot(contains('=')));
+
+      final oauthServer = await _MockGoogleOAuthServer.start();
+      addTearDown(oauthServer.close);
+
+      final oauthClient = GoogleDriveOAuthClient(
+        clientId: 'test-inknotes-desktop-client.apps.googleusercontent.com',
+        tokenEndpoint: oauthServer.tokenEndpoint,
+        revokeEndpoint: oauthServer.revokeEndpoint,
+      );
+
+      final initialTokens = await oauthClient.exchangeAuthorizationCode(
+        code: 'auth-code-xyz',
+        redirectUri: Uri.parse('http://127.0.0.1:43210/oauth2redirect'),
+        codeVerifier: verifier,
+        scope: GoogleDriveScope.appDataFolder,
+      );
+      expect(initialTokens.accessToken, oauthServer.issuedAccessToken);
+      expect(initialTokens.refreshToken, oauthServer.issuedRefreshToken);
+      expect(initialTokens.scope, GoogleDriveScope.appDataFolder);
+      expect(
+        initialTokens.expiresAtUtc.isAfter(DateTime.now().toUtc()),
+        isTrue,
+      );
+
+      // Verify toString() NEVER leaks access or refresh tokens.
+      final safeSummary = initialTokens.toString();
+      expect(safeSummary, isNot(contains(initialTokens.accessToken)));
+      expect(safeSummary, isNot(contains(initialTokens.refreshToken!)));
+
+      // Verify token exchange request sent PKCE code_verifier.
+      expect(oauthServer.tokenRequests.length, 1);
+      expect(
+        oauthServer.tokenRequests.first['grant_type'],
+        'authorization_code',
+      );
+      expect(oauthServer.tokenRequests.first['code_verifier'], verifier);
+      expect(oauthServer.tokenRequests.first['code'], 'auth-code-xyz');
+
+      // Refresh token flow preserves existing refresh token when server omits it.
+      final refreshedTokens = await oauthClient.refreshAccessToken(
+        refreshToken: initialTokens.refreshToken!,
+        scope: GoogleDriveScope.appDataFolder,
+      );
+      expect(refreshedTokens.accessToken, oauthServer.refreshedAccessToken);
+      expect(refreshedTokens.refreshToken, oauthServer.issuedRefreshToken);
+      expect(
+        refreshedTokens.toString(),
+        isNot(contains(refreshedTokens.accessToken)),
+      );
+      expect(
+        refreshedTokens.toString(),
+        isNot(contains(refreshedTokens.refreshToken!)),
+      );
+      expect(oauthServer.tokenRequests.length, 2);
+      expect(oauthServer.tokenRequests[1]['grant_type'], 'refresh_token');
+      expect(
+        oauthServer.tokenRequests[0].containsKey('client_secret'),
+        isFalse,
+      );
+      expect(
+        oauthServer.tokenRequests[1].containsKey('client_secret'),
+        isFalse,
+      );
+    });
+
+    test('5b. GoogleDriveOAuthClient sends client_secret, surfaces error_description safely, and retries transient SocketException', () async {
+      final prevOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = prevOverrides);
+
+      final oauthServer = await _MockGoogleOAuthServer.start();
+      final errorServer = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      const testSecret = 'GOCSPX-test-desktop-secret-999';
+      errorServer.listen((HttpRequest req) async {
+        await req.drain<void>();
+        req.response.statusCode = HttpStatus.badRequest;
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(
+          jsonEncode(<String, Object?>{
+            'error': 'invalid_request',
+            'error_description':
+                'client_secret is missing or invalid ($testSecret).',
+          }),
         );
-        final expectedChallenge = base64Url
-            .encode(sha256.convert(ascii.encode(verifier)).bytes)
-            .replaceAll('=', '');
-        expect(challenge, equals(expectedChallenge));
-        expect(challenge, isNot(contains('=')));
+        await req.response.close();
+      });
 
-        final oauthServer = await _MockGoogleOAuthServer.start();
-        addTearDown(oauthServer.close);
+      final realClient = HttpClient();
+      addTearDown(() async {
+        realClient.close(force: true);
+        await oauthServer.close();
+        await errorServer.close(force: true);
+      });
 
-        final oauthClient = GoogleDriveOAuthClient(
-          clientId: 'test-inknotes-desktop-client.apps.googleusercontent.com',
-          tokenEndpoint: oauthServer.tokenEndpoint,
-          revokeEndpoint: oauthServer.revokeEndpoint,
-        );
+      // a. Retry on transient SocketException (2 failures -> succeeds on 3rd) + sends client_secret.
+      final flakyClient = _FlakySocketHttpClient(
+        delegate: realClient,
+        failuresBeforeSuccess: 2,
+      );
+      final oauthWithSecret = GoogleDriveOAuthClient(
+        clientId: 'desktop-client-id',
+        clientSecret: testSecret,
+        tokenEndpoint: oauthServer.tokenEndpoint,
+        revokeEndpoint: oauthServer.revokeEndpoint,
+        httpClient: flakyClient,
+        tokenRetryDelay: const Duration(milliseconds: 10),
+        maxTokenExchangeAttempts: 4,
+      );
+      expect(oauthWithSecret.hasClientSecret, isTrue);
 
-        final initialTokens = await oauthClient.exchangeAuthorizationCode(
-          code: 'auth-code-xyz',
-          redirectUri: Uri.parse('http://127.0.0.1:43210/oauth2redirect'),
-          codeVerifier: verifier,
-          scope: GoogleDriveScope.appDataFolder,
-        );
-        expect(initialTokens.accessToken, oauthServer.issuedAccessToken);
-        expect(initialTokens.refreshToken, oauthServer.issuedRefreshToken);
-        expect(initialTokens.scope, GoogleDriveScope.appDataFolder);
-        expect(initialTokens.expiresAtUtc.isAfter(DateTime.now().toUtc()), isTrue);
+      final verifier = GoogleDriveOAuthClient.generateCodeVerifier();
+      final tokens = await oauthWithSecret.exchangeAuthorizationCode(
+        code: 'auth-code-retry',
+        redirectUri: Uri.parse('http://127.0.0.1:43211/oauth2redirect'),
+        codeVerifier: verifier,
+        scope: GoogleDriveScope.appDataFolder,
+      );
+      expect(flakyClient.postAttempts, 3);
+      expect(tokens.accessToken, oauthServer.issuedAccessToken);
+      expect(oauthServer.tokenRequests.length, 1);
+      expect(oauthServer.tokenRequests[0]['client_secret'], testSecret);
 
-        // Verify toString() NEVER leaks access or refresh tokens.
-        final safeSummary = initialTokens.toString();
-        expect(safeSummary, isNot(contains(initialTokens.accessToken)));
-        expect(safeSummary, isNot(contains(initialTokens.refreshToken!)));
+      // Refresh also includes client_secret.
+      await oauthWithSecret.refreshAccessToken(
+        refreshToken: tokens.refreshToken!,
+        scope: GoogleDriveScope.appDataFolder,
+      );
+      expect(oauthServer.tokenRequests.length, 2);
+      expect(oauthServer.tokenRequests[1]['client_secret'], testSecret);
 
-        // Verify token exchange request sent PKCE code_verifier.
-        expect(oauthServer.tokenRequests.length, 1);
-        expect(oauthServer.tokenRequests.first['grant_type'], 'authorization_code');
-        expect(oauthServer.tokenRequests.first['code_verifier'], verifier);
-        expect(oauthServer.tokenRequests.first['code'], 'auth-code-xyz');
-
-        // Refresh token flow preserves existing refresh token when server omits it.
-        final refreshedTokens = await oauthClient.refreshAccessToken(
-          refreshToken: initialTokens.refreshToken!,
-          scope: GoogleDriveScope.appDataFolder,
-        );
-        expect(refreshedTokens.accessToken, oauthServer.refreshedAccessToken);
-        expect(refreshedTokens.refreshToken, oauthServer.issuedRefreshToken);
-        expect(
-          refreshedTokens.toString(),
-          isNot(contains(refreshedTokens.accessToken)),
-        );
-        expect(
-          refreshedTokens.toString(),
-          isNot(contains(refreshedTokens.refreshToken!)),
-        );
-        expect(oauthServer.tokenRequests.length, 2);
-        expect(oauthServer.tokenRequests[1]['grant_type'], 'refresh_token');
-        expect(
-          oauthServer.tokenRequests[0].containsKey('client_secret'),
-          isFalse,
-        );
-        expect(
-          oauthServer.tokenRequests[1].containsKey('client_secret'),
-          isFalse,
-        );
-      },
-    );
-
-    test(
-      '5b. GoogleDriveOAuthClient sends client_secret, surfaces error_description safely, and retries transient SocketException',
-      () async {
-        final prevOverrides = HttpOverrides.current;
-        HttpOverrides.global = null;
-        addTearDown(() => HttpOverrides.global = prevOverrides);
-
-        final oauthServer = await _MockGoogleOAuthServer.start();
-        final errorServer = await HttpServer.bind(
-          InternetAddress.loopbackIPv4,
-          0,
-        );
-        const testSecret = 'GOCSPX-test-desktop-secret-999';
-        errorServer.listen((HttpRequest req) async {
-          await req.drain<void>();
-          req.response.statusCode = HttpStatus.badRequest;
-          req.response.headers.contentType = ContentType.json;
-          req.response.write(
-            jsonEncode(<String, Object?>{
-              'error': 'invalid_request',
-              'error_description':
-                  'client_secret is missing or invalid ($testSecret).',
-            }),
-          );
-          await req.response.close();
-        });
-
-        final realClient = HttpClient();
-        addTearDown(() async {
-          realClient.close(force: true);
-          await oauthServer.close();
-          await errorServer.close(force: true);
-        });
-
-        // a. Retry on transient SocketException (2 failures -> succeeds on 3rd) + sends client_secret.
-        final flakyClient = _FlakySocketHttpClient(
-          delegate: realClient,
-          failuresBeforeSuccess: 2,
-        );
-        final oauthWithSecret = GoogleDriveOAuthClient(
-          clientId: 'desktop-client-id',
-          clientSecret: testSecret,
-          tokenEndpoint: oauthServer.tokenEndpoint,
-          revokeEndpoint: oauthServer.revokeEndpoint,
-          httpClient: flakyClient,
-          tokenRetryDelay: const Duration(milliseconds: 10),
-          maxTokenExchangeAttempts: 4,
-        );
-        expect(oauthWithSecret.hasClientSecret, isTrue);
-
-        final verifier = GoogleDriveOAuthClient.generateCodeVerifier();
-        final tokens = await oauthWithSecret.exchangeAuthorizationCode(
-          code: 'auth-code-retry',
+      // b. Google error_description is included in GoogleDriveOAuthException
+      // while redacting any echoed client_secret.
+      final errorClient = GoogleDriveOAuthClient(
+        clientId: 'desktop-client-id',
+        clientSecret: testSecret,
+        tokenEndpoint: Uri.parse('http://127.0.0.1:${errorServer.port}/token'),
+        tokenRetryDelay: const Duration(milliseconds: 5),
+      );
+      await expectLater(
+        errorClient.exchangeAuthorizationCode(
+          code: 'bad-code',
           redirectUri: Uri.parse('http://127.0.0.1:43211/oauth2redirect'),
           codeVerifier: verifier,
           scope: GoogleDriveScope.appDataFolder,
-        );
-        expect(flakyClient.postAttempts, 3);
-        expect(tokens.accessToken, oauthServer.issuedAccessToken);
-        expect(oauthServer.tokenRequests.length, 1);
-        expect(oauthServer.tokenRequests[0]['client_secret'], testSecret);
-
-        // Refresh also includes client_secret.
-        await oauthWithSecret.refreshAccessToken(
-          refreshToken: tokens.refreshToken!,
-          scope: GoogleDriveScope.appDataFolder,
-        );
-        expect(oauthServer.tokenRequests.length, 2);
-        expect(oauthServer.tokenRequests[1]['client_secret'], testSecret);
-
-        // b. Google error_description is included in GoogleDriveOAuthException
-        // while redacting any echoed client_secret.
-        final errorClient = GoogleDriveOAuthClient(
-          clientId: 'desktop-client-id',
-          clientSecret: testSecret,
-          tokenEndpoint: Uri.parse(
-            'http://127.0.0.1:${errorServer.port}/token',
-          ),
-          tokenRetryDelay: const Duration(milliseconds: 5),
-        );
-        await expectLater(
-          errorClient.exchangeAuthorizationCode(
-            code: 'bad-code',
-            redirectUri: Uri.parse('http://127.0.0.1:43211/oauth2redirect'),
-            codeVerifier: verifier,
-            scope: GoogleDriveScope.appDataFolder,
-          ),
-          throwsA(
-            isA<GoogleDriveOAuthException>().having(
-              (e) => e.message,
-              'message',
-              allOf(
-                contains('invalid_request'),
-                contains('client_secret is missing'),
-                isNot(contains(testSecret)),
-              ),
+        ),
+        throwsA(
+          isA<GoogleDriveOAuthException>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('invalid_request'),
+              contains('client_secret is missing'),
+              isNot(contains(testSecret)),
             ),
           ),
-        );
-      },
-    );
+        ),
+      );
+    });
 
-    test(
-      '5c. authorizeInteractive rejects spurious callbacks with HTTP 400 and keeps listening until valid callback arrives',
-      () async {
-        final prevOverrides = HttpOverrides.current;
-        HttpOverrides.global = null;
-        addTearDown(() => HttpOverrides.global = prevOverrides);
+    test('5c. authorizeInteractive rejects spurious callbacks with HTTP 400 and keeps listening until valid callback arrives', () async {
+      final prevOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = prevOverrides);
 
-        final oauthServer = await _MockGoogleOAuthServer.start();
-        final probeClient = HttpClient();
-        addTearDown(() async {
-          probeClient.close(force: true);
-          await oauthServer.close();
-        });
+      final oauthServer = await _MockGoogleOAuthServer.start();
+      final probeClient = HttpClient();
+      addTearDown(() async {
+        probeClient.close(force: true);
+        await oauthServer.close();
+      });
 
-        Future<int> sendCallbackRequest(Uri uri, {String method = 'GET'}) async {
-          final req = await probeClient.openUrl(method, uri);
-          final res = await req.close();
-          await res.drain<void>();
-          return res.statusCode;
-        }
+      Future<int> sendCallbackRequest(Uri uri, {String method = 'GET'}) async {
+        final req = await probeClient.openUrl(method, uri);
+        final res = await req.close();
+        await res.drain<void>();
+        return res.statusCode;
+      }
 
-        final observedStatuses = <String, int>{};
-        late Uri capturedRedirectUri;
+      final observedStatuses = <String, int>{};
+      late Uri capturedRedirectUri;
 
-        final oauthClient = GoogleDriveOAuthClient(
-          clientId: 'resilient-callback-client-id',
-          tokenEndpoint: oauthServer.tokenEndpoint,
-          revokeEndpoint: oauthServer.revokeEndpoint,
-          waitForForeground: () async {},
-          launchBrowser: (Uri authUrl) async {
-            final redirectUri = Uri.parse(
-              authUrl.queryParameters['redirect_uri']!,
-            );
-            final expectedState = authUrl.queryParameters['state']!;
-            capturedRedirectUri = redirectUri;
+      final oauthClient = GoogleDriveOAuthClient(
+        clientId: 'resilient-callback-client-id',
+        tokenEndpoint: oauthServer.tokenEndpoint,
+        revokeEndpoint: oauthServer.revokeEndpoint,
+        waitForForeground: () async {},
+        launchBrowser: (Uri authUrl) async {
+          final redirectUri = Uri.parse(
+            authUrl.queryParameters['redirect_uri']!,
+          );
+          final expectedState = authUrl.queryParameters['state']!;
+          capturedRedirectUri = redirectUri;
 
-            // Fire spurious requests followed by the genuine callback asynchronously
-            // after launchBrowser returns so authorizeInteractive is actively listening.
-            unawaited(
-              Future<void>(() async {
-                observedStatuses['wrong_path'] = await sendCallbackRequest(
-                  redirectUri.replace(path: '/unexpected'),
-                );
-                observedStatuses['missing_state'] = await sendCallbackRequest(
-                  redirectUri.replace(
-                    queryParameters: const <String, String>{'code': 'spoofed'},
-                  ),
-                );
-                observedStatuses['wrong_state'] = await sendCallbackRequest(
-                  redirectUri.replace(
-                    queryParameters: const <String, String>{
-                      'state': 'wrong-state-value',
-                      'code': 'spoofed',
-                    },
-                  ),
-                );
-                observedStatuses['missing_code_and_error'] =
-                    await sendCallbackRequest(
-                  redirectUri.replace(
-                    queryParameters: <String, String>{'state': expectedState},
-                  ),
-                );
-                observedStatuses['wrong_method'] = await sendCallbackRequest(
-                  redirectUri.replace(
-                    queryParameters: <String, String>{
-                      'state': expectedState,
-                      'code': 'valid-code-via-post',
-                    },
-                  ),
-                  method: 'POST',
-                );
-                observedStatuses['valid_callback'] = await sendCallbackRequest(
-                  redirectUri.replace(
-                    queryParameters: <String, String>{
-                      'state': expectedState,
-                      'code': 'genuine-auth-code-42',
-                    },
-                  ),
-                );
-              }),
-            );
-            return true;
-          },
-        );
+          // Fire spurious requests followed by the genuine callback asynchronously
+          // after launchBrowser returns so authorizeInteractive is actively listening.
+          unawaited(
+            Future<void>(() async {
+              observedStatuses['wrong_path'] = await sendCallbackRequest(
+                redirectUri.replace(path: '/unexpected'),
+              );
+              observedStatuses['missing_state'] = await sendCallbackRequest(
+                redirectUri.replace(
+                  queryParameters: const <String, String>{'code': 'spoofed'},
+                ),
+              );
+              observedStatuses['wrong_state'] = await sendCallbackRequest(
+                redirectUri.replace(
+                  queryParameters: const <String, String>{
+                    'state': 'wrong-state-value',
+                    'code': 'spoofed',
+                  },
+                ),
+              );
+              observedStatuses['missing_code_and_error'] =
+                  await sendCallbackRequest(
+                    redirectUri.replace(
+                      queryParameters: <String, String>{'state': expectedState},
+                    ),
+                  );
+              observedStatuses['wrong_method'] = await sendCallbackRequest(
+                redirectUri.replace(
+                  queryParameters: <String, String>{
+                    'state': expectedState,
+                    'code': 'valid-code-via-post',
+                  },
+                ),
+                method: 'POST',
+              );
+              observedStatuses['valid_callback'] = await sendCallbackRequest(
+                redirectUri.replace(
+                  queryParameters: <String, String>{
+                    'state': expectedState,
+                    'code': 'genuine-auth-code-42',
+                  },
+                ),
+              );
+            }),
+          );
+          return true;
+        },
+      );
 
-        final tokens = await oauthClient.authorizeInteractive(
+      final tokens = await oauthClient.authorizeInteractive(
+        scope: GoogleDriveScope.appDataFolder,
+        timeout: const Duration(seconds: 5),
+      );
+
+      expect(observedStatuses['wrong_path'], HttpStatus.notFound);
+      expect(observedStatuses['missing_state'], HttpStatus.badRequest);
+      expect(observedStatuses['wrong_state'], HttpStatus.badRequest);
+      expect(observedStatuses['missing_code_and_error'], HttpStatus.badRequest);
+      expect(observedStatuses['wrong_method'], HttpStatus.badRequest);
+      expect(observedStatuses['valid_callback'], HttpStatus.ok);
+
+      expect(tokens.accessToken, oauthServer.issuedAccessToken);
+      expect(tokens.refreshToken, oauthServer.issuedRefreshToken);
+      expect(oauthServer.tokenRequests.length, 1);
+      expect(oauthServer.tokenRequests.single['code'], 'genuine-auth-code-42');
+
+      // Confirm the ephemeral loopback callback server was closed cleanly.
+      await expectLater(
+        Socket.connect(InternetAddress.loopbackIPv4, capturedRedirectUri.port),
+        throwsA(isA<SocketException>()),
+      );
+    });
+
+    test('5d. authorizeInteractive times out cleanly if only spurious callbacks arrive and closes server', () async {
+      final prevOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = prevOverrides);
+
+      final oauthServer = await _MockGoogleOAuthServer.start();
+      final probeClient = HttpClient();
+      addTearDown(() async {
+        probeClient.close(force: true);
+        await oauthServer.close();
+      });
+
+      int? spuriousStatus;
+      late Uri capturedRedirectUri;
+
+      final oauthClient = GoogleDriveOAuthClient(
+        clientId: 'timeout-callback-client-id',
+        tokenEndpoint: oauthServer.tokenEndpoint,
+        revokeEndpoint: oauthServer.revokeEndpoint,
+        waitForForeground: () async {},
+        launchBrowser: (Uri authUrl) async {
+          capturedRedirectUri = Uri.parse(
+            authUrl.queryParameters['redirect_uri']!,
+          );
+          unawaited(
+            Future<void>(() async {
+              final req = await probeClient.getUrl(
+                capturedRedirectUri.replace(
+                  queryParameters: const <String, String>{
+                    'state': 'attacker-state',
+                    'code': 'attacker-code',
+                  },
+                ),
+              );
+              final res = await req.close();
+              await res.drain<void>();
+              spuriousStatus = res.statusCode;
+            }),
+          );
+          return true;
+        },
+      );
+
+      await expectLater(
+        oauthClient.authorizeInteractive(
           scope: GoogleDriveScope.appDataFolder,
-          timeout: const Duration(seconds: 5),
-        );
-
-        expect(observedStatuses['wrong_path'], HttpStatus.notFound);
-        expect(observedStatuses['missing_state'], HttpStatus.badRequest);
-        expect(observedStatuses['wrong_state'], HttpStatus.badRequest);
-        expect(
-          observedStatuses['missing_code_and_error'],
-          HttpStatus.badRequest,
-        );
-        expect(observedStatuses['wrong_method'], HttpStatus.badRequest);
-        expect(observedStatuses['valid_callback'], HttpStatus.ok);
-
-        expect(tokens.accessToken, oauthServer.issuedAccessToken);
-        expect(tokens.refreshToken, oauthServer.issuedRefreshToken);
-        expect(oauthServer.tokenRequests.length, 1);
-        expect(oauthServer.tokenRequests.single['code'], 'genuine-auth-code-42');
-
-        // Confirm the ephemeral loopback callback server was closed cleanly.
-        await expectLater(
-          Socket.connect(InternetAddress.loopbackIPv4, capturedRedirectUri.port),
-          throwsA(isA<SocketException>()),
-        );
-      },
-    );
-
-    test(
-      '5d. authorizeInteractive times out cleanly if only spurious callbacks arrive and closes server',
-      () async {
-        final prevOverrides = HttpOverrides.current;
-        HttpOverrides.global = null;
-        addTearDown(() => HttpOverrides.global = prevOverrides);
-
-        final oauthServer = await _MockGoogleOAuthServer.start();
-        final probeClient = HttpClient();
-        addTearDown(() async {
-          probeClient.close(force: true);
-          await oauthServer.close();
-        });
-
-        int? spuriousStatus;
-        late Uri capturedRedirectUri;
-
-        final oauthClient = GoogleDriveOAuthClient(
-          clientId: 'timeout-callback-client-id',
-          tokenEndpoint: oauthServer.tokenEndpoint,
-          revokeEndpoint: oauthServer.revokeEndpoint,
-          waitForForeground: () async {},
-          launchBrowser: (Uri authUrl) async {
-            capturedRedirectUri = Uri.parse(
-              authUrl.queryParameters['redirect_uri']!,
-            );
-            unawaited(
-              Future<void>(() async {
-                final req = await probeClient.getUrl(
-                  capturedRedirectUri.replace(
-                    queryParameters: const <String, String>{
-                      'state': 'attacker-state',
-                      'code': 'attacker-code',
-                    },
-                  ),
-                );
-                final res = await req.close();
-                await res.drain<void>();
-                spuriousStatus = res.statusCode;
-              }),
-            );
-            return true;
-          },
-        );
-
-        await expectLater(
-          oauthClient.authorizeInteractive(
-            scope: GoogleDriveScope.appDataFolder,
-            timeout: const Duration(milliseconds: 300),
+          timeout: const Duration(milliseconds: 300),
+        ),
+        throwsA(
+          isA<GoogleDriveOAuthException>().having(
+            (e) => e.message,
+            'message',
+            contains('Timed out'),
           ),
-          throwsA(
-            isA<GoogleDriveOAuthException>().having(
-              (e) => e.message,
-              'message',
-              contains('Timed out'),
+        ),
+      );
+
+      expect(spuriousStatus, HttpStatus.badRequest);
+      expect(oauthServer.tokenRequests, isEmpty);
+
+      // Server must be closed after timeout.
+      await expectLater(
+        Socket.connect(InternetAddress.loopbackIPv4, capturedRedirectUri.port),
+        throwsA(isA<SocketException>()),
+      );
+    });
+
+    test('6. GoogleDriveSyncProvider CRUD, pagination, SQLite rejection, two-device ManifestSyncEngine sync & [Conflict] copy', () async {
+      final prevOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = prevOverrides);
+
+      const accessToken = 'drive-session-access-token-abc';
+      final driveServer = await _InMemoryGoogleDriveServer.start(
+        validAccessToken: accessToken,
+      );
+      final deviceA = await _TestLibrary.create('ink_notes_m18_5_drv_A_');
+      final deviceB = await _TestLibrary.create('ink_notes_m18_5_drv_B_');
+      addTearDown(() async {
+        await driveServer.close();
+        await deviceA.dispose();
+        await deviceB.dispose();
+      });
+
+      final validTokens = GoogleDriveTokens(
+        accessToken: accessToken,
+        expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
+        scope: GoogleDriveScope.appDataFolder,
+      );
+
+      final provider = GoogleDriveSyncProvider(
+        config: GoogleDriveConfig(
+          scope: GoogleDriveScope.appDataFolder,
+          apiBaseUrl: driveServer.apiBaseUrl,
+          uploadBaseUrl: driveServer.uploadBaseUrl,
+          allowInsecureHttp: true,
+        ),
+        tokens: validTokens,
+      );
+
+      // a. testConnection succeeds with valid token and fails with invalid token.
+      final okConn = await provider.testConnection();
+      expect(okConn.ok, isTrue, reason: okConn.message);
+
+      final badProvider = GoogleDriveSyncProvider(
+        config: GoogleDriveConfig(
+          scope: GoogleDriveScope.appDataFolder,
+          apiBaseUrl: driveServer.apiBaseUrl,
+          uploadBaseUrl: driveServer.uploadBaseUrl,
+          allowInsecureHttp: true,
+        ),
+        tokens: GoogleDriveTokens(
+          accessToken: 'wrong-token',
+          expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
+          scope: GoogleDriveScope.appDataFolder,
+        ),
+      );
+      expect((await badProvider.testConnection()).ok, isFalse);
+
+      // b. SQLite files are strictly rejected on upload, download, and delete.
+      for (final forbidden in const <String>[
+        'library.sqlite',
+        'library.sqlite-wal',
+        'nested/backup.sqlite',
+      ]) {
+        await expectLater(
+          provider.uploadFile(forbidden, Uint8List.fromList(<int>[1, 2, 3])),
+          throwsFormatException,
+        );
+        await expectLater(
+          provider.downloadFile(forbidden),
+          throwsFormatException,
+        );
+        await expectLater(
+          provider.deleteFile(forbidden),
+          throwsFormatException,
+        );
+      }
+
+      // c. CRUD round-trip: POST create, PATCH update, paginated listFiles, download, delete.
+      final payloadV1 = Uint8List.fromList(<int>[
+        0x49,
+        0x4E,
+        0x4B,
+        0x31,
+        0x00,
+        0xFF,
+      ]);
+      final payloadV2 = Uint8List.fromList(<int>[
+        0x49,
+        0x4E,
+        0x4B,
+        0x31,
+        0x02,
+        0xEE,
+        0xAA,
+      ]);
+
+      await provider.uploadFile('scratch/file1.bin', payloadV1);
+      expect(driveServer.postUploadCount, 1);
+      expect(driveServer.patchUploadCount, 0);
+      expect(
+        await provider.downloadFile('scratch/file1.bin'),
+        orderedEquals(payloadV1),
+      );
+
+      // Re-uploading the same path updates in place via PATCH.
+      await provider.uploadFile('scratch/file1.bin', payloadV2);
+      expect(driveServer.postUploadCount, 1);
+      expect(driveServer.patchUploadCount, 1);
+      expect(
+        await provider.downloadFile('scratch/file1.bin'),
+        orderedEquals(payloadV2),
+      );
+
+      // Upload additional files and force multi-page pagination (pageSize = 2).
+      await provider.uploadFile(
+        'scratch/file2.bin',
+        Uint8List.fromList(<int>[10, 20]),
+      );
+      await provider.uploadFile(
+        'scratch/file3.bin',
+        Uint8List.fromList(<int>[30, 40]),
+      );
+      await provider.uploadFile(
+        'scratch/file4.bin',
+        Uint8List.fromList(<int>[50, 60]),
+      );
+      await provider.uploadFile(
+        'scratch/file5.bin',
+        Uint8List.fromList(<int>[70, 80]),
+      );
+
+      driveServer.forcedPageSize = 2;
+      final beforeListCount = driveServer.listRequestCount;
+      final listed = await provider.listFiles(prefix: 'scratch');
+      expect(
+        driveServer.listRequestCount - beforeListCount,
+        greaterThanOrEqualTo(3),
+      );
+      expect(
+        listed.map((f) => f.relativePath).toList(),
+        equals(<String>[
+          'scratch/file1.bin',
+          'scratch/file2.bin',
+          'scratch/file3.bin',
+          'scratch/file4.bin',
+          'scratch/file5.bin',
+        ]),
+      );
+
+      // Delete all scratch files and confirm download returns null.
+      for (final item in listed) {
+        await provider.deleteFile(item.relativePath);
+      }
+      expect(await provider.downloadFile('scratch/file1.bin'), isNull);
+      expect(await provider.listFiles(prefix: 'scratch'), isEmpty);
+
+      // Reset forcedPageSize for full ManifestSyncEngine sync & conflict tests.
+      driveServer.forcedPageSize = null;
+
+      // d. Full two-device ManifestSyncEngine sync over GoogleDriveSyncProvider.
+      final nb = await deviceA.repo.createNotebook(title: 'Drive Sync Notes');
+      final page1 = (await deviceA.repo.getActivePages(nb.id)).single;
+      await deviceA.repo.savePageInk(
+        notebookId: nb.id,
+        pageId: page1.id,
+        strokes: <Stroke>[_sampleStroke('drv-base-stroke', x0: 20, y0: 30)],
+      );
+      await deviceA.repo.savePageSidecar(
+        notebookId: nb.id,
+        pageId: page1.id,
+        data: const PageSidecarData(
+          outlineTitle: 'Lecture 1',
+          objects: <PageObject>[
+            TextPageObject(
+              id: 'drv-txt-1',
+              x: 12,
+              y: 12,
+              width: 220,
+              height: 48,
+              text: 'F = m * a',
             ),
+          ],
+        ),
+      );
+
+      final pushA = await deviceA.syncEngine.syncWith(provider);
+      expect(pushA.hasErrors, isFalse, reason: pushA.errors.join('; '));
+      expect(pushA.uploadedNotebooks, 1);
+
+      final pullB = await deviceB.syncEngine.syncWith(provider);
+      expect(pullB.hasErrors, isFalse, reason: pullB.errors.join('; '));
+      expect(pullB.downloadedNotebooks, 1);
+
+      final nbB = await deviceB.repo.getNotebook(nb.id);
+      expect(nbB, isNotNull);
+      expect(nbB!.title, 'Drive Sync Notes');
+      final pagesB = await deviceB.repo.getActivePages(nb.id);
+      expect(pagesB.length, 1);
+      final strokesB = await deviceB.repo.loadPageInk(pagesB.single);
+      expect(strokesB.single.id, 'drv-base-stroke');
+
+      // e. Concurrent offline edits on both devices create a non-destructive [Conflict] page copy.
+      await deviceA.repo.savePageInk(
+        notebookId: nb.id,
+        pageId: page1.id,
+        strokes: <Stroke>[_sampleStroke('drv-remote-edit-A', x0: 40, y0: 40)],
+      );
+      await deviceB.repo.savePageInk(
+        notebookId: nb.id,
+        pageId: page1.id,
+        strokes: <Stroke>[_sampleStroke('drv-local-edit-B', x0: 140, y0: 140)],
+      );
+
+      final reportA = await deviceA.syncEngine.syncWith(provider);
+      expect(reportA.hasErrors, isFalse, reason: reportA.errors.join('; '));
+
+      final reportB = await deviceB.syncEngine.syncWith(provider);
+      expect(reportB.hasErrors, isFalse, reason: reportB.errors.join('; '));
+      expect(reportB.conflictsCreated.length, 1);
+
+      final conflict = reportB.conflictsCreated.single;
+      expect(conflict.notebookId, nb.id);
+      expect(conflict.originalPageId, page1.id);
+      expect(conflict.conflictPageTitle, contains('[Conflict]'));
+
+      final mergedPagesB = await deviceB.repo.getActivePages(nb.id);
+      expect(mergedPagesB.length, 2);
+
+      final preservedLocal = mergedPagesB.firstWhere((pg) => pg.id == page1.id);
+      expect(
+        (await deviceB.repo.loadPageInk(preservedLocal)).map((s) => s.id),
+        contains('drv-local-edit-B'),
+      );
+
+      final conflictPage = mergedPagesB.firstWhere(
+        (pg) => pg.id == conflict.conflictPageId,
+      );
+      expect(
+        (await deviceB.repo.loadPageInk(conflictPage)).map((s) => s.id),
+        contains('drv-remote-edit-A'),
+      );
+    });
+
+    test('6b. GoogleDriveSyncProvider refreshes OAuth token on HTTP 401 and stops without looping on persistent 401', () async {
+      final prevOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = prevOverrides);
+
+      final logDir = await Directory.systemTemp.createTemp(
+        'ink_notes_m18_5_401_log_',
+      );
+      final logger = LocalLogService(rootDirectory: logDir);
+      final oauthServer = await _MockGoogleOAuthServer.start();
+      final driveServer = await _InMemoryGoogleDriveServer.start(
+        validAccessToken: oauthServer.refreshedAccessToken,
+      );
+      addTearDown(() async {
+        await driveServer.close();
+        await oauthServer.close();
+        await _deleteTempDirSafely(logDir);
+      });
+
+      final oauthClient = GoogleDriveOAuthClient(
+        clientId: 'refresh-test-client.apps.googleusercontent.com',
+        tokenEndpoint: oauthServer.tokenEndpoint,
+        revokeEndpoint: oauthServer.revokeEndpoint,
+      );
+
+      const staleToken = 'stale-revoked-access-token-secret-111';
+      final refreshedCallbacks = <GoogleDriveTokens>[];
+
+      final provider = GoogleDriveSyncProvider(
+        config: GoogleDriveConfig(
+          scope: GoogleDriveScope.appDataFolder,
+          apiBaseUrl: driveServer.apiBaseUrl,
+          uploadBaseUrl: driveServer.uploadBaseUrl,
+          allowInsecureHttp: true,
+        ),
+        tokens: GoogleDriveTokens(
+          accessToken: staleToken,
+          refreshToken: oauthServer.issuedRefreshToken,
+          // Not locally expired: forces reactive 401 refresh path.
+          expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
+          scope: GoogleDriveScope.appDataFolder,
+        ),
+        oauthClient: oauthClient,
+        onTokensRefreshed: refreshedCallbacks.add,
+        logger: logger,
+        delayFn: (_) async {},
+      );
+
+      // a. First request returns 401 -> refreshes token -> retries with new token -> succeeds.
+      final listed = await provider.listFiles();
+      expect(listed, isEmpty);
+      expect(oauthServer.tokenRequests.length, 1);
+      expect(oauthServer.tokenRequests.single['grant_type'], 'refresh_token');
+      expect(refreshedCallbacks.length, 1);
+      expect(
+        refreshedCallbacks.single.accessToken,
+        oauthServer.refreshedAccessToken,
+      );
+      expect(
+        provider.currentTokens.accessToken,
+        oauthServer.refreshedAccessToken,
+      );
+      expect(
+        driveServer.observedAuthHeaders,
+        equals(<String?>[
+          'Bearer $staleToken',
+          'Bearer ${oauthServer.refreshedAccessToken}',
+        ]),
+      );
+
+      // b. Persistent 401 even after refresh must NOT loop infinitely (max 1 refresh).
+      driveServer.validAccessToken = 'different-server-token-never-issued';
+      oauthServer.tokenRequests.clear();
+      driveServer.observedAuthHeaders.clear();
+
+      await expectLater(
+        provider.listFiles(),
+        throwsA(
+          isA<HttpException>().having(
+            (e) => e.message,
+            'message',
+            contains('401'),
           ),
-        );
+        ),
+      );
+      expect(oauthServer.tokenRequests.length, 1);
+      expect(driveServer.observedAuthHeaders.length, 2);
 
-        expect(spuriousStatus, HttpStatus.badRequest);
-        expect(oauthServer.tokenRequests, isEmpty);
+      // Logs must never leak access or refresh tokens.
+      final logs = await logger.readLogs();
+      expect(logs, contains('HTTP 401'));
+      expect(logs, isNot(contains(staleToken)));
+      expect(logs, isNot(contains(oauthServer.refreshedAccessToken)));
+      expect(logs, isNot(contains(oauthServer.issuedRefreshToken)));
+    });
 
-        // Server must be closed after timeout.
-        await expectLater(
-          Socket.connect(InternetAddress.loopbackIPv4, capturedRedirectUri.port),
-          throwsA(isA<SocketException>()),
-        );
-      },
-    );
+    test('6c. GoogleDriveSyncProvider retries 429 (with Retry-After), 5xx, and 403 rateLimitExceeded while not retrying permanent 403 or following redirects', () async {
+      final prevOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = prevOverrides);
 
-    test(
-      '6. GoogleDriveSyncProvider CRUD, pagination, SQLite rejection, two-device ManifestSyncEngine sync & [Conflict] copy',
-      () async {
-        final prevOverrides = HttpOverrides.current;
-        HttpOverrides.global = null;
-        addTearDown(() => HttpOverrides.global = prevOverrides);
+      final logDir = await Directory.systemTemp.createTemp(
+        'ink_notes_m18_5_retry_log_',
+      );
+      final logger = LocalLogService(rootDirectory: logDir);
+      const accessToken = 'retry-test-access-token-secret-222';
+      final driveServer = await _InMemoryGoogleDriveServer.start(
+        validAccessToken: accessToken,
+      );
+      addTearDown(() async {
+        await driveServer.close();
+        await _deleteTempDirSafely(logDir);
+      });
 
-        const accessToken = 'drive-session-access-token-abc';
-        final driveServer = await _InMemoryGoogleDriveServer.start(
-          validAccessToken: accessToken,
-        );
-        final deviceA = await _TestLibrary.create('ink_notes_m18_5_drv_A_');
-        final deviceB = await _TestLibrary.create('ink_notes_m18_5_drv_B_');
-        addTearDown(() async {
-          await driveServer.close();
-          await deviceA.dispose();
-          await deviceB.dispose();
-        });
+      final fixedNow = DateTime.utc(2026, 6, 15, 12, 0, 0);
+      final recordedDelays = <Duration>[];
 
-        final validTokens = GoogleDriveTokens(
+      final provider = GoogleDriveSyncProvider(
+        config: GoogleDriveConfig(
+          scope: GoogleDriveScope.appDataFolder,
+          apiBaseUrl: driveServer.apiBaseUrl,
+          uploadBaseUrl: driveServer.uploadBaseUrl,
+          allowInsecureHttp: true,
+        ),
+        tokens: GoogleDriveTokens(
           accessToken: accessToken,
           expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
           scope: GoogleDriveScope.appDataFolder,
-        );
+        ),
+        logger: logger,
+        maxRetries: 4,
+        initialBackoff: const Duration(milliseconds: 10),
+        maxBackoff: const Duration(seconds: 5),
+        delayFn: (Duration d) async => recordedDelays.add(d),
+        clock: () => fixedNow,
+      );
 
-        final provider = GoogleDriveSyncProvider(
-          config: GoogleDriveConfig(
-            scope: GoogleDriveScope.appDataFolder,
-            apiBaseUrl: driveServer.apiBaseUrl,
-            uploadBaseUrl: driveServer.uploadBaseUrl,
-            allowInsecureHttp: true,
+      // a. 429 with integer Retry-After, clamped huge Retry-After, and RFC 1123 HTTP-date.
+      final httpDatePlus3s = HttpDate.format(
+        fixedNow.add(const Duration(seconds: 3)),
+      );
+      driveServer.scriptedFaults.addAll(<_ScriptedDriveFault>[
+        const _ScriptedDriveFault(
+          statusCode: 429,
+          headers: <String, String>{'Retry-After': '2'},
+        ),
+        const _ScriptedDriveFault(
+          statusCode: 429,
+          headers: <String, String>{'Retry-After': '9999'},
+        ),
+        _ScriptedDriveFault(
+          statusCode: 429,
+          headers: <String, String>{'Retry-After': httpDatePlus3s},
+        ),
+      ]);
+
+      final before429Count = driveServer.totalRequestCount;
+      expect(await provider.listFiles(), isEmpty);
+      expect(driveServer.totalRequestCount - before429Count, 4);
+      expect(
+        recordedDelays,
+        equals(const <Duration>[
+          Duration(seconds: 2),
+          Duration(seconds: 5), // clamped to maxBackoff
+          Duration(seconds: 3), // parsed from HTTP-date
+        ]),
+      );
+
+      // b. Transient 5xx (503, 500, 502, 504) uses exponential backoff up to maxRetries.
+      recordedDelays.clear();
+      driveServer.scriptedFaults.addAll(const <_ScriptedDriveFault>[
+        _ScriptedDriveFault(statusCode: HttpStatus.serviceUnavailable),
+        _ScriptedDriveFault(statusCode: HttpStatus.internalServerError),
+        _ScriptedDriveFault(statusCode: HttpStatus.badGateway),
+        _ScriptedDriveFault(statusCode: HttpStatus.gatewayTimeout),
+      ]);
+
+      final before5xxCount = driveServer.totalRequestCount;
+      expect(await provider.listFiles(), isEmpty);
+      expect(driveServer.totalRequestCount - before5xxCount, 5);
+      expect(
+        recordedDelays,
+        equals(const <Duration>[
+          Duration(milliseconds: 10),
+          Duration(milliseconds: 20),
+          Duration(milliseconds: 40),
+          Duration(milliseconds: 80),
+        ]),
+      );
+
+      // c. 403 rateLimitExceeded & userRateLimitExceeded are retried until success.
+      recordedDelays.clear();
+      driveServer.scriptedFaults.addAll(const <_ScriptedDriveFault>[
+        _ScriptedDriveFault(
+          statusCode: HttpStatus.forbidden,
+          jsonBody: <String, Object?>{
+            'error': <String, Object?>{
+              'code': 403,
+              'errors': <Object?>[
+                <String, Object?>{
+                  'domain': 'usageLimits',
+                  'reason': 'userRateLimitExceeded',
+                },
+              ],
+            },
+          },
+        ),
+        _ScriptedDriveFault(
+          statusCode: HttpStatus.forbidden,
+          jsonBody: <String, Object?>{
+            'error': <String, Object?>{
+              'code': 403,
+              'errors': <Object?>[
+                <String, Object?>{
+                  'domain': 'usageLimits',
+                  'reason': 'rateLimitExceeded',
+                },
+              ],
+            },
+          },
+        ),
+      ]);
+
+      final before403RateLimitCount = driveServer.totalRequestCount;
+      expect(await provider.listFiles(), isEmpty);
+      expect(driveServer.totalRequestCount - before403RateLimitCount, 3);
+      expect(
+        recordedDelays,
+        equals(const <Duration>[
+          Duration(milliseconds: 10),
+          Duration(milliseconds: 20),
+        ]),
+      );
+
+      // d. Permanent 403 (insufficientPermissions) must NOT be retried.
+      recordedDelays.clear();
+      driveServer.scriptedFaults.add(
+        const _ScriptedDriveFault(
+          statusCode: HttpStatus.forbidden,
+          jsonBody: <String, Object?>{
+            'error': <String, Object?>{
+              'code': 403,
+              'errors': <Object?>[
+                <String, Object?>{
+                  'domain': 'global',
+                  'reason': 'insufficientPermissions',
+                },
+              ],
+            },
+          },
+        ),
+      );
+
+      final before403PermCount = driveServer.totalRequestCount;
+      await expectLater(
+        provider.listFiles(),
+        throwsA(
+          isA<HttpException>().having(
+            (e) => e.message,
+            'message',
+            contains('403'),
           ),
-          tokens: validTokens,
-        );
+        ),
+      );
+      expect(driveServer.totalRequestCount - before403PermCount, 1);
+      expect(recordedDelays, isEmpty);
 
-        // a. testConnection succeeds with valid token and fails with invalid token.
-        final okConn = await provider.testConnection();
-        expect(okConn.ok, isTrue, reason: okConn.message);
+      // e. Redirects (302) must NOT be followed so Authorization never leaks.
+      recordedDelays.clear();
+      driveServer.scriptedFaults.add(
+        const _ScriptedDriveFault(
+          statusCode: HttpStatus.found,
+          headers: <String, String>{
+            HttpHeaders.locationHeader: 'https://evil.example.com/steal',
+          },
+        ),
+      );
 
-        final badProvider = GoogleDriveSyncProvider(
-          config: GoogleDriveConfig(
-            scope: GoogleDriveScope.appDataFolder,
-            apiBaseUrl: driveServer.apiBaseUrl,
-            uploadBaseUrl: driveServer.uploadBaseUrl,
-            allowInsecureHttp: true,
+      final beforeRedirectCount = driveServer.totalRequestCount;
+      await expectLater(
+        provider.listFiles(),
+        throwsA(
+          isA<HttpException>().having(
+            (e) => e.message,
+            'message',
+            contains('302'),
           ),
-          tokens: GoogleDriveTokens(
-            accessToken: 'wrong-token',
-            expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
-            scope: GoogleDriveScope.appDataFolder,
-          ),
-        );
-        expect((await badProvider.testConnection()).ok, isFalse);
+        ),
+      );
+      expect(driveServer.totalRequestCount - beforeRedirectCount, 1);
+      expect(recordedDelays, isEmpty);
 
-        // b. SQLite files are strictly rejected on upload, download, and delete.
-        for (final forbidden in const <String>[
-          'library.sqlite',
-          'library.sqlite-wal',
-          'nested/backup.sqlite',
-        ]) {
-          await expectLater(
-            provider.uploadFile(forbidden, Uint8List.fromList(<int>[1, 2, 3])),
-            throwsFormatException,
-          );
-          await expectLater(
-            provider.downloadFile(forbidden),
-            throwsFormatException,
-          );
-          await expectLater(
-            provider.deleteFile(forbidden),
-            throwsFormatException,
-          );
+      // Logs must record retries and never leak the Bearer access token.
+      final logs = await logger.readLogs();
+      expect(logs, contains('HTTP 429'));
+      expect(logs, contains('HTTP 503'));
+      expect(logs, isNot(contains(accessToken)));
+    });
+
+    test('6d. GoogleDriveSyncProvider uses uploadType=resumable with 308 chunking for payloads above threshold (POST & PATCH) and keeps multipart at or below threshold', () async {
+      final prevOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = prevOverrides);
+
+      expect(
+        GoogleDriveSyncProvider.defaultResumableUploadThresholdBytes,
+        5 * 1024 * 1024,
+      );
+
+      final logDir = await Directory.systemTemp.createTemp(
+        'ink_notes_m18_5_resumable_log_',
+      );
+      final logger = LocalLogService(rootDirectory: logDir);
+      const accessToken = 'resumable-test-token-secret-333';
+      final driveServer = await _InMemoryGoogleDriveServer.start(
+        validAccessToken: accessToken,
+      );
+      addTearDown(() async {
+        await driveServer.close();
+        await _deleteTempDirSafely(logDir);
+      });
+
+      Uint8List makePatternBytes(int length, int seed) {
+        final data = Uint8List(length);
+        for (var i = 0; i < length; i++) {
+          data[i] = ((i * 31) + seed) & 0xFF;
         }
+        return data;
+      }
 
-        // c. CRUD round-trip: POST create, PATCH update, paginated listFiles, download, delete.
-        final payloadV1 = Uint8List.fromList(<int>[0x49, 0x4E, 0x4B, 0x31, 0x00, 0xFF]);
-        final payloadV2 = Uint8List.fromList(<int>[0x49, 0x4E, 0x4B, 0x31, 0x02, 0xEE, 0xAA]);
+      final recordedDelays = <Duration>[];
+      const customThreshold = 512 * 1024; // 512 KiB
+      const chunkSize = 256 * 1024; // 256 KiB (Drive chunk granularity)
 
-        await provider.uploadFile('scratch/file1.bin', payloadV1);
-        expect(driveServer.postUploadCount, 1);
-        expect(driveServer.patchUploadCount, 0);
-        expect(
-          await provider.downloadFile('scratch/file1.bin'),
-          orderedEquals(payloadV1),
-        );
+      final provider = GoogleDriveSyncProvider(
+        config: GoogleDriveConfig(
+          scope: GoogleDriveScope.appDataFolder,
+          apiBaseUrl: driveServer.apiBaseUrl,
+          uploadBaseUrl: driveServer.uploadBaseUrl,
+          allowInsecureHttp: true,
+        ),
+        tokens: GoogleDriveTokens(
+          accessToken: accessToken,
+          expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
+          scope: GoogleDriveScope.appDataFolder,
+        ),
+        logger: logger,
+        initialBackoff: const Duration(milliseconds: 5),
+        delayFn: (Duration d) async => recordedDelays.add(d),
+        resumableUploadThresholdBytes: customThreshold,
+        resumableChunkSizeBytes: chunkSize,
+      );
 
-        // Re-uploading the same path updates in place via PATCH.
-        await provider.uploadFile('scratch/file1.bin', payloadV2);
-        expect(driveServer.postUploadCount, 1);
-        expect(driveServer.patchUploadCount, 1);
-        expect(
-          await provider.downloadFile('scratch/file1.bin'),
-          orderedEquals(payloadV2),
-        );
+      // a. Payload at exact threshold (<= 512 KiB) stays on uploadType=multipart.
+      final boundaryBytes = makePatternBytes(customThreshold, 7);
+      await provider.uploadFile('blobs/boundary.bin', boundaryBytes);
+      expect(driveServer.postUploadCount, 1);
+      expect(driveServer.resumableInitPostCount, 0);
+      expect(
+        await provider.downloadFile('blobs/boundary.bin'),
+        orderedEquals(boundaryBytes),
+      );
 
-        // Upload additional files and force multi-page pagination (pageSize = 2).
-        await provider.uploadFile('scratch/file2.bin', Uint8List.fromList(<int>[10, 20]));
-        await provider.uploadFile('scratch/file3.bin', Uint8List.fromList(<int>[30, 40]));
-        await provider.uploadFile('scratch/file4.bin', Uint8List.fromList(<int>[50, 60]));
-        await provider.uploadFile('scratch/file5.bin', Uint8List.fromList(<int>[70, 80]));
+      // b. New file above threshold (> 512 KiB) uses POST uploadType=resumable
+      //    with 3 chunks (256 KiB + 256 KiB + 128 KiB + 137 B), 308 Resume Incomplete,
+      //    and recovers transparently from a transient 503 on chunk #2.
+      final largeCreateBytes = makePatternBytes(640 * 1024 + 137, 19);
+      driveServer.scriptedFaults.add(
+        const _ScriptedDriveFault(
+          statusCode: HttpStatus.serviceUnavailable,
+          methodFilter: 'PUT',
+          pathPrefixFilter: '/upload/drive/v3/files',
+          skipOnRemaining:
+              1, // let chunk 1 succeed, fail first attempt of chunk 2
+        ),
+      );
 
-        driveServer.forcedPageSize = 2;
-        final beforeListCount = driveServer.listRequestCount;
-        final listed = await provider.listFiles(prefix: 'scratch');
-        expect(driveServer.listRequestCount - beforeListCount, greaterThanOrEqualTo(3));
-        expect(
-          listed.map((f) => f.relativePath).toList(),
-          equals(<String>[
-            'scratch/file1.bin',
-            'scratch/file2.bin',
-            'scratch/file3.bin',
-            'scratch/file4.bin',
-            'scratch/file5.bin',
-          ]),
-        );
+      await provider.uploadFile('blobs/large.inkpack', largeCreateBytes);
+      expect(driveServer.resumableInitPostCount, 1);
+      expect(driveServer.resumableInitPatchCount, 0);
+      expect(driveServer.resumable308Count, 2);
+      // 3 successful PUT chunks (the 503 fault was intercepted before resumablePutCount).
+      expect(driveServer.resumablePutCount, 3);
+      expect(
+        recordedDelays,
+        equals(const <Duration>[Duration(milliseconds: 5)]),
+      );
+      expect(
+        driveServer.recordedContentRanges,
+        equals(<String>[
+          'bytes 0-262143/${largeCreateBytes.length}',
+          'bytes 262144-524287/${largeCreateBytes.length}',
+          'bytes 524288-${largeCreateBytes.length - 1}/${largeCreateBytes.length}',
+        ]),
+      );
 
-        // Delete all scratch files and confirm download returns null.
-        for (final item in listed) {
-          await provider.deleteFile(item.relativePath);
-        }
-        expect(await provider.downloadFile('scratch/file1.bin'), isNull);
-        expect(await provider.listFiles(prefix: 'scratch'), isEmpty);
+      final downloadedCreate = await provider.downloadFile(
+        'blobs/large.inkpack',
+      );
+      expect(downloadedCreate, isNotNull);
+      expect(downloadedCreate, orderedEquals(largeCreateBytes));
 
-        // Reset forcedPageSize for full ManifestSyncEngine sync & conflict tests.
-        driveServer.forcedPageSize = null;
+      // c. Updating an existing file above threshold uses PATCH uploadType=resumable
+      //    with multi-chunk 308 responses and replaces bytes in-place.
+      final largeUpdateBytes = makePatternBytes(700 * 1024 + 55, 43);
+      driveServer.recordedContentRanges.clear();
+      await provider.uploadFile('blobs/large.inkpack', largeUpdateBytes);
+      expect(driveServer.resumableInitPostCount, 1);
+      expect(driveServer.resumableInitPatchCount, 1);
+      expect(driveServer.resumable308Count, 4);
+      expect(driveServer.resumablePutCount, 6);
+      expect(
+        driveServer.recordedContentRanges,
+        equals(<String>[
+          'bytes 0-262143/${largeUpdateBytes.length}',
+          'bytes 262144-524287/${largeUpdateBytes.length}',
+          'bytes 524288-${largeUpdateBytes.length - 1}/${largeUpdateBytes.length}',
+        ]),
+      );
 
-        // d. Full two-device ManifestSyncEngine sync over GoogleDriveSyncProvider.
-        final nb = await deviceA.repo.createNotebook(title: 'Drive Sync Notes');
-        final page1 = (await deviceA.repo.getActivePages(nb.id)).single;
-        await deviceA.repo.savePageInk(
-          notebookId: nb.id,
-          pageId: page1.id,
-          strokes: <Stroke>[_sampleStroke('drv-base-stroke', x0: 20, y0: 30)],
-        );
-        await deviceA.repo.savePageSidecar(
-          notebookId: nb.id,
-          pageId: page1.id,
-          data: const PageSidecarData(
-            outlineTitle: 'Lecture 1',
-            objects: <PageObject>[
-              TextPageObject(
-                id: 'drv-txt-1',
-                x: 12,
-                y: 12,
-                width: 220,
-                height: 48,
-                text: 'F = m * a',
-              ),
-            ],
+      final downloadedUpdate = await provider.downloadFile(
+        'blobs/large.inkpack',
+      );
+      expect(downloadedUpdate, isNotNull);
+      expect(downloadedUpdate, orderedEquals(largeUpdateBytes));
+
+      // d. Default 5 MiB threshold triggers resumable upload for a real > 5 MiB payload.
+      final defaultThresholdProvider = GoogleDriveSyncProvider(
+        config: GoogleDriveConfig(
+          scope: GoogleDriveScope.appDataFolder,
+          apiBaseUrl: driveServer.apiBaseUrl,
+          uploadBaseUrl: driveServer.uploadBaseUrl,
+          allowInsecureHttp: true,
+        ),
+        tokens: GoogleDriveTokens(
+          accessToken: accessToken,
+          expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
+          scope: GoogleDriveScope.appDataFolder,
+        ),
+        logger: logger,
+        delayFn: (_) async {},
+      );
+      final overFiveMbBytes = makePatternBytes(5 * 1024 * 1024 + 1024, 91);
+      await defaultThresholdProvider.uploadFile(
+        'blobs/real_over_5mb.inkpack',
+        overFiveMbBytes,
+      );
+      expect(driveServer.resumableInitPostCount, 2);
+      final downloadedFiveMb = await defaultThresholdProvider.downloadFile(
+        'blobs/real_over_5mb.inkpack',
+      );
+      expect(downloadedFiveMb, isNotNull);
+      expect(downloadedFiveMb!.length, overFiveMbBytes.length);
+      expect(downloadedFiveMb, orderedEquals(overFiveMbBytes));
+
+      // e. Untrusted cross-origin Location header is rejected before any PUT.
+      final putsBeforeBadLoc = driveServer.resumablePutCount;
+      driveServer.overrideResumableLocation =
+          'https://evil.example.com/upload?upload_id=stolen';
+      await expectLater(
+        provider.uploadFile('blobs/untrusted.bin', largeCreateBytes),
+        throwsA(
+          isA<HttpException>().having(
+            (e) => e.message,
+            'message',
+            contains('untrusted'),
           ),
-        );
+        ),
+      );
+      driveServer.overrideResumableLocation = null;
+      expect(driveServer.resumablePutCount, putsBeforeBadLoc);
 
-        final pushA = await deviceA.syncEngine.syncWith(provider);
-        expect(pushA.hasErrors, isFalse, reason: pushA.errors.join('; '));
-        expect(pushA.uploadedNotebooks, 1);
-
-        final pullB = await deviceB.syncEngine.syncWith(provider);
-        expect(pullB.hasErrors, isFalse, reason: pullB.errors.join('; '));
-        expect(pullB.downloadedNotebooks, 1);
-
-        final nbB = await deviceB.repo.getNotebook(nb.id);
-        expect(nbB, isNotNull);
-        expect(nbB!.title, 'Drive Sync Notes');
-        final pagesB = await deviceB.repo.getActivePages(nb.id);
-        expect(pagesB.length, 1);
-        final strokesB = await deviceB.repo.loadPageInk(pagesB.single);
-        expect(strokesB.single.id, 'drv-base-stroke');
-
-        // e. Concurrent offline edits on both devices create a non-destructive [Conflict] page copy.
-        await deviceA.repo.savePageInk(
-          notebookId: nb.id,
-          pageId: page1.id,
-          strokes: <Stroke>[_sampleStroke('drv-remote-edit-A', x0: 40, y0: 40)],
-        );
-        await deviceB.repo.savePageInk(
-          notebookId: nb.id,
-          pageId: page1.id,
-          strokes: <Stroke>[_sampleStroke('drv-local-edit-B', x0: 140, y0: 140)],
-        );
-
-        final reportA = await deviceA.syncEngine.syncWith(provider);
-        expect(reportA.hasErrors, isFalse, reason: reportA.errors.join('; '));
-
-        final reportB = await deviceB.syncEngine.syncWith(provider);
-        expect(reportB.hasErrors, isFalse, reason: reportB.errors.join('; '));
-        expect(reportB.conflictsCreated.length, 1);
-
-        final conflict = reportB.conflictsCreated.single;
-        expect(conflict.notebookId, nb.id);
-        expect(conflict.originalPageId, page1.id);
-        expect(conflict.conflictPageTitle, contains('[Conflict]'));
-
-        final mergedPagesB = await deviceB.repo.getActivePages(nb.id);
-        expect(mergedPagesB.length, 2);
-
-        final preservedLocal = mergedPagesB.firstWhere((pg) => pg.id == page1.id);
-        expect(
-          (await deviceB.repo.loadPageInk(preservedLocal)).map((s) => s.id),
-          contains('drv-local-edit-B'),
-        );
-
-        final conflictPage = mergedPagesB.firstWhere(
-          (pg) => pg.id == conflict.conflictPageId,
-        );
-        expect(
-          (await deviceB.repo.loadPageInk(conflictPage)).map((s) => s.id),
-          contains('drv-remote-edit-A'),
-        );
-      },
-    );
-
-    test(
-      '6b. GoogleDriveSyncProvider refreshes OAuth token on HTTP 401 and stops without looping on persistent 401',
-      () async {
-        final prevOverrides = HttpOverrides.current;
-        HttpOverrides.global = null;
-        addTearDown(() => HttpOverrides.global = prevOverrides);
-
-        final logDir = await Directory.systemTemp.createTemp(
-          'ink_notes_m18_5_401_log_',
-        );
-        final logger = LocalLogService(rootDirectory: logDir);
-        final oauthServer = await _MockGoogleOAuthServer.start();
-        final driveServer = await _InMemoryGoogleDriveServer.start(
-          validAccessToken: oauthServer.refreshedAccessToken,
-        );
-        addTearDown(() async {
-          await driveServer.close();
-          await oauthServer.close();
-          await _deleteTempDirSafely(logDir);
-        });
-
-        final oauthClient = GoogleDriveOAuthClient(
-          clientId: 'refresh-test-client.apps.googleusercontent.com',
-          tokenEndpoint: oauthServer.tokenEndpoint,
-          revokeEndpoint: oauthServer.revokeEndpoint,
-        );
-
-        const staleToken = 'stale-revoked-access-token-secret-111';
-        final refreshedCallbacks = <GoogleDriveTokens>[];
-
-        final provider = GoogleDriveSyncProvider(
-          config: GoogleDriveConfig(
-            scope: GoogleDriveScope.appDataFolder,
-            apiBaseUrl: driveServer.apiBaseUrl,
-            uploadBaseUrl: driveServer.uploadBaseUrl,
-            allowInsecureHttp: true,
-          ),
-          tokens: GoogleDriveTokens(
-            accessToken: staleToken,
-            refreshToken: oauthServer.issuedRefreshToken,
-            // Not locally expired: forces reactive 401 refresh path.
-            expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
-            scope: GoogleDriveScope.appDataFolder,
-          ),
-          oauthClient: oauthClient,
-          onTokensRefreshed: refreshedCallbacks.add,
-          logger: logger,
-          delayFn: (_) async {},
-        );
-
-        // a. First request returns 401 -> refreshes token -> retries with new token -> succeeds.
-        final listed = await provider.listFiles();
-        expect(listed, isEmpty);
-        expect(oauthServer.tokenRequests.length, 1);
-        expect(oauthServer.tokenRequests.single['grant_type'], 'refresh_token');
-        expect(refreshedCallbacks.length, 1);
-        expect(
-          refreshedCallbacks.single.accessToken,
-          oauthServer.refreshedAccessToken,
-        );
-        expect(
-          provider.currentTokens.accessToken,
-          oauthServer.refreshedAccessToken,
-        );
-        expect(
-          driveServer.observedAuthHeaders,
-          equals(<String?>[
-            'Bearer $staleToken',
-            'Bearer ${oauthServer.refreshedAccessToken}',
-          ]),
-        );
-
-        // b. Persistent 401 even after refresh must NOT loop infinitely (max 1 refresh).
-        driveServer.validAccessToken = 'different-server-token-never-issued';
-        oauthServer.tokenRequests.clear();
-        driveServer.observedAuthHeaders.clear();
-
-        await expectLater(
-          provider.listFiles(),
-          throwsA(
-            isA<HttpException>().having(
-              (e) => e.message,
-              'message',
-              contains('401'),
-            ),
-          ),
-        );
-        expect(oauthServer.tokenRequests.length, 1);
-        expect(driveServer.observedAuthHeaders.length, 2);
-
-        // Logs must never leak access or refresh tokens.
-        final logs = await logger.readLogs();
-        expect(logs, contains('HTTP 401'));
-        expect(logs, isNot(contains(staleToken)));
-        expect(logs, isNot(contains(oauthServer.refreshedAccessToken)));
-        expect(logs, isNot(contains(oauthServer.issuedRefreshToken)));
-      },
-    );
-
-    test(
-      '6c. GoogleDriveSyncProvider retries 429 (with Retry-After), 5xx, and 403 rateLimitExceeded while not retrying permanent 403 or following redirects',
-      () async {
-        final prevOverrides = HttpOverrides.current;
-        HttpOverrides.global = null;
-        addTearDown(() => HttpOverrides.global = prevOverrides);
-
-        final logDir = await Directory.systemTemp.createTemp(
-          'ink_notes_m18_5_retry_log_',
-        );
-        final logger = LocalLogService(rootDirectory: logDir);
-        const accessToken = 'retry-test-access-token-secret-222';
-        final driveServer = await _InMemoryGoogleDriveServer.start(
-          validAccessToken: accessToken,
-        );
-        addTearDown(() async {
-          await driveServer.close();
-          await _deleteTempDirSafely(logDir);
-        });
-
-        final fixedNow = DateTime.utc(2026, 6, 15, 12, 0, 0);
-        final recordedDelays = <Duration>[];
-
-        final provider = GoogleDriveSyncProvider(
-          config: GoogleDriveConfig(
-            scope: GoogleDriveScope.appDataFolder,
-            apiBaseUrl: driveServer.apiBaseUrl,
-            uploadBaseUrl: driveServer.uploadBaseUrl,
-            allowInsecureHttp: true,
-          ),
-          tokens: GoogleDriveTokens(
-            accessToken: accessToken,
-            expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
-            scope: GoogleDriveScope.appDataFolder,
-          ),
-          logger: logger,
-          maxRetries: 4,
-          initialBackoff: const Duration(milliseconds: 10),
-          maxBackoff: const Duration(seconds: 5),
-          delayFn: (Duration d) async => recordedDelays.add(d),
-          clock: () => fixedNow,
-        );
-
-        // a. 429 with integer Retry-After, clamped huge Retry-After, and RFC 1123 HTTP-date.
-        final httpDatePlus3s = HttpDate.format(
-          fixedNow.add(const Duration(seconds: 3)),
-        );
-        driveServer.scriptedFaults.addAll(<_ScriptedDriveFault>[
-          const _ScriptedDriveFault(
-            statusCode: 429,
-            headers: <String, String>{'Retry-After': '2'},
-          ),
-          const _ScriptedDriveFault(
-            statusCode: 429,
-            headers: <String, String>{'Retry-After': '9999'},
-          ),
-          _ScriptedDriveFault(
-            statusCode: 429,
-            headers: <String, String>{'Retry-After': httpDatePlus3s},
-          ),
-        ]);
-
-        final before429Count = driveServer.totalRequestCount;
-        expect(await provider.listFiles(), isEmpty);
-        expect(driveServer.totalRequestCount - before429Count, 4);
-        expect(
-          recordedDelays,
-          equals(const <Duration>[
-            Duration(seconds: 2),
-            Duration(seconds: 5), // clamped to maxBackoff
-            Duration(seconds: 3), // parsed from HTTP-date
-          ]),
-        );
-
-        // b. Transient 5xx (503, 500, 502, 504) uses exponential backoff up to maxRetries.
-        recordedDelays.clear();
-        driveServer.scriptedFaults.addAll(const <_ScriptedDriveFault>[
-          _ScriptedDriveFault(statusCode: HttpStatus.serviceUnavailable),
-          _ScriptedDriveFault(statusCode: HttpStatus.internalServerError),
-          _ScriptedDriveFault(statusCode: HttpStatus.badGateway),
-          _ScriptedDriveFault(statusCode: HttpStatus.gatewayTimeout),
-        ]);
-
-        final before5xxCount = driveServer.totalRequestCount;
-        expect(await provider.listFiles(), isEmpty);
-        expect(driveServer.totalRequestCount - before5xxCount, 5);
-        expect(
-          recordedDelays,
-          equals(const <Duration>[
-            Duration(milliseconds: 10),
-            Duration(milliseconds: 20),
-            Duration(milliseconds: 40),
-            Duration(milliseconds: 80),
-          ]),
-        );
-
-        // c. 403 rateLimitExceeded & userRateLimitExceeded are retried until success.
-        recordedDelays.clear();
-        driveServer.scriptedFaults.addAll(const <_ScriptedDriveFault>[
-          _ScriptedDriveFault(
-            statusCode: HttpStatus.forbidden,
-            jsonBody: <String, Object?>{
-              'error': <String, Object?>{
-                'code': 403,
-                'errors': <Object?>[
-                  <String, Object?>{
-                    'domain': 'usageLimits',
-                    'reason': 'userRateLimitExceeded',
-                  },
-                ],
-              },
-            },
-          ),
-          _ScriptedDriveFault(
-            statusCode: HttpStatus.forbidden,
-            jsonBody: <String, Object?>{
-              'error': <String, Object?>{
-                'code': 403,
-                'errors': <Object?>[
-                  <String, Object?>{
-                    'domain': 'usageLimits',
-                    'reason': 'rateLimitExceeded',
-                  },
-                ],
-              },
-            },
-          ),
-        ]);
-
-        final before403RateLimitCount = driveServer.totalRequestCount;
-        expect(await provider.listFiles(), isEmpty);
-        expect(driveServer.totalRequestCount - before403RateLimitCount, 3);
-        expect(
-          recordedDelays,
-          equals(const <Duration>[
-            Duration(milliseconds: 10),
-            Duration(milliseconds: 20),
-          ]),
-        );
-
-        // d. Permanent 403 (insufficientPermissions) must NOT be retried.
-        recordedDelays.clear();
-        driveServer.scriptedFaults.add(
-          const _ScriptedDriveFault(
-            statusCode: HttpStatus.forbidden,
-            jsonBody: <String, Object?>{
-              'error': <String, Object?>{
-                'code': 403,
-                'errors': <Object?>[
-                  <String, Object?>{
-                    'domain': 'global',
-                    'reason': 'insufficientPermissions',
-                  },
-                ],
-              },
-            },
-          ),
-        );
-
-        final before403PermCount = driveServer.totalRequestCount;
-        await expectLater(
-          provider.listFiles(),
-          throwsA(
-            isA<HttpException>().having(
-              (e) => e.message,
-              'message',
-              contains('403'),
-            ),
-          ),
-        );
-        expect(driveServer.totalRequestCount - before403PermCount, 1);
-        expect(recordedDelays, isEmpty);
-
-        // e. Redirects (302) must NOT be followed so Authorization never leaks.
-        recordedDelays.clear();
-        driveServer.scriptedFaults.add(
-          const _ScriptedDriveFault(
-            statusCode: HttpStatus.found,
-            headers: <String, String>{
-              HttpHeaders.locationHeader: 'https://evil.example.com/steal',
-            },
-          ),
-        );
-
-        final beforeRedirectCount = driveServer.totalRequestCount;
-        await expectLater(
-          provider.listFiles(),
-          throwsA(
-            isA<HttpException>().having(
-              (e) => e.message,
-              'message',
-              contains('302'),
-            ),
-          ),
-        );
-        expect(driveServer.totalRequestCount - beforeRedirectCount, 1);
-        expect(recordedDelays, isEmpty);
-
-        // Logs must record retries and never leak the Bearer access token.
-        final logs = await logger.readLogs();
-        expect(logs, contains('HTTP 429'));
-        expect(logs, contains('HTTP 503'));
-        expect(logs, isNot(contains(accessToken)));
-      },
-    );
-
-    test(
-      '6d. GoogleDriveSyncProvider uses uploadType=resumable with 308 chunking for payloads above threshold (POST & PATCH) and keeps multipart at or below threshold',
-      () async {
-        final prevOverrides = HttpOverrides.current;
-        HttpOverrides.global = null;
-        addTearDown(() => HttpOverrides.global = prevOverrides);
-
-        expect(
-          GoogleDriveSyncProvider.defaultResumableUploadThresholdBytes,
-          5 * 1024 * 1024,
-        );
-
-        final logDir = await Directory.systemTemp.createTemp(
-          'ink_notes_m18_5_resumable_log_',
-        );
-        final logger = LocalLogService(rootDirectory: logDir);
-        const accessToken = 'resumable-test-token-secret-333';
-        final driveServer = await _InMemoryGoogleDriveServer.start(
-          validAccessToken: accessToken,
-        );
-        addTearDown(() async {
-          await driveServer.close();
-          await _deleteTempDirSafely(logDir);
-        });
-
-        Uint8List makePatternBytes(int length, int seed) {
-          final data = Uint8List(length);
-          for (var i = 0; i < length; i++) {
-            data[i] = ((i * 31) + seed) & 0xFF;
-          }
-          return data;
-        }
-
-        final recordedDelays = <Duration>[];
-        const customThreshold = 512 * 1024; // 512 KiB
-        const chunkSize = 256 * 1024; // 256 KiB (Drive chunk granularity)
-
-        final provider = GoogleDriveSyncProvider(
-          config: GoogleDriveConfig(
-            scope: GoogleDriveScope.appDataFolder,
-            apiBaseUrl: driveServer.apiBaseUrl,
-            uploadBaseUrl: driveServer.uploadBaseUrl,
-            allowInsecureHttp: true,
-          ),
-          tokens: GoogleDriveTokens(
-            accessToken: accessToken,
-            expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
-            scope: GoogleDriveScope.appDataFolder,
-          ),
-          logger: logger,
-          initialBackoff: const Duration(milliseconds: 5),
-          delayFn: (Duration d) async => recordedDelays.add(d),
-          resumableUploadThresholdBytes: customThreshold,
-          resumableChunkSizeBytes: chunkSize,
-        );
-
-        // a. Payload at exact threshold (<= 512 KiB) stays on uploadType=multipart.
-        final boundaryBytes = makePatternBytes(customThreshold, 7);
-        await provider.uploadFile('blobs/boundary.bin', boundaryBytes);
-        expect(driveServer.postUploadCount, 1);
-        expect(driveServer.resumableInitPostCount, 0);
-        expect(
-          await provider.downloadFile('blobs/boundary.bin'),
-          orderedEquals(boundaryBytes),
-        );
-
-        // b. New file above threshold (> 512 KiB) uses POST uploadType=resumable
-        //    with 3 chunks (256 KiB + 256 KiB + 128 KiB + 137 B), 308 Resume Incomplete,
-        //    and recovers transparently from a transient 503 on chunk #2.
-        final largeCreateBytes = makePatternBytes(640 * 1024 + 137, 19);
-        driveServer.scriptedFaults.add(
-          const _ScriptedDriveFault(
-            statusCode: HttpStatus.serviceUnavailable,
-            methodFilter: 'PUT',
-            pathPrefixFilter: '/upload/drive/v3/files',
-            skipOnRemaining: 1, // let chunk 1 succeed, fail first attempt of chunk 2
-          ),
-        );
-
-        await provider.uploadFile('blobs/large.inkpack', largeCreateBytes);
-        expect(driveServer.resumableInitPostCount, 1);
-        expect(driveServer.resumableInitPatchCount, 0);
-        expect(driveServer.resumable308Count, 2);
-        // 3 successful PUT chunks (the 503 fault was intercepted before resumablePutCount).
-        expect(driveServer.resumablePutCount, 3);
-        expect(recordedDelays, equals(const <Duration>[Duration(milliseconds: 5)]));
-        expect(
-          driveServer.recordedContentRanges,
-          equals(<String>[
-            'bytes 0-262143/${largeCreateBytes.length}',
-            'bytes 262144-524287/${largeCreateBytes.length}',
-            'bytes 524288-${largeCreateBytes.length - 1}/${largeCreateBytes.length}',
-          ]),
-        );
-
-        final downloadedCreate = await provider.downloadFile(
-          'blobs/large.inkpack',
-        );
-        expect(downloadedCreate, isNotNull);
-        expect(downloadedCreate, orderedEquals(largeCreateBytes));
-
-        // c. Updating an existing file above threshold uses PATCH uploadType=resumable
-        //    with multi-chunk 308 responses and replaces bytes in-place.
-        final largeUpdateBytes = makePatternBytes(700 * 1024 + 55, 43);
-        driveServer.recordedContentRanges.clear();
-        await provider.uploadFile('blobs/large.inkpack', largeUpdateBytes);
-        expect(driveServer.resumableInitPostCount, 1);
-        expect(driveServer.resumableInitPatchCount, 1);
-        expect(driveServer.resumable308Count, 4);
-        expect(driveServer.resumablePutCount, 6);
-        expect(
-          driveServer.recordedContentRanges,
-          equals(<String>[
-            'bytes 0-262143/${largeUpdateBytes.length}',
-            'bytes 262144-524287/${largeUpdateBytes.length}',
-            'bytes 524288-${largeUpdateBytes.length - 1}/${largeUpdateBytes.length}',
-          ]),
-        );
-
-        final downloadedUpdate = await provider.downloadFile(
-          'blobs/large.inkpack',
-        );
-        expect(downloadedUpdate, isNotNull);
-        expect(downloadedUpdate, orderedEquals(largeUpdateBytes));
-
-        // d. Default 5 MiB threshold triggers resumable upload for a real > 5 MiB payload.
-        final defaultThresholdProvider = GoogleDriveSyncProvider(
-          config: GoogleDriveConfig(
-            scope: GoogleDriveScope.appDataFolder,
-            apiBaseUrl: driveServer.apiBaseUrl,
-            uploadBaseUrl: driveServer.uploadBaseUrl,
-            allowInsecureHttp: true,
-          ),
-          tokens: GoogleDriveTokens(
-            accessToken: accessToken,
-            expiresAtUtc: DateTime.now().toUtc().add(const Duration(hours: 1)),
-            scope: GoogleDriveScope.appDataFolder,
-          ),
-          logger: logger,
-          delayFn: (_) async {},
-        );
-        final overFiveMbBytes = makePatternBytes(5 * 1024 * 1024 + 1024, 91);
-        await defaultThresholdProvider.uploadFile(
-          'blobs/real_over_5mb.inkpack',
-          overFiveMbBytes,
-        );
-        expect(driveServer.resumableInitPostCount, 2);
-        final downloadedFiveMb = await defaultThresholdProvider.downloadFile(
-          'blobs/real_over_5mb.inkpack',
-        );
-        expect(downloadedFiveMb, isNotNull);
-        expect(downloadedFiveMb!.length, overFiveMbBytes.length);
-        expect(downloadedFiveMb, orderedEquals(overFiveMbBytes));
-
-        // e. Untrusted cross-origin Location header is rejected before any PUT.
-        final putsBeforeBadLoc = driveServer.resumablePutCount;
-        driveServer.overrideResumableLocation =
-            'https://evil.example.com/upload?upload_id=stolen';
-        await expectLater(
-          provider.uploadFile('blobs/untrusted.bin', largeCreateBytes),
-          throwsA(
-            isA<HttpException>().having(
-              (e) => e.message,
-              'message',
-              contains('untrusted'),
-            ),
-          ),
-        );
-        driveServer.overrideResumableLocation = null;
-        expect(driveServer.resumablePutCount, putsBeforeBadLoc);
-
-        // Logs must never leak access tokens or resumable upload_id query params.
-        final logs = await logger.readLogs();
-        expect(logs, isNot(contains(accessToken)));
-        expect(logs, isNot(contains('upload_id=')));
-        expect(logs, isNot(contains('resumable_sess_')));
-      },
-    );
+      // Logs must never leak access tokens or resumable upload_id query params.
+      final logs = await logger.readLogs();
+      expect(logs, isNot(contains(accessToken)));
+      expect(logs, isNot(contains('upload_id=')));
+      expect(logs, isNot(contains('resumable_sess_')));
+    });
   });
 
-  group(
-    'Group 3: Invariant #4, SettingsDialog Manual Update Checker & Entitlements',
-    () {
-      testWidgets(
-        '7. SettingsDialog makes ZERO background HTTP requests on mount and checks GitHub Releases only on explicit button tap',
-        (WidgetTester tester) async {
-          final prevOverrides = HttpOverrides.current;
-          HttpOverrides.global = null;
-          addTearDown(() => HttpOverrides.global = prevOverrides);
+  group('Group 3: Invariant #4, SettingsDialog Manual Update Checker & Entitlements', () {
+    testWidgets(
+      '7. SettingsDialog makes ZERO background HTTP requests on mount and checks GitHub Releases only on explicit button tap',
+      (WidgetTester tester) async {
+        final prevOverrides = HttpOverrides.current;
+        HttpOverrides.global = null;
+        addTearDown(() => HttpOverrides.global = prevOverrides);
 
-          tester.view.physicalSize = const Size(1280, 960);
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.reset);
+        tester.view.physicalSize = const Size(1280, 960);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
 
-          final tempRoot = Directory.systemTemp.createTempSync(
-            'ink_notes_m18_5_ui_',
+        final tempRoot = Directory.systemTemp.createTempSync(
+          'ink_notes_m18_5_ui_',
+        );
+        final uiDirs = AppDirectories(overrideRootDir: tempRoot);
+        addTearDown(() {
+          if (tempRoot.existsSync()) {
+            try {
+              tempRoot.deleteSync(recursive: true);
+            } catch (_) {}
+          }
+        });
+
+        late _MockGitHubReleasesServer mockServer;
+        await tester.runAsync(() async {
+          mockServer = await _MockGitHubReleasesServer.start(
+            jsonBody: <String, Object?>{
+              'tag_name': 'v0.7.0',
+              'html_url':
+                  'https://github.com/paoloojs/inknotes/releases/tag/v0.7.0',
+              'body': 'M18.5 release notes',
+            },
           );
-          final uiDirs = AppDirectories(overrideRootDir: tempRoot);
-          addTearDown(() {
-            if (tempRoot.existsSync()) {
-              try {
-                tempRoot.deleteSync(recursive: true);
-              } catch (_) {}
-            }
-          });
+        });
 
-          late _MockGitHubReleasesServer mockServer;
-          await tester.runAsync(() async {
-            mockServer = await _MockGitHubReleasesServer.start(
-              jsonBody: <String, Object?>{
-                'tag_name': 'v0.7.0',
-                'html_url':
-                    'https://github.com/paoloojs/inknotes/releases/tag/v0.7.0',
-                'body': 'M18.5 release notes',
-              },
-            );
-          });
+        final launchedUrls = <Uri>[];
+        try {
+          final checkerService = UpdateCheckerService(
+            endpointUri: mockServer.endpointUri,
+            allowInsecureHttp: true,
+          );
 
-          final launchedUrls = <Uri>[];
-          try {
-            final checkerService = UpdateCheckerService(
-              endpointUri: mockServer.endpointUri,
-              allowInsecureHttp: true,
-            );
-
-            await tester.pumpWidget(
-              ProviderScope(
-                overrides: [
-                  appDirectoriesProvider.overrideWithValue(uiDirs),
-                  autoBackupTriggerProvider.overrideWith((ref) async => null),
-                  updateCheckerServiceProvider.overrideWithValue(checkerService),
-                  appVersionProvider.overrideWith((ref) async => '0.6.0'),
-                ],
-                child: InkNotesApp(
-                  localeOverride: const Locale('en'),
-                  home: Scaffold(
-                    body: Center(
-                      child: SettingsDialog(
-                        onOpenBackups: () {},
-                        onLaunchReleaseUrl: (Uri url) async {
-                          launchedUrls.add(url);
-                          return true;
-                        },
-                      ),
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                appDirectoriesProvider.overrideWithValue(uiDirs),
+                autoBackupTriggerProvider.overrideWith((ref) async => null),
+                updateCheckerServiceProvider.overrideWithValue(checkerService),
+                appVersionProvider.overrideWith((ref) async => '0.6.0'),
+              ],
+              child: InkNotesApp(
+                localeOverride: const Locale('en'),
+                home: Scaffold(
+                  body: Center(
+                    child: SettingsDialog(
+                      onOpenBackups: () {},
+                      onLaunchReleaseUrl: (Uri url) async {
+                        launchedUrls.add(url);
+                        return true;
+                      },
                     ),
                   ),
                 ),
               ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // Invariant #4: ZERO HTTP requests made simply by opening SettingsDialog.
+          expect(mockServer.requestCount, 0);
+
+          final checkButton = find.byKey(
+            const Key('settings_check_updates_button'),
+          );
+          expect(checkButton, findsOneWidget);
+          await tester.ensureVisible(checkButton);
+          await tester.pumpAndSettle();
+
+          await tester.tap(checkButton);
+          await tester.pump();
+
+          // Alternate OS I/O turns and widget frame pumps until update banner renders.
+          final openReleaseButton = find.byKey(
+            const Key('settings_open_release_button'),
+          );
+          for (var attempt = 0; attempt < 60; attempt++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 25)),
             );
-            await tester.pumpAndSettle();
-
-            // Invariant #4: ZERO HTTP requests made simply by opening SettingsDialog.
-            expect(mockServer.requestCount, 0);
-
-            final checkButton = find.byKey(
-              const Key('settings_check_updates_button'),
-            );
-            expect(checkButton, findsOneWidget);
-            await tester.ensureVisible(checkButton);
-            await tester.pumpAndSettle();
-
-            await tester.tap(checkButton);
             await tester.pump();
-
-            // Alternate OS I/O turns and widget frame pumps until update banner renders.
-            final openReleaseButton = find.byKey(
-              const Key('settings_open_release_button'),
-            );
-            for (var attempt = 0; attempt < 60; attempt++) {
-              await tester.runAsync(
-                () => Future<void>.delayed(const Duration(milliseconds: 25)),
-              );
-              await tester.pump();
-              if (openReleaseButton.evaluate().isNotEmpty) {
-                break;
-              }
+            if (openReleaseButton.evaluate().isNotEmpty) {
+              break;
             }
-            await tester.pumpAndSettle();
-
-            // Exactly 1 HTTP request triggered by the explicit user tap.
-            expect(mockServer.requestCount, 1);
-
-            final statusBanner = find.byKey(
-              const Key('settings_update_status_banner'),
-            );
-            expect(statusBanner, findsOneWidget);
-            expect(
-              find.descendant(
-                of: statusBanner,
-                matching: find.textContaining('0.7.0'),
-              ),
-              findsOneWidget,
-            );
-
-            expect(openReleaseButton, findsOneWidget);
-            await tester.ensureVisible(openReleaseButton);
-            await tester.pumpAndSettle();
-            await tester.tap(openReleaseButton);
-            await tester.pumpAndSettle();
-
-            expect(launchedUrls, <Uri>[
-              Uri.parse(
-                'https://github.com/paoloojs/inknotes/releases/tag/v0.7.0',
-              ),
-            ]);
-
-            await tester.pumpWidget(const SizedBox.shrink());
-            await tester.pump(const Duration(milliseconds: 50));
-          } finally {
-            await tester.runAsync(() async {
-              await Future<void>.delayed(const Duration(milliseconds: 25));
-              await mockServer.close();
-            });
           }
-        },
-      );
+          await tester.pumpAndSettle();
 
-      test(
-        '8. SyncPreferencesStore persists Google Drive config without tokens and macOS entitlements include network client & server',
-        () async {
-          final tempDir = await Directory.systemTemp.createTemp(
-            'ink_notes_m18_5_prefs_',
+          // Exactly 1 HTTP request triggered by the explicit user tap.
+          expect(mockServer.requestCount, 1);
+
+          final statusBanner = find.byKey(
+            const Key('settings_update_status_banner'),
           );
-          addTearDown(() => _deleteTempDirSafely(tempDir));
-
-          final dirs = AppDirectories(overrideRootDir: tempDir);
-          final store = SyncPreferencesStore(directories: dirs);
-
-          // Offline-first default remains SyncMode.disabled.
-          expect((await store.load()).mode, SyncMode.disabled);
-
-          const savedPrefs = SyncPreferences(
-            mode: SyncMode.googleDrive,
-            googleDriveScope: GoogleDriveScope.driveFile,
-            googleDriveClientId:
-                'custom-client-123.apps.googleusercontent.com',
-          );
-          await store.save(savedPrefs);
-
-          final prefsFile = await dirs.syncPreferencesFile();
-          expect(await prefsFile.exists(), isTrue);
-          final rawJson = await prefsFile.readAsString();
-          final lowerJson = rawJson.toLowerCase();
-          expect(lowerJson, isNot(contains('accesstoken')));
-          expect(lowerJson, isNot(contains('access_token')));
-          expect(lowerJson, isNot(contains('refreshtoken')));
-          expect(lowerJson, isNot(contains('refresh_token')));
-          expect(lowerJson, isNot(contains('password')));
-
-          final reloaded = await store.load();
-          expect(reloaded, equals(savedPrefs));
-          expect(reloaded.mode, SyncMode.googleDrive);
-          expect(reloaded.googleDriveScope, GoogleDriveScope.driveFile);
+          expect(statusBanner, findsOneWidget);
           expect(
-            reloaded.googleDriveClientId,
-            'custom-client-123.apps.googleusercontent.com',
+            find.descendant(
+              of: statusBanner,
+              matching: find.textContaining('0.7.0'),
+            ),
+            findsOneWidget,
           );
 
-          // Verify macOS sandbox entitlements enable both outbound HTTPS client
-          // and loopback OAuth callback server.
-          for (final entitlementsPath in const <String>[
-            'macos/Runner/Release.entitlements',
-            'macos/Runner/DebugProfile.entitlements',
-          ]) {
-            final file = File(entitlementsPath);
-            expect(
-              await file.exists(),
-              isTrue,
-              reason: 'Missing entitlements file: $entitlementsPath',
-            );
-            final content = await file.readAsString();
-            expect(
-              content,
-              contains('<key>com.apple.security.network.client</key>'),
-              reason: '$entitlementsPath must include network.client',
-            );
-            expect(
-              content,
-              contains('<key>com.apple.security.network.server</key>'),
-              reason: '$entitlementsPath must include network.server',
-            );
-          }
-        },
+          expect(openReleaseButton, findsOneWidget);
+          await tester.ensureVisible(openReleaseButton);
+          await tester.pumpAndSettle();
+          await tester.tap(openReleaseButton);
+          await tester.pumpAndSettle();
+
+          expect(launchedUrls, <Uri>[
+            Uri.parse(
+              'https://github.com/paoloojs/inknotes/releases/tag/v0.7.0',
+            ),
+          ]);
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(milliseconds: 50));
+        } finally {
+          await tester.runAsync(() async {
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+            await mockServer.close();
+          });
+        }
+      },
+    );
+
+    test('8. SyncPreferencesStore persists Google Drive config without tokens and macOS entitlements include network client & server', () async {
+      final tempDir = await Directory.systemTemp.createTemp(
+        'ink_notes_m18_5_prefs_',
       );
-    },
-  );
+      addTearDown(() => _deleteTempDirSafely(tempDir));
+
+      final dirs = AppDirectories(overrideRootDir: tempDir);
+      final store = SyncPreferencesStore(directories: dirs);
+
+      // Offline-first default remains SyncMode.disabled.
+      expect((await store.load()).mode, SyncMode.disabled);
+
+      const savedPrefs = SyncPreferences(
+        mode: SyncMode.googleDrive,
+        googleDriveScope: GoogleDriveScope.driveFile,
+        googleDriveClientId: 'custom-client-123.apps.googleusercontent.com',
+      );
+      await store.save(savedPrefs);
+
+      final prefsFile = await dirs.syncPreferencesFile();
+      expect(await prefsFile.exists(), isTrue);
+      final rawJson = await prefsFile.readAsString();
+      final lowerJson = rawJson.toLowerCase();
+      expect(lowerJson, isNot(contains('accesstoken')));
+      expect(lowerJson, isNot(contains('access_token')));
+      expect(lowerJson, isNot(contains('refreshtoken')));
+      expect(lowerJson, isNot(contains('refresh_token')));
+      expect(lowerJson, isNot(contains('password')));
+
+      final reloaded = await store.load();
+      expect(reloaded, equals(savedPrefs));
+      expect(reloaded.mode, SyncMode.googleDrive);
+      expect(reloaded.googleDriveScope, GoogleDriveScope.driveFile);
+      expect(
+        reloaded.googleDriveClientId,
+        'custom-client-123.apps.googleusercontent.com',
+      );
+
+      // Verify macOS sandbox entitlements enable both outbound HTTPS client
+      // and loopback OAuth callback server.
+      for (final entitlementsPath in const <String>[
+        'macos/Runner/Release.entitlements',
+        'macos/Runner/DebugProfile.entitlements',
+      ]) {
+        final file = File(entitlementsPath);
+        expect(
+          await file.exists(),
+          isTrue,
+          reason: 'Missing entitlements file: $entitlementsPath',
+        );
+        final content = await file.readAsString();
+        expect(
+          content,
+          contains('<key>com.apple.security.network.client</key>'),
+          reason: '$entitlementsPath must include network.client',
+        );
+        expect(
+          content,
+          contains('<key>com.apple.security.network.server</key>'),
+          reason: '$entitlementsPath must include network.server',
+        );
+      }
+    });
+  });
 }

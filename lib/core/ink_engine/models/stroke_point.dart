@@ -30,15 +30,14 @@ final class StrokePoint {
     double? tiltX,
     double? tiltY,
     int? timestampMicros,
-  }) =>
-      StrokePoint(
-        x: x ?? this.x,
-        y: y ?? this.y,
-        pressure: pressure ?? this.pressure,
-        tiltX: tiltX ?? this.tiltX,
-        tiltY: tiltY ?? this.tiltY,
-        timestampMicros: timestampMicros ?? this.timestampMicros,
-      );
+  }) => StrokePoint(
+    x: x ?? this.x,
+    y: y ?? this.y,
+    pressure: pressure ?? this.pressure,
+    tiltX: tiltX ?? this.tiltX,
+    tiltY: tiltY ?? this.tiltY,
+    timestampMicros: timestampMicros ?? this.timestampMicros,
+  );
 
   StrokePoint transformed(Transform2D matrix) {
     final p = matrix.apply(position);
@@ -60,7 +59,8 @@ final class StrokePoint {
         tiltX: a.tiltX + (b.tiltX - a.tiltX) * t,
         tiltY: a.tiltY + (b.tiltY - a.tiltY) * t,
         timestampMicros:
-            a.timestampMicros + ((b.timestampMicros - a.timestampMicros) * t).round(),
+            a.timestampMicros +
+            ((b.timestampMicros - a.timestampMicros) * t).round(),
       );
 
   @override
@@ -74,5 +74,6 @@ final class StrokePoint {
       timestampMicros == other.timestampMicros;
 
   @override
-  int get hashCode => Object.hash(x, y, pressure, tiltX, tiltY, timestampMicros);
+  int get hashCode =>
+      Object.hash(x, y, pressure, tiltX, tiltY, timestampMicros);
 }

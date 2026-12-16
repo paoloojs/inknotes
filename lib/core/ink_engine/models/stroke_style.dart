@@ -113,20 +113,19 @@ final class StrokeStyle {
     bool? colorFollowsTheme,
     StrokeLineType? lineType,
     bool? isUniformShape,
-  }) =>
-      StrokeStyle(
-        toolType: toolType ?? this.toolType,
-        colorArgb: colorArgb ?? this.colorArgb,
-        baseWidth: baseWidth ?? this.baseWidth,
-        opacity: opacity ?? this.opacity,
-        smoothing: smoothing ?? this.smoothing,
-        streamline: streamline ?? this.streamline,
-        pressureSensitivity: pressureSensitivity ?? this.pressureSensitivity,
-        simulatePressure: simulatePressure ?? this.simulatePressure,
-        colorFollowsTheme: colorFollowsTheme ?? this.colorFollowsTheme,
-        lineType: lineType ?? this.lineType,
-        isUniformShape: isUniformShape ?? this.isUniformShape,
-      );
+  }) => StrokeStyle(
+    toolType: toolType ?? this.toolType,
+    colorArgb: colorArgb ?? this.colorArgb,
+    baseWidth: baseWidth ?? this.baseWidth,
+    opacity: opacity ?? this.opacity,
+    smoothing: smoothing ?? this.smoothing,
+    streamline: streamline ?? this.streamline,
+    pressureSensitivity: pressureSensitivity ?? this.pressureSensitivity,
+    simulatePressure: simulatePressure ?? this.simulatePressure,
+    colorFollowsTheme: colorFollowsTheme ?? this.colorFollowsTheme,
+    lineType: lineType ?? this.lineType,
+    isUniformShape: isUniformShape ?? this.isUniformShape,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -145,16 +144,16 @@ final class StrokeStyle {
 
   @override
   int get hashCode => Object.hash(
-        toolType,
-        colorArgb,
-        baseWidth,
-        opacity,
-        smoothing,
-        streamline,
-        pressureSensitivity,
-        simulatePressure,
-        colorFollowsTheme,
-        lineType,
-        isUniformShape,
-      );
+    toolType,
+    colorArgb,
+    baseWidth,
+    opacity,
+    smoothing,
+    streamline,
+    pressureSensitivity,
+    simulatePressure,
+    colorFollowsTheme,
+    lineType,
+    isUniformShape,
+  );
 }

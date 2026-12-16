@@ -188,7 +188,10 @@ final class QuadTreeSpatialIndex implements SpatialIndex {
       _QuadNode(bounds: Rect2D(b.left, b.top, midX, midY), depth: nextDepth),
       _QuadNode(bounds: Rect2D(midX, b.top, b.right, midY), depth: nextDepth),
       _QuadNode(bounds: Rect2D(b.left, midY, midX, b.bottom), depth: nextDepth),
-      _QuadNode(bounds: Rect2D(midX, midY, b.right, b.bottom), depth: nextDepth),
+      _QuadNode(
+        bounds: Rect2D(midX, midY, b.right, b.bottom),
+        depth: nextDepth,
+      ),
     ];
 
     final existing = List<Stroke>.of(node.items);

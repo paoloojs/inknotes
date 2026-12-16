@@ -27,7 +27,8 @@ Uint8List _encodeLegacyInk1({
 
   for (final stroke in strokes) {
     final idBytes = utf8.encode(stroke.id);
-    final metaSize = 2 +
+    final metaSize =
+        2 +
         idBytes.length +
         30 +
         (version >= 2 ? 1 : 0) +
@@ -209,296 +210,263 @@ void main() {
       expect(data.getFloat32(57, Endian.little), closeTo(0.65, 1e-6));
     });
 
-    test(
-      'round-trips realistic epoch microsecond timestamps, single-point, '
-      'mixed zero/non-zero strokes, empty strokes, and ZLib',
-      () {
-        const epochBase = 1734350000000000;
-        final rng = math.Random(42);
-        var ts = epochBase;
-        final realisticPoints = List<StrokePoint>.generate(64, (i) {
-          if (i > 0) {
-            // Mix of 240Hz (~4167us) and 120Hz (~8333us) with realistic jitter
-            final step = (i.isEven ? 4167 : 8333) + (rng.nextInt(401) - 200);
-            ts += step;
-          }
-          return StrokePoint(
-            x: 100.0 + i * 2.25,
-            y: 200.0 + math.sin(i * 0.15) * 18.0,
-            pressure: 0.25 + (i / 64.0) * 0.7,
-            tiltX: -0.3 + i * 0.01,
-            tiltY: 0.25 - i * 0.005,
-            timestampMicros: ts,
-          );
-        });
+    test('round-trips realistic epoch microsecond timestamps, single-point, '
+        'mixed zero/non-zero strokes, empty strokes, and ZLib', () {
+      const epochBase = 1734350000000000;
+      final rng = math.Random(42);
+      var ts = epochBase;
+      final realisticPoints = List<StrokePoint>.generate(64, (i) {
+        if (i > 0) {
+          // Mix of 240Hz (~4167us) and 120Hz (~8333us) with realistic jitter
+          final step = (i.isEven ? 4167 : 8333) + (rng.nextInt(401) - 200);
+          ts += step;
+        }
+        return StrokePoint(
+          x: 100.0 + i * 2.25,
+          y: 200.0 + math.sin(i * 0.15) * 18.0,
+          pressure: 0.25 + (i / 64.0) * 0.7,
+          tiltX: -0.3 + i * 0.01,
+          tiltY: 0.25 - i * 0.005,
+          timestampMicros: ts,
+        );
+      });
 
-        final strokes = <Stroke>[
-          Stroke(
-            id: 'realistic-120-240hz',
-            zIndex: 1,
-            style: defaultStyle,
-            points: realisticPoints,
+      final strokes = <Stroke>[
+        Stroke(
+          id: 'realistic-120-240hz',
+          zIndex: 1,
+          style: defaultStyle,
+          points: realisticPoints,
+        ),
+        Stroke(
+          id: 'single-point-ts',
+          zIndex: 2,
+          style: StrokeStyle(
+            toolType: InkToolType.ballpoint,
+            colorArgb: 0xFF0055AA,
+            baseWidth: 3.0,
           ),
-          Stroke(
-            id: 'single-point-ts',
-            zIndex: 2,
-            style: StrokeStyle(
-              toolType: InkToolType.ballpoint,
-              colorArgb: 0xFF0055AA,
-              baseWidth: 3.0,
+          points: <StrokePoint>[
+            StrokePoint(
+              x: 42.0,
+              y: 84.0,
+              pressure: 0.8,
+              timestampMicros: epochBase + 987654321,
             ),
-            points: <StrokePoint>[
-              StrokePoint(
-                x: 42.0,
-                y: 84.0,
-                pressure: 0.8,
-                timestampMicros: epochBase + 987654321,
-              ),
-            ],
+          ],
+        ),
+        Stroke(
+          id: 'all-zero-timestamps',
+          zIndex: 3,
+          style: StrokeStyle(
+            toolType: InkToolType.highlighter,
+            colorArgb: 0xFFFFEB3B,
+            baseWidth: 16.0,
+            opacity: 0.35,
+            isUniformShape: true,
           ),
-          Stroke(
-            id: 'all-zero-timestamps',
-            zIndex: 3,
-            style: StrokeStyle(
-              toolType: InkToolType.highlighter,
-              colorArgb: 0xFFFFEB3B,
-              baseWidth: 16.0,
-              opacity: 0.35,
-              isUniformShape: true,
-            ),
-            points: <StrokePoint>[
-              StrokePoint(x: 10.0, y: 20.0, pressure: 0.5),
-              StrokePoint(x: 50.0, y: 20.0, pressure: 0.5),
-              StrokePoint(x: 90.0, y: 20.0, pressure: 0.5),
-            ],
+          points: <StrokePoint>[
+            StrokePoint(x: 10.0, y: 20.0, pressure: 0.5),
+            StrokePoint(x: 50.0, y: 20.0, pressure: 0.5),
+            StrokePoint(x: 90.0, y: 20.0, pressure: 0.5),
+          ],
+        ),
+        Stroke(
+          id: 'empty-stroke',
+          zIndex: 4,
+          style: defaultStyle,
+          points: <StrokePoint>[],
+        ),
+        Stroke(
+          id: 'zero-first-nonzero-second',
+          zIndex: 5,
+          style: StrokeStyle(
+            toolType: InkToolType.pencil,
+            colorArgb: 0xFF333333,
+            baseWidth: 2.0,
+            lineType: StrokeLineType.dashed,
           ),
-          Stroke(
-            id: 'empty-stroke',
-            zIndex: 4,
-            style: defaultStyle,
-            points: <StrokePoint>[],
-          ),
-          Stroke(
-            id: 'zero-first-nonzero-second',
-            zIndex: 5,
-            style: StrokeStyle(
-              toolType: InkToolType.pencil,
-              colorArgb: 0xFF333333,
-              baseWidth: 2.0,
-              lineType: StrokeLineType.dashed,
-            ),
-            points: <StrokePoint>[
-              StrokePoint(x: 1.0, y: 2.0, pressure: 0.4, timestampMicros: 0),
-              StrokePoint(x: 3.0, y: 4.0, pressure: 0.6, timestampMicros: 8333),
-              StrokePoint(
-                x: 5.0,
-                y: 6.0,
-                pressure: 0.5,
-                timestampMicros: 16666,
-              ),
-            ],
-          ),
-        ];
+          points: <StrokePoint>[
+            StrokePoint(x: 1.0, y: 2.0, pressure: 0.4, timestampMicros: 0),
+            StrokePoint(x: 3.0, y: 4.0, pressure: 0.6, timestampMicros: 8333),
+            StrokePoint(x: 5.0, y: 6.0, pressure: 0.5, timestampMicros: 16666),
+          ],
+        ),
+      ];
 
-        final raw = InkBinaryCodec.encode(strokes);
-        final decoded = InkBinaryCodec.decode(raw);
+      final raw = InkBinaryCodec.encode(strokes);
+      final decoded = InkBinaryCodec.decode(raw);
 
-        final compressed = ZLibEncoder().convert(raw);
-        final decodedZlib = InkBinaryCodec.decodeZlib(compressed);
+      final compressed = ZLibEncoder().convert(raw);
+      final decodedZlib = InkBinaryCodec.decodeZlib(compressed);
 
-        for (final result in <List<Stroke>>[decoded, decodedZlib]) {
-          expect(result.length, equals(strokes.length));
-          for (var s = 0; s < strokes.length; s++) {
-            final orig = strokes[s];
-            final dec = result[s];
-            expect(dec.id, equals(orig.id));
-            expect(dec.zIndex, equals(orig.zIndex));
-            expect(dec.style.toolType, equals(orig.style.toolType));
-            expect(dec.style.colorArgb, equals(orig.style.colorArgb));
-            expect(dec.style.baseWidth, closeTo(orig.style.baseWidth, 1e-5));
-            expect(dec.style.opacity, closeTo(orig.style.opacity, 1e-5));
+      for (final result in <List<Stroke>>[decoded, decodedZlib]) {
+        expect(result.length, equals(strokes.length));
+        for (var s = 0; s < strokes.length; s++) {
+          final orig = strokes[s];
+          final dec = result[s];
+          expect(dec.id, equals(orig.id));
+          expect(dec.zIndex, equals(orig.zIndex));
+          expect(dec.style.toolType, equals(orig.style.toolType));
+          expect(dec.style.colorArgb, equals(orig.style.colorArgb));
+          expect(dec.style.baseWidth, closeTo(orig.style.baseWidth, 1e-5));
+          expect(dec.style.opacity, closeTo(orig.style.opacity, 1e-5));
+          expect(dec.style.isUniformShape, equals(orig.style.isUniformShape));
+          expect(dec.style.lineType, equals(orig.style.lineType));
+          expect(dec.points.length, equals(orig.points.length));
+
+          for (var p = 0; p < orig.points.length; p++) {
+            expect(dec.points[p].x, closeTo(orig.points[p].x, 1e-4));
+            expect(dec.points[p].y, closeTo(orig.points[p].y, 1e-4));
             expect(
-              dec.style.isUniformShape,
-              equals(orig.style.isUniformShape),
+              dec.points[p].pressure,
+              closeTo(orig.points[p].pressure, 1e-5),
             );
-            expect(dec.style.lineType, equals(orig.style.lineType));
-            expect(dec.points.length, equals(orig.points.length));
-
-            for (var p = 0; p < orig.points.length; p++) {
-              expect(dec.points[p].x, closeTo(orig.points[p].x, 1e-4));
-              expect(dec.points[p].y, closeTo(orig.points[p].y, 1e-4));
-              expect(
-                dec.points[p].pressure,
-                closeTo(orig.points[p].pressure, 1e-5),
-              );
-              expect(
-                dec.points[p].tiltX,
-                closeTo(orig.points[p].tiltX, 1e-5),
-              );
-              expect(
-                dec.points[p].tiltY,
-                closeTo(orig.points[p].tiltY, 1e-5),
-              );
-              expect(
-                dec.points[p].timestampMicros,
-                equals(orig.points[p].timestampMicros),
-                reason: 'stroke "${orig.id}" point $p timestamp mismatch',
-              );
-            }
+            expect(dec.points[p].tiltX, closeTo(orig.points[p].tiltX, 1e-5));
+            expect(dec.points[p].tiltY, closeTo(orig.points[p].tiltY, 1e-5));
+            expect(
+              dec.points[p].timestampMicros,
+              equals(orig.points[p].timestampMicros),
+              reason: 'stroke "${orig.id}" point $p timestamp mismatch',
+            );
           }
         }
-      },
-    );
+      }
+    });
 
-    test(
-      'long stroke (2,500 points) preserves exact timestamps with compact size '
-      'and 0-byte overhead when all timestamps are zero',
-      () {
-        const ptCount = 2500;
-        const epochBase = 1734350000000000;
-        final rng = math.Random(1337);
+    test('long stroke (2,500 points) preserves exact timestamps with compact size '
+        'and 0-byte overhead when all timestamps are zero', () {
+      const ptCount = 2500;
+      const epochBase = 1734350000000000;
+      final rng = math.Random(1337);
 
-        var ts = epochBase;
-        final withTsPoints = <StrokePoint>[];
-        final zeroTsPoints = <StrokePoint>[];
+      var ts = epochBase;
+      final withTsPoints = <StrokePoint>[];
+      final zeroTsPoints = <StrokePoint>[];
 
-        for (var i = 0; i < ptCount; i++) {
-          if (i > 0) {
-            // Typical 240Hz/120Hz stylus sampling (4167..8333 us)
-            ts += 4167 + rng.nextInt(4167);
-          }
-          final x = 20.0 + (i % 500) * 1.1;
-          final y = 30.0 + (i ~/ 500) * 15.0;
-          withTsPoints.add(
-            StrokePoint(
-              x: x,
-              y: y,
-              pressure: 0.5,
-              timestampMicros: ts,
-            ),
-          );
-          zeroTsPoints.add(
-            StrokePoint(
-              x: x,
-              y: y,
-              pressure: 0.5,
-              timestampMicros: 0,
-            ),
-          );
+      for (var i = 0; i < ptCount; i++) {
+        if (i > 0) {
+          // Typical 240Hz/120Hz stylus sampling (4167..8333 us)
+          ts += 4167 + rng.nextInt(4167);
         }
-
-        final strokeWithTs = Stroke(
-          id: 'long-ts',
-          style: defaultStyle,
-          points: withTsPoints,
+        final x = 20.0 + (i % 500) * 1.1;
+        final y = 30.0 + (i ~/ 500) * 15.0;
+        withTsPoints.add(
+          StrokePoint(x: x, y: y, pressure: 0.5, timestampMicros: ts),
         );
-        final strokeZeroTs = Stroke(
-          id: 'long-ts',
-          style: defaultStyle,
-          points: zeroTsPoints,
+        zeroTsPoints.add(
+          StrokePoint(x: x, y: y, pressure: 0.5, timestampMicros: 0),
         );
+      }
 
-        final bytesWithTs = InkBinaryCodec.encode(<Stroke>[strokeWithTs]);
-        final bytesZeroTs = InkBinaryCodec.encode(<Stroke>[strokeZeroTs]);
-        final bytesLegacyV3 = _encodeLegacyInk1(
-          version: 3,
-          strokes: <Stroke>[strokeZeroTs],
-        );
+      final strokeWithTs = Stroke(
+        id: 'long-ts',
+        style: defaultStyle,
+        points: withTsPoints,
+      );
+      final strokeZeroTs = Stroke(
+        id: 'long-ts',
+        style: defaultStyle,
+        points: zeroTsPoints,
+      );
 
-        // Zero overhead when all timestamps are 0 (exact same byte count as v3).
-        expect(bytesZeroTs.length, equals(bytesLegacyV3.length));
+      final bytesWithTs = InkBinaryCodec.encode(<Stroke>[strokeWithTs]);
+      final bytesZeroTs = InkBinaryCodec.encode(<Stroke>[strokeZeroTs]);
+      final bytesLegacyV3 = _encodeLegacyInk1(
+        version: 3,
+        strokes: <Stroke>[strokeZeroTs],
+      );
 
-        // Timestamp overhead for 2,500 points should be far smaller than
-        // raw 2500 * 8 = 20,000 bytes (expect ~2-3 bytes per delta -> < 8,000 B).
-        final tsOverheadBytes = bytesWithTs.length - bytesZeroTs.length;
-        const rawInt64Bytes = ptCount * 8;
-        expect(tsOverheadBytes, greaterThan(8));
+      // Zero overhead when all timestamps are 0 (exact same byte count as v3).
+      expect(bytesZeroTs.length, equals(bytesLegacyV3.length));
+
+      // Timestamp overhead for 2,500 points should be far smaller than
+      // raw 2500 * 8 = 20,000 bytes (expect ~2-3 bytes per delta -> < 8,000 B).
+      final tsOverheadBytes = bytesWithTs.length - bytesZeroTs.length;
+      const rawInt64Bytes = ptCount * 8;
+      expect(tsOverheadBytes, greaterThan(8));
+      expect(
+        tsOverheadBytes,
+        lessThan(rawInt64Bytes ~/ 2),
+        reason:
+            'Compact timestamp overhead ($tsOverheadBytes B) must be < 50% '
+            'of raw int64 ($rawInt64Bytes B)',
+      );
+      // Average bytes per delta should be <= 3.0 bytes for 120-240Hz deltas.
+      final avgBytesPerDelta = (tsOverheadBytes - 8) / (ptCount - 1);
+      expect(avgBytesPerDelta, lessThanOrEqualTo(3.0));
+
+      // Verify exact bit-for-bit timestamp round-trip for every point.
+      final decoded = InkBinaryCodec.decode(bytesWithTs);
+      expect(decoded.length, equals(1));
+      expect(decoded.first.points.length, equals(ptCount));
+      for (var i = 0; i < ptCount; i++) {
         expect(
-          tsOverheadBytes,
-          lessThan(rawInt64Bytes ~/ 2),
-          reason:
-              'Compact timestamp overhead ($tsOverheadBytes B) must be < 50% '
-              'of raw int64 ($rawInt64Bytes B)',
+          decoded.first.points[i].timestampMicros,
+          equals(withTsPoints[i].timestampMicros),
         );
-        // Average bytes per delta should be <= 3.0 bytes for 120-240Hz deltas.
-        final avgBytesPerDelta = (tsOverheadBytes - 8) / (ptCount - 1);
-        expect(avgBytesPerDelta, lessThanOrEqualTo(3.0));
+      }
+    });
 
-        // Verify exact bit-for-bit timestamp round-trip for every point.
-        final decoded = InkBinaryCodec.decode(bytesWithTs);
-        expect(decoded.length, equals(1));
-        expect(decoded.first.points.length, equals(ptCount));
-        for (var i = 0; i < ptCount; i++) {
-          expect(
-            decoded.first.points[i].timestampMicros,
-            equals(withTsPoints[i].timestampMicros),
-          );
-        }
-      },
-    );
+    test('round-trips edge-case deltas: zero, negative, large jumps, and '
+        'extreme signed 64-bit boundaries', () {
+      const minInt64 = -9223372036854775808; // 0x8000000000000000
+      const maxInt64 = 9223372036854775807; // 0x7FFFFFFFFFFFFFFF
 
-    test(
-      'round-trips edge-case deltas: zero, negative, large jumps, and '
-      'extreme signed 64-bit boundaries',
-      () {
-        const minInt64 = -9223372036854775808; // 0x8000000000000000
-        const maxInt64 = 9223372036854775807; // 0x7FFFFFFFFFFFFFFF
+      const edgeTimestamps = <int>[
+        1734350000000000, // realistic epoch
+        1734350000000000, // zero delta (duplicate timestamp)
+        1734350000000001, // +1 us
+        1734350000000000, // -1 us
+        1734349999995000, // -5000 us (backwards clock step)
+        1734349998995000, // -1 second
+        1734350003995000, // +5 seconds
+        1734353603995000, // +1 hour
+        1734440003995000, // +1 day
+        0, // jump to 0
+        -1, // negative timestamp
+        -1000000000000, // deep negative timestamp
+        0, // back to 0
+        maxInt64, // delta = +maxInt64 (ZigZag = 0xFFFFFFFFFFFFFFFE, 10 bytes)
+        0, // delta = -maxInt64 (10 bytes)
+        minInt64, // delta = minInt64 (ZigZag = 0xFFFFFFFFFFFFFFFF, 10 bytes)
+        maxInt64, // wrap-around jump minInt64 -> maxInt64 (delta = -1)
+        minInt64, // wrap-around jump maxInt64 -> minInt64 (delta = +1)
+        minInt64 + 1, // +1 from minInt64
+        maxInt64 - 1, // near maxInt64
+        -42, // arbitrary negative
+        42, // arbitrary positive
+      ];
 
-        const edgeTimestamps = <int>[
-          1734350000000000, // realistic epoch
-          1734350000000000, // zero delta (duplicate timestamp)
-          1734350000000001, // +1 us
-          1734350000000000, // -1 us
-          1734349999995000, // -5000 us (backwards clock step)
-          1734349998995000, // -1 second
-          1734350003995000, // +5 seconds
-          1734353603995000, // +1 hour
-          1734440003995000, // +1 day
-          0, // jump to 0
-          -1, // negative timestamp
-          -1000000000000, // deep negative timestamp
-          0, // back to 0
-          maxInt64, // delta = +maxInt64 (ZigZag = 0xFFFFFFFFFFFFFFFE, 10 bytes)
-          0, // delta = -maxInt64 (10 bytes)
-          minInt64, // delta = minInt64 (ZigZag = 0xFFFFFFFFFFFFFFFF, 10 bytes)
-          maxInt64, // wrap-around jump minInt64 -> maxInt64 (delta = -1)
-          minInt64, // wrap-around jump maxInt64 -> minInt64 (delta = +1)
-          minInt64 + 1, // +1 from minInt64
-          maxInt64 - 1, // near maxInt64
-          -42, // arbitrary negative
-          42, // arbitrary positive
-        ];
+      final points = List<StrokePoint>.generate(
+        edgeTimestamps.length,
+        (i) => StrokePoint(
+          x: i * 10.0,
+          y: i * 5.0,
+          pressure: 0.5,
+          timestampMicros: edgeTimestamps[i],
+        ),
+      );
 
-        final points = List<StrokePoint>.generate(
-          edgeTimestamps.length,
-          (i) => StrokePoint(
-            x: i * 10.0,
-            y: i * 5.0,
-            pressure: 0.5,
-            timestampMicros: edgeTimestamps[i],
-          ),
+      final stroke = Stroke(
+        id: 'edge-deltas',
+        style: defaultStyle,
+        points: points,
+      );
+
+      final encoded = InkBinaryCodec.encode(<Stroke>[stroke]);
+      final decoded = InkBinaryCodec.decode(encoded);
+
+      expect(decoded.length, equals(1));
+      expect(decoded.first.points.length, equals(edgeTimestamps.length));
+      for (var i = 0; i < edgeTimestamps.length; i++) {
+        expect(
+          decoded.first.points[i].timestampMicros,
+          equals(edgeTimestamps[i]),
+          reason: 'Edge timestamp mismatch at index $i',
         );
-
-        final stroke = Stroke(
-          id: 'edge-deltas',
-          style: defaultStyle,
-          points: points,
-        );
-
-        final encoded = InkBinaryCodec.encode(<Stroke>[stroke]);
-        final decoded = InkBinaryCodec.decode(encoded);
-
-        expect(decoded.length, equals(1));
-        expect(decoded.first.points.length, equals(edgeTimestamps.length));
-        for (var i = 0; i < edgeTimestamps.length; i++) {
-          expect(
-            decoded.first.points[i].timestampMicros,
-            equals(edgeTimestamps[i]),
-            reason: 'Edge timestamp mismatch at index $i',
-          );
-        }
-      },
-    );
+      }
+    });
   });
 
   group('InkBinaryCodec backwards compatibility (v1, v2, v3)', () {
@@ -668,53 +636,50 @@ void main() {
   });
 
   group('InkBinaryCodec v4 corruption and truncation handling', () {
-    test(
-      'exhaustive byte-by-byte truncation of a timestamped v4 payload '
-      'always throws FormatException (never RangeError)',
-      () {
-        final payload = InkBinaryCodec.encode(<Stroke>[
-          Stroke(
-            id: 'ts-stroke-1',
-            style: defaultStyle,
-            points: <StrokePoint>[
-              StrokePoint(x: 10, y: 20, timestampMicros: 1734350000000000),
-              StrokePoint(x: 15, y: 25, timestampMicros: 1734350000004167),
-              StrokePoint(x: 20, y: 30, timestampMicros: 1734350000012500),
-              StrokePoint(x: 25, y: 35, timestampMicros: 1734350001012500),
-            ],
-          ),
-          Stroke(
-            id: 'ts-stroke-2',
-            style: defaultStyle,
-            points: <StrokePoint>[
-              StrokePoint(x: 100, y: 200, timestampMicros: 0),
-              StrokePoint(x: 110, y: 210, timestampMicros: 0),
-            ],
-          ),
-          Stroke(
-            id: 'ts-stroke-3',
-            style: defaultStyle,
-            points: <StrokePoint>[
-              StrokePoint(x: 300, y: 400, timestampMicros: 1734350009000000),
-            ],
-          ),
-        ]);
+    test('exhaustive byte-by-byte truncation of a timestamped v4 payload '
+        'always throws FormatException (never RangeError)', () {
+      final payload = InkBinaryCodec.encode(<Stroke>[
+        Stroke(
+          id: 'ts-stroke-1',
+          style: defaultStyle,
+          points: <StrokePoint>[
+            StrokePoint(x: 10, y: 20, timestampMicros: 1734350000000000),
+            StrokePoint(x: 15, y: 25, timestampMicros: 1734350000004167),
+            StrokePoint(x: 20, y: 30, timestampMicros: 1734350000012500),
+            StrokePoint(x: 25, y: 35, timestampMicros: 1734350001012500),
+          ],
+        ),
+        Stroke(
+          id: 'ts-stroke-2',
+          style: defaultStyle,
+          points: <StrokePoint>[
+            StrokePoint(x: 100, y: 200, timestampMicros: 0),
+            StrokePoint(x: 110, y: 210, timestampMicros: 0),
+          ],
+        ),
+        Stroke(
+          id: 'ts-stroke-3',
+          style: defaultStyle,
+          points: <StrokePoint>[
+            StrokePoint(x: 300, y: 400, timestampMicros: 1734350009000000),
+          ],
+        ),
+      ]);
 
-        // Sanity check full payload succeeds.
-        expect(InkBinaryCodec.decode(payload).length, equals(3));
+      // Sanity check full payload succeeds.
+      expect(InkBinaryCodec.decode(payload).length, equals(3));
 
-        for (var cut = 0; cut < payload.length; cut++) {
-          final truncated = Uint8List.sublistView(payload, 0, cut);
-          expect(
-            () => InkBinaryCodec.decode(truncated),
-            throwsA(isA<FormatException>()),
-            reason:
-                'Truncated v4 payload at $cut/${payload.length} bytes must '
-                'throw FormatException',
-          );
-        }
-      },
-    );
+      for (var cut = 0; cut < payload.length; cut++) {
+        final truncated = Uint8List.sublistView(payload, 0, cut);
+        expect(
+          () => InkBinaryCodec.decode(truncated),
+          throwsA(isA<FormatException>()),
+          reason:
+              'Truncated v4 payload at $cut/${payload.length} bytes must '
+              'throw FormatException',
+        );
+      }
+    });
 
     test('rejects overlong/unterminated LEB128 varint (11 x 0x80)', () {
       const points = <StrokePoint>[
@@ -723,8 +688,25 @@ void main() {
       ];
       // 8-byte base timestamp (0) + 11 continuation bytes (0x80)
       final rawTs = <int>[
-        0, 0, 0, 0, 0, 0, 0, 0,
-        0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0x80,
+        0x80,
+        0x80,
+        0x80,
+        0x80,
+        0x80,
+        0x80,
+        0x80,
+        0x80,
+        0x80,
+        0x80,
       ];
       final malformed = _buildV4WithCustomTimestampBytes(
         points: points,
@@ -745,8 +727,23 @@ void main() {
 
       for (final badTenthByte in <int>[0x02, 0x03, 0x7F, 0x80, 0x81, 0xFF]) {
         final rawTs = <int>[
-          0, 0, 0, 0, 0, 0, 0, 0,
-          0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0xFF,
+          0xFF,
+          0xFF,
+          0xFF,
+          0xFF,
+          0xFF,
+          0xFF,
+          0xFF,
+          0xFF,
           badTenthByte,
         ];
         final malformed = _buildV4WithCustomTimestampBytes(
@@ -766,8 +763,23 @@ void main() {
       final validTenth = _buildV4WithCustomTimestampBytes(
         points: points,
         rawTimestampBytes: <int>[
-          0, 0, 0, 0, 0, 0, 0, 0,
-          0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0xFF,
+          0xFF,
+          0xFF,
+          0xFF,
+          0xFF,
+          0xFF,
+          0xFF,
+          0xFF,
+          0xFF,
           0x01,
         ],
       );

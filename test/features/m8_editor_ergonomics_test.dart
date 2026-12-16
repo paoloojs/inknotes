@@ -42,114 +42,106 @@ final class _SpyScreenWakeLockService extends ScreenWakeLockService {
 
 void main() {
   group('M8: 3 Quick Pen Slots & Preferences Backwards Compatibility', () {
-    test(
-      'independently updates 3 pen slots and persists them with lockZoom & keepScreenOn',
-      () async {
-        final tempDir = await Directory.systemTemp.createTemp('inknotes_m8_');
-        addTearDown(() async {
-          if (await tempDir.exists()) {
-            await tempDir.delete(recursive: true);
-          }
-        });
+    test('independently updates 3 pen slots and persists them with lockZoom & keepScreenOn', () async {
+      final tempDir = await Directory.systemTemp.createTemp('inknotes_m8_');
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
 
-        final dirs = AppDirectories(overrideRootDir: tempDir);
-        final store = EditorPreferencesStore(directories: dirs);
+      final dirs = AppDirectories(overrideRootDir: tempDir);
+      final store = EditorPreferencesStore(directories: dirs);
 
-        final container = ProviderContainer(
-          overrides: [
-            appDirectoriesProvider.overrideWithValue(dirs),
-          ],
-        );
-        addTearDown(container.dispose);
+      final container = ProviderContainer(
+        overrides: [appDirectoriesProvider.overrideWithValue(dirs)],
+      );
+      addTearDown(container.dispose);
 
-        final notifier = container.read(editorToolProvider.notifier);
-        await notifier.ensureLoaded();
+      final notifier = container.read(editorToolProvider.notifier);
+      await notifier.ensureLoaded();
 
-        // Customize Slot 1 (index 0): Brush Pen, Emerald Green, 5.5pt, dashed.
-        notifier.selectPenSlot(0);
-        notifier.selectPenType(EditorActiveMode.brushPen);
-        notifier.setColor(0xFF059669);
-        notifier.setStrokeWidth(5.5);
-        notifier.setPenLineType(StrokeLineType.dashed);
-        notifier.setPressureSensitivity(0.90);
+      // Customize Slot 1 (index 0): Brush Pen, Emerald Green, 5.5pt, dashed.
+      notifier.selectPenSlot(0);
+      notifier.selectPenType(EditorActiveMode.brushPen);
+      notifier.setColor(0xFF059669);
+      notifier.setStrokeWidth(5.5);
+      notifier.setPenLineType(StrokeLineType.dashed);
+      notifier.setPressureSensitivity(0.90);
 
-        // Customize Slot 2 (index 1): Pencil, Deep Violet, 3.0pt, dotted.
-        notifier.selectPenSlot(1);
-        notifier.selectPenType(EditorActiveMode.pencil);
-        notifier.setColor(0xFF7C3AED);
-        notifier.setStrokeWidth(3.0);
-        notifier.setPenLineType(StrokeLineType.dotted);
+      // Customize Slot 2 (index 1): Pencil, Deep Violet, 3.0pt, dotted.
+      notifier.selectPenSlot(1);
+      notifier.selectPenType(EditorActiveMode.pencil);
+      notifier.setColor(0xFF7C3AED);
+      notifier.setStrokeWidth(3.0);
+      notifier.setPenLineType(StrokeLineType.dotted);
 
-        // Slot 3 (index 2) keeps its independent default (Fountain Pen, Red).
-        notifier.selectPenSlot(2);
-        var state = container.read(editorToolProvider);
-        expect(state.activePenSlotIndex, 2);
-        expect(state.activeMode, EditorActiveMode.fountainPen);
-        expect(state.penColorArgb, 0xFFDC2626);
-        expect(state.penColorFollowsTheme, isFalse);
+      // Slot 3 (index 2) keeps its independent default (Fountain Pen, Red).
+      notifier.selectPenSlot(2);
+      var state = container.read(editorToolProvider);
+      expect(state.activePenSlotIndex, 2);
+      expect(state.activeMode, EditorActiveMode.fountainPen);
+      expect(state.penColorArgb, 0xFFDC2626);
+      expect(state.penColorFollowsTheme, isFalse);
 
-        // Switch back to Slot 1 -> restores Brush Pen + Green + 5.5pt + dashed.
-        notifier.selectPenSlot(0);
-        state = container.read(editorToolProvider);
-        expect(state.activePenSlotIndex, 0);
-        expect(state.activeMode, EditorActiveMode.brushPen);
-        expect(state.penColorArgb, 0xFF059669);
-        expect(state.penWidth, closeTo(5.5, 1e-4));
-        expect(state.penLineType, StrokeLineType.dashed);
-        expect(state.pressureSensitivity, closeTo(0.90, 1e-4));
+      // Switch back to Slot 1 -> restores Brush Pen + Green + 5.5pt + dashed.
+      notifier.selectPenSlot(0);
+      state = container.read(editorToolProvider);
+      expect(state.activePenSlotIndex, 0);
+      expect(state.activeMode, EditorActiveMode.brushPen);
+      expect(state.penColorArgb, 0xFF059669);
+      expect(state.penWidth, closeTo(5.5, 1e-4));
+      expect(state.penLineType, StrokeLineType.dashed);
+      expect(state.pressureSensitivity, closeTo(0.90, 1e-4));
 
-        // Toggle persisted M8 flags: Lock Zoom & Keep Screen On.
-        notifier.setLockZoom(true);
-        notifier.setKeepScreenOn(true);
-        await notifier.flushSave();
+      // Toggle persisted M8 flags: Lock Zoom & Keep Screen On.
+      notifier.setLockZoom(true);
+      notifier.setKeepScreenOn(true);
+      await notifier.flushSave();
 
-        // Reload from disk into a fresh store instance.
-        final reloaded = await store.load();
-        expect(reloaded.activePenSlotIndex, 0);
-        expect(reloaded.penSlots.length, 3);
-        expect(reloaded.penSlots[0].penMode, EditorActiveMode.brushPen);
-        expect(reloaded.penSlots[0].colorArgb, 0xFF059669);
-        expect(reloaded.penSlots[0].width, closeTo(5.5, 1e-4));
-        expect(reloaded.penSlots[0].lineType, StrokeLineType.dashed);
-        expect(reloaded.penSlots[1].penMode, EditorActiveMode.pencil);
-        expect(reloaded.penSlots[1].colorArgb, 0xFF7C3AED);
-        expect(reloaded.penSlots[1].width, closeTo(3.0, 1e-4));
-        expect(reloaded.penSlots[1].lineType, StrokeLineType.dotted);
-        expect(reloaded.penSlots[2].colorArgb, 0xFFDC2626);
-        expect(reloaded.lockZoom, isTrue);
-        expect(reloaded.keepScreenOn, isTrue);
-        // Session-only Read-Only defaults to false on fresh load.
-        expect(reloaded.readOnlyMode, isFalse);
-      },
-    );
+      // Reload from disk into a fresh store instance.
+      final reloaded = await store.load();
+      expect(reloaded.activePenSlotIndex, 0);
+      expect(reloaded.penSlots.length, 3);
+      expect(reloaded.penSlots[0].penMode, EditorActiveMode.brushPen);
+      expect(reloaded.penSlots[0].colorArgb, 0xFF059669);
+      expect(reloaded.penSlots[0].width, closeTo(5.5, 1e-4));
+      expect(reloaded.penSlots[0].lineType, StrokeLineType.dashed);
+      expect(reloaded.penSlots[1].penMode, EditorActiveMode.pencil);
+      expect(reloaded.penSlots[1].colorArgb, 0xFF7C3AED);
+      expect(reloaded.penSlots[1].width, closeTo(3.0, 1e-4));
+      expect(reloaded.penSlots[1].lineType, StrokeLineType.dotted);
+      expect(reloaded.penSlots[2].colorArgb, 0xFFDC2626);
+      expect(reloaded.lockZoom, isTrue);
+      expect(reloaded.keepScreenOn, isTrue);
+      // Session-only Read-Only defaults to false on fresh load.
+      expect(reloaded.readOnlyMode, isFalse);
+    });
 
-    test(
-      'legacy preferences.json without M8 fields loads cleanly and migrates pen into slot 1',
-      () {
-        final legacyJson = <String, dynamic>{
-          'version': 1,
-          'activeMode': 'ballpoint',
-          'lastPenMode': 'ballpoint',
-          'penColorArgb': 0xFF059669,
-          'penColorFollowsTheme': false,
-          'penWidth': 4.2,
-          'penLineType': 'dashed',
-          'pressureSensitivity': 0.55,
-        };
+    test('legacy preferences.json without M8 fields loads cleanly and migrates pen into slot 1', () {
+      final legacyJson = <String, dynamic>{
+        'version': 1,
+        'activeMode': 'ballpoint',
+        'lastPenMode': 'ballpoint',
+        'penColorArgb': 0xFF059669,
+        'penColorFollowsTheme': false,
+        'penWidth': 4.2,
+        'penLineType': 'dashed',
+        'pressureSensitivity': 0.55,
+      };
 
-        final loaded = EditorPreferencesStore.fromJson(legacyJson);
-        expect(loaded.penSlots.length, 3);
-        expect(loaded.activePenSlotIndex, 0);
-        expect(loaded.penSlots[0].penMode, EditorActiveMode.ballpoint);
-        expect(loaded.penSlots[0].colorArgb, 0xFF059669);
-        expect(loaded.penSlots[0].colorFollowsTheme, isFalse);
-        expect(loaded.penSlots[0].width, closeTo(4.2, 1e-4));
-        expect(loaded.penSlots[0].lineType, StrokeLineType.dashed);
-        expect(loaded.lockZoom, isFalse);
-        expect(loaded.keepScreenOn, isFalse);
-        expect(loaded.readOnlyMode, isFalse);
-      },
-    );
+      final loaded = EditorPreferencesStore.fromJson(legacyJson);
+      expect(loaded.penSlots.length, 3);
+      expect(loaded.activePenSlotIndex, 0);
+      expect(loaded.penSlots[0].penMode, EditorActiveMode.ballpoint);
+      expect(loaded.penSlots[0].colorArgb, 0xFF059669);
+      expect(loaded.penSlots[0].colorFollowsTheme, isFalse);
+      expect(loaded.penSlots[0].width, closeTo(4.2, 1e-4));
+      expect(loaded.penSlots[0].lineType, StrokeLineType.dashed);
+      expect(loaded.lockZoom, isFalse);
+      expect(loaded.keepScreenOn, isFalse);
+      expect(loaded.readOnlyMode, isFalse);
+    });
 
     testWidgets(
       'shortcuts 1/2/3 switch pen slots on canvas but are disabled inside EditableText',
@@ -203,10 +195,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
         await tester.pump();
         expect(container.read(editorToolProvider).activePenSlotIndex, 2);
-        expect(
-          container.read(editorToolProvider).penColorArgb,
-          0xFFDC2626,
-        );
+        expect(container.read(editorToolProvider).penColorArgb, 0xFFDC2626);
 
         // Tap toolbar slot 1 directly -> switches back to index 0.
         await tester.tap(find.byKey(const Key('toolbar_pen_slot_1')));
@@ -292,8 +281,12 @@ void main() {
         final canvasState = tester.state<PageCanvasViewState>(
           find.byType(PageCanvasView),
         );
-        final doc = canvasState.widget.notebookController.currentPage
-            .canvasController.document;
+        final doc = canvasState
+            .widget
+            .notebookController
+            .currentPage
+            .canvasController
+            .document;
         doc.addStroke(
           Stroke(
             id: 'undo-test-stroke',
@@ -407,261 +400,255 @@ void main() {
   });
 
   group('M8: Read-Only Mode & Lock Zoom', () {
-    test(
-      'Read-Only Mode blocks drawing, erasing, lasso, and object spawn while allowing pan & zoom',
-      () {
-        final notebook = NotebookEditorController();
-        addTearDown(notebook.dispose);
-        final viewport = ViewportController();
-        addTearDown(viewport.dispose);
-        viewport.updateViewportSize(const Size(1280, 800));
-        viewport.updateLayout(notebook.pages, PageScrollDirection.vertical);
-        viewport.fitPageToViewport(0);
+    test('Read-Only Mode blocks drawing, erasing, lasso, and object spawn while allowing pan & zoom', () {
+      final notebook = NotebookEditorController();
+      addTearDown(notebook.dispose);
+      final viewport = ViewportController();
+      addTearDown(viewport.dispose);
+      viewport.updateViewportSize(const Size(1280, 800));
+      viewport.updateLayout(notebook.pages, PageScrollDirection.vertical);
+      viewport.fitPageToViewport(0);
 
-        // Pre-populate one stroke so we can verify eraser & lasso never mutate it.
-        final page = notebook.currentPage;
-        page.canvasController.document.addStroke(
-          Stroke(
-            id: 'existing-stroke',
-            style: const StrokeStyle(
-              toolType: InkToolType.fountainPen,
-              colorArgb: 0xFF1A1D24,
-              baseWidth: 3.0,
-            ),
-            points: const <StrokePoint>[
-              StrokePoint(x: 100, y: 100),
-              StrokePoint(x: 240, y: 100),
-            ],
+      // Pre-populate one stroke so we can verify eraser & lasso never mutate it.
+      final page = notebook.currentPage;
+      page.canvasController.document.addStroke(
+        Stroke(
+          id: 'existing-stroke',
+          style: const StrokeStyle(
+            toolType: InkToolType.fountainPen,
+            colorArgb: 0xFF1A1D24,
+            baseWidth: 3.0,
           ),
-        );
+          points: const <StrokePoint>[
+            StrokePoint(x: 100, y: 100),
+            StrokePoint(x: 240, y: 100),
+          ],
+        ),
+      );
 
-        var currentTool = const EditorToolState(
-          activeMode: EditorActiveMode.fountainPen,
-          readOnlyMode: true,
-          scribbleToEraseEnabled: false,
-          holdToShapeEnabled: false,
-        );
+      var currentTool = const EditorToolState(
+        activeMode: EditorActiveMode.fountainPen,
+        readOnlyMode: true,
+        scribbleToEraseEnabled: false,
+        holdToShapeEnabled: false,
+      );
 
-        final router = InputRouter(
-          viewport: viewport,
-          notebook: notebook,
-          readToolState: () => currentTool,
-          readSelectedObjectId: () => null,
-          onUnfocusText: () {},
-          isSpacePressed: () => false,
-          isCtrlPressed: () => false,
-          isShiftPressed: () => false,
-        );
-        addTearDown(router.dispose);
+      final router = InputRouter(
+        viewport: viewport,
+        notebook: notebook,
+        readToolState: () => currentTool,
+        readSelectedObjectId: () => null,
+        onUnfocusText: () {},
+        isSpacePressed: () => false,
+        isCtrlPressed: () => false,
+        isShiftPressed: () => false,
+      );
+      addTearDown(router.dispose);
 
-        final slot = viewport.layout.slots.first;
-        final pStart = viewport.stripToViewport(
-          slot.rect.topLeft + const Offset(100, 100),
-        );
-        final pEnd = viewport.stripToViewport(
-          slot.rect.topLeft + const Offset(220, 140),
-        );
+      final slot = viewport.layout.slots.first;
+      final pStart = viewport.stripToViewport(
+        slot.rect.topLeft + const Offset(100, 100),
+      );
+      final pEnd = viewport.stripToViewport(
+        slot.rect.topLeft + const Offset(220, 140),
+      );
 
-        // 1. Stylus drag in Read-Only mode pans the viewport instead of drawing.
-        final panBeforeStylus = viewport.panOffset;
-        router.handlePointerDown(
-          PointerDownEvent(
-            pointer: 1,
-            kind: PointerDeviceKind.stylus,
-            position: pStart,
-            pressure: 0.7,
-            pressureMin: 0.0,
-            pressureMax: 1.0,
-            timeStamp: const Duration(milliseconds: 10),
-          ),
-        );
-        router.handlePointerMove(
-          PointerMoveEvent(
-            pointer: 1,
-            kind: PointerDeviceKind.stylus,
-            position: pEnd,
-            pressure: 0.7,
-            pressureMin: 0.0,
-            pressureMax: 1.0,
-            timeStamp: const Duration(milliseconds: 26),
-          ),
-        );
-        router.handlePointerUp(
-          PointerUpEvent(
-            pointer: 1,
-            kind: PointerDeviceKind.stylus,
-            position: pEnd,
-            timeStamp: const Duration(milliseconds: 42),
-          ),
-        );
-        expect(page.canvasController.document.strokeCount, 1);
-        expect(viewport.panOffset, isNot(equals(panBeforeStylus)));
+      // 1. Stylus drag in Read-Only mode pans the viewport instead of drawing.
+      final panBeforeStylus = viewport.panOffset;
+      router.handlePointerDown(
+        PointerDownEvent(
+          pointer: 1,
+          kind: PointerDeviceKind.stylus,
+          position: pStart,
+          pressure: 0.7,
+          pressureMin: 0.0,
+          pressureMax: 1.0,
+          timeStamp: const Duration(milliseconds: 10),
+        ),
+      );
+      router.handlePointerMove(
+        PointerMoveEvent(
+          pointer: 1,
+          kind: PointerDeviceKind.stylus,
+          position: pEnd,
+          pressure: 0.7,
+          pressureMin: 0.0,
+          pressureMax: 1.0,
+          timeStamp: const Duration(milliseconds: 26),
+        ),
+      );
+      router.handlePointerUp(
+        PointerUpEvent(
+          pointer: 1,
+          kind: PointerDeviceKind.stylus,
+          position: pEnd,
+          timeStamp: const Duration(milliseconds: 42),
+        ),
+      );
+      expect(page.canvasController.document.strokeCount, 1);
+      expect(viewport.panOffset, isNot(equals(panBeforeStylus)));
 
-        // 2. Eraser mode + Read-Only still does NOT erase strokes.
-        currentTool = currentTool.copyWith(
-          activeMode: EditorActiveMode.strokeEraser,
-        );
-        final startAfterPan = viewport.stripToViewport(
-          slot.rect.topLeft + const Offset(100, 100),
-        );
-        final endAfterPan = viewport.stripToViewport(
-          slot.rect.topLeft + const Offset(240, 100),
-        );
-        router.handlePointerDown(
-          PointerDownEvent(
-            pointer: 2,
-            kind: PointerDeviceKind.mouse,
-            buttons: kPrimaryMouseButton,
-            position: startAfterPan,
-            timeStamp: const Duration(milliseconds: 60),
-          ),
-        );
-        router.handlePointerMove(
-          PointerMoveEvent(
-            pointer: 2,
-            kind: PointerDeviceKind.mouse,
-            buttons: kPrimaryMouseButton,
-            position: endAfterPan,
-            timeStamp: const Duration(milliseconds: 76),
-          ),
-        );
-        router.handlePointerUp(
-          PointerUpEvent(
-            pointer: 2,
-            kind: PointerDeviceKind.mouse,
-            position: endAfterPan,
-            timeStamp: const Duration(milliseconds: 92),
-          ),
-        );
-        expect(page.canvasController.document.strokeCount, 1);
+      // 2. Eraser mode + Read-Only still does NOT erase strokes.
+      currentTool = currentTool.copyWith(
+        activeMode: EditorActiveMode.strokeEraser,
+      );
+      final startAfterPan = viewport.stripToViewport(
+        slot.rect.topLeft + const Offset(100, 100),
+      );
+      final endAfterPan = viewport.stripToViewport(
+        slot.rect.topLeft + const Offset(240, 100),
+      );
+      router.handlePointerDown(
+        PointerDownEvent(
+          pointer: 2,
+          kind: PointerDeviceKind.mouse,
+          buttons: kPrimaryMouseButton,
+          position: startAfterPan,
+          timeStamp: const Duration(milliseconds: 60),
+        ),
+      );
+      router.handlePointerMove(
+        PointerMoveEvent(
+          pointer: 2,
+          kind: PointerDeviceKind.mouse,
+          buttons: kPrimaryMouseButton,
+          position: endAfterPan,
+          timeStamp: const Duration(milliseconds: 76),
+        ),
+      );
+      router.handlePointerUp(
+        PointerUpEvent(
+          pointer: 2,
+          kind: PointerDeviceKind.mouse,
+          position: endAfterPan,
+          timeStamp: const Duration(milliseconds: 92),
+        ),
+      );
+      expect(page.canvasController.document.strokeCount, 1);
 
-        // 3. Lasso mode + Read-Only does NOT select strokes.
-        currentTool = currentTool.copyWith(activeMode: EditorActiveMode.lasso);
-        router.handlePointerDown(
-          PointerDownEvent(
-            pointer: 3,
-            kind: PointerDeviceKind.mouse,
-            buttons: kPrimaryMouseButton,
-            position: startAfterPan,
-            timeStamp: const Duration(milliseconds: 110),
-          ),
-        );
-        router.handlePointerUp(
-          PointerUpEvent(
-            pointer: 3,
-            kind: PointerDeviceKind.mouse,
-            position: startAfterPan,
-            timeStamp: const Duration(milliseconds: 120),
-          ),
-        );
-        expect(page.canvasController.hasLassoSelection, isFalse);
+      // 3. Lasso mode + Read-Only does NOT select strokes.
+      currentTool = currentTool.copyWith(activeMode: EditorActiveMode.lasso);
+      router.handlePointerDown(
+        PointerDownEvent(
+          pointer: 3,
+          kind: PointerDeviceKind.mouse,
+          buttons: kPrimaryMouseButton,
+          position: startAfterPan,
+          timeStamp: const Duration(milliseconds: 110),
+        ),
+      );
+      router.handlePointerUp(
+        PointerUpEvent(
+          pointer: 3,
+          kind: PointerDeviceKind.mouse,
+          position: startAfterPan,
+          timeStamp: const Duration(milliseconds: 120),
+        ),
+      );
+      expect(page.canvasController.hasLassoSelection, isFalse);
 
-        // 4. Touch pinch-to-zoom still zooms smoothly in Read-Only mode.
-        final scaleBefore = viewport.scale;
-        router.handlePointerDown(
-          const PointerDownEvent(
-            pointer: 10,
-            kind: PointerDeviceKind.touch,
-            position: Offset(400, 400),
-            timeStamp: Duration(milliseconds: 150),
-          ),
-        );
-        router.handlePointerDown(
-          const PointerDownEvent(
-            pointer: 11,
-            kind: PointerDeviceKind.touch,
-            position: Offset(500, 400),
-            timeStamp: Duration(milliseconds: 155),
-          ),
-        );
-        router.handlePointerMove(
-          const PointerMoveEvent(
-            pointer: 11,
-            kind: PointerDeviceKind.touch,
-            position: Offset(620, 400),
-            timeStamp: Duration(milliseconds: 170),
-          ),
-        );
-        router.handlePointerUp(
-          const PointerUpEvent(
-            pointer: 10,
-            kind: PointerDeviceKind.touch,
-            position: Offset(400, 400),
-            timeStamp: Duration(milliseconds: 185),
-          ),
-        );
-        router.handlePointerUp(
-          const PointerUpEvent(
-            pointer: 11,
-            kind: PointerDeviceKind.touch,
-            position: Offset(620, 400),
-            timeStamp: Duration(milliseconds: 190),
-          ),
-        );
-        expect(viewport.scale, greaterThan(scaleBefore));
-      },
-    );
+      // 4. Touch pinch-to-zoom still zooms smoothly in Read-Only mode.
+      final scaleBefore = viewport.scale;
+      router.handlePointerDown(
+        const PointerDownEvent(
+          pointer: 10,
+          kind: PointerDeviceKind.touch,
+          position: Offset(400, 400),
+          timeStamp: Duration(milliseconds: 150),
+        ),
+      );
+      router.handlePointerDown(
+        const PointerDownEvent(
+          pointer: 11,
+          kind: PointerDeviceKind.touch,
+          position: Offset(500, 400),
+          timeStamp: Duration(milliseconds: 155),
+        ),
+      );
+      router.handlePointerMove(
+        const PointerMoveEvent(
+          pointer: 11,
+          kind: PointerDeviceKind.touch,
+          position: Offset(620, 400),
+          timeStamp: Duration(milliseconds: 170),
+        ),
+      );
+      router.handlePointerUp(
+        const PointerUpEvent(
+          pointer: 10,
+          kind: PointerDeviceKind.touch,
+          position: Offset(400, 400),
+          timeStamp: Duration(milliseconds: 185),
+        ),
+      );
+      router.handlePointerUp(
+        const PointerUpEvent(
+          pointer: 11,
+          kind: PointerDeviceKind.touch,
+          position: Offset(620, 400),
+          timeStamp: Duration(milliseconds: 190),
+        ),
+      );
+      expect(viewport.scale, greaterThan(scaleBefore));
+    });
 
-    test(
-      'Lock Zoom freezes scale on pinch, zoomBy, and Ctrl+wheel while preserving pan/scroll',
-      () {
-        final notebook = NotebookEditorController();
-        addTearDown(notebook.dispose);
-        final viewport = ViewportController();
-        addTearDown(viewport.dispose);
-        viewport.updateViewportSize(const Size(1280, 800));
-        viewport.updateLayout(notebook.pages, PageScrollDirection.vertical);
-        viewport.fitPageToViewport(0);
+    test('Lock Zoom freezes scale on pinch, zoomBy, and Ctrl+wheel while preserving pan/scroll', () {
+      final notebook = NotebookEditorController();
+      addTearDown(notebook.dispose);
+      final viewport = ViewportController();
+      addTearDown(viewport.dispose);
+      viewport.updateViewportSize(const Size(1280, 800));
+      viewport.updateLayout(notebook.pages, PageScrollDirection.vertical);
+      viewport.fitPageToViewport(0);
 
-        // Zoom to ~1.4x first, then lock zoom.
-        viewport.zoomBy(1.4 / viewport.scale);
-        final lockedScale = viewport.scale;
-        expect(lockedScale, closeTo(1.4, 0.02));
-        viewport.setZoomLocked(true);
+      // Zoom to ~1.4x first, then lock zoom.
+      viewport.zoomBy(1.4 / viewport.scale);
+      final lockedScale = viewport.scale;
+      expect(lockedScale, closeTo(1.4, 0.02));
+      viewport.setZoomLocked(true);
 
-        // zoomBy, zoomAround, and resetZoomInPlace must keep scale frozen.
-        viewport.zoomBy(1.5);
-        expect(viewport.scale, closeTo(lockedScale, 1e-6));
-        viewport.zoomAround(const Offset(500, 400), 0.5);
-        expect(viewport.scale, closeTo(lockedScale, 1e-6));
-        viewport.resetZoomInPlace();
-        expect(viewport.scale, closeTo(lockedScale, 1e-6));
+      // zoomBy, zoomAround, and resetZoomInPlace must keep scale frozen.
+      viewport.zoomBy(1.5);
+      expect(viewport.scale, closeTo(lockedScale, 1e-6));
+      viewport.zoomAround(const Offset(500, 400), 0.5);
+      expect(viewport.scale, closeTo(lockedScale, 1e-6));
+      viewport.resetZoomInPlace();
+      expect(viewport.scale, closeTo(lockedScale, 1e-6));
 
-        // 2-finger pinchZoom keeps scale frozen while panning cleanly by center delta.
-        final panBeforePinch = viewport.panOffset;
-        viewport.pinchZoom(
-          prevCenter: const Offset(400, 400),
-          nextCenter: const Offset(460, 430),
-          scaleDelta: 1.5,
-        );
-        expect(viewport.scale, closeTo(lockedScale, 1e-6));
-        expect(viewport.panOffset.dx, closeTo(panBeforePinch.dx + 60.0, 0.5));
-        expect(viewport.panOffset.dy, closeTo(panBeforePinch.dy + 30.0, 0.5));
+      // 2-finger pinchZoom keeps scale frozen while panning cleanly by center delta.
+      final panBeforePinch = viewport.panOffset;
+      viewport.pinchZoom(
+        prevCenter: const Offset(400, 400),
+        nextCenter: const Offset(460, 430),
+        scaleDelta: 1.5,
+      );
+      expect(viewport.scale, closeTo(lockedScale, 1e-6));
+      expect(viewport.panOffset.dx, closeTo(panBeforePinch.dx + 60.0, 0.5));
+      expect(viewport.panOffset.dy, closeTo(panBeforePinch.dy + 30.0, 0.5));
 
-        // Ctrl + mouse wheel behaves as pure scroll instead of changing zoom.
-        final router = InputRouter(
-          viewport: viewport,
-          notebook: notebook,
-          readToolState: () => const EditorToolState(lockZoom: true),
-          readSelectedObjectId: () => null,
-          onUnfocusText: () {},
-          isSpacePressed: () => false,
-          isCtrlPressed: () => true,
-          isShiftPressed: () => false,
-        );
-        addTearDown(router.dispose);
+      // Ctrl + mouse wheel behaves as pure scroll instead of changing zoom.
+      final router = InputRouter(
+        viewport: viewport,
+        notebook: notebook,
+        readToolState: () => const EditorToolState(lockZoom: true),
+        readSelectedObjectId: () => null,
+        onUnfocusText: () {},
+        isSpacePressed: () => false,
+        isCtrlPressed: () => true,
+        isShiftPressed: () => false,
+      );
+      addTearDown(router.dispose);
 
-        final panBeforeWheel = viewport.panOffset;
-        router.handlePointerSignal(
-          const PointerScrollEvent(
-            position: Offset(640, 400),
-            scrollDelta: Offset(0, 120),
-          ),
-        );
-        expect(viewport.scale, closeTo(lockedScale, 1e-6));
-        expect(viewport.panOffset.dy, lessThan(panBeforeWheel.dy));
-      },
-    );
+      final panBeforeWheel = viewport.panOffset;
+      router.handlePointerSignal(
+        const PointerScrollEvent(
+          position: Offset(640, 400),
+          scrollDelta: Offset(0, 120),
+        ),
+      );
+      expect(viewport.scale, closeTo(lockedScale, 1e-6));
+      expect(viewport.panOffset.dy, lessThan(panBeforeWheel.dy));
+    });
   });
 
   group('M8: Keep Screen On & Discreet Save Indicator', () {
@@ -704,8 +691,9 @@ void main() {
         expect(spy.isEnabled, isFalse);
 
         // Scroll the horizontal toolbar so the Keep Screen On button is visible.
-        final keepOnFinder =
-            find.byKey(const Key('toolbar_keep_screen_on_button'));
+        final keepOnFinder = find.byKey(
+          const Key('toolbar_keep_screen_on_button'),
+        );
         await tester.ensureVisible(keepOnFinder);
         await tester.pump();
 
@@ -743,61 +731,58 @@ void main() {
       },
     );
 
-    test(
-      'NotebookEditorController saveStatus reflects debounce saving -> saved with zero canvas notifications',
-      () async {
-        final tempDir = await Directory.systemTemp.createTemp('inknotes_m8_sv_');
-        final db = LocalDatabase.forTesting(NativeDatabase.memory());
-        final dirs = AppDirectories(overrideRootDir: tempDir);
-        final storage = PageStorageService(directories: dirs);
-        final repo = LibraryRepository(database: db, storage: storage);
-        addTearDown(() async {
-          await db.close();
-          if (await tempDir.exists()) {
-            await tempDir.delete(recursive: true);
-          }
-        });
+    test('NotebookEditorController saveStatus reflects debounce saving -> saved with zero canvas notifications', () async {
+      final tempDir = await Directory.systemTemp.createTemp('inknotes_m8_sv_');
+      final db = LocalDatabase.forTesting(NativeDatabase.memory());
+      final dirs = AppDirectories(overrideRootDir: tempDir);
+      final storage = PageStorageService(directories: dirs);
+      final repo = LibraryRepository(database: db, storage: storage);
+      addTearDown(() async {
+        await db.close();
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
 
-        final nb = await repo.createNotebook(title: 'Save Status Test');
-        final controller = NotebookEditorController(
-          notebookId: nb.id,
-          repository: repo,
-          autosaveDebounce: const Duration(milliseconds: 80),
-        );
-        addTearDown(controller.dispose);
+      final nb = await repo.createNotebook(title: 'Save Status Test');
+      final controller = NotebookEditorController(
+        notebookId: nb.id,
+        repository: repo,
+        autosaveDebounce: const Duration(milliseconds: 80),
+      );
+      addTearDown(controller.dispose);
 
-        await controller.loadPersistedNotebook();
-        expect(controller.saveStatus.value, NotebookSaveStatus.idle);
+      await controller.loadPersistedNotebook();
+      expect(controller.saveStatus.value, NotebookSaveStatus.idle);
 
-        var notebookNotifies = 0;
-        controller.addListener(() => notebookNotifies++);
+      var notebookNotifies = 0;
+      controller.addListener(() => notebookNotifies++);
 
-        // Trigger an ink edit -> saveStatus flips immediately to `saving`
-        // without notifying NotebookEditorController listeners (zero canvas rebuild).
-        controller.currentPage.canvasController.document.addStroke(
-          Stroke(
-            id: 's1',
-            style: const StrokeStyle(
-              toolType: InkToolType.fountainPen,
-              colorArgb: 0xFF1A1D24,
-              baseWidth: 2.6,
-            ),
-            points: const <StrokePoint>[
-              StrokePoint(x: 10, y: 10),
-              StrokePoint(x: 50, y: 30),
-            ],
+      // Trigger an ink edit -> saveStatus flips immediately to `saving`
+      // without notifying NotebookEditorController listeners (zero canvas rebuild).
+      controller.currentPage.canvasController.document.addStroke(
+        Stroke(
+          id: 's1',
+          style: const StrokeStyle(
+            toolType: InkToolType.fountainPen,
+            colorArgb: 0xFF1A1D24,
+            baseWidth: 2.6,
           ),
-        );
-        controller.currentPage.canvasController.committedLayerVersion.value++;
+          points: const <StrokePoint>[
+            StrokePoint(x: 10, y: 10),
+            StrokePoint(x: 50, y: 30),
+          ],
+        ),
+      );
+      controller.currentPage.canvasController.committedLayerVersion.value++;
 
-        expect(controller.saveStatus.value, NotebookSaveStatus.saving);
-        expect(notebookNotifies, 0);
+      expect(controller.saveStatus.value, NotebookSaveStatus.saving);
+      expect(notebookNotifies, 0);
 
-        await controller.flushPendingSaves();
-        expect(controller.saveStatus.value, NotebookSaveStatus.saved);
-        expect(notebookNotifies, 0);
-      },
-    );
+      await controller.flushPendingSaves();
+      expect(controller.saveStatus.value, NotebookSaveStatus.saved);
+      expect(notebookNotifies, 0);
+    });
 
     testWidgets('ToolbarSaveStatusBadge renders Saving and Saved labels', (
       tester,
@@ -813,10 +798,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),
           home: Scaffold(
-            body: ToolbarSaveStatusBadge(
-              saveStatus: notifier,
-              isDark: false,
-            ),
+            body: ToolbarSaveStatusBadge(saveStatus: notifier, isDark: false),
           ),
         ),
       );
@@ -910,72 +892,70 @@ void main() {
   });
 
   group('M8: 4-Edge Directional "Back to Page" Pill & 280ms Animation', () {
-    test(
-      'computeOffscreenDirection detects >40px overflow on all 4 edges and animateToPageIndex eases in 280ms',
-      () {
-        final notebook = NotebookEditorController();
-        addTearDown(notebook.dispose);
-        final viewport = ViewportController(
-          currentPageIndexProvider: () => 0,
-        );
-        addTearDown(viewport.dispose);
+    test('computeOffscreenDirection detects >40px overflow on all 4 edges and animateToPageIndex eases in 280ms', () {
+      final notebook = NotebookEditorController();
+      addTearDown(notebook.dispose);
+      final viewport = ViewportController(currentPageIndexProvider: () => 0);
+      addTearDown(viewport.dispose);
 
-        viewport.updateViewportSize(const Size(1000, 800));
-        viewport.updateLayout(notebook.pages, PageScrollDirection.vertical);
-        viewport.fitPageToViewport(0);
+      viewport.updateViewportSize(const Size(1000, 800));
+      viewport.updateLayout(notebook.pages, PageScrollDirection.vertical);
+      viewport.fitPageToViewport(0);
 
-        // Centered page is within viewport -> null.
-        expect(viewport.offscreenDirection.value, isNull);
-        expect(viewport.computeOffscreenDirection(0), isNull);
+      // Centered page is within viewport -> null.
+      expect(viewport.offscreenDirection.value, isNull);
+      expect(viewport.computeOffscreenDirection(0), isNull);
 
-        // Lock zoom to confirm re-centering preserves scale cleanly.
-        final initialScale = viewport.scale;
-        viewport.setZoomLocked(true);
+      // Lock zoom to confirm re-centering preserves scale cleanly.
+      final initialScale = viewport.scale;
+      viewport.setZoomLocked(true);
 
-        // 1. Push page >40px ABOVE viewport (pageBottom < -40) -> up arrow.
-        viewport.panBy(const Offset(0, -1500));
-        expect(viewport.offscreenDirection.value, OffscreenDirection.up);
+      // 1. Push page >40px ABOVE viewport (pageBottom < -40) -> up arrow.
+      viewport.panBy(const Offset(0, -1500));
+      expect(viewport.offscreenDirection.value, OffscreenDirection.up);
 
-        // 2. Push page >40px BELOW viewport (pageTop > H + 40) -> down arrow.
-        viewport.panBy(const Offset(0, 3000));
-        expect(viewport.offscreenDirection.value, OffscreenDirection.down);
+      // 2. Push page >40px BELOW viewport (pageTop > H + 40) -> down arrow.
+      viewport.panBy(const Offset(0, 3000));
+      expect(viewport.offscreenDirection.value, OffscreenDirection.down);
 
-        // 3. Re-center vertically, then push >40px LEFT (pageRight < -40) -> left arrow.
-        viewport.scrollToPageIndex(0);
-        expect(viewport.offscreenDirection.value, isNull);
-        viewport.panBy(const Offset(-1600, 0));
-        expect(viewport.offscreenDirection.value, OffscreenDirection.left);
+      // 3. Re-center vertically, then push >40px LEFT (pageRight < -40) -> left arrow.
+      viewport.scrollToPageIndex(0);
+      expect(viewport.offscreenDirection.value, isNull);
+      viewport.panBy(const Offset(-1600, 0));
+      expect(viewport.offscreenDirection.value, OffscreenDirection.left);
 
-        // 4. Push >40px RIGHT (pageLeft > W + 40) -> right arrow.
-        viewport.panBy(const Offset(3200, 0));
-        expect(viewport.offscreenDirection.value, OffscreenDirection.right);
+      // 4. Push >40px RIGHT (pageLeft > W + 40) -> right arrow.
+      viewport.panBy(const Offset(3200, 0));
+      expect(viewport.offscreenDirection.value, OffscreenDirection.right);
 
-        // Animate back to page over 280ms with Curves.easeOutCubic.
-        final startOffset = viewport.panOffset;
-        expect(viewport.animateToPageIndex(0), isTrue);
-        expect(viewport.isAnimatingToPage, isTrue);
+      // Animate back to page over 280ms with Curves.easeOutCubic.
+      final startOffset = viewport.panOffset;
+      expect(viewport.animateToPageIndex(0), isTrue);
+      expect(viewport.isAnimatingToPage, isTrue);
 
-        // Midpoint at 140ms: easeOutCubic(0.5) = 0.875 (> 0.5 linear!).
-        expect(
-          viewport.stepRecenterAt(const Duration(milliseconds: 140)),
-          isTrue,
-        );
-        final midOffset = viewport.panOffset;
-        expect(viewport.scale, closeTo(initialScale, 1e-6));
+      // Midpoint at 140ms: easeOutCubic(0.5) = 0.875 (> 0.5 linear!).
+      expect(
+        viewport.stepRecenterAt(const Duration(milliseconds: 140)),
+        isTrue,
+      );
+      final midOffset = viewport.panOffset;
+      expect(viewport.scale, closeTo(initialScale, 1e-6));
 
-        // Completion at 280ms: settled at exact target & pill hidden.
-        expect(
-          viewport.stepRecenterAt(const Duration(milliseconds: 280)),
-          isFalse,
-        );
-        expect(viewport.isAnimatingToPage, isFalse);
-        expect(viewport.offscreenDirection.value, isNull);
+      // Completion at 280ms: settled at exact target & pill hidden.
+      expect(
+        viewport.stepRecenterAt(const Duration(milliseconds: 280)),
+        isFalse,
+      );
+      expect(viewport.isAnimatingToPage, isFalse);
+      expect(viewport.offscreenDirection.value, isNull);
 
-        final totalDx = (viewport.panOffset.dx - startOffset.dx).abs();
-        final midDx = (midOffset.dx - startOffset.dx).abs();
-        expect(midDx / totalDx, closeTo(Curves.easeOutCubic.transform(0.5), 0.02));
-      },
-    );
+      final totalDx = (viewport.panOffset.dx - startOffset.dx).abs();
+      final midDx = (midOffset.dx - startOffset.dx).abs();
+      expect(
+        midDx / totalDx,
+        closeTo(Curves.easeOutCubic.transform(0.5), 0.02),
+      );
+    });
 
     testWidgets(
       'shows 4-edge directional Back to Page pill in EditorScreen and animates smoothly on tap',
@@ -1079,349 +1059,366 @@ void main() {
         final semanticsHandle = tester.ensureSemantics();
         try {
           final tempDir = await tester.runAsync(
-          () => Directory.systemTemp.createTemp('inknotes_toolbar_semantics_'),
-        );
-        addTearDown(() async {
-          await tester.runAsync(() async {
-            if (tempDir != null && await tempDir.exists()) {
-              await tempDir.delete(recursive: true);
-            }
+            () =>
+                Directory.systemTemp.createTemp('inknotes_toolbar_semantics_'),
+          );
+          addTearDown(() async {
+            await tester.runAsync(() async {
+              if (tempDir != null && await tempDir.exists()) {
+                await tempDir.delete(recursive: true);
+              }
+            });
           });
-        });
 
-        final container = ProviderContainer(
-          overrides: [
-            appDirectoriesProvider.overrideWithValue(
-              AppDirectories(overrideRootDir: tempDir),
-            ),
-            screenWakeLockServiceProvider.overrideWithValue(
-              const NoopScreenWakeLockService(),
-            ),
-          ],
-        );
-        addTearDown(container.dispose);
-
-        await tester.binding.setSurfaceSize(const Size(1440, 900));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
-
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: container,
-            child: const InkNotesApp(home: EditorScreen()),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final ctx = tester.element(find.byType(EditorScreen));
-        final l10n = AppLocalizations.of(ctx)!;
-        final platform = Theme.of(ctx).platform;
-        final initialState = container.read(editorToolProvider);
-
-        // Pen slot 1 starts active (selected: true); slot 2 starts unselected.
-        final pen1Label =
-            '${l10n.penSlotTitle(1)} — ${localizedPenLabel(l10n, initialState.penSlots[0].penMode)}';
-        final pen2Label =
-            '${l10n.penSlotTitle(2)} — ${localizedPenLabel(l10n, initialState.penSlots[1].penMode)}';
-        expect(
-          tester.getSemantics(find.byKey(const Key('toolbar_pen_slot_1'))),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: true,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: pen1Label,
-            tooltip: pen1Label,
-          ),
-        );
-        expect(
-          tester.getSemantics(find.byKey(const Key('toolbar_pen_slot_2'))),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: false,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: pen2Label,
-            tooltip: pen2Label,
-          ),
-        );
-
-        // Undo / Redo start disabled with localized labels and button flag.
-        final undoLabel = formatPlatformTooltip(l10n.toolbarUndo, platform);
-        final redoLabel = formatPlatformTooltip(l10n.toolbarRedo, platform);
-        expect(
-          tester.getSemantics(find.byKey(const Key('toolbar_undo_button'))),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: false,
-            hasEnabledState: true,
-            isEnabled: false,
-            hasTapAction: false,
-            label: undoLabel,
-            tooltip: undoLabel,
-          ),
-        );
-        expect(
-          tester.getSemantics(find.byKey(const Key('toolbar_redo_button'))),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: false,
-            hasEnabledState: true,
-            isEnabled: false,
-            hasTapAction: false,
-            label: redoLabel,
-            tooltip: redoLabel,
-          ),
-        );
-
-        // Core drawing/utility dropdown buttons expose button flag + localized labels.
-        expect(
-          tester.getSemantics(
-            find.byKey(const Key('toolbar_highlighter_button')),
-          ),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: false,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: l10n.toolbarHighlighter,
-            tooltip: formatPlatformTooltip(
-              l10n.toolbarHighlighterTooltip,
-              platform,
-            ),
-          ),
-        );
-        expect(
-          tester.getSemantics(find.byKey(const Key('toolbar_eraser_button'))),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: false,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: l10n.toolbarEraser,
-            tooltip: formatPlatformTooltip(
-              l10n.toolbarEraserTooltip(
-                localizedEraserModeLabel(l10n, initialState.eraserMode),
+          final container = ProviderContainer(
+            overrides: [
+              appDirectoriesProvider.overrideWithValue(
+                AppDirectories(overrideRootDir: tempDir),
               ),
-              platform,
-            ),
-          ),
-        );
-        expect(
-          tester.getSemantics(find.byKey(const Key('toolbar_lasso_button'))),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: false,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: l10n.toolbarLasso,
-            tooltip: formatPlatformTooltip(
-              l10n.toolbarLassoTooltip(
-                localizedLassoModeLabel(l10n, initialState.lassoMode),
+              screenWakeLockServiceProvider.overrideWithValue(
+                const NoopScreenWakeLockService(),
               ),
-              platform,
+            ],
+          );
+          addTearDown(container.dispose);
+
+          await tester.binding.setSurfaceSize(const Size(1440, 900));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: const InkNotesApp(home: EditorScreen()),
             ),
-          ),
-        );
-        expect(
-          tester.getSemantics(find.byKey(const Key('toolbar_shape_button'))),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: false,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: l10n.toolbarShapes,
-            tooltip: formatPlatformTooltip(
-              l10n.toolbarShapesTooltip(
-                localizedShapeKindLabel(l10n, initialState.selectedShapeKind),
+          );
+          await tester.pumpAndSettle();
+
+          final ctx = tester.element(find.byType(EditorScreen));
+          final l10n = AppLocalizations.of(ctx)!;
+          final platform = Theme.of(ctx).platform;
+          final initialState = container.read(editorToolProvider);
+
+          // Pen slot 1 starts active (selected: true); slot 2 starts unselected.
+          final pen1Label =
+              '${l10n.penSlotTitle(1)} — ${localizedPenLabel(l10n, initialState.penSlots[0].penMode)}';
+          final pen2Label =
+              '${l10n.penSlotTitle(2)} — ${localizedPenLabel(l10n, initialState.penSlots[1].penMode)}';
+          expect(
+            tester.getSemantics(find.byKey(const Key('toolbar_pen_slot_1'))),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: true,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: pen1Label,
+              tooltip: pen1Label,
+            ),
+          );
+          expect(
+            tester.getSemantics(find.byKey(const Key('toolbar_pen_slot_2'))),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: false,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: pen2Label,
+              tooltip: pen2Label,
+            ),
+          );
+
+          // Undo / Redo start disabled with localized labels and button flag.
+          final undoLabel = formatPlatformTooltip(l10n.toolbarUndo, platform);
+          final redoLabel = formatPlatformTooltip(l10n.toolbarRedo, platform);
+          expect(
+            tester.getSemantics(find.byKey(const Key('toolbar_undo_button'))),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: false,
+              hasEnabledState: true,
+              isEnabled: false,
+              hasTapAction: false,
+              label: undoLabel,
+              tooltip: undoLabel,
+            ),
+          );
+          expect(
+            tester.getSemantics(find.byKey(const Key('toolbar_redo_button'))),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: false,
+              hasEnabledState: true,
+              isEnabled: false,
+              hasTapAction: false,
+              label: redoLabel,
+              tooltip: redoLabel,
+            ),
+          );
+
+          // Core drawing/utility dropdown buttons expose button flag + localized labels.
+          expect(
+            tester.getSemantics(
+              find.byKey(const Key('toolbar_highlighter_button')),
+            ),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: false,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: l10n.toolbarHighlighter,
+              tooltip: formatPlatformTooltip(
+                l10n.toolbarHighlighterTooltip,
+                platform,
               ),
-              platform,
             ),
-          ),
-        );
-        expect(
-          tester.getSemantics(find.byKey(const Key('toolbar_ruler_button'))),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: false,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: l10n.toolbarGeometryTools,
-            tooltip: formatPlatformTooltip(
-              l10n.toolbarGeometryToolsTooltip,
-              platform,
-            ),
-          ),
-        );
-
-        // Left & right zone actions expose button flag, selected state, and localized labels.
-        final sidebarLabel =
-            formatPlatformTooltip(l10n.toolbarPageThumbnails, platform);
-        final searchLabel =
-            formatPlatformTooltip(l10n.toolbarSearchTooltip, platform);
-        final zoomboxLabel =
-            formatPlatformTooltip(l10n.toolbarZoomboxTooltip, platform);
-        final spreadLabel =
-            formatPlatformTooltip(l10n.toolbarTwoPageSpreadTooltip, platform);
-        expect(
-          tester.getSemantics(find.byKey(const Key('toolbar_sidebar_button'))),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: false,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: sidebarLabel,
-            tooltip: sidebarLabel,
-          ),
-        );
-        expect(
-          tester.getSemantics(find.byKey(const Key('toolbar_search_button'))),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: false,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: searchLabel,
-            tooltip: searchLabel,
-          ),
-        );
-        expect(
-          tester.getSemantics(find.byKey(const Key('toolbar_zoombox_button'))),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: false,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: zoomboxLabel,
-            tooltip: zoomboxLabel,
-          ),
-        );
-        expect(
-          tester.getSemantics(
-            find.byKey(const Key('toolbar_page_layout_button')),
-          ),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: false,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: spreadLabel,
-            tooltip: spreadLabel,
-          ),
-        );
-        expect(
-          tester.getSemantics(
-            find.byKey(const Key('toolbar_read_only_button')),
-          ),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: false,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: l10n.toolbarReadOnlyLabel,
-            tooltip: l10n.toolbarReadOnlyOffTooltip,
-          ),
-        );
-
-        // Selecting Eraser flips semantic selected state from Pen 1 -> Eraser.
-        await tester.tap(find.byKey(const Key('toolbar_eraser_button')));
-        await tester.pump();
-        expect(
-          tester.getSemantics(find.byKey(const Key('toolbar_pen_slot_1'))),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: false,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: pen1Label,
-            tooltip: pen1Label,
-          ),
-        );
-        expect(
-          tester.getSemantics(find.byKey(const Key('toolbar_eraser_button'))),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: true,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: l10n.toolbarEraser,
-            tooltip: formatPlatformTooltip(
-              l10n.toolbarEraserTooltip(
-                localizedEraserModeLabel(l10n, initialState.eraserMode),
+          );
+          expect(
+            tester.getSemantics(find.byKey(const Key('toolbar_eraser_button'))),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: false,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: l10n.toolbarEraser,
+              tooltip: formatPlatformTooltip(
+                l10n.toolbarEraserTooltip(
+                  localizedEraserModeLabel(l10n, initialState.eraserMode),
+                ),
+                platform,
               ),
-              platform,
             ),
-          ),
-        );
+          );
+          expect(
+            tester.getSemantics(find.byKey(const Key('toolbar_lasso_button'))),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: false,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: l10n.toolbarLasso,
+              tooltip: formatPlatformTooltip(
+                l10n.toolbarLassoTooltip(
+                  localizedLassoModeLabel(l10n, initialState.lassoMode),
+                ),
+                platform,
+              ),
+            ),
+          );
+          expect(
+            tester.getSemantics(find.byKey(const Key('toolbar_shape_button'))),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: false,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: l10n.toolbarShapes,
+              tooltip: formatPlatformTooltip(
+                l10n.toolbarShapesTooltip(
+                  localizedShapeKindLabel(l10n, initialState.selectedShapeKind),
+                ),
+                platform,
+              ),
+            ),
+          );
+          expect(
+            tester.getSemantics(find.byKey(const Key('toolbar_ruler_button'))),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: false,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: l10n.toolbarGeometryTools,
+              tooltip: formatPlatformTooltip(
+                l10n.toolbarGeometryToolsTooltip,
+                platform,
+              ),
+            ),
+          );
 
-        // Toggling Read-Only flips its semantic selected state and tooltip.
-        await tester.tap(find.byKey(const Key('toolbar_read_only_button')));
-        await tester.pump();
-        expect(
-          tester.getSemantics(
-            find.byKey(const Key('toolbar_read_only_button')),
-          ),
-          matchesSemantics(
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: true,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: l10n.toolbarReadOnlyLabel,
-            tooltip: l10n.toolbarReadOnlyOnTooltip,
-          ),
-        );
+          // Left & right zone actions expose button flag, selected state, and localized labels.
+          final sidebarLabel = formatPlatformTooltip(
+            l10n.toolbarPageThumbnails,
+            platform,
+          );
+          final searchLabel = formatPlatformTooltip(
+            l10n.toolbarSearchTooltip,
+            platform,
+          );
+          final zoomboxLabel = formatPlatformTooltip(
+            l10n.toolbarZoomboxTooltip,
+            platform,
+          );
+          final spreadLabel = formatPlatformTooltip(
+            l10n.toolbarTwoPageSpreadTooltip,
+            platform,
+          );
+          expect(
+            tester.getSemantics(
+              find.byKey(const Key('toolbar_sidebar_button')),
+            ),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: false,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: sidebarLabel,
+              tooltip: sidebarLabel,
+            ),
+          );
+          expect(
+            tester.getSemantics(find.byKey(const Key('toolbar_search_button'))),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: false,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: searchLabel,
+              tooltip: searchLabel,
+            ),
+          );
+          expect(
+            tester.getSemantics(
+              find.byKey(const Key('toolbar_zoombox_button')),
+            ),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: false,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: zoomboxLabel,
+              tooltip: zoomboxLabel,
+            ),
+          );
+          expect(
+            tester.getSemantics(
+              find.byKey(const Key('toolbar_page_layout_button')),
+            ),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: false,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: spreadLabel,
+              tooltip: spreadLabel,
+            ),
+          );
+          expect(
+            tester.getSemantics(
+              find.byKey(const Key('toolbar_read_only_button')),
+            ),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: false,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: l10n.toolbarReadOnlyLabel,
+              tooltip: l10n.toolbarReadOnlyOffTooltip,
+            ),
+          );
 
-        // Enter Zen Mode via F11 -> Exit Zen button exposes button + localized label.
-        await tester.sendKeyEvent(LogicalKeyboardKey.f11);
-        await tester.pump();
-        final exitZenLabel =
-            formatPlatformTooltip(l10n.editorExitZenTooltip, platform);
-        expect(
-          tester.getSemantics(find.byKey(const Key('editor_exit_zen_button'))),
-          matchesSemantics(
-            isButton: true,
-            hasEnabledState: true,
-            isEnabled: true,
-            hasTapAction: true,
-            label: exitZenLabel,
-            tooltip: exitZenLabel,
-          ),
-        );
+          // Selecting Eraser flips semantic selected state from Pen 1 -> Eraser.
+          await tester.tap(find.byKey(const Key('toolbar_eraser_button')));
+          await tester.pump();
+          expect(
+            tester.getSemantics(find.byKey(const Key('toolbar_pen_slot_1'))),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: false,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: pen1Label,
+              tooltip: pen1Label,
+            ),
+          );
+          expect(
+            tester.getSemantics(find.byKey(const Key('toolbar_eraser_button'))),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: true,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: l10n.toolbarEraser,
+              tooltip: formatPlatformTooltip(
+                l10n.toolbarEraserTooltip(
+                  localizedEraserModeLabel(l10n, initialState.eraserMode),
+                ),
+                platform,
+              ),
+            ),
+          );
 
-        await tester.runAsync(
-          () => container.read(editorToolProvider.notifier).flushSave(),
-        );
+          // Toggling Read-Only flips its semantic selected state and tooltip.
+          await tester.tap(find.byKey(const Key('toolbar_read_only_button')));
+          await tester.pump();
+          expect(
+            tester.getSemantics(
+              find.byKey(const Key('toolbar_read_only_button')),
+            ),
+            matchesSemantics(
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: true,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: l10n.toolbarReadOnlyLabel,
+              tooltip: l10n.toolbarReadOnlyOnTooltip,
+            ),
+          );
+
+          // Enter Zen Mode via F11 -> Exit Zen button exposes button + localized label.
+          await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+          await tester.pump();
+          final exitZenLabel = formatPlatformTooltip(
+            l10n.editorExitZenTooltip,
+            platform,
+          );
+          expect(
+            tester.getSemantics(
+              find.byKey(const Key('editor_exit_zen_button')),
+            ),
+            matchesSemantics(
+              isButton: true,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              label: exitZenLabel,
+              tooltip: exitZenLabel,
+            ),
+          );
+
+          await tester.runAsync(
+            () => container.read(editorToolProvider.notifier).flushSave(),
+          );
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump(const Duration(milliseconds: 50));
         } finally {
@@ -1431,8 +1428,7 @@ void main() {
     );
   });
 
-  group('Android Tablet Stylus: TextPageObject Selection, MiniToolbar & Handles',
-      () {
+  group('Android Tablet Stylus: TextPageObject Selection, MiniToolbar & Handles', () {
     Future<void> stylusTapAt(
       WidgetTester tester,
       Offset position, {
@@ -1632,10 +1628,7 @@ void main() {
         expect(tfFinder, findsOneWidget);
         await tester.enterText(tfFinder, 'Maxwell Equations');
         await tester.pump();
-        expect(
-          tester.widget<TextField>(tfFinder).focusNode?.hasFocus,
-          isTrue,
-        );
+        expect(tester.widget<TextField>(tfFinder).focusNode?.hasFocus, isTrue);
 
         // Tap '+' with stylus (buttons: 0) -> fontSize 16 -> 18, keeps focus.
         await stylusTapAt(
@@ -1647,10 +1640,7 @@ void main() {
         expect(updated.fontSize, 18.0);
         expect(updated.text, 'Maxwell Equations');
         expect(find.text('18'), findsOneWidget);
-        expect(
-          tester.widget<TextField>(tfFinder).focusNode?.hasFocus,
-          isTrue,
-        );
+        expect(tester.widget<TextField>(tfFinder).focusNode?.hasFocus, isTrue);
 
         // Tap 'B' (Bold) with stylus -> isBold true, preserves text & focus.
         await stylusTapAt(
@@ -1662,10 +1652,7 @@ void main() {
         updated = page.objectById(textBox.id)! as TextPageObject;
         expect(updated.isBold, isTrue);
         expect(updated.text, 'Maxwell Equations');
-        expect(
-          tester.widget<TextField>(tfFinder).focusNode?.hasFocus,
-          isTrue,
-        );
+        expect(tester.widget<TextField>(tfFinder).focusNode?.hasFocus, isTrue);
 
         // Tap 'I' (Italic) with stylus -> isItalic true, preserves text & focus.
         await stylusTapAt(
@@ -1676,10 +1663,7 @@ void main() {
         updated = page.objectById(textBox.id)! as TextPageObject;
         expect(updated.isItalic, isTrue);
         expect(updated.text, 'Maxwell Equations');
-        expect(
-          tester.widget<TextField>(tfFinder).focusNode?.hasFocus,
-          isTrue,
-        );
+        expect(tester.widget<TextField>(tfFinder).focusNode?.hasFocus, isTrue);
 
         // Tap '-' with stylus -> fontSize 18 -> 16, still 1 object & focused.
         await stylusTapAt(
@@ -1691,10 +1675,7 @@ void main() {
         expect(updated.fontSize, 16.0);
         expect(updated.text, 'Maxwell Equations');
         expect(page.objects.whereType<TextPageObject>().length, 1);
-        expect(
-          tester.widget<TextField>(tfFinder).focusNode?.hasFocus,
-          isTrue,
-        );
+        expect(tester.widget<TextField>(tfFinder).focusNode?.hasFocus, isTrue);
 
         await tester.runAsync(
           () => container.read(editorToolProvider.notifier).flushSave(),
@@ -1766,14 +1747,13 @@ void main() {
         // Select via stylus tap so TextField is actively focused/editing.
         await stylusTapAt(
           tester,
-          tester.getCenter(find.byKey(const ValueKey('obj_stylus-text-resize'))),
+          tester.getCenter(
+            find.byKey(const ValueKey('obj_stylus-text-resize')),
+          ),
         );
         final tfFinder = find.byType(TextField);
         expect(tfFinder, findsOneWidget);
-        expect(
-          tester.widget<TextField>(tfFinder).focusNode?.hasFocus,
-          isTrue,
-        );
+        expect(tester.widget<TextField>(tfFinder).focusNode?.hasFocus, isTrue);
 
         final resizeHandleFinder = find.byKey(
           const ValueKey('resize_handle_stylus-text-resize'),
@@ -1802,10 +1782,7 @@ void main() {
         expect(resized.height, greaterThan(textBox.height + 12.0));
         expect(resized.text, 'Keep this text');
         expect(page.objects.whereType<TextPageObject>().length, 1);
-        expect(
-          tester.widget<TextField>(tfFinder).focusNode?.hasFocus,
-          isTrue,
-        );
+        expect(tester.widget<TextField>(tfFinder).focusNode?.hasFocus, isTrue);
 
         await tester.runAsync(
           () => container.read(editorToolProvider.notifier).flushSave(),

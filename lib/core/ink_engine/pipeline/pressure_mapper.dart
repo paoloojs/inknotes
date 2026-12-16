@@ -57,55 +57,55 @@ abstract final class PressureMapper {
   static ToolPhysicsProfile profileFor(InkToolType toolType) =>
       switch (toolType) {
         InkToolType.ballpoint => const ToolPhysicsProfile(
-            baseThinning: 0.12,
-            velocityThinning: 0.0,
-            taperStartFactor: 0.0,
-            taperEndFactor: 0.0,
-            smoothingBoost: 0.0,
-            streamlineBoost: 0.0,
-            minScale: 0.88,
-            maxScale: 1.08,
-          ),
+          baseThinning: 0.12,
+          velocityThinning: 0.0,
+          taperStartFactor: 0.0,
+          taperEndFactor: 0.0,
+          smoothingBoost: 0.0,
+          streamlineBoost: 0.0,
+          minScale: 0.88,
+          maxScale: 1.08,
+        ),
         InkToolType.fountainPen => const ToolPhysicsProfile(
-            baseThinning: 0.72,
-            velocityThinning: 0.20,
-            taperStartFactor: 1.6,
-            taperEndFactor: 3.4,
-            smoothingBoost: 0.0,
-            streamlineBoost: 0.0,
-            minScale: 0.28,
-            maxScale: 1.45,
-          ),
+          baseThinning: 0.72,
+          velocityThinning: 0.20,
+          taperStartFactor: 1.6,
+          taperEndFactor: 3.4,
+          smoothingBoost: 0.0,
+          streamlineBoost: 0.0,
+          minScale: 0.28,
+          maxScale: 1.45,
+        ),
         InkToolType.brushPen => const ToolPhysicsProfile(
-            baseThinning: 0.88,
-            velocityThinning: 0.16,
-            taperStartFactor: 2.2,
-            taperEndFactor: 4.6,
-            smoothingBoost: 0.05,
-            streamlineBoost: 0.0,
-            minScale: 0.16,
-            maxScale: 1.85,
-          ),
+          baseThinning: 0.88,
+          velocityThinning: 0.16,
+          taperStartFactor: 2.2,
+          taperEndFactor: 4.6,
+          smoothingBoost: 0.05,
+          streamlineBoost: 0.0,
+          minScale: 0.16,
+          maxScale: 1.85,
+        ),
         InkToolType.pencil => const ToolPhysicsProfile(
-            baseThinning: 0.42,
-            velocityThinning: 0.06,
-            taperStartFactor: 0.9,
-            taperEndFactor: 1.6,
-            smoothingBoost: 0.0,
-            streamlineBoost: 0.0,
-            minScale: 0.45,
-            maxScale: 1.20,
-          ),
+          baseThinning: 0.42,
+          velocityThinning: 0.06,
+          taperStartFactor: 0.9,
+          taperEndFactor: 1.6,
+          smoothingBoost: 0.0,
+          streamlineBoost: 0.0,
+          minScale: 0.45,
+          maxScale: 1.20,
+        ),
         InkToolType.highlighter => const ToolPhysicsProfile(
-            baseThinning: 0.0,
-            velocityThinning: 0.0,
-            taperStartFactor: 0.0,
-            taperEndFactor: 0.0,
-            smoothingBoost: 0.0,
-            streamlineBoost: 0.0,
-            minScale: 1.0,
-            maxScale: 1.0,
-          ),
+          baseThinning: 0.0,
+          velocityThinning: 0.0,
+          taperStartFactor: 0.0,
+          taperEndFactor: 0.0,
+          smoothingBoost: 0.0,
+          streamlineBoost: 0.0,
+          minScale: 1.0,
+          maxScale: 1.0,
+        ),
       };
 
   static double radiusFor({
@@ -143,15 +143,18 @@ abstract final class PressureMapper {
     // Gentle speed thinning for fountain pen & brush (zero for ballpoint).
     final speedNorm = (velocity / 1450.0).clamp(0.0, 1.0);
     final velocityFactor =
-        1.0 - profile.velocityThinning * (0.35 + 0.65 * sensitivity) * speedNorm;
+        1.0 -
+        profile.velocityThinning * (0.35 + 0.65 * sensitivity) * speedNorm;
 
     // Additional top-end calligraphic flare for Brush Pen on heavy press.
     final brushBoost = style.toolType == InkToolType.brushPen
         ? (1.0 + 0.16 * sensitivity * shapedPressure)
         : 1.0;
 
-    final clampedScale = (pfScale * velocityFactor * brushBoost)
-        .clamp(profile.minScale, profile.maxScale);
+    final clampedScale = (pfScale * velocityFactor * brushBoost).clamp(
+      profile.minScale,
+      profile.maxScale,
+    );
 
     final minRadius = math.max(0.20, baseRadius * 0.14);
     return math.max(minRadius, baseRadius * clampedScale * taper);

@@ -61,16 +61,15 @@ class _WhiteboardMinimapState extends State<WhiteboardMinimap> {
     super.dispose();
   }
 
-  Size get _plotSize => Size(
-        widget.width,
-        math.max(24.0, widget.height - _headerHeight),
-      );
+  Size get _plotSize =>
+      Size(widget.width, math.max(24.0, widget.height - _headerHeight));
 
   void _navigateToLocalPoint(
     Offset localPosition, {
     required bool useLockedTransform,
   }) {
-    final transform = (useLockedTransform ? _dragLockedTransform : null) ??
+    final transform =
+        (useLockedTransform ? _dragLockedTransform : null) ??
         _MinimapTransform.compute(
           canvasSize: _plotSize,
           padding: _plotPadding,
@@ -262,21 +261,21 @@ final class _MinimapTransform {
   }
 
   Offset worldToLocal(Offset worldPoint) => Offset(
-        worldPoint.dx * mapScale + offsetX,
-        worldPoint.dy * mapScale + offsetY,
-      );
+    worldPoint.dx * mapScale + offsetX,
+    worldPoint.dy * mapScale + offsetY,
+  );
 
   Rect worldRectToLocal(Rect worldRect) => Rect.fromLTRB(
-        worldRect.left * mapScale + offsetX,
-        worldRect.top * mapScale + offsetY,
-        worldRect.right * mapScale + offsetX,
-        worldRect.bottom * mapScale + offsetY,
-      );
+    worldRect.left * mapScale + offsetX,
+    worldRect.top * mapScale + offsetY,
+    worldRect.right * mapScale + offsetX,
+    worldRect.bottom * mapScale + offsetY,
+  );
 
   Offset localToWorld(Offset localPoint) => Offset(
-        (localPoint.dx - offsetX) / mapScale,
-        (localPoint.dy - offsetY) / mapScale,
-      );
+    (localPoint.dx - offsetX) / mapScale,
+    (localPoint.dy - offsetY) / mapScale,
+  );
 }
 
 /// Caches the whiteboard's content bounds and world-space minimap preview
@@ -401,7 +400,7 @@ final class _MinimapCache {
       }
 
       switch (obj) {
-        case StickyNotePageObject sticky:
+        case final StickyNotePageObject sticky:
           picCanvas.drawRect(
             r,
             Paint()..color = Color(sticky.noteColor.fillArgb),
@@ -409,11 +408,12 @@ final class _MinimapCache {
           picCanvas.drawRect(
             r,
             Paint()
-              ..color = Color(sticky.noteColor.borderArgb).withValues(alpha: 0.7)
+              ..color = Color(sticky.noteColor.borderArgb)
+                  .withValues(alpha: 0.7)
               ..style = PaintingStyle.stroke
               ..strokeWidth = 0.7 * invScale,
           );
-        case ShapePageObject shape:
+        case final ShapePageObject shape:
           final strokeColor = Color(
             shape.resolvedStrokeColorArgb(isDarkBackground: isDarkPaper),
           );
@@ -434,8 +434,8 @@ final class _MinimapCache {
                 picCanvas.drawPath(
                   path,
                   Paint()
-                    ..color =
-                        Color(shape.fillColorArgb!).withValues(alpha: 0.45),
+                    ..color = Color(shape.fillColorArgb!)
+                        .withValues(alpha: 0.45),
                 );
               }
             }
@@ -502,22 +502,24 @@ final class _MinimapCache {
           picCanvas.drawRect(
             r,
             Paint()
-              ..color = (isDarkPaper
-                      ? const Color(0xFF38BDF8)
-                      : const Color(0xFF0EA5E9))
-                  .withValues(alpha: 0.25),
+              ..color =
+                  (isDarkPaper
+                          ? const Color(0xFF38BDF8)
+                          : const Color(0xFF0EA5E9))
+                      .withValues(alpha: 0.25),
           );
           picCanvas.drawRect(
             r,
             Paint()
-              ..color = (isDarkPaper
-                      ? const Color(0xFF7DD3FC)
-                      : const Color(0xFF0284C7))
-                  .withValues(alpha: 0.65)
+              ..color =
+                  (isDarkPaper
+                          ? const Color(0xFF7DD3FC)
+                          : const Color(0xFF0284C7))
+                      .withValues(alpha: 0.65)
               ..style = PaintingStyle.stroke
               ..strokeWidth = 0.7 * invScale,
           );
-        case TextPageObject textObj:
+        case final TextPageObject textObj:
           final textColor = Color(
             textObj.resolvedColorArgb(isDarkBackground: isDarkPaper),
           );
@@ -525,7 +527,7 @@ final class _MinimapCache {
             r,
             Paint()..color = textColor.withValues(alpha: 0.22),
           );
-        case EquationPageObject eq:
+        case final EquationPageObject eq:
           final eqColor = Color(
             eq.resolvedColorArgb(isDarkBackground: isDarkPaper),
           );
@@ -540,7 +542,7 @@ final class _MinimapCache {
               ..style = PaintingStyle.stroke
               ..strokeWidth = 0.75 * invScale,
           );
-        case TapePageObject tape:
+        case final TapePageObject tape:
           final tapeColor = Color(tape.colorArgb);
           picCanvas.drawRect(
             r,
@@ -556,7 +558,7 @@ final class _MinimapCache {
               ..style = PaintingStyle.stroke
               ..strokeWidth = 0.75 * invScale,
           );
-        case InternalLinkPageObject link:
+        case final InternalLinkPageObject link:
           final linkColor = Color(link.colorArgb);
           final rr = RRect.fromRectAndRadius(
             r,
@@ -698,12 +700,12 @@ final class _WhiteboardMinimapPainter extends CustomPainter {
     required this.isDarkUi,
     required this.padding,
   }) : super(
-          repaint: Listenable.merge(<Listenable>[
-            viewport,
-            page.canvasController.committedLayerVersion,
-            page.sidecarRevision,
-          ]),
-        );
+         repaint: Listenable.merge(<Listenable>[
+           viewport,
+           page.canvasController.committedLayerVersion,
+           page.sidecarRevision,
+         ]),
+       );
 
   final ViewportController viewport;
   final EditorPageSession page;
@@ -740,10 +742,11 @@ final class _WhiteboardMinimapPainter extends CustomPainter {
     final origin = transform.worldToLocal(Offset.zero);
     if ((Offset.zero & size).inflate(6.0).contains(origin)) {
       final originPaint = Paint()
-        ..color = (page.isDarkBackground
-                ? const Color(0xFF94A3B8)
-                : const Color(0xFF64748B))
-            .withValues(alpha: 0.45)
+        ..color =
+            (page.isDarkBackground
+                    ? const Color(0xFF94A3B8)
+                    : const Color(0xFF64748B))
+                .withValues(alpha: 0.45)
         ..strokeWidth = 0.9;
       canvas.drawLine(
         Offset(origin.dx - 4.0, origin.dy),
@@ -781,8 +784,9 @@ final class _WhiteboardMinimapPainter extends CustomPainter {
         height: math.max(6.0, rawVpRect.height),
       );
       final vpRRect = RRect.fromRectAndRadius(vpRect, const Radius.circular(2));
-      final accent =
-          isDarkUi ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+      final accent = isDarkUi
+          ? const Color(0xFF60A5FA)
+          : const Color(0xFF2563EB);
       canvas.drawRRect(
         vpRRect,
         Paint()

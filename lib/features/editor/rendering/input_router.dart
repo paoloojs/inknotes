@@ -38,24 +38,23 @@ final class InputRouter {
     bool Function()? isSpacePressed,
     bool Function()? isCtrlPressed,
     bool Function()? isShiftPressed,
-  })  : _ownsStylusSideButtonController = stylusSideButtonController == null,
-        _stylusSideButtonController =
-            stylusSideButtonController ?? StylusSideButtonController(),
-        _palmCooldownTracker =
-            palmCooldownTracker ?? StylusPalmCooldownTracker(),
-        _multiFingerTapRecognizer =
-            multiFingerTapRecognizer ?? MultiFingerTapRecognizer(),
-        _onUnfocusText = onUnfocusText ?? _defaultUnfocusText,
-        _isSpacePressed = isSpacePressed ?? _defaultIsSpacePressed,
-        _isCtrlPressed = isCtrlPressed ?? _defaultIsCtrlPressed,
-        _isShiftPressed = isShiftPressed ?? _defaultIsShiftPressed;
+  }) : _ownsStylusSideButtonController = stylusSideButtonController == null,
+       _stylusSideButtonController =
+           stylusSideButtonController ?? StylusSideButtonController(),
+       _palmCooldownTracker =
+           palmCooldownTracker ?? StylusPalmCooldownTracker(),
+       _multiFingerTapRecognizer =
+           multiFingerTapRecognizer ?? MultiFingerTapRecognizer(),
+       _onUnfocusText = onUnfocusText ?? _defaultUnfocusText,
+       _isSpacePressed = isSpacePressed ?? _defaultIsSpacePressed,
+       _isCtrlPressed = isCtrlPressed ?? _defaultIsCtrlPressed,
+       _isShiftPressed = isShiftPressed ?? _defaultIsShiftPressed;
 
   static const Uuid _uuid = Uuid();
   static const double spawnTapSlopPx = 10.0;
 
   /// Default post-stylus palm cooldown window in microseconds.
-  static const int postStylusPalmCooldownMicros =
-      kDefaultPalmCooldownMs * 1000;
+  static const int postStylusPalmCooldownMicros = kDefaultPalmCooldownMs * 1000;
 
   final ViewportController viewport;
   final NotebookEditorController notebook;
@@ -83,7 +82,9 @@ final class InputRouter {
 
   /// Page ID currently receiving an active ink/shape/lasso/eraser gesture so
   /// viewport culling never unmounts a page mid-stroke.
-  final ValueNotifier<String?> activeGesturePageId = ValueNotifier<String?>(null);
+  final ValueNotifier<String?> activeGesturePageId = ValueNotifier<String?>(
+    null,
+  );
 
   PageSlot? _activeGestureSlot;
   EditorPageSession? _hoveredEraserPage;
@@ -214,8 +215,9 @@ final class InputRouter {
       if (toolbarRect.contains(pt)) return true;
 
       if (!obj.isLocked) {
-        final handleHit =
-            PageObjectsLayer.interactiveHandleHitSizeForZoom(viewport.scale);
+        final handleHit = PageObjectsLayer.interactiveHandleHitSizeForZoom(
+          viewport.scale,
+        );
         final handleRadius = handleHit * 0.5 + 4.0;
         final rotateCenter = PageObjectsLayer.objectRotateHandleCenterFor(
           obj,
@@ -224,8 +226,7 @@ final class InputRouter {
           page.height,
           unbounded: isUnbounded,
         );
-        final rotateRadius =
-            (handleHit * 1.15).clamp(32.0, 92.0) * 0.5 + 4.0;
+        final rotateRadius = (handleHit * 1.15).clamp(32.0, 92.0) * 0.5 + 4.0;
         if ((pt - rotateCenter).distance <= rotateRadius) return true;
 
         if (obj is ShapePageObject) {
@@ -355,15 +356,17 @@ final class InputRouter {
         configuredAction: rawToolState.stylusSideButtonAction,
         readOnly: rawToolState.readOnlyMode,
       );
-      effectiveToolState =
-          _stylusSideButtonController.effectiveToolState(rawToolState);
+      effectiveToolState = _stylusSideButtonController.effectiveToolState(
+        rawToolState,
+      );
     } else {
       effectiveToolState = rawToolState;
     }
 
     // 1. Desktop mouse panning: middle button, right button, or Space + left click.
     if (kind == PointerDeviceKind.mouse) {
-      final isMiddleOrRight = (event.buttons & kMiddleMouseButton) != 0 ||
+      final isMiddleOrRight =
+          (event.buttons & kMiddleMouseButton) != 0 ||
           (event.buttons & kSecondaryMouseButton) != 0;
       if (isMiddleOrRight || _isSpacePressed()) {
         _cancelPendingSpawn();
@@ -380,11 +383,14 @@ final class InputRouter {
     final edgeSlop = effectiveToolState.activeMode == EditorActiveMode.lasso
         ? (44.0 / viewport.scale.clamp(0.5, 3.0))
         : 14.0;
-    final targetSlot =
-        viewport.findSlotForStripPos(stripPos, edgeSlop: edgeSlop);
+    final targetSlot = viewport.findSlotForStripPos(
+      stripPos,
+      edgeSlop: edgeSlop,
+    );
 
     final rawSelectedId = readSelectedObjectId();
-    final hadSelectedObject = rawSelectedId != null &&
+    final hadSelectedObject =
+        rawSelectedId != null &&
         notebook.pages.any((p) => p.objectById(rawSelectedId) != null);
     if (rawSelectedId != null && !hadSelectedObject) {
       onSelectObject?.call(null);
@@ -487,7 +493,8 @@ final class InputRouter {
       _touchVelocityTracker = null;
       _scrollAxisLocker.reset();
       _setActiveGestureSlot(targetSlot);
-      final forceEraser = kind == PointerDeviceKind.invertedStylus ||
+      final forceEraser =
+          kind == PointerDeviceKind.invertedStylus ||
           _stylusSideButtonController.currentLatch ==
               StylusSideButtonAction.eraser;
       page.canvasController.startPointer(
@@ -587,7 +594,8 @@ final class InputRouter {
         _cancelPendingSpawn();
       } else if (_pendingSpawnPointerId == event.pointer &&
           _pendingSpawnStartLocalPos != null) {
-        final dist = (event.localPosition - _pendingSpawnStartLocalPos!).distance;
+        final dist =
+            (event.localPosition - _pendingSpawnStartLocalPos!).distance;
         if (dist >= spawnTapSlopPx) {
           _cancelPendingSpawn();
         } else if (event.kind == PointerDeviceKind.touch) {
@@ -647,8 +655,9 @@ final class InputRouter {
 
       if (_touchPointers.length == 2) {
         _touchVelocityTracker = null;
-        final otherEntry = _touchPointers.entries
-            .firstWhere((e) => e.key != event.pointer);
+        final otherEntry = _touchPointers.entries.firstWhere(
+          (e) => e.key != event.pointer,
+        );
         final otherPos = otherEntry.value;
 
         final prevCenter = (prevPos + otherPos) * 0.5;
@@ -658,8 +667,9 @@ final class InputRouter {
 
         _touchPointers[event.pointer] = nextPos;
 
-        final scaleDelta =
-            prevDist > 10.0 ? (nextDist / prevDist).clamp(0.85, 1.18) : 1.0;
+        final scaleDelta = prevDist > 10.0
+            ? (nextDist / prevDist).clamp(0.85, 1.18)
+            : 1.0;
         final rawToolState = readToolState();
         final projectedScale = viewport.isZoomLocked
             ? viewport.scale
@@ -737,7 +747,8 @@ final class InputRouter {
 
     final activeSlot = _activeGestureSlot;
     final activeController = activeSlot?.page.canvasController;
-    final wasTouchPan = event.kind == PointerDeviceKind.touch &&
+    final wasTouchPan =
+        event.kind == PointerDeviceKind.touch &&
         _touchPointers.length == 1 &&
         _touchPointers.containsKey(event.pointer) &&
         activeController?.activePointerId != event.pointer;
@@ -778,7 +789,8 @@ final class InputRouter {
       _touchVelocityTracker = null;
       _scrollAxisLocker.reset();
 
-      final movedTooFar = startLocal != null &&
+      final movedTooFar =
+          startLocal != null &&
           (event.localPosition - startLocal).distance >= spawnTapSlopPx;
       if (!movedTooFar &&
           _touchPointers.isEmpty &&
@@ -792,7 +804,8 @@ final class InputRouter {
           );
           if (hitsAnyObject(slot.page, pagePos) ||
               hitsAnyObject(slot.page, upPagePos)) {
-            final existing = hitTestObject(slot.page, upPagePos) ??
+            final existing =
+                hitTestObject(slot.page, upPagePos) ??
                 hitTestObject(slot.page, pagePos);
             if (existing != null) {
               onSelectObject?.call(existing.id);
@@ -924,7 +937,7 @@ final class InputRouter {
 
     final showPolylineHover =
         effectiveToolState.activeMode == EditorActiveMode.shape &&
-            effectiveToolState.selectedShapeKind == PresetShapeKind.polyline;
+        effectiveToolState.selectedShapeKind == PresetShapeKind.polyline;
     if (showPolylineHover) {
       _clearEraserHoverOnly();
       final stripPos = viewport.viewportToStrip(event.localPosition);
@@ -947,7 +960,7 @@ final class InputRouter {
 
     final showEraserHover =
         effectiveToolState.activeMode == EditorActiveMode.strokeEraser ||
-            event.kind == PointerDeviceKind.invertedStylus;
+        event.kind == PointerDeviceKind.invertedStylus;
     if (!showEraserHover) {
       _clearEraserHoverOnly();
       return;
@@ -957,8 +970,10 @@ final class InputRouter {
     final edgeSlop = effectiveToolState.activeMode == EditorActiveMode.lasso
         ? (44.0 / viewport.scale.clamp(0.5, 3.0))
         : 14.0;
-    final targetSlot =
-        viewport.findSlotForStripPos(stripPos, edgeSlop: edgeSlop);
+    final targetSlot = viewport.findSlotForStripPos(
+      stripPos,
+      edgeSlop: edgeSlop,
+    );
     if (targetSlot == null) {
       _clearEraserHoverOnly();
       return;
@@ -1122,18 +1137,16 @@ final class InputRouter {
       page.addObjectUndoable(positioned);
       onSelectObject?.call(positioned.id);
     };
-    bridge.onEraseGestureCompleted = ({
-      required bool didErase,
-      required bool wasForcedEraser,
-    }) {
-      if (wasForcedEraser) return;
-      final toolState = readToolState();
-      if (toolState.activeMode == EditorActiveMode.strokeEraser &&
-          toolState.eraserAutoDeselect) {
-        clearHoverCursor();
-        onEraseAutoDeselect?.call();
-      }
-    };
+    bridge.onEraseGestureCompleted =
+        ({required bool didErase, required bool wasForcedEraser}) {
+          if (wasForcedEraser) return;
+          final toolState = readToolState();
+          if (toolState.activeMode == EditorActiveMode.strokeEraser &&
+              toolState.eraserAutoDeselect) {
+            clearHoverCursor();
+            onEraseAutoDeselect?.call();
+          }
+        };
   }
 
   void dispose() {
@@ -1186,7 +1199,8 @@ final class _TouchVelocityTracker {
       return Offset.zero;
     }
     final first = _samples.first;
-    final dtSec = (last.time - first.time).inMicroseconds /
+    final dtSec =
+        (last.time - first.time).inMicroseconds /
         Duration.microsecondsPerSecond;
     if (dtSec < 0.004) return Offset.zero;
     return (last.pos - first.pos) / dtSec;

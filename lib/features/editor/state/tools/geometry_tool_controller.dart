@@ -42,14 +42,9 @@ final class GeometrySnapReadout {
 /// ([activeSnapReadoutListenable]) so dragging/rotating never triggers widget
 /// rebuilds.
 final class GeometryToolController {
-  GeometryToolController({
-    this._pageWidth = 595.0,
-    this._pageHeight = 842.0,
-  }) {
+  GeometryToolController({this._pageWidth = 595.0, this._pageHeight = 842.0}) {
     _state = ValueNotifier<GeometryToolState>(
-      GeometryToolState(
-        center: Vec2(_pageWidth * 0.5, _pageHeight * 0.5),
-      ),
+      GeometryToolState(center: Vec2(_pageWidth * 0.5, _pageHeight * 0.5)),
     );
   }
 
@@ -77,10 +72,7 @@ final class GeometryToolController {
       if (!visible) clearSnapReadout();
       return;
     }
-    _state.value = current.copyWith(
-      visible: visible,
-      center: nextCenter,
-    );
+    _state.value = current.copyWith(visible: visible, center: nextCenter);
     _visible.value = visible;
     if (!visible) {
       clearSnapReadout();
@@ -94,10 +86,7 @@ final class GeometryToolController {
     final nextVisible = show ? true : current.visible;
     clearSnapReadout();
     if (current.type == type && current.visible == nextVisible) return;
-    _state.value = current.copyWith(
-      type: type,
-      visible: nextVisible,
-    );
+    _state.value = current.copyWith(type: type, visible: nextVisible);
     _visible.value = nextVisible;
   }
 
@@ -137,9 +126,9 @@ final class GeometryToolController {
   }
 
   Vec2 _clampCenter(Vec2 center) => Vec2(
-        center.x.clamp(0.0, _pageWidth).toDouble(),
-        center.y.clamp(0.0, _pageHeight).toDouble(),
-      );
+    center.x.clamp(0.0, _pageWidth).toDouble(),
+    center.y.clamp(0.0, _pageHeight).toDouble(),
+  );
 
   void dispose() {
     _state.dispose();

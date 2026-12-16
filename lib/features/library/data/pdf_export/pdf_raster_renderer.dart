@@ -77,8 +77,9 @@ abstract final class PdfRasterRenderer {
     try {
       final uiImage = await rendered.createImage();
       try {
-        final byteData =
-            await uiImage.toByteData(format: ui.ImageByteFormat.png);
+        final byteData = await uiImage.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
         return byteData?.buffer.asUint8List();
       } finally {
         uiImage.dispose();
@@ -105,8 +106,10 @@ abstract final class PdfRasterRenderer {
 
     final isDarkSurface =
         !page.hasPdf && options.includeBackgroundColor && page.style.isDark;
-    final effectiveObjects =
-        applyStudyTapeMode(page.objects, options.studyTapeMode);
+    final effectiveObjects = applyStudyTapeMode(
+      page.objects,
+      options.studyTapeMode,
+    );
     final sortedObjects = List<PageObject>.of(effectiveObjects)
       ..sort((a, b) => a.zIndex.compareTo(b.zIndex));
 
@@ -205,7 +208,7 @@ abstract final class PdfRasterRenderer {
       //      internal hyperlink pills.
       for (final obj in sortedObjects) {
         switch (obj) {
-          case ShapePageObject shape:
+          case final ShapePageObject shape:
             ShapeVectorPainter.drawShapeObject(
               canvas,
               shape,
@@ -218,15 +221,15 @@ abstract final class PdfRasterRenderer {
               isDarkBackground: isDarkSurface,
               applyRotation: true,
             );
-          case TextPageObject textObj:
+          case final TextPageObject textObj:
             _paintRasterTextObject(canvas, textObj, isDarkSurface);
-          case StickyNotePageObject sticky:
+          case final StickyNotePageObject sticky:
             _paintRasterStickyNote(canvas, sticky);
-          case EquationPageObject eq:
+          case final EquationPageObject eq:
             _paintRasterEquationObject(canvas, eq, isDarkSurface);
-          case TapePageObject tape:
+          case final TapePageObject tape:
             _paintRasterTapeObject(canvas, tape);
-          case InternalLinkPageObject link:
+          case final InternalLinkPageObject link:
             _paintRasterInternalLinkObject(canvas, link, isDarkSurface);
           case ImagePageObject _:
             break;
@@ -237,8 +240,9 @@ abstract final class PdfRasterRenderer {
       try {
         final image = await picture.toImage(outW, outH);
         try {
-          final byteData =
-              await image.toByteData(format: ui.ImageByteFormat.png);
+          final byteData = await image.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
           return byteData?.buffer.asUint8List();
         } finally {
           image.dispose();
@@ -316,7 +320,10 @@ abstract final class PdfRasterRenderer {
         sticky.height,
       );
       final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
-      canvas.drawRRect(rrect, Paint()..color = Color(sticky.noteColor.fillArgb));
+      canvas.drawRRect(
+        rrect,
+        Paint()..color = Color(sticky.noteColor.fillArgb),
+      );
       canvas.drawRRect(
         rrect,
         Paint()
@@ -401,8 +408,11 @@ abstract final class PdfRasterRenderer {
         canvas.drawRRect(
           RRect.fromRectAndRadius(rect.deflate(0.75), radius),
           Paint()
-            ..color =
-                Color.lerp(baseColor, fgColor, 0.28)!.withValues(alpha: 0.85)
+            ..color = Color.lerp(
+              baseColor,
+              fgColor,
+              0.28,
+            )!.withValues(alpha: 0.85)
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.4,
         );
@@ -424,10 +434,7 @@ abstract final class PdfRasterRenderer {
           )..layout(maxWidth: math.max(8.0, tape.width - 16.0));
           painter.paint(
             canvas,
-            Offset(
-              tape.x + 8.0,
-              tape.y + (tape.height - painter.height) * 0.5,
-            ),
+            Offset(tape.x + 8.0, tape.y + (tape.height - painter.height) * 0.5),
           );
         }
         return;
@@ -530,7 +537,10 @@ abstract final class PdfRasterRenderer {
           8.5,
           math.min(link.height * 0.30, link.width * 0.22),
         );
-        final iconCenter = Offset(link.x + padX + iconR, link.y + link.height * 0.5);
+        final iconCenter = Offset(
+          link.x + padX + iconR,
+          link.y + link.height * 0.5,
+        );
         canvas.drawCircle(
           iconCenter,
           iconR,
@@ -564,7 +574,8 @@ abstract final class PdfRasterRenderer {
       if (availW >= 6.0 && link.height >= 8.0) {
         final primaryText = formatInternalLinkPdfLabel(link);
         final subtitleText = formatInternalLinkPdfSubtitle(link);
-        final showSubtitle = subtitleText != null &&
+        final showSubtitle =
+            subtitleText != null &&
             subtitleText.isNotEmpty &&
             link.height >= 34.0 &&
             availW >= 24.0;

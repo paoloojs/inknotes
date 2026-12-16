@@ -20,11 +20,11 @@ final class GeometryToolPainter extends CustomPainter {
     required this.formatCm,
     required this.formatDeg,
   }) : super(
-          repaint: Listenable.merge(<Listenable>[
-            controller.stateListenable,
-            controller.activeSnapReadoutListenable,
-          ]),
-        );
+         repaint: Listenable.merge(<Listenable>[
+           controller.stateListenable,
+           controller.activeSnapReadoutListenable,
+         ]),
+       );
 
   final GeometryToolController controller;
   final bool isDarkBackground;
@@ -163,9 +163,7 @@ final class GeometryToolPainter extends CustomPainter {
 
       if (isCm) {
         final cmIndex = mm ~/ 10;
-        final labelX = mm == 0
-            ? x + 4.5
-            : (x > halfL - 5.0 ? x - 4.5 : x);
+        final labelX = mm == 0 ? x + 4.5 : (x > halfL - 5.0 ? x - 4.5 : x);
         _drawSmallLabel(
           canvas,
           text: '$cmIndex',
@@ -431,8 +429,16 @@ final class GeometryToolPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = (1.15 * invZoom).clamp(0.7, 1.8)
       ..isAntiAlias = true;
-    canvas.drawLine(const Offset(-9.0, 0.0), const Offset(9.0, 0.0), crossPaint);
-    canvas.drawLine(const Offset(0.0, -11.0), const Offset(0.0, 0.0), crossPaint);
+    canvas.drawLine(
+      const Offset(-9.0, 0.0),
+      const Offset(9.0, 0.0),
+      crossPaint,
+    );
+    canvas.drawLine(
+      const Offset(0.0, -11.0),
+      const Offset(0.0, 0.0),
+      crossPaint,
+    );
     canvas.drawCircle(Offset.zero, 3.2, crossPaint);
   }
 
@@ -494,9 +500,8 @@ final class GeometryToolPainter extends CustomPainter {
     required double invZoom,
   }) {
     final isCardinal = RulerEngine.isAtCardinalAngle(angleRad);
-    final roundedDeg = RulerEngine.normalizeAngleDeg(
-      angleDeg.roundToDouble(),
-    ).round();
+    final roundedDeg = RulerEngine.normalizeAngleDeg(angleDeg.roundToDouble())
+        .round();
     final text = formatDeg('$roundedDeg');
 
     final fontSize = (10.5 * invZoom).clamp(7.5, 16.0);

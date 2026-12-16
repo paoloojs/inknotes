@@ -93,8 +93,9 @@ abstract final class PdfObjectsRenderer {
       canvas.restoreContext();
     }
 
-    final strokeArgb =
-        obj.resolvedStrokeColorArgb(isDarkBackground: isDarkSurface);
+    final strokeArgb = obj.resolvedStrokeColorArgb(
+      isDarkBackground: isDarkSurface,
+    );
     canvas.setStrokeColor(PdfColor.fromInt(strokeArgb));
     canvas.setLineCap(PdfLineCap.round);
     canvas.setLineJoin(PdfLineJoin.round);
@@ -266,8 +267,9 @@ abstract final class PdfObjectsRenderer {
       canvas.restoreContext();
 
       // 4. Optional sanitized label.
-      final cleanLabel =
-          PdfLatexRenderer.sanitizeWinAnsi(tape.label?.trim() ?? '');
+      final cleanLabel = PdfLatexRenderer.sanitizeWinAnsi(
+        tape.label?.trim() ?? '',
+      );
       if (cleanLabel.isNotEmpty && labelFont != null) {
         final fontSize = math.min(11.0, math.max(7.0, size.y * 0.42));
         final metrics = labelFont.stringMetrics(cleanLabel) * fontSize;
@@ -358,8 +360,9 @@ abstract final class PdfObjectsRenderer {
     canvas.restoreContext();
 
     // 2. Crisp rounded accent border.
-    final borderW =
-        math.min(1.2, math.min(size.x, size.y) * 0.15).clamp(0.5, 1.2);
+    final borderW = math
+        .min(1.2, math.min(size.x, size.y) * 0.15)
+        .clamp(0.5, 1.2);
     final halfBorder = borderW * 0.5;
     if (size.x > borderW + 0.5 && size.y > borderW + 0.5) {
       canvas.saveContext();
@@ -466,9 +469,8 @@ abstract final class PdfObjectsRenderer {
 
         if (fittedPrimary.isNotEmpty) {
           final pMetrics = labelFont.stringMetrics(fittedPrimary) * primarySize;
-          final sMetrics = activeSubFont.stringMetrics(
-                fittedSub.isEmpty ? 'A' : fittedSub,
-              ) *
+          final sMetrics =
+              activeSubFont.stringMetrics(fittedSub.isEmpty ? 'A' : fittedSub) *
               subSize;
           const lineGap = 1.5;
           final pHeight = math.max(primarySize * 0.72, pMetrics.ascent);
@@ -593,10 +595,7 @@ abstract final class PdfObjectsRenderer {
           pw.SizedBox(
             width: obj.width,
             height: obj.height,
-            child: pw.Image(
-              pdfImages[obj.id]!,
-              fit: pw.BoxFit.cover,
-            ),
+            child: pw.Image(pdfImages[obj.id]!, fit: pw.BoxFit.cover),
           ),
         ),
       );
@@ -652,14 +651,14 @@ abstract final class PdfObjectsRenderer {
                 },
                 style: pw.TextStyle(
                   fontSize: obj.fontSize,
-                  fontWeight:
-                      obj.isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
-                  fontStyle:
-                      obj.isItalic ? pw.FontStyle.italic : pw.FontStyle.normal,
+                  fontWeight: obj.isBold
+                      ? pw.FontWeight.bold
+                      : pw.FontWeight.normal,
+                  fontStyle: obj.isItalic
+                      ? pw.FontStyle.italic
+                      : pw.FontStyle.normal,
                   color: PdfColor.fromInt(
-                    obj.resolvedColorArgb(
-                      isDarkBackground: isDarkSurface,
-                    ),
+                    obj.resolvedColorArgb(isDarkBackground: isDarkSurface),
                   ),
                 ),
               ),

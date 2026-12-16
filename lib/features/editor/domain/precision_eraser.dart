@@ -185,7 +185,8 @@ final class PrecisionEraser implements EraserStrategy {
       final segMaxX = math.max(a.x, b.x);
       final segMinY = math.min(a.y, b.y);
       final segMaxY = math.max(a.y, b.y);
-      final mayHit = segMaxX >= eraserBounds.left &&
+      final mayHit =
+          segMaxX >= eraserBounds.left &&
           segMinX <= eraserBounds.right &&
           segMaxY >= eraserBounds.top &&
           segMinY <= eraserBounds.bottom;

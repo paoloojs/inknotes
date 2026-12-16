@@ -53,7 +53,7 @@ abstract final class PdfLatexVectorGlyphs {
 
   /// Returns `(widthFactor, ascentFactor, descentFactor)` relative to `fontSize`.
   static (double widthFactor, double ascentFactor, double descentFactor)
-      metricsFor(String symbol) {
+  metricsFor(String symbol) {
     return switch (symbol) {
       '∑' || '∏' => (0.78, 0.90, 0.28),
       '∫' => (0.48, 0.96, 0.34),

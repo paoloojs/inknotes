@@ -202,7 +202,8 @@ final class StrokePathCache {
 
   /// Uniform-width polyline path for Hold-to-Shape geometric primitives.
   static ui.Path buildUniformShapePath(List<StrokePoint> points) {
-    final isClosed = points.length >= 4 &&
+    final isClosed =
+        points.length >= 4 &&
         points.first.position.distanceSquaredTo(points.last.position) <= 4.0;
     final limit = isClosed ? points.length - 1 : points.length;
 

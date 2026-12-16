@@ -17,10 +17,7 @@ void configureGoldenSurface(WidgetTester tester, Size size) {
 
 /// Wraps [home] in a deterministic [MaterialApp] matching InkNotes' real
 /// Material 3 theme and localization delegates (`Locale('en')`, light theme).
-Widget buildGoldenApp({
-  required Widget home,
-  ThemeData? theme,
-}) {
+Widget buildGoldenApp({required Widget home, ThemeData? theme}) {
   return MaterialApp(
     debugShowCheckedModeBanner: false,
     locale: const Locale('en'),

@@ -33,7 +33,8 @@ Map<String, List<StrokePoint>> _buildTrajectories({
     'tight_circles_160pt': <StrokePoint>[
       for (var i = 0; i < 160; i++)
         StrokePoint(
-          x: 120.0 +
+          x:
+              120.0 +
               (i ~/ 28) * 32.0 +
               math.cos(2 * math.pi * i / 28) * (7.0 + (i % 7) * 0.6),
           y: 160.0 + math.sin(2 * math.pi * i / 28) * (7.0 + (i % 5) * 0.8),
@@ -113,10 +114,8 @@ void main() {
                 IncrementalStrokeOutlineBuilder.kPressureLatchPoints,
                 IncrementalStrokeOutlineBuilder.kPressureLatchPoints + 4,
                 points.length - 1,
-                for (var r = 0; r < 12; r++)
-                  1 + rng.nextInt(points.length - 1),
-              }.toList()
-                ..sort();
+                for (var r = 0; r < 12; r++) 1 + rng.nextInt(points.length - 1),
+              }.toList()..sort();
 
               for (final k in cuts) {
                 final partial = IncrementalStrokeOutlineBuilder(style);
@@ -139,7 +138,8 @@ void main() {
                 }
 
                 // 1. No sample may settle before the causal pressure latch.
-                if (k + 1 < IncrementalStrokeOutlineBuilder.kPressureLatchPoints) {
+                if (k + 1 <
+                    IncrementalStrokeOutlineBuilder.kPressureLatchPoints) {
                   expect(partial.settledSampleCount, equals(0));
                   expect(drained, isEmpty);
                 }
@@ -213,7 +213,11 @@ void main() {
                       prev.left.last,
                       0.5,
                     );
-                    final currStartL = Vec2.lerp(curr.left[0], curr.left[1], 0.5);
+                    final currStartL = Vec2.lerp(
+                      curr.left[0],
+                      curr.left[1],
+                      0.5,
+                    );
                     expect(currStartL.x, closeTo(prevEndL.x, 1e-12));
                     expect(currStartL.y, closeTo(prevEndL.y, 1e-12));
 
@@ -222,7 +226,11 @@ void main() {
                       prev.right.last,
                       0.5,
                     );
-                    final currStartR = Vec2.lerp(curr.right[0], curr.right[1], 0.5);
+                    final currStartR = Vec2.lerp(
+                      curr.right[0],
+                      curr.right[1],
+                      0.5,
+                    );
                     expect(currStartR.x, closeTo(prevEndR.x, 1e-12));
                     expect(currStartR.y, closeTo(prevEndR.y, 1e-12));
                   }
@@ -242,44 +250,41 @@ void main() {
       }
     }
 
-    test(
-      'late-varying pressure after 12 constant samples stays strictly prefix-stable via causal latch',
-      () {
-        const style = StrokeStyle(
-          toolType: InkToolType.fountainPen,
-          colorArgb: 0xFF1A1D24,
-          baseWidth: 3.0,
-          smoothing: 0.35,
-          streamline: 0.0,
-        );
-        final pts = <StrokePoint>[
-          for (var i = 0; i < 80; i++)
-            StrokePoint(
-              x: 20.0 + i * 5.0,
-              y: 100.0 + math.sin(i * 0.2) * 15.0,
-              // Constant for first 20 samples, then suddenly spikes.
-              pressure: i < 20 ? 0.5 : 0.95,
-              timestampMicros: i * 8333,
-            ),
-        ];
+    test('late-varying pressure after 12 constant samples stays strictly prefix-stable via causal latch', () {
+      const style = StrokeStyle(
+        toolType: InkToolType.fountainPen,
+        colorArgb: 0xFF1A1D24,
+        baseWidth: 3.0,
+        smoothing: 0.35,
+        streamline: 0.0,
+      );
+      final pts = <StrokePoint>[
+        for (var i = 0; i < 80; i++)
+          StrokePoint(
+            x: 20.0 + i * 5.0,
+            y: 100.0 + math.sin(i * 0.2) * 15.0,
+            // Constant for first 20 samples, then suddenly spikes.
+            pressure: i < 20 ? 0.5 : 0.95,
+            timestampMicros: i * 8333,
+          ),
+      ];
 
-        final full = IncrementalStrokeOutlineBuilder(style);
-        for (final p in pts) {
-          full.add(p);
-        }
-        final fullOutline = full.finish();
+      final full = IncrementalStrokeOutlineBuilder(style);
+      for (final p in pts) {
+        full.add(p);
+      }
+      final fullOutline = full.finish();
 
-        final mid = IncrementalStrokeOutlineBuilder(style);
-        for (var i = 0; i < 40; i++) {
-          mid.add(pts[i]);
-        }
-        final midLeft = mid.settledLeftChain;
-        expect(midLeft, isNotEmpty);
-        for (var i = 0; i < midLeft.length; i++) {
-          expect(midLeft[i], equals(fullOutline.polygon[i]));
-        }
-      },
-    );
+      final mid = IncrementalStrokeOutlineBuilder(style);
+      for (var i = 0; i < 40; i++) {
+        mid.add(pts[i]);
+      }
+      final midLeft = mid.settledLeftChain;
+      expect(midLeft, isNotEmpty);
+      for (var i = 0; i < midLeft.length; i++) {
+        expect(midLeft[i], equals(fullOutline.polygon[i]));
+      }
+    });
 
     test('supports() matches opaque solid pen styles only', () {
       expect(

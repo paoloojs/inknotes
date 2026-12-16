@@ -67,7 +67,8 @@ abstract final class ScribbleDetector {
         // A single apex grazing a neighboring stroke hits both adjacent
         // segments at the same shared vertex; only count a new segment hit
         // when non-adjacent or separated by >= 2.0 pt along the target.
-        final isDistinctHit = prevSeg == null ||
+        final isDistinctHit =
+            prevSeg == null ||
             (i - prevSeg) > 1 ||
             (prevPos != null && hitPos.distanceSquaredTo(prevPos) >= 4.0);
         if (isDistinctHit) {
@@ -88,8 +89,9 @@ abstract final class ScribbleDetector {
         erasedIds.add(stroke.id);
         continue;
       }
-      final expanded =
-          stroke.bounds.inflate(hitPadding + stroke.style.baseWidth * 0.5);
+      final expanded = stroke.bounds.inflate(
+        hitPadding + stroke.style.baseWidth * 0.5,
+      );
       var insideCount = 0;
       for (final wp in waypoints) {
         if (expanded.contains(wp)) {
@@ -147,8 +149,10 @@ abstract final class ScribbleDetector {
         final a2 = scribblePts[i + 1];
         for (final (b1, b2) in shape.segments) {
           if (_segmentsIntersect(a1, a2, b1, b2)) return true;
-          if (GeometryUtils.pointToSegmentDistanceSquared(a1, b1, b2) <= padSq ||
-              GeometryUtils.pointToSegmentDistanceSquared(a2, b1, b2) <= padSq) {
+          if (GeometryUtils.pointToSegmentDistanceSquared(a1, b1, b2) <=
+                  padSq ||
+              GeometryUtils.pointToSegmentDistanceSquared(a2, b1, b2) <=
+                  padSq) {
             return true;
           }
         }
@@ -289,11 +293,7 @@ abstract final class ScribbleDetector {
     final axisSpan = maxProj - minProj;
     if (axisSpan < 10.0) return false;
 
-    final anchors = <Vec2>[
-      waypoints.first,
-      ...reversalPoints,
-      waypoints.last,
-    ];
+    final anchors = <Vec2>[waypoints.first, ...reversalPoints, waypoints.last];
     final minSwing = math.max(8.0, axisSpan * 0.22);
 
     var posTravel = 0.0;
@@ -456,8 +456,10 @@ abstract final class ScribbleDetector {
     final dy2 = p4.y - p3.y;
     final denom = dx1 * dy2 - dy1 * dx2;
     if (denom.abs() < 1e-9) return Vec2.lerp(p1, p2, 0.5);
-    final t = (((p3.x - p1.x) * dy2 - (p3.y - p1.y) * dx2) / denom)
-        .clamp(0.0, 1.0);
+    final t = (((p3.x - p1.x) * dy2 - (p3.y - p1.y) * dx2) / denom).clamp(
+      0.0,
+      1.0,
+    );
     return Vec2(p1.x + dx1 * t, p1.y + dy1 * t);
   }
 }

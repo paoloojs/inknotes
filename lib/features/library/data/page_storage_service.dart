@@ -97,12 +97,11 @@ final class PageStorageService {
     File targetFile,
     String content, {
     bool createBackup = true,
-  }) =>
-      writeBytesAtomically(
-        targetFile,
-        utf8.encode(content),
-        createBackup: createBackup,
-      );
+  }) => writeBytesAtomically(
+    targetFile,
+    utf8.encode(content),
+    createBackup: createBackup,
+  );
 
   Future<void> _createBackupIfExists(File targetFile) async {
     if (!await targetFile.exists()) return;
@@ -168,7 +167,7 @@ final class PageStorageService {
   }
 
   Future<({bool recovered, String? quarantinedPath})>
-      _recoverOrphanTempFileDetailed(
+  _recoverOrphanTempFileDetailed(
     File target, {
     bool Function(Uint8List bytes)? validator,
     int maxInkDecompressedBytes = InkBinaryCodec.maxDecompressedBytes,
@@ -275,10 +274,7 @@ final class PageStorageService {
     return _TempValidationResult.valid;
   }
 
-  Future<String> _moveToQuarantine(
-    File source, {
-    required File target,
-  }) async {
+  Future<String> _moveToQuarantine(File source, {required File target}) async {
     final ts = DateTime.now().millisecondsSinceEpoch;
     var candidate = '${target.path}.corrupt.$ts';
     var suffix = 1;
@@ -293,7 +289,7 @@ final class PageStorageService {
   /// Quarantines a corrupt [target] file to `<target>.corrupt.<timestamp>`
   /// and restores from `<target>.bak` when a valid non-empty backup exists.
   Future<({String? quarantinedPath, bool restoredFromBackup})>
-      quarantineCorruptFile(
+  quarantineCorruptFile(
     File target, {
     FutureOr<bool> Function(List<int> bytes)? backupValidator,
   }) async {
@@ -372,8 +368,9 @@ final class PageStorageService {
     // in O(1) instead of copying a large Stroke/StrokePoint object graph
     // across the isolate boundary.
     final rawBytes = InkBinaryCodec.encode(strokes);
-    final rawTransferable =
-        TransferableTypedData.fromList(<Uint8List>[rawBytes]);
+    final rawTransferable = TransferableTypedData.fromList(<Uint8List>[
+      rawBytes,
+    ]);
     final pagesDir = await _directories.notebookPagesDir(notebookId);
     final relPath = relativeInkPath(notebookId, pageId);
     final targetFile = File(p.join(pagesDir.path, '$pageId.ink'));
@@ -506,7 +503,8 @@ final class PageStorageService {
         },
       );
       if (q.restoredFromBackup) {
-        final restored = restoredFromBackupStrokes ??
+        final restored =
+            restoredFromBackupStrokes ??
             await _runDecodeStrokesZlib(
               await file.readAsBytes(),
               maxBytes: maxDecompressedBytes,
@@ -633,7 +631,8 @@ final class PageStorageService {
     final abs = img.fallbackAbsPath;
     if (abs != null && abs.isNotEmpty && !abs.contains('\u0000')) {
       final rootPath = (await _directories.rootDir()).path;
-      final allowed = allowExternalFallback ||
+      final allowed =
+          allowExternalFallback ||
           p.isWithin(p.canonicalize(rootPath), p.canonicalize(abs));
       if (!allowed) {
         return null;
@@ -726,19 +725,13 @@ Uint8List _compressInkZlibIsolate(TransferableTypedData rawTransferable) {
 List<Stroke> _decodeStrokesZlibIsolate(
   ({Uint8List compressed, int maxBytes}) args,
 ) {
-  return InkBinaryCodec.decodeZlib(
-    args.compressed,
-    maxBytes: args.maxBytes,
-  );
+  return InkBinaryCodec.decodeZlib(args.compressed, maxBytes: args.maxBytes);
 }
 
 /// Pure-Dart isolate entrypoint: validates a compressed `INK1` payload without
 /// transferring decoded [Stroke] objects back across the isolate boundary.
 void _validateInkZlibIsolate(({Uint8List compressed, int maxBytes}) args) {
-  InkBinaryCodec.decodeZlib(
-    args.compressed,
-    maxBytes: args.maxBytes,
-  );
+  InkBinaryCodec.decodeZlib(args.compressed, maxBytes: args.maxBytes);
 }
 
 Future<Uint8List> _runCompressInkZlib(TransferableTypedData rawTransferable) {

@@ -47,19 +47,19 @@ final class ManifestPageEntry {
   /// PDF page binding (independent of [pageIndex]) for per-page content
   /// change and conflict detection.
   String get contentHash => computeSha256Hex(
-        utf8.encode(
-          '${inkSha256 ?? ''}|${sidecarSha256 ?? ''}|$templateType|$backgroundType|$widthPt|$heightPt|${pdfPageNumber ?? ''}',
-        ),
-      );
+    utf8.encode(
+      '${inkSha256 ?? ''}|${sidecarSha256 ?? ''}|$templateType|$backgroundType|$widthPt|$heightPt|${pdfPageNumber ?? ''}',
+    ),
+  );
 
   /// Deterministic entry hash combining [pageIndex] with ink, sidecar, style,
   /// geometry, and PDF page binding so page reorders are detected cleanly
   /// during manifest comparison and 3-way merge.
   String get combinedHash => computeSha256Hex(
-        utf8.encode(
-          '$pageIndex|${inkSha256 ?? ''}|${sidecarSha256 ?? ''}|$templateType|$backgroundType|$widthPt|$heightPt|${pdfPageNumber ?? ''}',
-        ),
-      );
+    utf8.encode(
+      '$pageIndex|${inkSha256 ?? ''}|${sidecarSha256 ?? ''}|$templateType|$backgroundType|$widthPt|$heightPt|${pdfPageNumber ?? ''}',
+    ),
+  );
 
   ManifestPageEntry copyWith({
     String? id,
@@ -76,36 +76,37 @@ final class ManifestPageEntry {
     bool clearSidecarSha256 = false,
     DateTime? updatedAt,
     bool? isConflictCopy,
-  }) =>
-      ManifestPageEntry(
-        id: id ?? this.id,
-        pageIndex: pageIndex ?? this.pageIndex,
-        widthPt: widthPt ?? this.widthPt,
-        heightPt: heightPt ?? this.heightPt,
-        templateType: templateType ?? this.templateType,
-        backgroundType: backgroundType ?? this.backgroundType,
-        pdfPageNumber:
-            clearPdfPageNumber ? null : (pdfPageNumber ?? this.pdfPageNumber),
-        inkSha256: clearInkSha256 ? null : (inkSha256 ?? this.inkSha256),
-        sidecarSha256:
-            clearSidecarSha256 ? null : (sidecarSha256 ?? this.sidecarSha256),
-        updatedAt: updatedAt ?? this.updatedAt,
-        isConflictCopy: isConflictCopy ?? this.isConflictCopy,
-      );
+  }) => ManifestPageEntry(
+    id: id ?? this.id,
+    pageIndex: pageIndex ?? this.pageIndex,
+    widthPt: widthPt ?? this.widthPt,
+    heightPt: heightPt ?? this.heightPt,
+    templateType: templateType ?? this.templateType,
+    backgroundType: backgroundType ?? this.backgroundType,
+    pdfPageNumber: clearPdfPageNumber
+        ? null
+        : (pdfPageNumber ?? this.pdfPageNumber),
+    inkSha256: clearInkSha256 ? null : (inkSha256 ?? this.inkSha256),
+    sidecarSha256: clearSidecarSha256
+        ? null
+        : (sidecarSha256 ?? this.sidecarSha256),
+    updatedAt: updatedAt ?? this.updatedAt,
+    isConflictCopy: isConflictCopy ?? this.isConflictCopy,
+  );
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'id': id,
-        'pageIndex': pageIndex,
-        'widthPt': widthPt,
-        'heightPt': heightPt,
-        'templateType': templateType,
-        'backgroundType': backgroundType,
-        if (pdfPageNumber != null) 'pdfPageNumber': pdfPageNumber,
-        if (inkSha256 != null) 'inkSha256': inkSha256,
-        if (sidecarSha256 != null) 'sidecarSha256': sidecarSha256,
-        'updatedAt': updatedAt.toUtc().toIso8601String(),
-        if (isConflictCopy) 'isConflictCopy': true,
-      };
+    'id': id,
+    'pageIndex': pageIndex,
+    'widthPt': widthPt,
+    'heightPt': heightPt,
+    'templateType': templateType,
+    'backgroundType': backgroundType,
+    if (pdfPageNumber != null) 'pdfPageNumber': pdfPageNumber,
+    if (inkSha256 != null) 'inkSha256': inkSha256,
+    if (sidecarSha256 != null) 'sidecarSha256': sidecarSha256,
+    'updatedAt': updatedAt.toUtc().toIso8601String(),
+    if (isConflictCopy) 'isConflictCopy': true,
+  };
 
   factory ManifestPageEntry.fromJson(Map<String, Object?> json) {
     final rawId = json['id'];
@@ -139,8 +140,9 @@ final class ManifestPageEntry {
       backgroundType: (json['backgroundType'] as String?) ?? 'white',
       pdfPageNumber: (json['pdfPageNumber'] as num?)?.toInt(),
       inkSha256: (rawInk != null && rawInk.isNotEmpty) ? rawInk : null,
-      sidecarSha256:
-          (rawSidecar != null && rawSidecar.isNotEmpty) ? rawSidecar : null,
+      sidecarSha256: (rawSidecar != null && rawSidecar.isNotEmpty)
+          ? rawSidecar
+          : null,
       updatedAt: _parseIsoDateTime(json['updatedAt']),
       isConflictCopy: (json['isConflictCopy'] as bool?) ?? false,
     );
@@ -254,13 +256,12 @@ final class NotebookManifest {
   static int compareManifestToTombstone(
     NotebookManifest manifest,
     NotebookTombstone tombstone,
-  ) =>
-      HlcTimestamp.compareOptional(
-        a: manifest.hlc,
-        fallbackMsA: manifest.latestTimestampUtcMs,
-        b: tombstone.hlc,
-        fallbackMsB: tombstone.deletedAtUtcMs,
-      );
+  ) => HlcTimestamp.compareOptional(
+    a: manifest.hlc,
+    fallbackMsA: manifest.latestTimestampUtcMs,
+    b: tombstone.hlc,
+    fallbackMsB: tombstone.deletedAtUtcMs,
+  );
 
   NotebookManifest copyWith({
     int? schemaVersion,
@@ -283,28 +284,27 @@ final class NotebookManifest {
     bool clearRevision = false,
     List<ManifestPageEntry>? pages,
     Map<String, String>? assetHashes,
-  }) =>
-      NotebookManifest(
-        schemaVersion: schemaVersion ?? this.schemaVersion,
-        notebookId: notebookId ?? this.notebookId,
-        title: title ?? this.title,
-        folderPath: folderPath ?? this.folderPath,
-        notebookType: notebookType ?? this.notebookType,
-        coverColorArgb: coverColorArgb ?? this.coverColorArgb,
-        defaultTemplate: defaultTemplate ?? this.defaultTemplate,
-        defaultBackground: defaultBackground ?? this.defaultBackground,
-        sourcePdfSha256: clearSourcePdfSha256
-            ? null
-            : (sourcePdfSha256 ?? this.sourcePdfSha256),
-        isFavorite: isFavorite ?? this.isFavorite,
-        isPinned: isPinned ?? this.isPinned,
-        createdAt: createdAt ?? this.createdAt,
-        updatedAt: updatedAt ?? this.updatedAt,
-        hlc: clearHlc ? null : (hlc ?? this.hlc),
-        revision: clearRevision ? null : (revision ?? this.revision),
-        pages: pages ?? this.pages,
-        assetHashes: assetHashes ?? this.assetHashes,
-      );
+  }) => NotebookManifest(
+    schemaVersion: schemaVersion ?? this.schemaVersion,
+    notebookId: notebookId ?? this.notebookId,
+    title: title ?? this.title,
+    folderPath: folderPath ?? this.folderPath,
+    notebookType: notebookType ?? this.notebookType,
+    coverColorArgb: coverColorArgb ?? this.coverColorArgb,
+    defaultTemplate: defaultTemplate ?? this.defaultTemplate,
+    defaultBackground: defaultBackground ?? this.defaultBackground,
+    sourcePdfSha256: clearSourcePdfSha256
+        ? null
+        : (sourcePdfSha256 ?? this.sourcePdfSha256),
+    isFavorite: isFavorite ?? this.isFavorite,
+    isPinned: isPinned ?? this.isPinned,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    hlc: clearHlc ? null : (hlc ?? this.hlc),
+    revision: clearRevision ? null : (revision ?? this.revision),
+    pages: pages ?? this.pages,
+    assetHashes: assetHashes ?? this.assetHashes,
+  );
 
   Map<String, Object?> toJson() {
     final sortedAssetKeys = assetHashes.keys.toList()..sort();
@@ -324,9 +324,7 @@ final class NotebookManifest {
       'updatedAt': updatedAt.toUtc().toIso8601String(),
       if (hlc != null) 'hlc': hlc!.toJson(),
       if (revision != null) 'revision': revision,
-      'pages': <Map<String, Object?>>[
-        for (final page in pages) page.toJson(),
-      ],
+      'pages': <Map<String, Object?>>[for (final page in pages) page.toJson()],
       'assetHashes': <String, String>{
         for (final key in sortedAssetKeys) key: assetHashes[key]!,
       },
@@ -338,7 +336,9 @@ final class NotebookManifest {
   factory NotebookManifest.fromJson(Map<String, Object?> json) {
     final rawNotebookId = json['notebookId'];
     if (rawNotebookId is! String || rawNotebookId.trim().isEmpty) {
-      throw const FormatException('NotebookManifest missing valid "notebookId".');
+      throw const FormatException(
+        'NotebookManifest missing valid "notebookId".',
+      );
     }
     final normalizedId = AppDirectories.normalizeRelativePath(
       rawNotebookId.trim(),
@@ -393,12 +393,12 @@ final class NotebookManifest {
       title: (json['title'] as String?) ?? '',
       folderPath: folderPath,
       notebookType: (json['notebookType'] as String?) ?? 'notebook',
-      coverColorArgb:
-          (json['coverColorArgb'] as num?)?.toInt() ?? 0xFF1E293B,
+      coverColorArgb: (json['coverColorArgb'] as num?)?.toInt() ?? 0xFF1E293B,
       defaultTemplate: (json['defaultTemplate'] as String?) ?? 'dotted',
       defaultBackground: (json['defaultBackground'] as String?) ?? 'white',
-      sourcePdfSha256:
-          (rawPdfHash != null && rawPdfHash.isNotEmpty) ? rawPdfHash : null,
+      sourcePdfSha256: (rawPdfHash != null && rawPdfHash.isNotEmpty)
+          ? rawPdfHash
+          : null,
       isFavorite: (json['isFavorite'] as bool?) ?? false,
       isPinned: (json['isPinned'] as bool?) ?? false,
       createdAt: _parseIsoDateTime(json['createdAt']),
@@ -428,9 +428,7 @@ final class NotebookManifest {
     required Notebook notebook,
   }) async {
     final breadcrumb = await repository.getFolderBreadcrumb(notebook.folderId);
-    final folderPath = <String>[
-      for (final folder in breadcrumb) folder.name,
-    ];
+    final folderPath = <String>[for (final folder in breadcrumb) folder.name];
 
     final activePages = await repository.getActivePages(notebook.id);
     final manifestPages = <ManifestPageEntry>[];
@@ -492,8 +490,10 @@ final class NotebookManifest {
       final assetsDir = Directory(assetsPath);
       if (await assetsDir.exists()) {
         final entries = <File>[];
-        await for (final entity
-            in assetsDir.list(recursive: false, followLinks: false)) {
+        await for (final entity in assetsDir.list(
+          recursive: false,
+          followLinks: false,
+        )) {
           if (entity is! File) continue;
           final name = p.basename(entity.path);
           if (_shouldIgnoreAssetFile(name)) continue;

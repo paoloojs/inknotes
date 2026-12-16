@@ -42,10 +42,7 @@ final class EraserHover {
   }
 
   /// Keeps hover radius/mode synchronized with the latest active erase gesture.
-  void syncFromActive({
-    required double radius,
-    required EraserMode mode,
-  }) {
+  void syncFromActive({required double radius, required EraserMode mode}) {
     _radius = radius;
     _mode = mode;
   }

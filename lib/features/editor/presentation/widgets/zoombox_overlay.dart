@@ -5,10 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../state/zoombox_controller.dart';
 
-enum _ZoomboxOverlayDragKind {
-  move,
-  resize,
-}
+enum _ZoomboxOverlayDragKind { move, resize }
 
 /// Interactive page-space overlay showing the magnified [ZoomboxController]
 /// target rectangle on the active page.

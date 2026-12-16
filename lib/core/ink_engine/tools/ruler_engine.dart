@@ -9,18 +9,10 @@ const double kDefaultRulerThicknessPt = 54.0;
 const double kDefaultProtractorRadiusPt = 115.0;
 
 /// Supported virtual drafting / geometry tools on a page.
-enum GeometryToolType {
-  ruler,
-  setSquare45,
-  setSquare3060,
-  protractor,
-}
+enum GeometryToolType { ruler, setSquare45, setSquare3060, protractor }
 
 /// Kind of geometric primitive a stroke is currently snapped to.
-enum GeometrySnapKind {
-  segment,
-  arc,
-}
+enum GeometrySnapKind { segment, arc }
 
 /// Immutable pose and configuration of the active virtual geometry tool
 /// in logical page coordinates.
@@ -81,14 +73,14 @@ final class GeometryToolState {
 
   @override
   int get hashCode => Object.hash(
-        type,
-        center,
-        angleRad,
-        visible,
-        lengthPt,
-        thicknessPt,
-        radiusPt,
-      );
+    type,
+    center,
+    angleRad,
+    visible,
+    lengthPt,
+    thicknessPt,
+    radiusPt,
+  );
 
   @override
   String toString() =>
@@ -253,10 +245,7 @@ final class RulerEngine {
     final dy = page.y - state.center.y;
     final cosA = math.cos(state.angleRad);
     final sinA = math.sin(state.angleRad);
-    return Vec2(
-      dx * cosA + dy * sinA,
-      -dx * sinA + dy * cosA,
-    );
+    return Vec2(dx * cosA + dy * sinA, -dx * sinA + dy * cosA);
   }
 
   /// Leg length in points for the 45°/45°/90° isosceles set square.
@@ -301,10 +290,11 @@ final class RulerEngine {
       case GeometryToolType.setSquare3060:
         final (:shortLeg, :longLeg) = setSquare3060LegsPt(state);
         final a = localToPage(Vec2(-longLeg / 3.0, shortLeg / 3.0), state);
-        final b =
-            localToPage(Vec2(-longLeg / 3.0, -2.0 * shortLeg / 3.0), state);
-        final c =
-            localToPage(Vec2(2.0 * longLeg / 3.0, shortLeg / 3.0), state);
+        final b = localToPage(
+          Vec2(-longLeg / 3.0, -2.0 * shortLeg / 3.0),
+          state,
+        );
+        final c = localToPage(Vec2(2.0 * longLeg / 3.0, shortLeg / 3.0), state);
         return <GeometrySegment>[
           GeometrySegment(edgeIndex: 0, start: a, end: c),
           GeometrySegment(edgeIndex: 1, start: a, end: b),
@@ -355,26 +345,22 @@ final class RulerEngine {
       case GeometryToolType.protractor:
         final r = state.radiusPt;
         const steps = 36; // 5° increments -> 37 perimeter points (0°..180°).
-        return List<Vec2>.generate(
-          steps + 1,
-          (i) {
-            if (i == 0) {
-              return localToPage(Vec2(r, 0.0), state);
-            }
-            if (i == steps ~/ 2) {
-              return localToPage(Vec2(0.0, -r), state);
-            }
-            if (i == steps) {
-              return localToPage(Vec2(-r, 0.0), state);
-            }
-            final theta = i * (math.pi / steps);
-            return localToPage(
-              Vec2(r * math.cos(theta), -r * math.sin(theta)),
-              state,
-            );
-          },
-          growable: false,
-        );
+        return List<Vec2>.generate(steps + 1, (i) {
+          if (i == 0) {
+            return localToPage(Vec2(r, 0.0), state);
+          }
+          if (i == steps ~/ 2) {
+            return localToPage(Vec2(0.0, -r), state);
+          }
+          if (i == steps) {
+            return localToPage(Vec2(-r, 0.0), state);
+          }
+          final theta = i * (math.pi / steps);
+          return localToPage(
+            Vec2(r * math.cos(theta), -r * math.sin(theta)),
+            state,
+          );
+        }, growable: false);
     }
   }
 
@@ -399,10 +385,7 @@ final class RulerEngine {
   }
 
   /// Returns `true` when [angleRad] is within [epsilonDeg] of any 45° multiple.
-  static bool isAtCardinalAngle(
-    double angleRad, {
-    double epsilonDeg = 0.25,
-  }) {
+  static bool isAtCardinalAngle(double angleRad, {double epsilonDeg = 0.25}) {
     if (epsilonDeg < 0.0) return false;
     final deg = normalizeAngleRad(angleRad) * 180.0 / math.pi;
     final nearestStep = (deg / 45.0).round();
@@ -468,7 +451,8 @@ final class RulerEngine {
         // vector BC = (longLeg, shortLeg), length = 2 * shortLeg,
         // inward normal pointing toward A is (-shortLeg / hyp, +longLeg / hyp).
         final hyp = math.sqrt(longLeg * longLeg + shortLeg * shortLeg);
-        final dHyp = (-(local.x + longLeg / 3.0) * shortLeg +
+        final dHyp =
+            (-(local.x + longLeg / 3.0) * shortLeg +
                 (local.y + 2.0 * shortLeg / 3.0) * longLeg) /
             hyp;
         return dBottom >= inset && dLeft >= inset && dHyp >= inset;
@@ -567,8 +551,8 @@ final class RulerEngine {
         final localProj = Vec2(r * math.cos(theta), -r * math.sin(theta));
         final projected = localToPage(localProj, state);
         final angleDeg = (theta * 180.0 / math.pi).clamp(0.0, 180.0);
-        final sweepAngleDeg =
-            (angleDeg - (lock.anchorAngleDeg ?? angleDeg)).abs();
+        final sweepAngleDeg = (angleDeg - (lock.anchorAngleDeg ?? angleDeg))
+            .abs();
         return GeometrySnapResult(
           projectedPoint: projected,
           lock: lock,
@@ -585,11 +569,8 @@ final class RulerEngine {
     if (lenSq <= 1e-12) {
       return start;
     }
-    final t =
-        (((point.x - start.x) * dx + (point.y - start.y) * dy) / lenSq).clamp(
-      0.0,
-      1.0,
-    );
+    final t = (((point.x - start.x) * dx + (point.y - start.y) * dy) / lenSq)
+        .clamp(0.0, 1.0);
     return Vec2(start.x + t * dx, start.y + t * dy);
   }
 

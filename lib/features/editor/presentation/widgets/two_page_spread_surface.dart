@@ -56,13 +56,13 @@ class SpreadPageCard extends StatelessWidget {
   final String? selectedObjectId;
   final ValueChanged<String?>? onSelectObject;
   final void Function(EditorPageSession page, EquationPageObject eq)?
-      onEditEquation;
+  onEditEquation;
   final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
   final void Function(EditorPageSession page, InternalLinkPageObject link)?
-      onEditInternalLink;
+  onEditInternalLink;
   final ValueChanged<PageObject>? onSaveObjectAsElement;
   final Widget? Function(EditorPageSession page, Size pageSize)?
-      activePageOverlayBuilder;
+  activePageOverlayBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -71,8 +71,9 @@ class SpreadPageCard extends StatelessWidget {
       unawaited(notebook.ensurePageLoaded(slot.index));
     }
     final pageSize = Size(page.width, page.height);
-    final activeOverlay =
-        isActive ? activePageOverlayBuilder?.call(page, pageSize) : null;
+    final activeOverlay = isActive
+        ? activePageOverlayBuilder?.call(page, pageSize)
+        : null;
     final accentColor = Theme.of(context).colorScheme.primary;
 
     return KeyedSubtree(
@@ -106,10 +107,8 @@ class SpreadPageCard extends StatelessWidget {
               pdfReadingFilter: pdfReadingFilter,
               resolveImageFile: resolveImageFile,
               selectedObjectId: selectedObjectId,
-              onClaimPointer: (pointerId) => onClaimPointer(
-                pointerId,
-                pageIndex: slot.index,
-              ),
+              onClaimPointer: (pointerId) =>
+                  onClaimPointer(pointerId, pageIndex: slot.index),
               onActivatePage: () {
                 if (slot.index != notebook.currentPageIndex) {
                   notebook.setCurrentPageIndexFromScroll(slot.index);
@@ -155,7 +154,9 @@ class SpreadSpineDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final edgeShadow = Colors.black.withValues(alpha: isDarkTheme ? 0.34 : 0.14);
+    final edgeShadow = Colors.black.withValues(
+      alpha: isDarkTheme ? 0.34 : 0.14,
+    );
     final creaseLine = isDarkTheme
         ? Colors.white.withValues(alpha: 0.10)
         : Colors.black.withValues(alpha: 0.18);
@@ -219,10 +220,12 @@ abstract final class SpreadObjectInteractionHelper {
             page.height,
           );
           final rotateRadius =
-              (PageObjectsLayer.resizeHitSizeForZoom(scale) * 1.15)
-                          .clamp(24.0, 72.0) *
-                      0.5 +
-                  4.0;
+              (PageObjectsLayer.resizeHitSizeForZoom(scale) * 1.15).clamp(
+                    24.0,
+                    72.0,
+                  ) *
+                  0.5 +
+              4.0;
           if ((pt - rotateCenter).distance <= rotateRadius) return true;
 
           if (obj is ShapePageObject) {

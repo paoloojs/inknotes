@@ -31,31 +31,31 @@ class ShapeSettingsPopover extends StatefulWidget {
   final VoidCallback? onClose;
 
   static IconData iconFor(PresetShapeKind kind) => switch (kind) {
-        PresetShapeKind.line => Icons.show_chart_rounded,
-        PresetShapeKind.arrow => Icons.arrow_forward_rounded,
-        PresetShapeKind.parabola => Icons.timeline_rounded,
-        PresetShapeKind.square => Icons.crop_square_rounded,
-        PresetShapeKind.roundedRect => Icons.rounded_corner_rounded,
-        PresetShapeKind.circle => Icons.circle_outlined,
-        PresetShapeKind.triangle => Icons.change_history_rounded,
-        PresetShapeKind.rightTriangle => Icons.signal_cellular_0_bar_rounded,
-        PresetShapeKind.diamond => Icons.diamond_outlined,
-        PresetShapeKind.pentagon => Icons.pentagon_outlined,
-        PresetShapeKind.hexagon => Icons.hexagon_outlined,
-        PresetShapeKind.cartesianAxes => Icons.stacked_line_chart_rounded,
-        PresetShapeKind.cuboid => Icons.view_in_ar_rounded,
-        PresetShapeKind.squarePyramid => Icons.details_rounded,
-        PresetShapeKind.triangularPrism => Icons.change_history_rounded,
-        PresetShapeKind.sphere => Icons.language_rounded,
-        PresetShapeKind.cone => Icons.filter_list_rounded,
-        PresetShapeKind.cylinder => Icons.storage_rounded,
-        PresetShapeKind.hollowCylinder => Icons.donut_large_rounded,
-        PresetShapeKind.paraboloid => Icons.architecture_rounded,
-        PresetShapeKind.frustum => Icons.category_outlined,
-        PresetShapeKind.vector => Icons.north_east_rounded,
-        PresetShapeKind.curlyBracket => Icons.data_object_rounded,
-        PresetShapeKind.polyline => Icons.polyline_rounded,
-      };
+    PresetShapeKind.line => Icons.show_chart_rounded,
+    PresetShapeKind.arrow => Icons.arrow_forward_rounded,
+    PresetShapeKind.parabola => Icons.timeline_rounded,
+    PresetShapeKind.square => Icons.crop_square_rounded,
+    PresetShapeKind.roundedRect => Icons.rounded_corner_rounded,
+    PresetShapeKind.circle => Icons.circle_outlined,
+    PresetShapeKind.triangle => Icons.change_history_rounded,
+    PresetShapeKind.rightTriangle => Icons.signal_cellular_0_bar_rounded,
+    PresetShapeKind.diamond => Icons.diamond_outlined,
+    PresetShapeKind.pentagon => Icons.pentagon_outlined,
+    PresetShapeKind.hexagon => Icons.hexagon_outlined,
+    PresetShapeKind.cartesianAxes => Icons.stacked_line_chart_rounded,
+    PresetShapeKind.cuboid => Icons.view_in_ar_rounded,
+    PresetShapeKind.squarePyramid => Icons.details_rounded,
+    PresetShapeKind.triangularPrism => Icons.change_history_rounded,
+    PresetShapeKind.sphere => Icons.language_rounded,
+    PresetShapeKind.cone => Icons.filter_list_rounded,
+    PresetShapeKind.cylinder => Icons.storage_rounded,
+    PresetShapeKind.hollowCylinder => Icons.donut_large_rounded,
+    PresetShapeKind.paraboloid => Icons.architecture_rounded,
+    PresetShapeKind.frustum => Icons.category_outlined,
+    PresetShapeKind.vector => Icons.north_east_rounded,
+    PresetShapeKind.curlyBracket => Icons.data_object_rounded,
+    PresetShapeKind.polyline => Icons.polyline_rounded,
+  };
 
   @override
   State<ShapeSettingsPopover> createState() => _ShapeSettingsPopoverState();
@@ -121,10 +121,13 @@ class _ShapeSettingsPopoverState extends State<ShapeSettingsPopover> {
     final previewStrokeArgb = state.shapeColorFollowsTheme
         ? 0xFFF1F5F9
         : (state.shapeColorArgb == 0xFF1A1D24
-            ? 0xFFF1F5F9
-            : state.shapeColorArgb);
+              ? 0xFFF1F5F9
+              : state.shapeColorArgb);
 
-    final maxWidth = (MediaQuery.sizeOf(context).width - 24).clamp(240.0, 420.0);
+    final maxWidth = (MediaQuery.sizeOf(context).width - 24).clamp(
+      240.0,
+      420.0,
+    );
 
     return Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -274,10 +277,7 @@ class _ShapeSettingsPopoverState extends State<ShapeSettingsPopover> {
                 const SizedBox(height: 7),
 
                 // 2b. Parametric STEM Shapes section
-                _StemShapesSection(
-                  state: state,
-                  notifier: notifier,
-                ),
+                _StemShapesSection(state: state, notifier: notifier),
                 const SizedBox(height: 7),
 
                 // 3. Segmented Border Style (Solid, Dashed, Dotted)
@@ -370,7 +370,8 @@ class _ShapeSettingsPopoverState extends State<ShapeSettingsPopover> {
                           'shape_border_color_${argb.toRadixString(16)}',
                         ),
                         argb: argb,
-                        selected: !state.shapeColorFollowsTheme &&
+                        selected:
+                            !state.shapeColorFollowsTheme &&
                             state.shapeColorArgb == argb,
                         onTap: () => notifier.setShapeColor(argb),
                       ),
@@ -382,7 +383,8 @@ class _ShapeSettingsPopoverState extends State<ShapeSettingsPopover> {
                             'shape_border_custom_${customArgb.toRadixString(16)}',
                           ),
                           argb: customArgb,
-                          selected: !state.shapeColorFollowsTheme &&
+                          selected:
+                              !state.shapeColorFollowsTheme &&
                               state.shapeColorArgb == customArgb,
                           onTap: () => notifier.setShapeColor(customArgb),
                           onLongPress: () =>
@@ -392,10 +394,8 @@ class _ShapeSettingsPopoverState extends State<ShapeSettingsPopover> {
                     _AddColorCircle(
                       key: const Key('shape_border_add_custom_color'),
                       tooltip: l10n.penPopoverAddCustomColorTooltip,
-                      onTap: () => _openColorPicker(
-                        forFill: false,
-                        emphasizeSave: true,
-                      ),
+                      onTap: () =>
+                          _openColorPicker(forFill: false, emphasizeSave: true),
                     ),
                     RainbowWheelButton(
                       key: const Key('shape_border_color_wheel'),
@@ -476,10 +476,8 @@ class _ShapeSettingsPopoverState extends State<ShapeSettingsPopover> {
                       key: const Key('shape_fill_color_wheel'),
                       size: 25,
                       tooltip: l10n.penPopoverColorWheelTooltip,
-                      onTap: () => _openColorPicker(
-                        forFill: true,
-                        emphasizeSave: false,
-                      ),
+                      onTap: () =>
+                          _openColorPicker(forFill: true, emphasizeSave: false),
                     ),
                   ],
                 ),
@@ -643,10 +641,7 @@ class _ShapeMiniPainter extends CustomPainter {
 }
 
 class _StemShapesSection extends StatelessWidget {
-  const _StemShapesSection({
-    required this.state,
-    required this.notifier,
-  });
+  const _StemShapesSection({required this.state, required this.notifier});
 
   final EditorToolState state;
   final EditorToolNotifier notifier;
@@ -654,13 +649,12 @@ class _StemShapesSection extends StatelessWidget {
   String _bracketOrientationLabel(
     AppLocalizations l10n,
     CurlyBracketOrientation orientation,
-  ) =>
-      switch (orientation) {
-        CurlyBracketOrientation.left => l10n.shapeBracketLeft,
-        CurlyBracketOrientation.right => l10n.shapeBracketRight,
-        CurlyBracketOrientation.top => l10n.shapeBracketTop,
-        CurlyBracketOrientation.bottom => l10n.shapeBracketBottom,
-      };
+  ) => switch (orientation) {
+    CurlyBracketOrientation.left => l10n.shapeBracketLeft,
+    CurlyBracketOrientation.right => l10n.shapeBracketRight,
+    CurlyBracketOrientation.top => l10n.shapeBracketTop,
+    CurlyBracketOrientation.bottom => l10n.shapeBracketBottom,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -695,10 +689,13 @@ class _StemShapesSection extends StatelessWidget {
                 if (i > 0) const SizedBox(width: 6),
                 Expanded(
                   child: _StemShapeTile(
-                    key: PresetShapeKind.shapesStem[i] ==
+                    key:
+                        PresetShapeKind.shapesStem[i] ==
                             PresetShapeKind.cartesianAxes
                         ? const Key('shape_stem_cartesianAxes')
-                        : Key('shape_kind_${PresetShapeKind.shapesStem[i].name}'),
+                        : Key(
+                            'shape_kind_${PresetShapeKind.shapesStem[i].name}',
+                          ),
                     kind: PresetShapeKind.shapesStem[i],
                     label: localizedShapeKindLabel(
                       l10n,
@@ -708,8 +705,9 @@ class _StemShapesSection extends StatelessWidget {
                     cartesianAxesMode: state.cartesianAxesMode,
                     bracketOrientation: state.curlyBracketOrientation,
                     polylineClosed: state.polylineClosed,
-                    onTap: () => notifier
-                        .setSelectedShapeKind(PresetShapeKind.shapesStem[i]),
+                    onTap: () => notifier.setSelectedShapeKind(
+                      PresetShapeKind.shapesStem[i],
+                    ),
                   ),
                 ),
               ],
@@ -724,9 +722,11 @@ class _StemShapesSection extends StatelessWidget {
                     key: const Key('shape_axes_fourQuadrant'),
                     label: l10n.shapeAxesFourQuadrant,
                     selected:
-                        state.cartesianAxesMode == CartesianAxesMode.fourQuadrant,
-                    onTap: () => notifier
-                        .setCartesianAxesMode(CartesianAxesMode.fourQuadrant),
+                        state.cartesianAxesMode ==
+                        CartesianAxesMode.fourQuadrant,
+                    onTap: () => notifier.setCartesianAxesMode(
+                      CartesianAxesMode.fourQuadrant,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -734,10 +734,12 @@ class _StemShapesSection extends StatelessWidget {
                   child: _StemOptionChip(
                     key: const Key('shape_axes_firstQuadrant'),
                     label: l10n.shapeAxesFirstQuadrant,
-                    selected: state.cartesianAxesMode ==
+                    selected:
+                        state.cartesianAxesMode ==
                         CartesianAxesMode.firstQuadrant,
-                    onTap: () => notifier
-                        .setCartesianAxesMode(CartesianAxesMode.firstQuadrant),
+                    onTap: () => notifier.setCartesianAxesMode(
+                      CartesianAxesMode.firstQuadrant,
+                    ),
                   ),
                 ),
               ],
@@ -746,9 +748,11 @@ class _StemShapesSection extends StatelessWidget {
             const SizedBox(height: 7),
             Row(
               children: [
-                for (var i = 0;
-                    i < CurlyBracketOrientation.values.length;
-                    i++) ...[
+                for (
+                  var i = 0;
+                  i < CurlyBracketOrientation.values.length;
+                  i++
+                ) ...[
                   if (i > 0) const SizedBox(width: 5),
                   Expanded(
                     child: _StemOptionChip(
@@ -759,7 +763,8 @@ class _StemShapesSection extends StatelessWidget {
                         l10n,
                         CurlyBracketOrientation.values[i],
                       ),
-                      selected: state.curlyBracketOrientation ==
+                      selected:
+                          state.curlyBracketOrientation ==
                           CurlyBracketOrientation.values[i],
                       onTap: () => notifier.setCurlyBracketOrientation(
                         CurlyBracketOrientation.values[i],

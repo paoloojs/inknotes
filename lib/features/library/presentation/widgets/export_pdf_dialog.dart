@@ -56,8 +56,9 @@ class _ExportPdfDialogState extends State<ExportPdfDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final secondaryText =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+    final secondaryText = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF475569);
 
     final isCustomRangeSelected =
         _showPageRange && _pageRangeMode == PdfPageRangeMode.custom;
@@ -68,7 +69,8 @@ class _ExportPdfDialogState extends State<ExportPdfDialog> {
             pageCount: widget.pageCount,
           )
         : null;
-    final showCustomError = isCustomRangeSelected &&
+    final showCustomError =
+        isCustomRangeSelected &&
         customRangeText.trim().isNotEmpty &&
         !(customParseResult?.isValid ?? false);
     final canConfirm =
@@ -80,10 +82,7 @@ class _ExportPdfDialogState extends State<ExportPdfDialog> {
           const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFFDC2626)),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              l10n.exportPdfTitle,
-              overflow: TextOverflow.ellipsis,
-            ),
+            child: Text(l10n.exportPdfTitle, overflow: TextOverflow.ellipsis),
           ),
         ],
       ),
@@ -101,10 +100,7 @@ class _ExportPdfDialogState extends State<ExportPdfDialog> {
                         widget.notebookTitle,
                         widget.pageCount,
                       ),
-                style: TextStyle(
-                  fontSize: 13,
-                  color: secondaryText,
-                ),
+                style: TextStyle(fontSize: 13, color: secondaryText),
               ),
               if (_showPageRange) ...[
                 const SizedBox(height: 16),
@@ -151,9 +147,9 @@ class _ExportPdfDialogState extends State<ExportPdfDialog> {
                       onSelected: widget.bookmarkedPageIndices.isEmpty
                           ? null
                           : (_) => setState(
-                                () => _pageRangeMode =
-                                    PdfPageRangeMode.bookmarked,
-                              ),
+                              () =>
+                                  _pageRangeMode = PdfPageRangeMode.bookmarked,
+                            ),
                     ),
                     ChoiceChip(
                       key: const Key('export_range_custom'),
@@ -312,18 +308,19 @@ class _ExportPdfDialogState extends State<ExportPdfDialog> {
           onPressed: !canConfirm
               ? null
               : () => Navigator.of(context).pop(
-                    PdfExportOptions(
-                      includeTemplate: _includeTemplate,
-                      includeBackgroundColor: _includeBackgroundColor,
-                      pageRangeMode:
-                          _showPageRange ? _pageRangeMode : PdfPageRangeMode.all,
-                      customPageRange: _customRangeController.text.trim(),
-                      studyTapeMode: _studyTapeMode,
-                      whiteboardMultiPageTiling: _showWhiteboardTiling &&
-                          _whiteboardMultiPageTiling,
-                      rasterizePages: _rasterizePages,
-                    ),
+                  PdfExportOptions(
+                    includeTemplate: _includeTemplate,
+                    includeBackgroundColor: _includeBackgroundColor,
+                    pageRangeMode: _showPageRange
+                        ? _pageRangeMode
+                        : PdfPageRangeMode.all,
+                    customPageRange: _customRangeController.text.trim(),
+                    studyTapeMode: _studyTapeMode,
+                    whiteboardMultiPageTiling:
+                        _showWhiteboardTiling && _whiteboardMultiPageTiling,
+                    rasterizePages: _rasterizePages,
                   ),
+                ),
           icon: const Icon(Icons.download_rounded, size: 18),
           label: Text(
             widget.isBulkExport

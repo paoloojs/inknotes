@@ -100,27 +100,29 @@ final class IncrementalStrokeOutlineBuilder {
     this.style, {
     this.stepLength = 0.9,
     this.chunkSamples = 32,
-  })  : _isBrush = style.toolType == InkToolType.brushPen,
-        _supportsChunks = supports(style),
-        _maxTaperStartDist =
-            PressureMapper.profileFor(style.toolType).taperStartFactor > 0
-                ? style.baseWidth *
-                    PressureMapper.profileFor(style.toolType).taperStartFactor
-                : 0.0,
-        _maxTaperEndDist =
-            PressureMapper.profileFor(style.toolType).taperEndFactor > 0
-                ? style.baseWidth *
-                    PressureMapper.profileFor(style.toolType).taperEndFactor
-                : 0.0,
-        _smoother = IncrementalStrokeSmoother(
-          smoothing: (style.smoothing +
-                  PressureMapper.profileFor(style.toolType).smoothingBoost)
-              .clamp(0.0, 1.0),
-          stepLength: stepLength,
-          minSubdivisionsPerSegment:
-              style.toolType == InkToolType.brushPen ? 6 : 5,
-          extraFluid: style.toolType == InkToolType.brushPen,
-        );
+  }) : _isBrush = style.toolType == InkToolType.brushPen,
+       _supportsChunks = supports(style),
+       _maxTaperStartDist =
+           PressureMapper.profileFor(style.toolType).taperStartFactor > 0
+           ? style.baseWidth *
+                 PressureMapper.profileFor(style.toolType).taperStartFactor
+           : 0.0,
+       _maxTaperEndDist =
+           PressureMapper.profileFor(style.toolType).taperEndFactor > 0
+           ? style.baseWidth *
+                 PressureMapper.profileFor(style.toolType).taperEndFactor
+           : 0.0,
+       _smoother = IncrementalStrokeSmoother(
+         smoothing:
+             (style.smoothing +
+                     PressureMapper.profileFor(style.toolType).smoothingBoost)
+                 .clamp(0.0, 1.0),
+         stepLength: stepLength,
+         minSubdivisionsPerSegment: style.toolType == InkToolType.brushPen
+             ? 6
+             : 5,
+         extraFluid: style.toolType == InkToolType.brushPen,
+       );
 
   /// Number of deduplicated raw points observed before latching whether the
   /// input device provides varying hardware pressure or constant pressure.
@@ -226,8 +228,8 @@ final class IncrementalStrokeOutlineBuilder {
 
   /// Permanently finalized sample positions up to [settledSampleCount].
   List<Vec2> get settledCenterline => <Vec2>[
-        for (var i = 0; i < _ribbonCursor; i++) _pts[i].position,
-      ];
+    for (var i = 0; i < _ribbonCursor; i++) _pts[i].position,
+  ];
 
   /// Appends a filtered [StrokePoint] (from `StrokeInputFilter`) and advances
   /// every causal pipeline stage whose lookahead is satisfied.
@@ -289,26 +291,26 @@ final class IncrementalStrokeOutlineBuilder {
   }
 
   _OutlineCheckpoint _saveCheckpoint() => (
-        ptsLen: _pts.length,
-        vel0: _velocities.isNotEmpty ? _velocities[0] : 0.0,
-        emaVelocity: _emaVelocity,
-        pressuresLen: _pressures.length,
-        simP: _simP,
-        latchRefP: _latchRefP,
-        pressureLatched: _pressureLatched,
-        latchedConstantPressure: _latchedConstantPressure,
-        hasLateHardwarePressure: _hasLateHardwarePressure,
-        lateBlendStep: _lateBlendStep,
-        rawRadiiLen: _rawRadii.length,
-        smoothRadii1Len: _smoothRadii1.length,
-        smoothRadii2Len: _smoothRadii2.length,
-        rawNormalsLen: _rawNormals.length,
-        prevRawNormal: _prevRawNormal,
-        normalsLen: _normals.length,
-        settledLeftLen: _settledLeft.length,
-        settledRightLen: _settledRight.length,
-        ribbonCursor: _ribbonCursor,
-      );
+    ptsLen: _pts.length,
+    vel0: _velocities.isNotEmpty ? _velocities[0] : 0.0,
+    emaVelocity: _emaVelocity,
+    pressuresLen: _pressures.length,
+    simP: _simP,
+    latchRefP: _latchRefP,
+    pressureLatched: _pressureLatched,
+    latchedConstantPressure: _latchedConstantPressure,
+    hasLateHardwarePressure: _hasLateHardwarePressure,
+    lateBlendStep: _lateBlendStep,
+    rawRadiiLen: _rawRadii.length,
+    smoothRadii1Len: _smoothRadii1.length,
+    smoothRadii2Len: _smoothRadii2.length,
+    rawNormalsLen: _rawNormals.length,
+    prevRawNormal: _prevRawNormal,
+    normalsLen: _normals.length,
+    settledLeftLen: _settledLeft.length,
+    settledRightLen: _settledRight.length,
+    ribbonCursor: _ribbonCursor,
+  );
 
   void _restoreCheckpoint(_OutlineCheckpoint cp) {
     _pts.length = cp.ptsLen;
@@ -366,7 +368,9 @@ final class IncrementalStrokeOutlineBuilder {
       _emaVelocity = i == 1 ? instVel : (_emaVelocity * 0.76 + instVel * 0.24);
     } else {
       final proxyVel = (segLen * 120.0).clamp(0.0, 2600.0);
-      _emaVelocity = i == 1 ? proxyVel : (_emaVelocity * 0.78 + proxyVel * 0.22);
+      _emaVelocity = i == 1
+          ? proxyVel
+          : (_emaVelocity * 0.78 + proxyVel * 0.22);
     }
     _velocities.add(_emaVelocity);
 
@@ -419,11 +423,14 @@ final class IncrementalStrokeOutlineBuilder {
         if (_rawNormals[i - 1].dot(_rawNormals[i + 1]) <= 0.25) {
           _normals.add(_rawNormals[i]);
         } else {
-          final blended = _rawNormals[i - 1] * 0.12 +
+          final blended =
+              _rawNormals[i - 1] * 0.12 +
               _rawNormals[i] * 0.76 +
               _rawNormals[i + 1] * 0.12;
           _normals.add(
-            blended.lengthSquared > 1e-6 ? blended.normalized() : _rawNormals[i],
+            blended.lengthSquared > 1e-6
+                ? blended.normalized()
+                : _rawNormals[i],
           );
         }
       }
@@ -493,8 +500,8 @@ final class IncrementalStrokeOutlineBuilder {
 
     final taperStartDist = endOfStream
         ? (_maxTaperStartDist > 0.0
-            ? math.min(totalLen * 0.20, _maxTaperStartDist)
-            : 0.0)
+              ? math.min(totalLen * 0.20, _maxTaperStartDist)
+              : 0.0)
         : _maxTaperStartDist;
     final taperEndDist = endOfStream && _maxTaperEndDist > 0.0
         ? math.min(totalLen * 0.26, _maxTaperEndDist)
@@ -778,14 +785,13 @@ final class IncrementalStrokeOutlineBuilder {
     Vec2 center,
     double radius, {
     int segments = 16,
-  }) =>
-      <Vec2>[
-        for (var i = 0; i < segments; i++)
-          Vec2(
-            center.x + math.cos((2.0 * math.pi * i) / segments) * radius,
-            center.y + math.sin((2.0 * math.pi * i) / segments) * radius,
-          ),
-      ];
+  }) => <Vec2>[
+    for (var i = 0; i < segments; i++)
+      Vec2(
+        center.x + math.cos((2.0 * math.pi * i) / segments) * radius,
+        center.y + math.sin((2.0 * math.pi * i) / segments) * radius,
+      ),
+  ];
 }
 
 /// Snapshot of append-only buffer lengths and mutable stage scalars taken

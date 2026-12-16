@@ -1,28 +1,15 @@
 import 'package:pdf/pdf.dart';
 
 /// Page subset selector for PDF export.
-enum PdfPageRangeMode {
-  all,
-  current,
-  bookmarked,
-  custom,
-}
+enum PdfPageRangeMode { all, current, bookmarked, custom }
 
 /// Export handling mode for active-recall `TapePageObject` strips.
-enum PdfStudyTapeMode {
-  currentState,
-  forceHidden,
-  forceRevealed,
-  exclude,
-}
+enum PdfStudyTapeMode { currentState, forceHidden, forceRevealed, exclude }
 
 /// Result of parsing a user-entered 1-based custom page range specification
 /// (e.g. `"1-3, 5, 8-10"`) into sorted, deduplicated 0-based page indices.
 final class PdfPageRangeParseResult {
-  const PdfPageRangeParseResult({
-    required this.pageIndices,
-    this.errorMessage,
-  });
+  const PdfPageRangeParseResult({required this.pageIndices, this.errorMessage});
 
   final List<int> pageIndices;
   final String? errorMessage;
@@ -124,9 +111,7 @@ abstract final class PdfPageRangeParser {
     }
 
     final sorted = indices.toList()..sort();
-    return PdfPageRangeParseResult(
-      pageIndices: List<int>.unmodifiable(sorted),
-    );
+    return PdfPageRangeParseResult(pageIndices: List<int>.unmodifiable(sorted));
   }
 
   /// Resolves the ordered, deduplicated 0-based page indices selected by
@@ -150,8 +135,10 @@ abstract final class PdfPageRangeParser {
         ]..sort();
         return List<int>.unmodifiable(valid);
       case PdfPageRangeMode.custom:
-        return parseCustom(options.customPageRange, pageCount: pageCount)
-            .pageIndices;
+        return parseCustom(
+          options.customPageRange,
+          pageCount: pageCount,
+        ).pageIndices;
     }
   }
 }

@@ -23,9 +23,7 @@ abstract final class PdfBackgroundRenderer {
     // 1. Optional background color fill (non-PDF pages).
     if (!hasPdf && includeBackgroundColor) {
       canvas.saveContext();
-      canvas.setFillColor(
-        PdfColor.fromInt(style.backgroundColorArgb),
-      );
+      canvas.setFillColor(PdfColor.fromInt(style.backgroundColorArgb));
       canvas.drawRect(0, 0, width, height);
       canvas.fillPath();
       canvas.restoreContext();
@@ -36,10 +34,10 @@ abstract final class PdfBackgroundRenderer {
       final surfaceBackground = isDarkSurface
           ? PageBackground.dark
           : (!hasPdf &&
-                  includeBackgroundColor &&
-                  style.background == PageBackground.cream
-              ? PageBackground.cream
-              : PageBackground.white);
+                    includeBackgroundColor &&
+                    style.background == PageBackground.cream
+                ? PageBackground.cream
+                : PageBackground.white);
       paintVectorTemplate(
         canvas,
         width: width,
@@ -147,13 +145,17 @@ abstract final class PdfBackgroundRenderer {
         canvas.setLineWidth(0.65);
 
         var row = 0;
-        for (var cy = margin + radius;
-            cy <= height - margin - radius;
-            cy += vertStep) {
+        for (
+          var cy = margin + radius;
+          cy <= height - margin - radius;
+          cy += vertStep
+        ) {
           final xOffset = row.isOdd ? hexWidth * 0.5 : 0.0;
-          for (var cx = margin + radius + xOffset;
-              cx <= width - margin - radius;
-              cx += hexWidth) {
+          for (
+            var cx = margin + radius + xOffset;
+            cx <= width - margin - radius;
+            cx += hexWidth
+          ) {
             for (var i = 0; i < 6; i++) {
               final angle = (math.pi / 180.0) * (60 * i - 30);
               final vx = cx + radius * math.cos(angle);
@@ -232,29 +234,29 @@ abstract final class PdfBackgroundRenderer {
       frameAlpha,
     ) = switch (surfaceBackground) {
       PageBackground.white => (
-          const PdfColor.fromInt(0xFF2E7D6B),
-          0.20,
-          const PdfColor.fromInt(0xFF2E7D6B),
-          0.45,
-          const PdfColor.fromInt(0xFF1F6657),
-          0.62,
-        ),
+        const PdfColor.fromInt(0xFF2E7D6B),
+        0.20,
+        const PdfColor.fromInt(0xFF2E7D6B),
+        0.45,
+        const PdfColor.fromInt(0xFF1F6657),
+        0.62,
+      ),
       PageBackground.cream => (
-          const PdfColor.fromInt(0xFF2D6A4F),
-          0.22,
-          const PdfColor.fromInt(0xFF2D6A4F),
-          0.48,
-          const PdfColor.fromInt(0xFF1B513A),
-          0.64,
-        ),
+        const PdfColor.fromInt(0xFF2D6A4F),
+        0.22,
+        const PdfColor.fromInt(0xFF2D6A4F),
+        0.48,
+        const PdfColor.fromInt(0xFF1B513A),
+        0.64,
+      ),
       PageBackground.dark => (
-          const PdfColor.fromInt(0xFF5EEAD4),
-          0.15,
-          const PdfColor.fromInt(0xFF5EEAD4),
-          0.34,
-          const PdfColor.fromInt(0xFF5EEAD4),
-          0.50,
-        ),
+        const PdfColor.fromInt(0xFF5EEAD4),
+        0.15,
+        const PdfColor.fromInt(0xFF5EEAD4),
+        0.34,
+        const PdfColor.fromInt(0xFF5EEAD4),
+        0.50,
+      ),
     };
 
     canvas.saveContext();
@@ -399,29 +401,29 @@ abstract final class PdfBackgroundRenderer {
       summaryAlpha,
     ) = switch (surfaceBackground) {
       PageBackground.white => (
-          const PdfColor.fromInt(0xFF64748B),
-          0.62,
-          const PdfColor.fromInt(0xFFCBD5E1),
-          0.85,
-          const PdfColor.fromInt(0xFFCBD5E1),
-          0.58,
-        ),
+        const PdfColor.fromInt(0xFF64748B),
+        0.62,
+        const PdfColor.fromInt(0xFFCBD5E1),
+        0.85,
+        const PdfColor.fromInt(0xFFCBD5E1),
+        0.58,
+      ),
       PageBackground.cream => (
-          const PdfColor.fromInt(0xFF78716C),
-          0.58,
-          const PdfColor.fromInt(0xFFD6CEC0),
-          0.88,
-          const PdfColor.fromInt(0xFFD6CEC0),
-          0.62,
-        ),
+        const PdfColor.fromInt(0xFF78716C),
+        0.58,
+        const PdfColor.fromInt(0xFFD6CEC0),
+        0.88,
+        const PdfColor.fromInt(0xFFD6CEC0),
+        0.62,
+      ),
       PageBackground.dark => (
-          const PdfColor.fromInt(0xFF94A3B8),
-          0.48,
-          const PdfColor.fromInt(0xFF475569),
-          0.55,
-          const PdfColor.fromInt(0xFF475569),
-          0.38,
-        ),
+        const PdfColor.fromInt(0xFF94A3B8),
+        0.48,
+        const PdfColor.fromInt(0xFF475569),
+        0.55,
+        const PdfColor.fromInt(0xFF475569),
+        0.38,
+      ),
     };
 
     canvas.saveContext();
@@ -430,9 +432,7 @@ abstract final class PdfBackgroundRenderer {
     canvas.setGraphicState(PdfGraphicState(strokeOpacity: notesAlpha));
     canvas.setStrokeColor(notesColor);
     canvas.setLineWidth(0.65);
-    for (var y = headerY + lineSpacing;
-        y <= summaryY - 8.0;
-        y += lineSpacing) {
+    for (var y = headerY + lineSpacing; y <= summaryY - 8.0; y += lineSpacing) {
       final py = pdfY(y);
       canvas.moveTo(cueX, py);
       canvas.lineTo(width - sideMargin, py);
@@ -443,9 +443,11 @@ abstract final class PdfBackgroundRenderer {
     canvas.setGraphicState(PdfGraphicState(strokeOpacity: summaryAlpha));
     canvas.setStrokeColor(summaryColor);
     canvas.setLineWidth(0.65);
-    for (var y = summaryY + lineSpacing;
-        y <= height - bottomMargin;
-        y += lineSpacing) {
+    for (
+      var y = summaryY + lineSpacing;
+      y <= height - bottomMargin;
+      y += lineSpacing
+    ) {
       final py = pdfY(y);
       canvas.moveTo(sideMargin, py);
       canvas.lineTo(width - sideMargin, py);

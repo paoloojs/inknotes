@@ -33,10 +33,7 @@ class GeometryToolGlyph extends StatelessWidget {
 }
 
 class _GeometryToolGlyphPainter extends CustomPainter {
-  const _GeometryToolGlyphPainter({
-    required this.type,
-    required this.color,
-  });
+  const _GeometryToolGlyphPainter({required this.type, required this.color});
 
   final GeometryToolType type;
   final Color color;
@@ -68,7 +65,11 @@ class _GeometryToolGlyphPainter extends CustomPainter {
         for (var i = 1; i <= 4; i++) {
           final x = s * (0.08 + 0.84 * i / 5.0);
           final h = i.isEven ? s * 0.20 : s * 0.13;
-          canvas.drawLine(Offset(x, s * 0.28), Offset(x, s * 0.28 + h), tickPaint);
+          canvas.drawLine(
+            Offset(x, s * 0.28),
+            Offset(x, s * 0.28 + h),
+            tickPaint,
+          );
         }
       case GeometryToolType.setSquare45:
         final outer = Path()
@@ -482,9 +483,7 @@ class _GeometryActionPill extends StatelessWidget {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
                 color: fgPrimary,
-                fontFeatures: const <FontFeature>[
-                  FontFeature.tabularFigures(),
-                ],
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
               ),
             ),
           ),

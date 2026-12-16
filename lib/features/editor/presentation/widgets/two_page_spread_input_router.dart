@@ -108,18 +108,16 @@ class TwoPageSpreadInputRouter {
       page.addObjectUndoable(positioned);
       onSelectObject(positioned.id);
     };
-    bridge.onEraseGestureCompleted = ({
-      required bool didErase,
-      required bool wasForcedEraser,
-    }) {
-      if (wasForcedEraser) return;
-      final toolState = readToolState();
-      if (toolState.activeMode == EditorActiveMode.strokeEraser &&
-          toolState.eraserAutoDeselect) {
-        clearHoverCursor();
-        onReturnToPreviousWritingTool();
-      }
-    };
+    bridge.onEraseGestureCompleted =
+        ({required bool didErase, required bool wasForcedEraser}) {
+          if (wasForcedEraser) return;
+          final toolState = readToolState();
+          if (toolState.activeMode == EditorActiveMode.strokeEraser &&
+              toolState.eraserAutoDeselect) {
+            clearHoverCursor();
+            onReturnToPreviousWritingTool();
+          }
+        };
   }
 
   void _beginTouchInteraction() {
@@ -253,15 +251,17 @@ class TwoPageSpreadInputRouter {
         configuredAction: rawToolState.stylusSideButtonAction,
         readOnly: rawToolState.readOnlyMode,
       );
-      effectiveToolState =
-          _stylusSideButtonController.effectiveToolState(rawToolState);
+      effectiveToolState = _stylusSideButtonController.effectiveToolState(
+        rawToolState,
+      );
     } else {
       effectiveToolState = rawToolState;
     }
 
     // Desktop mouse pan: middle/right drag or Space+left drag.
     if (kind == PointerDeviceKind.mouse) {
-      final isMiddleOrRight = (event.buttons & kMiddleMouseButton) != 0 ||
+      final isMiddleOrRight =
+          (event.buttons & kMiddleMouseButton) != 0 ||
           (event.buttons & kSecondaryMouseButton) != 0;
       if (isMiddleOrRight || _isSpacePressed()) {
         _cancelPendingSpawn();
@@ -278,7 +278,8 @@ class TwoPageSpreadInputRouter {
     final targetSlot = camera.hitTestSpreadSlot(spreadPos, edgeSlop: edgeSlop);
 
     final rawSelectedId = readSelectedObjectId();
-    final hadSelectedObject = rawSelectedId != null &&
+    final hadSelectedObject =
+        rawSelectedId != null &&
         _notebook.pages.any((p) => p.objectById(rawSelectedId) != null);
     if (rawSelectedId != null && !hadSelectedObject) {
       onSelectObject(null);
@@ -379,7 +380,8 @@ class TwoPageSpreadInputRouter {
       _scrollAxisLocker.reset();
       _endTouchInteractionIfIdle();
       _activeGestureSlot = targetSlot;
-      final forceEraser = kind == PointerDeviceKind.invertedStylus ||
+      final forceEraser =
+          kind == PointerDeviceKind.invertedStylus ||
           _stylusSideButtonController.currentLatch ==
               StylusSideButtonAction.eraser;
       page.canvasController.startPointer(
@@ -477,7 +479,8 @@ class TwoPageSpreadInputRouter {
         _cancelPendingSpawn();
       } else if (_pendingSpawnPointerId == event.pointer &&
           _pendingSpawnStartLocalPos != null) {
-        final dist = (event.localPosition - _pendingSpawnStartLocalPos!).distance;
+        final dist =
+            (event.localPosition - _pendingSpawnStartLocalPos!).distance;
         if (dist >= _spawnTapSlopPx) {
           _cancelPendingSpawn();
         } else if (event.kind == PointerDeviceKind.touch) {
@@ -532,8 +535,9 @@ class TwoPageSpreadInputRouter {
       }
 
       if (_touchPointers.length >= 2) {
-        final otherEntry = _touchPointers.entries
-            .firstWhere((e) => e.key != event.pointer);
+        final otherEntry = _touchPointers.entries.firstWhere(
+          (e) => e.key != event.pointer,
+        );
         final otherPos = otherEntry.value;
 
         final prevCenter = (prevPos + otherPos) * 0.5;
@@ -543,8 +547,9 @@ class TwoPageSpreadInputRouter {
 
         _touchPointers[event.pointer] = nextPos;
 
-        final scaleDelta =
-            prevDist > 10.0 ? (nextDist / prevDist).clamp(0.85, 1.18) : 1.0;
+        final scaleDelta = prevDist > 10.0
+            ? (nextDist / prevDist).clamp(0.85, 1.18)
+            : 1.0;
         final toolState = readToolState();
         final projectedScale = camera.isZoomLocked
             ? camera.scale
@@ -653,7 +658,8 @@ class TwoPageSpreadInputRouter {
       final startLocal = _pendingSpawnStartLocalPos;
       _cancelPendingSpawn();
 
-      final movedTooFar = startLocal != null &&
+      final movedTooFar =
+          startLocal != null &&
           (event.localPosition - startLocal).distance >= _spawnTapSlopPx;
       if (!movedTooFar &&
           _touchPointers.isEmpty &&
@@ -760,7 +766,7 @@ class TwoPageSpreadInputRouter {
 
     final showPolylineHover =
         effectiveToolState.activeMode == EditorActiveMode.shape &&
-            effectiveToolState.selectedShapeKind == PresetShapeKind.polyline;
+        effectiveToolState.selectedShapeKind == PresetShapeKind.polyline;
     if (showPolylineHover) {
       _clearEraserHoverOnly();
       final spreadPos = camera.viewportToSpread(event.localPosition);
@@ -783,7 +789,7 @@ class TwoPageSpreadInputRouter {
 
     final showEraserHover =
         effectiveToolState.activeMode == EditorActiveMode.strokeEraser ||
-            event.kind == PointerDeviceKind.invertedStylus;
+        event.kind == PointerDeviceKind.invertedStylus;
     if (!showEraserHover) {
       _clearEraserHoverOnly();
       return;

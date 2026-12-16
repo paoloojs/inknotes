@@ -55,7 +55,8 @@ abstract final class NotebookPageOperations {
     PageStyle style,
     double width,
     double height,
-  }) buildBlankPage({
+  })
+  buildBlankPage({
     required List<EditorPageSession> pages,
     required int currentPageIndex,
     required PageStyle defaultStyle,
@@ -74,14 +75,15 @@ abstract final class NotebookPageOperations {
     final activePage = pages.isNotEmpty
         ? pages[currentPageIndex.clamp(0, pages.length - 1)]
         : null;
-    final baseStyle = style ??
+    final baseStyle =
+        style ??
         (template != null
             ? (activePage != null
-                ? activePage.style.copyWith(template: template)
-                : defaultStyle.copyWith(template: template))
+                  ? activePage.style.copyWith(template: template)
+                  : defaultStyle.copyWith(template: template))
             : (activePage == null
-                ? defaultStyle
-                : (activePage.hasPdf ? defaultStyle : activePage.style)));
+                  ? defaultStyle
+                  : (activePage.hasPdf ? defaultStyle : activePage.style)));
 
     final EditorPageSession? referencePage;
     if (pages.isEmpty) {
@@ -97,12 +99,14 @@ abstract final class NotebookPageOperations {
       referencePage = pages.last;
     }
 
-    final inheritedW = (referencePage != null &&
+    final inheritedW =
+        (referencePage != null &&
             referencePage.visualWidth.isFinite &&
             referencePage.visualWidth > 0)
         ? referencePage.visualWidth
         : defaultWidth;
-    final inheritedH = (referencePage != null &&
+    final inheritedH =
+        (referencePage != null &&
             referencePage.visualHeight.isFinite &&
             referencePage.visualHeight > 0)
         ? referencePage.visualHeight
@@ -111,11 +115,12 @@ abstract final class NotebookPageOperations {
     final pageId = uuid.v4();
     final pageW = width ?? inheritedW;
     final pageH = height ?? inheritedH;
-    final targetIndex = (insertIndex ??
-            (pages.isEmpty
-                ? 0
-                : (afterCurrent ? currentPageIndex + 1 : pages.length)))
-        .clamp(0, pages.length);
+    final targetIndex =
+        (insertIndex ??
+                (pages.isEmpty
+                    ? 0
+                    : (afterCurrent ? currentPageIndex + 1 : pages.length)))
+            .clamp(0, pages.length);
 
     final newPage = EditorPageSession(
       id: pageId,
@@ -142,7 +147,8 @@ abstract final class NotebookPageOperations {
     List<Stroke> copiedStrokes,
     bool wasUnhydrated,
     int insertIndex,
-  }) clonePageSession({
+  })
+  clonePageSession({
     required EditorPageSession source,
     required int sourceIndex,
     required bool isPersistent,
@@ -223,10 +229,7 @@ abstract final class NotebookPageOperations {
         );
         hydration.runWhileHydrating(copy.id, () {
           copy.isHydrated = false;
-          copy.hydrateFromStorage(
-            strokes: finalStrokes,
-            sidecar: finalSidecar,
-          );
+          copy.hydrateFromStorage(strokes: finalStrokes, sidecar: finalSidecar);
         });
       }
     }

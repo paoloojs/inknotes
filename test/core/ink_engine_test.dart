@@ -38,7 +38,8 @@ void main() {
 
       expect(outputs.length, greaterThan(10));
       // Average deviation from y=50 should be strictly smaller than raw jitter (1.5).
-      final avgDev = outputs
+      final avgDev =
+          outputs
               .skip(3)
               .map((p) => (p.y - 50.0).abs())
               .reduce((a, b) => a + b) /
@@ -62,9 +63,7 @@ void main() {
       expect(p2.pressure, greaterThan(p1.pressure));
     });
 
-    test(
-        'bypasses One-Euro at 0% with 0.45px micro-jitter gate, ramps cutoff gently at low streamline, and caps at 0.45',
-        () {
+    test('bypasses One-Euro at 0% with 0.45px micro-jitter gate, ramps cutoff gently at low streamline, and caps at 0.45', () {
       const rawStyle = StrokeStyle(
         toolType: InkToolType.fountainPen,
         colorArgb: 0xFF1A1D24,
@@ -81,13 +80,23 @@ void main() {
       )!;
       // Sub-pixel micro-jitter (< 0.45 px) is discarded on the zero-lag path.
       final microJitter = rawFilter.push(
-        const StrokePoint(x: 10.2, y: 20.2, pressure: 0.5, timestampMicros: 8333),
+        const StrokePoint(
+          x: 10.2,
+          y: 20.2,
+          pressure: 0.5,
+          timestampMicros: 8333,
+        ),
       );
       expect(microJitter, isNull);
 
       // Moves >= 0.45 px are accepted with exact untouched raw coordinates.
       final sample2 = rawFilter.push(
-        const StrokePoint(x: 10.5, y: 20.2, pressure: 0.5, timestampMicros: 16666),
+        const StrokePoint(
+          x: 10.5,
+          y: 20.2,
+          pressure: 0.5,
+          timestampMicros: 16666,
+        ),
       )!;
       expect(sample1.x, equals(10.0));
       expect(sample1.y, equals(20.0));
@@ -103,7 +112,10 @@ void main() {
       );
       expect(low5Filter.activeMinCutoff, greaterThan(15.0));
       expect(low20Filter.activeMinCutoff, greaterThan(10.0));
-      expect(low5Filter.activeMinCutoff, greaterThan(low20Filter.activeMinCutoff));
+      expect(
+        low5Filter.activeMinCutoff,
+        greaterThan(low20Filter.activeMinCutoff),
+      );
 
       const maxStyle = StrokeStyle(
         toolType: InkToolType.brushPen,
@@ -132,76 +144,91 @@ void main() {
     });
 
     test('produces dot outline for single tap', () {
-      final outline = StrokeOutlineBuilder.build(
-        const [StrokePoint(x: 50, y: 50, pressure: 0.6)],
-        penStyle,
-      );
+      final outline = StrokeOutlineBuilder.build(const [
+        StrokePoint(x: 50, y: 50, pressure: 0.6),
+      ], penStyle);
       expect(outline.isDot, isTrue);
       expect(outline.dotCenter, const Vec2(50, 50));
       expect(outline.dotRadius, greaterThan(0));
     });
 
     test('highlighter produces centerline without filled polygon', () {
-      final outline = StrokeOutlineBuilder.build(
-        const [
-          StrokePoint(x: 0, y: 0),
-          StrokePoint(x: 50, y: 0),
-          StrokePoint(x: 100, y: 10),
-        ],
-        highlighterStyle,
-      );
+      final outline = StrokeOutlineBuilder.build(const [
+        StrokePoint(x: 0, y: 0),
+        StrokePoint(x: 50, y: 0),
+        StrokePoint(x: 100, y: 10),
+      ], highlighterStyle);
       expect(outline.polygon, isEmpty);
       expect(outline.centerline.length, greaterThanOrEqualTo(3));
     });
 
-    test('tight curve loop receives >= 5 subpoints per segment without flattening', () {
-      // Simulate a tiny cursive "e" eyelet (6 raw points over ~10x10 pt).
-      final eyelet = <StrokePoint>[
-        const StrokePoint(x: 0, y: 8),
-        const StrokePoint(x: 6, y: 4),
-        const StrokePoint(x: 8, y: 0),
-        const StrokePoint(x: 3, y: 0),
-        const StrokePoint(x: 1, y: 6),
-        const StrokePoint(x: 9, y: 10),
-      ];
-      final smoothed = StrokeSmoother.smooth(eyelet, smoothing: 0.35);
-      // 5 segments * >= 5 subpoints = at least 26 points.
-      expect(smoothed.length, greaterThanOrEqualTo(26));
-    });
-
-    test('small circle preserves roundness with zero inward shrinking/flattening', () {
-      const center = Vec2(100, 100);
-      const radius = 6.0;
-      const sampleCount = 12;
-      final circle = <StrokePoint>[
-        for (var i = 0; i <= sampleCount; i++)
-          StrokePoint(
-            x: center.x + math.cos(2 * math.pi * i / sampleCount) * radius,
-            y: center.y + math.sin(2 * math.pi * i / sampleCount) * radius,
-            pressure: 0.5,
-            timestampMicros: i * 8000,
-          ),
-      ];
-
-      final smoothed = StrokeSmoother.smooth(circle, smoothing: 0.35);
-      // Every interpolated point around the small circle should stay close to r=6.0
-      // (no inward squishing or flattened chords).
-      for (final p in smoothed) {
-        final dist = p.position.distanceTo(center);
-        expect(dist, greaterThan(radius * 0.94));
-        expect(dist, lessThan(radius * 1.06));
-      }
-    });
+    test(
+      'tight curve loop receives >= 5 subpoints per segment without flattening',
+      () {
+        // Simulate a tiny cursive "e" eyelet (6 raw points over ~10x10 pt).
+        final eyelet = <StrokePoint>[
+          const StrokePoint(x: 0, y: 8),
+          const StrokePoint(x: 6, y: 4),
+          const StrokePoint(x: 8, y: 0),
+          const StrokePoint(x: 3, y: 0),
+          const StrokePoint(x: 1, y: 6),
+          const StrokePoint(x: 9, y: 10),
+        ];
+        final smoothed = StrokeSmoother.smooth(eyelet, smoothing: 0.35);
+        // 5 segments * >= 5 subpoints = at least 26 points.
+        expect(smoothed.length, greaterThanOrEqualTo(26));
+      },
+    );
 
     test(
-        'spatial [0.2, 0.6, 0.2] pass attenuates alternating micro-jitter while keeping endpoints & pressure intact',
-        () {
+      'small circle preserves roundness with zero inward shrinking/flattening',
+      () {
+        const center = Vec2(100, 100);
+        const radius = 6.0;
+        const sampleCount = 12;
+        final circle = <StrokePoint>[
+          for (var i = 0; i <= sampleCount; i++)
+            StrokePoint(
+              x: center.x + math.cos(2 * math.pi * i / sampleCount) * radius,
+              y: center.y + math.sin(2 * math.pi * i / sampleCount) * radius,
+              pressure: 0.5,
+              timestampMicros: i * 8000,
+            ),
+        ];
+
+        final smoothed = StrokeSmoother.smooth(circle, smoothing: 0.35);
+        // Every interpolated point around the small circle should stay close to r=6.0
+        // (no inward squishing or flattened chords).
+        for (final p in smoothed) {
+          final dist = p.position.distanceTo(center);
+          expect(dist, greaterThan(radius * 0.94));
+          expect(dist, lessThan(radius * 1.06));
+        }
+      },
+    );
+
+    test('spatial [0.2, 0.6, 0.2] pass attenuates alternating micro-jitter while keeping endpoints & pressure intact', () {
       final raw = <StrokePoint>[
         const StrokePoint(x: 0, y: 50.0, pressure: 0.20, timestampMicros: 0),
         const StrokePoint(x: 4, y: 51.0, pressure: 0.45, timestampMicros: 8000),
-        const StrokePoint(x: 8, y: 49.0, pressure: 0.80, timestampMicros: 16000),
-        const StrokePoint(x: 12, y: 51.0, pressure: 0.60, timestampMicros: 24000),
-        const StrokePoint(x: 16, y: 50.0, pressure: 0.30, timestampMicros: 32000),
+        const StrokePoint(
+          x: 8,
+          y: 49.0,
+          pressure: 0.80,
+          timestampMicros: 16000,
+        ),
+        const StrokePoint(
+          x: 12,
+          y: 51.0,
+          pressure: 0.60,
+          timestampMicros: 24000,
+        ),
+        const StrokePoint(
+          x: 16,
+          y: 50.0,
+          pressure: 0.30,
+          timestampMicros: 32000,
+        ),
       ];
 
       final smoothed = StrokeSmoother.smooth(raw, smoothing: 0.35);
@@ -248,46 +275,50 @@ void main() {
       pressureSensitivity: 0.70,
     );
 
-    test('ballpoint stays clean & uniform (~0.10 thinning) regardless of speed',
-        () {
-      final rLow = PressureMapper.radiusFor(pressure: 0.0, style: ballpoint);
-      final rHigh = PressureMapper.radiusFor(pressure: 1.0, style: ballpoint);
-      final rFast = PressureMapper.radiusFor(
-        pressure: 0.5,
-        velocity: 1200,
-        style: ballpoint,
-      );
-      final rSlow = PressureMapper.radiusFor(
-        pressure: 0.5,
-        velocity: 0,
-        style: ballpoint,
-      );
-      expect(rLow, greaterThanOrEqualTo(2.0 * 0.88 - 1e-4));
-      expect(rHigh, lessThanOrEqualTo(2.0 * 1.08 + 1e-4));
-      expect(rHigh / rLow, lessThan(1.25));
-      expect(rFast, closeTo(rSlow, 1e-4));
-    });
+    test(
+      'ballpoint stays clean & uniform (~0.10 thinning) regardless of speed',
+      () {
+        final rLow = PressureMapper.radiusFor(pressure: 0.0, style: ballpoint);
+        final rHigh = PressureMapper.radiusFor(pressure: 1.0, style: ballpoint);
+        final rFast = PressureMapper.radiusFor(
+          pressure: 0.5,
+          velocity: 1200,
+          style: ballpoint,
+        );
+        final rSlow = PressureMapper.radiusFor(
+          pressure: 0.5,
+          velocity: 0,
+          style: ballpoint,
+        );
+        expect(rLow, greaterThanOrEqualTo(2.0 * 0.88 - 1e-4));
+        expect(rHigh, lessThanOrEqualTo(2.0 * 1.08 + 1e-4));
+        expect(rHigh / rLow, lessThan(1.25));
+        expect(rFast, closeTo(rSlow, 1e-4));
+      },
+    );
 
-    test('fountain pen responds smoothly to pressure and thins with velocity',
-        () {
-      final rSlow = PressureMapper.radiusFor(
-        pressure: 0.8,
-        velocity: 0,
-        style: fountain,
-      );
-      final rFast = PressureMapper.radiusFor(
-        pressure: 0.8,
-        velocity: 1200,
-        style: fountain,
-      );
-      final rLight = PressureMapper.radiusFor(
-        pressure: 0.1,
-        velocity: 0,
-        style: fountain,
-      );
-      expect(rFast, lessThan(rSlow));
-      expect(rSlow / rLight, greaterThan(1.6));
-    });
+    test(
+      'fountain pen responds smoothly to pressure and thins with velocity',
+      () {
+        final rSlow = PressureMapper.radiusFor(
+          pressure: 0.8,
+          velocity: 0,
+          style: fountain,
+        );
+        final rFast = PressureMapper.radiusFor(
+          pressure: 0.8,
+          velocity: 1200,
+          style: fountain,
+        );
+        final rLight = PressureMapper.radiusFor(
+          pressure: 0.1,
+          velocity: 0,
+          style: fountain,
+        );
+        expect(rFast, lessThan(rSlow));
+        expect(rSlow / rLight, greaterThan(1.6));
+      },
+    );
 
     test('brush pen has wide calligraphic excursion scaled by sensitivity', () {
       final rMin = PressureMapper.radiusFor(pressure: 0.0, style: brush);
@@ -310,19 +341,41 @@ void main() {
       expect(rMax / rMin, inInclusiveRange(1.2, 2.0));
     });
 
-    test('constant-pressure tablet falls back to velocity thinning in outline',
-        () {
-      final constantPts = <StrokePoint>[
-        const StrokePoint(x: 0, y: 50, pressure: 0.5, timestampMicros: 0),
-        const StrokePoint(x: 15, y: 50, pressure: 0.5, timestampMicros: 20000),
-        const StrokePoint(x: 90, y: 55, pressure: 0.5, timestampMicros: 36000),
-        const StrokePoint(x: 190, y: 50, pressure: 0.5, timestampMicros: 52000),
-        const StrokePoint(x: 205, y: 50, pressure: 0.5, timestampMicros: 80000),
-      ];
-      final outline = StrokeOutlineBuilder.build(constantPts, fountain);
-      expect(outline.isDot, isFalse);
-      expect(outline.polygon.length, greaterThan(20));
-    });
+    test(
+      'constant-pressure tablet falls back to velocity thinning in outline',
+      () {
+        final constantPts = <StrokePoint>[
+          const StrokePoint(x: 0, y: 50, pressure: 0.5, timestampMicros: 0),
+          const StrokePoint(
+            x: 15,
+            y: 50,
+            pressure: 0.5,
+            timestampMicros: 20000,
+          ),
+          const StrokePoint(
+            x: 90,
+            y: 55,
+            pressure: 0.5,
+            timestampMicros: 36000,
+          ),
+          const StrokePoint(
+            x: 190,
+            y: 50,
+            pressure: 0.5,
+            timestampMicros: 52000,
+          ),
+          const StrokePoint(
+            x: 205,
+            y: 50,
+            pressure: 0.5,
+            timestampMicros: 80000,
+          ),
+        ];
+        final outline = StrokeOutlineBuilder.build(constantPts, fountain);
+        expect(outline.isDot, isFalse);
+        expect(outline.polygon.length, greaterThan(20));
+      },
+    );
   });
 
   group('PointDecimator (RDP)', () {
@@ -351,10 +404,7 @@ void main() {
       final verticalStroke = Stroke(
         id: 's1',
         style: penStyle,
-        points: const [
-          StrokePoint(x: 100, y: 20),
-          StrokePoint(x: 100, y: 200),
-        ],
+        points: const [StrokePoint(x: 100, y: 20), StrokePoint(x: 100, y: 200)],
       );
       doc.addStroke(verticalStroke);
 
@@ -425,117 +475,132 @@ void main() {
       expect(sel.strokeIds, equals(['inside']));
 
       doc.transformStrokes(sel.strokeIds, Transform2D.translation(100, 50));
-      expect(doc.strokeById('inside')!.points.first.position, const Vec2(150, 100));
+      expect(
+        doc.strokeById('inside')!.points.first.position,
+        const Vec2(150, 100),
+      );
 
       expect(doc.undo(), isTrue);
-      expect(doc.strokeById('inside')!.points.first.position, const Vec2(50, 50));
+      expect(
+        doc.strokeById('inside')!.points.first.position,
+        const Vec2(50, 50),
+      );
 
       expect(doc.redo(), isTrue);
-      expect(doc.strokeById('inside')!.points.first.position, const Vec2(150, 100));
-    });
-
-    test('InkCommandStack enforces default maxHistory cap (120) and drops oldest', () {
-      final stack = InkCommandStack();
-      expect(InkCommandStack.defaultMaxHistory, 120);
-      expect(stack.maxHistory, 120);
-
-      final doc = PageInkDocument(history: stack);
-      const totalStrokes = 150;
-      for (var i = 0; i < totalStrokes; i++) {
-        doc.addStroke(
-          Stroke(
-            id: 's_$i',
-            style: penStyle,
-            points: [
-              StrokePoint(x: i.toDouble(), y: 10),
-              StrokePoint(x: i.toDouble() + 5, y: 15),
-            ],
-          ),
-        );
-      }
-
-      expect(doc.strokeCount, totalStrokes);
-      expect(stack.undoLength, 120);
-      expect(stack.redoLength, 0);
-
-      // Undoing all 120 retained commands reverts s_30..s_149, leaving oldest
-      // 30 evicted strokes (s_0..s_29) permanently committed.
-      var undone = 0;
-      while (doc.undo()) {
-        undone++;
-      }
-      expect(undone, 120);
-      expect(doc.canUndo, isFalse);
-      expect(doc.strokeCount, 30);
-      expect(doc.strokeById('s_0'), isNotNull);
-      expect(doc.strokeById('s_29'), isNotNull);
-      expect(doc.strokeById('s_30'), isNull);
-      expect(stack.redoLength, 120);
-
-      // Redoing all 120 commands restores every stroke cleanly and stays capped.
-      var redone = 0;
-      while (doc.redo()) {
-        redone++;
-      }
-      expect(redone, 120);
-      expect(doc.canRedo, isFalse);
-      expect(doc.strokeCount, totalStrokes);
-      expect(stack.undoLength, 120);
-      expect(doc.strokeById('s_149'), isNotNull);
-    });
-
-    test('InkCommandStack validates maxHistory >= 1 and enforces custom cap', () {
-      expect(() => InkCommandStack(maxHistory: 0), throwsArgumentError);
-      expect(() => InkCommandStack(maxHistory: -5), throwsArgumentError);
-
-      final stack = InkCommandStack(maxHistory: 4);
-      final doc = PageInkDocument(history: stack);
-
-      for (var i = 0; i < 6; i++) {
-        doc.addStroke(
-          Stroke(
-            id: 'c_$i',
-            style: penStyle,
-            points: [StrokePoint(x: i * 10.0, y: 0)],
-          ),
-        );
-      }
-      expect(stack.undoLength, 4);
-
-      // pushApplied also respects the cap and drops the oldest entry.
-      var customCounter = 0;
-      stack.pushApplied(
-        CustomActionCommand(
-          onApply: () => customCounter++,
-          onRevert: () => customCounter--,
-        ),
+      expect(
+        doc.strokeById('inside')!.points.first.position,
+        const Vec2(150, 100),
       );
-      expect(stack.undoLength, 4);
-
-      // Undo the custom command, then the 3 newest strokes (c_5, c_4, c_3).
-      expect(doc.undo(), isTrue);
-      expect(customCounter, -1);
-      expect(doc.undo(), isTrue);
-      expect(doc.strokeById('c_5'), isNull);
-      expect(doc.undo(), isTrue);
-      expect(doc.strokeById('c_4'), isNull);
-      expect(doc.undo(), isTrue);
-      expect(doc.strokeById('c_3'), isNull);
-      expect(doc.undo(), isFalse);
-      // Evicted c_0, c_1, c_2 remain untouched.
-      expect(doc.strokeById('c_0'), isNotNull);
-      expect(doc.strokeById('c_1'), isNotNull);
-      expect(doc.strokeById('c_2'), isNotNull);
-
-      // Redo brings all 4 back in order.
-      for (var i = 0; i < 4; i++) {
-        expect(doc.redo(), isTrue);
-      }
-      expect(doc.redo(), isFalse);
-      expect(stack.undoLength, 4);
-      expect(customCounter, 0);
-      expect(doc.strokeById('c_5'), isNotNull);
     });
+
+    test(
+      'InkCommandStack enforces default maxHistory cap (120) and drops oldest',
+      () {
+        final stack = InkCommandStack();
+        expect(InkCommandStack.defaultMaxHistory, 120);
+        expect(stack.maxHistory, 120);
+
+        final doc = PageInkDocument(history: stack);
+        const totalStrokes = 150;
+        for (var i = 0; i < totalStrokes; i++) {
+          doc.addStroke(
+            Stroke(
+              id: 's_$i',
+              style: penStyle,
+              points: [
+                StrokePoint(x: i.toDouble(), y: 10),
+                StrokePoint(x: i.toDouble() + 5, y: 15),
+              ],
+            ),
+          );
+        }
+
+        expect(doc.strokeCount, totalStrokes);
+        expect(stack.undoLength, 120);
+        expect(stack.redoLength, 0);
+
+        // Undoing all 120 retained commands reverts s_30..s_149, leaving oldest
+        // 30 evicted strokes (s_0..s_29) permanently committed.
+        var undone = 0;
+        while (doc.undo()) {
+          undone++;
+        }
+        expect(undone, 120);
+        expect(doc.canUndo, isFalse);
+        expect(doc.strokeCount, 30);
+        expect(doc.strokeById('s_0'), isNotNull);
+        expect(doc.strokeById('s_29'), isNotNull);
+        expect(doc.strokeById('s_30'), isNull);
+        expect(stack.redoLength, 120);
+
+        // Redoing all 120 commands restores every stroke cleanly and stays capped.
+        var redone = 0;
+        while (doc.redo()) {
+          redone++;
+        }
+        expect(redone, 120);
+        expect(doc.canRedo, isFalse);
+        expect(doc.strokeCount, totalStrokes);
+        expect(stack.undoLength, 120);
+        expect(doc.strokeById('s_149'), isNotNull);
+      },
+    );
+
+    test(
+      'InkCommandStack validates maxHistory >= 1 and enforces custom cap',
+      () {
+        expect(() => InkCommandStack(maxHistory: 0), throwsArgumentError);
+        expect(() => InkCommandStack(maxHistory: -5), throwsArgumentError);
+
+        final stack = InkCommandStack(maxHistory: 4);
+        final doc = PageInkDocument(history: stack);
+
+        for (var i = 0; i < 6; i++) {
+          doc.addStroke(
+            Stroke(
+              id: 'c_$i',
+              style: penStyle,
+              points: [StrokePoint(x: i * 10.0, y: 0)],
+            ),
+          );
+        }
+        expect(stack.undoLength, 4);
+
+        // pushApplied also respects the cap and drops the oldest entry.
+        var customCounter = 0;
+        stack.pushApplied(
+          CustomActionCommand(
+            onApply: () => customCounter++,
+            onRevert: () => customCounter--,
+          ),
+        );
+        expect(stack.undoLength, 4);
+
+        // Undo the custom command, then the 3 newest strokes (c_5, c_4, c_3).
+        expect(doc.undo(), isTrue);
+        expect(customCounter, -1);
+        expect(doc.undo(), isTrue);
+        expect(doc.strokeById('c_5'), isNull);
+        expect(doc.undo(), isTrue);
+        expect(doc.strokeById('c_4'), isNull);
+        expect(doc.undo(), isTrue);
+        expect(doc.strokeById('c_3'), isNull);
+        expect(doc.undo(), isFalse);
+        // Evicted c_0, c_1, c_2 remain untouched.
+        expect(doc.strokeById('c_0'), isNotNull);
+        expect(doc.strokeById('c_1'), isNotNull);
+        expect(doc.strokeById('c_2'), isNotNull);
+
+        // Redo brings all 4 back in order.
+        for (var i = 0; i < 4; i++) {
+          expect(doc.redo(), isTrue);
+        }
+        expect(doc.redo(), isFalse);
+        expect(stack.undoLength, 4);
+        expect(customCounter, 0);
+        expect(doc.strokeById('c_5'), isNotNull);
+      },
+    );
   });
 
   group('InkBinaryCodec', () {
@@ -546,7 +611,13 @@ void main() {
           style: penStyle,
           zIndex: 7,
           points: const [
-            StrokePoint(x: 12.5, y: 34.25, pressure: 0.75, tiltX: 0.1, tiltY: 0.2),
+            StrokePoint(
+              x: 12.5,
+              y: 34.25,
+              pressure: 0.75,
+              tiltX: 0.1,
+              tiltY: 0.2,
+            ),
             StrokePoint(x: 88.0, y: 120.5, pressure: 0.42),
           ],
         ),
@@ -563,55 +634,64 @@ void main() {
       expect(decoded.first.points.first.pressure, closeTo(0.75, 1e-4));
     });
 
-    test('round-trips v2 adaptive colorFollowsTheme and dashed/dotted lineType', () {
-      const dashedAdaptive = StrokeStyle(
-        toolType: InkToolType.ballpoint,
-        colorArgb: 0xFF1A1D24,
-        baseWidth: 2.5,
-        colorFollowsTheme: true,
-        lineType: StrokeLineType.dashed,
-      );
-      const dottedFixed = StrokeStyle(
-        toolType: InkToolType.fountainPen,
-        colorArgb: 0xFFDC2626,
-        baseWidth: 3.2,
-        colorFollowsTheme: false,
-        lineType: StrokeLineType.dotted,
-      );
+    test(
+      'round-trips v2 adaptive colorFollowsTheme and dashed/dotted lineType',
+      () {
+        const dashedAdaptive = StrokeStyle(
+          toolType: InkToolType.ballpoint,
+          colorArgb: 0xFF1A1D24,
+          baseWidth: 2.5,
+          colorFollowsTheme: true,
+          lineType: StrokeLineType.dashed,
+        );
+        const dottedFixed = StrokeStyle(
+          toolType: InkToolType.fountainPen,
+          colorArgb: 0xFFDC2626,
+          baseWidth: 3.2,
+          colorFollowsTheme: false,
+          lineType: StrokeLineType.dotted,
+        );
 
-      final bytes = InkBinaryCodec.encode([
-        Stroke(
-          id: 's-dashed',
-          style: dashedAdaptive,
-          points: const [StrokePoint(x: 10, y: 20), StrokePoint(x: 90, y: 20)],
-        ),
-        Stroke(
-          id: 's-dotted',
-          style: dottedFixed,
-          zIndex: 2,
-          points: const [StrokePoint(x: 10, y: 40), StrokePoint(x: 90, y: 40)],
-        ),
-      ]);
+        final bytes = InkBinaryCodec.encode([
+          Stroke(
+            id: 's-dashed',
+            style: dashedAdaptive,
+            points: const [
+              StrokePoint(x: 10, y: 20),
+              StrokePoint(x: 90, y: 20),
+            ],
+          ),
+          Stroke(
+            id: 's-dotted',
+            style: dottedFixed,
+            zIndex: 2,
+            points: const [
+              StrokePoint(x: 10, y: 40),
+              StrokePoint(x: 90, y: 40),
+            ],
+          ),
+        ]);
 
-      final decoded = InkBinaryCodec.decode(bytes);
-      expect(decoded.length, 2);
-      expect(decoded[0].style.colorFollowsTheme, isTrue);
-      expect(decoded[0].style.lineType, StrokeLineType.dashed);
-      expect(
-        decoded[0].style.resolvedColorArgb(isDarkBackground: true),
-        0xFFF1F5F9,
-      );
-      expect(
-        decoded[0].style.resolvedColorArgb(isDarkBackground: false),
-        0xFF1A1D24,
-      );
-      expect(decoded[1].style.colorFollowsTheme, isFalse);
-      expect(decoded[1].style.lineType, StrokeLineType.dotted);
-      expect(
-        decoded[1].style.resolvedColorArgb(isDarkBackground: true),
-        0xFFDC2626,
-      );
-    });
+        final decoded = InkBinaryCodec.decode(bytes);
+        expect(decoded.length, 2);
+        expect(decoded[0].style.colorFollowsTheme, isTrue);
+        expect(decoded[0].style.lineType, StrokeLineType.dashed);
+        expect(
+          decoded[0].style.resolvedColorArgb(isDarkBackground: true),
+          0xFFF1F5F9,
+        );
+        expect(
+          decoded[0].style.resolvedColorArgb(isDarkBackground: false),
+          0xFF1A1D24,
+        );
+        expect(decoded[1].style.colorFollowsTheme, isFalse);
+        expect(decoded[1].style.lineType, StrokeLineType.dotted);
+        expect(
+          decoded[1].style.resolvedColorArgb(isDarkBackground: true),
+          0xFFDC2626,
+        );
+      },
+    );
 
     test('round-trips v3 pencil toolType and pressureSensitivity', () {
       const pencilStyle = StrokeStyle(
@@ -683,49 +763,51 @@ void main() {
       expect(hitIds, equals(['target-stroke']));
     });
 
-    test('detects scribble over preset shape targets (square, circle, arrow)',
-        () {
-      final scribble = <StrokePoint>[
-        const StrokePoint(x: 50, y: 88, timestampMicros: 0),
-        const StrokePoint(x: 80, y: 92, timestampMicros: 8000),
-        const StrokePoint(x: 110, y: 96, timestampMicros: 16000),
-        const StrokePoint(x: 140, y: 98, timestampMicros: 24000),
-        const StrokePoint(x: 110, y: 102, timestampMicros: 32000),
-        const StrokePoint(x: 80, y: 104, timestampMicros: 40000),
-        const StrokePoint(x: 52, y: 106, timestampMicros: 48000),
-        const StrokePoint(x: 82, y: 108, timestampMicros: 56000),
-        const StrokePoint(x: 112, y: 110, timestampMicros: 64000),
-        const StrokePoint(x: 142, y: 112, timestampMicros: 72000),
-        const StrokePoint(x: 110, y: 114, timestampMicros: 80000),
-        const StrokePoint(x: 60, y: 116, timestampMicros: 88000),
-        const StrokePoint(x: 100, y: 118, timestampMicros: 96000),
-        const StrokePoint(x: 140, y: 120, timestampMicros: 104000),
-      ];
+    test(
+      'detects scribble over preset shape targets (square, circle, arrow)',
+      () {
+        final scribble = <StrokePoint>[
+          const StrokePoint(x: 50, y: 88, timestampMicros: 0),
+          const StrokePoint(x: 80, y: 92, timestampMicros: 8000),
+          const StrokePoint(x: 110, y: 96, timestampMicros: 16000),
+          const StrokePoint(x: 140, y: 98, timestampMicros: 24000),
+          const StrokePoint(x: 110, y: 102, timestampMicros: 32000),
+          const StrokePoint(x: 80, y: 104, timestampMicros: 40000),
+          const StrokePoint(x: 52, y: 106, timestampMicros: 48000),
+          const StrokePoint(x: 82, y: 108, timestampMicros: 56000),
+          const StrokePoint(x: 112, y: 110, timestampMicros: 64000),
+          const StrokePoint(x: 142, y: 112, timestampMicros: 72000),
+          const StrokePoint(x: 110, y: 114, timestampMicros: 80000),
+          const StrokePoint(x: 60, y: 116, timestampMicros: 88000),
+          const StrokePoint(x: 100, y: 118, timestampMicros: 96000),
+          const StrokePoint(x: 140, y: 120, timestampMicros: 104000),
+        ];
 
-      const targets = <ScribbleShapeTarget>[
-        ScribbleShapeTarget(
-          id: 'shape-hit',
-          bounds: Rect2D(60, 70, 150, 140),
-          segments: <(Vec2, Vec2)>[
-            (Vec2(60, 70), Vec2(150, 70)),
-            (Vec2(150, 70), Vec2(150, 140)),
-            (Vec2(150, 140), Vec2(60, 140)),
-            (Vec2(60, 140), Vec2(60, 70)),
-          ],
-        ),
-        ScribbleShapeTarget(
-          id: 'shape-far',
-          bounds: Rect2D(400, 400, 480, 480),
-          isEllipse: true,
-        ),
-      ];
+        const targets = <ScribbleShapeTarget>[
+          ScribbleShapeTarget(
+            id: 'shape-hit',
+            bounds: Rect2D(60, 70, 150, 140),
+            segments: <(Vec2, Vec2)>[
+              (Vec2(60, 70), Vec2(150, 70)),
+              (Vec2(150, 70), Vec2(150, 140)),
+              (Vec2(150, 140), Vec2(60, 140)),
+              (Vec2(60, 140), Vec2(60, 70)),
+            ],
+          ),
+          ScribbleShapeTarget(
+            id: 'shape-far',
+            bounds: Rect2D(400, 400, 480, 480),
+            isEllipse: true,
+          ),
+        ];
 
-      final hitShapeIds = ScribbleDetector.detectErasedShapeIds(
-        points: scribble,
-        shapes: targets,
-      );
-      expect(hitShapeIds, equals(['shape-hit']));
-    });
+        final hitShapeIds = ScribbleDetector.detectErasedShapeIds(
+          points: scribble,
+          shapes: targets,
+        );
+        expect(hitShapeIds, equals(['shape-hit']));
+      },
+    );
 
     test('rejects normal horizontal writing and closed circles', () {
       final normalLine = <StrokePoint>[
@@ -755,11 +837,7 @@ void main() {
       // Slightly tilted (~3 deg) horizontal line -> snaps to exact 0 deg.
       final pts = <StrokePoint>[
         for (var i = 0; i <= 16; i++)
-          StrokePoint(
-            x: 50.0 + i * 10.0,
-            y: 100.0 + i * 0.5,
-            pressure: 0.5,
-          ),
+          StrokePoint(x: 50.0 + i * 10.0, y: 100.0 + i * 0.5, pressure: 0.5),
       ];
       final recognized = HoldToShapeRecognizer.recognize(pts);
       expect(recognized, isNotNull);
@@ -768,7 +846,10 @@ void main() {
 
       // Adjust handle to ~44 degrees -> snaps to exact 45 degrees.
       final diag = recognized.adjustedTo(const Vec2(150, 198));
-      expect((diag.handle.x - diag.anchor.x), closeTo(diag.handle.y - diag.anchor.y, 0.5));
+      expect(
+        (diag.handle.x - diag.anchor.x),
+        closeTo(diag.handle.y - diag.anchor.y, 0.5),
+      );
       expect(diag.toStrokePoints().length, greaterThan(10));
     });
 
@@ -804,7 +885,9 @@ void main() {
           final b = verts[(i + 1) % verts.length];
           for (var s = 0; s < 10; s++) {
             final t = s / 10.0;
-            out.add(StrokePoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t));
+            out.add(
+              StrokePoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t),
+            );
           }
         }
         out.add(StrokePoint(x: verts.first.x, y: verts.first.y));
@@ -839,8 +922,7 @@ void main() {
       expect(rect?.kind, RecognizedShapeKind.rectangle);
     });
 
-    test('rectangles always enforce exact 90° corners, +-15° axis snap, and square snap',
-        () {
+    test('rectangles always enforce exact 90° corners, +-15° axis snap, and square snap', () {
       List<StrokePoint> tracePoly(List<Vec2> verts) {
         final out = <StrokePoint>[];
         for (var i = 0; i < verts.length; i++) {
@@ -857,7 +939,9 @@ void main() {
             );
           }
         }
-        out.add(StrokePoint(x: verts.first.x, y: verts.first.y, pressure: 0.15));
+        out.add(
+          StrokePoint(x: verts.first.x, y: verts.first.y, pressure: 0.15),
+        );
         return out;
       }
 
@@ -881,16 +965,11 @@ void main() {
       // 2. Rotated (~30 deg) rectangle -> exact 90-degree corners preserved.
       const rad = 30.0 * math.pi / 180.0;
       Vec2 rot(double x, double y) => Vec2(
-            200 + x * math.cos(rad) - y * math.sin(rad),
-            200 + x * math.sin(rad) + y * math.cos(rad),
-          );
+        200 + x * math.cos(rad) - y * math.sin(rad),
+        200 + x * math.sin(rad) + y * math.cos(rad),
+      );
       final tiltedRect = HoldToShapeRecognizer.recognize(
-        tracePoly([
-          rot(-90, -40),
-          rot(92, -37),
-          rot(88, 42),
-          rot(-91, 39),
-        ]),
+        tracePoly([rot(-90, -40), rot(92, -37), rot(88, 42), rot(-91, 39)]),
       );
       expect(tiltedRect?.kind, RecognizedShapeKind.rectangle);
       final rv = tiltedRect!.vertices;

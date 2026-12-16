@@ -10,19 +10,11 @@ import '../domain/page_model.dart';
 
 /// Direction pointing back toward the active page when it has moved off-screen
 /// beyond [ViewportController.backToPageThresholdPx].
-enum OffscreenDirection {
-  up,
-  down,
-  left,
-  right,
-}
+enum OffscreenDirection { up, down, left, right }
 
 /// Dominant cardinal axis locked during a single pan gesture when
 /// "Cardinal scroll lock at fit zoom" is active.
-enum LockedScrollAxis {
-  horizontal,
-  vertical,
-}
+enum LockedScrollAxis { horizontal, vertical }
 
 /// Pure-Dart per-gesture cardinal 4-direction scroll axis locker.
 ///
@@ -127,7 +119,8 @@ final class CardinalScrollAxisLocker {
     )) {
       return velocity;
     }
-    final axis = _lockedAxis ??
+    final axis =
+        _lockedAxis ??
         (velocity.dx.abs() >= velocity.dy.abs()
             ? LockedScrollAxis.horizontal
             : LockedScrollAxis.vertical);
@@ -135,18 +128,14 @@ final class CardinalScrollAxisLocker {
   }
 
   static Offset _project(Offset v, LockedScrollAxis axis) => switch (axis) {
-        LockedScrollAxis.horizontal => Offset(v.dx, 0.0),
-        LockedScrollAxis.vertical => Offset(0.0, v.dy),
-      };
+    LockedScrollAxis.horizontal => Offset(v.dx, 0.0),
+    LockedScrollAxis.vertical => Offset(0.0, v.dy),
+  };
 }
 
 /// Positioned page slot inside the continuous multi-page strip.
 final class PageSlot {
-  const PageSlot({
-    required this.index,
-    required this.page,
-    required this.rect,
-  });
+  const PageSlot({required this.index, required this.page, required this.rect});
 
   final int index;
   final EditorPageSession page;
@@ -155,10 +144,7 @@ final class PageSlot {
 
 /// Precomputed layout of all pages arranged vertically or horizontally.
 final class StripLayout {
-  const StripLayout({
-    required this.slots,
-    required this.stripSize,
-  });
+  const StripLayout({required this.slots, required this.stripSize});
 
   static const StripLayout empty = StripLayout(
     slots: <PageSlot>[],
@@ -244,8 +230,9 @@ final class ViewportController extends ChangeNotifier {
   static const double cullingMarginPt = 400.0;
   static const double cullingBucketPt = 160.0;
   static const double backToPageThresholdPx = 40.0;
-  static const Duration backToPageAnimationDuration =
-      Duration(milliseconds: 280);
+  static const Duration backToPageAnimationDuration = Duration(
+    milliseconds: 280,
+  );
 
   /// Touch fling tuning constants.
   static const double minFlingVelocity = 120.0;
@@ -595,12 +582,16 @@ final class ViewportController extends ChangeNotifier {
 
     const topSafeMargin = 82.0;
     const bottomSafeMargin = 62.0;
-    final availH =
-        math.max(120.0, _viewportSize.height - topSafeMargin - bottomSafeMargin);
+    final availH = math.max(
+      120.0,
+      _viewportSize.height - topSafeMargin - bottomSafeMargin,
+    );
 
-    final targetX = (_viewportSize.width - slot.rect.width * _scale) * 0.5 -
+    final targetX =
+        (_viewportSize.width - slot.rect.width * _scale) * 0.5 -
         slot.rect.left * _scale;
-    final targetY = topSafeMargin +
+    final targetY =
+        topSafeMargin +
         math.max(0.0, (availH - slot.rect.height * _scale) * 0.5) -
         slot.rect.top * _scale;
     return Offset(targetX, targetY);
@@ -621,8 +612,10 @@ final class ViewportController extends ChangeNotifier {
     const sideMargin = 40.0;
 
     final availW = math.max(120.0, _viewportSize.width - sideMargin * 2);
-    final availH =
-        math.max(120.0, _viewportSize.height - topSafeMargin - bottomSafeMargin);
+    final availH = math.max(
+      120.0,
+      _viewportSize.height - topSafeMargin - bottomSafeMargin,
+    );
     return math
         .min(availW / slot.rect.width, availH / slot.rect.height)
         .clamp(0.45, 1.45)
@@ -631,7 +624,8 @@ final class ViewportController extends ChangeNotifier {
 
   /// Fit-to-viewport scale for the currently active page.
   double get currentFitScale {
-    final activeIdx = currentPageIndexProvider?.call() ??
+    final activeIdx =
+        currentPageIndexProvider?.call() ??
         computeActivePageIndex(fallbackIndex: 0);
     return computeFitScaleForPage(activeIdx);
   }
@@ -655,14 +649,17 @@ final class ViewportController extends ChangeNotifier {
     const topSafeMargin = 82.0;
     const bottomSafeMargin = 62.0;
 
-    final availH =
-        math.max(120.0, _viewportSize.height - topSafeMargin - bottomSafeMargin);
+    final availH = math.max(
+      120.0,
+      _viewportSize.height - topSafeMargin - bottomSafeMargin,
+    );
     final fitScale = computeFitScaleForPage(idx);
 
     final targetX =
         (_viewportSize.width - slot.rect.width * fitScale) * 0.5 -
-            slot.rect.left * fitScale;
-    final targetY = topSafeMargin +
+        slot.rect.left * fitScale;
+    final targetY =
+        topSafeMargin +
         math.max(0.0, (availH - slot.rect.height * fitScale) * 0.5) -
         slot.rect.top * fitScale;
 
@@ -749,15 +746,18 @@ final class ViewportController extends ChangeNotifier {
       const topSafe = 72.0;
       const bottomSafe = 56.0;
       final availW = math.max(80.0, _viewportSize.width - 32.0);
-      final availH = math.max(80.0, _viewportSize.height - topSafe - bottomSafe);
+      final availH = math.max(
+        80.0,
+        _viewportSize.height - topSafe - bottomSafe,
+      );
       final paddedW = math.max(1.0, contentBounds.width + paddingPt * 2);
       final paddedH = math.max(1.0, contentBounds.height + paddingPt * 2);
       targetScale = _isZoomLocked
           ? _scale
           : math
-              .min(availW / paddedW, availH / paddedH)
-              .clamp(effectiveMinScale, maxScale)
-              .toDouble();
+                .min(availW / paddedW, availH / paddedH)
+                .clamp(effectiveMinScale, maxScale)
+                .toDouble();
       final viewCenter = Offset(
         _viewportSize.width * 0.5,
         topSafe + availH * 0.5,
@@ -766,7 +766,8 @@ final class ViewportController extends ChangeNotifier {
     }
 
     final vsync = _vsync;
-    final needsAnimate = (targetOffset - _panOffset).distanceSquared >= 0.25 ||
+    final needsAnimate =
+        (targetOffset - _panOffset).distanceSquared >= 0.25 ||
         (targetScale - _scale).abs() >= 1e-4;
     if (animate && vsync != null && needsAnimate) {
       _recenterStartOffset = _panOffset;
@@ -813,9 +814,13 @@ final class ViewportController extends ChangeNotifier {
         ? 1.0
         : (elapsed.inMicroseconds / totalUs).clamp(0.0, 1.0);
     final curvedT = _recenterCurve.transform(rawT);
-    final nextOffset =
-        Offset.lerp(_recenterStartOffset, _recenterTargetOffset, curvedT)!;
-    final nextScale = _recenterStartScale +
+    final nextOffset = Offset.lerp(
+      _recenterStartOffset,
+      _recenterTargetOffset,
+      curvedT,
+    )!;
+    final nextScale =
+        _recenterStartScale +
         (_recenterTargetScale - _recenterStartScale) * curvedT;
     final offsetChanged = (nextOffset - _panOffset).distanceSquared > 1e-6;
     final scaleChanged = (nextScale - _scale).abs() > 1e-6;
@@ -927,16 +932,20 @@ final class ViewportController extends ChangeNotifier {
       if (_scale <= minAllowedScale + 1e-4) {
         effectiveCenter = scaleDelta < 0.98 ? prevCenter : nextCenter;
       } else {
-        final f = ((minAllowedScale - _scale) / (rawNextScale - _scale))
-            .clamp(0.0, 1.0);
+        final f = ((minAllowedScale - _scale) / (rawNextScale - _scale)).clamp(
+          0.0,
+          1.0,
+        );
         effectiveCenter = Offset.lerp(prevCenter, nextCenter, f)!;
       }
     } else if (rawNextScale > maxScale) {
       if (_scale >= maxScale - 1e-4) {
         effectiveCenter = scaleDelta > 1.02 ? prevCenter : nextCenter;
       } else {
-        final f = ((maxScale - _scale) / (rawNextScale - _scale))
-            .clamp(0.0, 1.0);
+        final f = ((maxScale - _scale) / (rawNextScale - _scale)).clamp(
+          0.0,
+          1.0,
+        );
         effectiveCenter = Offset.lerp(prevCenter, nextCenter, f)!;
       }
     }
@@ -993,7 +1002,7 @@ final class ViewportController extends ChangeNotifier {
     final prevOffset = _panOffset;
     final hitBounds =
         (clamped - rawNext).distanceSquared > 0.25 &&
-            (clamped - prevOffset).distanceSquared < 0.01;
+        (clamped - prevOffset).distanceSquared < 0.01;
 
     if ((clamped - prevOffset).distanceSquared > 1e-6) {
       _panOffset = clamped;

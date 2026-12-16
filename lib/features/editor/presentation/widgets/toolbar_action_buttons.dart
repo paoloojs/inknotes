@@ -9,26 +9,26 @@ import '../../state/notebook_editor_controller.dart';
 
 /// Material icon representing a [PaperTemplate].
 IconData paperTemplateIcon(PaperTemplate t) => switch (t) {
-      PaperTemplate.blank => Icons.crop_portrait_rounded,
-      PaperTemplate.lined => Icons.format_align_justify_rounded,
-      PaperTemplate.linedWide => Icons.view_headline_rounded,
-      PaperTemplate.grid => Icons.grid_4x4_rounded,
-      PaperTemplate.gridSmall => Icons.grid_on_rounded,
-      PaperTemplate.dotted => Icons.blur_on_rounded,
-      PaperTemplate.hexagonal => Icons.hexagon_outlined,
-      PaperTemplate.engineeringGrid => Icons.grid_3x3_rounded,
-      PaperTemplate.isometric => Icons.change_history_rounded,
-      PaperTemplate.cornell => Icons.view_quilt_outlined,
-    };
+  PaperTemplate.blank => Icons.crop_portrait_rounded,
+  PaperTemplate.lined => Icons.format_align_justify_rounded,
+  PaperTemplate.linedWide => Icons.view_headline_rounded,
+  PaperTemplate.grid => Icons.grid_4x4_rounded,
+  PaperTemplate.gridSmall => Icons.grid_on_rounded,
+  PaperTemplate.dotted => Icons.blur_on_rounded,
+  PaperTemplate.hexagonal => Icons.hexagon_outlined,
+  PaperTemplate.engineeringGrid => Icons.grid_3x3_rounded,
+  PaperTemplate.isometric => Icons.change_history_rounded,
+  PaperTemplate.cornell => Icons.view_quilt_outlined,
+};
 
 /// Icon representing a pen writing instrument mode.
 IconData penModeIcon(EditorActiveMode mode) => switch (mode) {
-      EditorActiveMode.ballpoint => Icons.edit_rounded,
-      EditorActiveMode.fountainPen => Icons.draw_rounded,
-      EditorActiveMode.brushPen => Icons.brush_rounded,
-      EditorActiveMode.pencil => Icons.create_outlined,
-      _ => Icons.draw_rounded,
-    };
+  EditorActiveMode.ballpoint => Icons.edit_rounded,
+  EditorActiveMode.fountainPen => Icons.draw_rounded,
+  EditorActiveMode.brushPen => Icons.brush_rounded,
+  EditorActiveMode.pencil => Icons.create_outlined,
+  _ => Icons.draw_rounded,
+};
 
 /// Compact labeled pill button for selecting a tool in the floating toolbar.
 class ToolbarToolButton extends StatelessWidget {
@@ -73,11 +73,7 @@ class ToolbarToolButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  icon,
-                  size: 15,
-                  color: selected ? Colors.white : fg,
-                ),
+                Icon(icon, size: 15, color: selected ? Colors.white : fg),
                 const SizedBox(width: 4),
                 Text(
                   label,
@@ -221,12 +217,13 @@ class ToolbarIconAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeBg =
-        isDark ? const Color(0xFF283347) : const Color(0xFFE2E8F0);
-    final enabledFg =
-        isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
-    final disabledFg =
-        isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1);
+    final activeBg = isDark ? const Color(0xFF283347) : const Color(0xFFE2E8F0);
+    final enabledFg = isDark
+        ? const Color(0xFFE2E8F0)
+        : const Color(0xFF1E293B);
+    final disabledFg = isDark
+        ? const Color(0xFF475569)
+        : const Color(0xFFCBD5E1);
     final effectiveTooltip = formatPlatformTooltip(
       tooltip,
       Theme.of(context).platform,
@@ -310,16 +307,14 @@ class ToolbarPalmRejectionPill extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: rejectTouchForDrawing
-                  ? (isDark
-                      ? const Color(0xFF143828)
-                      : const Color(0xFFDCFCE7))
+                  ? (isDark ? const Color(0xFF143828) : const Color(0xFFDCFCE7))
                   : chipBg,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: rejectTouchForDrawing
                     ? (isDark
-                        ? const Color(0xFF22C55E)
-                        : const Color(0xFF86EFAC))
+                          ? const Color(0xFF22C55E)
+                          : const Color(0xFF86EFAC))
                     : barBorder,
               ),
             ),
@@ -333,8 +328,8 @@ class ToolbarPalmRejectionPill extends StatelessWidget {
                   size: 16,
                   color: rejectTouchForDrawing
                       ? (isDark
-                          ? const Color(0xFF4ADE80)
-                          : const Color(0xFF15803D))
+                            ? const Color(0xFF4ADE80)
+                            : const Color(0xFF15803D))
                       : fgMuted,
                 ),
                 const SizedBox(width: 5),
@@ -345,8 +340,8 @@ class ToolbarPalmRejectionPill extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                     color: rejectTouchForDrawing
                         ? (isDark
-                            ? const Color(0xFF4ADE80)
-                            : const Color(0xFF15803D))
+                              ? const Color(0xFF4ADE80)
+                              : const Color(0xFF15803D))
                         : fgMuted,
                   ),
                 ),
@@ -396,10 +391,7 @@ class ToolbarMenuRow extends StatelessWidget {
       children: [
         Icon(icon, size: 17, color: color),
         const SizedBox(width: 8),
-        Text(
-          label,
-          style: TextStyle(fontSize: 13, color: color),
-        ),
+        Text(label, style: TextStyle(fontSize: 13, color: color)),
       ],
     );
   }
@@ -500,11 +492,7 @@ class ToolbarPenSlotButton extends StatelessWidget {
                     color: selected ? Colors.white : fg,
                   ),
                   const SizedBox(width: 3.5),
-                  Container(
-                    width: 9,
-                    height: 9,
-                    decoration: dotDecoration,
-                  ),
+                  Container(width: 9, height: 9, decoration: dotDecoration),
                   const SizedBox(width: 3.5),
                   Text(
                     '$slotNumber',
@@ -558,12 +546,11 @@ class ToolbarReadOnlyPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final activeBg =
-        isDark ? const Color(0xFF422006) : const Color(0xFFFEF3C7);
-    final activeBorder =
-        isDark ? const Color(0xFFF59E0B) : const Color(0xFFFCD34D);
-    final activeFg =
-        isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    final activeBg = isDark ? const Color(0xFF422006) : const Color(0xFFFEF3C7);
+    final activeBorder = isDark
+        ? const Color(0xFFF59E0B)
+        : const Color(0xFFFCD34D);
+    final activeFg = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
 
     final readOnlyTooltip = readOnlyMode
         ? l10n.toolbarReadOnlyOnTooltip
@@ -648,20 +635,24 @@ class ToolbarSaveStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final savingColor =
-        isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB);
-    final savedColor =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final savingColor = isDark
+        ? const Color(0xFF93C5FD)
+        : const Color(0xFF2563EB);
+    final savedColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
     final pillBg = isDark
         ? const Color(0xFF181F2B).withValues(alpha: 0.90)
         : Colors.white.withValues(alpha: 0.90);
-    final pillBorder =
-        isDark ? const Color(0xFF2B3548) : const Color(0xFFE2E8F0);
+    final pillBorder = isDark
+        ? const Color(0xFF2B3548)
+        : const Color(0xFFE2E8F0);
     final errorBg = isDark
         ? const Color(0xFF3F161B).withValues(alpha: 0.96)
         : const Color(0xFFFEF2F2).withValues(alpha: 0.96);
-    final errorBorder =
-        isDark ? const Color(0xFFEF4444) : const Color(0xFFFCA5A5);
+    final errorBorder = isDark
+        ? const Color(0xFFEF4444)
+        : const Color(0xFFFCA5A5);
     final errorFg = isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C);
     final retryBg = isDark ? const Color(0xFF7F1D1D) : const Color(0xFFFEE2E2);
 

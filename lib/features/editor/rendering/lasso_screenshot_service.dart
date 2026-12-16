@@ -36,8 +36,9 @@ abstract final class LassoScreenshotService {
 
     // Cap output dimensions to stay memory-safe even on huge selections.
     final maxDim = math.max(crop.width, crop.height);
-    final effectiveRatio =
-        (maxDim * pixelRatio > 2400.0) ? (2400.0 / maxDim) : pixelRatio;
+    final effectiveRatio = (maxDim * pixelRatio > 2400.0)
+        ? (2400.0 / maxDim)
+        : pixelRatio;
     final outW = math.max(1, (crop.width * effectiveRatio).round());
     final outH = math.max(1, (crop.height * effectiveRatio).round());
 
@@ -116,7 +117,7 @@ abstract final class LassoScreenshotService {
       // 4. Shapes, Text boxes & Sticky notes above ink.
       for (final obj in intersectingObjects) {
         switch (obj) {
-          case ShapePageObject shape:
+          case final ShapePageObject shape:
             ShapeVectorPainter.drawShapeObject(
               canvas,
               shape,
@@ -129,15 +130,15 @@ abstract final class LassoScreenshotService {
               isDarkBackground: page.isDarkBackground,
               applyRotation: true,
             );
-          case TextPageObject textObj:
+          case final TextPageObject textObj:
             _paintTextObject(canvas, textObj, page.isDarkBackground);
-          case StickyNotePageObject sticky:
+          case final StickyNotePageObject sticky:
             _paintStickyNote(canvas, sticky);
-          case EquationPageObject eq:
+          case final EquationPageObject eq:
             _paintEquationObject(canvas, eq, page.isDarkBackground);
-          case TapePageObject tape:
+          case final TapePageObject tape:
             _paintTapeObject(canvas, tape);
-          case InternalLinkPageObject link:
+          case final InternalLinkPageObject link:
             _paintInternalLinkObject(canvas, link, page.isDarkBackground);
           case ImagePageObject _:
             break;
@@ -148,8 +149,9 @@ abstract final class LassoScreenshotService {
       try {
         final image = await picture.toImage(outW, outH);
         try {
-          final byteData =
-              await image.toByteData(format: ui.ImageByteFormat.png);
+          final byteData = await image.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
           return byteData?.buffer.asUint8List();
         } finally {
           image.dispose();
@@ -224,7 +226,10 @@ abstract final class LassoScreenshotService {
         sticky.height,
       );
       final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
-      canvas.drawRRect(rrect, Paint()..color = Color(sticky.noteColor.fillArgb));
+      canvas.drawRRect(
+        rrect,
+        Paint()..color = Color(sticky.noteColor.fillArgb),
+      );
       canvas.drawRRect(
         rrect,
         Paint()
@@ -309,8 +314,11 @@ abstract final class LassoScreenshotService {
         canvas.drawRRect(
           RRect.fromRectAndRadius(rect.deflate(0.75), radius),
           Paint()
-            ..color =
-                Color.lerp(baseColor, fgColor, 0.28)!.withValues(alpha: 0.85)
+            ..color = Color.lerp(
+              baseColor,
+              fgColor,
+              0.28,
+            )!.withValues(alpha: 0.85)
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.4,
         );
@@ -332,10 +340,7 @@ abstract final class LassoScreenshotService {
           )..layout(maxWidth: math.max(8.0, tape.width - 16.0));
           painter.paint(
             canvas,
-            Offset(
-              tape.x + 8.0,
-              tape.y + (tape.height - painter.height) * 0.5,
-            ),
+            Offset(tape.x + 8.0, tape.y + (tape.height - painter.height) * 0.5),
           );
         }
         return;
@@ -417,10 +422,7 @@ abstract final class LassoScreenshotService {
       )..layout(maxWidth: math.max(8.0, link.width - 20.0));
       painter.paint(
         canvas,
-        Offset(
-          link.x + 10.0,
-          link.y + (link.height - painter.height) * 0.5,
-        ),
+        Offset(link.x + 10.0, link.y + (link.height - painter.height) * 0.5),
       );
     });
   }

@@ -21,13 +21,7 @@ enum LassoMode {
 }
 
 /// Interactive handle kinds rendered around an active Lasso selection box.
-enum LassoHandleKind {
-  topLeft,
-  topRight,
-  bottomRight,
-  bottomLeft,
-  rotateStem,
-}
+enum LassoHandleKind { topLeft, topRight, bottomRight, bottomLeft, rotateStem }
 
 /// Per-type filter & enclosure settings for the Advanced Lasso.
 final class LassoFilterConfig {
@@ -51,14 +45,14 @@ final class LassoFilterConfig {
   final bool fullSelectionOnly;
 
   bool matchesObject(PageObject obj) => switch (obj) {
-        ShapePageObject _ => includeShapes,
-        TextPageObject _ => includeText,
-        ImagePageObject _ => includeImages,
-        StickyNotePageObject _ => includeStickyNotes,
-        EquationPageObject _ => includeText,
-        TapePageObject _ => includeStickyNotes || includeShapes,
-        InternalLinkPageObject _ => includeText || includeShapes,
-      };
+    ShapePageObject _ => includeShapes,
+    TextPageObject _ => includeText,
+    ImagePageObject _ => includeImages,
+    StickyNotePageObject _ => includeStickyNotes,
+    EquationPageObject _ => includeText,
+    TapePageObject _ => includeStickyNotes || includeShapes,
+    InternalLinkPageObject _ => includeText || includeShapes,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -72,13 +66,13 @@ final class LassoFilterConfig {
 
   @override
   int get hashCode => Object.hash(
-        includeInk,
-        includeShapes,
-        includeText,
-        includeImages,
-        includeStickyNotes,
-        fullSelectionOnly,
-      );
+    includeInk,
+    includeShapes,
+    includeText,
+    includeImages,
+    includeStickyNotes,
+    fullSelectionOnly,
+  );
 }
 
 /// Unified immutable lasso selection spanning both ink [Stroke]s and
@@ -90,8 +84,8 @@ final class AdvancedLassoSelection {
     required this.bounds,
     this.hasLockedObjects = false,
     this.allObjectsLocked = false,
-  })  : strokeIds = List<String>.unmodifiable(strokeIds),
-        objectIds = List<String>.unmodifiable(objectIds);
+  }) : strokeIds = List<String>.unmodifiable(strokeIds),
+       objectIds = List<String>.unmodifiable(objectIds);
 
   static final AdvancedLassoSelection empty = AdvancedLassoSelection(
     strokeIds: const <String>[],
@@ -127,8 +121,8 @@ final class LassoClipboardData {
     required List<Stroke> strokes,
     required List<PageObject> objects,
     required this.bounds,
-  })  : strokes = List<Stroke>.unmodifiable(strokes),
-        objects = List<PageObject>.unmodifiable(objects);
+  }) : strokes = List<Stroke>.unmodifiable(strokes),
+       objects = List<PageObject>.unmodifiable(objects);
 
   final List<Stroke> strokes;
   final List<PageObject> objects;
@@ -310,8 +304,9 @@ abstract final class AdvancedLassoEngine {
     final step = snapDegrees * math.pi / 180.0;
     final tolerance = toleranceDegrees * math.pi / 180.0;
     final nearest = (rawRadians / step).round() * step;
-    var angle =
-        (rawRadians - nearest).abs() <= tolerance ? nearest : rawRadians;
+    var angle = (rawRadians - nearest).abs() <= tolerance
+        ? nearest
+        : rawRadians;
     if (angle.abs() < 1e-6) angle = 0.0;
     return angle;
   }
@@ -341,21 +336,21 @@ abstract final class AdvancedLassoEngine {
     final frame = selectionFrameRect(initialBounds);
     final (anchor, initialCorner) = switch (draggedCorner) {
       LassoHandleKind.topLeft => (
-          Vec2(frame.right, frame.bottom),
-          Vec2(frame.left, frame.top),
-        ),
+        Vec2(frame.right, frame.bottom),
+        Vec2(frame.left, frame.top),
+      ),
       LassoHandleKind.topRight => (
-          Vec2(frame.left, frame.bottom),
-          Vec2(frame.right, frame.top),
-        ),
+        Vec2(frame.left, frame.bottom),
+        Vec2(frame.right, frame.top),
+      ),
       LassoHandleKind.bottomRight => (
-          Vec2(frame.left, frame.top),
-          Vec2(frame.right, frame.bottom),
-        ),
+        Vec2(frame.left, frame.top),
+        Vec2(frame.right, frame.bottom),
+      ),
       LassoHandleKind.bottomLeft => (
-          Vec2(frame.right, frame.top),
-          Vec2(frame.left, frame.bottom),
-        ),
+        Vec2(frame.right, frame.top),
+        Vec2(frame.left, frame.bottom),
+      ),
       LassoHandleKind.rotateStem => (frame.center, frame.center),
     };
 
@@ -374,7 +369,8 @@ abstract final class AdvancedLassoEngine {
   /// Computes a smooth continuous rotation [Transform2D] around
   /// `initialBounds.center` with magnetic snapping to [snapDegrees] (default
   /// `15°`) increments within `±[magneticToleranceDegrees]` (default `±4°`).
-  static ({Transform2D matrix, double snappedRadians}) computeRotationTransform({
+  static ({Transform2D matrix, double snappedRadians})
+  computeRotationTransform({
     required Rect2D initialBounds,
     required Vec2 dragStartPos,
     required Vec2 currentPos,
@@ -414,10 +410,7 @@ abstract final class AdvancedLassoEngine {
 
   /// Applies [transform] to an unlocked [PageObject] (translation, proportional
   /// scale, center orbit around pivot, and local [PageObject.rotationRadians]).
-  static PageObject transformPageObject(
-    PageObject obj,
-    Transform2D transform,
-  ) {
+  static PageObject transformPageObject(PageObject obj, Transform2D transform) {
     if (obj.isLocked) return obj;
     final oldCenter = obj.bounds.center;
     final newCenter = transform.apply(oldCenter);
@@ -441,64 +434,62 @@ abstract final class AdvancedLassoEngine {
         : obj.rotationRadians;
     return switch (obj) {
       ShapePageObject s => s.copyWith(
-          x: newX,
-          y: newY,
-          width: newW,
-          height: newH,
-          strokeWidth: scaled
-              ? (s.strokeWidth * scale).clamp(0.8, 24.0)
-              : s.strokeWidth,
-          rotationRadians: nextRotation,
-        ),
+        x: newX,
+        y: newY,
+        width: newW,
+        height: newH,
+        strokeWidth: scaled
+            ? (s.strokeWidth * scale).clamp(0.8, 24.0)
+            : s.strokeWidth,
+        rotationRadians: nextRotation,
+      ),
       TextPageObject t => t.copyWith(
-          x: newX,
-          y: newY,
-          width: newW,
-          height: newH,
-          fontSize:
-              scaled ? (t.fontSize * scale).clamp(8.0, 72.0) : t.fontSize,
-          rotationRadians: nextRotation,
-        ),
+        x: newX,
+        y: newY,
+        width: newW,
+        height: newH,
+        fontSize: scaled ? (t.fontSize * scale).clamp(8.0, 72.0) : t.fontSize,
+        rotationRadians: nextRotation,
+      ),
       StickyNotePageObject sn => sn.copyWith(
-          x: newX,
-          y: newY,
-          width: newW,
-          height: newH,
-          fontSize:
-              scaled ? (sn.fontSize * scale).clamp(8.0, 40.0) : sn.fontSize,
-          rotationRadians: nextRotation,
-        ),
+        x: newX,
+        y: newY,
+        width: newW,
+        height: newH,
+        fontSize: scaled ? (sn.fontSize * scale).clamp(8.0, 40.0) : sn.fontSize,
+        rotationRadians: nextRotation,
+      ),
       ImagePageObject img => img.copyWith(
-          x: newX,
-          y: newY,
-          width: newW,
-          height: newH,
-          rotationRadians: nextRotation,
-        ),
+        x: newX,
+        y: newY,
+        width: newW,
+        height: newH,
+        rotationRadians: nextRotation,
+      ),
       EquationPageObject eq => eq.copyWith(
-          x: newX,
-          y: newY,
-          width: newW,
-          height: newH,
-          fontSizePt: scaled
-              ? (eq.fontSizePt * scale).clamp(10.0, 72.0)
-              : eq.fontSizePt,
-          rotationRadians: nextRotation,
-        ),
+        x: newX,
+        y: newY,
+        width: newW,
+        height: newH,
+        fontSizePt: scaled
+            ? (eq.fontSizePt * scale).clamp(10.0, 72.0)
+            : eq.fontSizePt,
+        rotationRadians: nextRotation,
+      ),
       TapePageObject tape => tape.copyWith(
-          x: newX,
-          y: newY,
-          width: newW,
-          height: newH,
-          rotationRadians: nextRotation,
-        ),
+        x: newX,
+        y: newY,
+        width: newW,
+        height: newH,
+        rotationRadians: nextRotation,
+      ),
       InternalLinkPageObject link => link.copyWith(
-          x: newX,
-          y: newY,
-          width: newW,
-          height: newH,
-          rotationRadians: nextRotation,
-        ),
+        x: newX,
+        y: newY,
+        width: newW,
+        height: newH,
+        rotationRadians: nextRotation,
+      ),
     };
   }
 
@@ -608,9 +599,9 @@ abstract final class AdvancedLassoEngine {
       final b = obj.rotatedBounds;
       final matches = filter.fullSelectionOnly
           ? (b.left >= rect.left &&
-              b.right <= rect.right &&
-              b.top >= rect.top &&
-              b.bottom <= rect.bottom)
+                b.right <= rect.right &&
+                b.top >= rect.top &&
+                b.bottom <= rect.bottom)
           : b.overlaps(rect);
       if (matches) {
         objectIds.add(obj.id);

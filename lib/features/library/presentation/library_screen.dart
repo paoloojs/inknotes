@@ -174,10 +174,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     if (!mounted || name == null || name.trim().isEmpty) return;
 
     final parentId = ref.read(currentFolderIdProvider);
-    await ref.read(libraryRepositoryProvider).createFolder(
-          name: name.trim(),
-          parentId: parentId,
-        );
+    await ref
+        .read(libraryRepositoryProvider)
+        .createFolder(name: name.trim(), parentId: parentId);
   }
 
   Future<void> _handleCreateNotebook({
@@ -186,15 +185,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }) async {
     final result = await showDialog<CreateNotebookResult>(
       context: context,
-      builder: (_) => CreateNotebookDialog(
-        initialType: initialType,
-        lockType: lockType,
-      ),
+      builder: (_) =>
+          CreateNotebookDialog(initialType: initialType, lockType: lockType),
     );
     if (!mounted || result == null) return;
 
     final folderId = ref.read(currentFolderIdProvider);
-    final notebook = await ref.read(libraryRepositoryProvider).createNotebook(
+    final notebook = await ref
+        .read(libraryRepositoryProvider)
+        .createNotebook(
           title: result.title,
           folderId: folderId,
           notebookType: result.notebookType,
@@ -225,11 +224,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
       setState(() => _isBusy = true);
       final folderId = ref.read(currentFolderIdProvider);
-      final notebook =
-          await ref.read(libraryRepositoryProvider).importPdfAsNotebook(
-                sourcePdfPath: path,
-                folderId: folderId,
-              );
+      final notebook = await ref
+          .read(libraryRepositoryProvider)
+          .importPdfAsNotebook(sourcePdfPath: path, folderId: folderId);
       if (!mounted) return;
       _showMessage(l10n.libraryPdfImportedMessage(notebook.title));
       await _openNotebook(notebook);
@@ -274,9 +271,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       }
 
       setState(() => _isBusy = true);
-      final result = await ref.read(inkpackServiceProvider).importInkpack(
-            archiveFilePath: archivePath,
-          );
+      final result = await ref
+          .read(inkpackServiceProvider)
+          .importInkpack(archiveFilePath: archivePath);
       if (!mounted) return;
       _showMessage(
         l10n.syncImportSuccess(
@@ -365,9 +362,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _handleTogglePinnedNotebook(Notebook notebook) async {
-    await ref
-        .read(libraryRepositoryProvider)
-        .toggleNotebookPinned(notebook.id);
+    await ref.read(libraryRepositoryProvider).toggleNotebookPinned(notebook.id);
   }
 
   void _toggleSelectionMode() {
@@ -404,8 +399,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   void _toggleSelectAllVisible(List<Notebook> visibleNotebooks) {
     if (visibleNotebooks.isEmpty) return;
-    final allSelected =
-        visibleNotebooks.every((n) => _selectedNotebookIds.contains(n.id));
+    final allSelected = visibleNotebooks.every(
+      (n) => _selectedNotebookIds.contains(n.id),
+    );
     setState(() {
       if (allSelected) {
         _selectedNotebookIds.clear();
@@ -607,13 +603,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     try {
       final pdfBytes =
           await NotebookExportHelper.buildPersistedNotebookPdfBytes(
-        notebook: notebook,
-        pages: pages,
-        repository: repo,
-        exportService: ref.read(pdfExportServiceProvider),
-        options: options,
-        applyPageRangeFilter: true,
-      );
+            notebook: notebook,
+            pages: pages,
+            repository: repo,
+            exportService: ref.read(pdfExportServiceProvider),
+            options: options,
+            applyPageRangeFilter: true,
+          );
 
       final savedUri = await FilePicker.saveFile(
         dialogTitle: l10n.libraryExportPdfDialogTitle,
@@ -622,8 +618,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         mimeType: 'application/pdf',
       );
       if (!mounted || savedUri == null) return;
-      final displayPath =
-          savedUri.isScheme('file') ? savedUri.toFilePath() : savedUri.toString();
+      final displayPath = savedUri.isScheme('file')
+          ? savedUri.toFilePath()
+          : savedUri.toString();
       _showMessage(l10n.libraryPdfExportedMessage(displayPath));
     } catch (e) {
       if (!mounted) return;
@@ -682,11 +679,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     List<Notebook> visibleNotebooks,
   ) {
     final surfaceBg = isDark ? const Color(0xFF181F2B) : Colors.white;
-    final dividerColor =
-        isDark ? const Color(0xFF263042) : const Color(0xFFE2E8F0);
-    final primaryText =
-        isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
-    final allVisibleSelected = visibleNotebooks.isNotEmpty &&
+    final dividerColor = isDark
+        ? const Color(0xFF263042)
+        : const Color(0xFFE2E8F0);
+    final primaryText = isDark
+        ? const Color(0xFFF1F5F9)
+        : const Color(0xFF0F172A);
+    final allVisibleSelected =
+        visibleNotebooks.isNotEmpty &&
         visibleNotebooks.every((n) => _selectedNotebookIds.contains(n.id));
 
     return Container(
@@ -767,8 +767,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final viewMode = ref.watch(libraryViewModeProvider);
     final keepFoldersOnTop = ref.watch(keepFoldersOnTopProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scaffoldBg =
-        isDark ? const Color(0xFF0F131A) : const Color(0xFFF1F5F9);
+    final scaffoldBg = isDark
+        ? const Color(0xFF0F131A)
+        : const Color(0xFFF1F5F9);
 
     return Scaffold(
       backgroundColor: scaffoldBg,

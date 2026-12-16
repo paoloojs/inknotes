@@ -27,11 +27,11 @@ final class SpaceCutOverlayPainter extends CustomPainter {
     this.zoomListenable,
     this.readZoom,
     required this.formatDeltaLabel,
-  })  : assert(
-          zoomListenable != null || readZoom != null,
-          'Either zoomListenable or readZoom must be provided',
-        ),
-        super(repaint: controller.spaceCutPreview);
+  }) : assert(
+         zoomListenable != null || readZoom != null,
+         'Either zoomListenable or readZoom must be provided',
+       ),
+       super(repaint: controller.spaceCutPreview);
 
   final CanvasController controller;
   final bool isDarkBackground;
@@ -66,12 +66,10 @@ final class SpaceCutOverlayPainter extends CustomPainter {
     // 2. Semantic accent palette: blue when opening space, amber when compacting.
     final isOpening = preview.deltaY >= 0.0;
     final accent = isOpening
-        ? (isDarkBackground
-            ? const Color(0xFF60A5FA)
-            : const Color(0xFF2563EB))
+        ? (isDarkBackground ? const Color(0xFF60A5FA) : const Color(0xFF2563EB))
         : (isDarkBackground
-            ? const Color(0xFFFBBF24)
-            : const Color(0xFFD97706));
+              ? const Color(0xFFFBBF24)
+              : const Color(0xFFD97706));
 
     final currentY = preview.currentY;
     final hasDelta = preview.deltaY.abs() > 0.5;
@@ -156,7 +154,10 @@ final class SpaceCutOverlayPainter extends CustomPainter {
     final halfBadgeExtent = math.max(pillHeight * 0.5, gripRadius);
     final margin = (6.0 * invZoom).clamp(3.0, 12.0);
     final minCenterY = halfBadgeExtent + margin;
-    final maxCenterY = math.max(minCenterY, size.height - halfBadgeExtent - margin);
+    final maxCenterY = math.max(
+      minCenterY,
+      size.height - halfBadgeExtent - margin,
+    );
     final centerY = currentY.clamp(minCenterY, maxCenterY).toDouble();
     final centerX = size.width * 0.5;
 
@@ -191,8 +192,10 @@ final class SpaceCutOverlayPainter extends CustomPainter {
 
     // Circular directional grip badge to the left of the pill on the cut line.
     final minGripX = gripRadius + margin;
-    final gripCenterX =
-        math.max(minGripX, pillRect.left - gripGap - gripRadius);
+    final gripCenterX = math.max(
+      minGripX,
+      pillRect.left - gripGap - gripRadius,
+    );
     final gripCenter = Offset(gripCenterX, centerY);
     _drawDirectionalGripBadge(
       canvas,
@@ -263,8 +266,12 @@ final class SpaceCutOverlayPainter extends CustomPainter {
 
     if (directionSign >= 0) {
       // Downward chevron.
-      final yBase = directionSign > 0 ? center.dy - innerOffset : center.dy + innerOffset;
-      final yTip = directionSign > 0 ? center.dy + tipOffset * 0.72 : center.dy + tipOffset;
+      final yBase = directionSign > 0
+          ? center.dy - innerOffset
+          : center.dy + innerOffset;
+      final yTip = directionSign > 0
+          ? center.dy + tipOffset * 0.72
+          : center.dy + tipOffset;
       final downPath = ui.Path()
         ..moveTo(center.dx - halfW, yBase)
         ..lineTo(center.dx, yTip)
@@ -273,8 +280,12 @@ final class SpaceCutOverlayPainter extends CustomPainter {
     }
     if (directionSign <= 0) {
       // Upward chevron.
-      final yBase = directionSign < 0 ? center.dy + innerOffset : center.dy - innerOffset;
-      final yTip = directionSign < 0 ? center.dy - tipOffset * 0.72 : center.dy - tipOffset;
+      final yBase = directionSign < 0
+          ? center.dy + innerOffset
+          : center.dy - innerOffset;
+      final yTip = directionSign < 0
+          ? center.dy - tipOffset * 0.72
+          : center.dy - tipOffset;
       final upPath = ui.Path()
         ..moveTo(center.dx - halfW, yBase)
         ..lineTo(center.dx, yTip)

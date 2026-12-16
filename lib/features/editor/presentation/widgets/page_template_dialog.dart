@@ -202,7 +202,10 @@ final class _TemplateMiniPreviewPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = Color(background.colorArgb));
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = Color(background.colorArgb),
+    );
     if (template == PaperTemplate.blank) return;
 
     final isDark = background.isDark;
@@ -279,11 +282,19 @@ final class _TemplateMiniPreviewPainter extends CustomPainter {
         final l = (size.width - w) * 0.5, t = (size.height - h) * 0.5;
         for (var i = 1; i < cols; i++) {
           final x = l + i * step;
-          canvas.drawLine(Offset(x, t), Offset(x, t + h), i % 5 == 0 ? major : minor);
+          canvas.drawLine(
+            Offset(x, t),
+            Offset(x, t + h),
+            i % 5 == 0 ? major : minor,
+          );
         }
         for (var j = 1; j < rows; j++) {
           final y = t + j * step;
-          canvas.drawLine(Offset(l, y), Offset(l + w, y), j % 5 == 0 ? major : minor);
+          canvas.drawLine(
+            Offset(l, y),
+            Offset(l + w, y),
+            j % 5 == 0 ? major : minor,
+          );
         }
         canvas.drawRect(
           Rect.fromLTWH(l, t, w, h),
@@ -298,19 +309,25 @@ final class _TemplateMiniPreviewPainter extends CustomPainter {
         final r = size.width - pad, b = size.height - pad;
         final path = Path();
         for (var x = pad; x <= r + 0.01; x += dx) {
-          path..moveTo(x, pad)..lineTo(x, b);
+          path
+            ..moveTo(x, pad)
+            ..lineTo(x, b);
         }
         for (var m = -6; m <= 10; m++) {
           final yL = pad + m * step;
           final x0 = math.max(pad, pad + (pad - yL) / slope);
           final x1 = math.min(r, pad + (b - yL) / slope);
           if (x1 > x0) {
-            path..moveTo(x0, yL + slope * (x0 - pad))..lineTo(x1, yL + slope * (x1 - pad));
+            path
+              ..moveTo(x0, yL + slope * (x0 - pad))
+              ..lineTo(x1, yL + slope * (x1 - pad));
           }
           final u0 = math.max(pad, pad + (yL - b) / slope);
           final u1 = math.min(r, pad + (yL - pad) / slope);
           if (u1 > u0) {
-            path..moveTo(u0, yL - slope * (u0 - pad))..lineTo(u1, yL - slope * (u1 - pad));
+            path
+              ..moveTo(u0, yL - slope * (u0 - pad))
+              ..lineTo(u1, yL - slope * (u1 - pad));
           }
         }
         canvas.drawPath(path, stroke..strokeWidth = 0.55);
@@ -321,7 +338,11 @@ final class _TemplateMiniPreviewPainter extends CustomPainter {
         for (var y = hY + 5.5; y <= sY - 2; y += 5.5) {
           canvas.drawLine(Offset(cueX, y), Offset(size.width - pad, y), stroke);
         }
-        canvas.drawLine(Offset(pad, sY + 4.5), Offset(size.width - pad, sY + 4.5), stroke);
+        canvas.drawLine(
+          Offset(pad, sY + 4.5),
+          Offset(size.width - pad, sY + 4.5),
+          stroke,
+        );
         final div = Paint()
           ..color = (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569))
               .withValues(alpha: 0.75)

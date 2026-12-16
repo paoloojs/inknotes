@@ -13,10 +13,7 @@ import '../domain/editor_tool_state.dart';
 /// razor-sharp at any zoom level (40%–500%). When [drawPaperFill] is false
 /// (e.g., over an imported PDF page), only optional template guides are drawn.
 final class PaperTemplatePainter extends CustomPainter {
-  const PaperTemplatePainter({
-    required this.style,
-    this.drawPaperFill = true,
-  });
+  const PaperTemplatePainter({required this.style, this.drawPaperFill = true});
 
   final PageStyle style;
   final bool drawPaperFill;
@@ -103,11 +100,7 @@ final class PaperTemplatePainter extends CustomPainter {
       ..color = _marginLineColor
       ..strokeWidth = 0.85
       ..isAntiAlias = true;
-    canvas.drawLine(
-      Offset(64.0, 0),
-      Offset(64.0, size.height),
-      marginPaint,
-    );
+    canvas.drawLine(Offset(64.0, 0), Offset(64.0, size.height), marginPaint);
   }
 
   void _paintGrid(Canvas canvas, Size size, {required double spacing}) {
@@ -125,11 +118,7 @@ final class PaperTemplatePainter extends CustomPainter {
       );
     }
     for (var y = margin; y <= size.height - margin; y += spacing) {
-      canvas.drawLine(
-        Offset(margin, y),
-        Offset(size.width - margin, y),
-        paint,
-      );
+      canvas.drawLine(Offset(margin, y), Offset(size.width - margin, y), paint);
     }
   }
 
@@ -146,13 +135,17 @@ final class PaperTemplatePainter extends CustomPainter {
 
     final path = Path();
     var row = 0;
-    for (var cy = margin + radius;
-        cy <= size.height - margin - radius;
-        cy += vertStep) {
+    for (
+      var cy = margin + radius;
+      cy <= size.height - margin - radius;
+      cy += vertStep
+    ) {
       final xOffset = row.isOdd ? hexWidth * 0.5 : 0.0;
-      for (var cx = margin + radius + xOffset;
-          cx <= size.width - margin - radius;
-          cx += hexWidth) {
+      for (
+        var cx = margin + radius + xOffset;
+        cx <= size.width - margin - radius;
+        cx += hexWidth
+      ) {
         for (var i = 0; i < 6; i++) {
           final angle = (math.pi / 180.0) * (60 * i - 30);
           final vx = cx + radius * math.cos(angle);
@@ -194,20 +187,20 @@ final class PaperTemplatePainter extends CustomPainter {
 
     final (minorColor, majorColor, frameColor) = switch (_effectiveBackground) {
       PageBackground.white => (
-          const Color(0xFF2E7D6B).withValues(alpha: 0.20),
-          const Color(0xFF2E7D6B).withValues(alpha: 0.45),
-          const Color(0xFF1F6657).withValues(alpha: 0.62),
-        ),
+        const Color(0xFF2E7D6B).withValues(alpha: 0.20),
+        const Color(0xFF2E7D6B).withValues(alpha: 0.45),
+        const Color(0xFF1F6657).withValues(alpha: 0.62),
+      ),
       PageBackground.cream => (
-          const Color(0xFF2D6A4F).withValues(alpha: 0.22),
-          const Color(0xFF2D6A4F).withValues(alpha: 0.48),
-          const Color(0xFF1B513A).withValues(alpha: 0.64),
-        ),
+        const Color(0xFF2D6A4F).withValues(alpha: 0.22),
+        const Color(0xFF2D6A4F).withValues(alpha: 0.48),
+        const Color(0xFF1B513A).withValues(alpha: 0.64),
+      ),
       PageBackground.dark => (
-          const Color(0xFF5EEAD4).withValues(alpha: 0.15),
-          const Color(0xFF5EEAD4).withValues(alpha: 0.34),
-          const Color(0xFF5EEAD4).withValues(alpha: 0.50),
-        ),
+        const Color(0xFF5EEAD4).withValues(alpha: 0.15),
+        const Color(0xFF5EEAD4).withValues(alpha: 0.34),
+        const Color(0xFF5EEAD4).withValues(alpha: 0.50),
+      ),
     };
 
     final minorPath = Path();
@@ -341,30 +334,31 @@ final class PaperTemplatePainter extends CustomPainter {
     final cueX = sideMargin + contentW * 0.30;
     const lineSpacing = 24.0;
 
-    final (dividerColor, notesRuleColor, summaryRuleColor) =
-        switch (_effectiveBackground) {
+    final (
+      dividerColor,
+      notesRuleColor,
+      summaryRuleColor,
+    ) = switch (_effectiveBackground) {
       PageBackground.white => (
-          const Color(0xFF64748B).withValues(alpha: 0.62),
-          const Color(0xFFCBD5E1).withValues(alpha: 0.85),
-          const Color(0xFFCBD5E1).withValues(alpha: 0.58),
-        ),
+        const Color(0xFF64748B).withValues(alpha: 0.62),
+        const Color(0xFFCBD5E1).withValues(alpha: 0.85),
+        const Color(0xFFCBD5E1).withValues(alpha: 0.58),
+      ),
       PageBackground.cream => (
-          const Color(0xFF78716C).withValues(alpha: 0.58),
-          const Color(0xFFD6CEC0).withValues(alpha: 0.88),
-          const Color(0xFFD6CEC0).withValues(alpha: 0.62),
-        ),
+        const Color(0xFF78716C).withValues(alpha: 0.58),
+        const Color(0xFFD6CEC0).withValues(alpha: 0.88),
+        const Color(0xFFD6CEC0).withValues(alpha: 0.62),
+      ),
       PageBackground.dark => (
-          const Color(0xFF94A3B8).withValues(alpha: 0.48),
-          const Color(0xFF475569).withValues(alpha: 0.55),
-          const Color(0xFF475569).withValues(alpha: 0.38),
-        ),
+        const Color(0xFF94A3B8).withValues(alpha: 0.48),
+        const Color(0xFF475569).withValues(alpha: 0.55),
+        const Color(0xFF475569).withValues(alpha: 0.38),
+      ),
     };
 
     // Main right-hand notes ruling.
     final notesPath = Path();
-    for (var y = headerY + lineSpacing;
-        y <= summaryY - 8.0;
-        y += lineSpacing) {
+    for (var y = headerY + lineSpacing; y <= summaryY - 8.0; y += lineSpacing) {
       notesPath
         ..moveTo(cueX, y)
         ..lineTo(width - sideMargin, y);
@@ -380,9 +374,11 @@ final class PaperTemplatePainter extends CustomPainter {
 
     // Subtle ruling inside bottom summary band.
     final summaryPath = Path();
-    for (var y = summaryY + lineSpacing;
-        y <= height - bottomMargin;
-        y += lineSpacing) {
+    for (
+      var y = summaryY + lineSpacing;
+      y <= height - bottomMargin;
+      y += lineSpacing
+    ) {
       summaryPath
         ..moveTo(sideMargin, y)
         ..lineTo(width - sideMargin, y);
@@ -416,6 +412,5 @@ final class PaperTemplatePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant PaperTemplatePainter oldDelegate) =>
-      oldDelegate.style != style ||
-      oldDelegate.drawPaperFill != drawPaperFill;
+      oldDelegate.style != style || oldDelegate.drawPaperFill != drawPaperFill;
 }

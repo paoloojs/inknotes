@@ -19,7 +19,8 @@ final class AppDirectories {
 
   Future<Directory> rootDir() async {
     if (_cachedRoot != null) return _cachedRoot!;
-    final dir = _overrideRootDir ??
+    final dir =
+        _overrideRootDir ??
         Directory(
           p.join((await getApplicationSupportDirectory()).path, 'ink_notes'),
         );
@@ -131,9 +132,7 @@ final class AppDirectories {
       );
     }
     if (relPath.startsWith('/') || relPath.startsWith(r'\')) {
-      throw FormatException(
-        'Relative path must not be absolute: "$relPath"',
-      );
+      throw FormatException('Relative path must not be absolute: "$relPath"');
     }
     final segments = <String>[];
     for (final segment in relPath.split(_separatorPattern)) {
@@ -167,9 +166,7 @@ final class AppDirectories {
       ...p.posix.split(normalized),
     ]);
     if (!p.isWithin(p.canonicalize(root.path), p.canonicalize(candidatePath))) {
-      throw FormatException(
-        'Resolved path escapes storage root: "$relPath"',
-      );
+      throw FormatException('Resolved path escapes storage root: "$relPath"');
     }
     return File(candidatePath);
   }

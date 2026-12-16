@@ -32,8 +32,8 @@ class LocalLogService {
     Directory? rootDirectory,
     this.maxFileBytes = defaultMaxFileBytes,
     DateTime Function()? clock,
-  })  : assert(maxFileBytes > 0, 'maxFileBytes must be positive'),
-        _clock = clock ?? DateTime.now {
+  }) : assert(maxFileBytes > 0, 'maxFileBytes must be positive'),
+       _clock = clock ?? DateTime.now {
     if (rootDirectory != null) {
       initializeSync(rootDirectory);
     }
@@ -182,11 +182,7 @@ class LocalLogService {
   /// Records a general diagnostic log message with timestamp and level tag.
   ///
   /// Never throws.
-  void log(
-    String message, {
-    LogLevel level = LogLevel.info,
-    String? source,
-  }) {
+  void log(String message, {LogLevel level = LogLevel.info, String? source}) {
     try {
       final entry = _formatEntry(
         level: level,
