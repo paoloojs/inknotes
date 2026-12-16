@@ -326,3 +326,31 @@ Persisted atomically on disk alongside `sync_state.json` (never uploaded directl
 ```
 
 - **Reconciliation rule:** If `max(manifest.updatedAt, page.updatedAt) <= tombstone.deletedAtUtcMs`, the tombstone wins (remote notebook files are deleted, tombstone is uploaded/persisted, and any older local copy is purged). If either side has a strictly newer modification (`> tombstone.deletedAtUtcMs`), the newer edit wins and clears both the local and remote tombstones.
+
+### 7.3 Per-Notebook Sync Manifest (`notebooks/<notebookId>/manifest.json`)
+
+Implemented in `lib/features/sync/domain/notebook_manifest.dart` and merged deterministically by `PageOrderMerger` (`lib/features/sync/domain/page_order_merger.dart`) and `ManifestSyncEngine` (`lib/features/sync/data/manifest_sync_engine.dart`).
+
+```json
+{
+  "schemaVersion": 1,
+  "notebookId": "550e8400-e29b-41d4-a716-446655440000",
+  "title": "Linear Algebra",
+  "hlc": { "physicalMs": 1796590800000, "logical": 0, "nodeId": "dev-a" },
+  "revision": 3,
+  "pageOrder": ["page-c", "page-a", "page-b"],
+  "pageOrderHlc": { "physicalMs": 1796590750000, "logical": 0, "nodeId": "dev-a" },
+  "pages": [
+    { "id": "page-c", "pageIndex": 0, "...": "..." },
+    { "id": "page-a", "pageIndex": 1, "...": "..." },
+    { "id": "page-b", "pageIndex": 2, "...": "..." }
+  ],
+  "assetHashes": {}
+}
+```
+
+| Field | Type | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `schemaVersion` | `int` | Yes | Manifest schema version (`1`). Additive optional fields preserve full bidirectional compatibility with `v0.9.4`/`v0.9.5` clients. |
+| `pageOrder` | `string[]` | No | Optional explicit ordered list of active page IDs. When omitted by legacy `v0.9.4`/`v0.9.5` manifests, order is derived deterministically from `pages` sorted by `(pageIndex, id)`. When written, `pages[i].pageIndex` is always emitted densely (`0..N-1`) matching `pageOrder` so legacy clients observe the exact same sequence. |
+| `pageOrderHlc` | `object` (`HlcTimestamp`) | No | Optional Hybrid Logical Clock (`physicalMs`, `logical`, `nodeId`) advanced **only** when the notebook's page order changes. Prevents unrelated metadata or stroke edits from overriding an intentional page reorder on concurrent or baseline-less merges, and resolves concurrent reorders commutatively. |

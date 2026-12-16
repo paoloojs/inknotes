@@ -18,10 +18,13 @@ import '../../library/domain/notebook.dart';
 import '../../library/domain/page_record.dart';
 import '../domain/notebook_manifest.dart';
 import '../domain/notebook_tombstone.dart';
+import '../domain/page_order_merger.dart';
 import '../domain/sync_remote_provider.dart';
 import 'sync_state_store.dart';
 import 'sync_tombstone_reconciler.dart';
 
+export '../domain/page_order_merger.dart'
+    show PageOrderMergeResult, PageOrderMerger;
 export 'sync_state_store.dart'
     show SyncStateCorruptionReason, SyncStateLoadResult, SyncStateStore;
 export 'sync_tombstone_reconciler.dart' show SyncTombstoneReconciler;
@@ -523,9 +526,12 @@ final class ManifestSyncEngine {
         final nb = localNotebooks[i];
         try {
           final rawManifest = await _buildLocalManifestInIsolate(nb);
+          final priorManifest =
+              baseManifests[nb.id] ?? await _readPriorLocalManifest(nb.id);
           final stamped = _stampLocalManifest(
             rawManifest,
             base: baseManifests[nb.id],
+            priorLocalManifest: priorManifest,
             nodeId: localNodeId,
           );
           await stamped.writeAtomicallyToLocal(_storage);
@@ -1144,16 +1150,42 @@ final class ManifestSyncEngine {
     return total;
   }
 
+  Future<NotebookManifest?> _readPriorLocalManifest(String notebookId) async {
+    try {
+      final file = await _storage.resolveFile(
+        PageStorageService.relativeManifestPath(notebookId),
+      );
+      await _storage.recoverOrphanTempFile(file);
+      if (!await file.exists()) return null;
+      final raw = await file.readAsString();
+      if (raw.trim().isEmpty) return null;
+      return NotebookManifest.decodeJson(raw);
+    } on Object catch (e) {
+      _logger.log(
+        'Ignoring unreadable prior local manifest for notebook "$notebookId": $e',
+        level: LogLevel.warn,
+        source: 'ManifestSyncEngine',
+      );
+      return null;
+    }
+  }
+
   static NotebookManifest _stampLocalManifest(
     NotebookManifest raw, {
     required NotebookManifest? base,
+    NotebookManifest? priorLocalManifest,
     required String nodeId,
   }) {
-    final latestMs = raw.latestTimestampUtcMs;
+    final withOrder = PageOrderMerger.stampLocalOrderMetadata(
+      raw: raw,
+      prior: base ?? priorLocalManifest,
+      nodeId: nodeId,
+    );
+    final latestMs = withOrder.latestTimestampUtcMs;
     if (base != null &&
-        !_hasManifestContentChanged(raw, base) &&
+        !_hasManifestContentChanged(withOrder, base) &&
         latestMs <= base.maxPhysicalUtcMs) {
-      return raw.copyWith(
+      return withOrder.copyWith(
         hlc:
             base.hlc ??
             HlcTimestamp(physicalMs: latestMs, logical: 0, nodeId: nodeId),
@@ -1165,7 +1197,10 @@ final class ManifestSyncEngine {
       nodeId: nodeId,
       previous: base?.hlc,
     );
-    return raw.copyWith(hlc: nextHlc, revision: (base?.revision ?? 0) + 1);
+    return withOrder.copyWith(
+      hlc: nextHlc,
+      revision: (base?.revision ?? 0) + 1,
+    );
   }
 
   static bool _hasManifestContentChanged(
@@ -1332,8 +1367,7 @@ final class ManifestSyncEngine {
       );
     }
 
-    final sortedPages = List<ManifestPageEntry>.from(remote.pages)
-      ..sort((a, b) => a.pageIndex.compareTo(b.pageIndex));
+    final sortedPages = remote.normalizedOrderedPages;
 
     final stagedPages = <_StagedRemotePage>[];
     for (final page in sortedPages) {
@@ -1461,15 +1495,31 @@ final class ManifestSyncEngine {
             nodeId: localNodeId,
           )
         : remote.hlc;
+    final effectiveOrderHlc = remoteClockSkewed
+        ? HlcTimestamp(
+            physicalMs: nowUtc.millisecondsSinceEpoch,
+            logical: 0,
+            nodeId: localNodeId,
+          )
+        : (remote.pageOrderHlc ??
+              remote.hlc ??
+              HlcTimestamp(
+                physicalMs: safeUpdatedAt.millisecondsSinceEpoch,
+                logical: 0,
+                nodeId: localNodeId,
+              ));
 
     final builtLocal = await _buildLocalManifestInIsolate(notebook);
+    final orderedPages = builtLocal.normalizedOrderedPages;
     final localToWrite = builtLocal.copyWith(
       hlc: effectiveHlc,
       revision: remote.revision ?? 1,
+      pageOrder: <String>[for (final pEntry in orderedPages) pEntry.id],
+      pageOrderHlc: effectiveOrderHlc,
       pages: conflictIds.isEmpty
-          ? null
+          ? orderedPages
           : <ManifestPageEntry>[
-              for (final pEntry in builtLocal.pages)
+              for (final pEntry in orderedPages)
                 conflictIds.contains(pEntry.id)
                     ? pEntry.copyWith(isConflictCopy: true)
                     : pEntry,
@@ -1624,19 +1674,12 @@ final class ManifestSyncEngine {
       }
     }
 
-    // 4. Deterministic 3-way merge per page (content + pageIndex order).
-    int comparePageEntries(ManifestPageEntry a, ManifestPageEntry b) {
-      final idxCmp = a.pageIndex.compareTo(b.pageIndex);
-      return idxCmp != 0 ? idxCmp : a.id.compareTo(b.id);
-    }
-
+    // 4. Deterministic 3-way merge per page (content + commutative page order).
     final baseSorted = base == null
         ? const <ManifestPageEntry>[]
-        : (List<ManifestPageEntry>.from(base.pages)..sort(comparePageEntries));
-    final localSorted = List<ManifestPageEntry>.from(local.pages)
-      ..sort(comparePageEntries);
-    final remoteSorted = List<ManifestPageEntry>.from(remote.pages)
-      ..sort(comparePageEntries);
+        : base.normalizedOrderedPages;
+    final localSorted = local.normalizedOrderedPages;
+    final remoteSorted = remote.normalizedOrderedPages;
 
     final basePages = <String, ManifestPageEntry>{
       for (final entry in baseSorted) entry.id: entry,
@@ -1652,65 +1695,13 @@ final class ManifestSyncEngine {
         rec.id: rec,
     };
 
-    // Reconcile page ordering across common surviving pages via 3-way diff on
-    // `pageIndex` (falling back to deterministic HLC/revision ordering when
-    // both sides reordered concurrently).
-    final commonPageIds = <String>{
-      for (final id in localPages.keys)
-        if (remotePages.containsKey(id)) id,
+    final survivingLocalIds = <String>{
+      for (final entry in localSorted) entry.id,
     };
-    final baseCommonOrder = <String>[
-      for (final entry in baseSorted)
-        if (commonPageIds.contains(entry.id)) entry.id,
-    ];
-    final localCommonOrder = <String>[
-      for (final entry in localSorted)
-        if (commonPageIds.contains(entry.id)) entry.id,
-    ];
-    final remoteCommonOrder = <String>[
-      for (final entry in remoteSorted)
-        if (commonPageIds.contains(entry.id)) entry.id,
-    ];
-
-    var useRemoteCommonOrder = false;
-    if (!_stringListEquals(localCommonOrder, remoteCommonOrder) &&
-        !remoteClockSkewed) {
-      if (base != null && baseCommonOrder.length == commonPageIds.length) {
-        final localOrderChanged = !_stringListEquals(
-          localCommonOrder,
-          baseCommonOrder,
-        );
-        final remoteOrderChanged = !_stringListEquals(
-          remoteCommonOrder,
-          baseCommonOrder,
-        );
-        if (!localOrderChanged && remoteOrderChanged) {
-          useRemoteCommonOrder = true;
-        } else if (localOrderChanged && remoteOrderChanged) {
-          useRemoteCommonOrder =
-              NotebookManifest.compareOrder(remote, local) > 0;
-        }
-      } else {
-        useRemoteCommonOrder = NotebookManifest.compareOrder(remote, local) > 0;
-      }
-    }
-
-    final orderedPageIds = <String>[];
-    var localPageOrderMutated = false;
-    if (useRemoteCommonOrder) {
-      orderedPageIds.addAll(remoteCommonOrder);
-      for (final entry in localSorted) {
-        if (!commonPageIds.contains(entry.id)) {
-          final insertAt = entry.pageIndex.clamp(0, orderedPageIds.length);
-          orderedPageIds.insert(insertAt, entry.id);
-        }
-      }
-      localPageOrderMutated = true;
-    } else {
-      for (final entry in localSorted) {
-        orderedPageIds.add(entry.id);
-      }
-    }
+    final survivingRemoteIds = <String>{
+      for (final entry in remoteSorted) entry.id,
+    };
+    final newConflictCopiesByOriginal = <String, List<String>>{};
 
     final conflictPageIds = <String>{
       for (final entry in localSorted)
@@ -1726,15 +1717,17 @@ final class ManifestSyncEngine {
     ];
 
     final deferredRemotePageDeletes = <String>[];
+    var localPagesMutated = false;
 
-    Future<void> reindexPagesDensely() async {
+    Future<void> reindexPagesDensely(List<String> desiredOrder) async {
       final currentActive = await _repository.getActivePages(notebookId);
       final activeIds = <String>{for (final pg in currentActive) pg.id};
+      final desiredSet = desiredOrder.toSet();
       final denseOrder = <String>[
-        for (final id in orderedPageIds)
+        for (final id in desiredOrder)
           if (activeIds.contains(id)) id,
         for (final pg in currentActive)
-          if (!orderedPageIds.contains(pg.id)) pg.id,
+          if (!desiredSet.contains(pg.id)) pg.id,
       ];
       final needsReorder =
           denseOrder.length != currentActive.length ||
@@ -1747,6 +1740,18 @@ final class ManifestSyncEngine {
         await _repository.updatePageOrder(notebookId, denseOrder);
       }
     }
+
+    PageOrderMergeResult computeOrderMerge() => PageOrderMerger.merge(
+      base: base,
+      local: local,
+      remote: remote,
+      survivingLocalIds: survivingLocalIds,
+      survivingRemoteIds: survivingRemoteIds,
+      newConflictCopiesByOriginal: newConflictCopiesByOriginal,
+      localNodeId: localNodeId,
+      nowUtc: nowUtc,
+      remoteClockSkewed: remoteClockSkewed,
+    );
 
     try {
       for (final pageId in unionPageIds) {
@@ -1817,8 +1822,8 @@ final class ManifestSyncEngine {
             } else {
               // Unchanged locally and verified deleted remotely -> soft-delete locally.
               await _repository.softDeletePage(pageId, notebookId);
-              orderedPageIds.remove(pageId);
-              localPageOrderMutated = true;
+              survivingLocalIds.remove(pageId);
+              localPagesMutated = true;
             }
           }
         } else if (l == null && r != null) {
@@ -1837,14 +1842,12 @@ final class ManifestSyncEngine {
               pageId: pageId,
               payload: payload,
             );
-            final insertIndex = r.pageIndex.clamp(0, orderedPageIds.length);
-            orderedPageIds.insert(insertIndex, pageId);
-            localPageOrderMutated = true;
+            localPagesMutated = true;
             await _repository.upsertPageRecord(
               PageRecord(
                 id: pageId,
                 notebookId: notebookId,
-                pageIndex: insertIndex,
+                pageIndex: r.pageIndex,
                 widthPt: r.widthPt,
                 heightPt: r.heightPt,
                 style: PageStyle(
@@ -1870,8 +1873,10 @@ final class ManifestSyncEngine {
             );
             downloadedPages++;
           } else {
-            // Deleted locally and unchanged remotely -> defer remote file
-            // deletion until AFTER the updated canonical manifest is uploaded.
+            // Deleted locally and unchanged remotely -> exclude from surviving
+            // remote pages and defer remote file deletion until AFTER the
+            // updated canonical manifest is uploaded.
+            survivingRemoteIds.remove(pageId);
             deferredRemotePageDeletes.add(
               PageStorageService.relativeInkPath(notebookId, pageId),
             );
@@ -1882,8 +1887,8 @@ final class ManifestSyncEngine {
         } else if (l != null && r != null) {
           // Present in both local and remote.
           if (l.contentHash == r.contentHash) {
-            // Identical page content -> nothing to transfer (pageIndex order
-            // is handled by `orderedPageIds` + `reindexPagesDensely`).
+            // Identical page content -> nothing to transfer (page order is
+            // reconciled via [PageOrderMerger] + [reindexPagesDensely]).
           } else if (b != null && r.contentHash == b.contentHash) {
             // Local-only modification -> upload local page to remote.
             await _uploadLocalPageFiles(
@@ -1910,14 +1915,11 @@ final class ManifestSyncEngine {
               payload: payload,
             );
             final existingRecord = localPageRecords[pageId];
-            final targetIndex = orderedPageIds.indexOf(pageId);
             await _repository.upsertPageRecord(
               PageRecord(
                 id: pageId,
                 notebookId: notebookId,
-                pageIndex: targetIndex >= 0
-                    ? targetIndex
-                    : (existingRecord?.pageIndex ?? r.pageIndex),
+                pageIndex: existingRecord?.pageIndex ?? r.pageIndex,
                 widthPt: r.widthPt,
                 heightPt: r.heightPt,
                 style: PageStyle(
@@ -1987,19 +1989,17 @@ final class ManifestSyncEngine {
               conflictSidecarBytes,
             );
 
-            final localPos = orderedPageIds.indexOf(pageId);
-            final insertPos = localPos >= 0
-                ? localPos + 1
-                : orderedPageIds.length;
-            orderedPageIds.insert(insertPos, conflictPageId);
+            newConflictCopiesByOriginal
+                .putIfAbsent(pageId, () => <String>[])
+                .add(conflictPageId);
             conflictPageIds.add(conflictPageId);
-            localPageOrderMutated = true;
+            localPagesMutated = true;
 
             await _repository.upsertPageRecord(
               PageRecord(
                 id: conflictPageId,
                 notebookId: notebookId,
-                pageIndex: insertPos,
+                pageIndex: localSorted.length + conflicts.length,
                 widthPt: r.widthPt,
                 heightPt: r.heightPt,
                 style: PageStyle(
@@ -2056,24 +2056,26 @@ final class ManifestSyncEngine {
         onPageProcessed?.call();
       }
     } on _SyncCancelledException {
-      if (localPageOrderMutated) {
-        await reindexPagesDensely();
+      if (localPagesMutated) {
+        await reindexPagesDensely(computeOrderMerge().orderedPageIds);
       }
       rethrow;
     }
 
-    // 5. Re-index active pages densely (0..N-1).
-    await reindexPagesDensely();
+    // 5. Merge page order deterministically & re-index active pages densely.
+    final orderMerge = computeOrderMerge();
+    await reindexPagesDensely(orderMerge.orderedPageIds);
 
-    // 6. Rebuild canonical manifest with deterministic HLC & revision, persist
-    //    locally, and upload to remote.
+    // 6. Rebuild canonical manifest with deterministic HLC, revision & page
+    //    order metadata, persist locally, and upload to remote.
     final refreshedNotebook =
         await _repository.getNotebook(notebookId) ?? updatedNotebook;
     final rebuilt = await _buildLocalManifestInIsolate(refreshedNotebook);
 
     final mergedChanged =
         notebookRecordChanged ||
-        localPageOrderMutated ||
+        localPagesMutated ||
+        orderMerge.localOrderChanged ||
         deferredRemotePageDeletes.isNotEmpty ||
         uploadedPages > 0 ||
         downloadedPages > 0 ||
@@ -2121,13 +2123,16 @@ final class ManifestSyncEngine {
       mergedRevision = maxRevision > 0 ? maxRevision : 1;
     }
 
+    final normalizedPages = rebuilt.normalizedOrderedPages;
     final canonicalManifest = rebuilt.copyWith(
       hlc: mergedHlc,
       revision: mergedRevision,
+      pageOrder: <String>[for (final entry in normalizedPages) entry.id],
+      pageOrderHlc: orderMerge.mergedPageOrderHlc,
       pages: conflictPageIds.isEmpty
-          ? null
+          ? normalizedPages
           : <ManifestPageEntry>[
-              for (final entry in rebuilt.pages)
+              for (final entry in normalizedPages)
                 conflictPageIds.contains(entry.id)
                     ? entry.copyWith(isConflictCopy: true)
                     : entry,
@@ -2153,14 +2158,6 @@ final class ManifestSyncEngine {
       downloadedPages: downloadedPages,
       conflicts: conflicts,
     );
-  }
-
-  static bool _stringListEquals(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
   }
 
   // ---------------------------------------------------------------------------
