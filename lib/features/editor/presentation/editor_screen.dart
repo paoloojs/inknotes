@@ -321,6 +321,20 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     if (notice == null || !mounted) return;
     final l10n = AppLocalizations.of(context);
     if (l10n == null) return;
+    if (notice.unsupportedFormatVersion) {
+      final found =
+          notice.foundFormatVersion ?? (InkBinaryCodec.currentVersion + 1);
+      final maxSupported =
+          notice.maxSupportedFormatVersion ?? InkBinaryCodec.currentVersion;
+      _showMessage(
+        l10n.pageUnsupportedFormatVersionMessage(
+          notice.pageIndex + 1,
+          found,
+          maxSupported,
+        ),
+      );
+      return;
+    }
     if (notice.payloadTooLarge) {
       final maxBytes =
           notice.maxAllowedBytes ?? InkBinaryCodec.maxDecompressedBytes;

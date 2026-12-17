@@ -2025,6 +2025,15 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String pageUnsupportedFormatVersionMessage(
+    int page,
+    int foundVersion,
+    int maxVersion,
+  ) {
+    return 'La pagina $page è stata salvata con un formato InkNotes più recente (v$foundVersion, supportato fino a v$maxVersion). Aggiorna InkNotes per visualizzarla o modificarla; il file originale è stato lasciato intatto.';
+  }
+
+  @override
   String get settingsSyncTitle => 'Sincronizzazione e Backup Portatile';
 
   @override
@@ -2490,6 +2499,26 @@ class AppLocalizationsIt extends AppLocalizations {
       one: 'Avviso: 1 quaderno è stato modificato sul server durante la sincronizzazione ed è stato saltato in sicurezza. Avvia di nuovo la sincronizzazione per unire le modifiche.',
     );
     return '$_temp0';
+  }
+
+  @override
+  String syncUnsupportedFormatVersionWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Avviso: $count quaderni richiedono una versione più recente di InkNotes e sono stati saltati in sicurezza. Aggiorna InkNotes per sincronizzarli.',
+      one: 'Avviso: 1 quaderno richiede una versione più recente di InkNotes ed è stato saltato in sicurezza. Aggiorna InkNotes per sincronizzarlo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String inkpackUnsupportedFormatVersionMessage(
+    int foundVersion,
+    int maxVersion,
+  ) {
+    return 'Questo archivio richiede una versione più recente di InkNotes (formato v$foundVersion, supportato fino a v$maxVersion). Aggiorna InkNotes prima di importarlo.';
   }
 
   @override

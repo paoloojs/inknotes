@@ -153,9 +153,11 @@ final class ManifestPageEntry {
 /// for offline-first 3-way sync without ever syncing `library.sqlite`.
 final class NotebookManifest {
   static const int currentSchemaVersion = 1;
+  static const int currentReaderVersion = 1;
 
   const NotebookManifest({
     this.schemaVersion = currentSchemaVersion,
+    this.minReaderVersion,
     required this.notebookId,
     required this.title,
     this.folderPath = const <String>[],
@@ -177,6 +179,14 @@ final class NotebookManifest {
   });
 
   final int schemaVersion;
+
+  /// Optional minimum reader capability version required to safely interpret
+  /// and merge this manifest (additive v1 field, omitted from JSON when `null`).
+  ///
+  /// When present and greater than [currentReaderVersion], older clients skip
+  /// mutating this notebook and prompt the user to update InkNotes.
+  final int? minReaderVersion;
+
   final String notebookId;
   final String title;
   final List<String> folderPath;
@@ -340,6 +350,8 @@ final class NotebookManifest {
 
   NotebookManifest copyWith({
     int? schemaVersion,
+    int? minReaderVersion,
+    bool clearMinReaderVersion = false,
     String? notebookId,
     String? title,
     List<String>? folderPath,
@@ -365,6 +377,9 @@ final class NotebookManifest {
     Map<String, String>? assetHashes,
   }) => NotebookManifest(
     schemaVersion: schemaVersion ?? this.schemaVersion,
+    minReaderVersion: clearMinReaderVersion
+        ? null
+        : (minReaderVersion ?? this.minReaderVersion),
     notebookId: notebookId ?? this.notebookId,
     title: title ?? this.title,
     folderPath: folderPath ?? this.folderPath,
@@ -395,6 +410,7 @@ final class NotebookManifest {
     final effectiveOrder = <String>[for (final page in orderedPages) page.id];
     return <String, Object?>{
       'schemaVersion': schemaVersion,
+      if (minReaderVersion != null) 'minReaderVersion': minReaderVersion,
       'notebookId': notebookId,
       'title': title,
       'folderPath': folderPath,
@@ -507,6 +523,7 @@ final class NotebookManifest {
     return NotebookManifest(
       schemaVersion:
           (json['schemaVersion'] as num?)?.toInt() ?? currentSchemaVersion,
+      minReaderVersion: _parseOptionalPositiveInt(json['minReaderVersion']),
       notebookId: normalizedId,
       title: (json['title'] as String?) ?? '',
       folderPath: folderPath,
@@ -681,6 +698,15 @@ int? _parseOptionalNonNegativeInt(Object? raw) {
   if (raw is num && raw.isFinite) {
     final value = raw.toInt();
     return value >= 0 ? value : null;
+  }
+  return null;
+}
+
+int? _parseOptionalPositiveInt(Object? raw) {
+  if (raw is int) return raw >= 1 ? raw : null;
+  if (raw is num && raw.isFinite) {
+    final value = raw.toInt();
+    return value >= 1 ? value : null;
   }
   return null;
 }

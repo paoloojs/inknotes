@@ -263,7 +263,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
         SyncStatusTone.success,
       );
     } catch (e) {
-      _setStatus(l10n.syncErrorMessage('$e'), SyncStatusTone.error);
+      _setStatus(formatInkpackErrorFeedback(l10n, e), SyncStatusTone.error);
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }

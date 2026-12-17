@@ -1,3 +1,4 @@
+import '../../../../core/ink_engine/serialization/ink_format_exceptions.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../state/sync_providers.dart';
 import 'sections/sync_status_and_progress_section.dart';
@@ -135,5 +136,26 @@ List<String> _formatStructuredWarnings(
     lines.add(l10n.syncClockSkewWarning(report.clockSkewWarningsCount));
   }
 
+  if (report.unsupportedFormatWarningsCount > 0) {
+    lines.add(
+      l10n.syncUnsupportedFormatVersionWarning(
+        report.unsupportedFormatWarningsCount,
+      ),
+    );
+  }
+
   return lines;
+}
+
+/// Formats an `.inkpack` import/export error into a localized user-facing
+/// message, distinguishing newer format versions from generic I/O or corruption
+/// failures.
+String formatInkpackErrorFeedback(AppLocalizations l10n, Object error) {
+  if (error is UnsupportedFormatVersionException) {
+    return l10n.inkpackUnsupportedFormatVersionMessage(
+      error.foundVersion,
+      error.maxSupportedVersion,
+    );
+  }
+  return l10n.syncErrorMessage('$error');
 }

@@ -22,6 +22,9 @@ final class PageInkLoadResult {
     this.restoredFromBackup = false,
     this.payloadTooLarge = false,
     this.maxAllowedBytes,
+    this.unsupportedFormatVersion = false,
+    this.unsupportedVersionFound,
+    this.maxSupportedVersion,
   });
 
   final List<Stroke> strokes;
@@ -30,6 +33,9 @@ final class PageInkLoadResult {
   final bool restoredFromBackup;
   final bool payloadTooLarge;
   final int? maxAllowedBytes;
+  final bool unsupportedFormatVersion;
+  final int? unsupportedVersionFound;
+  final int? maxSupportedVersion;
 
   bool get wasCorrupted => quarantinedCorruptPath != null;
 }
@@ -190,8 +196,9 @@ final class PageStorageService {
       maxInkDecompressedBytes: maxInkDecompressedBytes,
     );
 
-    if (validation == _TempValidationResult.payloadTooLarge) {
-      // Never quarantine or promote oversized payloads; leave untouched.
+    if (validation == _TempValidationResult.payloadTooLarge ||
+        validation == _TempValidationResult.unsupportedFormatVersion) {
+      // Never quarantine or promote oversized or newer-format payloads; leave untouched.
       return (recovered: false, quarantinedPath: null);
     }
 
@@ -240,6 +247,8 @@ final class PageStorageService {
             : _TempValidationResult.invalid;
       } on InkPayloadTooLargeException {
         return _TempValidationResult.payloadTooLarge;
+      } on UnsupportedFormatVersionException {
+        return _TempValidationResult.unsupportedFormatVersion;
       } on FormatException {
         return _TempValidationResult.invalid;
       } on RangeError {
@@ -254,6 +263,8 @@ final class PageStorageService {
         return _TempValidationResult.valid;
       } on InkPayloadTooLargeException {
         return _TempValidationResult.payloadTooLarge;
+      } on UnsupportedFormatVersionException {
+        return _TempValidationResult.unsupportedFormatVersion;
       } on FormatException {
         return _TempValidationResult.invalid;
       } on RangeError {
@@ -433,6 +444,22 @@ final class PageStorageService {
             payloadTooLarge: true,
             maxAllowedBytes: e.maxBytes,
           );
+        } on UnsupportedFormatVersionException catch (e) {
+          LocalLogService.instance.log(
+            'PageStorageService.loadPageStrokesWithRecovery($relPath) '
+            'backup uses newer format v${e.foundVersion} (max supported '
+            'v${e.maxSupportedVersion}): leaving backup untouched on disk.',
+            level: LogLevel.warn,
+            source: 'PageStorageService',
+          );
+          return PageInkLoadResult(
+            strokes: const <Stroke>[],
+            recoveredFromTemp: false,
+            quarantinedCorruptPath: tempRecovery.quarantinedPath,
+            unsupportedFormatVersion: true,
+            unsupportedVersionFound: e.foundVersion,
+            maxSupportedVersion: e.maxSupportedVersion,
+          );
         } catch (e, st) {
           LocalLogService.instance.recordError(
             e,
@@ -478,6 +505,21 @@ final class PageStorageService {
         recoveredFromTemp: recoveredFromTemp,
         payloadTooLarge: true,
         maxAllowedBytes: e.maxBytes,
+      );
+    } on UnsupportedFormatVersionException catch (e) {
+      LocalLogService.instance.log(
+        'PageStorageService.loadPageStrokesWithRecovery($relPath) '
+        'uses newer format v${e.foundVersion} (max supported '
+        'v${e.maxSupportedVersion}): leaving file untouched on disk.',
+        level: LogLevel.warn,
+        source: 'PageStorageService',
+      );
+      return PageInkLoadResult(
+        strokes: const <Stroke>[],
+        recoveredFromTemp: recoveredFromTemp,
+        unsupportedFormatVersion: true,
+        unsupportedVersionFound: e.foundVersion,
+        maxSupportedVersion: e.maxSupportedVersion,
       );
     } on Object catch (e, st) {
       if (e is! FormatException &&
@@ -717,7 +759,12 @@ final class PageStorageService {
   }
 }
 
-enum _TempValidationResult { valid, invalid, payloadTooLarge }
+enum _TempValidationResult {
+  valid,
+  invalid,
+  payloadTooLarge,
+  unsupportedFormatVersion,
+}
 
 const int _inkZlibLevel = 6;
 

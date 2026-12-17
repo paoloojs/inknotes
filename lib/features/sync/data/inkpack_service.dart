@@ -20,6 +20,8 @@ import '../../library/data/page_storage_service.dart';
 import '../../library/domain/folder.dart';
 import '../../library/domain/notebook.dart';
 import '../domain/inkpack_import_models.dart';
+import '../domain/manifest_compatibility.dart';
+import '../domain/notebook_manifest.dart';
 import 'inkpack_import_committer.dart';
 
 export '../domain/inkpack_import_models.dart'
@@ -969,9 +971,19 @@ final class InkpackService {
       'schemaVersion',
       manifestPath,
     );
-    if (schemaVersion != _manifestSchemaVersion) {
+    final compat = ManifestCompatibility.checkRawJson(manifest);
+    if (!compat.isSupported) {
+      throw UnsupportedFormatVersionException(
+        foundVersion:
+            compat.foundVersion ?? (NotebookManifest.currentReaderVersion + 1),
+        maxSupportedVersion:
+            compat.maxSupportedVersion ?? NotebookManifest.currentReaderVersion,
+        formatName: 'NotebookManifest',
+      );
+    }
+    if (schemaVersion < 1) {
       throw InkpackException(
-        'Unsupported manifest schemaVersion $schemaVersion in "$manifestPath".',
+        'Invalid manifest schemaVersion $schemaVersion in "$manifestPath".',
       );
     }
 
@@ -1187,6 +1199,8 @@ final class InkpackService {
         try {
           final inkBytes = File(stagedInk.diskPath).readAsBytesSync();
           InkBinaryCodec.decodeZlib(inkBytes);
+        } on UnsupportedFormatVersionException {
+          rethrow;
         } on Object catch (e) {
           throw InkpackException(
             'Corrupt or invalid INK1 payload "$inkPath": $e',

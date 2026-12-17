@@ -1065,6 +1065,15 @@
       "maxMb": {"type": "int"}
     }
   },
+  "pageUnsupportedFormatVersionMessage": "Page {page} was saved with a newer InkNotes format (v{foundVersion}, supported up to v{maxVersion}). Update InkNotes to view or edit it; the original file was left untouched.",
+  "@pageUnsupportedFormatVersionMessage": {
+    "description": "Notice shown when a page .ink file was created by a newer InkNotes version and left untouched on disk.",
+    "placeholders": {
+      "page": {"type": "int"},
+      "foundVersion": {"type": "int"},
+      "maxVersion": {"type": "int"}
+    }
+  },
 
   "settingsSyncTitle": "Sync & Portable Backup",
   "settingsSyncSub": "Export/import .inkpack archives, Syncthing folder, or manual WebDAV sync",
@@ -1351,6 +1360,21 @@
     "description": "Warning shown when a conditional ETag manifest upload failed (HTTP 412) due to a concurrent update on another device.",
     "placeholders": {
       "count": {"type": "int"}
+    }
+  },
+  "syncUnsupportedFormatVersionWarning": "{count, plural, =1{Warning: 1 notebook requires a newer version of InkNotes and was skipped safely. Update InkNotes to sync it.} other{Warning: {count} notebooks require a newer version of InkNotes and were skipped safely. Update InkNotes to sync them.}}",
+  "@syncUnsupportedFormatVersionWarning": {
+    "description": "Warning shown when one or more remote notebooks use a newer manifest reader or INK1 format version than this InkNotes build supports.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "inkpackUnsupportedFormatVersionMessage": "This archive requires a newer version of InkNotes (format v{foundVersion}, supported up to v{maxVersion}). Please update InkNotes before importing.",
+  "@inkpackUnsupportedFormatVersionMessage": {
+    "description": "Error shown when importing an .inkpack archive containing a manifest or .ink page saved by a newer InkNotes format version.",
+    "placeholders": {
+      "foundVersion": {"type": "int"},
+      "maxVersion": {"type": "int"}
     }
   },
 

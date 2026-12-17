@@ -3630,6 +3630,16 @@ abstract class AppLocalizations {
   /// **'Page {page} ink file exceeds the {maxMb} MB safety limit and was left untouched on disk.'**
   String pagePayloadTooLargeMessage(int page, int maxMb);
 
+  /// Notice shown when a page .ink file was created by a newer InkNotes version and left untouched on disk.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} was saved with a newer InkNotes format (v{foundVersion}, supported up to v{maxVersion}). Update InkNotes to view or edit it; the original file was left untouched.'**
+  String pageUnsupportedFormatVersionMessage(
+    int page,
+    int foundVersion,
+    int maxVersion,
+  );
+
   /// No description provided for @settingsSyncTitle.
   ///
   /// In en, this message translates to:
@@ -4348,6 +4358,21 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Warning: 1 notebook changed remotely during sync and was skipped safely. Run Sync again to merge.} other{Warning: {count} notebooks changed remotely during sync and were skipped safely. Run Sync again to merge.}}'**
   String syncManifestPreconditionWarning(int count);
+
+  /// Warning shown when one or more remote notebooks use a newer manifest reader or INK1 format version than this InkNotes build supports.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Warning: 1 notebook requires a newer version of InkNotes and was skipped safely. Update InkNotes to sync it.} other{Warning: {count} notebooks require a newer version of InkNotes and were skipped safely. Update InkNotes to sync them.}}'**
+  String syncUnsupportedFormatVersionWarning(int count);
+
+  /// Error shown when importing an .inkpack archive containing a manifest or .ink page saved by a newer InkNotes format version.
+  ///
+  /// In en, this message translates to:
+  /// **'This archive requires a newer version of InkNotes (format v{foundVersion}, supported up to v{maxVersion}). Please update InkNotes before importing.'**
+  String inkpackUnsupportedFormatVersionMessage(
+    int foundVersion,
+    int maxVersion,
+  );
 
   /// No description provided for @toolbarElementsTooltip.
   ///

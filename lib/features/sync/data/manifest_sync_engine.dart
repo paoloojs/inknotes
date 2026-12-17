@@ -17,6 +17,7 @@ import '../../library/data/library_repository.dart';
 import '../../library/data/page_storage_service.dart';
 import '../../library/domain/notebook.dart';
 import '../../library/domain/page_record.dart';
+import '../domain/manifest_compatibility.dart';
 import '../domain/notebook_manifest.dart';
 import '../domain/notebook_tombstone.dart';
 import '../domain/page_order_merger.dart';
@@ -140,6 +141,7 @@ enum SyncWarningKind {
   remoteLockActive,
   remotePageStillExists,
   manifestPreconditionFailed,
+  unsupportedFormatVersion,
 }
 
 /// Non-fatal diagnostic warning emitted in [SyncReport.warnings].
@@ -160,6 +162,8 @@ final class SyncWarning {
     this.skippedEntriesCount,
     this.lockOwnerDeviceId,
     this.lockExpiresAtUtc,
+    this.foundFormatVersion,
+    this.maxSupportedFormatVersion,
   });
 
   final SyncWarningKind kind;
@@ -172,6 +176,8 @@ final class SyncWarning {
   final int? skippedEntriesCount;
   final String? lockOwnerDeviceId;
   final DateTime? lockExpiresAtUtc;
+  final int? foundFormatVersion;
+  final int? maxSupportedFormatVersion;
 
   /// Redacted basename of [detailPath] suitable for UI display and logging.
   String? get detailFileName =>
@@ -250,6 +256,10 @@ final class SyncReport {
 
   int get manifestPreconditionWarningsCount => warnings
       .where((w) => w.kind == SyncWarningKind.manifestPreconditionFailed)
+      .length;
+
+  int get unsupportedFormatWarningsCount => warnings
+      .where((w) => w.kind == SyncWarningKind.unsupportedFormatVersion)
       .length;
 
   bool get hasManifestPreconditionWarning =>
@@ -743,6 +753,39 @@ final class ManifestSyncEngine {
           }
         }
 
+        if (remote != null) {
+          final compat = ManifestCompatibility.check(remote);
+          if (!compat.isSupported) {
+            final found =
+                compat.foundVersion ??
+                (NotebookManifest.currentReaderVersion + 1);
+            final maxSupported =
+                compat.maxSupportedVersion ??
+                NotebookManifest.currentReaderVersion;
+            final msg =
+                'Unsupported remote manifest reader version '
+                '($found > $maxSupported) for notebook "$notebookId"; skipped '
+                'safely without modifying local or remote data.';
+            warnings.add(
+              SyncWarning(
+                kind: SyncWarningKind.unsupportedFormatVersion,
+                notebookId: notebookId,
+                message: 'unsupported_manifest_version:$found:$maxSupported',
+                foundFormatVersion: found,
+                maxSupportedFormatVersion: maxSupported,
+              ),
+            );
+            _logger.log(
+              msg,
+              level: LogLevel.warn,
+              source: 'ManifestSyncEngine',
+            );
+            processedNotebooks++;
+            emitProgress(SyncPhase.syncingNotebooks);
+            continue;
+          }
+        }
+
         try {
           final tombstoneOutcome = await _tombstoneReconciler.reconcileNotebook(
             provider: provider,
@@ -872,6 +915,23 @@ final class ManifestSyncEngine {
           }
         } on _SyncCancelledException {
           rethrow;
+        } on UnsupportedFormatVersionException catch (e) {
+          final msg =
+              'Skipped notebook "$notebookId" because a remote payload uses '
+              'newer ${e.formatName} format v${e.foundVersion} '
+              '(max supported v${e.maxSupportedVersion}); local and remote '
+              'files were left untouched.';
+          warnings.add(
+            SyncWarning(
+              kind: SyncWarningKind.unsupportedFormatVersion,
+              notebookId: notebookId,
+              message:
+                  'unsupported_format_version:${e.formatName}:${e.foundVersion}:${e.maxSupportedVersion}',
+              foundFormatVersion: e.foundVersion,
+              maxSupportedFormatVersion: e.maxSupportedVersion,
+            ),
+          );
+          _logger.log(msg, level: LogLevel.warn, source: 'ManifestSyncEngine');
         } on Object catch (e) {
           errors.add('Sync failed for notebook $notebookId: $e');
           failedNotebookIds.add(notebookId);

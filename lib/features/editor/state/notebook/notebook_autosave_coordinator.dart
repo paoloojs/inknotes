@@ -293,10 +293,17 @@ final class NotebookAutosaveCoordinator {
         }
         continue;
       }
-      if (isDirtyInk) {
+      if (isDirtyInk && !page.isInkWriteProtected) {
         inkSnapshots[page.id] = (
           generation: _nextGeneration(_latestEnqueuedInkGeneration, page.id),
           strokes: _snapshotStrokes(page),
+        );
+      } else if (isDirtyInk && page.isInkWriteProtected) {
+        LocalLogService.instance.log(
+          'Skipped ink autosave for write-protected page ${page.id} to '
+          'preserve newer or oversized on-disk .ink payload.',
+          level: LogLevel.warn,
+          source: 'NotebookAutosaveCoordinator',
         );
       }
       if (isDirtySidecar) {
@@ -345,10 +352,17 @@ final class NotebookAutosaveCoordinator {
             if (refreshedIdx == -1) continue;
             final page = refreshedPages[refreshedIdx];
             final inkGen = unhydratedInkGenerations[id];
-            if (inkGen != null) {
+            if (inkGen != null && !page.isInkWriteProtected) {
               inkSnapshots[id] = (
                 generation: inkGen,
                 strokes: _snapshotStrokes(page),
+              );
+            } else if (inkGen != null && page.isInkWriteProtected) {
+              LocalLogService.instance.log(
+                'Skipped post-hydration ink autosave for write-protected page '
+                '$id to preserve newer or oversized on-disk .ink payload.',
+                level: LogLevel.warn,
+                source: 'NotebookAutosaveCoordinator',
               );
             }
             final sidecarGen = unhydratedSidecarGenerations[id];

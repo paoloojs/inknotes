@@ -52,7 +52,7 @@ To prevent truncated files on crash or power loss, persistent writes in `PageSto
 | :--- | :--- |
 | `<file>.tmp` | Staging file written before atomic swap. If `<target>` is missing on read and a non-empty `<target>.tmp` exists, `PageStorageService.recoverOrphanTempFile` automatically promotes it to `<target>`. |
 | `<file>.bak` | Rolling snapshot of the last known-good version of `<target>`. Used to automatically restore a corrupt `.ink` file when the backup validates cleanly through `InkBinaryCodec.decodeZlib`. |
-| `<file>.corrupt.<timestamp>` | Quarantine copy created only when a `.ink` payload fails structural/codec decoding (`FormatException` / `RangeError`). Oversized files that exceed the `128 MB` `InkBinaryCodec.maxDecompressedBytes` safety cap throw `InkPayloadTooLargeException` and are **never** quarantined or overwritten. |
+| `<file>.corrupt.<timestamp>` | Quarantine copy created only when a `.ink` payload fails structural/codec decoding (`FormatException` / `RangeError`). Oversized files exceeding `128 MB` throw `InkPayloadTooLargeException` and newer-format files (`version > currentVersion`) throw `UnsupportedFormatVersionException`; both are **never** quarantined or overwritten from `.bak` (and editor autosave write-protects the page). |
 
 Permanent page purge (`PageStorageService.deletePageFile`) removes `.ink`, `.json`, and all companion `.bak`, `.tmp`, and `.corrupt.*` files for that page.
 
@@ -147,8 +147,8 @@ When all points in a stroke have `timestampMicros == 0` (or `ptCount == 0`), `_f
 
 ### 2.5 Decoder Hardening & Backwards-Compatibility Rules
 
-- **Strict validation:** `InkBinaryCodec.decode` validates minimum header size (`>= 10` bytes), exact `"INK1"` magic bytes, supported version (`1..currentVersion`), upper bounds on `strokeCount` and `ptCount` against remaining payload bytes (including the `ptCount * 21 + 7` minimum byte bound when `hasTimestamps` is set), finite/bounded `float32` values, well-formed LEB128 timestamp varints, and per-field byte availability. Malformed or truncated payloads throw `FormatException`. `InkBinaryCodec.decompressZlibBounded` enforces a `128 MB` (`maxDecompressedBytes`) safety limit and throws a dedicated `InkPayloadTooLargeException` when exceeded.
-- **Additive evolution:** `InkBinaryCodec` always decodes v1, v2, v3, and v4 losslessly. Future schema additions must increment `currentVersion`, guard new fields behind `version >= N` checks with sensible defaults for older files, and preserve all legacy readers intact.
+- **Strict validation:** `InkBinaryCodec.decode` validates minimum header size (`>= 10` bytes), exact `"INK1"` magic bytes, supported version (`1..currentVersion`), upper bounds on `strokeCount` and `ptCount` against remaining payload bytes (including the `ptCount * 21 + 7` minimum byte bound when `hasTimestamps` is set), finite/bounded `float32` values, well-formed LEB128 timestamp varints, and per-field byte availability. Malformed, truncated, or `version == 0` payloads throw `FormatException`. Future schema versions (`version > currentVersion`) throw a dedicated `UnsupportedFormatVersionException` (intentionally distinct from `FormatException`) so storage, integrity checks, editor hydration/autosave, and sync never quarantine or overwrite newer-app files. `InkBinaryCodec.decompressZlibBounded` enforces a `128 MB` (`maxDecompressedBytes`) safety limit and throws `InkPayloadTooLargeException` when exceeded.
+- **Additive evolution & checked-in fixtures:** `InkBinaryCodec` always decodes v1, v2, v3, and v4 losslessly, guarded in CI by real binary fixtures under `test/fixtures/ink1/ink1_v{1,2,3,4}.ink`. Future schema additions must increment `currentVersion`, guard new fields behind `version >= N` checks with sensible defaults for older files, and preserve all legacy readers intact.
 
 ---
 
@@ -357,5 +357,6 @@ Implemented in `lib/features/sync/domain/notebook_manifest.dart` and merged dete
 | Field | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
 | `schemaVersion` | `int` | Yes | Manifest schema version (`1`). Additive optional fields preserve full bidirectional compatibility with `v0.9.4`/`v0.9.5` clients. |
+| `minReaderVersion` | `int` | No | Optional minimum reader capability version (`>= 1`, omitted when `null`, current client supports up to `currentReaderVersion = 1`). When present and `> currentReaderVersion`, older clients skip mutating or merging the notebook, preserve local and remote files untouched, and surface a localized warning inviting the user to update InkNotes. When omitted, compatibility falls back to `schemaVersion <= currentSchemaVersion`. |
 | `pageOrder` | `string[]` | No | Optional explicit ordered list of active page IDs. When omitted by legacy `v0.9.4`/`v0.9.5` manifests, order is derived deterministically from `pages` sorted by `(pageIndex, id)`. When written, `pages[i].pageIndex` is always emitted densely (`0..N-1`) matching `pageOrder` so legacy clients observe the exact same sequence. |
 | `pageOrderHlc` | `object` (`HlcTimestamp`) | No | Optional Hybrid Logical Clock (`physicalMs`, `logical`, `nodeId`) advanced **only** when the notebook's page order changes. Prevents unrelated metadata or stroke edits from overriding an intentional page reorder on concurrent or baseline-less merges, and resolves concurrent reorders commutatively. |

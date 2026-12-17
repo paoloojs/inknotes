@@ -285,7 +285,13 @@ final class LibraryIntegrityService {
         );
       } else {
         final validation = await _validateInkFile(inkFile);
-        if (!validation.isValid) {
+        if (validation.isUnsupportedFormatVersion) {
+          _log(
+            'Skipping future-version .ink file $normalizedInkRel '
+            '(${validation.reason}); leaving file untouched.',
+            level: LogLevel.warn,
+          );
+        } else if (!validation.isValid) {
           var hasValidBackup = false;
           if (!validation.isPayloadTooLarge) {
             final bakFile = PageStorageService.backupFileFor(inkFile);
@@ -629,6 +635,11 @@ final class LibraryIntegrityService {
       return _InkValidationResult.payloadTooLarge(
         'Payload exceeds maximum size (${e.maxBytes} bytes)',
       );
+    } on UnsupportedFormatVersionException catch (e) {
+      return _InkValidationResult.unsupportedFormatVersion(
+        'Newer ${e.formatName} format v${e.foundVersion} '
+        '(max supported v${e.maxSupportedVersion})',
+      );
     } on FormatException catch (e) {
       return _InkValidationResult.invalid(e.message);
     } on RangeError catch (e) {
@@ -705,6 +716,7 @@ final class _InkValidationResult {
   const _InkValidationResult._({
     required this.isValid,
     this.isPayloadTooLarge = false,
+    this.isUnsupportedFormatVersion = false,
     this.reason,
   });
 
@@ -716,8 +728,12 @@ final class _InkValidationResult {
   const _InkValidationResult.payloadTooLarge(String reason)
     : this._(isValid: false, isPayloadTooLarge: true, reason: reason);
 
+  const _InkValidationResult.unsupportedFormatVersion(String reason)
+    : this._(isValid: false, isUnsupportedFormatVersion: true, reason: reason);
+
   final bool isValid;
   final bool isPayloadTooLarge;
+  final bool isUnsupportedFormatVersion;
   final String? reason;
 }
 

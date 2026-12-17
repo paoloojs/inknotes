@@ -28,6 +28,9 @@ final class PageCorruptionNotice {
     this.quarantinedPath,
     this.payloadTooLarge = false,
     this.maxAllowedBytes,
+    this.unsupportedFormatVersion = false,
+    this.foundFormatVersion,
+    this.maxSupportedFormatVersion,
   });
 
   final String pageId;
@@ -36,6 +39,9 @@ final class PageCorruptionNotice {
   final String? quarantinedPath;
   final bool payloadTooLarge;
   final int? maxAllowedBytes;
+  final bool unsupportedFormatVersion;
+  final int? foundFormatVersion;
+  final int? maxSupportedFormatVersion;
 }
 
 /// Result of loading persisted notebook metadata and lightweight page stubs.
@@ -241,6 +247,10 @@ final class NotebookHydrationCoordinator {
         final liveIndex = pages.indexWhere((pg) => identical(pg, page));
         if (liveIndex == -1) return;
 
+        if (loadResult.unsupportedFormatVersion || loadResult.payloadTooLarge) {
+          page.isInkWriteProtected = true;
+        }
+
         final metadataChanged = runWhileHydrating(
           page.id,
           () => page.hydrateFromStorage(
@@ -249,7 +259,9 @@ final class NotebookHydrationCoordinator {
           ),
         );
 
-        if ((loadResult.wasCorrupted || loadResult.payloadTooLarge) &&
+        if ((loadResult.wasCorrupted ||
+                loadResult.payloadTooLarge ||
+                loadResult.unsupportedFormatVersion) &&
             !_isStaleOrDisposed(page, pages, isDisposed)) {
           onPageCorrupted?.call(
             PageCorruptionNotice(
@@ -259,6 +271,9 @@ final class NotebookHydrationCoordinator {
               quarantinedPath: loadResult.quarantinedCorruptPath,
               payloadTooLarge: loadResult.payloadTooLarge,
               maxAllowedBytes: loadResult.maxAllowedBytes,
+              unsupportedFormatVersion: loadResult.unsupportedFormatVersion,
+              foundFormatVersion: loadResult.unsupportedVersionFound,
+              maxSupportedFormatVersion: loadResult.maxSupportedVersion,
             ),
           );
         }

@@ -2014,6 +2014,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String pageUnsupportedFormatVersionMessage(
+    int page,
+    int foundVersion,
+    int maxVersion,
+  ) {
+    return 'Page $page was saved with a newer InkNotes format (v$foundVersion, supported up to v$maxVersion). Update InkNotes to view or edit it; the original file was left untouched.';
+  }
+
+  @override
   String get settingsSyncTitle => 'Sync & Portable Backup';
 
   @override
@@ -2474,6 +2483,26 @@ class AppLocalizationsEn extends AppLocalizations {
       one: 'Warning: 1 notebook changed remotely during sync and was skipped safely. Run Sync again to merge.',
     );
     return '$_temp0';
+  }
+
+  @override
+  String syncUnsupportedFormatVersionWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Warning: $count notebooks require a newer version of InkNotes and were skipped safely. Update InkNotes to sync them.',
+      one: 'Warning: 1 notebook requires a newer version of InkNotes and was skipped safely. Update InkNotes to sync it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String inkpackUnsupportedFormatVersionMessage(
+    int foundVersion,
+    int maxVersion,
+  ) {
+    return 'This archive requires a newer version of InkNotes (format v$foundVersion, supported up to v$maxVersion). Please update InkNotes before importing.';
   }
 
   @override

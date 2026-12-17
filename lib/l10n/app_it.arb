@@ -644,6 +644,7 @@
   "pageCorruptRestoredMessage": "Il file ink della pagina {page} era corrotto ed è stato ripristinato automaticamente dal backup.",
   "pageCorruptQuarantinedMessage": "Il file ink della pagina {page} era corrotto ed è stato spostato in quarantena.",
   "pagePayloadTooLargeMessage": "Il file ink della pagina {page} supera il limite di sicurezza di {maxMb} MB ed è stato lasciato intatto su disco.",
+  "pageUnsupportedFormatVersionMessage": "La pagina {page} è stata salvata con un formato InkNotes più recente (v{foundVersion}, supportato fino a v{maxVersion}). Aggiorna InkNotes per visualizzarla o modificarla; il file originale è stato lasciato intatto.",
 
   "settingsSyncTitle": "Sincronizzazione e Backup Portatile",
   "settingsSyncSub": "Esporta/importa archivi .inkpack, cartella Syncthing o sync WebDAV manuale",
@@ -771,6 +772,8 @@
   "syncRemoteLockActiveWarning": "Sincronizzazione saltata: un altro dispositivo sta già sincronizzando. Riprova tra qualche minuto.",
   "syncPreservedLocalPagesWarning": "{count, plural, =1{Avviso: 1 pagina locale è stata preservata perché il suo file remoto esiste ancora sul server.} other{Avviso: {count} pagine locali sono state preservate perché i loro file remoti esistono ancora sul server.}}",
   "syncManifestPreconditionWarning": "{count, plural, =1{Avviso: 1 quaderno è stato modificato sul server durante la sincronizzazione ed è stato saltato in sicurezza. Avvia di nuovo la sincronizzazione per unire le modifiche.} other{Avviso: {count} quaderni sono stati modificati sul server durante la sincronizzazione e sono stati saltati in sicurezza. Avvia di nuovo la sincronizzazione per unire le modifiche.}}",
+  "syncUnsupportedFormatVersionWarning": "{count, plural, =1{Avviso: 1 quaderno richiede una versione più recente di InkNotes ed è stato saltato in sicurezza. Aggiorna InkNotes per sincronizzarlo.} other{Avviso: {count} quaderni richiedono una versione più recente di InkNotes e sono stati saltati in sicurezza. Aggiorna InkNotes per sincronizzarli.}}",
+  "inkpackUnsupportedFormatVersionMessage": "Questo archivio richiede una versione più recente di InkNotes (formato v{foundVersion}, supportato fino a v{maxVersion}). Aggiorna InkNotes prima di importarlo.",
 
   "toolbarElementsTooltip": "Libreria Elementi",
   "elementsLibraryTitle": "Libreria Elementi",

@@ -5,6 +5,9 @@ import 'dart:typed_data';
 import '../models/stroke.dart';
 import '../models/stroke_point.dart';
 import '../models/stroke_style.dart';
+import 'ink_format_exceptions.dart';
+
+export 'ink_format_exceptions.dart' show UnsupportedFormatVersionException;
 
 /// Thrown when a compressed `.ink` payload expands beyond the configured
 /// decompressed byte safety limit.
@@ -222,8 +225,14 @@ abstract final class InkBinaryCodec {
       }
     }
     final version = data.getUint16(4, Endian.little);
-    if (version < 1 || version > currentVersion) {
-      throw FormatException('Unsupported ink binary version: $version');
+    if (version < 1) {
+      throw FormatException('Invalid ink binary version: $version');
+    }
+    if (version > currentVersion) {
+      throw UnsupportedFormatVersionException(
+        foundVersion: version,
+        maxSupportedVersion: currentVersion,
+      );
     }
 
     final strokeCount = data.getUint32(6, Endian.little);
