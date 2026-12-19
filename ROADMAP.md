@@ -196,10 +196,10 @@
 
 ---
 
-## Next / Planned (Post-`v0.9.5` → `v1.0.0`)
+## Next / Planned (Post-`v0.9.6` → `v1.0.0`)
 
 ### `v1.0.0` Stabilization & Distribution Polish *(Planned)*
-- **Goal:** Finalize SignPath Foundation Windows Authenticode signing, complete Google OAuth verification (leveraging [PRIVACY.md](PRIVACY.md)), expand Linux/macOS packaging & tablet stylus validation, and run end-to-end reliability testing across all sync providers and large multi-hundred-page PDFs. *(See [CHANGELOG.md](CHANGELOG.md) for the `v0.9.2`–`v0.9.5` hardening releases covering Linux/macOS packaging, `INK1` v4 timestamps, `SecureCredentialStore`, golden visual regression tests, and Phase 0 quality/CI guardrails.)*
+- **Goal:** Finalize SignPath Foundation Windows Authenticode signing, complete Google OAuth verification (leveraging [PRIVACY.md](PRIVACY.md)), expand Linux/macOS packaging & tablet stylus validation, and run end-to-end reliability testing across all sync providers and large multi-hundred-page PDFs. *(See [CHANGELOG.md](CHANGELOG.md) for the `v0.9.2`–`v0.9.6` hardening releases covering Linux/macOS packaging, `INK1` v4 timestamps, `SecureCredentialStore`, golden visual regression tests, Phase 0 quality/CI guardrails, and Phase 1 sync/storage/compat integrity.)*
 
 ---
 

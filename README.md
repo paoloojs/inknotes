@@ -1,7 +1,7 @@
 # InkNotes
 
 [![CI](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml/badge.svg)](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/Release-v0.9.5-2563EB)](https://github.com/paoloojs/inknotes/releases/tag/v0.9.5)
+[![Version](https://img.shields.io/badge/Release-v0.9.6-2563EB)](https://github.com/paoloojs/inknotes/releases/tag/v0.9.6)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Platforms](https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Android%20arm64%20%7C%20Linux%20x64%20%7C%20macOS-475569)](#platform-support)
@@ -58,7 +58,7 @@ winget install paoloojs.InkNotes
 
 ## Features
 
-Implemented through **Milestone M20 (`v0.9.5`)** (see [ROADMAP.md](ROADMAP.md) for the full M1–M20 plan and [CHANGELOG.md](CHANGELOG.md) for `v0.9.2`–`v0.9.5` hardening, `INK1` v4 timestamps, `SecureCredentialStore`, and Phase 0 quality guardrails):
+Implemented through **Milestone M20 (`v0.9.6`)** (see [ROADMAP.md](ROADMAP.md) for the full M1–M20 plan and [CHANGELOG.md](CHANGELOG.md) for `v0.9.2`–`v0.9.6` hardening, `INK1` v4 timestamps, `SecureCredentialStore`, concurrent sync integrity, and Phase 0–1 quality guardrails):
 
 - **Pure-Dart Ink Engine & Zoom Performance (`core/ink_engine` + `PageStrokeCache`)**
   - 4 calibrated writing instruments (**Fountain Pen**, **Ballpoint**, **Brush Pen**, **Pencil**) across **3 independent Quick Pen Slots (`1`/`2`/`3`)**, plus translucent **Highlighter** rendered beneath pen ink with zero lift-off jump.
@@ -231,7 +231,7 @@ flutter build apk --release --target-platform android-arm64
 - [**docs/ARCHITECTURE.md**](docs/ARCHITECTURE.md) — Layered architecture, real-time ink pipeline, `PageStrokeCache` & `RepaintBoundary` canvas stack, M19 Zoombox & Two-Page Spread modules, Tombstone Sync & Google Drive OAuth flows, state boundaries, and persistence design.
 - [**docs/FILE_FORMAT.md**](docs/FILE_FORMAT.md) — Byte-level specification of the open `INK1` binary stroke format (`v1–v4`), page sidecar `.json`, `.inkpack` archives, sync manifests & tombstones, `preferences.json`, and SQLite storage.
 - [**docs/RELEASING.md**](docs/RELEASING.md) — Release checklist, version-bump files, GitHub Actions secrets, packaging, and artifact verification guide.
-- [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M20 through `v0.9.5`) and upcoming `v1.0.0` stabilization & distribution polish.
+- [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M20 through `v0.9.6`) and upcoming `v1.0.0` stabilization & distribution polish.
 - [**CHANGELOG.md**](CHANGELOG.md) — Release history and notable changes in *Keep a Changelog* format.
 - [**PRIVACY.md**](PRIVACY.md) — Offline-first, zero-telemetry privacy policy and Google Drive opt-in OAuth scope disclosure.
 - [**CONTRIBUTING.md**](CONTRIBUTING.md) — Onboarding map, development workflow, benchmarks, code generation, and `.arb` translation guide.

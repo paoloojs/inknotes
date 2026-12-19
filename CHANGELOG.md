@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.6] - 2026-12-19
+
+### Added
+- **Concurrent Sync Protection:** Two-level protection with remote TTL lease lock (`sync.lock.json`) and conditional uploads (`ETag` / `If-Match` / `If-None-Match`) across WebDAV, Google Drive (with deterministic `POST` deduplication), and Local Folder (`.inklock` atomic sentinel).
+- **Commutative Page Ordering:** Additive `pageOrder` and `pageOrderHlc` fields in `NotebookManifest` (fully backwards-compatible with `schemaVersion = 1`) for deterministic, commutative page-order merges.
+- **Transactional `.inkpack` Import & Collision Dialog:** Atomic staging with SQLite/filesystem rollback on failure and interactive `Skip / Overwrite / Import as Copy` resolution (Drift schema `v4 -> v5` with `isImportedCopy`).
+- **Format Forward-Compatibility:** Dedicated `UnsupportedFormatVersionException` (never quarantines or overwrites future `.ink` files from `.bak`), write-protection on future pages, optional `minReaderVersion` in sync manifests, and `INK1` v1–v4 binary fixtures in CI.
+- **Custom CA Certificates for WebDAV:** Support for importing self-signed PEM/CRT CA certificates into an isolated `SecurityContext` for self-hosted Nextcloud/Synology instances.
+- **Branding Icons:** Multi-resolution Windows `app_icon.ico` (16–256 px) and `512×512` PNG icon generated directly from the Android vector artwork.
+
+### Changed
+- **Streaming I/O & Google Drive Session Cache:** Migrated WebDAV, Google Drive, Local Folder, `_downloadWholeNotebook`, and desktop `.inkpack` exports to file-backed streaming transfers with chunked resumable uploads (> 5 MiB) and per-session `path -> fileId` caching.
+- **Zero-Hydration Outline & Bookmarks:** Opening Outline/Bookmarks tabs and searching PDF outlines no longer hydrates `.ink` strokes into RAM.
+- **Structured Metadata & l10n:** Replaced hardcoded `[Conflict]`, `(Imported)`, and `Page N` strings in the data layer with structured metadata and localized EN/IT UI rendering.
+
+### Fixed
+- **Anti-Trash Sidecar Guard:** Local pages with sidecar-only content (`.json` without `.ink`) are now protected from accidental trashing when still present on the remote.
+- **Corrupt State Quarantine:** Corrupt `sync_state.json` and `sync_tombstones.json` files are quarantined (preserving valid partial entries) with localized warning banners in the Sync UI.
+- **Tombstone Ordering & Pruning:** Enforced tombstone-first deletion (`tombstone -> manifest.json -> remaining files`), safe post-upload resurrection, and deterministic 90-day pruning.
+- **Error Handling & Logging:** Closed all 5 `discarded_futures` sites from the Phase 0 audit and routed remaining `debugPrint` / silent `catch (_)` calls in `data/` and `state/` to `LocalLogService`.
+
 ## [0.9.5] - 2026-12-16
 
 ### Added
@@ -358,7 +379,9 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.4...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.6...HEAD
+[0.9.6]: https://github.com/paoloojs/inknotes/compare/v0.9.5...v0.9.6
+[0.9.5]: https://github.com/paoloojs/inknotes/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/paoloojs/inknotes/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/paoloojs/inknotes/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/paoloojs/inknotes/compare/v0.9.1...v0.9.2
