@@ -159,3 +159,20 @@ String formatInkpackErrorFeedback(AppLocalizations l10n, Object error) {
   }
   return l10n.syncErrorMessage('$error');
 }
+
+/// Formats a [WebDavCustomCaException] (or unexpected I/O error) into a
+/// localized user-facing UI message.
+String formatWebDavCustomCaError(AppLocalizations l10n, Object error) {
+  if (error is WebDavCustomCaException) {
+    switch (error.reason) {
+      case WebDavCustomCaFailureReason.containsPrivateKey:
+        return l10n.syncWebDavCustomCaErrorPrivateKey;
+      case WebDavCustomCaFailureReason.tooLarge:
+        return l10n.syncWebDavCustomCaErrorTooLarge;
+      case WebDavCustomCaFailureReason.empty:
+      case WebDavCustomCaFailureReason.invalidPem:
+        return l10n.syncWebDavCustomCaErrorInvalid;
+    }
+  }
+  return l10n.syncErrorMessage('$error');
+}

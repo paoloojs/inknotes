@@ -39,6 +39,8 @@ final class SyncPreferences {
     this.webdavUrl = '',
     this.webdavUsername = '',
     this.webdavRemoteRoot = 'InkNotes',
+    this.webdavCustomCaRelPath = '',
+    this.webdavCustomCaFileName = '',
     this.googleDriveScope = GoogleDriveScope.appDataFolder,
     this.googleDriveClientId = '',
     this.googleDriveClientSecret = '',
@@ -50,10 +52,14 @@ final class SyncPreferences {
   final String webdavUrl;
   final String webdavUsername;
   final String webdavRemoteRoot;
+  final String webdavCustomCaRelPath;
+  final String webdavCustomCaFileName;
   final GoogleDriveScope googleDriveScope;
   final String googleDriveClientId;
   final String googleDriveClientSecret;
   final DateTime? lastSyncedAt;
+
+  bool get hasWebDavCustomCa => webdavCustomCaRelPath.trim().isNotEmpty;
 
   SyncPreferences copyWith({
     SyncMode? mode,
@@ -61,6 +67,8 @@ final class SyncPreferences {
     String? webdavUrl,
     String? webdavUsername,
     String? webdavRemoteRoot,
+    String? webdavCustomCaRelPath,
+    String? webdavCustomCaFileName,
     GoogleDriveScope? googleDriveScope,
     String? googleDriveClientId,
     String? googleDriveClientSecret,
@@ -72,6 +80,9 @@ final class SyncPreferences {
     webdavUrl: webdavUrl ?? this.webdavUrl,
     webdavUsername: webdavUsername ?? this.webdavUsername,
     webdavRemoteRoot: webdavRemoteRoot ?? this.webdavRemoteRoot,
+    webdavCustomCaRelPath: webdavCustomCaRelPath ?? this.webdavCustomCaRelPath,
+    webdavCustomCaFileName:
+        webdavCustomCaFileName ?? this.webdavCustomCaFileName,
     googleDriveScope: googleDriveScope ?? this.googleDriveScope,
     googleDriveClientId: googleDriveClientId ?? this.googleDriveClientId,
     googleDriveClientSecret:
@@ -87,6 +98,10 @@ final class SyncPreferences {
     'webdavUrl': webdavUrl,
     'webdavUsername': webdavUsername,
     'webdavRemoteRoot': webdavRemoteRoot,
+    if (webdavCustomCaRelPath.isNotEmpty)
+      'webdavCustomCaRelPath': webdavCustomCaRelPath,
+    if (webdavCustomCaFileName.isNotEmpty)
+      'webdavCustomCaFileName': webdavCustomCaFileName,
     'googleDriveScope': googleDriveScope.name,
     'googleDriveClientId': googleDriveClientId,
     if (lastSyncedAt != null)
@@ -99,6 +114,8 @@ final class SyncPreferences {
     final rawUrl = json['webdavUrl'];
     final rawUser = json['webdavUsername'];
     final rawRemoteRoot = json['webdavRemoteRoot'];
+    final rawCustomCaRelPath = json['webdavCustomCaRelPath'];
+    final rawCustomCaFileName = json['webdavCustomCaFileName'];
     final rawGDriveScope = json['googleDriveScope'];
     final rawGDriveClientId = json['googleDriveClientId'];
     final rawLastSynced = json['lastSyncedAt'];
@@ -109,6 +126,12 @@ final class SyncPreferences {
       webdavUrl: rawUrl is String ? rawUrl : '',
       webdavUsername: rawUser is String ? rawUser : '',
       webdavRemoteRoot: rawRemoteRoot is String ? rawRemoteRoot : 'InkNotes',
+      webdavCustomCaRelPath: rawCustomCaRelPath is String
+          ? rawCustomCaRelPath
+          : '',
+      webdavCustomCaFileName: rawCustomCaFileName is String
+          ? rawCustomCaFileName
+          : '',
       googleDriveScope: GoogleDriveScope.fromStorageName(
         rawGDriveScope is String ? rawGDriveScope : null,
       ),
@@ -129,6 +152,8 @@ final class SyncPreferences {
           webdavUrl == other.webdavUrl &&
           webdavUsername == other.webdavUsername &&
           webdavRemoteRoot == other.webdavRemoteRoot &&
+          webdavCustomCaRelPath == other.webdavCustomCaRelPath &&
+          webdavCustomCaFileName == other.webdavCustomCaFileName &&
           googleDriveScope == other.googleDriveScope &&
           googleDriveClientId == other.googleDriveClientId &&
           googleDriveClientSecret == other.googleDriveClientSecret &&
@@ -141,6 +166,8 @@ final class SyncPreferences {
     webdavUrl,
     webdavUsername,
     webdavRemoteRoot,
+    webdavCustomCaRelPath,
+    webdavCustomCaFileName,
     googleDriveScope,
     googleDriveClientId,
     googleDriveClientSecret,
@@ -150,6 +177,7 @@ final class SyncPreferences {
   @override
   String toString() =>
       'SyncPreferences(mode: ${mode.name}, '
+      'hasWebDavCustomCa: $hasWebDavCustomCa, '
       'googleDriveScope: ${googleDriveScope.name}, '
       'hasGoogleDriveClientSecret: ${googleDriveClientSecret.isNotEmpty}, '
       'lastSyncedAt: ${lastSyncedAt?.toUtc().toIso8601String()})';

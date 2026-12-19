@@ -3772,6 +3772,72 @@ abstract class AppLocalizations {
   /// **'Never saved in plaintext on disk'**
   String get syncWebDavPasswordHint;
 
+  /// Section title for importing an optional self-hosted CA certificate (PEM/CRT) for WebDAV TLS verification.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom CA Certificate (optional)'**
+  String get syncWebDavCustomCaTitle;
+
+  /// Helper description explaining how the optional custom CA certificate works securely.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust a private root CA (.pem / .crt) for self-hosted Nextcloud, Synology, or LAN WebDAV servers without disabling TLS verification.'**
+  String get syncWebDavCustomCaHint;
+
+  /// Status text shown when no custom CA certificate is configured for WebDAV.
+  ///
+  /// In en, this message translates to:
+  /// **'Using system root certificates only'**
+  String get syncWebDavCustomCaNone;
+
+  /// Status text showing the filename of the currently active custom CA certificate for WebDAV.
+  ///
+  /// In en, this message translates to:
+  /// **'Active CA: {fileName}'**
+  String syncWebDavCustomCaConfigured(String fileName);
+
+  /// Button label to pick and import a custom CA certificate file for WebDAV.
+  ///
+  /// In en, this message translates to:
+  /// **'Import CA (.pem / .crt)'**
+  String get syncWebDavCustomCaImportButton;
+
+  /// Button label to remove an imported custom CA certificate for WebDAV.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove CA'**
+  String get syncWebDavCustomCaRemoveButton;
+
+  /// Success status banner shown after importing a valid custom CA certificate for WebDAV.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom CA certificate imported ({fileName}).'**
+  String syncWebDavCustomCaImportedStatus(String fileName);
+
+  /// Info status banner shown after removing the custom CA certificate for WebDAV.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom CA certificate removed.'**
+  String get syncWebDavCustomCaRemovedStatus;
+
+  /// Error shown when the user selects a file containing a private key instead of a public CA certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: the selected file contains a PRIVATE KEY. Import only the public CA certificate (.pem / .crt).'**
+  String get syncWebDavCustomCaErrorPrivateKey;
+
+  /// Error shown when the selected CA certificate file is larger than 256 KiB.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected CA certificate file exceeds the 256 KB limit.'**
+  String get syncWebDavCustomCaErrorTooLarge;
+
+  /// Error shown when the selected CA certificate file is empty or cannot be parsed as a valid PEM X.509 certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid CA certificate file. Choose a valid PEM-encoded X.509 certificate (.pem or .crt).'**
+  String get syncWebDavCustomCaErrorInvalid;
+
   /// No description provided for @syncTestConnectionButton.
   ///
   /// In en, this message translates to:

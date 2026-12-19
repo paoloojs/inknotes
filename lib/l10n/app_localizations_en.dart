@@ -2098,6 +2098,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncWebDavPasswordHint => 'Never saved in plaintext on disk';
 
   @override
+  String get syncWebDavCustomCaTitle => 'Custom CA Certificate (optional)';
+
+  @override
+  String get syncWebDavCustomCaHint =>
+      'Trust a private root CA (.pem / .crt) for self-hosted Nextcloud, Synology, or LAN WebDAV servers without disabling TLS verification.';
+
+  @override
+  String get syncWebDavCustomCaNone => 'Using system root certificates only';
+
+  @override
+  String syncWebDavCustomCaConfigured(String fileName) {
+    return 'Active CA: $fileName';
+  }
+
+  @override
+  String get syncWebDavCustomCaImportButton => 'Import CA (.pem / .crt)';
+
+  @override
+  String get syncWebDavCustomCaRemoveButton => 'Remove CA';
+
+  @override
+  String syncWebDavCustomCaImportedStatus(String fileName) {
+    return 'Custom CA certificate imported ($fileName).';
+  }
+
+  @override
+  String get syncWebDavCustomCaRemovedStatus =>
+      'Custom CA certificate removed.';
+
+  @override
+  String get syncWebDavCustomCaErrorPrivateKey =>
+      'Refused: the selected file contains a PRIVATE KEY. Import only the public CA certificate (.pem / .crt).';
+
+  @override
+  String get syncWebDavCustomCaErrorTooLarge =>
+      'The selected CA certificate file exceeds the 256 KB limit.';
+
+  @override
+  String get syncWebDavCustomCaErrorInvalid =>
+      'Invalid CA certificate file. Choose a valid PEM-encoded X.509 certificate (.pem or .crt).';
+
+  @override
   String get syncTestConnectionButton => 'Test Connection';
 
   @override

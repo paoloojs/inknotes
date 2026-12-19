@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/platform/app_directories.dart';
+import '../../library/data/page_storage_service.dart';
 import '../../library/state/library_providers.dart';
 import '../data/google_drive_oauth_client.dart';
 import '../data/inkpack_service.dart';
 import '../data/manifest_sync_engine.dart';
 import '../data/secure_credential_store.dart';
 import '../data/sync_preferences_store.dart';
+import '../data/webdav_tls_context.dart';
 import '../domain/sync_remote_provider.dart';
 
 export '../data/google_drive_oauth_client.dart'
@@ -34,6 +37,12 @@ export '../data/secure_credential_store.dart'
         SyncCredentialMigrationResult,
         SyncCredentialStore;
 export '../data/sync_preferences_store.dart' show SyncMode, SyncPreferences;
+export '../data/webdav_tls_context.dart'
+    show
+        WebDavCustomCaException,
+        WebDavCustomCaFailureReason,
+        WebDavCustomCaImportResult,
+        WebDavTlsContext;
 
 /// Portable `.inkpack` full-library export/import service.
 final inkpackServiceProvider = Provider<InkpackService>((ref) {
@@ -106,6 +115,8 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
   GoogleDriveTokens? _sessionGoogleDriveTokens;
   late SyncPreferencesStore _store;
   late SyncCredentialStore _credentials;
+  late AppDirectories _directories;
+  late PageStorageService _storage;
 
   /// Active WebDAV password hydrated from [SecureCredentialStore] (never
   /// written to `sync_preferences.json`).
@@ -162,6 +173,8 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
     );
     _store = store;
     _credentials = credentials;
+    _directories = dirs;
+    _storage = storage;
     final future = _loadPersisted(store, credentials, migration);
     _loadFuture = future;
     unawaited(future);
@@ -252,6 +265,49 @@ final class SyncPreferencesNotifier extends Notifier<SyncPreferences> {
       webdavUsername: username,
       webdavRemoteRoot: remoteRoot ?? state.webdavRemoteRoot,
     ),
+  );
+
+  /// Validates and imports a custom CA PEM/CRT certificate into
+  /// `<rootDir>/certs/webdav_custom_ca.pem` and persists its relative POSIX
+  /// path and display filename in `sync_preferences.json`.
+  Future<WebDavCustomCaImportResult> importWebDavCustomCaFromFile(
+    String sourceFilePath,
+  ) async {
+    final result = await WebDavTlsContext.importFromFile(
+      directories: _directories,
+      storage: _storage,
+      sourceFilePath: sourceFilePath,
+    );
+    await _update(
+      state.copyWith(
+        webdavCustomCaRelPath: result.relativePath,
+        webdavCustomCaFileName: result.fileName,
+      ),
+    );
+    return result;
+  }
+
+  /// Removes any imported custom WebDAV CA file from disk and clears its
+  /// metadata from `sync_preferences.json`.
+  Future<void> removeWebDavCustomCa() async {
+    final previousRelPath = state.webdavCustomCaRelPath;
+    await WebDavTlsContext.removePersisted(
+      directories: _directories,
+      relativePath: previousRelPath.isNotEmpty
+          ? previousRelPath
+          : WebDavTlsContext.relativeCaPath,
+    );
+    await _update(
+      state.copyWith(webdavCustomCaRelPath: '', webdavCustomCaFileName: ''),
+    );
+  }
+
+  /// Loads the persisted custom WebDAV CA PEM on demand (only when the user
+  /// triggers Test Connection or Sync Now).
+  Future<String?> loadWebDavCustomCaPem() => WebDavTlsContext.loadPersistedPem(
+    directories: _directories,
+    storage: _storage,
+    relativePath: state.webdavCustomCaRelPath,
   );
 
   Future<void> setGoogleDriveConfig({

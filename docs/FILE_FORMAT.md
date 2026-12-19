@@ -21,6 +21,8 @@ By default, InkNotes stores data under `<ApplicationSupportDir>/ink_notes/` (res
 │   └── inknotes.log.1                         # Previous rotated diagnostic log (max 1 MiB)
 ├── backups/
 │   └── library_backup_<utcEpochMs>.sqlite     # Rotating online SQLite backups (max 5)
+├── certs/
+│   └── webdav_custom_ca.pem                   # Optional validated user-imported WebDAV root CA (public PEM, max 256 KiB)
 └── notebooks/
     └── <notebookId>/                          # UUID v4
         ├── manifest.json                      # Atomic per-notebook sync manifest (SHA-256 hashes)

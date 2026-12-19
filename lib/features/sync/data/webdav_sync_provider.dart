@@ -9,6 +9,7 @@ import '../../../shared/platform/app_directories.dart';
 import '../domain/sync_remote_provider.dart';
 import 'webdav_multistatus_parser.dart';
 import 'webdav_streaming_helper.dart';
+import 'webdav_tls_context.dart';
 
 /// Configuration for a WebDAV remote sync endpoint (e.g. Nextcloud, ownCloud,
 /// Synology NAS, or a self-hosted WebDAV server).
@@ -19,6 +20,7 @@ final class WebDavConfig {
     this.password = '',
     this.remoteRootPath = 'InkNotes',
     this.allowInsecureHttp = false,
+    this.customCaCertPem,
   });
 
   final String baseUrl;
@@ -26,6 +28,10 @@ final class WebDavConfig {
   final String password;
   final String remoteRootPath;
   final bool allowInsecureHttp;
+
+  /// Optional PEM-encoded custom CA certificate(s) trusted strictly by this
+  /// provider's isolated [SecurityContext] for self-hosted HTTPS servers.
+  final String? customCaCertPem;
 }
 
 /// Pure-Dart WebDAV implementation of [ConditionalSyncRemoteProvider] built
@@ -178,7 +184,11 @@ final class WebDavSyncProvider
 
   Future<T> _withClient<T>(Future<T> Function(HttpClient client) action) async {
     final client =
-        _httpClient ?? (HttpClient()..connectionTimeout = connectionTimeout);
+        _httpClient ??
+        WebDavTlsContext.createHttpClient(
+          customCaCertPem: config.customCaCertPem,
+          connectionTimeout: connectionTimeout,
+        );
     try {
       return await action(client);
     } finally {
