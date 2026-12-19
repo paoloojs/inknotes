@@ -3630,6 +3630,16 @@ abstract class AppLocalizations {
   /// **'Page {page} ink file exceeds the {maxMb} MB safety limit and was left untouched on disk.'**
   String pagePayloadTooLargeMessage(int page, int maxMb);
 
+  /// Notice shown when a page .ink file was created by a newer InkNotes version and left untouched on disk.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} was saved with a newer InkNotes format (v{foundVersion}, supported up to v{maxVersion}). Update InkNotes to view or edit it; the original file was left untouched.'**
+  String pageUnsupportedFormatVersionMessage(
+    int page,
+    int foundVersion,
+    int maxVersion,
+  );
+
   /// No description provided for @settingsSyncTitle.
   ///
   /// In en, this message translates to:
@@ -3761,6 +3771,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Never saved in plaintext on disk'**
   String get syncWebDavPasswordHint;
+
+  /// Section title for importing an optional self-hosted CA certificate (PEM/CRT) for WebDAV TLS verification.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom CA Certificate (optional)'**
+  String get syncWebDavCustomCaTitle;
+
+  /// Helper description explaining how the optional custom CA certificate works securely.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust a private root CA (.pem / .crt) for self-hosted Nextcloud, Synology, or LAN WebDAV servers without disabling TLS verification.'**
+  String get syncWebDavCustomCaHint;
+
+  /// Status text shown when no custom CA certificate is configured for WebDAV.
+  ///
+  /// In en, this message translates to:
+  /// **'Using system root certificates only'**
+  String get syncWebDavCustomCaNone;
+
+  /// Status text showing the filename of the currently active custom CA certificate for WebDAV.
+  ///
+  /// In en, this message translates to:
+  /// **'Active CA: {fileName}'**
+  String syncWebDavCustomCaConfigured(String fileName);
+
+  /// Button label to pick and import a custom CA certificate file for WebDAV.
+  ///
+  /// In en, this message translates to:
+  /// **'Import CA (.pem / .crt)'**
+  String get syncWebDavCustomCaImportButton;
+
+  /// Button label to remove an imported custom CA certificate for WebDAV.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove CA'**
+  String get syncWebDavCustomCaRemoveButton;
+
+  /// Success status banner shown after importing a valid custom CA certificate for WebDAV.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom CA certificate imported ({fileName}).'**
+  String syncWebDavCustomCaImportedStatus(String fileName);
+
+  /// Info status banner shown after removing the custom CA certificate for WebDAV.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom CA certificate removed.'**
+  String get syncWebDavCustomCaRemovedStatus;
+
+  /// Error shown when the user selects a file containing a private key instead of a public CA certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: the selected file contains a PRIVATE KEY. Import only the public CA certificate (.pem / .crt).'**
+  String get syncWebDavCustomCaErrorPrivateKey;
+
+  /// Error shown when the selected CA certificate file is larger than 256 KiB.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected CA certificate file exceeds the 256 KB limit.'**
+  String get syncWebDavCustomCaErrorTooLarge;
+
+  /// Error shown when the selected CA certificate file is empty or cannot be parsed as a valid PEM X.509 certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid CA certificate file. Choose a valid PEM-encoded X.509 certificate (.pem or .crt).'**
+  String get syncWebDavCustomCaErrorInvalid;
 
   /// No description provided for @syncTestConnectionButton.
   ///
@@ -4348,6 +4424,21 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Warning: 1 notebook changed remotely during sync and was skipped safely. Run Sync again to merge.} other{Warning: {count} notebooks changed remotely during sync and were skipped safely. Run Sync again to merge.}}'**
   String syncManifestPreconditionWarning(int count);
+
+  /// Warning shown when one or more remote notebooks use a newer manifest reader or INK1 format version than this InkNotes build supports.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Warning: 1 notebook requires a newer version of InkNotes and was skipped safely. Update InkNotes to sync it.} other{Warning: {count} notebooks require a newer version of InkNotes and were skipped safely. Update InkNotes to sync them.}}'**
+  String syncUnsupportedFormatVersionWarning(int count);
+
+  /// Error shown when importing an .inkpack archive containing a manifest or .ink page saved by a newer InkNotes format version.
+  ///
+  /// In en, this message translates to:
+  /// **'This archive requires a newer version of InkNotes (format v{foundVersion}, supported up to v{maxVersion}). Please update InkNotes before importing.'**
+  String inkpackUnsupportedFormatVersionMessage(
+    int foundVersion,
+    int maxVersion,
+  );
 
   /// No description provided for @toolbarElementsTooltip.
   ///

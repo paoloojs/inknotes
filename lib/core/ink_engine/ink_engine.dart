@@ -13,6 +13,7 @@ export 'pipeline/point_decimator.dart';
 export 'pipeline/pressure_mapper.dart';
 export 'pipeline/stroke_smoother.dart';
 export 'serialization/ink_binary_codec.dart';
+export 'serialization/ink_format_exceptions.dart';
 export 'spatial/quad_tree.dart';
 export 'spatial/spatial_index.dart';
 export 'tools/eraser_engine.dart';

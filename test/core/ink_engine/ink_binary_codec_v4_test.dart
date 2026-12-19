@@ -824,19 +824,38 @@ void main() {
       );
     });
 
-    test('rejects unsupported version 5 (and version 0)', () {
-      for (final badVersion in <int>[0, 5, 65535]) {
+    test('rejects version 0 with FormatException and future versions with UnsupportedFormatVersionException', () {
+      final zeroHeader = ByteData(10)
+        ..setUint8(0, 0x49)
+        ..setUint8(1, 0x4E)
+        ..setUint8(2, 0x4B)
+        ..setUint8(3, 0x31)
+        ..setUint16(4, 0, Endian.little)
+        ..setUint32(6, 0, Endian.little);
+      expect(
+        () => InkBinaryCodec.decode(zeroHeader.buffer.asUint8List()),
+        throwsA(isA<FormatException>()),
+        reason: 'Version 0 must throw FormatException',
+      );
+      for (final futureVersion in <int>[5, 65535]) {
         final header = ByteData(10)
           ..setUint8(0, 0x49)
           ..setUint8(1, 0x4E)
           ..setUint8(2, 0x4B)
           ..setUint8(3, 0x31)
-          ..setUint16(4, badVersion, Endian.little)
+          ..setUint16(4, futureVersion, Endian.little)
           ..setUint32(6, 0, Endian.little);
         expect(
           () => InkBinaryCodec.decode(header.buffer.asUint8List()),
-          throwsA(isA<FormatException>()),
-          reason: 'Version $badVersion must throw FormatException',
+          throwsA(
+            isA<UnsupportedFormatVersionException>().having(
+              (e) => e.foundVersion,
+              'foundVersion',
+              futureVersion,
+            ),
+          ),
+          reason:
+              'Version $futureVersion must throw UnsupportedFormatVersionException',
         );
       }
     });

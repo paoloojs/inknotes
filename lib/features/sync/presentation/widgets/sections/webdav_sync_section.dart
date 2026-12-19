@@ -16,6 +16,10 @@ class WebDavSyncSection extends StatelessWidget {
     required this.onPasswordChanged,
     required this.onTestConnection,
     required this.onSyncNow,
+    this.hasCustomCa = false,
+    this.customCaFileName = '',
+    this.onImportCustomCa,
+    this.onRemoveCustomCa,
   });
 
   final TextEditingController urlController;
@@ -27,10 +31,18 @@ class WebDavSyncSection extends StatelessWidget {
   final ValueChanged<String> onPasswordChanged;
   final VoidCallback onTestConnection;
   final VoidCallback onSyncNow;
+  final bool hasCustomCa;
+  final String customCaFileName;
+  final VoidCallback? onImportCustomCa;
+  final VoidCallback? onRemoveCustomCa;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final effectiveCaName = customCaFileName.trim().isNotEmpty
+        ? customCaFileName.trim()
+        : 'webdav_custom_ca.pem';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,6 +84,82 @@ class WebDavSyncSection extends StatelessWidget {
             isDense: true,
           ),
           onChanged: onPasswordChanged,
+        ),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest.withValues(
+              alpha: 0.45,
+            ),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    hasCustomCa
+                        ? Icons.verified_user_rounded
+                        : Icons.shield_outlined,
+                    size: 16,
+                    color: hasCustomCa
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      l10n.syncWebDavCustomCaTitle,
+                      style: theme.textTheme.labelLarge,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.syncWebDavCustomCaHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                hasCustomCa
+                    ? l10n.syncWebDavCustomCaConfigured(effectiveCaName)
+                    : l10n.syncWebDavCustomCaNone,
+                key: const Key('sync_webdav_ca_status_text'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: hasCustomCa ? FontWeight.w600 : FontWeight.normal,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('sync_webdav_ca_import_button'),
+                    onPressed: isBusy ? null : onImportCustomCa,
+                    icon: const Icon(Icons.upload_file_rounded, size: 16),
+                    label: Text(l10n.syncWebDavCustomCaImportButton),
+                  ),
+                  if (hasCustomCa)
+                    TextButton.icon(
+                      key: const Key('sync_webdav_ca_remove_button'),
+                      onPressed: isBusy ? null : onRemoveCustomCa,
+                      icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                      label: Text(l10n.syncWebDavCustomCaRemoveButton),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         Wrap(

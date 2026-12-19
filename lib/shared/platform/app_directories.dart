@@ -65,6 +65,15 @@ final class AppDirectories {
     return dir;
   }
 
+  Future<Directory> certsDir() async {
+    final root = await rootDir();
+    final dir = Directory(p.join(root.path, 'certs'));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
   Future<Directory> notebooksDir() async {
     final root = await rootDir();
     final dir = Directory(p.join(root.path, 'notebooks'));

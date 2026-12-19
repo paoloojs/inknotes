@@ -612,9 +612,21 @@ void main() {
         throwsA(isA<FormatException>()),
       );
 
-      // 4. Unsupported versions (0 and future version).
-      for (final badVersion in <int>[
-        0,
+      // 4. Invalid version 0 throws FormatException; future versions throw
+      //    UnsupportedFormatVersionException (distinct from corruption).
+      final zeroHeader = ByteData(10)
+        ..setUint8(0, 0x49)
+        ..setUint8(1, 0x4E)
+        ..setUint8(2, 0x4B)
+        ..setUint8(3, 0x31)
+        ..setUint16(4, 0, Endian.little)
+        ..setUint32(6, 0, Endian.little);
+      expect(
+        () => InkBinaryCodec.decode(zeroHeader.buffer.asUint8List()),
+        throwsA(isA<FormatException>()),
+        reason: 'Version 0 must be rejected with FormatException',
+      );
+      for (final futureVersion in <int>[
         InkBinaryCodec.currentVersion + 1,
         999,
       ]) {
@@ -623,12 +635,19 @@ void main() {
           ..setUint8(1, 0x4E)
           ..setUint8(2, 0x4B)
           ..setUint8(3, 0x31)
-          ..setUint16(4, badVersion, Endian.little)
+          ..setUint16(4, futureVersion, Endian.little)
           ..setUint32(6, 0, Endian.little);
         expect(
           () => InkBinaryCodec.decode(header.buffer.asUint8List()),
-          throwsA(isA<FormatException>()),
-          reason: 'Version $badVersion must be rejected with FormatException',
+          throwsA(
+            isA<UnsupportedFormatVersionException>().having(
+              (e) => e.foundVersion,
+              'foundVersion',
+              futureVersion,
+            ),
+          ),
+          reason:
+              'Future version $futureVersion must throw UnsupportedFormatVersionException',
         );
       }
 

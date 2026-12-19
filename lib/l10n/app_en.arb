@@ -1065,6 +1065,15 @@
       "maxMb": {"type": "int"}
     }
   },
+  "pageUnsupportedFormatVersionMessage": "Page {page} was saved with a newer InkNotes format (v{foundVersion}, supported up to v{maxVersion}). Update InkNotes to view or edit it; the original file was left untouched.",
+  "@pageUnsupportedFormatVersionMessage": {
+    "description": "Notice shown when a page .ink file was created by a newer InkNotes version and left untouched on disk.",
+    "placeholders": {
+      "page": {"type": "int"},
+      "foundVersion": {"type": "int"},
+      "maxVersion": {"type": "int"}
+    }
+  },
 
   "settingsSyncTitle": "Sync & Portable Backup",
   "settingsSyncSub": "Export/import .inkpack archives, Syncthing folder, or manual WebDAV sync",
@@ -1101,6 +1110,56 @@
   "syncWebDavUsernameLabel": "Username",
   "syncWebDavPasswordLabel": "Password (session memory only)",
   "syncWebDavPasswordHint": "Never saved in plaintext on disk",
+  "syncWebDavCustomCaTitle": "Custom CA Certificate (optional)",
+  "@syncWebDavCustomCaTitle": {
+    "description": "Section title for importing an optional self-hosted CA certificate (PEM/CRT) for WebDAV TLS verification."
+  },
+  "syncWebDavCustomCaHint": "Trust a private root CA (.pem / .crt) for self-hosted Nextcloud, Synology, or LAN WebDAV servers without disabling TLS verification.",
+  "@syncWebDavCustomCaHint": {
+    "description": "Helper description explaining how the optional custom CA certificate works securely."
+  },
+  "syncWebDavCustomCaNone": "Using system root certificates only",
+  "@syncWebDavCustomCaNone": {
+    "description": "Status text shown when no custom CA certificate is configured for WebDAV."
+  },
+  "syncWebDavCustomCaConfigured": "Active CA: {fileName}",
+  "@syncWebDavCustomCaConfigured": {
+    "description": "Status text showing the filename of the currently active custom CA certificate for WebDAV.",
+    "placeholders": {
+      "fileName": {"type": "String"}
+    }
+  },
+  "syncWebDavCustomCaImportButton": "Import CA (.pem / .crt)",
+  "@syncWebDavCustomCaImportButton": {
+    "description": "Button label to pick and import a custom CA certificate file for WebDAV."
+  },
+  "syncWebDavCustomCaRemoveButton": "Remove CA",
+  "@syncWebDavCustomCaRemoveButton": {
+    "description": "Button label to remove an imported custom CA certificate for WebDAV."
+  },
+  "syncWebDavCustomCaImportedStatus": "Custom CA certificate imported ({fileName}).",
+  "@syncWebDavCustomCaImportedStatus": {
+    "description": "Success status banner shown after importing a valid custom CA certificate for WebDAV.",
+    "placeholders": {
+      "fileName": {"type": "String"}
+    }
+  },
+  "syncWebDavCustomCaRemovedStatus": "Custom CA certificate removed.",
+  "@syncWebDavCustomCaRemovedStatus": {
+    "description": "Info status banner shown after removing the custom CA certificate for WebDAV."
+  },
+  "syncWebDavCustomCaErrorPrivateKey": "Refused: the selected file contains a PRIVATE KEY. Import only the public CA certificate (.pem / .crt).",
+  "@syncWebDavCustomCaErrorPrivateKey": {
+    "description": "Error shown when the user selects a file containing a private key instead of a public CA certificate."
+  },
+  "syncWebDavCustomCaErrorTooLarge": "The selected CA certificate file exceeds the 256 KB limit.",
+  "@syncWebDavCustomCaErrorTooLarge": {
+    "description": "Error shown when the selected CA certificate file is larger than 256 KiB."
+  },
+  "syncWebDavCustomCaErrorInvalid": "Invalid CA certificate file. Choose a valid PEM-encoded X.509 certificate (.pem or .crt).",
+  "@syncWebDavCustomCaErrorInvalid": {
+    "description": "Error shown when the selected CA certificate file is empty or cannot be parsed as a valid PEM X.509 certificate."
+  },
   "syncTestConnectionButton": "Test Connection",
   "syncNowButton": "Sync Now",
   "syncConnectionOk": "Connection succeeded",
@@ -1351,6 +1410,21 @@
     "description": "Warning shown when a conditional ETag manifest upload failed (HTTP 412) due to a concurrent update on another device.",
     "placeholders": {
       "count": {"type": "int"}
+    }
+  },
+  "syncUnsupportedFormatVersionWarning": "{count, plural, =1{Warning: 1 notebook requires a newer version of InkNotes and was skipped safely. Update InkNotes to sync it.} other{Warning: {count} notebooks require a newer version of InkNotes and were skipped safely. Update InkNotes to sync them.}}",
+  "@syncUnsupportedFormatVersionWarning": {
+    "description": "Warning shown when one or more remote notebooks use a newer manifest reader or INK1 format version than this InkNotes build supports.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "inkpackUnsupportedFormatVersionMessage": "This archive requires a newer version of InkNotes (format v{foundVersion}, supported up to v{maxVersion}). Please update InkNotes before importing.",
+  "@inkpackUnsupportedFormatVersionMessage": {
+    "description": "Error shown when importing an .inkpack archive containing a manifest or .ink page saved by a newer InkNotes format version.",
+    "placeholders": {
+      "foundVersion": {"type": "int"},
+      "maxVersion": {"type": "int"}
     }
   },
 

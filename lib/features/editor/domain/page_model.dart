@@ -106,6 +106,11 @@ final class EditorPageSession {
   /// `isHydrated = false` and hydrate lazily on demand.
   bool isHydrated;
 
+  /// When `true`, the on-disk `.ink` file could not be decoded safely by this
+  /// app version (e.g. saved with a newer `INK1` format version) and autosave
+  /// MUST NOT overwrite it on disk.
+  bool isInkWriteProtected = false;
+
   /// Whether this session represents an unbounded infinite whiteboard canvas.
   final bool isWhiteboard;
 

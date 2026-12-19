@@ -2025,6 +2025,15 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String pageUnsupportedFormatVersionMessage(
+    int page,
+    int foundVersion,
+    int maxVersion,
+  ) {
+    return 'La pagina $page è stata salvata con un formato InkNotes più recente (v$foundVersion, supportato fino a v$maxVersion). Aggiorna InkNotes per visualizzarla o modificarla; il file originale è stato lasciato intatto.';
+  }
+
+  @override
   String get settingsSyncTitle => 'Sincronizzazione e Backup Portatile';
 
   @override
@@ -2099,6 +2108,49 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get syncWebDavPasswordHint => 'Mai salvata in chiaro su disco';
+
+  @override
+  String get syncWebDavCustomCaTitle =>
+      'Certificato CA personalizzato (opzionale)';
+
+  @override
+  String get syncWebDavCustomCaHint =>
+      'Autorizza una CA root privata (.pem / .crt) per server WebDAV self-hosted (Nextcloud, Synology, LAN) senza disattivare la verifica TLS.';
+
+  @override
+  String get syncWebDavCustomCaNone => 'Solo certificati root di sistema';
+
+  @override
+  String syncWebDavCustomCaConfigured(String fileName) {
+    return 'CA attiva: $fileName';
+  }
+
+  @override
+  String get syncWebDavCustomCaImportButton => 'Importa CA (.pem / .crt)';
+
+  @override
+  String get syncWebDavCustomCaRemoveButton => 'Rimuovi CA';
+
+  @override
+  String syncWebDavCustomCaImportedStatus(String fileName) {
+    return 'Certificato CA personalizzato importato ($fileName).';
+  }
+
+  @override
+  String get syncWebDavCustomCaRemovedStatus =>
+      'Certificato CA personalizzato rimosso.';
+
+  @override
+  String get syncWebDavCustomCaErrorPrivateKey =>
+      'Rifiutato: il file selezionato contiene una CHIAVE PRIVATA. Importa solo il certificato CA pubblico (.pem / .crt).';
+
+  @override
+  String get syncWebDavCustomCaErrorTooLarge =>
+      'Il file del certificato CA selezionato supera il limite di 256 KB.';
+
+  @override
+  String get syncWebDavCustomCaErrorInvalid =>
+      'Certificato CA non valido. Seleziona un certificato X.509 in formato PEM valido (.pem o .crt).';
 
   @override
   String get syncTestConnectionButton => 'Testa connessione';
@@ -2490,6 +2542,26 @@ class AppLocalizationsIt extends AppLocalizations {
       one: 'Avviso: 1 quaderno è stato modificato sul server durante la sincronizzazione ed è stato saltato in sicurezza. Avvia di nuovo la sincronizzazione per unire le modifiche.',
     );
     return '$_temp0';
+  }
+
+  @override
+  String syncUnsupportedFormatVersionWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Avviso: $count quaderni richiedono una versione più recente di InkNotes e sono stati saltati in sicurezza. Aggiorna InkNotes per sincronizzarli.',
+      one: 'Avviso: 1 quaderno richiede una versione più recente di InkNotes ed è stato saltato in sicurezza. Aggiorna InkNotes per sincronizzarlo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String inkpackUnsupportedFormatVersionMessage(
+    int foundVersion,
+    int maxVersion,
+  ) {
+    return 'Questo archivio richiede una versione più recente di InkNotes (formato v$foundVersion, supportato fino a v$maxVersion). Aggiorna InkNotes prima di importarlo.';
   }
 
   @override

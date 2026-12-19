@@ -36,6 +36,7 @@ class SyncSettingsDialog extends ConsumerStatefulWidget {
     this.pickExportArchivePath,
     this.pickImportArchivePath,
     this.pickSyncthingFolder,
+    this.pickWebDavCaCertPath,
     this.providerFactory,
     this.googleDriveOAuthFactory,
   });
@@ -43,6 +44,7 @@ class SyncSettingsDialog extends ConsumerStatefulWidget {
   final Future<String?> Function()? pickExportArchivePath;
   final Future<String?> Function()? pickImportArchivePath;
   final Future<String?> Function()? pickSyncthingFolder;
+  final Future<String?> Function()? pickWebDavCaCertPath;
   final SyncRemoteProvider Function(
     SyncPreferences prefs,
     String webDavPassword,
@@ -263,7 +265,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
         SyncStatusTone.success,
       );
     } catch (e) {
-      _setStatus(l10n.syncErrorMessage('$e'), SyncStatusTone.error);
+      _setStatus(formatInkpackErrorFeedback(l10n, e), SyncStatusTone.error);
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -332,8 +334,9 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
 
   SyncRemoteProvider _createProvider(
     SyncPreferences prefs,
-    String webDavPassword,
-  ) {
+    String webDavPassword, {
+    String? webDavCustomCaPem,
+  }) {
     final factory = widget.providerFactory;
     if (factory != null) {
       return factory(prefs, webDavPassword);
@@ -348,6 +351,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
             username: prefs.webdavUsername,
             password: webDavPassword,
             remoteRootPath: prefs.webdavRemoteRoot,
+            customCaCertPem: webDavCustomCaPem,
           ),
         );
       case SyncMode.googleDrive:
@@ -489,6 +493,53 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
     }
   }
 
+  Future<void> _handleImportWebDavCustomCa() async {
+    if (_isBusy) return;
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _isBusy = true);
+    try {
+      String? certPath;
+      if (widget.pickWebDavCaCertPath != null) {
+        certPath = await widget.pickWebDavCaCertPath!();
+      } else {
+        final picked = await FilePicker.pickFile(
+          dialogTitle: l10n.syncWebDavCustomCaImportButton,
+          type: FileType.custom,
+          allowedExtensions: const <String>['pem', 'crt', 'cer'],
+        );
+        certPath = picked?.path;
+      }
+      if (!mounted || certPath == null || certPath.trim().isEmpty) return;
+      final imported = await ref
+          .read(syncPreferencesProvider.notifier)
+          .importWebDavCustomCaFromFile(certPath);
+      if (!mounted) return;
+      _setStatus(
+        l10n.syncWebDavCustomCaImportedStatus(imported.fileName),
+        SyncStatusTone.success,
+      );
+    } catch (e) {
+      _setStatus(formatWebDavCustomCaError(l10n, e), SyncStatusTone.error);
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _handleRemoveWebDavCustomCa() async {
+    if (_isBusy) return;
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _isBusy = true);
+    try {
+      await ref.read(syncPreferencesProvider.notifier).removeWebDavCustomCa();
+      if (!mounted) return;
+      _setStatus(l10n.syncWebDavCustomCaRemovedStatus, SyncStatusTone.info);
+    } catch (e) {
+      _setStatus(formatWebDavCustomCaError(l10n, e), SyncStatusTone.error);
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
   Future<void> _handleTestWebDavConnection() async {
     if (_isBusy) return;
     final l10n = AppLocalizations.of(context)!;
@@ -507,8 +558,13 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
 
     setState(() => _isBusy = true);
     try {
+      final customCaPem = await notifier.loadWebDavCustomCaPem();
       final prefs = _effectivePrefsSnapshot().copyWith(mode: SyncMode.webdav);
-      final provider = _createProvider(prefs, password);
+      final provider = _createProvider(
+        prefs,
+        password,
+        webDavCustomCaPem: customCaPem,
+      );
       final result = await provider.testConnection();
       if (!mounted) return;
       if (result.ok) {
@@ -564,8 +620,15 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
 
     setState(() => _isBusy = true);
     try {
+      final customCaPem = mode == SyncMode.webdav
+          ? await notifier.loadWebDavCustomCaPem()
+          : null;
       final prefs = _effectivePrefsSnapshot().copyWith(mode: mode);
-      final provider = _createProvider(prefs, password);
+      final provider = _createProvider(
+        prefs,
+        password,
+        webDavCustomCaPem: customCaPem,
+      );
       final report = await ref.read(syncRunProvider.notifier).runSync(provider);
       if (!mounted) return;
 
@@ -711,6 +774,10 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
                   },
                   onTestConnection: _handleTestWebDavConnection,
                   onSyncNow: () => _handleSyncNow(SyncMode.webdav),
+                  hasCustomCa: prefs.hasWebDavCustomCa,
+                  customCaFileName: prefs.webdavCustomCaFileName,
+                  onImportCustomCa: _handleImportWebDavCustomCa,
+                  onRemoveCustomCa: _handleRemoveWebDavCustomCa,
                 ),
               ],
               if (prefs.mode == SyncMode.googleDrive) ...[

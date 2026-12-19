@@ -12,6 +12,7 @@ import '../../editor/domain/page_objects.dart';
 import '../../editor/presentation/editor_screen.dart';
 import '../../sync/domain/inkpack_import_models.dart';
 import '../../sync/presentation/widgets/inkpack_collision_dialog.dart';
+import '../../sync/presentation/widgets/sync_report_message_formatter.dart';
 import '../../sync/presentation/widgets/sync_settings_dialog.dart';
 import '../../sync/state/sync_providers.dart';
 import '../data/notebook_export_helper.dart';
@@ -298,7 +299,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       _showMessage(formatInkpackImportFeedback(l10n, result));
     } catch (e) {
       if (!mounted) return;
-      _showMessage(l10n.syncErrorMessage('$e'));
+      _showMessage(formatInkpackErrorFeedback(l10n, e));
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }

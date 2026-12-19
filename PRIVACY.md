@@ -43,6 +43,7 @@ InkNotes declares network access (including `android.permission.INTERNET` on And
 ### 3.2 Optional Manual WebDAV Sync
 - **Disabled by default.** Connects only to the HTTPS WebDAV endpoint you configure when you tap *Test Connection* or *Sync Now*.
 - Your WebDAV password is stored exclusively in `SecureCredentialStore` (OS keystore / DPAPI / Keychain / SecretService, with automatic session-only in-memory fallback) and is **never** saved to `sync_preferences.json` or written to logs.
+- **Optional self-hosted CA certificate:** If you import a custom public root CA (`.pem` / `.crt`) for a self-hosted WebDAV server, InkNotes validates it locally (rejecting private keys), stores a local copy under `<rootDir>/certs/webdav_custom_ca.pem` (referenced in `sync_preferences.json` only by relative path and filename, never your original filesystem path), and trusts it solely within an isolated WebDAV `SecurityContext` while keeping full TLS verification enabled. You can remove it at any time from *Sync & Portable Backup*.
 
 ### 3.3 Manual Update Checker
 - **On-demand only.** Tapping *Check for updates* in *Settings → About & Updates* performs a single anonymous HTTPS `GET` request to `https://api.github.com/repos/paoloojs/inknotes/releases/latest` to compare the latest release tag locally and, if you choose, open the GitHub Releases page in your system browser. No device info or user identifiers are sent.
