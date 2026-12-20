@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -16,6 +17,9 @@ const List<int> _pngSignature = <int>[
 ];
 
 const List<int> _expectedIcoSizes = <int>[16, 32, 48, 64, 128, 256];
+const Set<int> _expectedMacosIconSizes = <int>{16, 32, 64, 128, 256, 512, 1024};
+const String _macosAppIconDir =
+    'macos/Runner/Assets.xcassets/AppIcon.appiconset';
 
 ({int width, int height, int bitDepth, int colorType}) _parsePngHeader(
   Uint8List bytes,
@@ -181,6 +185,148 @@ void main() {
             ranges[i].start,
             greaterThanOrEqualTo(ranges[i - 1].end),
             reason: 'ICO frame payloads must not overlap',
+          );
+        }
+      },
+    );
+
+    test(
+      '$_macosAppIconDir matches Contents.json with valid squircle PNGs (16..1024)',
+      () async {
+        final appIconDir = Directory(_macosAppIconDir);
+        expect(appIconDir.existsSync(), isTrue);
+
+        final contentsFile = File('$_macosAppIconDir/Contents.json');
+        expect(contentsFile.existsSync(), isTrue);
+
+        final decodedJson = jsonDecode(contentsFile.readAsStringSync());
+        expect(decodedJson, isA<Map<String, Object?>>());
+        final images = (decodedJson as Map<String, Object?>)['images'];
+        expect(images, isA<List<Object?>>());
+        expect(images as List<Object?>, isNotEmpty);
+
+        final expectedByFilename = <String, int>{};
+        for (final rawEntry in images) {
+          expect(rawEntry, isA<Map<String, Object?>>());
+          final entry = rawEntry as Map<String, Object?>;
+          final filename = entry['filename'] as String?;
+          final sizeStr = entry['size'] as String?;
+          final scaleStr = entry['scale'] as String?;
+          expect(filename, isNotNull);
+          expect(sizeStr, isNotNull);
+          expect(scaleStr, isNotNull);
+
+          final sizeMatch = RegExp(r'^(\d+)x(\d+)$').firstMatch(sizeStr!);
+          final scaleMatch = RegExp(r'^(\d+)x$').firstMatch(scaleStr!);
+          expect(sizeMatch, isNotNull, reason: 'Invalid size: $sizeStr');
+          expect(scaleMatch, isNotNull, reason: 'Invalid scale: $scaleStr');
+
+          final ptW = int.parse(sizeMatch!.group(1)!);
+          final ptH = int.parse(sizeMatch.group(2)!);
+          final scale = int.parse(scaleMatch!.group(1)!);
+          expect(ptW, ptH, reason: 'macOS icon entry $filename must be square');
+          final px = ptW * scale;
+
+          if (expectedByFilename.containsKey(filename)) {
+            expect(
+              expectedByFilename[filename],
+              px,
+              reason: 'Conflicting pixel sizes for $filename in Contents.json',
+            );
+          } else {
+            expectedByFilename[filename!] = px;
+          }
+        }
+
+        expect(
+          expectedByFilename.values.toSet(),
+          _expectedMacosIconSizes,
+          reason: 'Contents.json must cover 16..1024 macOS icon sizes',
+        );
+
+        final actualPngNames = appIconDir
+            .listSync()
+            .whereType<File>()
+            .map((f) => f.uri.pathSegments.last)
+            .where((name) => name.toLowerCase().endsWith('.png'))
+            .toSet();
+        expect(
+          actualPngNames,
+          expectedByFilename.keys.toSet(),
+          reason: 'AppIcon.appiconset PNG files must match Contents.json 1:1',
+        );
+
+        final sortedEntries = expectedByFilename.entries.toList()
+          ..sort((a, b) => a.value.compareTo(b.value));
+        for (final entry in sortedEntries) {
+          final filename = entry.key;
+          final expectedSize = entry.value;
+          final file = File('$_macosAppIconDir/$filename');
+          expect(file.existsSync(), isTrue, reason: 'Missing $filename');
+
+          final bytes = file.readAsBytesSync();
+          final header = _parsePngHeader(bytes);
+          expect(
+            header.width,
+            expectedSize,
+            reason: '$filename IHDR width mismatch',
+          );
+          expect(
+            header.height,
+            expectedSize,
+            reason: '$filename IHDR height mismatch',
+          );
+          expect(header.bitDepth, 8, reason: '$filename must be 8-bit PNG');
+          expect(
+            header.colorType,
+            6,
+            reason: '$filename must be RGBA (alpha required for Dock padding)',
+          );
+
+          final decoded = await _decodePngRgba(bytes);
+          expect(decoded.width, expectedSize);
+          expect(decoded.height, expectedSize);
+
+          final last = expectedSize - 1;
+          final mid = expectedSize ~/ 2;
+          // ~10% transparent Dock padding around corners and outer edges.
+          for (final (x, y) in <(int, int)>[
+            (0, 0),
+            (last, 0),
+            (0, last),
+            (last, last),
+            (mid, 0),
+            (mid, last),
+            (0, mid),
+            (last, mid),
+          ]) {
+            expect(
+              _pixelAlpha(decoded.rgba, expectedSize, x, y),
+              0,
+              reason: '$filename outer Dock padding pixel ($x,$y) should be 0',
+            );
+          }
+
+          if (expectedSize >= 64) {
+            // Inner body bounding-box corner is clipped by the macOS squircle,
+            // while the squircle interior remains opaque.
+            final inset = (expectedSize * 0.10).round();
+            expect(
+              _pixelAlpha(decoded.rgba, expectedSize, inset, inset),
+              0,
+              reason: '$filename squircle corner ($inset,$inset) must be clear',
+            );
+            expect(
+              _pixelAlpha(decoded.rgba, expectedSize, inset + 2, mid),
+              255,
+              reason: '$filename squircle body edge must be opaque',
+            );
+          }
+
+          expect(
+            _pixelAlpha(decoded.rgba, expectedSize, mid, mid),
+            255,
+            reason: '$filename center pixel should be opaque',
           );
         }
       },

@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xml/xml.dart';
+
+import 'vector_drawable_parser.dart';
 
 /// Generates InkNotes desktop and branding icons directly from the canonical
 /// Android Adaptive Icon VectorDrawables (`ic_launcher_background.xml` and
@@ -14,40 +17,39 @@ import 'package:xml/xml.dart';
 /// - `assets/branding/inknotes_icon_512.png` (512x512 full-bleed opaque PNG)
 /// - `windows/runner/resources/app_icon.ico` (16..256 multi-res PNG-encoded ICO
 ///   with Windows 11-style rounded corners)
+/// - `macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_*.png` (16..1024
+///   PNGs defined by `Contents.json`, with macOS squircle + ~10% Dock padding)
 ///
 /// Run with:
 /// ```sh
 /// flutter test tool/generate_app_icons.dart
 /// ```
-const String _androidNs = 'http://schemas.android.com/apk/res/android';
 const String _bgXmlPath =
     'android/app/src/main/res/drawable/ic_launcher_background.xml';
 const String _fgXmlPath =
     'android/app/src/main/res/drawable/ic_launcher_foreground.xml';
 const String _brandingPngPath = 'assets/branding/inknotes_icon_512.png';
 const String _windowsIcoPath = 'windows/runner/resources/app_icon.ico';
+const String _macosAppIconDir =
+    'macos/Runner/Assets.xcassets/AppIcon.appiconset';
+const String _macosContentsJsonPath = '$_macosAppIconDir/Contents.json';
 
 const double _visibleOrigin = 18.0;
 const double _visibleExtent = 72.0;
 const int _brandingSize = 512;
 const List<int> _icoSizes = <int>[16, 32, 48, 64, 128, 256];
 const double _windowsCornerRadiusRatio = 0.20;
+const double _macosDockPaddingRatio = 0.10;
+const double _macosSquircleExponent = 5.0;
+const int _squircleOctantSteps = 64;
 const List<int> _pngSig = <int>[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
 typedef IcoFrame = ({int size, Uint8List pngBytes});
 
-typedef VectorPathCommand = ({
-  ui.Path path,
-  ui.Color? fillColor,
-  ui.Color? strokeColor,
-  double strokeWidth,
-  ui.StrokeCap strokeCap,
-  ui.StrokeJoin strokeJoin,
-  double strokeMiterLimit,
-});
+enum IconClipShape { fullBleed, roundedRect, macosSquircle }
 
 void main() {
-  test('generate branding PNG and Windows multi-resolution ICO', () async {
+  test('generate branding PNG, Windows ICO, and macOS AppIcon PNGs', () async {
     final layers = <List<VectorPathCommand>>[
       parseVectorDrawable(File(_bgXmlPath).readAsStringSync()),
       parseVectorDrawable(File(_fgXmlPath).readAsStringSync()),
@@ -56,7 +58,7 @@ void main() {
     final brandingPng = await renderIconPng(
       layers: layers,
       size: _brandingSize,
-      cornerRadiusRatio: 0.0,
+      clipShape: IconClipShape.fullBleed,
     );
     _writeFile(_brandingPngPath, brandingPng);
 
@@ -65,12 +67,28 @@ void main() {
       final pngBytes = await renderIconPng(
         layers: layers,
         size: size,
+        clipShape: IconClipShape.roundedRect,
         cornerRadiusRatio: _windowsCornerRadiusRatio,
       );
       icoFrames.add((size: size, pngBytes: pngBytes));
     }
     final icoBytes = encodeIco(icoFrames);
     _writeFile(_windowsIcoPath, icoBytes);
+
+    final macosSpecs = parseMacosIconSpecs(
+      File(_macosContentsJsonPath).readAsStringSync(),
+    );
+    final macosEntries = macosSpecs.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
+    for (final entry in macosEntries) {
+      final pngBytes = await renderIconPng(
+        layers: layers,
+        size: entry.value,
+        clipShape: IconClipShape.macosSquircle,
+        paddingRatio: _macosDockPaddingRatio,
+      );
+      _writeFile('$_macosAppIconDir/${entry.key}', pngBytes);
+    }
 
     stdout.writeln(
       'Generated $_brandingPngPath (${brandingPng.length} bytes, '
@@ -79,6 +97,10 @@ void main() {
     stdout.writeln(
       'Generated $_windowsIcoPath (${icoBytes.length} bytes, '
       'sizes=${_icoSizes.join(',')})',
+    );
+    stdout.writeln(
+      'Generated ${macosEntries.length} macOS icons in $_macosAppIconDir '
+      '(sizes=${macosEntries.map((e) => e.value).join(',')})',
     );
   });
 }
@@ -89,49 +111,101 @@ void _writeFile(String path, Uint8List bytes) {
   file.writeAsBytesSync(bytes, flush: true);
 }
 
-/// Parses `<path>` nodes from an Android `<vector>` XML into Skia draw calls.
-List<VectorPathCommand> parseVectorDrawable(String xmlSource) {
-  final root = XmlDocument.parse(xmlSource).rootElement;
-  if (root.localName != 'vector') {
-    throw FormatException('Expected <vector> root, got <${root.localName}>');
+/// Parses unique `filename -> pixelSize` targets from a macOS `Contents.json`.
+Map<String, int> parseMacosIconSpecs(String contentsJson) {
+  final root = jsonDecode(contentsJson);
+  if (root is! Map<String, Object?>) {
+    throw const FormatException('Contents.json root must be a JSON object');
   }
-  final paths = <VectorPathCommand>[];
-  for (final element in root.descendants.whereType<XmlElement>()) {
-    if (element.localName != 'path') continue;
-    final pathData = _attr(element, 'pathData');
-    if (pathData == null || pathData.trim().isEmpty) continue;
-
-    final path = parseSvgPath(pathData);
-    if (_attr(element, 'fillType') == 'evenOdd') {
-      path.fillType = ui.PathFillType.evenOdd;
+  final images = root['images'];
+  if (images is! List<Object?> || images.isEmpty) {
+    throw const FormatException('Contents.json must contain an images array');
+  }
+  final specs = <String, int>{};
+  for (final entry in images) {
+    if (entry is! Map<String, Object?>) {
+      throw const FormatException(
+        'Contents.json image entry must be an object',
+      );
     }
-
-    paths.add((
-      path: path,
-      fillColor: _parseColor(
-        _attr(element, 'fillColor'),
-        _parseAlpha(_attr(element, 'fillAlpha')),
-      ),
-      strokeColor: _parseColor(
-        _attr(element, 'strokeColor'),
-        _parseAlpha(_attr(element, 'strokeAlpha')),
-      ),
-      strokeWidth: double.tryParse(_attr(element, 'strokeWidth') ?? '') ?? 0.0,
-      strokeCap: switch (_attr(element, 'strokeLineCap')) {
-        'round' => ui.StrokeCap.round,
-        'square' => ui.StrokeCap.square,
-        _ => ui.StrokeCap.butt,
-      },
-      strokeJoin: switch (_attr(element, 'strokeLineJoin')) {
-        'round' => ui.StrokeJoin.round,
-        'bevel' => ui.StrokeJoin.bevel,
-        _ => ui.StrokeJoin.miter,
-      },
-      strokeMiterLimit:
-          double.tryParse(_attr(element, 'strokeMiterLimit') ?? '') ?? 4.0,
-    ));
+    final filename = entry['filename'];
+    final sizeRaw = entry['size'];
+    final scaleRaw = entry['scale'];
+    if (filename is! String || sizeRaw is! String || scaleRaw is! String) {
+      throw FormatException('Incomplete Contents.json image entry: $entry');
+    }
+    final sizeMatch = RegExp(r'^(\d+)x(\d+)$').firstMatch(sizeRaw);
+    final scaleMatch = RegExp(r'^(\d+)x$').firstMatch(scaleRaw);
+    if (sizeMatch == null || scaleMatch == null) {
+      throw FormatException('Invalid size/scale in Contents.json: $entry');
+    }
+    final w = int.parse(sizeMatch.group(1)!);
+    final h = int.parse(sizeMatch.group(2)!);
+    final scale = int.parse(scaleMatch.group(1)!);
+    if (w != h || w <= 0 || scale <= 0) {
+      throw FormatException('Non-square or non-positive icon size: $entry');
+    }
+    final pixelSize = w * scale;
+    final existing = specs[filename];
+    if (existing != null && existing != pixelSize) {
+      throw FormatException(
+        'Conflicting pixel sizes for $filename: $existing vs $pixelSize',
+      );
+    }
+    specs[filename] = pixelSize;
   }
-  return paths;
+  return specs;
+}
+
+/// Builds a closed symmetric superellipse (squircle) [ui.Path] inside [rect].
+ui.Path buildSquirclePath(
+  ui.Rect rect, {
+  double exponent = _macosSquircleExponent,
+  int octantSteps = _squircleOctantSteps,
+}) {
+  final cx = rect.center.dx;
+  final cy = rect.center.dy;
+  final a = rect.width / 2.0;
+  final b = rect.height / 2.0;
+  final corner = math.pow(0.5, 1.0 / exponent).toDouble();
+
+  final u = List<double>.filled(octantSteps + 1, 0.0);
+  final v = List<double>.filled(octantSteps + 1, 0.0);
+  for (var i = 0; i <= octantSteps; i++) {
+    final uiVal = corner * i / octantSteps;
+    u[i] = uiVal;
+    v[i] = math
+        .pow((1.0 - math.pow(uiVal, exponent)).clamp(0.0, 1.0), 1.0 / exponent)
+        .toDouble();
+  }
+
+  final path = ui.Path()..moveTo(cx + a, cy);
+  for (var i = 1; i <= octantSteps; i++) {
+    path.lineTo(cx + a * v[i], cy + b * u[i]);
+  }
+  for (var i = octantSteps - 1; i >= 0; i--) {
+    path.lineTo(cx + a * u[i], cy + b * v[i]);
+  }
+  for (var i = 1; i <= octantSteps; i++) {
+    path.lineTo(cx - a * u[i], cy + b * v[i]);
+  }
+  for (var i = octantSteps - 1; i >= 0; i--) {
+    path.lineTo(cx - a * v[i], cy + b * u[i]);
+  }
+  for (var i = 1; i <= octantSteps; i++) {
+    path.lineTo(cx - a * v[i], cy - b * u[i]);
+  }
+  for (var i = octantSteps - 1; i >= 0; i--) {
+    path.lineTo(cx - a * u[i], cy - b * v[i]);
+  }
+  for (var i = 1; i <= octantSteps; i++) {
+    path.lineTo(cx + a * u[i], cy - b * v[i]);
+  }
+  for (var i = octantSteps - 1; i >= 1; i--) {
+    path.lineTo(cx + a * v[i], cy - b * u[i]);
+  }
+  path.close();
+  return path;
 }
 
 /// Renders [layers] cropped to the `18..90` visible zone into a [size]x[size]
@@ -139,20 +213,32 @@ List<VectorPathCommand> parseVectorDrawable(String xmlSource) {
 Future<Uint8List> renderIconPng({
   required List<List<VectorPathCommand>> layers,
   required int size,
-  required double cornerRadiusRatio,
+  required IconClipShape clipShape,
+  double cornerRadiusRatio = 0.0,
+  double paddingRatio = 0.0,
 }) async {
   final recorder = ui.PictureRecorder();
-  final rect = ui.Rect.fromLTWH(0, 0, size.toDouble(), size.toDouble());
-  final canvas = ui.Canvas(recorder, rect);
+  final canvasRect = ui.Rect.fromLTWH(0, 0, size.toDouble(), size.toDouble());
+  final canvas = ui.Canvas(recorder, canvasRect);
 
-  if (cornerRadiusRatio > 0) {
-    final radius = ui.Radius.circular(size * cornerRadiusRatio);
-    canvas.clipRRect(ui.RRect.fromRectAndRadius(rect, radius));
-  } else {
-    canvas.clipRect(rect);
+  final inset = size * paddingRatio;
+  final contentSize = size - inset * 2;
+  final contentRect = ui.Rect.fromLTWH(inset, inset, contentSize, contentSize);
+
+  switch (clipShape) {
+    case IconClipShape.fullBleed:
+      canvas.clipRect(contentRect);
+    case IconClipShape.roundedRect:
+      final radius = ui.Radius.circular(contentSize * cornerRadiusRatio);
+      canvas.clipRRect(ui.RRect.fromRectAndRadius(contentRect, radius));
+    case IconClipShape.macosSquircle:
+      canvas.clipPath(buildSquirclePath(contentRect));
   }
 
-  final scale = size / _visibleExtent;
+  if (inset > 0) {
+    canvas.translate(inset, inset);
+  }
+  final scale = contentSize / _visibleExtent;
   canvas.scale(scale, scale);
   canvas.translate(-_visibleOrigin, -_visibleOrigin);
 
@@ -251,187 +337,4 @@ bool _hasPngSig(Uint8List bytes) {
     if (bytes[i] != _pngSig[i]) return false;
   }
   return true;
-}
-
-String? _attr(XmlElement element, String localName) =>
-    element.getAttribute(localName, namespaceUri: _androidNs) ??
-    element.getAttribute('android:$localName');
-
-double _parseAlpha(String? raw) =>
-    (double.tryParse(raw ?? '') ?? 1.0).clamp(0.0, 1.0);
-
-ui.Color? _parseColor(String? raw, double alphaFactor) {
-  if (raw == null || raw.trim().isEmpty) return null;
-  final hex = raw.trim().replaceFirst('#', '');
-  final argb = switch (hex.length) {
-    6 => 0xFF000000 | int.parse(hex, radix: 16),
-    8 => int.parse(hex, radix: 16),
-    _ => throw FormatException('Unsupported Android color format: $raw'),
-  };
-  final alpha = (((argb >> 24) & 0xFF) * alphaFactor).round().clamp(0, 255);
-  return ui.Color((alpha << 24) | (argb & 0x00FFFFFF));
-}
-
-/// Parses SVG / Android VectorDrawable `pathData` into a Skia [ui.Path].
-ui.Path parseSvgPath(String data) {
-  final path = ui.Path();
-  final s = _SvgPathScanner(data);
-  var curX = 0.0, curY = 0.0, startX = 0.0, startY = 0.0;
-  var lastCtrlX = 0.0, lastCtrlY = 0.0;
-  var prevCmd = '', cmd = '';
-
-  while (s.hasMore) {
-    if (s.isNextCommand) {
-      cmd = s.readCommand();
-    } else if (cmd.isEmpty) {
-      throw FormatException('SVG path must start with a command: $data');
-    } else if (cmd == 'M' || cmd == 'm') {
-      cmd = cmd == 'M' ? 'L' : 'l';
-    }
-
-    final rel = cmd.codeUnitAt(0) >= 0x61;
-    final ox = rel ? curX : 0.0;
-    final oy = rel ? curY : 0.0;
-    switch (cmd.toUpperCase()) {
-      case 'M':
-        curX = ox + s.readNumber();
-        curY = oy + s.readNumber();
-        startX = curX;
-        startY = curY;
-        path.moveTo(curX, curY);
-      case 'L':
-        curX = ox + s.readNumber();
-        curY = oy + s.readNumber();
-        path.lineTo(curX, curY);
-      case 'H':
-        curX = ox + s.readNumber();
-        path.lineTo(curX, curY);
-      case 'V':
-        curY = oy + s.readNumber();
-        path.lineTo(curX, curY);
-      case 'C':
-        final x1 = ox + s.readNumber(), y1 = oy + s.readNumber();
-        final x2 = ox + s.readNumber(), y2 = oy + s.readNumber();
-        curX = ox + s.readNumber();
-        curY = oy + s.readNumber();
-        path.cubicTo(x1, y1, x2, y2, curX, curY);
-        lastCtrlX = x2;
-        lastCtrlY = y2;
-      case 'S':
-        final prevUpper = prevCmd.toUpperCase();
-        final reflect = prevUpper == 'C' || prevUpper == 'S';
-        final x1 = reflect ? 2 * curX - lastCtrlX : curX;
-        final y1 = reflect ? 2 * curY - lastCtrlY : curY;
-        final x2 = ox + s.readNumber(), y2 = oy + s.readNumber();
-        curX = ox + s.readNumber();
-        curY = oy + s.readNumber();
-        path.cubicTo(x1, y1, x2, y2, curX, curY);
-        lastCtrlX = x2;
-        lastCtrlY = y2;
-      case 'Q':
-        final x1 = ox + s.readNumber(), y1 = oy + s.readNumber();
-        curX = ox + s.readNumber();
-        curY = oy + s.readNumber();
-        path.quadraticBezierTo(x1, y1, curX, curY);
-        lastCtrlX = x1;
-        lastCtrlY = y1;
-      case 'A':
-        final rx = s.readNumber().abs(), ry = s.readNumber().abs();
-        final rotation = s.readNumber();
-        final largeArc = s.readFlag(), sweep = s.readFlag();
-        curX = ox + s.readNumber();
-        curY = oy + s.readNumber();
-        path.arcToPoint(
-          ui.Offset(curX, curY),
-          radius: ui.Radius.elliptical(rx, ry),
-          rotation: rotation,
-          largeArc: largeArc,
-          clockwise: sweep,
-        );
-      case 'Z':
-        path.close();
-        curX = startX;
-        curY = startY;
-      default:
-        throw FormatException('Unsupported SVG path command "$cmd"');
-    }
-    prevCmd = cmd;
-  }
-  return path;
-}
-
-class _SvgPathScanner {
-  _SvgPathScanner(this._src);
-
-  final String _src;
-  int _pos = 0;
-
-  bool get hasMore {
-    _skipSeparators();
-    return _pos < _src.length;
-  }
-
-  bool get isNextCommand {
-    _skipSeparators();
-    if (_pos >= _src.length) return false;
-    final c = _src.codeUnitAt(_pos);
-    return (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A);
-  }
-
-  String readCommand() {
-    _skipSeparators();
-    return _src[_pos++];
-  }
-
-  bool readFlag() {
-    _skipSeparators();
-    if (_pos >= _src.length) {
-      throw const FormatException('Unexpected end of SVG path reading flag');
-    }
-    final ch = _src[_pos++];
-    if (ch == '0') return false;
-    if (ch == '1') return true;
-    throw FormatException('Invalid SVG arc flag "$ch" at offset ${_pos - 1}');
-  }
-
-  double readNumber() {
-    _skipSeparators();
-    final start = _pos;
-    if (_pos < _src.length && (_src[_pos] == '+' || _src[_pos] == '-')) _pos++;
-    while (_pos < _src.length && _isDigit(_src.codeUnitAt(_pos))) {
-      _pos++;
-    }
-    if (_pos < _src.length && _src[_pos] == '.') {
-      _pos++;
-      while (_pos < _src.length && _isDigit(_src.codeUnitAt(_pos))) {
-        _pos++;
-      }
-    }
-    if (_pos < _src.length && (_src[_pos] == 'e' || _src[_pos] == 'E')) {
-      _pos++;
-      if (_pos < _src.length && (_src[_pos] == '+' || _src[_pos] == '-')) {
-        _pos++;
-      }
-      while (_pos < _src.length && _isDigit(_src.codeUnitAt(_pos))) {
-        _pos++;
-      }
-    }
-    if (_pos == start) {
-      throw FormatException('Expected SVG number at offset $_pos in "$_src"');
-    }
-    return double.parse(_src.substring(start, _pos));
-  }
-
-  void _skipSeparators() {
-    while (_pos < _src.length) {
-      final c = _src.codeUnitAt(_pos);
-      if (c <= 0x20 || c == 0x2C) {
-        _pos++;
-      } else {
-        break;
-      }
-    }
-  }
-
-  static bool _isDigit(int code) => code >= 0x30 && code <= 0x39;
 }
