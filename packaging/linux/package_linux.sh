@@ -23,8 +23,7 @@ BUNDLE_DIR="${BUNDLE_DIR:-build/linux/x64/release/bundle}"
 DIST_DIR="${DIST_DIR:-dist}"
 STAGE_DIR="build/linux/packaging-stage"
 DESKTOP_SRC="packaging/linux/io.github.paoloojs.inknotes.desktop"
-ICON_256_SRC="macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png"
-ICON_512_SRC="macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_512.png"
+ICON_SRC="assets/branding/inknotes_icon_512.png"
 APPIMAGETOOL_VERSION="${APPIMAGETOOL_VERSION:-1.9.1}"
 APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-x86_64.AppImage"
 
@@ -32,7 +31,7 @@ for required_file in \
   "${BUNDLE_DIR}/ink_notes" \
   "LICENSE" \
   "${DESKTOP_SRC}" \
-  "${ICON_256_SRC}"; do
+  "${ICON_SRC}"; do
   if [[ ! -f "${required_file}" ]]; then
     echo "Missing required file: ${required_file}" >&2
     exit 1
@@ -64,7 +63,7 @@ TARBALL_PATH="${DIST_DIR}/${TARBALL_NAME}"
 mkdir -p "${TARBALL_STAGE}"
 cp -a "${BUNDLE_DIR}/." "${TARBALL_STAGE}/"
 cp "${DESKTOP_SRC}" "${TARBALL_STAGE}/io.github.paoloojs.inknotes.desktop"
-cp "${ICON_256_SRC}" "${TARBALL_STAGE}/io.github.paoloojs.inknotes.png"
+cp "${ICON_SRC}" "${TARBALL_STAGE}/inknotes.png"
 # GPLv3 compliance: accompany distributed binary archive with verbatim LICENSE.
 cp "LICENSE" "${TARBALL_STAGE}/LICENSE"
 chmod +x "${TARBALL_STAGE}/ink_notes"
@@ -84,7 +83,6 @@ APPIMAGE_PATH="${DIST_DIR}/${APPIMAGE_NAME}"
 
 mkdir -p \
   "${APPDIR}/usr/share/applications" \
-  "${APPDIR}/usr/share/icons/hicolor/256x256/apps" \
   "${APPDIR}/usr/share/icons/hicolor/512x512/apps"
 
 # Keep ink_notes, lib/, and data/ together at AppDir root so both the
@@ -105,12 +103,9 @@ chmod +x "${APPDIR}/AppRun"
 
 cp "${DESKTOP_SRC}" "${APPDIR}/io.github.paoloojs.inknotes.desktop"
 cp "${DESKTOP_SRC}" "${APPDIR}/usr/share/applications/io.github.paoloojs.inknotes.desktop"
-cp "${ICON_256_SRC}" "${APPDIR}/io.github.paoloojs.inknotes.png"
-cp "${ICON_256_SRC}" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/io.github.paoloojs.inknotes.png"
-if [[ -f "${ICON_512_SRC}" ]]; then
-  cp "${ICON_512_SRC}" "${APPDIR}/usr/share/icons/hicolor/512x512/apps/io.github.paoloojs.inknotes.png"
-fi
-ln -sf "io.github.paoloojs.inknotes.png" "${APPDIR}/.DirIcon"
+cp "${ICON_SRC}" "${APPDIR}/inknotes.png"
+cp "${ICON_SRC}" "${APPDIR}/usr/share/icons/hicolor/512x512/apps/inknotes.png"
+ln -sf "inknotes.png" "${APPDIR}/.DirIcon"
 # GPLv3 compliance: include verbatim LICENSE inside the AppImage bundle.
 cp "LICENSE" "${APPDIR}/LICENSE"
 
