@@ -29,7 +29,7 @@ InkNotes distributes pre-built releases on [GitHub Releases](https://github.com/
 | **Windows (x64)** | **Primary / Pre-built Releases** | Locally verified primary target. Installer (`InkNotes-<version>-windows-setup.exe`, no admin required) & Portable Archive (`InkNotes-<version>-windows-x64.zip`) on [GitHub Releases](https://github.com/paoloojs/inknotes/releases). |
 | **Android (`arm64-v8a`)** | **Supported / Pre-built APK (v0.6.0+)** | Native stylus optimization (side-button latch, post-stylus palm cooldown, 2/3-finger Undo/Redo), Split View with adaptive 2-row toolbar, Scoped Storage (`content://`) intents, and `arm64-v8a` Release APK (`InkNotes-<version>-android-arm64.apk`) on [GitHub Releases](https://github.com/paoloojs/inknotes/releases). **F-Droid submission in preparation** (`packaging/fdroid/io.github.paoloojs.inknotes.yml`). |
 | **Linux (x64)** | **Pre-built GitHub Releases** | AppImage (`InkNotes-<version>-linux-x64.AppImage`) & Portable Tarball (`InkNotes-<version>-linux-x64.tar.gz`) on [GitHub Releases](https://github.com/paoloojs/inknotes/releases). Core logic is pure-Dart with POSIX relative paths; stylus hardware coverage is community-tested. |
-| **macOS** | **Pre-built GitHub Releases** | Disk Image (`InkNotes-<version>-macos.dmg`) on [GitHub Releases](https://github.com/paoloojs/inknotes/releases). Currently not Apple-notarized (requires right-click → Open on first launch; see [Download](#download)). Stylus hardware coverage is community-tested. |
+| **macOS** | **Experimental (Pre-built DMG)** | Disk Image (`InkNotes-<version>-macos.dmg`) on [GitHub Releases](https://github.com/paoloojs/inknotes/releases). Explicitly **experimental** until CI runners, App Sandbox entitlements, and physical hardware are verified (unsigned/unnotarized; requires right-click → Open on first launch; see [docs/DEVICE_MATRIX.md](docs/DEVICE_MATRIX.md)). |
 
 ---
 
@@ -231,6 +231,8 @@ flutter build apk --release --target-platform android-arm64
 - [**docs/ARCHITECTURE.md**](docs/ARCHITECTURE.md) — Layered architecture, real-time ink pipeline, `PageStrokeCache` & `RepaintBoundary` canvas stack, M19 Zoombox & Two-Page Spread modules, Tombstone Sync & Google Drive OAuth flows, state boundaries, and persistence design.
 - [**docs/FILE_FORMAT.md**](docs/FILE_FORMAT.md) — Byte-level specification of the open `INK1` binary stroke format (`v1–v4`), page sidecar `.json`, `.inkpack` archives, sync manifests & tombstones, `preferences.json`, and SQLite storage.
 - [**docs/RELEASING.md**](docs/RELEASING.md) — Release checklist, version-bump files, GitHub Actions secrets, packaging, and artifact verification guide.
+- [**docs/DEVICE_MATRIX.md**](docs/DEVICE_MATRIX.md) — Hardware & stylus compatibility matrix (Samsung S Pen, Lenovo, Surface, Xiaomi, Linux/Wacom, experimental macOS status) and `1.0.0-rc.1` tester checklist.
+- [**docs/LATENCY_BASELINE.md**](docs/LATENCY_BASELINE.md) — Reproducible pen-to-frame software latency harness (`StylusLatencyTracker`), Windows baseline metrics, and standardized 240 fps camera protocol.
 - [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M20 through `v0.9.6`) and upcoming `v1.0.0` stabilization & distribution polish.
 - [**CHANGELOG.md**](CHANGELOG.md) — Release history and notable changes in *Keep a Changelog* format.
 - [**PRIVACY.md**](PRIVACY.md) — Offline-first, zero-telemetry privacy policy and Google Drive opt-in OAuth scope disclosure.
