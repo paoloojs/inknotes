@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.7] - 2026-12-21
+
+### Added
+- **End-to-End Integration Test Suite (`integration_test/`):** Added a unified 4-flow E2E test suite (`all_e2e_test.dart`, `e2e_notebook_and_pdf_test.dart`, `e2e_intent_and_sync_test.dart`) verifying notebook creation with variable-pressure stylus persistence across cold restart, 2-page PDF import/annotation/export, Android cold/warm intents (`VIEW` / `SEND` + `file_too_large` guard), and Local Folder sync with bidirectional client convergence.
+- **Android KVM Emulator E2E & Kotlin JUnit in CI:** Added the `android-e2e` KVM Android emulator job (`Nexus 4`, `--no-enable-impeller`, `tool/run_android_e2e.sh`) and Android Kotlin unit tests (`:app:testDebugUnitTest`) to `.github/workflows/ci.yml`, plus Android verification hooks in `tool/verify.ps1` and `tool/verify.sh`.
+- **Stylus Latency Harness & Hardware Validation Docs:** Added `StylusLatencyTracker` (`lib/core/diagnostics/stylus_latency_tracker.dart`), a reproducible pen-to-frame benchmark (`integration_test/stylus_latency_benchmark_test.dart`), `docs/LATENCY_BASELINE.md`, `docs/DEVICE_MATRIX.md`, and the `.github/ISSUE_TEMPLATE/device_report.yml` hardware report template.
+- **Linux & macOS Desktop Branding Icons:** Extended `tool/generate_app_icons.dart` (with pure-Dart `tool/vector_drawable_parser.dart` and regression tests) to generate the Linux runner/desktop icon (`linux/runner/my_application.cc`, `linux/CMakeLists.txt`, `packaging/linux/package_linux.sh`) and full macOS `AppIcon.appiconset` (16–1024 px).
+
+### Changed
+- **Experimental macOS Support Notice:** Explicitly marked macOS builds as **experimental** in `README.md` and `docs/DEVICE_MATRIX.md` until macOS CI runners, App Sandbox entitlements, and physical hardware are verified.
+
+### Fixed
+- **Narrow-Viewport `LibraryAppBar` Overflow:** Made `LibraryAppBar` responsive below `720 dp` via `LayoutBuilder`, switching inline search to an expandable compact search bar and grouping secondary actions in `LibraryAppBarOverflowMenu` while keeping the Settings button directly tappable — eliminating the `92 px` `RenderFlex` overflow on `384×640` (Nexus 4) and `360×640` viewports, covered by dedicated responsive widget tests.
+
 ## [0.9.6] - 2026-12-19
 
 ### Added
@@ -379,7 +393,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.6...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.7...HEAD
+[0.9.7]: https://github.com/paoloojs/inknotes/compare/v0.9.6...v0.9.7
 [0.9.6]: https://github.com/paoloojs/inknotes/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/paoloojs/inknotes/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/paoloojs/inknotes/compare/v0.9.3...v0.9.4
