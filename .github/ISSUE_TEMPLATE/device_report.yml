@@ -1,0 +1,123 @@
+name: Hardware & Stylus Report
+description: Submit real-device stylus, palm rejection, and latency results for the InkNotes Device Matrix
+title: "[Device] "
+labels: ["hardware-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing **InkNotes** on real hardware!
+        Results submitted here help us keep [`docs/DEVICE_MATRIX.md`](https://github.com/paoloojs/inknotes/blob/main/docs/DEVICE_MATRIX.md) accurate ahead of `1.0.0`.
+        For the optional 240 fps latency measurement protocol, see [`docs/LATENCY_BASELINE.md`](https://github.com/paoloojs/inknotes/blob/main/docs/LATENCY_BASELINE.md).
+
+  - type: input
+    id: app_version
+    attributes:
+      label: InkNotes Version & Package
+      description: Release version and package type (e.g., `1.0.0-rc.1 Android arm64 APK`, `1.0.0-rc.1 Windows Installer`).
+      placeholder: "e.g. 1.0.0-rc.1 (Android arm64 APK)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android
+        - Windows
+        - Linux (Wayland)
+        - Linux (X11)
+        - macOS (Experimental)
+    validations:
+      required: true
+
+  - type: input
+    id: device_and_os
+    attributes:
+      label: Device Model & OS Version
+      description: Include tablet/laptop model, OS version, and display refresh rate.
+      placeholder: "e.g. Samsung Galaxy Tab S9, Android 14 (One UI 6.1), 120 Hz"
+    validations:
+      required: true
+
+  - type: input
+    id: stylus_model
+    attributes:
+      label: Stylus / Digitizer Model & Protocol
+      description: Stylus model and protocol if known (EMR, MPP, AES, USI 2.0, Bluetooth active pen).
+      placeholder: "e.g. Samsung S Pen (Wacom EMR)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: palm_rejection
+    attributes:
+      label: Palm Rejection & Post-Stylus Cooldown
+      options:
+        - "Verified (works cleanly)"
+        - "Partial (occasional stray touches or cooldown tweaks needed)"
+        - "Failing / Unusable"
+        - "Not tested"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: barrel_button
+    attributes:
+      label: Side / Barrel Button & Tail Eraser
+      options:
+        - "Verified (hold/latch works cleanly)"
+        - "Partial (works with caveats)"
+        - "Not working / not detected"
+        - "Stylus has no side button"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: pressure_tilt
+    attributes:
+      label: Hardware Pressure & Tilt
+      description: Check Diagnostics bar (`HW` vs `Sim`, raw pressure range).
+      options:
+        - "Verified (HW pressure & smooth curve)"
+        - "Partial (pressure works, tilt or range issue)"
+        - "Failing (falls back to Sim / flat stroke)"
+        - "Not tested"
+    validations:
+      required: true
+
+  - type: textarea
+    id: latency
+    attributes:
+      label: Perceived & Measured Latency (Optional 240 fps / Benchmark)
+      description: Note perceived responsiveness, display refresh rate, `streamline` value (`0.0` default), and optional 240 fps camera median/range or `stylus_latency_benchmark_test.dart` output.
+      placeholder: |
+        - Display refresh rate: 120 Hz
+        - Streamline: 0.0
+        - Perceived feel: Responsive / slight lag / noticeable lag
+        - 240 fps measurement (optional): ~37.5 ms median (9 frames, range 8–10 frames)
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: rc_checklist
+    attributes:
+      label: 1.0.0-rc.1 Smoke Checklist
+      description: Check every workflow you verified cleanly on this device.
+      options:
+        - label: Create notebook, write strokes, force-close & relaunch (strokes persisted intact)
+        - label: PDF import, pen + highlighter annotation, and valid PDF export
+        - label: Android Share/Open-With Intent (PDF / image) — Android only
+        - label: Split View / compact toolbar usability — Tablets
+        - label: Zoombox & Two-Page Spread View
+        - label: Offline backup (.inkpack) or Local Folder / Syncthing sync
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes, Diagnostics Bar Output, or Caveats
+      description: Share Diagnostics bar readings (e.g., `HW | raw 0.42 [0..1]`), cooldown ms used, or any quirks observed.
+      placeholder: "Any extra hardware details, driver versions, or workarounds..."
+    validations:
+      required: false

@@ -6,8 +6,9 @@
     Matches the Two-Tier Verification Gates defined in AGENTS.md:
       - Fast Gate (default):
           1. flutter gen-l10n
-          2. flutter analyze
-          3. flutter test
+          2. dart format --output=none --set-exit-if-changed lib test tool integration_test
+          3. flutter analyze
+          4. flutter test
       - Full Gate (-Full):
           1. Fast Gate (gen-l10n, analyze, test)
           2. Explicit Ink Engine non-regression test suite
@@ -199,6 +200,7 @@ try {
 
     # Fast Gate
     Invoke-Step -Label 'Generate localizations (flutter gen-l10n)' -FilePath 'flutter' -Arguments @('gen-l10n')
+    Invoke-Step -Label 'Check Dart formatting (dart format)' -FilePath 'dart' -Arguments @('format', '--output=none', '--set-exit-if-changed', 'lib', 'test', 'tool', 'integration_test')
     Invoke-Step -Label 'Static analysis (flutter analyze)' -FilePath 'flutter' -Arguments @('analyze')
     Invoke-FlutterTestStep -Label 'Full test suite (flutter test)'
 
