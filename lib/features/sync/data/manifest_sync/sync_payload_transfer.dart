@@ -3,10 +3,10 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import '../../../../core/document_model/document_model.dart';
 import '../../../../core/ink_engine/serialization/ink_binary_codec.dart';
 import '../../../../core/logging/local_log_service.dart';
 import '../../../../shared/platform/app_directories.dart';
-import '../../../editor/domain/page_objects.dart';
 import '../../../library/data/page_storage_service.dart';
 import '../../domain/notebook_manifest.dart';
 import '../../domain/sync_remote_provider.dart';

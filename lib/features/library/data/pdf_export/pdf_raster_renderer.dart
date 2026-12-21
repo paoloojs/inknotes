@@ -5,8 +5,8 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' as pdfrx;
 
+import '../../../../core/document_model/document_model.dart';
 import '../../../editor/domain/editor_tool_state.dart';
-import '../../../editor/domain/page_objects.dart';
 import '../../../editor/rendering/latex_painter.dart';
 import '../../../editor/rendering/paper_template_painter.dart';
 import '../../../editor/rendering/shape_object_painter.dart';

@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 
-import '../../../editor/domain/page_objects.dart';
+import '../../../../core/document_model/document_model.dart';
 import 'inkpack_models.dart';
 import 'inkpack_security.dart';
 import 'inkpack_streaming_io.dart';

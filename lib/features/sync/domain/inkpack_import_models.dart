@@ -1,5 +1,5 @@
+import '../../../core/document_model/document_model.dart';
 import '../../editor/domain/editor_tool_state.dart';
-import '../../editor/domain/page_objects.dart';
 import '../../library/domain/notebook.dart';
 
 /// Scope of an `.inkpack` portable archive.

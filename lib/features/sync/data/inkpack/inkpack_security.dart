@@ -1,7 +1,7 @@
 import 'package:crypto/crypto.dart';
 
+import '../../../../core/document_model/document_model.dart';
 import '../../../../shared/platform/app_directories.dart';
-import '../../../editor/domain/page_objects.dart';
 import '../../../library/domain/folder.dart';
 import '../../domain/inkpack_import_models.dart';
 import 'inkpack_models.dart';

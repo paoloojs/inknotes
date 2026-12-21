@@ -6,9 +6,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 
+import '../../../core/document_model/document_model.dart';
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../../core/logging/local_log_service.dart';
-import '../../editor/domain/page_objects.dart';
 import 'pdf_export/exportable_page_data.dart';
 import 'pdf_export/pdf_document_composer.dart';
 import 'pdf_export/pdf_export_dto.dart';

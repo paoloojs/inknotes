@@ -1,7 +1,7 @@
 import 'package:path/path.dart' as p;
 
+import '../../../../core/document_model/document_model.dart';
 import '../../../../shared/platform/app_directories.dart';
-import '../../../editor/domain/page_objects.dart';
 import '../../../library/data/page_storage_service.dart';
 
 /// Pure validation and sanitization helpers used by manifest sync to confine

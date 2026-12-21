@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:uuid/uuid.dart';
 
+import '../../../core/document_model/document_model.dart';
 import '../../../core/ink_engine/ink_engine.dart';
-import '../../editor/domain/page_objects.dart';
 
 /// Lightweight metadata entry stored inside `<root>/elements/index.json`.
 final class ReusableElementMetadata {
