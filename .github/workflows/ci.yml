@@ -406,7 +406,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-34-default-x86_64-pixel_6-novulkan-4g-v2
+          key: avd-34-default-x86_64-nexus4-novulkan-4g-v3
 
       - name: Create AVD snapshot for caching
         if: steps.avd-cache.outputs.cache-hit != 'true'
@@ -415,7 +415,7 @@ jobs:
           api-level: 34
           target: default
           arch: x86_64
-          profile: pixel_6
+          profile: Nexus 4
           force-avd-creation: false
           ram-size: 4096M
           heap-size: 512M
@@ -430,7 +430,7 @@ jobs:
           api-level: 34
           target: default
           arch: x86_64
-          profile: pixel_6
+          profile: Nexus 4
           force-avd-creation: false
           ram-size: 4096M
           heap-size: 512M
