@@ -189,7 +189,8 @@ flowchart TD
 - **One gesture = one `GestureSession` (`lib/features/editor/state/sessions/`):** Ephemeral pointer-gesture state (active points, Hold-to-Shape timers, live transforms, transient erase maps) is encapsulated in `StrokeSession`, `EraserSession`, `LassoGestureSession`, `ShapeCreateSession`, or `LaserSession`, orchestrated by `CanvasGestureRouter` and cleaned up deterministically in `cancel()`.
 - **Persistent page-scoped tool state (`lib/features/editor/state/tools/`):** Cross-gesture state lives in `LaserTrail`, `EraserHover`, and `LassoSelectionController` rather than on `CanvasController`.
 - **Unified Undo/Redo via `PageObjectsBridge`:** Both ink strokes and `PageObject` mutations (creation, coalesced typing, drag/resize/rotation, lock toggle, scribble-to-erase, and mixed lasso transforms) execute through each page's single `InkCommandStack`.
-- **Modular Editor UI:**
+- **Modular Editor UI & LaTeX Domain:**
+  - `LatexEngine` (`lib/features/editor/domain/latex_engine.dart`) is a pure-Dart thin facade re-exporting immutable AST models and coordinating focused, strictly acyclic modules under `lib/features/editor/domain/latex/` (`latex_ast`, `latex_symbols`, `latex_scanner`, `latex_command_parser`, `latex_parser`, `latex_plain_text`) with zero Flutter UI imports.
   - `EditorToolbar` is decomposed under `lib/features/editor/presentation/widgets/toolbar/` into a 3-zone anti-clipping layout (`ToolbarLeftZone`, `ScrollableToolbarCenter` + `ToolbarCenterTools`, `ToolbarRightZone`) and a centralized `ToolbarPopoverHost`.
   - `PageObjectsLayer` is decomposed under `lib/features/editor/presentation/widgets/page_objects/` (`PageImageRasterLayer`, `PageObjectItem`, `ObjectMiniToolbar`, `RotateStemPainter`).
 - **Throttled diagnostics:** `CanvasDiagnosticsTracker` updates `InputDiagnostics` at `>= 100 ms` intervals only when the opt-in diagnostics overlay is active.
