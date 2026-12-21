@@ -15,8 +15,9 @@ import 'vector_drawable_parser.dart';
 ///
 /// Outputs:
 /// - `assets/branding/inknotes_icon_512.png` (512x512 full-bleed opaque PNG)
-/// - `windows/runner/resources/app_icon.ico` (16..256 multi-res PNG-encoded ICO
-///   with Windows 11-style rounded corners)
+/// - `windows/runner/resources/app_icon.ico` (7-frame multi-res ICO with
+///   Windows 11-style rounded corners: 16..128 uncompressed 32-bit BGRA
+///   BMP/DIB + 256 PNG)
 /// - `macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_*.png` (16..1024
 ///   PNGs defined by `Contents.json`, with macOS squircle + ~10% Dock padding)
 ///
@@ -37,14 +38,18 @@ const String _macosContentsJsonPath = '$_macosAppIconDir/Contents.json';
 const double _visibleOrigin = 18.0;
 const double _visibleExtent = 72.0;
 const int _brandingSize = 512;
-const List<int> _icoSizes = <int>[16, 32, 48, 64, 128, 256];
+const List<int> _icoSizes = <int>[16, 24, 32, 48, 64, 128, 256];
+const int _icoPngSize = 256;
+const int _bmpInfoHeaderSize = 40;
 const double _windowsCornerRadiusRatio = 0.20;
 const double _macosDockPaddingRatio = 0.10;
 const double _macosSquircleExponent = 5.0;
 const int _squircleOctantSteps = 64;
 const List<int> _pngSig = <int>[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
-typedef IcoFrame = ({int size, Uint8List pngBytes});
+enum IcoFrameEncoding { bmpDib, png }
+
+typedef IcoFrame = ({int size, Uint8List payload, IcoFrameEncoding encoding});
 
 enum IconClipShape { fullBleed, roundedRect, macosSquircle }
 
@@ -64,13 +69,32 @@ void main() {
 
     final icoFrames = <IcoFrame>[];
     for (final size in _icoSizes) {
-      final pngBytes = await renderIconPng(
-        layers: layers,
-        size: size,
-        clipShape: IconClipShape.roundedRect,
-        cornerRadiusRatio: _windowsCornerRadiusRatio,
-      );
-      icoFrames.add((size: size, pngBytes: pngBytes));
+      if (size == _icoPngSize) {
+        final pngBytes = await renderIconPng(
+          layers: layers,
+          size: size,
+          clipShape: IconClipShape.roundedRect,
+          cornerRadiusRatio: _windowsCornerRadiusRatio,
+        );
+        icoFrames.add((
+          size: size,
+          payload: pngBytes,
+          encoding: IcoFrameEncoding.png,
+        ));
+      } else {
+        final straightRgba = await renderIconStraightRgba(
+          layers: layers,
+          size: size,
+          clipShape: IconClipShape.roundedRect,
+          cornerRadiusRatio: _windowsCornerRadiusRatio,
+        );
+        final dibBytes = encodeIcoBmpDib(size, straightRgba);
+        icoFrames.add((
+          size: size,
+          payload: dibBytes,
+          encoding: IcoFrameEncoding.bmpDib,
+        ));
+      }
     }
     final icoBytes = encodeIco(icoFrames);
     _writeFile(_windowsIcoPath, icoBytes);
@@ -216,6 +240,39 @@ Future<Uint8List> renderIconPng({
   required IconClipShape clipShape,
   double cornerRadiusRatio = 0.0,
   double paddingRatio = 0.0,
+}) => _renderIconBytes(
+  layers: layers,
+  size: size,
+  clipShape: clipShape,
+  format: ui.ImageByteFormat.png,
+  cornerRadiusRatio: cornerRadiusRatio,
+  paddingRatio: paddingRatio,
+);
+
+/// Renders [layers] cropped to the `18..90` visible zone into top-down
+/// unpremultiplied (straight) RGBA bytes (`size * size * 4`) via Skia.
+Future<Uint8List> renderIconStraightRgba({
+  required List<List<VectorPathCommand>> layers,
+  required int size,
+  required IconClipShape clipShape,
+  double cornerRadiusRatio = 0.0,
+  double paddingRatio = 0.0,
+}) => _renderIconBytes(
+  layers: layers,
+  size: size,
+  clipShape: clipShape,
+  format: ui.ImageByteFormat.rawStraightRgba,
+  cornerRadiusRatio: cornerRadiusRatio,
+  paddingRatio: paddingRatio,
+);
+
+Future<Uint8List> _renderIconBytes({
+  required List<List<VectorPathCommand>> layers,
+  required int size,
+  required IconClipShape clipShape,
+  required ui.ImageByteFormat format,
+  double cornerRadiusRatio = 0.0,
+  double paddingRatio = 0.0,
 }) async {
   final recorder = ui.PictureRecorder();
   final canvasRect = ui.Rect.fromLTWH(0, 0, size.toDouble(), size.toDouble());
@@ -273,9 +330,9 @@ Future<Uint8List> renderIconPng({
   ui.Image? image;
   try {
     image = await picture.toImage(size, size);
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    final byteData = await image.toByteData(format: format);
     if (byteData == null) {
-      throw StateError('Failed to encode ${size}x$size PNG via Skia.');
+      throw StateError('Failed to encode ${size}x$size $format via Skia.');
     }
     return byteData.buffer.asUint8List(
       byteData.offsetInBytes,
@@ -287,7 +344,65 @@ Future<Uint8List> renderIconPng({
   }
 }
 
-/// Encodes PNG-compressed [frames] into a standard Windows `.ico` container.
+/// Encodes a top-down straight RGBA buffer into an uncompressed 32-bit BGRA
+/// Windows ICO BMP/DIB payload (`BITMAPINFOHEADER` with height `2 * size`,
+/// bottom-up BGRA XOR bitmap, and 4-byte-aligned 1-bit bottom-up AND mask).
+Uint8List encodeIcoBmpDib(int size, Uint8List straightRgba) {
+  if (size < 1 || size > 256) {
+    throw ArgumentError.value(size, 'size', 'Expected 1..256');
+  }
+  final xorSize = size * size * 4;
+  if (straightRgba.length != xorSize) {
+    throw ArgumentError.value(
+      straightRgba.length,
+      'straightRgba.length',
+      'Expected $xorSize bytes for ${size}x$size RGBA',
+    );
+  }
+
+  final andRowBytes = ((size + 31) ~/ 32) * 4;
+  final andSize = andRowBytes * size;
+  final bytes = Uint8List(_bmpInfoHeaderSize + xorSize + andSize);
+  final data = ByteData.sublistView(bytes);
+
+  // BITMAPINFOHEADER (40 bytes, little-endian)
+  data.setUint32(0, _bmpInfoHeaderSize, Endian.little); // biSize
+  data.setInt32(4, size, Endian.little); // biWidth
+  data.setInt32(8, size * 2, Endian.little); // biHeight (XOR + AND)
+  data.setUint16(12, 1, Endian.little); // biPlanes
+  data.setUint16(14, 32, Endian.little); // biBitCount
+  data.setUint32(16, 0, Endian.little); // biCompression (BI_RGB)
+  data.setUint32(20, xorSize + andSize, Endian.little); // biSizeImage
+
+  final andOffsetBase = _bmpInfoHeaderSize + xorSize;
+  for (var dibRow = 0; dibRow < size; dibRow++) {
+    final srcY = size - 1 - dibRow;
+    final srcRowOffset = srcY * size * 4;
+    final xorRowOffset = _bmpInfoHeaderSize + dibRow * size * 4;
+    final andRowOffset = andOffsetBase + dibRow * andRowBytes;
+
+    for (var x = 0; x < size; x++) {
+      final srcIdx = srcRowOffset + x * 4;
+      final r = straightRgba[srcIdx];
+      final g = straightRgba[srcIdx + 1];
+      final b = straightRgba[srcIdx + 2];
+      final a = straightRgba[srcIdx + 3];
+      final dstIdx = xorRowOffset + x * 4;
+      if (a == 0) {
+        bytes[andRowOffset + (x >> 3)] |= 0x80 >> (x & 7);
+      } else {
+        bytes[dstIdx] = b;
+        bytes[dstIdx + 1] = g;
+        bytes[dstIdx + 2] = r;
+        bytes[dstIdx + 3] = a;
+      }
+    }
+  }
+
+  return bytes;
+}
+
+/// Encodes BMP/DIB and PNG [frames] into a standard Windows `.ico` container.
 Uint8List encodeIco(List<IcoFrame> frames) {
   if (frames.isEmpty) {
     throw ArgumentError.value(frames, 'frames', 'Must not be empty');
@@ -300,10 +415,19 @@ Uint8List encodeIco(List<IcoFrame> frames) {
     if (frame.size < 1 || frame.size > 256) {
       throw ArgumentError.value(frame.size, 'frame.size', 'Expected 1..256');
     }
-    if (!_hasPngSig(frame.pngBytes)) {
-      throw ArgumentError('ICO frame ${frame.size}px is not a valid PNG');
+    switch (frame.encoding) {
+      case IcoFrameEncoding.png:
+        if (!_hasPngSig(frame.payload)) {
+          throw ArgumentError('ICO frame ${frame.size}px is not a valid PNG');
+        }
+      case IcoFrameEncoding.bmpDib:
+        if (!_isValidBmpDib(frame.payload, frame.size)) {
+          throw ArgumentError(
+            'ICO frame ${frame.size}px is not a valid 32-bit BMP/DIB',
+          );
+        }
     }
-    totalLength += frame.pngBytes.length;
+    totalLength += frame.payload.length;
   }
 
   final bytes = Uint8List(totalLength);
@@ -323,12 +447,25 @@ Uint8List encodeIco(List<IcoFrame> frames) {
     data.setUint8(entry + 3, 0); // bReserved
     data.setUint16(entry + 4, 1, Endian.little); // wPlanes
     data.setUint16(entry + 6, 32, Endian.little); // wBitCount
-    data.setUint32(entry + 8, frame.pngBytes.length, Endian.little);
+    data.setUint32(entry + 8, frame.payload.length, Endian.little);
     data.setUint32(entry + 12, offset, Endian.little);
-    bytes.setRange(offset, offset + frame.pngBytes.length, frame.pngBytes);
-    offset += frame.pngBytes.length;
+    bytes.setRange(offset, offset + frame.payload.length, frame.payload);
+    offset += frame.payload.length;
   }
   return bytes;
+}
+
+bool _isValidBmpDib(Uint8List bytes, int size) {
+  final expectedLen =
+      _bmpInfoHeaderSize + size * size * 4 + ((size + 31) ~/ 32) * 4 * size;
+  if (bytes.length != expectedLen || _hasPngSig(bytes)) return false;
+  final data = ByteData.sublistView(bytes);
+  return data.getUint32(0, Endian.little) == _bmpInfoHeaderSize &&
+      data.getInt32(4, Endian.little) == size &&
+      data.getInt32(8, Endian.little) == size * 2 &&
+      data.getUint16(12, Endian.little) == 1 &&
+      data.getUint16(14, Endian.little) == 32 &&
+      data.getUint32(16, Endian.little) == 0;
 }
 
 bool _hasPngSig(Uint8List bytes) {
