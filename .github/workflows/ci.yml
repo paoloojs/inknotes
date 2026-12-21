@@ -365,7 +365,7 @@ jobs:
       (github.event_name == 'pull_request' && needs.analyze-and-test.outputs.run_android_e2e == 'true')
     needs: analyze-and-test
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -406,7 +406,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-34-default-x86_64-pixel_tablet-v1
+          key: avd-34-default-x86_64-pixel_6-novulkan-4g-v2
 
       - name: Create AVD snapshot for caching
         if: steps.avd-cache.outputs.cache-hit != 'true'
@@ -415,9 +415,12 @@ jobs:
           api-level: 34
           target: default
           arch: x86_64
-          profile: pixel_tablet
+          profile: pixel_6
           force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          ram-size: 4096M
+          heap-size: 512M
+          disk-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
 
@@ -427,17 +430,17 @@ jobs:
           api-level: 34
           target: default
           arch: x86_64
-          profile: pixel_tablet
+          profile: pixel_6
           force-avd-creation: false
-          ram-size: 2048M
+          ram-size: 4096M
           heap-size: 512M
           disk-size: 4096M
           disable-animations: true
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -camera-back none
           script: bash tool/run_android_e2e.sh
 
       - name: Upload Android E2E failure logs
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-e2e-failure-logs
