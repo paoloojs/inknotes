@@ -1,0 +1,2 @@
+# Enforce Unix LF line endings for shell scripts across all platforms.
+*.sh text eol=lf

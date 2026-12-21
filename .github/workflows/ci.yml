@@ -43,7 +43,7 @@ jobs:
           base_sha="${{ github.event.pull_request.base.sha }}"
           if git fetch --no-tags --depth=1 origin "${base_sha}" 2>/dev/null && \
              changed_files="$(git diff --name-only "${base_sha}" HEAD 2>/dev/null)"; then
-            if printf '%s\n' "${changed_files}" | grep -Eq '^(lib/|android/|integration_test/|pubspec\.|\.github/workflows/ci\.yml)'; then
+            if printf '%s\n' "${changed_files}" | grep -Eq '^(lib/|android/|integration_test/|pubspec\.|\.github/workflows/ci\.yml|tool/run_android_e2e\.sh)'; then
               echo "run_android_e2e=true" >> "${GITHUB_OUTPUT}"
             else
               echo "Skipping android-e2e on docs-only pull request."
@@ -334,10 +334,6 @@ jobs:
       - name: Generate localizations
         run: flutter gen-l10n
 
-      - name: Run Android Kotlin unit tests
-        working-directory: android
-        run: ./gradlew :app:testDebugUnitTest
-
       - name: Build Android APK (debug)
         shell: bash
         run: |
@@ -355,6 +351,10 @@ jobs:
           done
           echo "::error::flutter build apk --debug failed after ${max_attempts} attempts."
           exit 1
+
+      - name: Run Android Kotlin unit tests
+        working-directory: android
+        run: chmod +x ./gradlew && ./gradlew :app:testDebugUnitTest
 
   android-e2e:
     name: Android E2E (Ubuntu KVM Emulator)
@@ -434,19 +434,7 @@ jobs:
           disk-size: 4096M
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            set -euo pipefail
-            mkdir -p "${RUNNER_TEMP}/android-e2e-logs"
-            test_exit=0
-            flutter test \
-              integration_test/e2e_notebook_and_pdf_test.dart \
-              integration_test/e2e_intent_and_sync_test.dart \
-              -d emulator-5554 \
-              --reporter=expanded 2>&1 | tee "${RUNNER_TEMP}/android-e2e-logs/flutter-e2e.log" || test_exit=$?
-            if [[ "${test_exit}" -ne 0 ]]; then
-              adb -s emulator-5554 logcat -d > "${RUNNER_TEMP}/android-e2e-logs/adb-logcat.log" || true
-            fi
-            exit "${test_exit}"
+          script: bash tool/run_android_e2e.sh
 
       - name: Upload Android E2E failure logs
         if: failure()
