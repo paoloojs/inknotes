@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../../../core/document_model/document_model.dart';
 import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
-import '../../editor/domain/page_objects.dart';
 import '../../library/data/page_storage_service.dart';
 import '../domain/inkpack_import_models.dart';
 

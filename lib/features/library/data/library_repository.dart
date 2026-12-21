@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/document_model/document_model.dart';
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../editor/domain/editor_tool_state.dart';
-import '../../editor/domain/page_objects.dart';
 import '../../sync/domain/notebook_tombstone.dart';
 import '../domain/folder.dart';
 import '../domain/notebook.dart';

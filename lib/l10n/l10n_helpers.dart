@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/document_model/document_model.dart';
 import '../core/ink_engine/ink_engine.dart';
 import '../features/editor/domain/advanced_lasso.dart';
 import '../features/editor/domain/editor_tool_state.dart';
-import '../features/editor/domain/page_objects.dart';
 import '../features/library/data/library_repository.dart';
 import '../features/library/domain/page_record.dart';
 import 'app_localizations.dart';

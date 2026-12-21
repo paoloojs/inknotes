@@ -8,7 +8,7 @@ For byte-level storage specifications (`INK1` binary format, `.json` sidecars, a
 
 ## 1. Layered Architecture
 
-InkNotes is structured into four unidirectional layers. The core ink engine under `lib/core/ink_engine/` is **100% pure Dart** with zero Flutter UI imports, making geometry, smoothing, outline generation, hit-testing, and binary serialization independently testable and portable across Windows, Linux, macOS, and Android.
+InkNotes is structured into four unidirectional layers. Both the core ink engine (`lib/core/ink_engine/`) and the shared document model (`lib/core/document_model/`) are **100% pure Dart** with zero Flutter UI imports and zero imports from `lib/features/`, making geometry, smoothing, outline generation, hit-testing, page objects, sidecar serialization, and binary serialization independently testable and portable across Windows, Linux, macOS, and Android.
 
 ```mermaid
 flowchart TD
@@ -27,13 +27,14 @@ flowchart TD
         Theme["AppTheme & ThemeModeNotifier"]
     end
 
-    subgraph Core["Pure-Dart Ink Engine (lib/core/ink_engine/ — zero Flutter UI deps)"]
-        Models["models/ (Stroke, StrokePoint, StrokeStyle, PageInkDocument, Geometry)"]
-        Pipeline["pipeline/ (StrokeInputFilter, PressureMapper, StrokeSmoother, OutlineBuilder)"]
-        Spatial["spatial/ (QuadTree & SpatialIndex)"]
-        Tools["tools/ (EraserEngine, LassoEngine, ScribbleDetector, HoldToShapeRecognizer)"]
-        History["history/ (InkCommandStack)"]
-        Codec["serialization/ (InkBinaryCodec INK1 v1/v2/v3)"]
+    subgraph Core["Pure-Dart Core Layer (lib/core/ — zero Flutter UI deps)"]
+        DocModel["document_model/ (PageObject hierarchy, PageSidecarData, PageConflictMetadata, STEM shapes)"]
+        Models["ink_engine/models/ (Stroke, StrokePoint, StrokeStyle, PageInkDocument, Geometry)"]
+        Pipeline["ink_engine/pipeline/ (StrokeInputFilter, PressureMapper, StrokeSmoother, OutlineBuilder)"]
+        Spatial["ink_engine/spatial/ (QuadTree & SpatialIndex)"]
+        Tools["ink_engine/tools/ (EraserEngine, LassoEngine, ScribbleDetector, HoldToShapeRecognizer)"]
+        History["ink_engine/history/ (InkCommandStack)"]
+        Codec["ink_engine/serialization/ (InkBinaryCodec INK1 v1/v2/v3/v4)"]
     end
 
     App --> Library
@@ -56,6 +57,7 @@ flowchart TD
 | Layer | Directory | Responsibility |
 | :--- | :--- | :--- |
 | **Pure-Dart Ink Engine** | `lib/core/ink_engine/` | Vector geometry, 2D input filtering, pressure/width mapping, Centripetal Catmull-Rom smoothing, causal incremental outline generation, quad-tree hit-testing, tool recognizers, unified undo/redo stack, and `INK1` binary serialization (`128 MB` decompression cap). |
+| **Shared Document Model** | `lib/core/document_model/` | Pure-Dart shared page-object and sidecar domain (`document_model.dart` barrel): `sealed class PageObject` (`page_object.dart` + modular parts `page_object_json`, `shape_page_object`, `shape_scribble_target`, `text_and_link_page_objects`, `media_and_study_page_objects`), `page_object_enums.dart`, `PageSidecarData` (`page_sidecar_data.dart`), `PageConflictMetadata` (`page_conflict_metadata.dart`), and parametric STEM shape geometry (`stem_shape_types.dart`, `stem_shape_builders.dart`, `stem_shapes_geometry.dart`). Consumed unidirectionally by `editor`, `library`, `sync`, `elements`, and `l10n`, eliminating cross-feature imports to `features/editor/domain/page_objects.dart`. |
 | **Editor Feature** | `lib/features/editor/` | Multi-page continuous viewport, `TwoPageSpreadView`, `ZoomboxOverlay`/`ZoomboxPanel`, pointer routing & palm rejection, GPU `ui.Picture` + `PageStrokeCache` raster ink caching, interactive page objects (`Shape`, `Text`, `StickyNote`, `Image`, `Equation`, `StudyTape`), responsive toolbar, sidebar (Thumbnails / Outline / Bookmarks), and async search. |
 | **Library Feature** | `lib/features/library/` | Nested folders, Speed-Dial FAB, custom HSV/Hex covers, file-type sort, favorites, recoverable Trash, Drift SQLite persistence, atomic `.ink`/`.json` storage with `.bak` recovery, rotating SQLite backups, PDF import (`pdfrx`), and vector PDF export (`pdf` via `NotebookExportHelper`). |
 | **Sync & Updates Features** | `lib/features/sync/`, `lib/features/updates/` | Offline-first `.inkpack` ZIP backup/restore, `SyncRemoteProvider` adapters (Syncthing folder, WebDAV, optional Google Drive OAuth PKCE), deterministic 3-way `ManifestSyncEngine`, `NotebookTombstoneStore`, and strictly manual GitHub Releases update checks. |
@@ -189,6 +191,7 @@ flowchart TD
 - **One gesture = one `GestureSession` (`lib/features/editor/state/sessions/`):** Ephemeral pointer-gesture state (active points, Hold-to-Shape timers, live transforms, transient erase maps) is encapsulated in `StrokeSession`, `EraserSession`, `LassoGestureSession`, `ShapeCreateSession`, or `LaserSession`, orchestrated by `CanvasGestureRouter` and cleaned up deterministically in `cancel()`.
 - **Persistent page-scoped tool state (`lib/features/editor/state/tools/`):** Cross-gesture state lives in `LaserTrail`, `EraserHover`, and `LassoSelectionController` rather than on `CanvasController`.
 - **Unified Undo/Redo via `PageObjectsBridge`:** Both ink strokes and `PageObject` mutations (creation, coalesced typing, drag/resize/rotation, lock toggle, scribble-to-erase, and mixed lasso transforms) execute through each page's single `InkCommandStack`.
+- **Shared Document Model (`lib/core/document_model/`):** `PageObject` (and all 7 sealed subtypes), `PageSidecarData`, `PageConflictMetadata`, and parametric STEM shape geometry live in strictly acyclic pure-Dart modules under `lib/core/document_model/` (re-exported via `document_model.dart`). `lib/features/library/`, `lib/features/sync/`, `lib/features/elements/`, and `lib/l10n/` import `core/document_model/document_model.dart` directly with zero cross-feature imports to `features/editor/domain/page_objects.dart`; `lib/features/editor/domain/page_objects.dart` and `stem_shapes.dart` remain thin compatibility barrels for existing editor callers and tests.
 - **Modular Editor UI & LaTeX Domain:**
   - `LatexEngine` (`lib/features/editor/domain/latex_engine.dart`) is a pure-Dart thin facade re-exporting immutable AST models and coordinating focused, strictly acyclic modules under `lib/features/editor/domain/latex/` (`latex_ast`, `latex_symbols`, `latex_scanner`, `latex_command_parser`, `latex_parser`, `latex_plain_text`) with zero Flutter UI imports.
   - `LatexLayoutEngine` (`lib/features/editor/domain/latex_layout/latex_layout_engine.dart`, paired with `latex_layout_metrics`, `latex_layout_boxes`, and `latex_layout_structures`) is a shared pure-Dart mathematical box-tree layout engine (`width`, `ascent`, `descent`, fractions, radicals, inline/stacked scripts, matrices/cases, binomials, stretchy delimiters, and accents) parameterized solely by a pluggable `LatexGlyphMeasurer`. Both the Flutter Canvas facade (`lib/features/editor/rendering/latex_painter.dart` + `rendering/latex/latex_canvas_glyphs.dart`) and the vector PDF exporter (`lib/features/library/data/pdf_export/pdf_latex_renderer.dart`, `pdf_latex_math_boxes.dart`, `pdf_latex_decorations.dart`, `pdf_latex_winansi.dart`) consume this single layout engine to guarantee Canvas/PDF structural parity without duplicating math layout metrics.

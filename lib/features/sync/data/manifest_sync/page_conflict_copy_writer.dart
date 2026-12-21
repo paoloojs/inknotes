@@ -3,9 +3,8 @@ import 'dart:typed_data';
 
 import 'package:uuid/uuid.dart';
 
-import '../../../../core/document_model/page_conflict_metadata.dart';
+import '../../../../core/document_model/document_model.dart';
 import '../../../editor/domain/editor_tool_state.dart';
-import '../../../editor/domain/page_objects.dart';
 import '../../../library/data/library_repository.dart';
 import '../../../library/data/page_storage_service.dart';
 import '../../../library/domain/notebook.dart';

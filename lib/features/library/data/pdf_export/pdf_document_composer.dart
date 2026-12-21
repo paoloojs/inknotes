@@ -3,8 +3,8 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../../core/document_model/document_model.dart';
 import '../../../../core/logging/local_log_service.dart';
-import '../../../editor/domain/page_objects.dart';
 import 'pdf_background_renderer.dart';
 import 'pdf_export_dto.dart';
 import 'pdf_objects_renderer.dart';

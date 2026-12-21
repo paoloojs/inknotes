@@ -3,10 +3,10 @@ import 'dart:typed_data';
 
 import 'package:pdfrx/pdfrx.dart' as pdfrx;
 
+import '../../../../core/document_model/document_model.dart';
 import '../../../../core/ink_engine/ink_engine.dart';
 import '../../../editor/domain/editor_tool_state.dart';
 import '../../../editor/domain/page_model.dart';
-import '../../../editor/domain/page_objects.dart';
 import '../../domain/page_record.dart';
 import '../library_repository.dart';
 import 'pdf_export_dto.dart';

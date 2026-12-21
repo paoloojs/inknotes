@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfPasswordException;
 
+import '../../../core/document_model/document_model.dart';
 import '../../../core/platform/android_intent_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../l10n/l10n_helpers.dart';
-import '../../editor/domain/page_objects.dart';
 import '../../editor/presentation/editor_screen.dart';
 import '../../sync/domain/inkpack_import_models.dart';
 import '../../sync/presentation/widgets/inkpack_collision_dialog.dart';

@@ -5,10 +5,10 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import '../../../core/document_model/document_model.dart';
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
-import '../../editor/domain/page_objects.dart';
 import '../domain/reusable_element.dart';
 
 /// Offline-first, atomic local storage repository for [ReusableElement]s under

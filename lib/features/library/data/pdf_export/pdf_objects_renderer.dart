@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../../core/document_model/document_model.dart';
 import '../../../../core/ink_engine/ink_engine.dart';
 import '../../../editor/domain/latex_engine.dart';
-import '../../../editor/domain/page_objects.dart';
 import '../../../editor/rendering/shape_geometry.dart';
 import 'pdf_export_dto.dart';
 import 'pdf_latex_renderer.dart';

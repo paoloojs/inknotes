@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../../../../core/document_model/document_model.dart';
 import '../../../../core/ink_engine/serialization/ink_binary_codec.dart';
 import '../../../editor/domain/editor_tool_state.dart';
-import '../../../editor/domain/page_objects.dart';
 import '../../domain/inkpack_import_models.dart';
 import 'inkpack_models.dart';
 import 'inkpack_security.dart';
