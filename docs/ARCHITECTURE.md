@@ -239,6 +239,9 @@ flowchart LR
 
 All sync logic under `lib/features/sync/` is **100% opt-in, pure-Dart, and zero-background-traffic**:
 
+- **Portable `.inkpack` Archives (`lib/features/sync/data/inkpack_service.dart`):**
+  - Thin facade coordinating focused collaborators under `lib/features/sync/data/inkpack/` (`inkpack_models`, `inkpack_security`, `inkpack_streaming_io`, `inkpack_export_collector`, `inkpack_archive_encoder`, `inkpack_archive_extractor`, `inkpack_manifest_validator`, `inkpack_page_validator`) alongside `InkpackImportCommitter` and `InkpackImportHelpers`.
+  - Streams single-notebook and full-library ZIP snapshots directly between disk and background isolates (`Isolate.run`), enforcing anti-zip-slip, anti-SQLite, anti-symlink, decompressed-size caps, SHA-256 checksums, `INK1` structural decode, and transactional DB/filesystem rollback.
 - **Abstract `SyncRemoteProvider` & `ManifestSyncEngine` (`lib/features/sync/data/manifest_sync_engine.dart`):**
   - Thin facade coordinating focused collaborators under `lib/features/sync/data/manifest_sync/` (`manifest_sync_models`, `manifest_sync_security`, `manifest_sync_planner`, `local_manifest_builder`, `remote_discovery_service`, `sync_payload_transfer`, `notebook_transfer_executor`, `page_conflict_copy_writer`, `page_merge_executor`, `notebook_merge_coordinator`, `notebook_sync_dispatcher`) alongside `SyncStateStore`, `SyncRemoteLockManager`, `SyncTombstoneReconciler`, and `SyncStreamingTransfer`.
   - Reconciles per-notebook manifests (`notebooks/<id>/manifest.json` with SHA-256 page/asset hashes) against `LocalFolderSyncProvider` (Syncthing-safe), `WebDavSyncProvider`, or `GoogleDriveSyncProvider`, while keeping `library.sqlite`, `sync_state.json`, and `sync_tombstones.json` strictly local.
