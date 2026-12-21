@@ -118,11 +118,20 @@ Inside `PageCanvasView` (`lib/features/editor/presentation/widgets/page_canvas_v
 
 #### Zoom Raster Cache (`PageStrokeCache`) & Memory Bounds
 
-To eliminate pinch-zoom lag on pages containing dense scribbles (thousands of overlapping segments), `PageStrokeCache` (`lib/features/editor/rendering/page_stroke_cache.dart`) complements `PageInkCache`:
+To eliminate pinch-zoom lag on pages containing dense scribbles (thousands of overlapping segments), `PageStrokeCache` (`lib/features/editor/rendering/page_stroke_cache.dart`) complements `PageInkCache` as a thin `ChangeNotifier` facade coordinating focused collaborators under `lib/features/editor/rendering/stroke_cache/`:
+
+- **`stroke_cache_models.dart`:** Immutable snapshots (`CachedRasterImages`), bake job specs (`StrokeBakeRequest`, `StrokeBakeKind`), render queries/descriptors (`StrokeRenderQuery`, `StrokeRenderDescriptor`), and raster output containers (`StrokeLayerRasterResult`).
+- **`stroke_cache_policy.dart` (`StrokeCachePolicy`):** Pure, stateless resolution capping (`<= 2048px`), effective raster scale calculation, LOD zoom-rebuild threshold checks (`>= 20%`), baked-prefix identity validation, sub-layer visibility detection, and warm-tail partitioning.
+- **`stroke_raster_snapshot_store.dart` (`StrokeRasterSnapshotStore`):** Single owner of committed Layer 2a/2b GPU `ui.Image` handles, snapshot metadata, baked stroke prefix references, and warm-tail stroke slices for deterministic leak-free disposal.
+- **`stroke_bake_scheduler.dart` (`StrokeBakeScheduler`):** Monotonic generation/epoch guard, 1-in-flight async bake serialization (coalescing queued follow-up requests), and zoom/mutation/incremental-merge debounce timers with same-frame mutation deduplication.
+- **`stroke_layer_rasterizer.dart` (`StrokeLayerRasterizer`):** `PictureRecorder` → `ui.Image` full and incremental-merge rasterizer with synchronous `ui.Image.clone()` protection and `finally` disposal of transient pictures/clones.
+- **`stroke_bake_executor.dart` (`StrokeBakeExecutor`):** Orchestrates full bakes, incremental tail merges, debounced zoom/mutation/merge callbacks, and rebuild counters.
+
+Key runtime invariants:
 
 - **O(1) GPU zoom/pan:** On bounded pages, `CommittedInkPainter` draws cached offscreen `ui.Image` textures (separate highlighters and pens textures to preserve optical layering). During active pinch-zoom, pan, or fling (`isViewportInteracting == true`), existing textures are scaled directly on the GPU with zero vector re-tessellation and zero widget rebuilds.
 - **VRAM cap (`<= 2048px`) & debounced sharpening:** Target pixel dimensions are aspect-ratio clamped so `max(widthPx, heightPx) <= 2048px` even at `300%–500%` zoom. Once viewport interaction settles and zoom changed by `>= 20%`, a `150 ms` debounced async `Picture.toImage` bake refreshes textures while keeping the previous image visible (zero flicker).
-- **Active-stroke isolation:** Live ink (`ActiveHighlighterPainter`, `ActiveOverlayPainter`) never touches `PageStrokeCache`; when a stroke commits and increments `document.revision`, stale images release immediately while `PageInkCache` vectors render seamlessly for that single frame.
+- **Active-stroke isolation:** Live ink (`ActiveHighlighterPainter`, `ActiveOverlayPainter`) never touches `PageStrokeCache`; when a stroke commits and increments `document.revision`, incremental append keeps warm textures intact (rendering only newly appended tail strokes on top until debounced merge), while incompatible edits release stale images immediately as `PageInkCache` vectors render seamlessly.
 - **Notebook-wide LRU budget:** `PageCacheBudget` (`lib/features/editor/rendering/page_cache_budget.dart`) caps simultaneously cached `PageInkCache` picture pairs at **12 pages** (LRU eviction) while pinning the active page and its immediate `±1` neighbors.
 
 ### 2.3 M19 Power Writing & Reading Modules (Zoombox & Two-Page Spread)
