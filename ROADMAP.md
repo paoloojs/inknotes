@@ -196,10 +196,10 @@
 
 ---
 
-## Next / Planned (Post-`v0.9.7` → `v1.0.0`)
+## Next / Planned (Post-`v0.9.8` → `v1.0.0`)
 
 ### `v1.0.0` Stabilization & Distribution Polish *(Planned)*
-- **Goal:** Finalize SignPath Foundation Windows Authenticode signing, complete Google OAuth verification (leveraging [PRIVACY.md](PRIVACY.md)), expand Linux/macOS packaging & tablet stylus validation, and run end-to-end reliability testing across all sync providers and large multi-hundred-page PDFs. *(Phase 1 completed in `v0.9.7` — see [CHANGELOG.md](CHANGELOG.md) for the `v0.9.2`–`v0.9.7` releases covering Linux/macOS packaging & desktop icons, `INK1` v4 timestamps, `SecureCredentialStore`, golden visual regression tests, Phase 0 quality/CI guardrails, sync/storage/compat integrity, the 4-flow `integration_test/` E2E suite with Android KVM CI & Kotlin JUnit, stylus latency baseline harness, hardware device matrix, and narrow-viewport responsive UI.)*
+- **Goal:** Finalize SignPath Foundation Windows Authenticode signing, complete Google OAuth verification (leveraging [PRIVACY.md](PRIVACY.md)), expand Linux/macOS packaging & tablet stylus validation, and run end-to-end reliability testing across all sync providers and large multi-hundred-page PDFs. *(Phase 1 completed in `v0.9.7` and Phase 2 modular decomposition completed in `v0.9.8` — see [CHANGELOG.md](CHANGELOG.md) for the `v0.9.2`–`v0.9.8` releases covering Linux/macOS packaging & desktop icons, `INK1` v4 timestamps, `SecureCredentialStore`, golden visual regression tests, Phase 0 quality/CI guardrails, sync/storage/compat integrity, the 4-flow `integration_test/` E2E suite with Android KVM CI & Kotlin JUnit, stylus latency baseline harness, hardware device matrix, narrow-viewport responsive UI, and the 14-module Phase 2 architectural modularization.)*
 
 ---
 

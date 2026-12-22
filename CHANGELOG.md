@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.8] - 2026-12-22
+
+> **Pre-Release & Licensing Notice:** This pre-release is dedicated to gathering real-hardware validation reports on Android stylus tablets and Windows devices (see [`docs/DEVICE_MATRIX.md`](docs/DEVICE_MATRIX.md) and the `device_report` issue template). `v0.9.8` is the **final release distributed under GPLv3**; subsequent versions after the `v0.9.8` tag will transition to **MPL-2.0** + **DCO**.
+
+### Changed
+- **Architectural Modularization (Phase 2 Complete — 14 Decomposed Modules):** Completed the modular decomposition of large codebase files into focused, testable sub-modules with zero behavioral regressions:
+  - **Sync & Packaging:** Split `manifest_sync_engine`, `inkpack_service`, and `google_drive_sync_provider` into cohesive modules (`manifest_sync/`, `inkpack/`, `google_drive/`).
+  - **LaTeX Engine & Shared Canvas/PDF Layout Engine:** Split `latex_engine` into pure acyclic modules (`domain/latex/`) and unified the LaTeX layout engine across Canvas (`latex_painter`) and vector PDF rendering.
+  - **Shared Core Document Domain (`lib/core/document_model/`):** Extracted `page_objects`, `stem_shapes`, and `PageStyle` into a neutral core package, eliminating all cross-feature imports from `library` and `sync` into `editor`.
+  - **Editor Rendering, Input & State:** Split `page_stroke_cache`, unified palm-rejection logic across `input_router` and `two_page_spread_input_router`, and modularized `viewport_controller` and `notebook_editor_controller`.
+  - **UI Widgets & Library Persistence:** Split `page_object_item`, `shape_settings_popover`, `settings_dialog`, and `library_repository` into focused modules and stores.
+- **Quality & Reliability:** Expanded automated test coverage to **816 tests** (unit, widget, golden, and Windows E2E suites) with **zero changes to the core ink engine (`lib/core/ink_engine/`)** compared to `v0.9.7`.
+
+### Fixed
+- **Windows Application Icon (`app_icon.ico`):** Encoded sub-256 px frames as uncompressed 32-bit BMP/DIB for consistent rendering across Windows Explorer, taskbar, and installer surfaces.
+
 ## [0.9.7] - 2026-12-21
 
 ### Added
@@ -393,7 +409,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.7...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.8...HEAD
+[0.9.8]: https://github.com/paoloojs/inknotes/compare/v0.9.7...v0.9.8
 [0.9.7]: https://github.com/paoloojs/inknotes/compare/v0.9.6...v0.9.7
 [0.9.6]: https://github.com/paoloojs/inknotes/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/paoloojs/inknotes/compare/v0.9.4...v0.9.5
