@@ -5,7 +5,6 @@ import 'package:pdf/pdf.dart';
 
 import '../../../../core/document_model/document_model.dart';
 import '../../../../core/ink_engine/ink_engine.dart';
-import '../../../editor/domain/editor_tool_state.dart';
 import 'pdf_export_models.dart';
 
 /// Margin in PostScript points added around whiteboard content bounds on export.
