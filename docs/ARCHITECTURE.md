@@ -161,7 +161,8 @@ flowchart TD
     end
 
     subgraph NotebookCoord["Notebook-Level Coordination (ChangeNotifier)"]
-        NbCtrl["NotebookEditorController"]
+        NbCtrl["NotebookEditorController (Thin Facade)"]
+        NbMods["state/notebook_editor/\n(State/Policies, Lifecycle, Navigation,\nPageMutation, CrossPageLassoTransfer)"]
         Hydr["NotebookHydrationCoordinator\n(Lazy +-2 window + cache pinning)"]
         Auto["NotebookAutosaveCoordinator\n(1200ms debounce + serialized _saveChain)"]
         PdfC["NotebookPdfCoordinator\n(pdfrx lifecycle + TOC/Outline)"]
@@ -180,6 +181,7 @@ flowchart TD
 
     ToolProv -. "read on PointerDown / watch in toolbar" .-> Router
     LibProv --> NbCtrl
+    NbCtrl --> NbMods
     NbCtrl --> Hydr
     NbCtrl --> Auto
     NbCtrl --> PdfC
@@ -201,7 +203,13 @@ flowchart TD
 - **Persistent page-scoped tool state (`lib/features/editor/state/tools/`):** Cross-gesture state lives in `LaserTrail`, `EraserHover`, and `LassoSelectionController` rather than on `CanvasController`.
 - **Unified Undo/Redo via `PageObjectsBridge`:** Both ink strokes and `PageObject` mutations (creation, coalesced typing, drag/resize/rotation, lock toggle, scribble-to-erase, and mixed lasso transforms) execute through each page's single `InkCommandStack`.
 - **Shared Document Model (`lib/core/document_model/`):** `PageObject` (and all 7 sealed subtypes), `PageSidecarData`, `PageConflictMetadata`, and parametric STEM shape geometry live in strictly acyclic pure-Dart modules under `lib/core/document_model/` (re-exported via `document_model.dart`). `lib/features/library/`, `lib/features/sync/`, `lib/features/elements/`, and `lib/l10n/` import `core/document_model/document_model.dart` directly with zero cross-feature imports to `features/editor/domain/page_objects.dart`; `lib/features/editor/domain/page_objects.dart` and `stem_shapes.dart` remain thin compatibility barrels for existing editor callers and tests.
-- **Modular Editor UI, Viewport, Input Routing & LaTeX Domain:**
+- **Modular Editor UI, Notebook Coordination, Viewport, Input Routing & LaTeX Domain:**
+  - `NotebookEditorController` (`lib/features/editor/state/notebook_editor_controller.dart`) is a thin public `ChangeNotifier` facade coordinating its extracted session collaborators under `lib/features/editor/state/notebook_editor/` alongside the persistence/PDF helpers in `lib/features/editor/state/notebook/`:
+    - `notebook_editor_state.dart` (`NotebookEditorState`, `NotebookEditorPolicies`): shared mutable notebook session state plus pure stateless policies for page-dimension sanitization, initial page index resolution, post-delete active-index transitions, replacement dimensions, outline-title normalization, and clockwise 90° rotation arithmetic.
+    - `notebook_cross_page_lasso_transfer.dart` (`NotebookCrossPageLassoTransfer`): cross-page selection extraction (excluding locked objects), bounded-page transform clamping, collision-safe stroke/object cloning across all 7 sealed `PageObject` subtypes, and atomic source/target Undo/Redo transfers.
+    - `notebook_navigation_coordinator.dart` (`NotebookNavigationCoordinator`): active-page selection, continuous-scroll focus sync, bounded internal-hyperlink back-stack history (skipping deleted pages), and same-/cross-notebook hyperlink dispatch.
+    - `notebook_page_mutation_coordinator.dart` (`NotebookPageMutationCoordinator`): page insertion, synchronous/async duplication, deletion with last-page replacement, reordering with active-page preservation, rotation/bookmark/outline/style mutations, and image-asset import/resolution.
+    - `notebook_lifecycle_coordinator.dart` (`NotebookLifecycleCoordinator`): persisted stub loading, lazy hydration window delegation, zero-hydration search sidecar merging (`mergeUnhydratedSidecar`), and PDF import session mounting/starter replacement.
   - `ViewportController` (`lib/features/editor/state/viewport_controller.dart`) is a thin public `ChangeNotifier` facade coordinating focused collaborators under `lib/features/editor/state/viewport/`:
     - `cardinal_scroll_axis_locker.dart` (`CardinalScrollAxisLocker`, `LockedScrollAxis`): per-gesture 4-direction cardinal scroll-axis lock at fit zoom.
     - `viewport_strip_layout.dart` (`PageSlot`, `StripLayout`, `StripLayoutCache`): vertical/horizontal multi-page strip geometry computation, slot hit-testing with edge slop, and page-hash memoization.
