@@ -19,7 +19,7 @@ Instead, please report them privately using **GitHub Private Vulnerability Repor
 
 1. Navigate to [**Report a vulnerability**](https://github.com/paoloojs/inknotes/security/advisories/new) on the `paoloojs/inknotes` repository (or open the **Security** tab at <https://github.com/paoloojs/inknotes/security>). If you cannot use GitHub Security Advisories, contact the repository maintainer (`paoloojs`) via the email listed on their GitHub profile.
 2. Provide as much detail as possible to help reproduce and assess the issue:
-   - Affected InkNotes version (e.g., `0.9.7+21`) and platform (Windows, Linux, macOS, Android).
+   - Affected InkNotes version (e.g., `0.9.8+22`) and platform (Windows, Linux, macOS, Android).
    - Clear reproduction steps or a minimal proof-of-concept file (such as a malformed `.ink`, `.json`, or `.pdf` artifact).
    - Potential impact and any suggested remediation if known.
 
