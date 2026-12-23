@@ -9,7 +9,7 @@ import '../../../core/logging/local_log_service.dart';
 
 /// Fallback application version used when platform package metadata is
 /// unavailable (for example, in headless unit tests).
-const String kFallbackAppVersion = '0.9.7';
+const String kFallbackAppVersion = '0.9.9';
 
 /// Default GitHub REST API endpoint for checking the latest InkNotes release.
 const String kDefaultGitHubLatestReleaseApiUrl =
