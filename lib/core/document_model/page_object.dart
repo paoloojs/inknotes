@@ -110,6 +110,8 @@ sealed class PageObject {
 
   PageObject copyWithRotation(double rotationRadians);
 
+  PageObject copyWithZIndex(int zIndex);
+
   Map<String, Object?> toJson();
 
   static PageObject? fromJson(Map<String, Object?> json) =>

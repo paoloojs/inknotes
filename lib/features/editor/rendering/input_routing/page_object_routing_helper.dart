@@ -9,7 +9,7 @@ import '../../../../core/ink_engine/ink_engine.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
-import '../../presentation/widgets/page_objects_layer.dart';
+import '../../presentation/widgets/page_objects/page_object_handle_geometry.dart';
 import '../../state/viewport_controller.dart';
 
 /// Resolved target produced when a deferred tap-to-spawn gesture completes
@@ -150,6 +150,32 @@ final class DeferredTapSpawnController {
 abstract final class PageObjectRoutingHelper {
   static const Uuid _uuid = Uuid();
 
+  /// Returns `true` when [obj] belongs to the dedicated creation tool [mode].
+  static bool objectMatchesActiveMode(PageObject obj, EditorActiveMode mode) =>
+      switch (mode) {
+        EditorActiveMode.shape => obj is ShapePageObject,
+        EditorActiveMode.textBox => obj is TextPageObject,
+        EditorActiveMode.stickyNote => obj is StickyNotePageObject,
+        EditorActiveMode.studyTape => obj is TapePageObject,
+        _ => false,
+      };
+
+  /// Returns `true` when [obj] has its own dedicated creation tool in the
+  /// editor toolbar (Shape, TextBox, StickyNote, or StudyTape).
+  static bool hasDedicatedObjectTool(PageObject obj) =>
+      obj is ShapePageObject ||
+      obj is TextPageObject ||
+      obj is StickyNotePageObject ||
+      obj is TapePageObject;
+
+  /// Returns `true` when tapping an unselected [obj] while [mode] is active
+  /// should re-select [obj] for editing rather than spawning a new object on
+  /// top of it.
+  static bool isSelectableForObjectTool(PageObject obj, EditorActiveMode mode) {
+    if (obj.isLocked) return false;
+    return objectMatchesActiveMode(obj, mode) || !hasDedicatedObjectTool(obj);
+  }
+
   /// Returns the topmost persisted [PageObject] on [page] whose oriented
   /// bounding box (inflated by [inflate]) contains [pagePos], or `null`.
   static PageObject? hitTestObject(
@@ -168,77 +194,103 @@ abstract final class PageObjectRoutingHelper {
     return best;
   }
 
+  /// Returns the topmost persisted [PageObject] on [page] eligible for direct
+  /// re-selection under [mode] (same-type unlocked objects or tool-less
+  /// unlocked objects like images, equations, and internal links).
+  static PageObject? hitTestSelectableObject(
+    EditorPageSession page,
+    Vec2 pagePos,
+    EditorActiveMode mode, {
+    double inflate = 8.0,
+  }) {
+    PageObject? best;
+    for (var i = page.objects.length - 1; i >= 0; i--) {
+      final obj = page.objects[i];
+      if (!isSelectableForObjectTool(obj, mode)) continue;
+      if (!obj.containsPoint(pagePos, inflate: inflate)) continue;
+      if (best == null || obj.zIndex > best.zIndex) {
+        best = obj;
+      }
+    }
+    return best;
+  }
+
+  /// Returns `true` if [pagePos] hits the selected object's mini-toolbar,
+  /// corner/side resize handles (`>= 44 x 44 dp` touch target), rotation
+  /// handle (`>= 48 x 48 dp` touch target), or body.
+  static bool hitsSelectedObject({
+    required EditorPageSession page,
+    required Vec2 pagePos,
+    required String? selectedObjectId,
+    required double scale,
+  }) {
+    if (selectedObjectId == null) return false;
+    final obj = page.objectById(selectedObjectId);
+    if (obj == null) return false;
+    if (obj.containsPoint(pagePos, inflate: 8.0)) return true;
+
+    final pt = Offset(pagePos.x, pagePos.y);
+    final isUnbounded = page.isWhiteboard;
+
+    final toolbarRect = PageObjectHandleGeometry.toolbarRectFor(
+      obj,
+      page.width,
+      page.height,
+      unbounded: isUnbounded,
+    ).inflate(12.0);
+    if (toolbarRect.contains(pt)) return true;
+
+    if (!obj.isLocked) {
+      final handleHit =
+          PageObjectHandleGeometry.interactiveHandleHitSizeForZoom(scale);
+      final handleRadius = handleHit * 0.5 + 4.0;
+      final rotateCenter = PageObjectHandleGeometry.objectRotateHandleCenterFor(
+        obj,
+        scale,
+        page.width,
+        page.height,
+        unbounded: isUnbounded,
+      );
+      final rotateRadius =
+          PageObjectHandleGeometry.rotateHandleHitSizeForZoom(scale) * 0.5 +
+          4.0;
+      if ((pt - rotateCenter).distance <= rotateRadius) return true;
+
+      for (final (_, sx, sy) in PageObjectHandleGeometry.activeResizeHandlesFor(
+        obj,
+      )) {
+        final handleCenter = PageObjectHandleGeometry.objectHandleCenterFor(
+          obj,
+          sx,
+          sy,
+          page.width,
+          page.height,
+          unbounded: isUnbounded,
+        );
+        if ((pt - handleCenter).distance <= handleRadius) return true;
+      }
+    }
+    return false;
+  }
+
   /// Returns `true` if [pagePos] hits any persisted object (respecting
   /// rotation), the selected object's mini-toolbar, or its zoom-invariant
-  /// resize/rotation handles.
+  /// `>= 44 x 44 dp` resize/rotation handles.
   static bool hitsAnyObject({
     required EditorPageSession page,
     required Vec2 pagePos,
     required String? selectedObjectId,
     required double scale,
   }) {
-    if (hitTestObject(page, pagePos) != null) {
+    if (hitsSelectedObject(
+      page: page,
+      pagePos: pagePos,
+      selectedObjectId: selectedObjectId,
+      scale: scale,
+    )) {
       return true;
     }
-    if (selectedObjectId == null) return false;
-    final pt = Offset(pagePos.x, pagePos.y);
-    final isUnbounded = page.isWhiteboard;
-    for (final obj in page.objects) {
-      if (obj.id != selectedObjectId) continue;
-
-      final toolbarRect = PageObjectsLayer.toolbarRectFor(
-        obj,
-        page.width,
-        page.height,
-        unbounded: isUnbounded,
-      ).inflate(12.0);
-      if (toolbarRect.contains(pt)) return true;
-
-      if (!obj.isLocked) {
-        final handleHit = PageObjectsLayer.interactiveHandleHitSizeForZoom(
-          scale,
-        );
-        final handleRadius = handleHit * 0.5 + 4.0;
-        final rotateCenter = PageObjectsLayer.objectRotateHandleCenterFor(
-          obj,
-          scale,
-          page.width,
-          page.height,
-          unbounded: isUnbounded,
-        );
-        final rotateRadius = (handleHit * 1.15).clamp(32.0, 92.0) * 0.5 + 4.0;
-        if ((pt - rotateCenter).distance <= rotateRadius) return true;
-
-        if (obj is ShapePageObject) {
-          for (final (sx, sy) in const <(double, double)>[
-            (-1.0, -1.0),
-            (1.0, -1.0),
-            (-1.0, 1.0),
-            (1.0, 1.0),
-          ]) {
-            final corner = PageObjectsLayer.objectCornerCenterFor(
-              obj,
-              sx,
-              sy,
-              page.width,
-              page.height,
-              unbounded: isUnbounded,
-            );
-            if ((pt - corner).distance <= handleRadius) return true;
-          }
-        } else {
-          final handleCenter = PageObjectsLayer.resizeHandleCenterFor(
-            obj,
-            page.width,
-            page.height,
-            unbounded: isUnbounded,
-          );
-          if ((pt - handleCenter).distance <= handleRadius) return true;
-        }
-      }
-      break;
-    }
-    return false;
+    return hitTestObject(page, pagePos) != null;
   }
 
   /// Spawns a new [TextPageObject], [StickyNotePageObject], or [TapePageObject]

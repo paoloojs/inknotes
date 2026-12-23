@@ -1166,6 +1166,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get objectDelete => 'Delete object';
 
   @override
+  String get objectBringToFront => 'Bring to front';
+
+  @override
+  String get objectSendToBack => 'Send to back';
+
+  @override
+  String get objectTextColor => 'Text color';
+
+  @override
   String get sidebarTabThumbnails => 'Pages';
 
   @override

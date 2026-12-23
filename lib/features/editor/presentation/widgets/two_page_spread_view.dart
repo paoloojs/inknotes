@@ -15,6 +15,7 @@ import '../../state/page_layout_mode.dart';
 import '../../state/tools/stylus_side_button_controller.dart';
 import '../../state/viewport_controller.dart';
 import 'page_card_layers.dart';
+import 'page_objects/page_object_handle_geometry.dart';
 import 'two_page_spread_camera.dart';
 import 'two_page_spread_input_router.dart';
 import 'two_page_spread_surface.dart';
@@ -340,7 +341,7 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                 child: SizedBox(
                   width: spreadWidth,
                   height: spreadHeight,
-                  child: Stack(
+                  child: UnboundedObjectsStack(
                     clipBehavior: Clip.none,
                     children: [
                       Positioned.fromRect(
@@ -351,6 +352,7 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                           isLeft: true,
                           isActive: activeIndex == pair.leftPageIndex,
                           objectsInteractive: objectsInteractive,
+                          activeToolMode: toolState.activeMode,
                           readOnlyMode: toolState.readOnlyMode,
                           pdfReadingFilter: toolState.pdfReadingFilter,
                           zoomNotifier: widget.zoomNotifier,
@@ -383,6 +385,7 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                             isLeft: false,
                             isActive: activeIndex == pair.rightPageIndex,
                             objectsInteractive: objectsInteractive,
+                            activeToolMode: toolState.activeMode,
                             readOnlyMode: toolState.readOnlyMode,
                             pdfReadingFilter: toolState.pdfReadingFilter,
                             zoomNotifier: widget.zoomNotifier,

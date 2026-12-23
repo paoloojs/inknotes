@@ -266,7 +266,9 @@ final class EditorPageSession {
   void updateObject(PageObject updated) {
     final idx = _objects.indexWhere((o) => o.id == updated.id);
     if (idx == -1) return;
+    final zChanged = _objects[idx].zIndex != updated.zIndex;
     _objects[idx] = updated;
+    if (zChanged) _objects.sort((a, b) => a.zIndex.compareTo(b.zIndex));
     sidecarRevision.value++;
   }
 
@@ -324,16 +326,17 @@ final class EditorPageSession {
   /// Batch-replaces matching objects by ID and bumps [sidecarRevision] once.
   void replaceObjects(Iterable<PageObject> updated) {
     var changed = false;
+    var zChanged = false;
     for (final obj in updated) {
       final idx = _objects.indexWhere((o) => o.id == obj.id);
       if (idx != -1) {
+        if (_objects[idx].zIndex != obj.zIndex) zChanged = true;
         _objects[idx] = obj;
         changed = true;
       }
     }
-    if (changed) {
-      sidecarRevision.value++;
-    }
+    if (zChanged) _objects.sort((a, b) => a.zIndex.compareTo(b.zIndex));
+    if (changed) sidecarRevision.value++;
   }
 
   /// Toggles [PageObject.isLocked] in the unified Undo/Redo stack.
@@ -399,12 +402,7 @@ final class EditorPageSession {
 
   /// Whether this page currently contains at least one [TapePageObject].
   bool get hasStudyTapes => _objects.any((o) => o is TapePageObject);
-
-  /// Total number of [TapePageObject]s on this page.
   int get studyTapeCount => _objects.whereType<TapePageObject>().length;
-
-  /// Returns `true` iff at least one [TapePageObject] exists on this page and
-  /// all of them are currently revealed.
   bool get areAllStudyTapesRevealed {
     var hasTape = false;
     for (final o in _objects) {
@@ -416,8 +414,7 @@ final class EditorPageSession {
     return hasTape;
   }
 
-  /// Flips [TapePageObject.isRevealed] on the tape matching [tapeId] and
-  /// notifies listeners via [sidecarRevision].
+  /// Toggles [TapePageObject.isRevealed] on [tapeId].
   void toggleStudyTapeRevealed(String tapeId) {
     final idx = _objects.indexWhere((o) => o.id == tapeId);
     if (idx == -1) return;
@@ -427,8 +424,7 @@ final class EditorPageSession {
     sidecarRevision.value++;
   }
 
-  /// Updates [TapePageObject.isRevealed] on every study tape whose state
-  /// differs from [revealed], bumping [sidecarRevision] once if any changed.
+  /// Updates [TapePageObject.isRevealed] on every study tape that differs.
   void setAllStudyTapesRevealed(bool revealed) {
     var changed = false;
     for (var i = 0; i < _objects.length; i++) {
@@ -438,9 +434,7 @@ final class EditorPageSession {
         changed = true;
       }
     }
-    if (changed) {
-      sidecarRevision.value++;
-    }
+    if (changed) sidecarRevision.value++;
   }
 
   /// Reveals all study tapes if any are hidden, or hides all if all are revealed.

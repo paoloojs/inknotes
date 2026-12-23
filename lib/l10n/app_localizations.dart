@@ -2096,6 +2096,24 @@ abstract class AppLocalizations {
   /// **'Delete object'**
   String get objectDelete;
 
+  /// Tooltip for bringing a selected page object in front of overlapping objects
+  ///
+  /// In en, this message translates to:
+  /// **'Bring to front'**
+  String get objectBringToFront;
+
+  /// Tooltip for sending a selected page object behind overlapping objects
+  ///
+  /// In en, this message translates to:
+  /// **'Send to back'**
+  String get objectSendToBack;
+
+  /// Tooltip for opening the text color picker on a selected text box
+  ///
+  /// In en, this message translates to:
+  /// **'Text color'**
+  String get objectTextColor;
+
   /// No description provided for @sidebarTabThumbnails.
   ///
   /// In en, this message translates to:

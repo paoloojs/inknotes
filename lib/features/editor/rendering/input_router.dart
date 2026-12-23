@@ -270,8 +270,9 @@ final class _StripCanvasRoutingSurface implements InputRoutingSurface {
 
   @override
   double pointerDownEdgeSlop(EditorToolState toolState) =>
-      toolState.activeMode == EditorActiveMode.lasso
-      ? (44.0 / _router.viewport.scale.clamp(0.5, 3.0))
+      toolState.activeMode == EditorActiveMode.lasso ||
+          _router.readSelectedObjectId() != null
+      ? (56.0 / _router.viewport.scale.clamp(0.5, 3.0))
       : 14.0;
 
   @override
@@ -310,6 +311,18 @@ final class _StripCanvasRoutingSurface implements InputRoutingSurface {
   void startFling(Offset velocity) => _router.viewport.startFling(velocity);
 
   @override
+  bool hitsSelectedObject(
+    EditorPageSession page,
+    Vec2 pagePos,
+    String? selectedObjectId,
+  ) => PageObjectRoutingHelper.hitsSelectedObject(
+    page: page,
+    pagePos: pagePos,
+    selectedObjectId: selectedObjectId,
+    scale: _router.viewport.scale,
+  );
+
+  @override
   bool hitsAnyObject(
     EditorPageSession page,
     Vec2 pagePos,
@@ -319,6 +332,13 @@ final class _StripCanvasRoutingSurface implements InputRoutingSurface {
   @override
   PageObject? hitTestObject(EditorPageSession page, Vec2 pagePos) =>
       _router.hitTestObject(page, pagePos);
+
+  @override
+  PageObject? hitTestSelectableObject(
+    EditorPageSession page,
+    Vec2 pagePos,
+    EditorActiveMode mode,
+  ) => PageObjectRoutingHelper.hitTestSelectableObject(page, pagePos, mode);
 
   @override
   void spawnTapObject(

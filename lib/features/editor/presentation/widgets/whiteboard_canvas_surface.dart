@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
 import '../../rendering/input_router.dart';
@@ -35,6 +36,7 @@ class WhiteboardCanvasSurface extends StatelessWidget {
     required this.objectsInteractive,
     required this.readOnlyMode,
     required this.resolveImageFile,
+    this.activeToolMode,
     this.selectedObjectId,
     this.onSelectObject,
     this.onEditEquation,
@@ -52,6 +54,7 @@ class WhiteboardCanvasSurface extends StatelessWidget {
   final bool objectsInteractive;
   final bool readOnlyMode;
   final Future<File?> Function(ImagePageObject img) resolveImageFile;
+  final EditorActiveMode? activeToolMode;
   final String? selectedObjectId;
   final ValueChanged<String?>? onSelectObject;
   final void Function(EditorPageSession page, EquationPageObject eq)?
@@ -185,6 +188,7 @@ class WhiteboardCanvasSurface extends StatelessWidget {
                         page: activePage,
                         selectedObjectId: selectedObjectId,
                         interactive: objectsInteractive,
+                        activeToolMode: activeToolMode,
                         renderImageRasters: false,
                         zoomListenable: zoomNotifier,
                         resolveImageFile: resolveImageFile,
