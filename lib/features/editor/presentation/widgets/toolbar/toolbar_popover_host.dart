@@ -14,6 +14,7 @@ import '../lasso_settings_popover.dart';
 import '../pen_settings_popover.dart';
 import '../shape_settings_popover.dart';
 import '../tool_tuning_panel.dart';
+import 'toolbar_hub_popovers.dart';
 
 /// Mutually-exclusive dropdown popovers hosted directly beneath [EditorToolbar].
 enum ToolbarPopoverKind {
@@ -23,11 +24,13 @@ enum ToolbarPopoverKind {
   lasso,
   shape,
   geometry,
+  insertHub,
+  studyHub,
   tuning,
 }
 
-/// Renders the currently active toolbar settings popover (at most one at a
-/// time) underneath the floating editor toolbar pill.
+/// Renders the currently active toolbar settings or hub popover (at most one
+/// at a time) underneath the floating editor toolbar pill.
 class ToolbarPopoverHost extends StatelessWidget {
   const ToolbarPopoverHost({
     super.key,
@@ -43,6 +46,13 @@ class ToolbarPopoverHost extends StatelessWidget {
     required this.fgPrimary,
     required this.fgMuted,
     required this.onClose,
+    required this.onSelectStickyNote,
+    required this.onInsertPhoto,
+    required this.onSelectStudyHubTool,
+    required this.onConfigureGeometry,
+    this.onInsertEquation,
+    this.onOpenElements,
+    this.onInsertInternalLink,
   });
 
   final ToolbarPopoverKind? activePopover;
@@ -57,6 +67,13 @@ class ToolbarPopoverHost extends StatelessWidget {
   final Color fgPrimary;
   final Color fgMuted;
   final VoidCallback onClose;
+  final VoidCallback onSelectStickyNote;
+  final VoidCallback onInsertPhoto;
+  final ValueChanged<StudyHubTool> onSelectStudyHubTool;
+  final VoidCallback onConfigureGeometry;
+  final VoidCallback? onInsertEquation;
+  final VoidCallback? onOpenElements;
+  final VoidCallback? onInsertInternalLink;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +89,8 @@ class ToolbarPopoverHost extends StatelessWidget {
           onClose: onClose,
         ),
       ToolbarPopoverKind.eraser
-          when state.activeMode == EditorActiveMode.strokeEraser =>
+          when state.activeMode == EditorActiveMode.strokeEraser &&
+              !state.readOnlyMode =>
         EraserSettingsPopover(
           state: state,
           notifier: notifier,
@@ -83,9 +101,10 @@ class ToolbarPopoverHost extends StatelessWidget {
           },
         ),
       ToolbarPopoverKind.lasso
-          when state.activeMode == EditorActiveMode.lasso =>
+          when state.activeMode == EditorActiveMode.lasso &&
+              !state.readOnlyMode =>
         LassoSettingsPopover(state: state, notifier: notifier),
-      ToolbarPopoverKind.shape => ShapeSettingsPopover(
+      ToolbarPopoverKind.shape when !state.readOnlyMode => ShapeSettingsPopover(
         state: state,
         notifier: notifier,
         onClose: onClose,
@@ -105,6 +124,36 @@ class ToolbarPopoverHost extends StatelessWidget {
               onClose: onClose,
             );
           },
+        ),
+      ToolbarPopoverKind.insertHub when !state.readOnlyMode =>
+        InsertStemHubPopover(
+          activeMode: state.activeMode,
+          isDark: isDark,
+          barBg: barBg,
+          barBorder: barBorder,
+          fgPrimary: fgPrimary,
+          fgMuted: fgMuted,
+          onSelectStickyNote: onSelectStickyNote,
+          onInsertPhoto: onInsertPhoto,
+          onInsertEquation: onInsertEquation,
+          onOpenElements: onOpenElements,
+          onInsertInternalLink: onInsertInternalLink,
+        ),
+      ToolbarPopoverKind.studyHub when !state.readOnlyMode =>
+        ValueListenableBuilder<bool>(
+          valueListenable: canvasController.geometryTool.visibleListenable,
+          builder: (context, isGeometryVisible, _) => StudySheetHubPopover(
+            activeMode: state.activeMode,
+            isGeometryVisible: isGeometryVisible,
+            lastStudyHubTool: state.toolbarPreferences.lastStudyHubTool,
+            isDark: isDark,
+            barBg: barBg,
+            barBorder: barBorder,
+            fgPrimary: fgPrimary,
+            fgMuted: fgMuted,
+            onSelectTool: onSelectStudyHubTool,
+            onConfigureGeometry: onConfigureGeometry,
+          ),
         ),
       ToolbarPopoverKind.tuning => ToolTuningPanel(
         state: state,

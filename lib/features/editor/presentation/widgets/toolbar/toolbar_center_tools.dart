@@ -4,414 +4,382 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../../l10n/l10n_helpers.dart';
-import '../../../../../shared/platform/desktop_shortcut_platform.dart';
 import '../../../domain/advanced_lasso.dart';
 import '../../../domain/editor_tool_state.dart';
 import '../../../state/canvas_controller.dart';
-import '../../../state/editor_providers.dart';
 import '../../../state/notebook_editor_controller.dart';
 import '../eraser_settings_popover.dart';
 import '../shape_settings_popover.dart';
-import '../toolbar_action_buttons.dart';
+import 'toolbar_icon_buttons.dart';
+import 'toolbar_interaction_dispatcher.dart';
+import 'toolbar_layout_metrics.dart';
+import 'toolbar_pen_and_hub_buttons.dart';
 import 'toolbar_popover_host.dart';
 
-/// Center scrollable tool strip of the floating editor toolbar: Undo/Redo,
-/// 3 independent pen slots, highlighter/eraser/lasso/shapes dropdowns, laser,
-/// object insertion (text, photo, sticky note), lasso clipboard & selection
-/// actions, and secondary page/input utilities.
+/// Center writing, editing, and smart-hub strip of the compact responsive
+/// editor toolbar.
+///
+/// - **Landscape (`>= 840 dp`)**: shows all 3 quick pen slots (`1 · 2 · 3`).
+/// - **Wide Landscape (`>= 1040 dp`)**: promotes configured STEM/insert slots
+///   (default: Equation & Sticky Note) to first-level access.
+/// - **Portrait (`< 840 dp`)**: compacts pens to 1 active slot + quick `1/2/3`
+///   switcher without opening the pen popover.
+/// - Always keeps Highlighter, Eraser, Lasso, Shapes, Text (`T`), the
+///   "Insert & STEM" hub, and the sticky "Sheet & Study" hub at 1 tap.
 class ToolbarCenterTools extends StatelessWidget {
   const ToolbarCenterTools({
     super.key,
     required this.notebook,
     required this.canvasController,
     required this.state,
-    required this.notifier,
+    required this.metrics,
     required this.activePopover,
     required this.isDark,
     required this.fgPrimary,
-    required this.fgMuted,
-    required this.chipBg,
-    required this.barBorder,
     required this.onPenSlotTap,
+    required this.onQuickCyclePenSlot,
     required this.onHighlighterTap,
     required this.onEraserTap,
     required this.onLassoTap,
     required this.onShapeTap,
-    required this.onGeometryToolTap,
-    required this.onSelectNonPenMode,
-    required this.onInsertImageTap,
-    required this.onResetZoom,
+    required this.onSelectTextTool,
+    required this.onSelectStickyNote,
+    required this.onToggleInsertHub,
+    required this.onStudyHubPrimaryTap,
+    required this.onStudyHubChevronTap,
     this.onInsertEquation,
-    this.onOpenElements,
-    this.onInsertInternalLink,
-    this.showUndoRedo = true,
   });
 
   final NotebookEditorController notebook;
   final CanvasController canvasController;
   final EditorToolState state;
-  final EditorToolNotifier notifier;
+  final ToolbarLayoutMetrics metrics;
   final ToolbarPopoverKind? activePopover;
   final bool isDark;
   final Color fgPrimary;
-  final Color fgMuted;
-  final Color chipBg;
-  final Color barBorder;
   final ValueChanged<int> onPenSlotTap;
+  final VoidCallback onQuickCyclePenSlot;
   final VoidCallback onHighlighterTap;
   final VoidCallback onEraserTap;
   final VoidCallback onLassoTap;
   final VoidCallback onShapeTap;
-  final VoidCallback onGeometryToolTap;
-  final ValueChanged<EditorActiveMode> onSelectNonPenMode;
-  final VoidCallback onInsertImageTap;
-  final VoidCallback onResetZoom;
+  final VoidCallback onSelectTextTool;
+  final VoidCallback onSelectStickyNote;
+  final VoidCallback onToggleInsertHub;
+  final VoidCallback onStudyHubPrimaryTap;
+  final VoidCallback onStudyHubChevronTap;
   final VoidCallback? onInsertEquation;
-  final VoidCallback? onOpenElements;
-  final VoidCallback? onInsertInternalLink;
-  final bool showUndoRedo;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final platform = Theme.of(context).platform;
+    final btnW = metrics.buttonWidth;
+    final btnH = metrics.buttonHeight;
+    final iconSz = metrics.iconSize;
+    final enabled = !state.readOnlyMode;
+    final pinnedSlots = state.toolbarPreferences.pinnedSlots;
+    final promoteEquation =
+        metrics.showPromotedInsertTools &&
+        onInsertEquation != null &&
+        pinnedSlots.contains(ToolbarSlotId.equation);
+    final promoteStickyNote =
+        metrics.showPromotedInsertTools &&
+        pinnedSlots.contains(ToolbarSlotId.stickyNote);
+    final activeSlotIdx = state.activePenSlotIndex.clamp(
+      0,
+      state.penSlots.length - 1,
+    );
+
+    final isInsertHubActive =
+        activePopover == ToolbarPopoverKind.insertHub ||
+        (!promoteStickyNote &&
+            state.activeMode == EditorActiveMode.stickyNote &&
+            enabled);
 
     return Row(
+      key: const Key('toolbar_center_tools'),
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (showUndoRedo) ...[
-          // Per-page Undo / Redo
-          ListenableBuilder(
-            listenable: canvasController.toolbarStateListenable,
-            builder: (context, _) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ToolbarIconAction(
-                  key: const Key('toolbar_undo_button'),
-                  icon: Icons.undo_rounded,
-                  tooltip: l10n.toolbarUndo,
-                  enabled: canvasController.canUndo,
-                  isDark: isDark,
-                  onTap: canvasController.undo,
-                ),
-                ToolbarIconAction(
-                  key: const Key('toolbar_redo_button'),
-                  icon: Icons.redo_rounded,
-                  tooltip: l10n.toolbarRedo,
-                  enabled: canvasController.canRedo,
-                  isDark: isDark,
-                  onTap: canvasController.redo,
-                ),
-              ],
+        // 1. Pen slots: 3 slots in Landscape, 1 active + quick 1/2/3 switcher in Portrait
+        if (metrics.showAllPenSlots)
+          for (var i = 0; i < state.penSlots.length; i++)
+            CompactPenSlotButton(
+              key: Key('toolbar_pen_slot_${i + 1}'),
+              slotNumber: i + 1,
+              slot: state.penSlots[i],
+              selected:
+                  state.isPenActive && enabled && state.activePenSlotIndex == i,
+              isPopoverOpen:
+                  activePopover == ToolbarPopoverKind.pen &&
+                  state.isPenActive &&
+                  enabled &&
+                  state.activePenSlotIndex == i,
+              isDark: isDark,
+              width: btnW >= 40 ? 40 : 37,
+              height: btnH,
+              onTap: () => onPenSlotTap(i),
+            )
+        else ...[
+          KeyedSubtree(
+            key: const Key('toolbar_compact_active_pen_slot'),
+            child: CompactPenSlotButton(
+              key: Key('toolbar_pen_slot_${activeSlotIdx + 1}'),
+              slotNumber: activeSlotIdx + 1,
+              slot: state.penSlots[activeSlotIdx],
+              selected: state.isPenActive && enabled,
+              isPopoverOpen:
+                  activePopover == ToolbarPopoverKind.pen &&
+                  state.isPenActive &&
+                  enabled,
+              isDark: isDark,
+              width: btnW >= 40 ? 38 : 36,
+              height: btnH,
+              onTap: () => onPenSlotTap(activeSlotIdx),
             ),
           ),
-          ToolbarDivider(isDark: isDark),
+          CompactPenQuickSwitcher(
+            key: const Key('toolbar_pen_slot_quick_switch'),
+            penSlots: state.penSlots,
+            activeSlotIndex: activeSlotIdx,
+            isDark: isDark,
+            width: 20,
+            height: btnH,
+            onCycleSlot: onQuickCyclePenSlot,
+          ),
         ],
 
-        // 3 Compact Independent Pens (Pen 1 / Pen 2 / Pen 3)
-        for (var i = 0; i < state.penSlots.length; i++)
-          ToolbarPenSlotButton(
-            key: Key('toolbar_pen_slot_${i + 1}'),
-            slotNumber: i + 1,
-            slot: state.penSlots[i],
-            selected:
-                state.isPenActive &&
-                !state.readOnlyMode &&
-                state.activePenSlotIndex == i,
-            isPopoverOpen:
-                activePopover == ToolbarPopoverKind.pen &&
-                state.isPenActive &&
-                !state.readOnlyMode &&
-                state.activePenSlotIndex == i,
-            isDark: isDark,
-            onTap: () => onPenSlotTap(i),
-          ),
-
-        // Highlighter dropdown
-        ToolbarDropdownToolButton(
+        // 2. Highlighter (icon + live color bar)
+        CompactToolbarIconButton(
           key: const Key('toolbar_highlighter_button'),
-          tooltip: l10n.toolbarHighlighterTooltip,
           icon: Icons.border_color_rounded,
-          label: l10n.toolbarHighlighter,
-          selected:
-              state.activeMode == EditorActiveMode.highlighter &&
-              !state.readOnlyMode,
+          semanticLabel: l10n.toolbarHighlighter,
+          tooltip: l10n.toolbarHighlighterTooltip,
+          selected: state.activeMode == EditorActiveMode.highlighter && enabled,
           isPopoverOpen:
               activePopover == ToolbarPopoverKind.highlighter &&
               state.activeMode == EditorActiveMode.highlighter &&
-              !state.readOnlyMode,
-          fgPrimary: fgPrimary,
-          fgMuted: fgMuted,
-          horizontalPadding: 7.5,
-          fontWeight: FontWeight.w600,
+              enabled,
+          indicatorColor: Color(state.highlighterColorArgb),
+          isDark: isDark,
+          width: btnW,
+          height: btnH,
+          iconSize: iconSz - 1,
           onTap: onHighlighterTap,
         ),
 
-        // Eraser dropdown
-        ToolbarDropdownToolButton(
+        // 3. Eraser (vector icon with precision/whole-stroke accent)
+        CompactToolbarIconButton(
           key: const Key('toolbar_eraser_button'),
+          semanticLabel: l10n.toolbarEraser,
           tooltip: l10n.toolbarEraserTooltip(
             localizedEraserModeLabel(l10n, state.eraserMode),
           ),
           iconWidget: EraserVectorIcon(
-            color: state.activeMode == EditorActiveMode.strokeEraser
+            size: iconSz - 1,
+            color: state.activeMode == EditorActiveMode.strokeEraser && enabled
                 ? Colors.white
                 : fgPrimary,
             accentColor: state.eraserMode == EraserMode.precision
                 ? EraserSettingsPopover.precisionAccent
                 : EraserSettingsPopover.wholeStrokeAccent,
           ),
-          label: l10n.toolbarEraser,
-          selected: state.activeMode == EditorActiveMode.strokeEraser,
+          selected:
+              state.activeMode == EditorActiveMode.strokeEraser && enabled,
           isPopoverOpen:
               activePopover == ToolbarPopoverKind.eraser &&
-              state.activeMode == EditorActiveMode.strokeEraser,
-          fgPrimary: fgPrimary,
-          fgMuted: fgMuted,
-          horizontalPadding: 7.5,
-          fontWeight: FontWeight.w600,
+              state.activeMode == EditorActiveMode.strokeEraser &&
+              enabled,
+          isDark: isDark,
+          width: btnW,
+          height: btnH,
           onTap: onEraserTap,
         ),
 
-        // Advanced Lasso dropdown
-        ToolbarDropdownToolButton(
+        // 4. Lasso
+        CompactToolbarIconButton(
           key: const Key('toolbar_lasso_button'),
-          tooltip: l10n.toolbarLassoTooltip(
-            localizedLassoModeLabel(l10n, state.lassoMode),
-          ),
           icon: state.lassoMode == LassoMode.rectangular
               ? Icons.crop_free_rounded
               : Icons.gesture_rounded,
-          label: l10n.toolbarLasso,
-          selected: state.activeMode == EditorActiveMode.lasso,
+          semanticLabel: l10n.toolbarLasso,
+          tooltip: l10n.toolbarLassoTooltip(
+            localizedLassoModeLabel(l10n, state.lassoMode),
+          ),
+          selected: state.activeMode == EditorActiveMode.lasso && enabled,
           isPopoverOpen:
               activePopover == ToolbarPopoverKind.lasso &&
-              state.activeMode == EditorActiveMode.lasso,
-          fgPrimary: fgPrimary,
-          fgMuted: fgMuted,
-          horizontalPadding: 7.5,
-          fontWeight: FontWeight.w600,
+              state.activeMode == EditorActiveMode.lasso &&
+              enabled,
+          isDark: isDark,
+          width: btnW,
+          height: btnH,
+          iconSize: iconSz,
           onTap: onLassoTap,
         ),
 
-        // Preset Shapes dropdown
-        ToolbarDropdownToolButton(
+        // 5. Shapes (active preset icon + stroke color micro-bar)
+        CompactToolbarIconButton(
           key: const Key('toolbar_shape_button'),
+          icon: ShapeSettingsPopover.iconFor(state.selectedShapeKind),
+          semanticLabel: l10n.toolbarShapes,
           tooltip: l10n.toolbarShapesTooltip(
             localizedShapeKindLabel(l10n, state.selectedShapeKind),
           ),
-          icon: ShapeSettingsPopover.iconFor(state.selectedShapeKind),
-          label: l10n.toolbarShapes,
-          selected: state.activeMode == EditorActiveMode.shape,
-          isPopoverOpen: activePopover == ToolbarPopoverKind.shape,
-          fgPrimary: fgPrimary,
-          fgMuted: fgMuted,
-          horizontalPadding: 7.5,
-          fontWeight: FontWeight.w600,
+          selected: state.activeMode == EditorActiveMode.shape && enabled,
+          isPopoverOpen: activePopover == ToolbarPopoverKind.shape && enabled,
+          indicatorColor: state.shapeColorFollowsTheme
+              ? (isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1A1D24))
+              : Color(state.shapeColorArgb),
+          isDark: isDark,
+          width: btnW,
+          height: btnH,
+          iconSize: iconSz - 1,
           onTap: onShapeTap,
         ),
 
-        // Virtual Ruler / Set Squares / Protractor dropdown
-        ValueListenableBuilder<bool>(
-          valueListenable: canvasController.geometryTool.visibleListenable,
-          builder: (context, isRulerVisible, _) => ToolbarDropdownToolButton(
-            key: const Key('toolbar_ruler_button'),
-            tooltip: l10n.toolbarGeometryToolsTooltip,
-            icon: Icons.straighten_rounded,
-            label: l10n.toolbarGeometryTools,
-            selected: isRulerVisible && !state.readOnlyMode,
-            isPopoverOpen:
-                activePopover == ToolbarPopoverKind.geometry &&
-                isRulerVisible &&
-                !state.readOnlyMode,
-            fgPrimary: fgPrimary,
-            fgMuted: fgMuted,
-            horizontalPadding: 7.5,
-            fontWeight: FontWeight.w600,
-            onTap: onGeometryToolTap,
-          ),
-        ),
-
-        Tooltip(
-          message: formatPlatformTooltip(
-            l10n.toolbarInsertSpaceTooltip,
-            platform,
-          ),
-          child: ToolbarToolButton(
-            key: const Key('toolbar_insert_space_button'),
-            icon: Icons.expand_rounded,
-            label: l10n.toolbarInsertSpace,
-            selected:
-                state.activeMode == EditorActiveMode.insertSpace &&
-                !state.readOnlyMode,
-            isDark: isDark,
-            onTap: () => onSelectNonPenMode(EditorActiveMode.insertSpace),
-          ),
-        ),
-
-        ToolbarToolButton(
-          icon: Icons.flare_rounded,
-          label: l10n.toolbarLaser,
-          selected: state.activeMode == EditorActiveMode.laser,
-          isDark: isDark,
-          onTap: () => onSelectNonPenMode(EditorActiveMode.laser),
-        ),
-
-        ToolbarDivider(isDark: isDark),
-
-        ToolbarToolButton(
+        // 6. Text (T)
+        CompactToolbarIconButton(
+          key: const Key('toolbar_text_button'),
           icon: Icons.text_fields_rounded,
-          label: l10n.toolbarText,
-          selected: state.activeMode == EditorActiveMode.textBox,
+          semanticLabel: l10n.toolbarText,
+          tooltip: l10n.toolbarTextTooltip,
+          selected: state.activeMode == EditorActiveMode.textBox && enabled,
           isDark: isDark,
-          onTap: () => onSelectNonPenMode(EditorActiveMode.textBox),
+          width: btnW,
+          height: btnH,
+          iconSize: iconSz,
+          onTap: onSelectTextTool,
         ),
-        ToolbarToolButton(
-          icon: Icons.add_photo_alternate_outlined,
-          label: l10n.toolbarPhoto,
-          selected: false,
-          isDark: isDark,
-          onTap: onInsertImageTap,
-        ),
-        ToolbarToolButton(
-          icon: Icons.sticky_note_2_outlined,
-          label: l10n.toolbarStickyNote,
-          selected: state.activeMode == EditorActiveMode.stickyNote,
-          isDark: isDark,
-          onTap: () => onSelectNonPenMode(EditorActiveMode.stickyNote),
-        ),
-        Tooltip(
-          message: formatPlatformTooltip(l10n.toolbarEquationTooltip, platform),
-          child: ToolbarToolButton(
+
+        // 7. Promoted STEM/Insert tools on Wide Landscape (>= 1040 dp)
+        if (promoteEquation || promoteStickyNote)
+          CompactToolbarDivider(
+            isDark: isDark,
+            horizontalMargin: metrics.dividerHorizontalMargin,
+          ),
+        if (promoteEquation)
+          CompactToolbarIconButton(
             key: const Key('toolbar_equation_button'),
             icon: Icons.functions_rounded,
-            label: l10n.toolbarEquation,
-            selected: false,
+            semanticLabel: l10n.toolbarEquation,
+            tooltip: l10n.toolbarEquationTooltip,
+            enabled: enabled,
             isDark: isDark,
-            onTap: onInsertEquation ?? () {},
+            width: btnW,
+            height: btnH,
+            iconSize: iconSz,
+            onTap: onInsertEquation!,
           ),
-        ),
-        Tooltip(
-          message: formatPlatformTooltip(
-            l10n.toolbarStudyTapeTooltip,
-            platform,
-          ),
-          child: ToolbarToolButton(
-            key: const Key('toolbar_study_tape_button'),
-            icon: Icons.visibility_off_outlined,
-            label: l10n.toolbarStudyTape,
+        if (promoteStickyNote)
+          CompactToolbarIconButton(
+            key: const Key('toolbar_sticky_note_button'),
+            icon: Icons.sticky_note_2_outlined,
+            semanticLabel: l10n.toolbarStickyNote,
+            tooltip: l10n.toolbarStickyNoteTooltip,
             selected:
-                state.activeMode == EditorActiveMode.studyTape &&
-                !state.readOnlyMode,
+                state.activeMode == EditorActiveMode.stickyNote && enabled,
+            enabled: enabled,
             isDark: isDark,
-            onTap: () => onSelectNonPenMode(EditorActiveMode.studyTape),
+            width: btnW,
+            height: btnH,
+            iconSize: iconSz,
+            onTap: onSelectStickyNote,
           ),
-        ),
-        ToolbarIconAction(
-          key: const Key('toolbar_elements_button'),
-          icon: Icons.auto_awesome_mosaic_outlined,
-          tooltip: l10n.toolbarElementsTooltip,
-          enabled: !state.readOnlyMode,
+
+        // 8. Hub "Insert & STEM" (+ / Σ)
+        CompactToolbarIconButton(
+          key: const Key('toolbar_insert_hub_button'),
+          icon: Icons.add_box_outlined,
+          semanticLabel: l10n.toolbarInsertHubLabel,
+          tooltip: l10n.toolbarInsertHubTooltip,
+          selected: isInsertHubActive,
+          subtleActiveFill:
+              activePopover == ToolbarPopoverKind.insertHub &&
+              state.activeMode != EditorActiveMode.stickyNote,
+          isPopoverOpen: activePopover == ToolbarPopoverKind.insertHub,
+          showCornerChevron: true,
+          enabled: enabled,
           isDark: isDark,
-          onTap: onOpenElements ?? () {},
-        ),
-        ToolbarIconAction(
-          key: const Key('toolbar_insert_link_button'),
-          icon: Icons.add_link_rounded,
-          tooltip: l10n.toolbarInternalLinkTooltip,
-          enabled: !state.readOnlyMode,
-          isDark: isDark,
-          onTap: onInsertInternalLink ?? () {},
+          width: btnW,
+          height: btnH,
+          iconSize: iconSz,
+          onTap: onToggleInsertHub,
         ),
 
-        if (notebook.hasLassoClipboard)
-          Padding(
-            padding: const EdgeInsets.only(left: 2),
-            child: ToolbarIconAction(
-              key: const Key('toolbar_lasso_paste_button'),
-              icon: Icons.content_paste_rounded,
-              tooltip: l10n.lassoActionPaste,
+        const SizedBox(width: 2),
+
+        // 9. Sticky Hub "Sheet & Study" (Ruler / Insert Space / Study Tape / Laser)
+        ValueListenableBuilder<bool>(
+          valueListenable: canvasController.geometryTool.visibleListenable,
+          builder: (context, isGeometryVisible, _) {
+            final displayed =
+                ToolbarInteractionDispatcher.resolveDisplayedStudyTool(
+                  state,
+                  isGeometryVisible,
+                );
+            final isActive = ToolbarInteractionDispatcher.isStudyToolActive(
+              displayed,
+              state,
+              isGeometryVisible,
+            );
+            return CompactStudyHubButton(
+              displayedTool: displayed,
+              isToolActive: isActive,
+              isChooserOpen:
+                  activePopover == ToolbarPopoverKind.studyHub ||
+                  activePopover == ToolbarPopoverKind.geometry,
               isDark: isDark,
-              onTap: notebook.pasteLassoToCurrentPage,
-            ),
-          ),
-
-        // Delete active lasso selection when present
-        ListenableBuilder(
-          listenable: canvasController.toolbarStateListenable,
-          builder: (context, _) {
-            final sel = canvasController.advancedLassoSelection;
-            if (sel.isEmpty || !sel.hasUnlockedContent) {
-              return const SizedBox.shrink();
-            }
-            return Padding(
-              padding: const EdgeInsets.only(left: 4),
-              child: FilledButton.tonalIcon(
-                onPressed: canvasController.deleteLassoSelection,
-                icon: const Icon(Icons.delete_outline_rounded, size: 15),
-                label: Text(
-                  l10n.toolbarDeleteSelection(sel.totalCount),
-                  style: const TextStyle(fontSize: 11.5),
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: isDark
-                      ? const Color(0xFF451A1A)
-                      : const Color(0xFFFEE2E2),
-                  foregroundColor: isDark
-                      ? const Color(0xFFFCA5A5)
-                      : const Color(0xFFB91C1C),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 5,
-                  ),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-              ),
+              enabled: enabled,
+              primaryWidth: btnW >= 40 ? 38 : 33,
+              chevronWidth: btnW >= 40 ? 16 : 13,
+              height: btnH,
+              iconSize: iconSz - 1,
+              onPrimaryTap: onStudyHubPrimaryTap,
+              onChevronTap: onStudyHubChevronTap,
             );
           },
         ),
 
-        ToolbarDivider(isDark: isDark),
-
-        // Secondary page/input utilities (scrollable when narrow)
-        ToolbarPalmRejectionPill(
-          rejectTouchForDrawing: state.rejectTouchForDrawing,
-          isDark: isDark,
-          chipBg: chipBg,
-          barBorder: barBorder,
-          fgMuted: fgMuted,
-          onTap: notifier.togglePalmRejection,
-        ),
-        const SizedBox(width: 2),
-        ToolbarIconAction(
-          key: const Key('toolbar_keep_screen_on_button'),
-          icon: state.keepScreenOn
-              ? Icons.wb_sunny_rounded
-              : Icons.wb_sunny_outlined,
-          tooltip: l10n.toolbarKeepScreenOnTooltip,
-          active: state.keepScreenOn,
-          isDark: isDark,
-          onTap: notifier.toggleKeepScreenOn,
-        ),
-        ToolbarIconAction(
-          icon: Icons.center_focus_strong_rounded,
-          tooltip: l10n.toolbarFitPageTooltip,
-          isDark: isDark,
-          onTap: onResetZoom,
-        ),
-        ToolbarIconAction(
-          icon: Icons.bug_report_outlined,
-          tooltip: l10n.toolbarDiagnosticsTooltip,
-          active: state.showDiagnostics,
-          isDark: isDark,
-          onTap: notifier.toggleDiagnostics,
-        ),
-        ToolbarIconAction(
-          icon: Icons.delete_sweep_outlined,
-          tooltip: l10n.toolbarClearPageTooltip,
-          isDark: isDark,
-          onTap: canvasController.clearPage,
+        // Contextual Lasso Paste / Delete Selection actions (only when active)
+        if (notebook.hasLassoClipboard && enabled)
+          CompactToolbarIconButton(
+            key: const Key('toolbar_lasso_paste_button'),
+            icon: Icons.content_paste_rounded,
+            tooltip: l10n.lassoActionPaste,
+            isDark: isDark,
+            width: btnW,
+            height: btnH,
+            iconSize: iconSz - 1,
+            onTap: notebook.pasteLassoToCurrentPage,
+          ),
+        ListenableBuilder(
+          listenable: canvasController.toolbarStateListenable,
+          builder: (context, _) {
+            final sel = canvasController.advancedLassoSelection;
+            if (sel.isEmpty || !sel.hasUnlockedContent || !enabled) {
+              return const SizedBox.shrink();
+            }
+            return Padding(
+              padding: const EdgeInsets.only(left: 2),
+              child: CompactToolbarIconButton(
+                key: const Key('toolbar_delete_selection_button'),
+                icon: Icons.delete_outline_rounded,
+                tooltip: l10n.toolbarDeleteSelection(sel.totalCount),
+                selected: true,
+                activeFillColor: isDark
+                    ? const Color(0xFF451A1A)
+                    : const Color(0xFFFEE2E2),
+                activeForegroundColor: isDark
+                    ? const Color(0xFFFCA5A5)
+                    : const Color(0xFFB91C1C),
+                isDark: isDark,
+                width: btnW,
+                height: btnH,
+                iconSize: iconSz - 1,
+                onTap: canvasController.deleteLassoSelection,
+              ),
+            );
+          },
         ),
       ],
     );

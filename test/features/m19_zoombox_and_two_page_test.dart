@@ -801,16 +801,18 @@ void main() {
           await tester.tap(prevBtn);
           await tester.pumpAndSettle();
 
-          // Both Zoombox and Two-Page Spread buttons are visible on paginated notebooks.
-          final zoomboxBtn = find.byKey(const Key('toolbar_zoombox_button'));
-          final layoutBtn = find.byKey(const Key('toolbar_page_layout_button'));
+          // Both Zoombox and Two-Page Spread toggles are accessible in the Document Overflow menu.
+          expect(find.byKey(const Key('zoombox_panel')), findsNothing);
+          await tester.tap(
+            find.byKey(const Key('toolbar_overflow_menu_button')),
+          );
+          await tester.pumpAndSettle();
+          final zoomboxBtn = find.byKey(const Key('overflow_menu_zoombox'));
+          final layoutBtn = find.byKey(const Key('overflow_menu_page_layout'));
           expect(zoomboxBtn, findsOneWidget);
           expect(layoutBtn, findsOneWidget);
 
-          // Tapping toolbar_zoombox_button opens zoombox_panel; close button dismisses it.
-          expect(find.byKey(const Key('zoombox_panel')), findsNothing);
-          await tester.ensureVisible(zoomboxBtn);
-          await tester.pumpAndSettle();
+          // Tapping overflow_menu_zoombox opens zoombox_panel; close button dismisses it.
           await tester.tap(zoomboxBtn);
           await tester.pumpAndSettle();
           expect(find.byKey(const Key('zoombox_panel')), findsOneWidget);
@@ -819,9 +821,11 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byKey(const Key('zoombox_panel')), findsNothing);
 
-          // Tapping toolbar_page_layout_button switches to TwoPageSpreadView showing "1–2 / 3".
+          // Tapping overflow_menu_page_layout switches to TwoPageSpreadView showing "1–2 / 3".
           expect(find.byType(TwoPageSpreadView), findsNothing);
-          await tester.ensureVisible(layoutBtn);
+          await tester.tap(
+            find.byKey(const Key('toolbar_overflow_menu_button')),
+          );
           await tester.pumpAndSettle();
           await tester.tap(layoutBtn);
           await tester.pumpAndSettle();

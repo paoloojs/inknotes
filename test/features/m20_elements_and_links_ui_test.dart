@@ -167,11 +167,13 @@ void main() {
         expect(page.canvasController.document.strokes, isEmpty);
         expect(page.objects, isEmpty);
 
-        // Open Elements Library panel via toolbar button.
-        final elementsBtn = find.byKey(const Key('toolbar_elements_button'));
-        expect(elementsBtn, findsOneWidget);
-        await tester.ensureVisible(elementsBtn);
+        // Open Elements Library panel via Insert & STEM hub.
+        await tester.tap(find.byKey(const Key('toolbar_insert_hub_button')));
         await tester.pumpAndSettle();
+        final elementsBtn = find.byKey(
+          const Key('toolbar_insert_hub_elements'),
+        );
+        expect(elementsBtn, findsOneWidget);
         await tester.tap(elementsBtn);
         await _pumpUntilFound(
           tester,
@@ -293,9 +295,6 @@ void main() {
         await tester.pumpWidget(_wrapApp(const EditorScreen(), dirs: dirs));
         await tester.pumpAndSettle();
 
-        final l10n = AppLocalizations.of(
-          tester.element(find.byType(EditorScreen)),
-        )!;
         final canvasView = tester.widget<PageCanvasView>(
           find.byType(PageCanvasView),
         );
@@ -313,9 +312,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // Switch to Sticky Note object mode and tap the note to select it.
-        final stickyBtn = find.text(l10n.toolbarStickyNote);
-        await tester.ensureVisible(stickyBtn);
-        await tester.pumpAndSettle();
+        final stickyBtn = find.byKey(const Key('toolbar_sticky_note_button'));
+        expect(stickyBtn, findsOneWidget);
         await tester.tap(stickyBtn);
         await tester.pumpAndSettle();
 
@@ -378,15 +376,15 @@ void main() {
         await tester.pumpWidget(_wrapApp(const EditorScreen(), dirs: dirs));
         await tester.pumpAndSettle();
 
-        final l10n = AppLocalizations.of(
-          tester.element(find.byType(EditorScreen)),
-        )!;
         final canvasView = tester.widget<PageCanvasView>(
           find.byType(PageCanvasView),
         );
         final notebook = canvasView.notebookController;
 
         // Add Page 2 and return to Page 1.
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(EditorScreen)),
+        )!;
         await tester.tap(find.byTooltip(l10n.toolbarNewPage));
         await tester.pumpAndSettle();
         expect(notebook.pageCount, 2);
@@ -396,11 +394,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(notebook.currentPageIndex, 0);
 
-        // Open CreateInternalLinkDialog from toolbar.
-        final linkBtn = find.byKey(const Key('toolbar_insert_link_button'));
-        expect(linkBtn, findsOneWidget);
-        await tester.ensureVisible(linkBtn);
+        // Open CreateInternalLinkDialog via Insert & STEM hub.
+        await tester.tap(find.byKey(const Key('toolbar_insert_hub_button')));
         await tester.pumpAndSettle();
+        final linkBtn = find.byKey(
+          const Key('toolbar_insert_hub_internal_link'),
+        );
+        expect(linkBtn, findsOneWidget);
         await tester.tap(linkBtn);
         await tester.pumpAndSettle();
 
@@ -486,14 +486,14 @@ void main() {
         await tester.pumpWidget(_wrapApp(const EditorScreen(), dirs: dirs));
         await tester.pumpAndSettle();
 
-        final l10n = AppLocalizations.of(
-          tester.element(find.byType(EditorScreen)),
-        )!;
         final canvasView = tester.widget<PageCanvasView>(
           find.byType(PageCanvasView),
         );
         final notebook = canvasView.notebookController;
 
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(EditorScreen)),
+        )!;
         const brokenLink = InternalLinkPageObject(
           id: 'broken_link_1',
           x: 200,

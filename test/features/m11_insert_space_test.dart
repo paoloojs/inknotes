@@ -955,13 +955,15 @@ void main() {
             tester.element(find.byType(EditorScreen)),
           );
 
-          // Tap the Insert Space toolbar button.
-          final spaceBtn = find.byKey(const Key('toolbar_insert_space_button'));
-          expect(spaceBtn, findsOneWidget);
-          await tester.ensureVisible(spaceBtn);
+          // Open the sticky Sheet & Study hub and select Insert Space.
+          await tester.tap(find.byKey(const Key('toolbar_study_hub_chevron')));
           await tester.pumpAndSettle();
+          final spaceBtn = find.byKey(
+            const Key('toolbar_study_hub_item_insert_space'),
+          );
+          expect(spaceBtn, findsOneWidget);
           await tester.tap(spaceBtn);
-          await tester.pump();
+          await tester.pumpAndSettle();
 
           expect(
             container.read(editorToolProvider).activeMode,

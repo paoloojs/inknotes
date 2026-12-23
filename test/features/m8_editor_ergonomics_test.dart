@@ -692,34 +692,32 @@ void main() {
 
         expect(spy.isEnabled, isFalse);
 
-        // Scroll the horizontal toolbar so the Keep Screen On button is visible.
-        final keepOnFinder = find.byKey(
-          const Key('toolbar_keep_screen_on_button'),
-        );
-        await tester.ensureVisible(keepOnFinder);
-        await tester.pump();
+        // Toggle Keep Screen On via the Document Overflow menu.
+        Future<void> toggleKeepScreenOn() async {
+          await tester.tap(
+            find.byKey(const Key('toolbar_overflow_menu_button')),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.byKey(const Key('overflow_menu_keep_screen_on')),
+          );
+          await tester.pumpAndSettle();
+        }
 
-        // Toggle ON via toolbar button.
-        await tester.tap(keepOnFinder);
-        await tester.pump();
+        // Toggle ON via overflow menu item.
+        await toggleKeepScreenOn();
         expect(container.read(editorToolProvider).keepScreenOn, isTrue);
         expect(spy.isEnabled, isTrue);
 
-        // Toggle OFF via toolbar button.
-        await tester.tap(keepOnFinder);
-        await tester.pump();
+        // Toggle OFF via overflow menu item.
+        await toggleKeepScreenOn();
         expect(container.read(editorToolProvider).keepScreenOn, isFalse);
         expect(spy.isEnabled, isFalse);
 
-        // Toggle ON again, flush debounced preferences save before unmounting,
-        // then unmount EditorScreen -> must release wake lock on dispose!
-        await tester.tap(keepOnFinder);
-        await tester.pump();
+        // Toggle ON again, let debounced preferences settle, then unmount
+        // EditorScreen -> must release wake lock on dispose!
+        await toggleKeepScreenOn();
         expect(spy.isEnabled, isTrue);
-
-        await tester.runAsync(
-          () => container.read(editorToolProvider.notifier).flushSave(),
-        );
 
         await tester.pumpWidget(
           UncontrolledProviderScope(
@@ -727,7 +725,12 @@ void main() {
             child: const SizedBox.shrink(),
           ),
         );
-        await tester.pumpAndSettle();
+        for (var i = 0; i < 6; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+        }
         expect(spy.isEnabled, isFalse);
         expect(spy.calls.last, isFalse);
       },
@@ -1067,7 +1070,18 @@ void main() {
           addTearDown(() async {
             await tester.runAsync(() async {
               if (tempDir != null && await tempDir.exists()) {
-                await tempDir.delete(recursive: true);
+                try {
+                  await tempDir.delete(recursive: true);
+                } on FileSystemException {
+                  await Future<void>.delayed(const Duration(milliseconds: 80));
+                  if (await tempDir.exists()) {
+                    try {
+                      await tempDir.delete(recursive: true);
+                    } on FileSystemException {
+                      // Best-effort cleanup on Windows test runner.
+                    }
+                  }
+                }
               }
             });
           });
@@ -1236,7 +1250,9 @@ void main() {
             ),
           );
           expect(
-            tester.getSemantics(find.byKey(const Key('toolbar_ruler_button'))),
+            tester.getSemantics(
+              find.byKey(const Key('toolbar_study_hub_button')),
+            ),
             matchesSemantics(
               isButton: true,
               hasSelectedState: true,
@@ -1245,10 +1261,7 @@ void main() {
               isEnabled: true,
               hasTapAction: true,
               label: l10n.toolbarGeometryTools,
-              tooltip: formatPlatformTooltip(
-                l10n.toolbarGeometryToolsTooltip,
-                platform,
-              ),
+              tooltip: l10n.toolbarStudyHubTooltip(l10n.toolbarGeometryTools),
             ),
           );
 
@@ -1259,14 +1272,6 @@ void main() {
           );
           final searchLabel = formatPlatformTooltip(
             l10n.toolbarSearchTooltip,
-            platform,
-          );
-          final zoomboxLabel = formatPlatformTooltip(
-            l10n.toolbarZoomboxTooltip,
-            platform,
-          );
-          final spreadLabel = formatPlatformTooltip(
-            l10n.toolbarTwoPageSpreadTooltip,
             platform,
           );
           expect(
@@ -1299,22 +1304,22 @@ void main() {
           );
           expect(
             tester.getSemantics(
-              find.byKey(const Key('toolbar_zoombox_button')),
+              find.byKey(const Key('toolbar_palm_reject_button')),
             ),
             matchesSemantics(
               isButton: true,
               hasSelectedState: true,
-              isSelected: false,
+              isSelected: true,
               hasEnabledState: true,
               isEnabled: true,
               hasTapAction: true,
-              label: zoomboxLabel,
-              tooltip: zoomboxLabel,
+              label: l10n.toolbarPalmRejectOnLabel,
+              tooltip: l10n.toolbarPalmRejectOnTooltip,
             ),
           );
           expect(
             tester.getSemantics(
-              find.byKey(const Key('toolbar_page_layout_button')),
+              find.byKey(const Key('toolbar_overflow_menu_button')),
             ),
             matchesSemantics(
               isButton: true,
@@ -1323,23 +1328,8 @@ void main() {
               hasEnabledState: true,
               isEnabled: true,
               hasTapAction: true,
-              label: spreadLabel,
-              tooltip: spreadLabel,
-            ),
-          );
-          expect(
-            tester.getSemantics(
-              find.byKey(const Key('toolbar_read_only_button')),
-            ),
-            matchesSemantics(
-              isButton: true,
-              hasSelectedState: true,
-              isSelected: false,
-              hasEnabledState: true,
-              isEnabled: true,
-              hasTapAction: true,
-              label: l10n.toolbarReadOnlyLabel,
-              tooltip: l10n.toolbarReadOnlyOffTooltip,
+              label: l10n.toolbarOverflowMenuTooltip,
+              tooltip: l10n.toolbarOverflowMenuTooltip,
             ),
           );
 
@@ -1378,9 +1368,13 @@ void main() {
             ),
           );
 
-          // Toggling Read-Only flips its semantic selected state and tooltip.
-          await tester.tap(find.byKey(const Key('toolbar_read_only_button')));
-          await tester.pump();
+          // Enabling Read-Only via overflow menu surfaces the 1-tap Read-Only badge with selected state.
+          await tester.tap(
+            find.byKey(const Key('toolbar_overflow_menu_button')),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('overflow_menu_read_only')));
+          await tester.pumpAndSettle();
           expect(
             tester.getSemantics(
               find.byKey(const Key('toolbar_read_only_button')),
@@ -1418,11 +1412,13 @@ void main() {
             ),
           );
 
-          await tester.runAsync(
-            () => container.read(editorToolProvider.notifier).flushSave(),
-          );
           await tester.pumpWidget(const SizedBox.shrink());
-          await tester.pump(const Duration(milliseconds: 50));
+          for (var i = 0; i < 6; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 20)),
+            );
+            await tester.pump(const Duration(milliseconds: 20));
+          }
         } finally {
           semanticsHandle.dispose();
         }

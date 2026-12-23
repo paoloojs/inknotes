@@ -148,6 +148,7 @@ final class EditorPreferencesStore {
         'pdfReadingFilter': state.pdfReadingFilter.name,
         'showDiagnostics': state.showDiagnostics,
         'language': state.language.name,
+        'toolbar': state.toolbarPreferences.toJson(),
       };
 
   static EditorToolState fromJson(Map<String, dynamic> json) {
@@ -388,6 +389,7 @@ final class EditorPreferencesStore {
         defaults.showDiagnostics,
       ),
       language: AppLanguage.fromStorageName(json['language'] as String?),
+      toolbarPreferences: ToolbarPreferences.fromJson(json['toolbar']),
     );
   }
 

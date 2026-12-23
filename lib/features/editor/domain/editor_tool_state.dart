@@ -7,11 +7,14 @@ import 'advanced_lasso.dart';
 import 'page_objects.dart';
 import 'precision_eraser.dart';
 import 'stylus_gesture_policy.dart';
+import 'toolbar_preferences.dart';
 
 export '../../../core/document_model/page_style.dart'
     show PageBackground, PageStyle, PaperTemplate;
 export '../state/page_layout_mode.dart' show EditorPageLayoutMode;
 export 'stylus_gesture_policy.dart' show StylusSideButtonAction;
+export 'toolbar_preferences.dart'
+    show StudyHubTool, ToolbarPreferences, ToolbarSlotId;
 
 /// Eraser cutting behavior: partial-stroke splitting vs whole-stroke removal.
 enum EraserMode {
@@ -285,6 +288,7 @@ final class EditorToolState {
     this.pdfReadingFilter = PdfReadingFilter.original,
     this.showDiagnostics = false,
     this.language = AppLanguage.system,
+    this.toolbarPreferences = const ToolbarPreferences(),
   });
 
   static const int penSlotCount = 3;
@@ -426,6 +430,7 @@ final class EditorToolState {
   final PdfReadingFilter pdfReadingFilter;
   final bool showDiagnostics;
   final AppLanguage language;
+  final ToolbarPreferences toolbarPreferences;
 
   bool get isPenActive => activeMode.isPenTool;
 
@@ -573,6 +578,7 @@ final class EditorToolState {
     PdfReadingFilter? pdfReadingFilter,
     bool? showDiagnostics,
     AppLanguage? language,
+    ToolbarPreferences? toolbarPreferences,
   }) => EditorToolState(
     activeMode: activeMode ?? this.activeMode,
     lastPenMode: lastPenMode ?? this.lastPenMode,
@@ -643,6 +649,7 @@ final class EditorToolState {
     pdfReadingFilter: pdfReadingFilter ?? this.pdfReadingFilter,
     showDiagnostics: showDiagnostics ?? this.showDiagnostics,
     language: language ?? this.language,
+    toolbarPreferences: toolbarPreferences ?? this.toolbarPreferences,
   );
 
   static bool _listEquals<T>(List<T> a, List<T> b) {
@@ -714,7 +721,8 @@ final class EditorToolState {
           pageBackground == other.pageBackground &&
           pdfReadingFilter == other.pdfReadingFilter &&
           showDiagnostics == other.showDiagnostics &&
-          language == other.language);
+          language == other.language &&
+          toolbarPreferences == other.toolbarPreferences);
 
   @override
   int get hashCode => Object.hashAll(<Object?>[
@@ -774,6 +782,7 @@ final class EditorToolState {
     pdfReadingFilter,
     showDiagnostics,
     language,
+    toolbarPreferences,
   ]);
 
   static const List<int> penPalette = <int>[

@@ -1034,11 +1034,9 @@ void main() {
           expect(geometryTool.isVisible, isFalse);
           expect(find.byKey(const Key('geometry_tool_overlay')), findsNothing);
 
-          // First tap on toolbar ruler button shows the overlay.
-          final rulerBtn = find.byKey(const Key('toolbar_ruler_button'));
+          // First tap on sticky Sheet & Study hub button (defaults to Ruler) shows the overlay.
+          final rulerBtn = find.byKey(const Key('toolbar_study_hub_button'));
           expect(rulerBtn, findsOneWidget);
-          await tester.ensureVisible(rulerBtn);
-          await tester.pumpAndSettle();
           await tester.tap(rulerBtn);
           await tester.pumpAndSettle();
 
@@ -1075,8 +1073,12 @@ void main() {
           await tester.pumpAndSettle();
           expect(geometryTool.state.type, GeometryToolType.protractor);
 
-          // Second tap on toolbar ruler button hides the overlay.
+          // Tapping active Study Hub button opens the chooser; tapping Geometry toggles overlay off.
           await tester.tap(rulerBtn);
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.byKey(const Key('toolbar_study_hub_item_geometry')),
+          );
           await tester.pumpAndSettle();
           expect(geometryTool.isVisible, isFalse);
           expect(find.byKey(const Key('geometry_tool_overlay')), findsNothing);

@@ -157,6 +157,12 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
 
   void selectMode(EditorActiveMode mode) {
     final isWriting = mode.isPenTool || mode == EditorActiveMode.highlighter;
+    final studyTool = switch (mode) {
+      EditorActiveMode.insertSpace => StudyHubTool.insertSpace,
+      EditorActiveMode.studyTape => StudyHubTool.studyTape,
+      EditorActiveMode.laser => StudyHubTool.laser,
+      _ => null,
+    };
     _update(
       state.copyWith(
         activeMode: mode,
@@ -165,6 +171,9 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
         penSlots: mode.isPenTool
             ? _withUpdatedActiveSlot((s) => s.copyWith(penMode: mode))
             : state.penSlots,
+        toolbarPreferences: studyTool != null
+            ? state.toolbarPreferences.copyWith(lastStudyHubTool: studyTool)
+            : state.toolbarPreferences,
       ),
     );
   }
@@ -631,6 +640,34 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
   void setLanguage(AppLanguage language) {
     if (state.language == language) return;
     _update(state.copyWith(language: language));
+  }
+
+  /// Updates the sticky tool remembered by the "Sheet & Study" hub.
+  void setLastStudyHubTool(StudyHubTool tool) {
+    if (state.toolbarPreferences.lastStudyHubTool == tool) return;
+    _update(
+      state.copyWith(
+        toolbarPreferences: state.toolbarPreferences.copyWith(
+          lastStudyHubTool: tool,
+        ),
+      ),
+    );
+  }
+
+  /// Updates the ordered list of optional favorite toolbar slots predisposed
+  /// for first-level pinning on wide viewports.
+  void setToolbarPinnedSlots(List<ToolbarSlotId> slots) {
+    final normalized = <ToolbarSlotId>[];
+    for (final slot in slots) {
+      if (!normalized.contains(slot)) {
+        normalized.add(slot);
+      }
+    }
+    final nextPrefs = state.toolbarPreferences.copyWith(
+      pinnedSlots: normalized,
+    );
+    if (nextPrefs == state.toolbarPreferences) return;
+    _update(state.copyWith(toolbarPreferences: nextPrefs));
   }
 }
 

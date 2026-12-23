@@ -281,12 +281,13 @@ class PolylineDraftPillOverlay extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final canConfirm = vertexCount >= 2;
     final canClose = vertexCount >= 3;
+    final bottomOffset = MediaQuery.sizeOf(context).width < 760 ? 64.0 : 24.0;
 
     return Positioned.fill(
       child: Align(
         alignment: Alignment.bottomCenter,
         child: Padding(
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: EdgeInsets.only(bottom: bottomOffset),
           child: Material(
             key: const Key('polyline_draft_pill'),
             color: const Color(0xFF161C27).withValues(alpha: 0.96),

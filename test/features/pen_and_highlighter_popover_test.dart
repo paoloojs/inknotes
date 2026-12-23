@@ -575,22 +575,22 @@ void main() {
           expect(find.byTooltip(l10n.toolbarAdaptiveInkTooltip), findsNothing);
 
           // Left-zone & right-zone controls must stay fully inside viewport.
-          final readOnlyRect = tester.getRect(
-            find.byKey(const Key('toolbar_read_only_button')),
+          final palmRect = tester.getRect(
+            find.byKey(const Key('toolbar_palm_reject_button')),
           );
-          final tuningRect = tester.getRect(
-            find.byKey(const Key('toolbar_tuning_button')),
+          final overflowRect = tester.getRect(
+            find.byKey(const Key('toolbar_overflow_menu_button')),
           );
           final sidebarRect = tester.getRect(
             find.byKey(const Key('toolbar_sidebar_button')),
           );
 
           expect(sidebarRect.left, greaterThanOrEqualTo(0.0));
-          expect(readOnlyRect.left, greaterThanOrEqualTo(0.0));
-          expect(readOnlyRect.right, lessThanOrEqualTo(width));
-          expect(tuningRect.left, greaterThanOrEqualTo(0.0));
-          expect(tuningRect.right, lessThanOrEqualTo(width));
-          expect(readOnlyRect.right, lessThanOrEqualTo(tuningRect.left + 1.0));
+          expect(palmRect.left, greaterThanOrEqualTo(0.0));
+          expect(palmRect.right, lessThanOrEqualTo(width));
+          expect(overflowRect.left, greaterThanOrEqualTo(0.0));
+          expect(overflowRect.right, lessThanOrEqualTo(width));
+          expect(palmRect.right, lessThanOrEqualTo(overflowRect.left + 1.0));
         }
 
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -598,8 +598,11 @@ void main() {
         // 1. Wide desktop window (1440px).
         await verifyAtWidth(1440);
 
-        // 2. Narrow window (900px) — right zone stays fully visible & center scrolls via wheel.
+        // 2. Standard Landscape window (900px) — fits completely with zero overflow.
         await verifyAtWidth(900);
+
+        // 3. Narrow fallback (< 480px) — right zone stays visible & center scrolls via wheel.
+        await verifyAtWidth(420);
 
         final scrollableFinder = find.descendant(
           of: find.byKey(const Key('toolbar_center_scroll')),

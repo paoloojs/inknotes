@@ -853,5 +853,19 @@
   "inkpackCollisionIncomingMeta": "Archivio: {pages, plural, =1{1 pagina} other{{pages} pagine}}",
   "inkpackCollisionExistingMeta": "Locale: \"{title}\" ({pages, plural, =1{1 pagina} other{{pages} pagine}})",
   "inkpackCollisionConfirmButton": "Continua importazione",
-  "syncImportSuccessWithSkipped": "Importati {notebooks} quaderni ({pages} pagine), saltati {skipped}"
+  "syncImportSuccessWithSkipped": "Importati {notebooks} quaderni ({pages} pagine), saltati {skipped}",
+  "toolbarPenQuickSwitchTooltip": "Cambia slot penna (1 / 2 / 3)",
+  "toolbarInsertHubLabel": "Inserisci & STEM",
+  "toolbarInsertHubTooltip": "Inserisci post-it, foto, equazione LaTeX, elementi o collegamento interno",
+  "toolbarStudyHubLabel": "Foglio & Studio",
+  "toolbarStudyHubTooltip": "{toolName} — tocca di nuovo o usa la freccia per cambiare strumento di studio",
+  "toolbarStudyHubChooserTooltip": "Scegli strumento Foglio & Studio",
+  "toolbarOverflowMenuTooltip": "Opzioni documento e pagina",
+  "toolbarOverflowSectionDocument": "Documento e vista",
+  "toolbarOverflowSectionPage": "Pagina corrente",
+  "toolbarOverflowSectionPreferences": "Impostazioni e guida",
+  "toolbarGeometryConfigureTooltip": "Configura righello e goniometro",
+  "toolbarTextTooltip": "Casella di testo (T)",
+  "toolbarStickyNoteTooltip": "Post-it",
+  "toolbarLaserTooltip": "Puntatore laser"
 }

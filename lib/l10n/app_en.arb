@@ -1614,5 +1614,64 @@
       "pages": {"type": "int"},
       "skipped": {"type": "int"}
     }
+  },
+  "toolbarPenQuickSwitchTooltip": "Switch pen slot (1 / 2 / 3)",
+  "@toolbarPenQuickSwitchTooltip": {
+    "description": "Tooltip for the compact Portrait button that cycles between the three quick pen slots without opening the full pen settings popover."
+  },
+  "toolbarInsertHubLabel": "Insert & STEM",
+  "@toolbarInsertHubLabel": {
+    "description": "Accessible label and popover title for the Insert & STEM toolbar hub."
+  },
+  "toolbarInsertHubTooltip": "Insert sticky note, photo, LaTeX equation, elements, or internal link",
+  "@toolbarInsertHubTooltip": {
+    "description": "Tooltip for the Insert & STEM hub button in the editor toolbar."
+  },
+  "toolbarStudyHubLabel": "Sheet & Study",
+  "@toolbarStudyHubLabel": {
+    "description": "Accessible label and popover title for the sticky Sheet & Study toolbar hub."
+  },
+  "toolbarStudyHubTooltip": "{toolName} — tap again or use chevron to switch study tool",
+  "@toolbarStudyHubTooltip": {
+    "description": "Tooltip for the sticky Sheet & Study hub primary icon button.",
+    "placeholders": {
+      "toolName": {"type": "String"}
+    }
+  },
+  "toolbarStudyHubChooserTooltip": "Switch Sheet & Study tool",
+  "@toolbarStudyHubChooserTooltip": {
+    "description": "Tooltip for the chevron trigger next to the sticky Sheet & Study hub button."
+  },
+  "toolbarOverflowMenuTooltip": "Document & page options",
+  "@toolbarOverflowMenuTooltip": {
+    "description": "Tooltip for the three-dot document overflow menu in the right zone of the editor toolbar."
+  },
+  "toolbarOverflowSectionDocument": "Document & View",
+  "@toolbarOverflowSectionDocument": {
+    "description": "Section header in the editor overflow menu for document and view controls."
+  },
+  "toolbarOverflowSectionPage": "Current Page",
+  "@toolbarOverflowSectionPage": {
+    "description": "Section header in the editor overflow menu for current page actions."
+  },
+  "toolbarOverflowSectionPreferences": "Settings & Help",
+  "@toolbarOverflowSectionPreferences": {
+    "description": "Section header in the editor overflow menu for tool settings, diagnostics, and shortcuts."
+  },
+  "toolbarGeometryConfigureTooltip": "Configure ruler & protractor",
+  "@toolbarGeometryConfigureTooltip": {
+    "description": "Tooltip for the settings icon next to the ruler entry inside the Sheet & Study hub popover."
+  },
+  "toolbarTextTooltip": "Text box (T)",
+  "@toolbarTextTooltip": {
+    "description": "Tooltip for the icon-first Text tool button on the editor toolbar."
+  },
+  "toolbarStickyNoteTooltip": "Sticky note",
+  "@toolbarStickyNoteTooltip": {
+    "description": "Tooltip for the icon-first Sticky Note button on the editor toolbar."
+  },
+  "toolbarLaserTooltip": "Laser pointer",
+  "@toolbarLaserTooltip": {
+    "description": "Tooltip for the Laser pointer tool inside the Sheet & Study hub."
   }
 }

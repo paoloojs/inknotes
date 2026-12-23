@@ -2795,4 +2795,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String syncImportSuccessWithSkipped(int notebooks, int pages, int skipped) {
     return 'Imported $notebooks notebook(s) ($pages page(s)), skipped $skipped';
   }
+
+  @override
+  String get toolbarPenQuickSwitchTooltip => 'Switch pen slot (1 / 2 / 3)';
+
+  @override
+  String get toolbarInsertHubLabel => 'Insert & STEM';
+
+  @override
+  String get toolbarInsertHubTooltip =>
+      'Insert sticky note, photo, LaTeX equation, elements, or internal link';
+
+  @override
+  String get toolbarStudyHubLabel => 'Sheet & Study';
+
+  @override
+  String toolbarStudyHubTooltip(String toolName) {
+    return '$toolName — tap again or use chevron to switch study tool';
+  }
+
+  @override
+  String get toolbarStudyHubChooserTooltip => 'Switch Sheet & Study tool';
+
+  @override
+  String get toolbarOverflowMenuTooltip => 'Document & page options';
+
+  @override
+  String get toolbarOverflowSectionDocument => 'Document & View';
+
+  @override
+  String get toolbarOverflowSectionPage => 'Current Page';
+
+  @override
+  String get toolbarOverflowSectionPreferences => 'Settings & Help';
+
+  @override
+  String get toolbarGeometryConfigureTooltip => 'Configure ruler & protractor';
+
+  @override
+  String get toolbarTextTooltip => 'Text box (T)';
+
+  @override
+  String get toolbarStickyNoteTooltip => 'Sticky note';
+
+  @override
+  String get toolbarLaserTooltip => 'Laser pointer';
 }
