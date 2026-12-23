@@ -211,7 +211,7 @@ class LassoUnifiedObjectControls extends StatelessWidget {
           onClaimPointer: onClaimPointer,
           onTap: () => onUpdate(
             textObj.copyWith(
-              fontSize: (textObj.fontSize - 2).clamp(10.0, 48.0),
+              fontSize: (textObj.fontSize - 2).clamp(10.0, 64.0),
             ),
           ),
         ),
@@ -232,7 +232,7 @@ class LassoUnifiedObjectControls extends StatelessWidget {
           onClaimPointer: onClaimPointer,
           onTap: () => onUpdate(
             textObj.copyWith(
-              fontSize: (textObj.fontSize + 2).clamp(10.0, 48.0),
+              fontSize: (textObj.fontSize + 2).clamp(10.0, 64.0),
             ),
           ),
         ),
@@ -249,6 +249,48 @@ class LassoUnifiedObjectControls extends StatelessWidget {
           active: textObj.isItalic,
           onClaimPointer: onClaimPointer,
           onTap: () => onUpdate(textObj.copyWith(isItalic: !textObj.isItalic)),
+        ),
+        ObjectMiniIconButton(
+          icon: Icons.format_underlined_rounded,
+          tooltip: l10n.textBarUnderline,
+          active: textObj.isUnderline,
+          onClaimPointer: onClaimPointer,
+          onTap: () =>
+              onUpdate(textObj.copyWith(isUnderline: !textObj.isUnderline)),
+        ),
+        ObjectMiniIconButton(
+          icon: Icons.format_strikethrough_rounded,
+          tooltip: l10n.textBarStrikethrough,
+          active: textObj.isStrikethrough,
+          onClaimPointer: onClaimPointer,
+          onTap: () => onUpdate(
+            textObj.copyWith(isStrikethrough: !textObj.isStrikethrough),
+          ),
+        ),
+        ObjectMiniIconButton(
+          icon: switch (textObj.align) {
+            TextObjectAlign.left => Icons.format_align_left_rounded,
+            TextObjectAlign.center => Icons.format_align_center_rounded,
+            TextObjectAlign.right => Icons.format_align_right_rounded,
+          },
+          tooltip: l10n.textBarAlignmentTooltip,
+          onClaimPointer: onClaimPointer,
+          onTap: () {
+            final values = TextObjectAlign.values;
+            final next = values[(textObj.align.index + 1) % values.length];
+            onUpdate(textObj.copyWith(align: next));
+          },
+        ),
+        ObjectMiniIconButton(
+          icon: Icons.font_download_outlined,
+          tooltip: l10n.textBarFontFamilyLabel,
+          active: textObj.fontFamily != TextObjectFontFamily.sans,
+          onClaimPointer: onClaimPointer,
+          onTap: () {
+            final values = TextObjectFontFamily.values;
+            final next = values[(textObj.fontFamily.index + 1) % values.length];
+            onUpdate(textObj.copyWith(fontFamily: next));
+          },
         ),
         ObjectMiniIconButton(
           icon: Icons.palette_outlined,

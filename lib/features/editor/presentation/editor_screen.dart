@@ -216,8 +216,20 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     if (_lastActivePageId != pageId) {
       _lastActivePageId = pageId;
       if (_selectedObjectId.value != null) {
-        _selectedObjectId.value = null;
+        _setSelectedObjectId(null);
       }
+    }
+  }
+
+  void _setSelectedObjectId(String? nextId) {
+    final prevId = _selectedObjectId.value;
+    if (prevId != null && prevId != nextId && _notebookController.hasPages) {
+      for (final p in _notebookController.pages) {
+        if (p.discardDraftTextObjectIfEmpty(prevId)) break;
+      }
+    }
+    if (_selectedObjectId.value != nextId) {
+      _selectedObjectId.value = nextId;
     }
   }
 
@@ -575,7 +587,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       _notebookController.currentPage.canvasController.clearLassoSelection();
     }
     if (_selectedObjectId.value != null) {
-      _selectedObjectId.value = null;
+      _setSelectedObjectId(null);
     }
   }
 
@@ -691,7 +703,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       editorToolProvider.select((s) => s.activeMode),
       (prev, next) {
         if (prev != next && _selectedObjectId.value != null) {
-          _selectedObjectId.value = null;
+          _setSelectedObjectId(null);
         }
       },
     );
@@ -713,7 +725,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
               .clearLassoSelection();
         }
         if (_selectedObjectId.value != null) {
-          _selectedObjectId.value = null;
+          _setSelectedObjectId(null);
         }
       }
     });
@@ -784,8 +796,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                                         .canvasController
                                         .clearLassoSelection();
                                   }
-                                  _selectedObjectId.value = id;
+                                  _setSelectedObjectId(id);
                                 },
+                                onInsertInternalLink: () => unawaited(
+                                  _documentActions.handleInsertInternalLink(),
+                                ),
+                                onShowMessage: _showMessage,
                                 onEditEquation: (page, eq) => unawaited(
                                   _documentActions.handleEditEquation(page, eq),
                                 ),
@@ -831,8 +847,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                                       .canvasController
                                       .clearLassoSelection();
                                 }
-                                _selectedObjectId.value = id;
+                                _setSelectedObjectId(id);
                               },
+                              onInsertInternalLink: () => unawaited(
+                                _documentActions.handleInsertInternalLink(),
+                              ),
+                              onShowMessage: _showMessage,
                               onLassoScreenshot:
                                   _documentActions.handleLassoScreenshot,
                               onLassoCopied: () {

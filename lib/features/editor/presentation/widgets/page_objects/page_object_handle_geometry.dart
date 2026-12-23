@@ -57,8 +57,10 @@ abstract final class PageObjectHandleGeometry {
   }
 
   /// Whether left/right side resize handles should be rendered for [obj].
+  /// Always enabled on [TextPageObject] so users can adjust text-wrapping
+  /// width even on single-line compact boxes.
   static bool showHorizontalSideHandles(PageObject obj) =>
-      obj.height >= minSpanForSideHandlesPt;
+      obj is TextPageObject || obj.height >= minSpanForSideHandlesPt;
 
   /// Whether top/bottom side resize handles should be rendered for [obj].
   static bool showVerticalSideHandles(PageObject obj) =>

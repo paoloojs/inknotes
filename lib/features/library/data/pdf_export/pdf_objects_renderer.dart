@@ -11,6 +11,7 @@ import '../../../editor/domain/latex_engine.dart';
 import '../../../editor/rendering/shape_geometry.dart';
 import 'pdf_export_dto.dart';
 import 'pdf_latex_renderer.dart';
+import 'pdf_text_object_renderer.dart';
 
 /// Pure-Dart vector PDF renderer for page objects (2D/3D/STEM shapes, images,
 /// sticky notes, text boxes, LaTeX equations, active-recall study tapes, and
@@ -640,40 +641,10 @@ abstract final class PdfObjectsRenderer {
       );
     }
 
-    if (obj is TextPageObject && obj.text.isNotEmpty) {
-      return pw.Positioned(
-        left: obj.x,
-        top: obj.y,
-        child: maybeRotateWidget(
-          obj.rotationRadians,
-          pw.SizedBox(
-            width: obj.width,
-            height: obj.height,
-            child: pw.Padding(
-              padding: const pw.EdgeInsets.all(4),
-              child: pw.Text(
-                obj.text,
-                textAlign: switch (obj.align) {
-                  TextObjectAlign.left => pw.TextAlign.left,
-                  TextObjectAlign.center => pw.TextAlign.center,
-                  TextObjectAlign.right => pw.TextAlign.right,
-                },
-                style: pw.TextStyle(
-                  fontSize: obj.fontSize,
-                  fontWeight: obj.isBold
-                      ? pw.FontWeight.bold
-                      : pw.FontWeight.normal,
-                  fontStyle: obj.isItalic
-                      ? pw.FontStyle.italic
-                      : pw.FontStyle.normal,
-                  color: PdfColor.fromInt(
-                    obj.resolvedColorArgb(isDarkBackground: isDarkSurface),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+    if (obj is TextPageObject) {
+      return PdfTextObjectRenderer.buildPositionedTextWidget(
+        obj,
+        isDarkSurface: isDarkSurface,
       );
     }
 

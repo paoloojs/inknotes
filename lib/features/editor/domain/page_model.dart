@@ -121,6 +121,7 @@ final class EditorPageSession {
   PageStyle style;
 
   final List<PageObject> _objects;
+  final Set<String> _draftEmptyTextIds = <String>{};
 
   /// Increments whenever [objects], [rotationQuarterTurns], or [isBookmarked]
   /// changes so UI overlays and background autosave react cleanly.
@@ -263,6 +264,35 @@ final class EditorPageSession {
     sidecarRevision.value++;
   }
 
+  /// Inserts a newly spawned empty [TextPageObject] in draft state without
+  /// pushing to `InkCommandStack` yet. If deselected while still empty,
+  /// [discardDraftTextObjectIfEmpty] removes it cleanly with zero Undo noise;
+  /// the first non-empty edit promotes it to a single undoable creation step.
+  void addDraftTextObject(TextPageObject object) {
+    _draftEmptyTextIds.add(object.id);
+    addObject(object);
+  }
+
+  /// Marks a draft [TextPageObject] as permanent (for example when explicitly
+  /// duplicated) so deselecting it will no longer auto-discard it.
+  void promoteDraftTextObject(String objectId) {
+    _draftEmptyTextIds.remove(objectId);
+  }
+
+  /// Removes a newly created draft [TextPageObject] if it is still empty,
+  /// leaving `InkCommandStack` untouched.
+  bool discardDraftTextObjectIfEmpty(String? objectId) {
+    if (objectId == null || !_draftEmptyTextIds.remove(objectId)) {
+      return false;
+    }
+    final existing = objectById(objectId);
+    if (existing is TextPageObject && existing.text.trim().isEmpty) {
+      removeObject(objectId);
+      return true;
+    }
+    return false;
+  }
+
   void updateObject(PageObject updated) {
     final idx = _objects.indexWhere((o) => o.id == updated.id);
     if (idx == -1) return;
@@ -273,6 +303,7 @@ final class EditorPageSession {
   }
 
   void removeObject(String objectId) {
+    _draftEmptyTextIds.remove(objectId);
     final before = _objects.length;
     _objects.removeWhere((o) => o.id == objectId);
     if (_objects.length != before) {
@@ -295,6 +326,26 @@ final class EditorPageSession {
   void updateObjectUndoable(PageObject updated, {String? coalesceKey}) {
     final previous = objectById(updated.id);
     if (previous == null) return;
+    if (updated is TextPageObject && _draftEmptyTextIds.contains(updated.id)) {
+      if (updated.text.trim().isEmpty) {
+        updateObject(updated);
+        return;
+      }
+      _draftEmptyTextIds.remove(updated.id);
+      canvasController.document.executeCustomAction(
+        coalesceKey: coalesceKey,
+        onApply: () {
+          if (objectById(updated.id) == null) {
+            restoreObjects(<PageObject>[updated]);
+          } else {
+            updateObject(updated);
+          }
+        },
+        onRevert: () => removeObject(updated.id),
+      );
+      canvasController.notifyHistoryChanged();
+      return;
+    }
     canvasController.document.executeCustomAction(
       coalesceKey: coalesceKey,
       onApply: () => updateObject(updated),
@@ -309,6 +360,11 @@ final class EditorPageSession {
     required PageObject before,
     required PageObject after,
   }) {
+    if (after is TextPageObject &&
+        _draftEmptyTextIds.contains(after.id) &&
+        after.text.trim().isEmpty) {
+      return;
+    }
     if (before.rotationRadians == after.rotationRadians &&
         before.x == after.x &&
         before.y == after.y &&

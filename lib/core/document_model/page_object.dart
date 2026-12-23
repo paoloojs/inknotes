@@ -6,6 +6,8 @@ import '../ink_engine/ink_engine.dart';
 import 'page_object_enums.dart';
 import 'stem_shape_builders.dart';
 import 'stem_shape_types.dart';
+import 'text_span_operations.dart';
+import 'text_style_span.dart';
 
 part 'media_and_study_page_objects.dart';
 part 'page_object_json.dart';

@@ -2863,4 +2863,90 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get toolbarLaserTooltip => 'Puntatore laser';
+
+  @override
+  String get textBarFontSizeTooltip => 'Dimensione font';
+
+  @override
+  String get textBarFormatTooltip => 'Formattazione testo';
+
+  @override
+  String get textBarUnderline => 'Sottolineato';
+
+  @override
+  String get textBarStrikethrough => 'Barrato';
+
+  @override
+  String get textBarAlignmentTooltip => 'Allineamento testo';
+
+  @override
+  String get textBarListsTooltip => 'Elenchi';
+
+  @override
+  String get textBarListBullet => 'Elenco puntato';
+
+  @override
+  String get textBarListNumbered => 'Elenco numerato';
+
+  @override
+  String get textBarListChecklist => 'Checklist';
+
+  @override
+  String get textBarHighlightAndBoxTooltip =>
+      'Evidenziazione testo e stile casella';
+
+  @override
+  String get textBarHighlightLabel => 'Evidenzia';
+
+  @override
+  String get textBarBoxBackgroundLabel => 'Sfondo casella';
+
+  @override
+  String get textBarBoxBorderLabel => 'Bordo casella';
+
+  @override
+  String get textBarClearStyle => 'Nessuno';
+
+  @override
+  String get textBarMoreTooltip => 'Altro';
+
+  @override
+  String get textBarPastePlainText => 'Incolla solo testo';
+
+  @override
+  String get textBarFontFamilyLabel => 'Carattere';
+
+  @override
+  String get textBarFontSans => 'Sans';
+
+  @override
+  String get textBarFontSerif => 'Serif';
+
+  @override
+  String get textBarFontMono => 'Mono';
+
+  @override
+  String get textBarIndentLabel => 'Rientro';
+
+  @override
+  String get textBarIndentIncrease => 'Aumenta rientro';
+
+  @override
+  String get textBarIndentDecrease => 'Riduci rientro';
+
+  @override
+  String get textBarBoxStyleAction => 'Stile casella';
+
+  @override
+  String get textBarInsertInternalLink => 'Inserisci collegamento interno';
+
+  @override
+  String get textBarSetDefaultStyle => 'Imposta come stile predefinito';
+
+  @override
+  String get textBarDefaultStyleSavedMessage =>
+      'Stile predefinito casella di testo salvato.';
+
+  @override
+  String get textBarCustomColorTooltip => 'Colore personalizzato';
 }

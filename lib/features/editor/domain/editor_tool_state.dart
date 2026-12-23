@@ -7,12 +7,14 @@ import 'advanced_lasso.dart';
 import 'page_objects.dart';
 import 'precision_eraser.dart';
 import 'stylus_gesture_policy.dart';
+import 'text_box_defaults.dart';
 import 'toolbar_preferences.dart';
 
 export '../../../core/document_model/page_style.dart'
     show PageBackground, PageStyle, PaperTemplate;
 export '../state/page_layout_mode.dart' show EditorPageLayoutMode;
 export 'stylus_gesture_policy.dart' show StylusSideButtonAction;
+export 'text_box_defaults.dart' show TextBoxDefaults;
 export 'toolbar_preferences.dart'
     show StudyHubTool, ToolbarPreferences, ToolbarSlotId;
 
@@ -289,6 +291,7 @@ final class EditorToolState {
     this.showDiagnostics = false,
     this.language = AppLanguage.system,
     this.toolbarPreferences = const ToolbarPreferences(),
+    this.textBoxDefaults = const TextBoxDefaults(),
   });
 
   static const int penSlotCount = 3;
@@ -431,6 +434,7 @@ final class EditorToolState {
   final bool showDiagnostics;
   final AppLanguage language;
   final ToolbarPreferences toolbarPreferences;
+  final TextBoxDefaults textBoxDefaults;
 
   bool get isPenActive => activeMode.isPenTool;
 
@@ -579,6 +583,7 @@ final class EditorToolState {
     bool? showDiagnostics,
     AppLanguage? language,
     ToolbarPreferences? toolbarPreferences,
+    TextBoxDefaults? textBoxDefaults,
   }) => EditorToolState(
     activeMode: activeMode ?? this.activeMode,
     lastPenMode: lastPenMode ?? this.lastPenMode,
@@ -650,6 +655,7 @@ final class EditorToolState {
     showDiagnostics: showDiagnostics ?? this.showDiagnostics,
     language: language ?? this.language,
     toolbarPreferences: toolbarPreferences ?? this.toolbarPreferences,
+    textBoxDefaults: textBoxDefaults ?? this.textBoxDefaults,
   );
 
   static bool _listEquals<T>(List<T> a, List<T> b) {
@@ -722,7 +728,8 @@ final class EditorToolState {
           pdfReadingFilter == other.pdfReadingFilter &&
           showDiagnostics == other.showDiagnostics &&
           language == other.language &&
-          toolbarPreferences == other.toolbarPreferences);
+          toolbarPreferences == other.toolbarPreferences &&
+          textBoxDefaults == other.textBoxDefaults);
 
   @override
   int get hashCode => Object.hashAll(<Object?>[
@@ -783,6 +790,7 @@ final class EditorToolState {
     showDiagnostics,
     language,
     toolbarPreferences,
+    textBoxDefaults,
   ]);
 
   static const List<int> penPalette = <int>[

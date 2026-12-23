@@ -839,14 +839,17 @@ final class _ElementPreviewPainter extends CustomPainter {
           final textColor = Color(
             textObj.resolvedColorArgb(isDarkBackground: isDarkPaper),
           );
-          canvas.drawRect(
-            rect,
-            Paint()..color = textColor.withValues(alpha: 0.14),
-          );
+          final fill = textObj.backgroundColorValue != null
+              ? Color(textObj.backgroundColorValue!)
+              : textColor.withValues(alpha: 0.14);
+          final border = textObj.borderColorValue != null
+              ? Color(textObj.borderColorValue!)
+              : textColor.withValues(alpha: 0.55);
+          canvas.drawRect(rect, Paint()..color = fill);
           canvas.drawRect(
             rect,
             Paint()
-              ..color = textColor.withValues(alpha: 0.55)
+              ..color = border
               ..style = PaintingStyle.stroke
               ..strokeWidth = math.max(1.0, 0.9 * invScale),
           );

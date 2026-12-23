@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/ink_engine/ink_engine.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
@@ -13,9 +14,12 @@ import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/page_layout_mode.dart';
 import '../../state/tools/stylus_side_button_controller.dart';
+import '../../state/viewport/viewport_geometry.dart';
 import '../../state/viewport_controller.dart';
 import 'page_card_layers.dart';
 import 'page_objects/page_object_handle_geometry.dart';
+import 'page_objects/text/canvas_text_toolbar_overlay.dart';
+import 'page_objects/text/rich_text_editing_controller.dart';
 import 'two_page_spread_camera.dart';
 import 'two_page_spread_input_router.dart';
 import 'two_page_spread_surface.dart';
@@ -43,6 +47,8 @@ class TwoPageSpreadView extends ConsumerStatefulWidget {
     this.onFollowInternalLink,
     this.onEditInternalLink,
     this.onSaveObjectAsElement,
+    this.onInsertInternalLink,
+    this.onShowMessage,
     this.stylusSideButtonController,
     this.onMultiFingerUndo,
     this.onMultiFingerRedo,
@@ -61,6 +67,8 @@ class TwoPageSpreadView extends ConsumerStatefulWidget {
   final void Function(EditorPageSession page, InternalLinkPageObject link)?
   onEditInternalLink;
   final ValueChanged<PageObject>? onSaveObjectAsElement;
+  final VoidCallback? onInsertInternalLink;
+  final ValueChanged<String>? onShowMessage;
   final StylusSideButtonController? stylusSideButtonController;
   final VoidCallback? onMultiFingerUndo;
   final VoidCallback? onMultiFingerRedo;
@@ -76,6 +84,8 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
   late final TwoPageSpreadInputRouter _inputRouter;
   final CrossPageLassoOverlayController _crossPageLasso =
       CrossPageLassoOverlayController();
+  final ActiveTextEditingRegistry _activeTextBinding =
+      ActiveTextEditingRegistry();
   StylusSideButtonController? _ownedStylusSideButtonController;
 
   bool _initializedViewport = false;
@@ -124,6 +134,7 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
   void dispose() {
     widget.zoomNotifier.removeListener(_onExternalZoomChanged);
     _crossPageLasso.dispose();
+    _activeTextBinding.dispose();
     _inputRouter.dispose();
     for (final page in _notebook.pages) {
       page.canvasController.inkCache.strokeRasterCache.cancelPendingDebounce();
@@ -367,6 +378,9 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                           onFollowInternalLink: widget.onFollowInternalLink,
                           onEditInternalLink: widget.onEditInternalLink,
                           onSaveObjectAsElement: widget.onSaveObjectAsElement,
+                          onInsertInternalLink: widget.onInsertInternalLink,
+                          activeTextBindingNotifier: _activeTextBinding,
+                          showTextFloatingToolbar: false,
                           activePageOverlayBuilder:
                               widget.activePageOverlayBuilder,
                         ),
@@ -400,6 +414,9 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                             onFollowInternalLink: widget.onFollowInternalLink,
                             onEditInternalLink: widget.onEditInternalLink,
                             onSaveObjectAsElement: widget.onSaveObjectAsElement,
+                            onInsertInternalLink: widget.onInsertInternalLink,
+                            activeTextBindingNotifier: _activeTextBinding,
+                            showTextFloatingToolbar: false,
                             activePageOverlayBuilder:
                                 widget.activePageOverlayBuilder,
                           ),
@@ -409,7 +426,7 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                 ),
               );
 
-              return ValueListenableBuilder<bool>(
+              final spreadSurface = ValueListenableBuilder<bool>(
                 valueListenable: _inputRouter.isMousePanning,
                 builder: (context, isMousePanning, child) => MouseRegion(
                   cursor: editorCanvasCursorFor(
@@ -472,6 +489,49 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                     ),
                   ),
                 ),
+              );
+
+              PageSlot? textSlot;
+              final selId = widget.selectedObjectId;
+              if (selId != null) {
+                if (leftSlot.page.objectById(selId) is TextPageObject) {
+                  textSlot = leftSlot;
+                } else if (rightSlot != null &&
+                    rightSlot.page.objectById(selId) is TextPageObject) {
+                  textSlot = rightSlot;
+                }
+              }
+
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  spreadSurface,
+                  if (textSlot != null && selId != null)
+                    CanvasTextToolbarOverlay(
+                      page: textSlot.page,
+                      selectedObjectId: selId,
+                      readOnlyMode: toolState.readOnlyMode,
+                      viewportSize: size,
+                      transformListenable: _camera.transformNotifier,
+                      pageRectToViewport: (r) =>
+                          ViewportGeometry.pageRectToViewport(
+                            Rect2D(r.left, r.top, r.right, r.bottom),
+                            textSlot!,
+                            panOffset: _camera.panOffset,
+                            scale: _camera.scale,
+                          ),
+                      activeBindingListenable: _activeTextBinding,
+                      onSelectObject: (id) => widget.onSelectObject?.call(id),
+                      onClaimPointer: (pointerId) =>
+                          _inputRouter.claimObjectPointer(
+                            pointerId,
+                            pageIndex: textSlot!.index,
+                          ),
+                      onInsertInternalLink: widget.onInsertInternalLink,
+                      onSaveObjectAsElement: widget.onSaveObjectAsElement,
+                      onShowMessage: widget.onShowMessage,
+                    ),
+                ],
               );
             },
           );

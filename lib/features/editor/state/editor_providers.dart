@@ -669,6 +669,32 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     if (nextPrefs == state.toolbarPreferences) return;
     _update(state.copyWith(toolbarPreferences: nextPrefs));
   }
+
+  /// Persists the default formatting applied to newly created [TextPageObject]s.
+  void setTextBoxDefaults(TextBoxDefaults defaults) {
+    if (state.textBoxDefaults == defaults) return;
+    _update(state.copyWith(textBoxDefaults: defaults));
+  }
+
+  /// Saves a custom ARGB color to the persistent text color palette (max 12).
+  void addCustomTextColor(int argb) {
+    final opaque = 0xFF000000 | (argb & 0x00FFFFFF);
+    final nextColors = <int>[
+      for (final c in state.textBoxDefaults.customColors)
+        if (c != opaque) c,
+      opaque,
+    ];
+    if (nextColors.length > 12) {
+      nextColors.removeRange(0, nextColors.length - 12);
+    }
+    _update(
+      state.copyWith(
+        textBoxDefaults: state.textBoxDefaults.copyWith(
+          customColors: List<int>.unmodifiable(nextColors),
+        ),
+      ),
+    );
+  }
 }
 
 final editorToolProvider =

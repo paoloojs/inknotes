@@ -2840,4 +2840,88 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolbarLaserTooltip => 'Laser pointer';
+
+  @override
+  String get textBarFontSizeTooltip => 'Font size';
+
+  @override
+  String get textBarFormatTooltip => 'Text formatting';
+
+  @override
+  String get textBarUnderline => 'Underline';
+
+  @override
+  String get textBarStrikethrough => 'Strikethrough';
+
+  @override
+  String get textBarAlignmentTooltip => 'Text alignment';
+
+  @override
+  String get textBarListsTooltip => 'Lists';
+
+  @override
+  String get textBarListBullet => 'Bulleted list';
+
+  @override
+  String get textBarListNumbered => 'Numbered list';
+
+  @override
+  String get textBarListChecklist => 'Checklist';
+
+  @override
+  String get textBarHighlightAndBoxTooltip => 'Text highlight & box style';
+
+  @override
+  String get textBarHighlightLabel => 'Highlight';
+
+  @override
+  String get textBarBoxBackgroundLabel => 'Box fill';
+
+  @override
+  String get textBarBoxBorderLabel => 'Box border';
+
+  @override
+  String get textBarClearStyle => 'None';
+
+  @override
+  String get textBarMoreTooltip => 'More options';
+
+  @override
+  String get textBarPastePlainText => 'Paste plain text';
+
+  @override
+  String get textBarFontFamilyLabel => 'Font';
+
+  @override
+  String get textBarFontSans => 'Sans';
+
+  @override
+  String get textBarFontSerif => 'Serif';
+
+  @override
+  String get textBarFontMono => 'Mono';
+
+  @override
+  String get textBarIndentLabel => 'Indent';
+
+  @override
+  String get textBarIndentIncrease => 'Increase indent';
+
+  @override
+  String get textBarIndentDecrease => 'Decrease indent';
+
+  @override
+  String get textBarBoxStyleAction => 'Box style';
+
+  @override
+  String get textBarInsertInternalLink => 'Insert internal link';
+
+  @override
+  String get textBarSetDefaultStyle => 'Set as default style';
+
+  @override
+  String get textBarDefaultStyleSavedMessage => 'Default text box style saved.';
+
+  @override
+  String get textBarCustomColorTooltip => 'Custom color';
 }

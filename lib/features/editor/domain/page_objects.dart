@@ -12,3 +12,5 @@ export '../../../core/document_model/page_object_enums.dart';
 export '../../../core/document_model/page_sidecar_data.dart';
 export '../../../core/document_model/stem_shape_types.dart';
 export '../../../core/document_model/stem_shapes_geometry.dart';
+export '../../../core/document_model/text_span_operations.dart';
+export '../../../core/document_model/text_style_span.dart';

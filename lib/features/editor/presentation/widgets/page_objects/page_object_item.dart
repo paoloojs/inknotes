@@ -12,6 +12,7 @@ import 'item/page_object_interaction_wrapper.dart';
 import 'item/page_object_media_and_link_bodies.dart';
 import 'item/page_object_study_tape_body.dart';
 import 'item/page_object_text_bodies.dart';
+import 'text/rich_text_editing_controller.dart';
 
 /// Interactive widget representing a single persisted [PageObject] (shape,
 /// keyboard text box, local image, sticky note, LaTeX equation, or study tape)
@@ -32,6 +33,8 @@ class PageObjectItem extends StatefulWidget {
     required this.onLiveUpdate,
     required this.onDragEnd,
     required this.onTextChanged,
+    this.onUpdateObject,
+    this.activeTextBindingNotifier,
     this.onClaimPointer,
     this.onEditEquation,
     this.onToggleTape,
@@ -58,6 +61,8 @@ class PageObjectItem extends StatefulWidget {
   final ValueChanged<PageObject> onLiveUpdate;
   final VoidCallback onDragEnd;
   final ValueChanged<PageObject> onTextChanged;
+  final ValueChanged<PageObject>? onUpdateObject;
+  final ActiveTextEditingRegistry? activeTextBindingNotifier;
 
   @override
   State<PageObjectItem> createState() => _PageObjectItemState();
@@ -85,6 +90,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
       onItemTap: _handleItemTap,
     );
     _syncTextController();
+    _syncActiveTextBinding();
     if (widget.isSelected && !widget.isThumbnail && _supportsTextEditing) {
       _requestTextFocusPostFrame();
     }
@@ -98,6 +104,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
       _pointerTracker.cancelActiveTracking();
     }
     _syncTextController();
+    _syncActiveTextBinding();
     if (!oldWidget.isSelected &&
         widget.isSelected &&
         !widget.isThumbnail &&
@@ -106,7 +113,58 @@ class _PageObjectItemState extends State<PageObjectItem> {
     }
   }
 
+  void _syncActiveTextBinding() {
+    final notifier = widget.activeTextBindingNotifier;
+    if (notifier == null) return;
+    final obj = widget.object;
+    final ctrl = _textController;
+    final focus = _focusNode;
+    if (widget.isSelected &&
+        !widget.isThumbnail &&
+        obj is TextPageObject &&
+        !obj.isLocked &&
+        ctrl is RichTextEditingController &&
+        focus != null) {
+      final current = notifier.value;
+      if (current == null ||
+          current.objectId != obj.id ||
+          !identical(current.controller, ctrl)) {
+        final binding = ActiveTextEditingBinding(
+          objectId: obj.id,
+          page: widget.page,
+          controller: ctrl,
+          focusNode: focus,
+        );
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          notifier.setBinding(binding);
+        });
+      }
+    } else if (notifier.value?.objectId == obj.id) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        notifier.clearIfMatching(obj.id);
+      });
+    }
+  }
+
   void _handleItemTap() {
+    final obj = widget.object;
+    if (obj is TextPageObject && !obj.isLocked && !widget.isSelected) {
+      final tapPos = _pointerTracker.lastTapLocalPosition;
+      if (tapPos != null) {
+        final toggled = PageObjectTextBoxBody.tryToggleChecklistAtTextOffset(
+          obj: obj,
+          textLocalPos: tapPos - const Offset(6.0, 6.0),
+          maxTextWidth: obj.width - 12.0,
+          isDarkBackground: widget.page.isDarkBackground,
+        );
+        if (toggled != null) {
+          (widget.onUpdateObject ?? widget.onTextChanged)(toggled);
+          return;
+        }
+      }
+    }
     widget.onSelect();
     if (widget.isSelected &&
         _supportsTextEditing &&
@@ -128,22 +186,32 @@ class _PageObjectItemState extends State<PageObjectItem> {
 
   void _syncTextController() {
     final obj = widget.object;
-    String? text;
     if (obj is TextPageObject) {
-      text = obj.text;
-    } else if (obj is StickyNotePageObject) {
-      text = obj.text;
-    }
-
-    if (text != null) {
       _focusNode ??= FocusNode(debugLabel: 'page_obj_${obj.id}');
-      if (_textController == null) {
-        _textController = TextEditingController(text: text);
-      } else if (_textController!.text != text) {
-        final sel = _textController!.selection;
-        _textController!.text = text;
-        if (sel.baseOffset >= 0 && sel.baseOffset <= text.length) {
-          _textController!.selection = sel;
+      final existing = _textController;
+      if (existing is RichTextEditingController) {
+        existing.syncFromModel(
+          obj,
+          isDarkBackground: widget.page.isDarkBackground,
+        );
+      } else {
+        existing?.dispose();
+        _textController = RichTextEditingController(
+          model: obj,
+          isDarkBackground: widget.page.isDarkBackground,
+        );
+      }
+    } else if (obj is StickyNotePageObject) {
+      _focusNode ??= FocusNode(debugLabel: 'page_obj_${obj.id}');
+      final existing = _textController;
+      if (existing == null || existing is RichTextEditingController) {
+        existing?.dispose();
+        _textController = TextEditingController(text: obj.text);
+      } else if (existing.text != obj.text) {
+        final sel = existing.selection;
+        existing.text = obj.text;
+        if (sel.baseOffset >= 0 && sel.baseOffset <= obj.text.length) {
+          existing.selection = sel;
         }
       }
     } else {
@@ -156,6 +224,13 @@ class _PageObjectItemState extends State<PageObjectItem> {
 
   @override
   void dispose() {
+    final notifier = widget.activeTextBindingNotifier;
+    if (notifier != null && notifier.value?.objectId == widget.object.id) {
+      final objId = widget.object.id;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        notifier.clearIfMatching(objId);
+      });
+    }
     _textController?.dispose();
     _focusNode?.dispose();
     super.dispose();
@@ -206,6 +281,8 @@ class _PageObjectItemState extends State<PageObjectItem> {
         pointerTracker: _pointerTracker,
         onSelect: widget.onSelect,
         onTextChanged: widget.onTextChanged,
+        onChecklistToggle: (toggled) =>
+            (widget.onUpdateObject ?? widget.onTextChanged)(toggled),
       ),
       ImagePageObject img => PageObjectImageBody(
         imageObject: img,

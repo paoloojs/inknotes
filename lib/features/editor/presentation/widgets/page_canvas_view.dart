@@ -21,6 +21,8 @@ import '../../state/zoombox_controller.dart';
 import 'canvas_hud_overlays.dart';
 import 'page_card_layers.dart';
 import 'page_objects/page_object_handle_geometry.dart';
+import 'page_objects/text/canvas_text_toolbar_overlay.dart';
+import 'page_objects/text/rich_text_editing_controller.dart';
 import 'whiteboard_canvas_surface.dart';
 import 'zoombox_overlay.dart';
 
@@ -46,6 +48,8 @@ class PageCanvasView extends ConsumerStatefulWidget {
     this.onFollowInternalLink,
     this.onEditInternalLink,
     this.onSaveObjectAsElement,
+    this.onInsertInternalLink,
+    this.onShowMessage,
     this.stylusSideButtonController,
     this.onMultiFingerUndo,
     this.onMultiFingerRedo,
@@ -68,6 +72,8 @@ class PageCanvasView extends ConsumerStatefulWidget {
   final void Function(EditorPageSession page, InternalLinkPageObject link)?
   onEditInternalLink;
   final ValueChanged<PageObject>? onSaveObjectAsElement;
+  final VoidCallback? onInsertInternalLink;
+  final ValueChanged<String>? onShowMessage;
   final StylusSideButtonController? stylusSideButtonController;
   final VoidCallback? onMultiFingerUndo;
   final VoidCallback? onMultiFingerRedo;
@@ -84,6 +90,8 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
   final CrossPageLassoOverlayController _crossPageLasso =
       CrossPageLassoOverlayController();
   final ValueNotifier<int> _cullingVersion = ValueNotifier<int>(0);
+  final ActiveTextEditingRegistry _activeTextBinding =
+      ActiveTextEditingRegistry();
   Set<String> _lastRenderedSlotIds = const <String>{};
   final Set<int> _activeTouchPointers = <int>{};
   bool _touchInteractionActive = false;
@@ -272,6 +280,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     _notebook.removeListener(_syncCrossPageLassoBindings);
     _crossPageLasso.dispose();
     _cullingVersion.dispose();
+    _activeTextBinding.dispose();
     widget.zoomNotifier.removeListener(_onZoomChanged);
     for (final page in _notebook.pages) {
       page.canvasController.inkCache.strokeRasterCache.cancelPendingDebounce();
@@ -378,6 +387,9 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
               onFollowInternalLink: widget.onFollowInternalLink,
               onEditInternalLink: widget.onEditInternalLink,
               onSaveObjectAsElement: widget.onSaveObjectAsElement,
+              onInsertInternalLink: widget.onInsertInternalLink,
+              activeTextBindingNotifier: _activeTextBinding,
+              showTextFloatingToolbar: false,
               activeOverlay: widget.zoomboxController != null && isActive
                   ? ZoomboxOverlay(
                       controller: widget.zoomboxController!,
@@ -512,6 +524,9 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
               onFollowInternalLink: widget.onFollowInternalLink,
               onEditInternalLink: widget.onEditInternalLink,
               onSaveObjectAsElement: widget.onSaveObjectAsElement,
+              onInsertInternalLink: widget.onInsertInternalLink,
+              activeTextBindingNotifier: _activeTextBinding,
+              showTextFloatingToolbar: false,
             );
           } else {
             // Culled page stack rebuilds ONLY when layout changes or pan/zoom
@@ -636,6 +651,45 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                   onEditEquation: widget.onEditEquation,
                   onFollowInternalLink: widget.onFollowInternalLink,
                   onEditInternalLink: widget.onEditInternalLink,
+                ),
+
+              if (widget.selectedObjectId != null && layout.slots.isNotEmpty)
+                Builder(
+                  builder: (_) {
+                    final selId = widget.selectedObjectId!;
+                    PageSlot? textSlot;
+                    if (activeSlot != null &&
+                        activeSlot.page.objectById(selId) is TextPageObject) {
+                      textSlot = activeSlot;
+                    } else {
+                      for (final s in layout.slots) {
+                        if (s.page.objectById(selId) is TextPageObject) {
+                          textSlot = s;
+                          break;
+                        }
+                      }
+                    }
+                    if (textSlot == null) return const SizedBox.shrink();
+                    final slot = textSlot;
+                    return CanvasTextToolbarOverlay(
+                      page: slot.page,
+                      selectedObjectId: selId,
+                      readOnlyMode: toolState.readOnlyMode,
+                      viewportSize: size,
+                      transformListenable: _viewport,
+                      pageRectToViewport: (r) => _viewport.pageRectToViewport(
+                        Rect2D(r.left, r.top, r.right, r.bottom),
+                        slot,
+                      ),
+                      activeBindingListenable: _activeTextBinding,
+                      onSelectObject: (id) => widget.onSelectObject?.call(id),
+                      onClaimPointer: (pointerId) => _inputRouter
+                          .claimObjectPointer(pointerId, pageIndex: slot.index),
+                      onInsertInternalLink: widget.onInsertInternalLink,
+                      onSaveObjectAsElement: widget.onSaveObjectAsElement,
+                      onShowMessage: widget.onShowMessage,
+                    );
+                  },
                 ),
 
               // Interactive Polyline draft floating action pill (zero setState()).

@@ -149,6 +149,7 @@ final class EditorPreferencesStore {
         'showDiagnostics': state.showDiagnostics,
         'language': state.language.name,
         'toolbar': state.toolbarPreferences.toJson(),
+        'textBoxDefaults': state.textBoxDefaults.toJson(),
       };
 
   static EditorToolState fromJson(Map<String, dynamic> json) {
@@ -390,6 +391,7 @@ final class EditorPreferencesStore {
       ),
       language: AppLanguage.fromStorageName(json['language'] as String?),
       toolbarPreferences: ToolbarPreferences.fromJson(json['toolbar']),
+      textBoxDefaults: TextBoxDefaults.fromJson(json['textBoxDefaults']),
     );
   }
 

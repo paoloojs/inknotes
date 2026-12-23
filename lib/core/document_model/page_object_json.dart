@@ -48,7 +48,8 @@ PageObject? _pageObjectFromJson(Map<String, Object?> json) {
       polylinePoints: _parseNormVec2List(json['polylinePoints']),
       polylineClosed: (json['polylineClosed'] as bool?) ?? false,
     ),
-    'text' => TextPageObject(
+    'text' => _parseTextPageObject(
+      json,
       id: id,
       x: x,
       y: y,
@@ -57,13 +58,6 @@ PageObject? _pageObjectFromJson(Map<String, Object?> json) {
       zIndex: zIndex,
       isLocked: isLocked,
       rotationRadians: rotationRadians,
-      text: (json['text'] as String?) ?? '',
-      fontSize: (json['fontSize'] as num?)?.toDouble() ?? 16.0,
-      isBold: (json['isBold'] as bool?) ?? false,
-      isItalic: (json['isItalic'] as bool?) ?? false,
-      align: TextObjectAlign.fromName(json['align'] as String?),
-      colorArgb: (json['colorArgb'] as num?)?.toInt() ?? 0xFF1A1D24,
-      colorFollowsTheme: (json['colorFollowsTheme'] as bool?) ?? true,
     ),
     'image' => ImagePageObject(
       id: id,
@@ -185,4 +179,50 @@ List<Vec2> _parseNormVec2List(Object? raw) {
     }
   }
   return out;
+}
+
+TextPageObject _parseTextPageObject(
+  Map<String, Object?> json, {
+  required String id,
+  required double x,
+  required double y,
+  required double width,
+  required double height,
+  required int zIndex,
+  required bool isLocked,
+  required double rotationRadians,
+}) {
+  final text = (json['text'] as String?) ?? '';
+  final rawSpans = json['spans'];
+  final parsedSpans = <TextStyleSpan>[];
+  if (rawSpans is List) {
+    for (final item in rawSpans) {
+      final span = TextStyleSpan.fromJson(item);
+      if (span != null) parsedSpans.add(span);
+    }
+  }
+  return TextPageObject(
+    id: id,
+    x: x,
+    y: y,
+    width: width,
+    height: height,
+    zIndex: zIndex,
+    isLocked: isLocked,
+    rotationRadians: rotationRadians,
+    text: text,
+    fontSize: (json['fontSize'] as num?)?.toDouble() ?? 16.0,
+    isBold: (json['isBold'] as bool?) ?? false,
+    isItalic: (json['isItalic'] as bool?) ?? false,
+    isUnderline: (json['isUnderline'] as bool?) ?? false,
+    isStrikethrough: (json['isStrikethrough'] as bool?) ?? false,
+    align: TextObjectAlign.fromName(json['align'] as String?),
+    colorArgb: (json['colorArgb'] as num?)?.toInt() ?? 0xFF1A1D24,
+    colorFollowsTheme: (json['colorFollowsTheme'] as bool?) ?? true,
+    highlightColorValue: (json['highlightColorValue'] as num?)?.toInt(),
+    backgroundColorValue: (json['backgroundColorValue'] as num?)?.toInt(),
+    borderColorValue: (json['borderColorValue'] as num?)?.toInt(),
+    fontFamily: TextObjectFontFamily.fromName(json['fontFamily'] as String?),
+    spans: TextSpanOperations.normalize(parsedSpans, text.length),
+  );
 }

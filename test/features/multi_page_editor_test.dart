@@ -666,22 +666,30 @@ void main() {
       await tester.tapAt(const Offset(720, 420));
       await tester.pumpAndSettle();
 
-      // Mini-toolbar should show initial font size 16 and clickable controls.
+      // Floating text bar should show initial font size badge 16.
       expect(find.text('16'), findsOneWidget);
 
-      // Click '+' (Increase font size) -> font size updates to 18 without losing toolbar.
+      // Open Font Size sub-pill & click '+' -> font size updates to 18 without losing toolbar.
+      await tester.tap(find.byTooltip(l10n.textBarFontSizeTooltip));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(l10n.objectFontIncrease));
       await tester.pumpAndSettle();
-      expect(find.text('18'), findsOneWidget);
+      expect(find.text('18'), findsWidgets);
 
-      // Click Bold & Center align -> toolbar remains interactive and open.
+      // Open Format sub-pill -> Bold & Alignment sub-pill -> Center align.
+      await tester.tap(find.byTooltip(l10n.textBarFormatTooltip));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(l10n.objectBold));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(l10n.textBarAlignmentTooltip));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(l10n.objectAlignCenter));
       await tester.pumpAndSettle();
       expect(find.text('18'), findsOneWidget);
 
-      // Click Trash (Delete object) -> removes text box and toolbar.
+      // Open More (•••) -> Click Trash (Delete object) -> removes text box and toolbar.
+      await tester.tap(find.byTooltip(l10n.textBarMoreTooltip));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(l10n.objectDelete));
       await tester.pumpAndSettle();
       expect(find.text('18'), findsNothing);
@@ -985,15 +993,20 @@ void main() {
       expect(tf.style?.color, const Color(0xFF1A1D24));
       expect(tf.focusNode?.hasFocus, isTrue);
 
-      // Type directly into the focused TextField and use mini-toolbar controls.
+      // Type directly into the focused TextField and use floating bar controls.
       await tester.enterText(textFieldFinder, 'Equazione M2');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(l10n.textBarFontSizeTooltip));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(l10n.objectFontIncrease));
       await tester.pumpAndSettle();
-      expect(find.text('18'), findsOneWidget);
+      expect(find.text('18'), findsWidgets);
       expect(find.text('Equazione M2'), findsOneWidget);
+      // Close the font-size sub-pill so the top drag handle is unobstructed.
+      await tester.tap(find.byTooltip(l10n.textBarFontSizeTooltip));
+      await tester.pumpAndSettle();
 
-      // 4. Start dragging via the dedicated drag handle -> mini-toolbar disappears
+      // 4. Start dragging via the dedicated drag handle -> floating bar disappears
       //    while transforming and reappears on release.
       final dragHandleFinder = find.byWidgetPredicate(
         (w) =>
@@ -1005,12 +1018,14 @@ void main() {
       final moveGesture = await tester.startGesture(handleCenter);
       await moveGesture.moveBy(const Offset(35, 25));
       await tester.pump();
-      expect(find.byTooltip(l10n.objectFontIncrease), findsNothing);
+      expect(find.byTooltip(l10n.textBarFontSizeTooltip), findsNothing);
       await moveGesture.up();
       await tester.pumpAndSettle();
-      expect(find.byTooltip(l10n.objectFontIncrease), findsOneWidget);
+      expect(find.byTooltip(l10n.textBarFontSizeTooltip), findsOneWidget);
 
-      // 5. Delete via mini-toolbar, then Undo via toolbar button -> restored!
+      // 5. Delete via More (•••) menu, then Undo via toolbar button -> restored!
+      await tester.tap(find.byTooltip(l10n.textBarMoreTooltip));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(l10n.objectDelete));
       await tester.pumpAndSettle();
       expect(find.text('Equazione M2'), findsNothing);

@@ -4913,6 +4913,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Laser pointer'**
   String get toolbarLaserTooltip;
+
+  /// Tooltip for the font size badge on the floating text formatting bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Font size'**
+  String get textBarFontSizeTooltip;
+
+  /// Tooltip for the BI formatting sub-pill trigger on the floating text bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Text formatting'**
+  String get textBarFormatTooltip;
+
+  /// Tooltip for the Underline toggle on the floating text bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Underline'**
+  String get textBarUnderline;
+
+  /// Tooltip for the Strikethrough toggle on the floating text bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Strikethrough'**
+  String get textBarStrikethrough;
+
+  /// Tooltip for the alignment sub-pill trigger on the floating text bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Text alignment'**
+  String get textBarAlignmentTooltip;
+
+  /// Tooltip for the lists sub-pill trigger on the floating text bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Lists'**
+  String get textBarListsTooltip;
+
+  /// Tooltip for toggling a bulleted list on the floating text bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Bulleted list'**
+  String get textBarListBullet;
+
+  /// Tooltip for toggling a numbered list on the floating text bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Numbered list'**
+  String get textBarListNumbered;
+
+  /// Tooltip for toggling an interactive checklist on the floating text bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Checklist'**
+  String get textBarListChecklist;
+
+  /// Tooltip for the text highlight and box fill/border trigger on the floating text bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Text highlight & box style'**
+  String get textBarHighlightAndBoxTooltip;
+
+  /// Section label for text highlight swatches inside the floating text bar sub-popover.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight'**
+  String get textBarHighlightLabel;
+
+  /// Section label for text box background fill swatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Box fill'**
+  String get textBarBoxBackgroundLabel;
+
+  /// Section label for text box border color swatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Box border'**
+  String get textBarBoxBorderLabel;
+
+  /// Tooltip for clearing a highlight, fill, or border color.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get textBarClearStyle;
+
+  /// Tooltip for the three-dot overflow menu button on the floating text bar.
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get textBarMoreTooltip;
+
+  /// Action label to paste clipboard content without rich text formatting.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste plain text'**
+  String get textBarPastePlainText;
+
+  /// Row label for the Sans / Serif / Mono font family picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Font'**
+  String get textBarFontFamilyLabel;
+
+  /// Label for the Sans-serif font family option.
+  ///
+  /// In en, this message translates to:
+  /// **'Sans'**
+  String get textBarFontSans;
+
+  /// Label for the Serif font family option.
+  ///
+  /// In en, this message translates to:
+  /// **'Serif'**
+  String get textBarFontSerif;
+
+  /// Label for the Monospace font family option.
+  ///
+  /// In en, this message translates to:
+  /// **'Mono'**
+  String get textBarFontMono;
+
+  /// Row label for text indentation controls.
+  ///
+  /// In en, this message translates to:
+  /// **'Indent'**
+  String get textBarIndentLabel;
+
+  /// Tooltip for increasing indentation on selected lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase indent'**
+  String get textBarIndentIncrease;
+
+  /// Tooltip for decreasing indentation on selected lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease indent'**
+  String get textBarIndentDecrease;
+
+  /// Menu action opening the text box background and border style picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Box style'**
+  String get textBarBoxStyleAction;
+
+  /// Menu action to insert an internal page/notebook link from the text bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert internal link'**
+  String get textBarInsertInternalLink;
+
+  /// Menu action saving the current text box style as the default for new text boxes.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as default style'**
+  String get textBarSetDefaultStyle;
+
+  /// Confirmation message shown after saving the default text box style.
+  ///
+  /// In en, this message translates to:
+  /// **'Default text box style saved.'**
+  String get textBarDefaultStyleSavedMessage;
+
+  /// Tooltip for the custom HSV color picker trigger inside text color popovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom color'**
+  String get textBarCustomColorTooltip;
 }
 
 class _AppLocalizationsDelegate

@@ -10,6 +10,7 @@ import 'package:pdfrx/pdfrx.dart' as pdfrx;
 import '../../../../core/document_model/document_model.dart';
 import '../../../editor/rendering/latex_painter.dart';
 import '../../../editor/rendering/paper_template_painter.dart';
+import '../../../../core/widgets/text_box_rich_style_helper.dart';
 import '../../../editor/rendering/shape_object_painter.dart';
 import '../../../editor/rendering/stroke_renderer.dart';
 import 'exportable_page_data.dart';
@@ -282,30 +283,46 @@ abstract final class PdfRasterRenderer {
     TextPageObject textObj,
     bool isDarkBackground,
   ) {
-    if (textObj.text.isEmpty) return;
-    final align = switch (textObj.align) {
-      TextObjectAlign.left => TextAlign.left,
-      TextObjectAlign.center => TextAlign.center,
-      TextObjectAlign.right => TextAlign.right,
-    };
-    final painter = TextPainter(
-      text: TextSpan(
-        text: textObj.text,
-        style: TextStyle(
-          fontSize: textObj.fontSize,
-          fontWeight: textObj.isBold ? FontWeight.w700 : FontWeight.w400,
-          fontStyle: textObj.isItalic ? FontStyle.italic : FontStyle.normal,
-          color: Color(
-            textObj.resolvedColorArgb(isDarkBackground: isDarkBackground),
-          ),
-          height: 1.3,
-        ),
-      ),
-      textAlign: align,
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: math.max(8.0, textObj.width - 12.0));
+    final hasBoxChrome =
+        textObj.backgroundColorValue != null ||
+        textObj.borderColorValue != null;
+    if (textObj.text.isEmpty && !hasBoxChrome) return;
     _withRasterObjectRotation(canvas, textObj, () {
+      final rect = Rect.fromLTWH(
+        textObj.x,
+        textObj.y,
+        textObj.width,
+        textObj.height,
+      );
+      final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
+      if (textObj.backgroundColorValue != null) {
+        canvas.drawRRect(
+          rrect,
+          Paint()..color = Color(textObj.backgroundColorValue!),
+        );
+      }
+      if (textObj.borderColorValue != null) {
+        canvas.drawRRect(
+          rrect,
+          Paint()
+            ..color = Color(textObj.borderColorValue!)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2,
+        );
+      }
+      if (textObj.text.isEmpty) return;
+      final painter = TextPainter(
+        text: TextBoxRichStyleHelper.buildRichTextSpan(
+          textObj,
+          isDarkBackground: isDarkBackground,
+        ),
+        textAlign: TextBoxRichStyleHelper.flutterTextAlign(textObj.align),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: math.max(8.0, textObj.width - 12.0));
+      canvas.save();
+      canvas.clipRRect(rrect);
       painter.paint(canvas, Offset(textObj.x + 6.0, textObj.y + 6.0));
+      canvas.restore();
     });
   }
 

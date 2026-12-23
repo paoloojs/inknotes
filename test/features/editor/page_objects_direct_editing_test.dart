@@ -138,233 +138,252 @@ Stroke _makeTestStroke(String id) => Stroke(
 );
 
 void main() {
-  group('P0-1: Zoom-invariant 44x44 dp handles & out-of-bounds hit-testing', () {
-    test('interactiveHandleHitSizeForZoom and rotateHandleHitSizeForZoom guarantee >= 44 dp across 50%-300%', () {
-      for (final zoom in const <double>[0.5, 0.75, 1.0, 1.5, 2.0, 3.0]) {
-        final handleScreenDp =
-            PageObjectHandleGeometry.interactiveHandleHitSizeForZoom(zoom) *
-            zoom;
-        final rotateScreenDp =
-            PageObjectHandleGeometry.rotateHandleHitSizeForZoom(zoom) * zoom;
-        expect(
-          handleScreenDp,
-          greaterThanOrEqualTo(43.9),
-          reason: 'Resize handle touch area at ${zoom * 100}% must be >= 44dp',
-        );
-        expect(
-          rotateScreenDp,
-          greaterThanOrEqualTo(47.9),
-          reason: 'Rotate handle touch area at ${zoom * 100}% must be >= 48dp',
-        );
-      }
-    });
+  group(
+    'P0-1: Zoom-invariant 44x44 dp handles & out-of-bounds hit-testing',
+    () {
+      test('interactiveHandleHitSizeForZoom and rotateHandleHitSizeForZoom guarantee >= 44 dp across 50%-300%', () {
+        for (final zoom in const <double>[0.5, 0.75, 1.0, 1.5, 2.0, 3.0]) {
+          final handleScreenDp =
+              PageObjectHandleGeometry.interactiveHandleHitSizeForZoom(zoom) *
+              zoom;
+          final rotateScreenDp =
+              PageObjectHandleGeometry.rotateHandleHitSizeForZoom(zoom) * zoom;
+          expect(
+            handleScreenDp,
+            greaterThanOrEqualTo(43.9),
+            reason:
+                'Resize handle touch area at ${zoom * 100}% must be >= 44dp',
+          );
+          expect(
+            rotateScreenDp,
+            greaterThanOrEqualTo(47.9),
+            reason:
+                'Rotate handle touch area at ${zoom * 100}% must be >= 48dp',
+          );
+        }
+      });
 
-    testWidgets(
-      'Post-creation direct editing of Shape, StickyNote, and TextBox hits handles & mini-toolbar outside object bounds without spawning duplicates or switching to Lasso',
-      (tester) async {
-        final env = await _mountEditor(tester);
-        final container = env.container;
-        final canvasState = tester.state<PageCanvasViewState>(
-          find.byType(PageCanvasView),
-        );
-        final page = canvasState.widget.notebookController.currentPage;
+      testWidgets(
+        'Post-creation direct editing of Shape, StickyNote, and TextBox hits handles & mini-toolbar outside object bounds without spawning duplicates or switching to Lasso',
+        (tester) async {
+          final env = await _mountEditor(tester);
+          final container = env.container;
+          final canvasState = tester.state<PageCanvasViewState>(
+            find.byType(PageCanvasView),
+          );
+          final page = canvasState.widget.notebookController.currentPage;
 
-        // 1. Place a Shape via drag-create (Shape tool active) -> immediately selected.
-        container
-            .read(editorToolProvider.notifier)
-            .selectMode(EditorActiveMode.shape);
-        await tester.runAsync(
-          () => container.read(editorToolProvider.notifier).flushSave(),
-        );
-        await tester.pump();
+          // 1. Place a Shape via drag-create (Shape tool active) -> immediately selected.
+          container
+              .read(editorToolProvider.notifier)
+              .selectMode(EditorActiveMode.shape);
+          await tester.runAsync(
+            () => container.read(editorToolProvider.notifier).flushSave(),
+          );
+          await tester.pump();
 
-        final shapeStart = _pageToGlobal(
-          tester,
-          canvasState,
-          const Vec2(140, 180),
-        );
-        await _dragWithDevice(
-          tester,
-          shapeStart,
-          const Offset(120, 90),
-          kind: PointerDeviceKind.mouse,
-          buttons: kPrimaryMouseButton,
-        );
-        await tester.pumpAndSettle();
+          final shapeStart = _pageToGlobal(
+            tester,
+            canvasState,
+            const Vec2(140, 180),
+          );
+          await _dragWithDevice(
+            tester,
+            shapeStart,
+            const Offset(120, 90),
+            kind: PointerDeviceKind.mouse,
+            buttons: kPrimaryMouseButton,
+          );
+          await tester.pumpAndSettle();
 
-        expect(page.objects.whereType<ShapePageObject>().length, 1);
-        final shape = page.objects.whereType<ShapePageObject>().single;
-        expect(
-          find.byKey(Key('shape_floating_toolbar_${shape.id}')),
-          findsOneWidget,
-        );
+          expect(page.objects.whereType<ShapePageObject>().length, 1);
+          final shape = page.objects.whereType<ShapePageObject>().single;
+          expect(
+            find.byKey(Key('shape_floating_toolbar_${shape.id}')),
+            findsOneWidget,
+          );
 
-        // Verify handle hit-box rendered at >= 44 dp touch size (scaled by viewport).
-        final hitBoxFinder = find.byKey(
-          ValueKey('hit_resize_handle_${shape.id}'),
-        );
-        expect(hitBoxFinder, findsOneWidget);
-        final hitBoxRect = tester.getRect(hitBoxFinder);
-        expect(hitBoxRect.width, greaterThanOrEqualTo(43.5));
-        expect(hitBoxRect.height, greaterThanOrEqualTo(43.5));
+          // Verify handle hit-box rendered at >= 44 dp touch size (scaled by viewport).
+          final hitBoxFinder = find.byKey(
+            ValueKey('hit_resize_handle_${shape.id}'),
+          );
+          expect(hitBoxFinder, findsOneWidget);
+          final hitBoxRect = tester.getRect(hitBoxFinder);
+          expect(hitBoxRect.width, greaterThanOrEqualTo(43.5));
+          expect(hitBoxRect.height, greaterThanOrEqualTo(43.5));
 
-        // Drag rotation handle (located OUTSIDE the shape bounding rect) without switching to Lasso.
-        final rotHandleFinder = find.byKey(
-          ValueKey('rotate_handle_${shape.id}'),
-        );
-        expect(rotHandleFinder, findsOneWidget);
-        final shapeRect = tester.getRect(
-          find.byKey(ValueKey('obj_${shape.id}')),
-        );
-        final rotCenter = tester.getCenter(rotHandleFinder);
-        expect(
-          shapeRect.contains(rotCenter),
-          isFalse,
-          reason: 'Rotation handle must lie outside the object bounding box',
-        );
+          // Drag rotation handle (located OUTSIDE the shape bounding rect) without switching to Lasso.
+          final rotHandleFinder = find.byKey(
+            ValueKey('rotate_handle_${shape.id}'),
+          );
+          expect(rotHandleFinder, findsOneWidget);
+          final shapeRect = tester.getRect(
+            find.byKey(ValueKey('obj_${shape.id}')),
+          );
+          final rotCenter = tester.getCenter(rotHandleFinder);
+          expect(
+            shapeRect.contains(rotCenter),
+            isFalse,
+            reason: 'Rotation handle must lie outside the object bounding box',
+          );
 
-        await _dragWithDevice(
-          tester,
-          rotCenter,
-          const Offset(80, -50),
-          kind: PointerDeviceKind.stylus,
-        );
-        await tester.pumpAndSettle();
-        expect(page.objects.whereType<ShapePageObject>().length, 1);
-        expect(
-          page.objectById(shape.id)!.rotationRadians.abs(),
-          greaterThan(0.2),
-        );
+          await _dragWithDevice(
+            tester,
+            rotCenter,
+            const Offset(80, -50),
+            kind: PointerDeviceKind.stylus,
+          );
+          await tester.pumpAndSettle();
+          expect(page.objects.whereType<ShapePageObject>().length, 1);
+          expect(
+            page.objectById(shape.id)!.rotationRadians.abs(),
+            greaterThan(0.2),
+          );
 
-        // Drag right-edge side resize handle -> widens shape without spawning a 2nd shape.
-        final rightHandle = find.byKey(ValueKey('resize_handle_r_${shape.id}'));
-        expect(rightHandle, findsOneWidget);
-        final widthBeforeSideDrag = page.objectById(shape.id)!.width;
-        await _dragWithDevice(
-          tester,
-          tester.getCenter(rightHandle),
-          const Offset(40, 0),
-          kind: PointerDeviceKind.stylus,
-        );
-        await tester.pumpAndSettle();
-        expect(page.objects.whereType<ShapePageObject>().length, 1);
-        expect(
-          page.objectById(shape.id)!.width,
-          isNot(closeTo(widthBeforeSideDrag, 1.0)),
-        );
+          // Drag right-edge side resize handle -> widens shape without spawning a 2nd shape.
+          final rightHandle = find.byKey(
+            ValueKey('resize_handle_r_${shape.id}'),
+          );
+          expect(rightHandle, findsOneWidget);
+          final widthBeforeSideDrag = page.objectById(shape.id)!.width;
+          await _dragWithDevice(
+            tester,
+            tester.getCenter(rightHandle),
+            const Offset(40, 0),
+            kind: PointerDeviceKind.stylus,
+          );
+          await tester.pumpAndSettle();
+          expect(page.objects.whereType<ShapePageObject>().length, 1);
+          expect(
+            page.objectById(shape.id)!.width,
+            isNot(closeTo(widthBeforeSideDrag, 1.0)),
+          );
 
-        // 2. Place a StickyNote via tap-spawn (StickyNote tool active) -> immediately selected & editable.
-        container
-            .read(editorToolProvider.notifier)
-            .selectMode(EditorActiveMode.stickyNote);
-        await tester.runAsync(
-          () => container.read(editorToolProvider.notifier).flushSave(),
-        );
-        await tester.pump();
+          // 2. Place a StickyNote via tap-spawn (StickyNote tool active) -> immediately selected & editable.
+          container
+              .read(editorToolProvider.notifier)
+              .selectMode(EditorActiveMode.stickyNote);
+          await tester.runAsync(
+            () => container.read(editorToolProvider.notifier).flushSave(),
+          );
+          await tester.pump();
 
-        await _tapWithDevice(
-          tester,
-          _pageToGlobal(tester, canvasState, const Vec2(400, 320)),
-          kind: PointerDeviceKind.stylus,
-        );
-        await tester.pumpAndSettle();
+          await _tapWithDevice(
+            tester,
+            _pageToGlobal(tester, canvasState, const Vec2(400, 320)),
+            kind: PointerDeviceKind.stylus,
+          );
+          await tester.pumpAndSettle();
 
-        expect(page.objects.whereType<StickyNotePageObject>().length, 1);
-        final sticky = page.objects.whereType<StickyNotePageObject>().single;
-        expect(
-          find.byKey(ValueKey('object_mini_toolbar_${sticky.id}')),
-          findsOneWidget,
-        );
+          expect(page.objects.whereType<StickyNotePageObject>().length, 1);
+          final sticky = page.objects.whereType<StickyNotePageObject>().single;
+          expect(
+            find.byKey(ValueKey('object_mini_toolbar_${sticky.id}')),
+            findsOneWidget,
+          );
 
-        // Tap StickyNote color swatch on mini-toolbar (outside sticky rect) -> changes color, no 2nd sticky!
-        final blueSwatch = find.byKey(
-          ValueKey('sticky_color_${StickyNoteColor.blue.name}_${sticky.id}'),
-        );
-        expect(blueSwatch, findsOneWidget);
-        await _tapWithDevice(
-          tester,
-          tester.getCenter(blueSwatch),
-          kind: PointerDeviceKind.stylus,
-        );
-        await tester.pumpAndSettle();
-        expect(page.objects.whereType<StickyNotePageObject>().length, 1);
-        expect(
-          (page.objectById(sticky.id)! as StickyNotePageObject).noteColor,
-          StickyNoteColor.blue,
-        );
+          // Tap StickyNote color swatch on mini-toolbar (outside sticky rect) -> changes color, no 2nd sticky!
+          final blueSwatch = find.byKey(
+            ValueKey('sticky_color_${StickyNoteColor.blue.name}_${sticky.id}'),
+          );
+          expect(blueSwatch, findsOneWidget);
+          await _tapWithDevice(
+            tester,
+            tester.getCenter(blueSwatch),
+            kind: PointerDeviceKind.stylus,
+          );
+          await tester.pumpAndSettle();
+          expect(page.objects.whereType<StickyNotePageObject>().length, 1);
+          expect(
+            (page.objectById(sticky.id)! as StickyNotePageObject).noteColor,
+            StickyNoteColor.blue,
+          );
 
-        // Drag StickyNote rotation handle -> rotates without creating a 2nd sticky.
-        await _dragWithDevice(
-          tester,
-          tester.getCenter(find.byKey(ValueKey('rotate_handle_${sticky.id}'))),
-          const Offset(70, -40),
-          kind: PointerDeviceKind.stylus,
-        );
-        await tester.pumpAndSettle();
-        expect(page.objects.whereType<StickyNotePageObject>().length, 1);
-        expect(
-          page.objectById(sticky.id)!.rotationRadians.abs(),
-          greaterThan(0.15),
-        );
+          // Drag StickyNote rotation handle -> rotates without creating a 2nd sticky.
+          await _dragWithDevice(
+            tester,
+            tester.getCenter(
+              find.byKey(ValueKey('rotate_handle_${sticky.id}')),
+            ),
+            const Offset(70, -40),
+            kind: PointerDeviceKind.stylus,
+          );
+          await tester.pumpAndSettle();
+          expect(page.objects.whereType<StickyNotePageObject>().length, 1);
+          expect(
+            page.objectById(sticky.id)!.rotationRadians.abs(),
+            greaterThan(0.15),
+          );
 
-        // 3. Place a TextBox via tap-spawn -> immediately selected, mini-toolbar & handles work.
-        container
-            .read(editorToolProvider.notifier)
-            .selectMode(EditorActiveMode.textBox);
-        await tester.runAsync(
-          () => container.read(editorToolProvider.notifier).flushSave(),
-        );
-        await tester.pump();
+          // 3. Place a TextBox via tap-spawn -> immediately selected, mini-toolbar & handles work.
+          container
+              .read(editorToolProvider.notifier)
+              .selectMode(EditorActiveMode.textBox);
+          await tester.runAsync(
+            () => container.read(editorToolProvider.notifier).flushSave(),
+          );
+          await tester.pump();
 
-        await _tapWithDevice(
-          tester,
-          _pageToGlobal(tester, canvasState, const Vec2(140, 520)),
-          kind: PointerDeviceKind.stylus,
-        );
-        await tester.pumpAndSettle();
+          await _tapWithDevice(
+            tester,
+            _pageToGlobal(tester, canvasState, const Vec2(140, 520)),
+            kind: PointerDeviceKind.stylus,
+          );
+          await tester.pumpAndSettle();
 
-        expect(page.objects.whereType<TextPageObject>().length, 1);
-        final textBox = page.objects.whereType<TextPageObject>().single;
-        expect(
-          find.byKey(ValueKey('object_mini_toolbar_${textBox.id}')),
-          findsOneWidget,
-        );
+          expect(page.objects.whereType<TextPageObject>().length, 1);
+          final textBox = page.objects.whereType<TextPageObject>().single;
+          expect(
+            find.byKey(ValueKey('object_mini_toolbar_${textBox.id}')),
+            findsOneWidget,
+          );
 
-        // Drag bottom-right resize handle on TextBox -> resizes cleanly, no duplicate spawned.
-        final textWBefore = page.objectById(textBox.id)!.width;
-        await _dragWithDevice(
-          tester,
-          tester.getCenter(find.byKey(ValueKey('resize_handle_${textBox.id}'))),
-          const Offset(36, 20),
-          kind: PointerDeviceKind.stylus,
-        );
-        await tester.pumpAndSettle();
-        expect(page.objects.whereType<TextPageObject>().length, 1);
-        expect(
-          page.objectById(textBox.id)!.width,
-          greaterThan(textWBefore + 15),
-        );
+          // Drag bottom-right resize handle on TextBox -> resizes cleanly, no duplicate spawned.
+          final textWBefore = page.objectById(textBox.id)!.width;
+          await _dragWithDevice(
+            tester,
+            tester.getCenter(
+              find.byKey(ValueKey('resize_handle_${textBox.id}')),
+            ),
+            const Offset(36, 20),
+            kind: PointerDeviceKind.stylus,
+          );
+          await tester.pumpAndSettle();
+          expect(page.objects.whereType<TextPageObject>().length, 1);
+          expect(
+            page.objectById(textBox.id)!.width,
+            greaterThan(textWBefore + 15),
+          );
 
-        // Duplicate & Z-order buttons on ObjectMiniToolbar work with Undo/Redo.
-        await _tapWithDevice(
-          tester,
-          tester.getCenter(
-            find.byKey(ValueKey('object_duplicate_btn_${textBox.id}')),
-          ),
-          kind: PointerDeviceKind.stylus,
-        );
-        await tester.pumpAndSettle();
-        expect(page.objects.whereType<TextPageObject>().length, 2);
+          // Duplicate button inside More (`•••`) menu on TextFloatingToolbar works with Undo/Redo.
+          await _tapWithDevice(
+            tester,
+            tester.getCenter(
+              find.byKey(ValueKey('text_bar_more_btn_${textBox.id}')),
+            ),
+            kind: PointerDeviceKind.stylus,
+          );
+          await tester.pumpAndSettle();
+          await _tapWithDevice(
+            tester,
+            tester.getCenter(
+              find.byKey(ValueKey('object_duplicate_btn_${textBox.id}')),
+            ),
+            kind: PointerDeviceKind.stylus,
+          );
+          await tester.pumpAndSettle();
+          expect(page.objects.whereType<TextPageObject>().length, 2);
 
-        page.canvasController.undo();
-        await tester.pumpAndSettle();
-        expect(page.objects.whereType<TextPageObject>().length, 1);
+          page.canvasController.undo();
+          await tester.pumpAndSettle();
+          expect(page.objects.whereType<TextPageObject>().length, 1);
 
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump(const Duration(milliseconds: 50));
-      },
-    );
-  });
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(milliseconds: 50));
+        },
+      );
+    },
+  );
 
   group(
     'P0-2: Priority pointer claiming, re-selection & empty-space deselect',
@@ -744,10 +763,13 @@ void main() {
             PageObjectsLayer.tapRegionGroupIdFor(textObj.id),
           );
 
-          // Tap Bold, Font+, Align Center, and Text Color -> focus NEVER drops & toolbar stays mounted!
+          // Tap Format -> Bold, Font Size -> +, Align -> Center, and Text Color -> focus NEVER drops & toolbar stays mounted!
           for (final key in <ValueKey<String>>[
+            const ValueKey('text_bar_format_btn_txt_focus_1'),
             const ValueKey('object_bold_btn_txt_focus_1'),
+            const ValueKey('text_bar_font_size_btn_txt_focus_1'),
             const ValueKey('object_font_inc_txt_focus_1'),
+            const ValueKey('text_bar_align_btn_txt_focus_1'),
             const ValueKey('object_align_center_txt_focus_1'),
             const ValueKey('object_text_color_btn_txt_focus_1'),
           ]) {
