@@ -1,7 +1,7 @@
 # InkNotes
 
 [![CI](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml/badge.svg)](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/Release-v0.9.8-2563EB)](https://github.com/paoloojs/inknotes/releases/tag/v0.9.8)
+[![Version](https://img.shields.io/badge/Release-v0.9.9-2563EB)](https://github.com/paoloojs/inknotes/releases/tag/v0.9.9)
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Platforms](https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Android%20arm64%20%7C%20Linux%20x64%20%7C%20macOS-475569)](#platform-support)
@@ -58,7 +58,7 @@ winget install paoloojs.InkNotes
 
 ## Features
 
-Implemented through **Milestone M20 (`v0.9.8`)** (see [ROADMAP.md](ROADMAP.md) for the full M1–M20 plan and [CHANGELOG.md](CHANGELOG.md) for `v0.9.2`–`v0.9.8` hardening, `INK1` v4 timestamps, `SecureCredentialStore`, concurrent sync integrity, Phase 0–2 quality/E2E/hardware readiness & modular decomposition, and responsive narrow-viewport UI):
+Implemented through **Milestone M20 (`v0.9.9`)** (see [ROADMAP.md](ROADMAP.md) for the full M1–M20 plan and `v0.9.9` → `v2.0` roadmap, and [CHANGELOG.md](CHANGELOG.md) for `v0.9.2`–`v0.9.9` hardening, `MPL-2.0` + `DCO 1.1` governance, direct object editing & Lasso parity, compact responsive toolbar, and auto-grow rich text boxes):
 
 - **Pure-Dart Ink Engine & Zoom Performance (`core/ink_engine` + `PageStrokeCache`)**
   - 4 calibrated writing instruments (**Fountain Pen**, **Ballpoint**, **Brush Pen**, **Pencil**) across **3 independent Quick Pen Slots (`1`/`2`/`3`)**, plus translucent **Highlighter** rendered beneath pen ink with zero lift-off jump.
@@ -233,7 +233,7 @@ flutter build apk --release --target-platform android-arm64
 - [**docs/RELEASING.md**](docs/RELEASING.md) — Release checklist, version-bump files, GitHub Actions secrets, packaging, and artifact verification guide.
 - [**docs/DEVICE_MATRIX.md**](docs/DEVICE_MATRIX.md) — Hardware & stylus compatibility matrix (Samsung S Pen, Lenovo, Surface, Xiaomi, Linux/Wacom, experimental macOS status) and `1.0.0-rc.1` tester checklist.
 - [**docs/LATENCY_BASELINE.md**](docs/LATENCY_BASELINE.md) — Reproducible pen-to-frame software latency harness (`StylusLatencyTracker`), Windows baseline metrics, and standardized 240 fps camera protocol.
-- [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M20 through `v0.9.8`) and upcoming `v1.0.0` stabilization & distribution polish.
+- [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M20 through `v0.9.9`) and upcoming `v1.0.0` → `v2.0` stabilization, features, and distribution polish.
 - [**CHANGELOG.md**](CHANGELOG.md) — Release history and notable changes in *Keep a Changelog* format.
 - [**PRIVACY.md**](PRIVACY.md) — Offline-first, zero-telemetry privacy policy and Google Drive opt-in OAuth scope disclosure.
 - [**CONTRIBUTING.md**](CONTRIBUTING.md) — Onboarding map, development workflow, benchmarks, code generation, and `.arb` translation guide.

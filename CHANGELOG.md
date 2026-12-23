@@ -7,8 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.9] - 2026-12-23
+
+### Added
+- **Compact Responsive Toolbar (P0):** Introduced an icon-first responsive editor toolbar with zero overflow across Portrait and Landscape viewports (`< 480`, `480–779`, `780–999`, `>= 1000 dp`), hover/long-press-only tooltips, 3 adaptive Pen slots, an *Insert & STEM* hub, a sticky *Sheet & Study* hub, a complete `•••` overflow menu, a floating `Undo / Redo` pill, an adaptive page indicator, and backwards-compatible `ToolbarPreferences`.
+- **Auto-Grow Rich Text Box & Floating Formatting Bar:** Added backwards-compatible additive rich-text fields and per-selection `spans` on `TextPageObject`, a pure-Flutter `RichTextEditingController`, a keyboard-anchored floating formatting bar, smart lists (`• `, `1. `, `☐ `) with undoable interactive checklists, vertical auto-grow, automatic cleanup of newly created empty boxes on blur, persistent `TextBoxDefaults`, and vector/raster PDF export parity (`pdf_text_object_renderer.dart`).
+
 ### Changed
-- **License & Governance Transition (MPL-2.0 + DCO 1.1):** Transitioned the project license from GPLv3 to the **Mozilla Public License 2.0 (MPL-2.0)** for all development after `v0.9.8` (releases up to `v0.9.8` remain licensed under GPLv3 for recipients), adopted the **Developer Certificate of Origin (DCO 1.1)** with an automated `dco-check` CI job on pull requests, and added repository governance files (`CODEOWNERS`, `SUPPORT.md`, `NOTICE`, and `TRADEMARK.md`).
+- **Licensing & Governance (MPL-2.0 + DCO 1.1):** Transitioned the project license from GPLv3 to the **Mozilla Public License 2.0 (MPL-2.0)** for all development after `v0.9.8` (releases up to `v0.9.8` remain licensed under GPLv3 for recipients), adopted the **Developer Certificate of Origin (DCO 1.1)** with an automated `dco-check` CI job on pull requests, added `SPDX-License-Identifier` headers with `REUSE.toml`, automated SPDX header checks in CI, and `.git-blame-ignore-revs`, plus repository governance files (`CODEOWNERS`, `NOTICE`, `TRADEMARK.md`, and `SUPPORT.md`).
+- **Roadmap (`ROADMAP.md`):** Updated the forward release roadmap (`v0.9.9` → `v2.0`) and marked `v0.9.9` as completed.
+
+### Fixed
+- **Direct Object Editing & Lasso Parity (P0):** Lifted resize (`>= 44×44 dp`) and rotation (`>= 48×48 dp`) handles and object overlays to `PageObjectsLayer` for out-of-bounds hit-testing, prioritized pointer claiming in `InputRouter` and `TwoPageSpreadInputRouter`, unified `TapRegion` / `StylusTapTarget` focus handling, enforced toolbar mutual exclusion with the Lasso (unified toolbar when selecting 1 single object and 0 strokes), and restored full style and z-order editing parity on already-placed shapes.
 
 ## [0.9.8] - 2026-12-22
 
@@ -412,7 +422,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.8...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.9...HEAD
+[0.9.9]: https://github.com/paoloojs/inknotes/compare/v0.9.8...v0.9.9
 [0.9.8]: https://github.com/paoloojs/inknotes/compare/v0.9.7...v0.9.8
 [0.9.7]: https://github.com/paoloojs/inknotes/compare/v0.9.6...v0.9.7
 [0.9.6]: https://github.com/paoloojs/inknotes/compare/v0.9.5...v0.9.6

@@ -1,6 +1,6 @@
 # InkNotes Roadmap
 
-**Goal:** Build **InkNotes** into a fast, rock-solid, offline-first handwritten note-taking and PDF annotation app for **Windows, Android, Linux, and macOS**, tailored to engineering and STEM workflows through **20 focused, verifiable milestones**.
+**Goal:** Build **InkNotes** into a fast, rock-solid, offline-first handwritten note-taking and PDF annotation app for **Windows, Android, Linux, and macOS**, tailored to engineering and STEM workflows across **20 completed foundation milestones (M1–M20)** and the **`v0.9.9` → `v2.0`** release roadmap.
 
 ---
 
@@ -196,13 +196,13 @@
 
 ---
 
-## Next / Planned (Post-`v0.9.8` → `v2.0`)
+## Next / Planned (Post-`v0.9.9` → `v2.0`)
 
-*(Phase 0 quality/CI guardrails, Phase 1 sync/storage/E2E/latency/device-matrix hardening, and Phase 2 14-module architectural decomposition were completed across `v0.9.2`–`v0.9.8` — see [CHANGELOG.md](CHANGELOG.md) for full release notes.)*
+*(Phase 0 quality/CI guardrails, Phase 1 sync/storage/E2E/latency/device-matrix hardening, Phase 2 14-module architectural decomposition, and the `v0.9.9` governance/UX milestone were completed across `v0.9.2`–`v0.9.9` — see [CHANGELOG.md](CHANGELOG.md) for full release notes.)*
 
 | Release | Focus | Status |
 | :---: | :--- | :---: |
-| **`v0.9.9`** | Governance (`MPL-2.0` + `DCO 1.1`), Tablet P0 Direct-Editing Fixes, Responsive Toolbar & Rich Text Box | In Progress |
+| **`v0.9.9`** | Governance (`MPL-2.0` + `DCO 1.1`), Tablet P0 Direct-Editing Fixes, Responsive Toolbar & Rich Text Box | Completed |
 | **`v1.0.0`** | Stabilization, High-Impact Quick Wins, Authenticode/SBOM/SLSA Signing & Distribution | Planned |
 | **`v1.1`** | Lossless Incremental PDF Engine, PDF Text Selection, Tiled Cache, Tilt/Ink Physics & Multi-Document Workspace | Planned |
 | **`v1.2`** | Cross-Notebook `FTS5` Search, Command Palette, Element-Level 3-Way Sync (`INK1` v5) & Interoperability | Planned |
@@ -211,8 +211,8 @@
 
 ---
 
-### `v0.9.9` — Governance, Tablet P0 Fixes & Responsive UX *(In Progress)*
-- **Licensing & Governance *(Completed)*:**
+### `v0.9.9` — Governance, Tablet P0 Fixes & Responsive UX *(Completed)*
+- **Licensing & Governance:**
   - Transitioned project license to **MPL-2.0** with **DCO 1.1** sign-off enforcement in CI, SPDX license headers (`REUSE.toml` + CI check), `.git-blame-ignore-revs`, `CODEOWNERS`, `NOTICE`, `TRADEMARK.md`, and `SUPPORT.md`.
 - **P0 Direct Post-Creation Editing & Lasso Toolbar Mutual Exclusion:**
   - Move object mini-toolbars and resize/rotation handles up to `PageObjectsLayer` (full-page coordinate space with `>= 44×44 dp` touch hit targets) to eliminate out-of-bounds `Stack` hit-test clipping on Shapes, Sticky Notes, and Text Boxes.

@@ -47,9 +47,9 @@ RepoType: git
 Repo: https://github.com/paoloojs/inknotes.git
 
 Builds:
-  - versionName: 0.9.8
-    versionCode: 22
-    commit: v0.9.8
+  - versionName: 0.9.9
+    versionCode: 23
+    commit: v0.9.9
     output: build/app/outputs/flutter-apk/app-release.apk
     srclibs:
       - flutter@3.50.1
@@ -62,5 +62,5 @@ Builds:
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 0.9.8
-CurrentVersionCode: 22
+CurrentVersion: 0.9.9
+CurrentVersionCode: 23
