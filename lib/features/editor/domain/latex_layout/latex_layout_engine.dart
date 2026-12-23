@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Backend-agnostic pure-Dart mathematical layout engine shared by InkNotes'
 /// Flutter Canvas painter (`LatexCanvasRenderer`) and vector PDF exporter
 /// (`PdfLatexRenderer`).

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import '../../../../core/ink_engine/ink_engine.dart';
 import '../../domain/editor_tool_state.dart';
 import '../canvas_host.dart';

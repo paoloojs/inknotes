@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Symbol registries, command lookup tables, STEM quick-insert chips, and
 /// operator/limit classification helpers for the pure-Dart LaTeX domain.
 library;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import 'package:path/path.dart' as p;
 
 import '../../../../core/document_model/document_model.dart';

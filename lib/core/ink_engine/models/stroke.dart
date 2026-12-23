@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import 'geometry.dart';
 import 'stroke_point.dart';
 import 'stroke_style.dart';

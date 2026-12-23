@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// WinAnsi / Latin-1 fallback sanitizer for Type-1 PDF fonts (`Times`,
 /// `Helvetica`) used by vector PDF export when TrueType math font glyphs are
 /// unavailable.

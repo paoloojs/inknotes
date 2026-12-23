@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Pure-Dart AST-to-plain-text flattener for LaTeX expressions.
 library;
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 // ignore_for_file: avoid_print
 
 import 'dart:math' as math;

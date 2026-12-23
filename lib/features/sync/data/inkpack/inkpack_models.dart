@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Exception thrown when exporting or importing an `.inkpack` archive fails
 /// validation, integrity verification, or filesystem I/O.
 final class InkpackException implements Exception {

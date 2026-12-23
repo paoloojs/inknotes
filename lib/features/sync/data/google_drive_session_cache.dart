@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Per-sync-session `normalizedPath -> fileId` cache for
 /// `GoogleDriveSyncProvider`.
 ///

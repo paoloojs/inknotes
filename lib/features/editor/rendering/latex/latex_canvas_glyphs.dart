@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Flutter `Canvas` glyph measurer and vector drawing helpers (stretchy
 /// delimiters, mathematical over-accents, and radical outlines) used by
 /// [LatexCanvasRenderer].

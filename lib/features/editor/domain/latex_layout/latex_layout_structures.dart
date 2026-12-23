@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Pure-Dart structural mathematical layout builders (fractions, radicals,
 /// matrices/cases, binomials, stretchy delimiters, and over-accents).
 ///

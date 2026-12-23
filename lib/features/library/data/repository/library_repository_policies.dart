@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import '../../../sync/domain/notebook_tombstone.dart';
 import '../../domain/folder.dart';
 import '../../domain/notebook.dart';

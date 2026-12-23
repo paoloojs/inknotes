@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Pure-Dart recursive-descent LaTeX parser, immutable AST, symbol catalog,
 /// STEM quick-insert chips, and plain-text flattener.
 ///

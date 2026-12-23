@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import 'package:material_ui/material_ui.dart';
 
 /// Circular conic-gradient rainbow wheel button for opening the HSV color picker.

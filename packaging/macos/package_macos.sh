@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 InkNotes Contributors
 # Packages a macOS release build of InkNotes into:
 #   - dist/InkNotes-<version>-macos.dmg
 #   - dist/SHA256SUMS-macos.txt

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Pure-vector `PdfGraphics` drawing primitives for stretchy delimiters,
 /// mathematical over-accents, and radical hooks/overbars driven by shared
 /// [LatexLayoutBox] geometry.

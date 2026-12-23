@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Immutable AST models for InkNotes' pure-Dart LaTeX engine.
 ///
 /// Zero Flutter UI imports by design so AST nodes can be shared directly across

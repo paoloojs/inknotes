@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Pure-Dart helpers for interpreting structured page conflict metadata
 /// (`PageSidecarData.isConflictCopy` / `conflictSourcePageIndex`) while staying
 /// backwards-compatible with legacy `v0.9.5` sidecars that prefixed

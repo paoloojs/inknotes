@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;

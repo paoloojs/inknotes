@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 part of 'page_object.dart';
 
 Vec2 _rotateShapePoint(ShapePageObject shape, Vec2 p) {

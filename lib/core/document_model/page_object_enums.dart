@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Preset geometric shapes (12 2D + 9 3D STEM + parametric STEM) available in the Shapes tool.
 enum PresetShapeKind {
   // --- Page 1: 12 2D shapes ---

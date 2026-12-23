@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 InkNotes Contributors
 # Runs InkNotes local verification gates (Fast Gate by default, Full Gate with --full).
 # Matches the Two-Tier Verification Gates defined in AGENTS.md.
 

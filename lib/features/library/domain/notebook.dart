@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import '../../editor/domain/editor_tool_state.dart';
 
 /// Document kind stored in Drift (`notebookType` column) so future infinite
