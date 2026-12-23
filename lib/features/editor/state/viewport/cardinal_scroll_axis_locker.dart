@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import 'package:material_ui/material_ui.dart';
 
 /// Dominant cardinal axis locked during a single pan gesture when

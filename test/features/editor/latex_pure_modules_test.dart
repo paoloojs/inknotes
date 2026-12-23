@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ink_notes/features/editor/domain/latex/latex_parser.dart';
 import 'package:ink_notes/features/editor/domain/latex/latex_plain_text.dart';

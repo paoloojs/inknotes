@@ -148,6 +148,9 @@ jobs:
       - name: Verify docs, schema, and l10n sync
         run: dart run tool/check_docs_sync.dart
 
+      - name: Verify SPDX license headers
+        run: dart run tool/check_spdx_headers.dart
+
       - name: Check Dart formatting
         run: dart format --output=none --set-exit-if-changed lib test tool integration_test
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Built-in vector paper background templates (extended set).
 enum PaperTemplate {
   dotted,

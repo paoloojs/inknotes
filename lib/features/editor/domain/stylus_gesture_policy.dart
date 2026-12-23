@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 // Pure-Dart stylus gesture policies, palm-cooldown tracking, and multi-finger
 // tap recognition for the editor (zero Flutter UI dependencies).
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Page presentation layout mode for standard multi-page notebooks.
 ///
 /// Infinite whiteboards always resolve to [EditorPageLayoutMode.singlePage]

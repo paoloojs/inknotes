@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 InkNotes Contributors
 <#
 .SYNOPSIS
     Runs InkNotes local verification gates (Fast Gate by default, Full Gate with -Full).

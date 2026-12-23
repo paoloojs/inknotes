@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import 'dart:typed_data';
 
 import '../google_drive_oauth_client.dart';

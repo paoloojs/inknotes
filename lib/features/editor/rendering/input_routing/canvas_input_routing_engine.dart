@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 

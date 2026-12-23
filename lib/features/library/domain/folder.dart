@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Domain entity for a nested folder in the local library.
 final class Folder {
   const Folder({

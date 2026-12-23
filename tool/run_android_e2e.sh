@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 InkNotes Contributors
 set -euo pipefail
 
 DEVICE_ID="emulator-5554"

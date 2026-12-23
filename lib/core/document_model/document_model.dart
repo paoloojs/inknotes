@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Pure-Dart shared document models (`PageObject`, `PageSidecarData`,
 /// `PageConflictMetadata`, `PageStyle`, and parametric STEM shape geometry).
 ///

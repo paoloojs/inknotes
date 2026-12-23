@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import 'notebook_manifest.dart';
 
 /// Result of checking whether the current InkNotes client can safely read and

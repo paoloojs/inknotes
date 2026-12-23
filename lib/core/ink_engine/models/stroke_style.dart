@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Supported drawing ink tools in the pure engine.
 ///
 /// Enum order is persisted in `.ink` binary files: always append new tool types

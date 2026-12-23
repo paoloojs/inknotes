@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Thrown when a serialized InkNotes payload (such as an `INK1` `.ink` file or
 /// a sync manifest) declares a format/reader version newer than this app build
 /// supports.

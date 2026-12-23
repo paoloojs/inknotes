@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import '../ink_engine/ink_engine.dart';
 
 /// Quadrant layout for `PresetShapeKind.cartesianAxes`.

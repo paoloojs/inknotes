@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 InkNotes Contributors
 # Packages a Linux x64 release build of InkNotes into:
 #   - dist/InkNotes-<version>-linux-x64.tar.gz
 #   - dist/InkNotes-<version>-linux-x64.AppImage

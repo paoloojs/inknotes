@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import 'package:integration_test/integration_test.dart';
 
 import 'e2e_intent_and_sync_test.dart';

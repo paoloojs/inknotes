@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import 'dart:math' as math;
 
 /// Immutable 2D vector / point in logical page coordinates.

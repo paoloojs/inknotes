@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 /// Compatibility barrel re-exporting shared page objects, sidecar data, and
 /// parametric STEM shape geometry from `lib/core/document_model/`.
 ///

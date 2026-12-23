@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 import '../../editor/domain/editor_tool_state.dart';
 
 /// Domain entity representing a persisted page row inside a [Notebook].

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 part of 'page_object.dart';
 
 final class ImagePageObject extends PageObject {
