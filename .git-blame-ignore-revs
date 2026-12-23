@@ -1,2 +1,5 @@
 # Global dart format pass (Phase 0)
 3e45db5814359f0df1e32106332ae1582780bca9
+
+# Add SPDX license headers to manual sources (PR 1B)
+35a6e5ad1ee6a38f81a5fa166d8011402078ecf3

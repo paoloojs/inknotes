@@ -196,18 +196,116 @@
 
 ---
 
-## Next / Planned (Post-`v0.9.8` → `v1.0.0`)
+## Next / Planned (Post-`v0.9.8` → `v2.0`)
 
-### `v1.0.0` Stabilization & Distribution Polish *(Planned)*
-- **Goal:** Finalize SignPath Foundation Windows Authenticode signing, complete Google OAuth verification (leveraging [PRIVACY.md](PRIVACY.md)), expand Linux/macOS packaging & tablet stylus validation, and run end-to-end reliability testing across all sync providers and large multi-hundred-page PDFs. *(Phase 1 completed in `v0.9.7` and Phase 2 modular decomposition completed in `v0.9.8` — see [CHANGELOG.md](CHANGELOG.md) for the `v0.9.2`–`v0.9.8` releases covering Linux/macOS packaging & desktop icons, `INK1` v4 timestamps, `SecureCredentialStore`, golden visual regression tests, Phase 0 quality/CI guardrails, sync/storage/compat integrity, the 4-flow `integration_test/` E2E suite with Android KVM CI & Kotlin JUnit, stylus latency baseline harness, hardware device matrix, narrow-viewport responsive UI, and the 14-module Phase 2 architectural modularization.)*
+*(Phase 0 quality/CI guardrails, Phase 1 sync/storage/E2E/latency/device-matrix hardening, and Phase 2 14-module architectural decomposition were completed across `v0.9.2`–`v0.9.8` — see [CHANGELOG.md](CHANGELOG.md) for full release notes.)*
+
+| Release | Focus | Status |
+| :---: | :--- | :---: |
+| **`v0.9.9`** | Governance (`MPL-2.0` + `DCO 1.1`), Tablet P0 Direct-Editing Fixes, Responsive Toolbar & Rich Text Box | In Progress |
+| **`v1.0.0`** | Stabilization, High-Impact Quick Wins, Authenticode/SBOM/SLSA Signing & Distribution | Planned |
+| **`v1.1`** | Lossless Incremental PDF Engine, PDF Text Selection, Tiled Cache, Tilt/Ink Physics & Multi-Document Workspace | Planned |
+| **`v1.2`** | Cross-Notebook `FTS5` Search, Command Palette, Element-Level 3-Way Sync (`INK1` v5) & Interoperability | Planned |
+| **`v1.3`** | Pure-Dart Interactive STEM Math & 60 fps Graphs, Timestamp-Synced Audio, Page Layers & Opt-In Encryption | Planned |
+| **`v2.0`** | Opt-In Offline OCR & Reactive Math Notes, Sub-Frame Native Stylus Latency & iPadOS Target | Planned |
 
 ---
 
-## Low-Priority Backlog (Incremental / Post-v1.0)
+### `v0.9.9` — Governance, Tablet P0 Fixes & Responsive UX *(In Progress)*
+- **Licensing & Governance *(Completed)*:**
+  - Transitioned project license to **MPL-2.0** with **DCO 1.1** sign-off enforcement in CI, SPDX license headers (`REUSE.toml` + CI check), `.git-blame-ignore-revs`, `CODEOWNERS`, `NOTICE`, `TRADEMARK.md`, and `SUPPORT.md`.
+- **P0 Direct Post-Creation Editing & Lasso Toolbar Mutual Exclusion:**
+  - Move object mini-toolbars and resize/rotation handles up to `PageObjectsLayer` (full-page coordinate space with `>= 44×44 dp` touch hit targets) to eliminate out-of-bounds `Stack` hit-test clipping on Shapes, Sticky Notes, and Text Boxes.
+  - Prioritize pointer claiming in `InputRouter` (`PointerDownRouter`) for the active selected object's mini-toolbar, handles, and body so edits never spawn duplicate objects or trigger unintended page pan.
+  - Share a single `TapRegion.groupId` between `TextField` and its mini-toolbar and set `canRequestFocus: false` on formatting buttons so changing style never dismisses the virtual keyboard or unmounts the bar.
+  - Enforce toolbar mutual exclusion with the Lasso: display a single unified toolbar when Lasso selects one object (zero strokes), and hide `ObjectMiniToolbar` in favor of `LassoFloatingToolbar` on multi-object or mixed stroke+object selections.
+  - Guarantee immediate post-creation editing parity (drag, resize, rotate, border/fill color, thickness, dash style, duplicate, lock, z-order, delete) and allow tapping existing objects of the active tool type to re-select and edit them directly.
+- **Responsive InkNotes-Native Toolbar (Zero Overflow in Portrait & Landscape):**
+  - Icon-first controls (`40–44 dp` targets with color/state micro-indicators) with tooltips restricted to mouse/stylus hover or intentional long-press (zero accidental touch tooltips).
+  - **3 Quick Pen Slots (`1 · 2 · 3`):** all 3 displayed as compact colored nibs in Landscape; compacted to the active slot plus a fast `1 / 2 / 3` switcher in Portrait.
+  - **Insert & STEM Hub (`+` / `Σ`):** groups Sticky Notes, Photo, LaTeX Equation, Elements Library, and Internal Links (promoting key items to top level on wide Landscape viewports).
+  - **Sticky Sheet & Study Hub:** groups Ruler/Set Squares/Protractor, SpaceCut, Study Tape, and Laser, dynamically showing the last selected tool on the bar for 1-tap alternation with the Pen.
+  - **Floating `Undo / Redo` Pill** anchored in a thumb-accessible corner, compact Palm Reject hand toggle, document overflow menu (`•••` for templates, PDF import, two-page spread, Zoombox, read-only, shortcuts, diagnostics), and a configurable slot model in `EditorPreferencesStore` ready for user-pinned favorites.
+- **Auto-Grow Rich Text Box & Floating Formatting Bar:**
+  - Viewport- and keyboard-aware floating formatting pill anchored above the active text box (text color + `CustomColorPickerDialog`, font size stepper/presets, `B / I / U / S`, alignment, bulleted/numbered/interactive checklists, text highlight & box background/border, font family Sans/Serif/Mono, indent, internal link insertion, save to Elements, default style, lock/duplicate/delete).
+  - Backwards-compatible additive `TextPageObject` properties and per-selection `spans: List<TextStyleSpan>` powered by a pure-Flutter `RichTextEditingController` (zero WebView/external dependencies), keeping plain-text `text` intact for zero-hydration search.
+  - Smart list continuation on Enter (auto-exit on double Enter), vertical auto-grow with lateral width handles, automatic cleanup of untouched empty boxes on blur, and full PDF vector export parity in `pdf_objects_renderer.dart`.
 
-Non-blocking improvements tracked for incremental delivery without delaying `v1.0`:
+---
 
-- **Performance & Isolates:** Move `INK1` encode/`zlib` compression, heavy PDF exports, and full-notebook search onto background `Isolate`s.
-- **Architecture & Hygiene:** Break circular feature dependencies by extracting `PageObject` / `PageSidecarData` into a shared domain module; progressively split files `> 800` LOC and `LibraryRepository`; keep technical docs (`docs/ARCHITECTURE.md`) aligned with modular refactors.
-- **CI & Testing:** Add Android build verification on pull requests, run the full test suite in the release workflow, pin GitHub Actions to commit SHAs, and expand error-path and custom painter golden tests.
-- **Future Exploration (Out of Scope for v1.0):** `INK1` v5+ format extensions with checksums/quantization (`v4` per-point timestamps shipped in `v0.9.4`), opt-in handwriting search, optional app lock/encryption, and iPadOS target support.
+### `v1.0.0` — Stabilization, Quick Wins & Signed Distribution *(Planned)*
+- **High-Impact Quick Wins:**
+  - **Zoombox Object Parity:** render a transformed read-through `PageObjectsLayer` inside `ZoomboxPanel` so LaTeX equations, shapes, text boxes, sticky notes, Study Tape, and internal links remain visible while writing in the magnified window.
+  - **Zero-Streak OKLCH Highlighter & 3 Nib Tips:** add pure-Dart OKLCH perceptual color calibration (inverse `multiply`/`screen` for light/dark paper), per-color opaque `saveLayer` compositing (`BlendMode.darken` / `BlendMode.lighten`) to eliminate overlap streaks, and selectable `Round`, `Chisel 22°`, and `Rectangle` tips.
+  - **Proportional Hover Cursor & `StylusProbe`:** display a zoom-scaled hover preview ring (`baseWidth * zoom`) for Pen, Highlighter, and Lasso, plus a `StylusProbe` hardware diagnostic & per-device stylus button learner in Settings.
+  - **Palm-First Viewport Rollback (`250 ms`):** snapshot the camera matrix on single-finger touch start and revert unintended palm pan/fling (`< 85 px`) whenever stylus hover or contact arrives within `250 ms`.
+  - **Elements Sync & Backup Parity:** include `elements/` (`elements/manifest.json`) in `.inkpack` archives and `ManifestSyncEngine`.
+  - **Accessibility, BiDi/RTL & Desktop Polish:** replace whole-canvas `ExcludeSemantics` with targeted semantic nodes for text, sticky notes, equations (`LatexPlainText`), links, and outlines; remove hardcoded `TextDirection.ltr` in painters with proper BiDi/RTL detection and Unicode FSI/PDI isolation; add Windows/Linux desktop file associations and single-instance handoff for `.pdf` and `.inkpack`.
+- **Signing, Supply-Chain Provenance & Distribution:**
+  - Windows Authenticode signing via **SignPath Foundation**, **SBOM** generation + **SLSA provenance** (`actions/attest-build-provenance`) in release workflows, CI ratchet checks (file LOC and feature import boundaries), and hardware verification across tablets and large multi-hundred-page PDFs recorded in `docs/DEVICE_MATRIX.md`.
+  - Initial `v1.0.0` release distribution on **GitHub Releases** and **Winget**, with **F-Droid**, **Flathub**, and **Google OAuth verification** (leveraging [PRIVACY.md](PRIVACY.md)) tracked as fast-follow channels.
+
+---
+
+### `v1.1` — Lossless PDF Engine, Ink Physics & Multi-Document Workspace *(Planned)*
+- **Lossless Incremental / Pass-Through PDF Export (ISO 32000-1 §7.5.6, Pure Dart):**
+  - Append vector Form XObject overlays (`/InkNotesOv`) and incremental `xref` + `/Prev` sections directly onto source PDFs without rasterizing original pages—preserving 100% selectable text, original vector typography, bookmarks/outlines, and links in milliseconds (keeping `package:pdf` as fallback for pure-note notebooks and optional rasterized export).
+  - Emit an invisible selectable text layer (`3 Tr`) beneath rendered STIX Two Math LaTeX equations so exported formulas stay searchable and copyable in external PDF readers.
+- **PDF Text Interaction & Clip Tool:**
+  - Expose `pdfrx` word/line geometry for direct PDF text selection, copy, and text-snapped highlighting.
+  - **Desktop mouse-select vs. pen-write:** dragging with a mouse selects/copies/highlights PDF text while the stylus continues writing ink without switching tools; on tablets, finger long-press selects text and opens a contextual menu (*Copy*, *Highlight*, *Create Internal Link*, *Create Sticky Note*).
+  - **PDF Clip Tool:** clip a figure or definition from a PDF onto a note/whiteboard while preserving its extracted text in metadata for searchability.
+- **Tiled Raster Cache (`512×512`) with Frame Budget:**
+  - Introduce `TiledStrokeCache` indexed by `(tileX, tileY, zoomBucket)` for Infinite Whiteboards and deep zoom (`> 2.2×`), querying `QuadTree.queryRect` with double-buffered slots, localized dirty-tile invalidation on stroke commit, and a strict `<= 2 tiles/frame` (`<= 2.5 ms`) raster budget (paired with `QuadTree` empty-branch pruning and local-radius hit-testing).
+- **Active Tilt/Azimuth Physics, Pressure Curves & Ink Fidelity:**
+  - Activate the `tiltX`/`tiltY` channels already stored in `INK1` while keeping legacy `tilt == 0` rendering unchanged: **Pencil side-of-lead shading** (progressive width expansion and opacity/grain modulation above tilt threshold) and **elliptical Calligraphy nib** (circle-space enclosed-disc pruning to eliminate corner artifacts).
+  - Configurable **pressure response curve** (`Linear`, `Soft`, `Firm`, custom 2-point Bézier) with live test pad in Pen Settings.
+  - **Lossless multi-attribute RDP** on interior committed points (strict geometry, pressure, tilt, and timing tolerances with intact tapers) to reduce point counts while preserving live-vs-committed parity, plus **zoom-out ink energy conservation** (alpha attenuation floor instead of stroke bloating at `15%–50%` whiteboard zoom).
+- **Multi-Tab & Split-Editor Workspace:**
+  - Tab bar backed by LRU-cached `NotebookEditorController` instances (`< 50 ms` switching) and side-by-side **Split-Editor** layout (e.g., theory PDF alongside an exercise notebook or whiteboard), plus a 4-edge dockable toolbar, unlimited saved pen presets, and an optional radial Pen Wheel.
+
+---
+
+### `v1.2` — Global Search, Element-Level Sync & Interoperability *(Planned)*
+- **Local Cross-Notebook Full-Text Search & Knowledge Graph:**
+  - Strictly local **SQLite `FTS5`** index in `library.sqlite` incrementally updated on sidecar save (indexing notebook titles, outlines, text boxes, sticky notes, LaTeX source/plain-text, internal link labels, and extracted PDF/clip text).
+  - Instant **Command Palette (`Ctrl+K`)** opening directly to matching pages and centering target objects (`< 15 ms`), alongside notebook/page **Tags**, **bidirectional Backlinks** (*"Linked from..."*), and a lightweight knowledge graph view.
+- **Element-Level 3-Way Sync & `INK1` v5 Codec:**
+  - Evolve `PageMergeExecutor` from page-level `[Conflict]` copies to **UUID-based element-level 3-way merge** `(base, local, remote)` with an in-page **Visual Diff** overlay (additions, edits, removals) for true same-object conflicts.
+  - Additive **`INK1` v5** binary encoding (preserving lossless `v1–v4` readers): deduplicated `StrokeStyle` palette table, sub-decimicron quantization, per-stroke channel flags (`0` bytes for absent tilt/pressure/timestamps), and ZigZag + LEB128 delta-varint compression for 3×–5× smaller stroke payloads and faster sync.
+  - Offload heavy `INK1` compression and export pipelines onto background `Isolate`s.
+- **Open Interoperability & Custom Templates:**
+  - Vector **SVG**, full-page **PNG/WebP**, and **Markdown + LaTeX** exports.
+  - Pure-Dart **`.xopp` (Xournal++)** import and user-defined custom page templates.
+
+---
+
+### `v1.3` — Interactive STEM Math, Audio Sync, Layers & Encryption *(Planned)*
+- **Pure-Dart STEM Math Engine (`0 MB` ML) & 60 fps `GraphPageObject`:**
+  - 100% pure-Dart `core/math_engine/` (recursive AST parser, exact `BigInt` rational/continued-fraction and floating arithmetic, matrices/determinants/RREF/linear systems, symbolic simplification and derivatives, adaptive Simpson numerical integration) paired with a pen-first large-key (`48 dp`) mathematical keypad.
+  - Interactive **`GraphPageObject`** at 60 fps: function and parametric plotting, automatic POI detection (zeros, Y-intercept, local extrema, inflection points via bisection), draggable **live tangent tracer** (`dy/dx`), shaded **Simpson definite integral** (`∫ f(x) dx` and `∫ |f(x)| dx`), automatic **parameter sliders** (`a, b, ω, φ`), optional Bode / `s-z` plane plots, and 100% vector PDF export.
+- **Inline LaTeX/`mhchem`, Geometric Hold-Adjust & Whiteboard Pagination:**
+  - Inline LaTeX (`\(...\)`, `$$...$$`, configurable `$...$`) and chemical notation (`\ce{...}` / `mhchem`) inside `TextPageObject`, plus extended parser support (`align`/`aligned`, `\cancel`, `\underbrace`/`\overbrace`, `\color`).
+  - **Geometric Hold-Adjust** after Hold-to-Shape: keep the stylus down to refine vertices with magnetic **Thales' circle `90°` snapping**, symmetry/isosceles/equilateral guides, and neighbor alignment.
+  - **Collapsible Sticky Notes** (margin icon collapse with mini-sketch/formula support), non-destructive shape eraser cuts & adaptive `RegionFill`, and **XY-Cut whitespace segmentation** with pull-or-break carryover for zero-clip Whiteboard PDF export.
+- **Timestamp-Synced Audio Notes:**
+  - Local audio recordings (`notebooks/<id>/assets/`) synchronized to `INK1` v4 `timestampMicros` for **tap-to-seek** on any stroke and time-synced lecture replay (updating [PRIVACY.md](PRIVACY.md) for opt-in `RECORD_AUDIO` permission).
+- **User Page Layers, Encryption & Object Time Machine:**
+  - Backwards-compatible **User Page Layers** (`layerId`, default `0`) with per-layer visibility, lock, and opacity.
+  - Opt-in **App Lock (PIN / Biometrics)**, **at-rest & Sync E2EE encryption** (**Argon2id + XChaCha20-Poly1305** AEAD / SQLCipher evaluation — gated on dedicated human cryptographic review), and per-object **Object Time Machine** revision restore.
+
+---
+
+### `v2.0` — Opt-In Offline OCR & Reactive Math Notes, Native Stylus Latency & iPadOS *(Planned)*
+- **Modular 3-Tier Opt-In Offline OCR & Reactive Math Notes:**
+  - Preserves Invariant #4 strictly: **0 MB** models in the base installer, **0 MB** idle RAM (automatic session unload after `60 s` inactivity + mutual model-family eviction inside a lane-throttled `Isolate`), **F-Droid-safe** builds via an abstract `RecognitionBackend` (`NoOpRecognitionBackend` fallback), and on-demand **SHA-256-verified** ONNX model packs (compact text pack + quantized INT8 STEM formula pack).
+  - **Handwriting Search:** idle-gated spatio-temporal stroke line segmentation (leveraging `INK1` v4 `timestampMicros` and incremental cluster hashing) indexed into strictly local SQLite `FTS5` with 3-tier fuzzy matching.
+  - **Lasso → Digital Text:** structure-aware conversion to `TextPageObject` (paragraphs, indentation, lists, estimated font size and ink color) committed as a single undoable command.
+  - **Equations → LaTeX, Solutions & Graphs:** normalized multi-object formula rasterization (including `Line`/`Arrow` shapes) feeding `EquationPageObject`, exact/decimal solver, matrix/derivative actions, and interactive `GraphPageObject` insertion.
+  - **Reactive Math Notes (`4+3=`, `a=3`, `b=5`, `a^2+3b^2+6=`):** lightweight `EqualsTriggerDetector` with cancellable debounce (`450 ms`), top-down positional `PageMathEnvironment` (spatial clustering on Infinite Whiteboards, cycle detection, symbol-table OCR disambiguation, optional SI dimensional units), non-invasive ghost preview with handwritten `StrokeFont` or typographic `EquationPageObject` output, and reactive `MathResultPageObject` dependency recalculation (coalesced Undo/Redo + frozen rendered output for PDF and no-AI-pack parity).
+- **Sub-Frame Native Stylus Bridge, Prediction & Study Workflows:**
+  - Optional native stylus history bridges (**Android** `MotionEvent.getHistorical*` / optional low-latency front-buffer overlay; **Windows** `GetPointerPenInfoHistory` on `WM_POINTERUPDATE`) paired with optional **damped kinematic tip prediction** (`<= 12–16 px`, never persisted).
+  - Pure-Dart **teachable mathematical symbol templates (`$1`/`$P` with negative veto)**, **FSRS v4 spaced-repetition scheduling** integrated into Study Tape, and an optional Android home-screen quick-note widget.
+- **iPadOS & Apple Pencil Target:**
+  - Native **iPadOS** build and **Apple Pencil** support enabled by the **MPL-2.0** license transition and verified static-linking dependency compliance.
+
