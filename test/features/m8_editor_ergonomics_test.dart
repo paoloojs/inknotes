@@ -1628,7 +1628,14 @@ void main() {
         await tester.pump();
         expect(tester.widget<TextField>(tfFinder).focusNode?.hasFocus, isTrue);
 
-        // Tap '+' with stylus (buttons: 0) -> fontSize 16 -> 18, keeps focus.
+        // Open Font Size sub-pill & tap '+' with stylus (buttons: 0) -> fontSize 16 -> 18, keeps focus.
+        await stylusTapAt(
+          tester,
+          tester.getCenter(
+            find.byKey(ValueKey('text_bar_font_size_btn_${textBox.id}')),
+          ),
+          buttons: 0,
+        );
         await stylusTapAt(
           tester,
           tester.getCenter(find.byTooltip(l10n.objectFontIncrease)),
@@ -1637,10 +1644,17 @@ void main() {
         var updated = page.objectById(textBox.id)! as TextPageObject;
         expect(updated.fontSize, 18.0);
         expect(updated.text, 'Maxwell Equations');
-        expect(find.text('18'), findsOneWidget);
+        expect(find.text('18'), findsWidgets);
         expect(tester.widget<TextField>(tfFinder).focusNode?.hasFocus, isTrue);
 
-        // Tap 'B' (Bold) with stylus -> isBold true, preserves text & focus.
+        // Open Format (BI) sub-pill & tap 'B' (Bold) with stylus -> isBold true, preserves text & focus.
+        await stylusTapAt(
+          tester,
+          tester.getCenter(
+            find.byKey(ValueKey('text_bar_format_btn_${textBox.id}')),
+          ),
+          buttons: 0,
+        );
         await stylusTapAt(
           tester,
           tester.getCenter(find.byTooltip(l10n.objectBold)),
@@ -1663,7 +1677,14 @@ void main() {
         expect(updated.text, 'Maxwell Equations');
         expect(tester.widget<TextField>(tfFinder).focusNode?.hasFocus, isTrue);
 
-        // Tap '-' with stylus -> fontSize 18 -> 16, still 1 object & focused.
+        // Re-open Font Size sub-pill & tap '-' with stylus -> fontSize 18 -> 16, still 1 object & focused.
+        await stylusTapAt(
+          tester,
+          tester.getCenter(
+            find.byKey(ValueKey('text_bar_font_size_btn_${textBox.id}')),
+          ),
+          buttons: 0,
+        );
         await stylusTapAt(
           tester,
           tester.getCenter(find.byTooltip(l10n.objectFontDecrease)),

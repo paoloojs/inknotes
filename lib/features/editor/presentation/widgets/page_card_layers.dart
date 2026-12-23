@@ -25,6 +25,7 @@ import '../../state/tools/lasso_selection_controller.dart';
 import '../../state/viewport_controller.dart';
 import 'geometry_tool_overlay.dart';
 import 'page_objects/page_object_handle_geometry.dart';
+import 'page_objects/text/rich_text_editing_controller.dart';
 import 'page_objects_layer.dart';
 
 /// Resolves the mouse cursor for an editor canvas surface given the active tool
@@ -84,6 +85,9 @@ class PageCardLayers extends StatelessWidget {
     this.onFollowInternalLink,
     this.onEditInternalLink,
     this.onSaveObjectAsElement,
+    this.onInsertInternalLink,
+    this.activeTextBindingNotifier,
+    this.showTextFloatingToolbar = true,
     this.activeOverlay,
   });
 
@@ -107,6 +111,9 @@ class PageCardLayers extends StatelessWidget {
   final void Function(EditorPageSession page, InternalLinkPageObject link)?
   onEditInternalLink;
   final ValueChanged<PageObject>? onSaveObjectAsElement;
+  final VoidCallback? onInsertInternalLink;
+  final ActiveTextEditingRegistry? activeTextBindingNotifier;
+  final bool showTextFloatingToolbar;
   final Widget? activeOverlay;
 
   @override
@@ -257,6 +264,9 @@ class PageCardLayers extends StatelessWidget {
                   ? null
                   : (link) => onEditInternalLink!(page, link),
               onSaveObjectAsElement: onSaveObjectAsElement,
+              onInsertInternalLink: onInsertInternalLink,
+              activeTextBindingNotifier: activeTextBindingNotifier,
+              showTextFloatingToolbar: showTextFloatingToolbar,
               onToggleTape: (tape) => page.toggleStudyTapeRevealed(tape.id),
             ),
           ),
@@ -798,40 +808,35 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
         final color = Color(
           t.resolvedColorArgb(isDarkBackground: isDarkBackground),
         );
-        final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(4));
+        final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
         canvas.drawRRect(
           rrect,
           Paint()
-            ..color = color.withValues(alpha: 0.06)
+            ..color = t.backgroundColorValue != null
+                ? Color(t.backgroundColorValue!)
+                : color.withValues(alpha: 0.06)
             ..style = PaintingStyle.fill,
         );
         canvas.drawRRect(
           rrect,
           Paint()
-            ..color = color.withValues(alpha: 0.35)
+            ..color = t.borderColorValue != null
+                ? Color(t.borderColorValue!)
+                : color.withValues(alpha: 0.35)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.0,
+            ..strokeWidth = t.borderColorValue != null ? 1.2 : 1.0,
         );
         if (t.text.isNotEmpty) {
           final tp = TextPainter(
-            text: TextSpan(
-              text: t.text,
-              style: TextStyle(
-                color: color,
-                fontSize: t.fontSize,
-                fontWeight: t.isBold ? FontWeight.w700 : FontWeight.w400,
-                fontStyle: t.isItalic ? FontStyle.italic : FontStyle.normal,
-              ),
+            text: TextBoxRichStyleHelper.buildRichTextSpan(
+              t,
+              isDarkBackground: isDarkBackground,
             ),
             textDirection: TextDirection.ltr,
-            textAlign: switch (t.align) {
-              TextObjectAlign.left => TextAlign.left,
-              TextObjectAlign.center => TextAlign.center,
-              TextObjectAlign.right => TextAlign.right,
-            },
+            textAlign: TextBoxRichStyleHelper.flutterTextAlign(t.align),
           )..layout(maxWidth: math.max(8.0, rect.width - 12.0));
           canvas.save();
-          canvas.clipRect(rect);
+          canvas.clipRRect(rrect);
           tp.paint(canvas, Offset(rect.left + 6.0, rect.top + 6.0));
           canvas.restore();
         }

@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../../../domain/page_model.dart';
 import '../../../domain/page_objects.dart';
 import 'page_object_handle_geometry.dart';
+import 'text/text_box_auto_grow.dart';
 
 /// Pure mutation helpers for directly editing selected [PageObject]s
 /// (duplication, atomic z-order changes, and rotated corner/side resizing)
@@ -96,6 +97,7 @@ abstract final class PageObjectActions {
     required bool isWhiteboard,
     required double pageWidth,
     required double pageHeight,
+    bool isDarkBackground = false,
   }) {
     final a = object.rotationRadians;
     final cosA = math.cos(a);
@@ -124,13 +126,31 @@ abstract final class PageObjectActions {
               : (object.width + sx * localDx)
                     .clamp(minW, pageWidth)
                     .toDouble());
-    final nextH = sy == 0.0
+    double nextH = sy == 0.0
         ? object.height
         : (isWhiteboard
               ? math.max(minH, object.height + sy * localDy)
               : (object.height + sy * localDy)
                     .clamp(minH, pageHeight)
                     .toDouble());
+
+    if (object is TextPageObject && sx != 0.0) {
+      final minTextH = TextBoxAutoGrow.computeMinHeight(
+        object,
+        isDarkBackground: isDarkBackground,
+        widthOverride: nextW,
+      );
+      if (sy == 0.0) {
+        // Horizontal side-handle drag recalculates wrapped height cleanly.
+        nextH = isWhiteboard
+            ? minTextH
+            : minTextH.clamp(minH, pageHeight).toDouble();
+      } else if (minTextH > nextH) {
+        nextH = isWhiteboard
+            ? minTextH
+            : minTextH.clamp(minH, pageHeight).toDouble();
+      }
+    }
 
     final halfLocalX = sx == 0.0 ? 0.0 : sx * nextW * 0.5;
     final halfLocalY = sy == 0.0 ? 0.0 : sy * nextH * 0.5;

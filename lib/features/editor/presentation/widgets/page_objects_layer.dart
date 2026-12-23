@@ -15,6 +15,7 @@ import 'page_objects/page_object_handle_geometry.dart';
 import 'page_objects/page_object_handle_transform_controller.dart';
 import 'page_objects/page_object_item.dart';
 import 'page_objects/page_object_selection_overlay.dart';
+import 'page_objects/text/rich_text_editing_controller.dart';
 
 export 'page_objects/page_image_raster_layer.dart';
 
@@ -48,6 +49,9 @@ class PageObjectsLayer extends StatefulWidget {
     this.onFollowInternalLink,
     this.onEditInternalLink,
     this.onSaveObjectAsElement,
+    this.onInsertInternalLink,
+    this.activeTextBindingNotifier,
+    this.showTextFloatingToolbar = true,
     this.isThumbnail = false,
     this.renderImageRasters = true,
   });
@@ -72,6 +76,9 @@ class PageObjectsLayer extends StatefulWidget {
   final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
   final ValueChanged<InternalLinkPageObject>? onEditInternalLink;
   final ValueChanged<PageObject>? onSaveObjectAsElement;
+  final VoidCallback? onInsertInternalLink;
+  final ActiveTextEditingRegistry? activeTextBindingNotifier;
+  final bool showTextFloatingToolbar;
   final bool isThumbnail;
   final bool renderImageRasters;
 
@@ -191,6 +198,11 @@ class PageObjectsLayer extends StatefulWidget {
 
 class _PageObjectsLayerState extends State<PageObjectsLayer> {
   late final PageObjectHandleTransformController _transformController;
+  ActiveTextEditingRegistry? _localTextBindingNotifier;
+
+  ActiveTextEditingRegistry get _effectiveTextBindingNotifier =>
+      widget.activeTextBindingNotifier ??
+      (_localTextBindingNotifier ??= ActiveTextEditingRegistry());
 
   @override
   void initState() {
@@ -201,6 +213,13 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
       onClaimPointer: () => widget.onClaimPointer,
       onLiveUpdate: _liveUpdate,
       onCommitTransform: () => widget.onCommitObjectTransform,
+    );
+    _transformController.isTransforming.addListener(_syncTransformingState);
+  }
+
+  void _syncTransformingState() {
+    _effectiveTextBindingNotifier.setTransforming(
+      _transformController.isTransforming.value,
     );
   }
 
@@ -214,6 +233,8 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
 
   @override
   void dispose() {
+    _transformController.isTransforming.removeListener(_syncTransformingState);
+    _localTextBindingNotifier?.dispose();
     _transformController.dispose();
     super.dispose();
   }
@@ -332,6 +353,8 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                     onDragStart: () => _transformController.beginTransform(obj),
                     onLiveUpdate: _liveUpdate,
                     onDragEnd: _transformController.endTransform,
+                    onUpdateObject: widget.onUpdateObject,
+                    activeTextBindingNotifier: _effectiveTextBindingNotifier,
                     onTextChanged:
                         widget.onTextChanged ?? widget.onUpdateObject,
                   );
@@ -372,6 +395,9 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                   onFollowInternalLink: widget.onFollowInternalLink,
                   onEditInternalLink: widget.onEditInternalLink,
                   onSaveObjectAsElement: widget.onSaveObjectAsElement,
+                  onInsertInternalLink: widget.onInsertInternalLink,
+                  activeTextBindingListenable: _effectiveTextBindingNotifier,
+                  showTextFloatingToolbar: widget.showTextFloatingToolbar,
                 ),
               ),
           ];

@@ -158,6 +158,48 @@ class LassoUnifiedSubPopoverHost extends StatelessWidget {
                   onCloseSub();
                 },
               ),
+            const SizedBox(width: 4),
+            Tooltip(
+              message: l10n.textBarCustomColorTooltip,
+              child: StylusTapTarget(
+                onClaimPointer: onClaimPointer,
+                onTap: () async {
+                  final result = await showHsvColorPickerDialog(
+                    context,
+                    initialArgb: obj.colorArgb,
+                    emphasizeSave: false,
+                  );
+                  if (result == null) return;
+                  final opaque = 0xFF000000 | (result.argb & 0x00FFFFFF);
+                  if (result.saveToPalette) onAddCustomColor(opaque);
+                  onUpdate(
+                    obj.copyWith(colorArgb: opaque, colorFollowsTheme: false),
+                  );
+                  onCloseSub();
+                },
+                builder: (context, hovered, pressed) => Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const SweepGradient(
+                      colors: <Color>[
+                        Color(0xFFFF3B30),
+                        Color(0xFFFFCC00),
+                        Color(0xFF34C759),
+                        Color(0xFF007AFF),
+                        Color(0xFFAF52DE),
+                        Color(0xFFFF3B30),
+                      ],
+                    ),
+                    border: Border.all(
+                      color: hovered || pressed ? Colors.white : Colors.white54,
+                      width: 1.4,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       );

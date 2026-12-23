@@ -112,6 +112,7 @@ final class PageObjectHandleTransformController {
         isWhiteboard: page.isWhiteboard,
         pageWidth: page.width,
         pageHeight: page.height,
+        isDarkBackground: page.isDarkBackground,
       ),
     );
   }

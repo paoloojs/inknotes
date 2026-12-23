@@ -2,10 +2,8 @@
 // Copyright (c) 2026 InkNotes Contributors
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../../core/ink_engine/ink_engine.dart';
 import '../../domain/editor_tool_state.dart';
@@ -16,6 +14,7 @@ import '../../state/notebook_editor_controller.dart';
 import '../../state/viewport_controller.dart';
 import 'page_card_layers.dart';
 import 'page_objects/page_object_handle_geometry.dart';
+import 'page_objects/text/rich_text_editing_controller.dart';
 
 /// Single page tile inside [TwoPageSpreadView], reusing [PageCardLayers] for
 /// strict `RepaintBoundary` layer isolation and adding the active-page accent
@@ -42,6 +41,9 @@ class SpreadPageCard extends StatelessWidget {
     this.onFollowInternalLink,
     this.onEditInternalLink,
     this.onSaveObjectAsElement,
+    this.onInsertInternalLink,
+    this.activeTextBindingNotifier,
+    this.showTextFloatingToolbar = true,
     this.activePageOverlayBuilder,
   });
 
@@ -66,6 +68,9 @@ class SpreadPageCard extends StatelessWidget {
   final void Function(EditorPageSession page, InternalLinkPageObject link)?
   onEditInternalLink;
   final ValueChanged<PageObject>? onSaveObjectAsElement;
+  final VoidCallback? onInsertInternalLink;
+  final ActiveTextEditingRegistry? activeTextBindingNotifier;
+  final bool showTextFloatingToolbar;
   final Widget? Function(EditorPageSession page, Size pageSize)?
   activePageOverlayBuilder;
 
@@ -135,6 +140,9 @@ class SpreadPageCard extends StatelessWidget {
                 onFollowInternalLink: onFollowInternalLink,
                 onEditInternalLink: onEditInternalLink,
                 onSaveObjectAsElement: onSaveObjectAsElement,
+                onInsertInternalLink: onInsertInternalLink,
+                activeTextBindingNotifier: activeTextBindingNotifier,
+                showTextFloatingToolbar: showTextFloatingToolbar,
                 activeOverlay: activeOverlay,
               ),
 
@@ -206,8 +214,6 @@ class SpreadSpineDivider extends StatelessWidget {
 /// Pure object hit-testing and tap-to-spawn helpers shared by
 /// [TwoPageSpreadInputRouter].
 abstract final class SpreadObjectInteractionHelper {
-  static const Uuid _uuid = Uuid();
-
   static bool hitsAnyObject({
     required EditorPageSession page,
     required Vec2 pagePos,
@@ -225,55 +231,10 @@ abstract final class SpreadObjectInteractionHelper {
     required Vec2 pagePos,
     required EditorToolState toolState,
     required ValueChanged<String?>? onSelectObject,
-  }) {
-    if (toolState.activeMode == EditorActiveMode.textBox) {
-      const boxW = 200.0;
-      const boxH = 68.0;
-      final obj = TextPageObject(
-        id: _uuid.v4(),
-        x: pagePos.x.clamp(8.0, math.max(8.0, page.width - boxW)),
-        y: pagePos.y.clamp(8.0, math.max(8.0, page.height - boxH)),
-        width: boxW,
-        height: boxH,
-        zIndex: page.nextObjectZIndex(),
-        colorArgb: toolState.penColorArgb,
-        colorFollowsTheme: toolState.penColorFollowsTheme,
-      );
-      page.addObjectUndoable(obj);
-      onSelectObject?.call(obj.id);
-    } else if (toolState.activeMode == EditorActiveMode.stickyNote) {
-      const noteW = 165.0;
-      const noteH = 145.0;
-      final rawX = pagePos.x - noteW * 0.5;
-      final rawY = pagePos.y - 24.0;
-      final obj = StickyNotePageObject(
-        id: _uuid.v4(),
-        x: rawX.clamp(8.0, math.max(8.0, page.width - noteW)),
-        y: rawY.clamp(8.0, math.max(8.0, page.height - noteH)),
-        width: noteW,
-        height: noteH,
-        zIndex: page.nextObjectZIndex(),
-        noteColor: toolState.selectedStickyColor,
-      );
-      page.addObjectUndoable(obj);
-      onSelectObject?.call(obj.id);
-    } else if (toolState.activeMode == EditorActiveMode.studyTape) {
-      const tapeW = 180.0;
-      const tapeH = 48.0;
-      final rawX = pagePos.x - tapeW * 0.5;
-      final rawY = pagePos.y - tapeH * 0.5;
-      final obj = TapePageObject(
-        id: _uuid.v4(),
-        x: rawX.clamp(8.0, math.max(8.0, page.width - tapeW)),
-        y: rawY.clamp(8.0, math.max(8.0, page.height - tapeH)),
-        width: tapeW,
-        height: tapeH,
-        zIndex: page.nextObjectZIndex(),
-        colorArgb: TapePageObject.defaultColorArgb,
-        isRevealed: false,
-      );
-      page.addObjectUndoable(obj);
-      onSelectObject?.call(obj.id);
-    }
-  }
+  }) => PageObjectRoutingHelper.spawnTapObject(
+    page: page,
+    pagePos: pagePos,
+    toolState: toolState,
+    onSelectObject: onSelectObject,
+  );
 }

@@ -302,8 +302,12 @@ abstract final class PageObjectRoutingHelper {
     required ValueChanged<String?>? onSelectObject,
   }) {
     if (toolState.activeMode == EditorActiveMode.textBox) {
+      final defaults = toolState.textBoxDefaults;
       const boxW = 200.0;
-      const boxH = 68.0;
+      final boxH = math.max(
+        68.0,
+        (defaults.fontSize * 1.3 + 42.0).ceilToDouble(),
+      );
       final obj = TextPageObject(
         id: _uuid.v4(),
         x: page.isWhiteboard
@@ -315,10 +319,20 @@ abstract final class PageObjectRoutingHelper {
         width: boxW,
         height: boxH,
         zIndex: page.nextObjectZIndex(),
-        colorArgb: toolState.penColorArgb,
-        colorFollowsTheme: toolState.penColorFollowsTheme,
+        fontSize: defaults.fontSize,
+        isBold: defaults.isBold,
+        isItalic: defaults.isItalic,
+        isUnderline: defaults.isUnderline,
+        isStrikethrough: defaults.isStrikethrough,
+        align: defaults.align,
+        colorArgb: defaults.colorArgb,
+        colorFollowsTheme: defaults.colorFollowsTheme,
+        highlightColorValue: defaults.highlightColorValue,
+        backgroundColorValue: defaults.backgroundColorValue,
+        borderColorValue: defaults.borderColorValue,
+        fontFamily: defaults.fontFamily,
       );
-      page.addObjectUndoable(obj);
+      page.addDraftTextObject(obj);
       onSelectObject?.call(obj.id);
     } else if (toolState.activeMode == EditorActiveMode.stickyNote) {
       const noteW = 165.0;

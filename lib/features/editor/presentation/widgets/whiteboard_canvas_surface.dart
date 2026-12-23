@@ -17,6 +17,7 @@ import '../../rendering/whiteboard_background_painter.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/viewport_controller.dart';
 import 'geometry_tool_overlay.dart';
+import 'page_objects/text/rich_text_editing_controller.dart';
 import 'page_objects_layer.dart';
 
 /// Infinite procedural vector whiteboard canvas surface with unbounded world
@@ -43,6 +44,9 @@ class WhiteboardCanvasSurface extends StatelessWidget {
     this.onFollowInternalLink,
     this.onEditInternalLink,
     this.onSaveObjectAsElement,
+    this.onInsertInternalLink,
+    this.activeTextBindingNotifier,
+    this.showTextFloatingToolbar = true,
   });
 
   final NotebookEditorController notebook;
@@ -63,6 +67,9 @@ class WhiteboardCanvasSurface extends StatelessWidget {
   final void Function(EditorPageSession page, InternalLinkPageObject link)?
   onEditInternalLink;
   final ValueChanged<PageObject>? onSaveObjectAsElement;
+  final VoidCallback? onInsertInternalLink;
+  final ActiveTextEditingRegistry? activeTextBindingNotifier;
+  final bool showTextFloatingToolbar;
 
   @override
   Widget build(BuildContext context) {
@@ -230,6 +237,9 @@ class WhiteboardCanvasSurface extends StatelessWidget {
                             ? null
                             : (link) => onEditInternalLink!(activePage, link),
                         onSaveObjectAsElement: onSaveObjectAsElement,
+                        onInsertInternalLink: onInsertInternalLink,
+                        activeTextBindingNotifier: activeTextBindingNotifier,
+                        showTextFloatingToolbar: showTextFloatingToolbar,
                         onToggleTape: (tape) =>
                             activePage.toggleStudyTapeRevealed(tape.id),
                       ),

@@ -11,6 +11,8 @@ import '../shape_floating_toolbar.dart';
 import 'object_mini_toolbar.dart';
 import 'page_object_handle_geometry.dart';
 import 'rotate_stem_painter.dart';
+import 'text/rich_text_editing_controller.dart';
+import 'text/text_floating_toolbar.dart';
 
 /// Page-level selection overlay rendering resize handles (4 corners + active
 /// mid-sides), the universal rotation handle + live angle badge, and the
@@ -44,6 +46,9 @@ class PageObjectSelectionOverlay extends StatelessWidget {
     this.onFollowInternalLink,
     this.onEditInternalLink,
     this.onSaveObjectAsElement,
+    this.onInsertInternalLink,
+    this.activeTextBindingListenable,
+    this.showTextFloatingToolbar = true,
   });
 
   final EditorPageSession page;
@@ -73,6 +78,9 @@ class PageObjectSelectionOverlay extends StatelessWidget {
   final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
   final ValueChanged<InternalLinkPageObject>? onEditInternalLink;
   final ValueChanged<PageObject>? onSaveObjectAsElement;
+  final VoidCallback? onInsertInternalLink;
+  final ValueListenable<ActiveTextEditingBinding?>? activeTextBindingListenable;
+  final bool showTextFloatingToolbar;
 
   static MouseCursor _cursorForHandle(double sx, double sy) {
     if (sx == 0.0) return SystemMouseCursors.resizeUpDown;
@@ -354,31 +362,53 @@ class PageObjectSelectionOverlay extends StatelessWidget {
                                 ? null
                                 : () => onSaveObjectAsElement!(obj),
                           )
-                        : ObjectMiniToolbar(
-                            object: obj,
-                            onUpdate: onUpdateObject,
-                            onDuplicate: () => onDuplicateObject(obj),
-                            onBringToFront: onBringToFront,
-                            onSendToBack: onSendToBack,
-                            onDelete: () => onDeleteObject(obj.id),
-                            onClaimPointer: onClaimPointer,
-                            onEditEquation: obj is EquationPageObject
-                                ? () => onEditEquation?.call(obj)
-                                : null,
-                            onFollowInternalLink:
-                                obj is InternalLinkPageObject &&
-                                    onFollowInternalLink != null
-                                ? () => onFollowInternalLink!(obj)
-                                : null,
-                            onEditInternalLink:
-                                obj is InternalLinkPageObject &&
-                                    onEditInternalLink != null
-                                ? () => onEditInternalLink!(obj)
-                                : null,
-                            onSaveAsElement: onSaveObjectAsElement == null
-                                ? null
-                                : () => onSaveObjectAsElement!(obj),
-                          ),
+                        : (obj is TextPageObject
+                              ? (showTextFloatingToolbar
+                                    ? TextFloatingToolbar(
+                                        textObject: obj,
+                                        page: page,
+                                        activeBindingListenable:
+                                            activeTextBindingListenable,
+                                        onClaimPointer: onClaimPointer,
+                                        onUpdate: onUpdateObject,
+                                        onDuplicate: () =>
+                                            onDuplicateObject(obj),
+                                        onBringToFront: onBringToFront,
+                                        onSendToBack: onSendToBack,
+                                        onDelete: () => onDeleteObject(obj.id),
+                                        onInsertInternalLink:
+                                            onInsertInternalLink,
+                                        onSaveAsElement:
+                                            onSaveObjectAsElement == null
+                                            ? null
+                                            : () => onSaveObjectAsElement!(obj),
+                                      )
+                                    : const SizedBox.shrink())
+                              : ObjectMiniToolbar(
+                                  object: obj,
+                                  onUpdate: onUpdateObject,
+                                  onDuplicate: () => onDuplicateObject(obj),
+                                  onBringToFront: onBringToFront,
+                                  onSendToBack: onSendToBack,
+                                  onDelete: () => onDeleteObject(obj.id),
+                                  onClaimPointer: onClaimPointer,
+                                  onEditEquation: obj is EquationPageObject
+                                      ? () => onEditEquation?.call(obj)
+                                      : null,
+                                  onFollowInternalLink:
+                                      obj is InternalLinkPageObject &&
+                                          onFollowInternalLink != null
+                                      ? () => onFollowInternalLink!(obj)
+                                      : null,
+                                  onEditInternalLink:
+                                      obj is InternalLinkPageObject &&
+                                          onEditInternalLink != null
+                                      ? () => onEditInternalLink!(obj)
+                                      : null,
+                                  onSaveAsElement: onSaveObjectAsElement == null
+                                      ? null
+                                      : () => onSaveObjectAsElement!(obj),
+                                )),
                   ),
                 ),
               );

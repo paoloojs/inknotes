@@ -16,18 +16,32 @@ final class TextPageObject extends PageObject {
     this.fontSize = 16.0,
     this.isBold = false,
     this.isItalic = false,
+    this.isUnderline = false,
+    this.isStrikethrough = false,
     this.align = TextObjectAlign.left,
     this.colorArgb = 0xFF1A1D24,
     this.colorFollowsTheme = true,
+    this.highlightColorValue,
+    this.backgroundColorValue,
+    this.borderColorValue,
+    this.fontFamily = TextObjectFontFamily.sans,
+    this.spans = const <TextStyleSpan>[],
   });
 
   final String text;
   final double fontSize;
   final bool isBold;
   final bool isItalic;
+  final bool isUnderline;
+  final bool isStrikethrough;
   final TextObjectAlign align;
   final int colorArgb;
   final bool colorFollowsTheme;
+  final int? highlightColorValue;
+  final int? backgroundColorValue;
+  final int? borderColorValue;
+  final TextObjectFontFamily fontFamily;
+  final List<TextStyleSpan> spans;
 
   int resolvedColorArgb({required bool isDarkBackground}) {
     if (!colorFollowsTheme) return colorArgb;
@@ -47,9 +61,19 @@ final class TextPageObject extends PageObject {
     double? fontSize,
     bool? isBold,
     bool? isItalic,
+    bool? isUnderline,
+    bool? isStrikethrough,
     TextObjectAlign? align,
     int? colorArgb,
     bool? colorFollowsTheme,
+    int? highlightColorValue,
+    bool clearHighlightColor = false,
+    int? backgroundColorValue,
+    bool clearBackgroundColor = false,
+    int? borderColorValue,
+    bool clearBorderColor = false,
+    TextObjectFontFamily? fontFamily,
+    List<TextStyleSpan>? spans,
   }) => TextPageObject(
     id: id ?? this.id,
     x: x ?? this.x,
@@ -63,9 +87,22 @@ final class TextPageObject extends PageObject {
     fontSize: fontSize ?? this.fontSize,
     isBold: isBold ?? this.isBold,
     isItalic: isItalic ?? this.isItalic,
+    isUnderline: isUnderline ?? this.isUnderline,
+    isStrikethrough: isStrikethrough ?? this.isStrikethrough,
     align: align ?? this.align,
     colorArgb: colorArgb ?? this.colorArgb,
     colorFollowsTheme: colorFollowsTheme ?? this.colorFollowsTheme,
+    highlightColorValue: clearHighlightColor
+        ? null
+        : (highlightColorValue ?? this.highlightColorValue),
+    backgroundColorValue: clearBackgroundColor
+        ? null
+        : (backgroundColorValue ?? this.backgroundColorValue),
+    borderColorValue: clearBorderColor
+        ? null
+        : (borderColorValue ?? this.borderColorValue),
+    fontFamily: fontFamily ?? this.fontFamily,
+    spans: spans ?? this.spans,
   );
 
   @override
@@ -104,9 +141,18 @@ final class TextPageObject extends PageObject {
     'fontSize': fontSize,
     'isBold': isBold,
     'isItalic': isItalic,
+    if (isUnderline) 'isUnderline': true,
+    if (isStrikethrough) 'isStrikethrough': true,
     'align': align.name,
     'colorArgb': colorArgb,
     'colorFollowsTheme': colorFollowsTheme,
+    if (highlightColorValue != null) 'highlightColorValue': highlightColorValue,
+    if (backgroundColorValue != null)
+      'backgroundColorValue': backgroundColorValue,
+    if (borderColorValue != null) 'borderColorValue': borderColorValue,
+    if (fontFamily != TextObjectFontFamily.sans) 'fontFamily': fontFamily.name,
+    if (spans.isNotEmpty)
+      'spans': <Map<String, Object?>>[for (final s in spans) s.toJson()],
   };
 }
 

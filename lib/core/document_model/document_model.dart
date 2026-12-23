@@ -14,3 +14,5 @@ export 'page_sidecar_data.dart';
 export 'page_style.dart';
 export 'stem_shape_types.dart';
 export 'stem_shapes_geometry.dart';
+export 'text_span_operations.dart';
+export 'text_style_span.dart';

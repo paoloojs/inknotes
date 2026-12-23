@@ -104,9 +104,13 @@ class PageObjectPointerTracker {
 
   int? _itemPointerId;
   Offset? _itemDownGlobalPos;
+  Offset? _lastTapLocalPos;
   Offset _itemPendingLocalDelta = Offset.zero;
   bool _itemDragStarted = false;
   bool _itemAllowsDrag = false;
+
+  /// Local position of the most recent completed tap inside the item body.
+  Offset? get lastTapLocalPosition => _lastTapLocalPos;
 
   int? _dragBarPointerId;
   Offset _dragBarPendingLocalDelta = Offset.zero;
@@ -154,6 +158,7 @@ class PageObjectPointerTracker {
     if (_itemPointerId != null) return;
     _itemPointerId = event.pointer;
     _itemDownGlobalPos = event.position;
+    _lastTapLocalPos = event.localPosition;
     _itemPendingLocalDelta = Offset.zero;
     _itemDragStarted = false;
     _itemAllowsDrag = allowDrag;
@@ -203,6 +208,7 @@ class PageObjectPointerTracker {
     if (allowsDrag ||
         start == null ||
         (event.position - start).distance <= lockedTapMaxDriftPx) {
+      _lastTapLocalPos = event.localPosition;
       onItemTap();
     }
   }

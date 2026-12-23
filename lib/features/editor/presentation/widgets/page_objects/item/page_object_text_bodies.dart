@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../l10n/app_localizations.dart';
 import '../../../../domain/page_model.dart';
 import '../../../../domain/page_objects.dart';
+import '../text/rich_text_editing_controller.dart';
+import '../text/text_box_auto_grow.dart';
+import '../text/text_box_smart_lists.dart';
 import 'page_object_drag_controller.dart';
 
 InputDecoration _transparentTextFieldDecoration({
@@ -60,9 +65,11 @@ class _PageObjectDragHandleBar extends StatelessWidget {
   }
 }
 
-/// Renders a [TextPageObject] either as static formatted text or as an inline
-/// editable text box with a dedicated top drag handle.
-class PageObjectTextBoxBody extends StatelessWidget {
+/// Renders a [TextPageObject] either as static formatted rich text or as an
+/// inline editable rich text box with a dedicated top drag handle, box
+/// background/border styling, auto-grow vertical sizing, and interactive
+/// checklist toggling (`☐ ↔ ☑`).
+class PageObjectTextBoxBody extends StatefulWidget {
   const PageObjectTextBoxBody({
     super.key,
     required this.textObject,
@@ -75,6 +82,7 @@ class PageObjectTextBoxBody extends StatelessWidget {
     required this.pointerTracker,
     required this.onSelect,
     required this.onTextChanged,
+    this.onChecklistToggle,
   });
 
   final TextPageObject textObject;
@@ -87,99 +95,192 @@ class PageObjectTextBoxBody extends StatelessWidget {
   final PageObjectPointerTracker pointerTracker;
   final VoidCallback onSelect;
   final ValueChanged<PageObject> onTextChanged;
+  final ValueChanged<TextPageObject>? onChecklistToggle;
+
+  /// Hit-tests [localPos] (relative to the text content area) against rendered
+  /// checklist glyphs and returns the toggled [TextPageObject], or `null` if
+  /// the tap did not land on a `☐` / `☑` checkbox glyph.
+  static TextPageObject? tryToggleChecklistAtTextOffset({
+    required TextPageObject obj,
+    required Offset textLocalPos,
+    required double maxTextWidth,
+    required bool isDarkBackground,
+  }) {
+    if (obj.isLocked || !TextBoxSmartLists.hasChecklistLines(obj.text)) {
+      return null;
+    }
+    if (textLocalPos.dx < 0 || textLocalPos.dy < 0) return null;
+    final painter = TextPainter(
+      text: TextBoxRichStyleHelper.buildRichTextSpan(
+        obj,
+        isDarkBackground: isDarkBackground,
+      ),
+      textAlign: TextBoxRichStyleHelper.flutterTextAlign(obj.align),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: math.max(8.0, maxTextWidth));
+    if (textLocalPos.dy > painter.height + 6.0) return null;
+    final pos = painter.getPositionForOffset(textLocalPos);
+    return TextBoxSmartLists.toggleChecklistAtCharOffset(obj, pos.offset);
+  }
+
+  @override
+  State<PageObjectTextBoxBody> createState() => _PageObjectTextBoxBodyState();
+}
+
+class _PageObjectTextBoxBodyState extends State<PageObjectTextBoxBody> {
+  Offset? _lastFieldPointerDownLocal;
+
+  Widget _wrapBoxChrome(Widget child) {
+    final obj = widget.textObject;
+    final hasBg = obj.backgroundColorValue != null;
+    final hasBorder = obj.borderColorValue != null;
+    if (!hasBg && !hasBorder) return child;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: hasBg ? Color(obj.backgroundColorValue!) : null,
+        borderRadius: BorderRadius.circular(6),
+        border: hasBorder
+            ? Border.all(color: Color(obj.borderColorValue!), width: 1.2)
+            : null,
+      ),
+      child: child,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final textObject = widget.textObject;
+    final page = widget.page;
     final textColor = Color(
       textObject.resolvedColorArgb(isDarkBackground: page.isDarkBackground),
     );
-    final align = switch (textObject.align) {
-      TextObjectAlign.left => TextAlign.left,
-      TextObjectAlign.center => TextAlign.center,
-      TextObjectAlign.right => TextAlign.right,
-    };
-    final style = TextStyle(
-      fontSize: textObject.fontSize,
-      fontWeight: textObject.isBold ? FontWeight.w700 : FontWeight.w400,
-      fontStyle: textObject.isItalic ? FontStyle.italic : FontStyle.normal,
-      color: textColor,
-      height: 1.3,
+    final align = TextBoxRichStyleHelper.flutterTextAlign(textObject.align);
+    final baseStyle = TextBoxRichStyleHelper.buildBaseTextStyle(
+      textObject,
+      isDarkBackground: page.isDarkBackground,
     );
 
-    if (isThumbnail || !isSelected || textObject.isLocked) {
-      return Padding(
-        padding: const EdgeInsets.all(6),
-        child: Text(
-          textObject.text.isEmpty
-              ? l10n.objectTextPlaceholder
-              : textObject.text,
-          textAlign: align,
-          style: textObject.text.isEmpty
-              ? style.copyWith(color: textColor.withValues(alpha: 0.35))
-              : style,
+    if (widget.isThumbnail || !widget.isSelected || textObject.isLocked) {
+      return _wrapBoxChrome(
+        Padding(
+          padding: const EdgeInsets.all(6),
+          child: textObject.text.isEmpty
+              ? Text(
+                  l10n.objectTextPlaceholder,
+                  textAlign: align,
+                  style: baseStyle.copyWith(
+                    color: textColor.withValues(alpha: 0.35),
+                  ),
+                )
+              : Text.rich(
+                  TextBoxRichStyleHelper.buildRichTextSpan(
+                    textObject,
+                    isDarkBackground: page.isDarkBackground,
+                  ),
+                  textAlign: align,
+                ),
         ),
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Dedicated top drag handle so moving a selected TextBox never competes
-        // with TextField focus, caret placement, or text selection.
-        _PageObjectDragHandleBar(
-          objectId: textObject.id,
-          pointerTracker: pointerTracker,
-          child: Container(
-            height: 18,
-            color: const Color(0xFF2563EB).withValues(alpha: 0.08),
-            alignment: Alignment.center,
+    return _wrapBoxChrome(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Dedicated top drag handle so moving a selected TextBox never
+          // competes with TextField focus, caret placement, or text selection.
+          _PageObjectDragHandleBar(
+            objectId: textObject.id,
+            pointerTracker: widget.pointerTracker,
             child: Container(
-              width: 28,
-              height: 3.5,
-              decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.55),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 3, 6, 4),
-            child: TextField(
-              groupId: tapRegionGroupId,
-              controller: textController,
-              focusNode: focusNode,
-              stylusHandwritingEnabled: false,
-              maxLines: null,
-              expands: true,
-              textAlign: align,
-              style: style,
-              cursorColor: textColor,
-              onTap: () {
-                onSelect();
-                if (focusNode != null && !focusNode!.hasFocus) {
-                  focusNode!.requestFocus();
-                }
-              },
-              onTapOutside: (_) {},
-              onTapUpOutside: (_) {},
-              decoration: _transparentTextFieldDecoration(
-                hintText: l10n.objectTextHint,
-                hintStyle: style.copyWith(
-                  color: textColor.withValues(alpha: 0.38),
+              height: 18,
+              color: const Color(0xFF2563EB).withValues(alpha: 0.08),
+              alignment: Alignment.center,
+              child: Container(
+                width: 28,
+                height: 3.5,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2563EB).withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              onChanged: (value) {
-                final latest = page.objectById(textObject.id);
-                final current = latest is TextPageObject ? latest : textObject;
-                onTextChanged(current.copyWith(text: value));
-              },
             ),
           ),
-        ),
-      ],
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 3, 6, 4),
+              child: Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (e) {
+                  _lastFieldPointerDownLocal = e.localPosition;
+                },
+                child: TextField(
+                  groupId: widget.tapRegionGroupId,
+                  controller: widget.textController,
+                  focusNode: widget.focusNode,
+                  stylusHandwritingEnabled: false,
+                  maxLines: null,
+                  expands: true,
+                  textAlign: align,
+                  style: baseStyle,
+                  cursorColor: textColor,
+                  onTap: () {
+                    widget.onSelect();
+                    final tapPos = _lastFieldPointerDownLocal;
+                    _lastFieldPointerDownLocal = null;
+                    if (tapPos != null && widget.onChecklistToggle != null) {
+                      final latest = page.objectById(textObject.id);
+                      final current = latest is TextPageObject
+                          ? latest
+                          : textObject;
+                      final toggled =
+                          PageObjectTextBoxBody.tryToggleChecklistAtTextOffset(
+                            obj: current,
+                            textLocalPos: tapPos,
+                            maxTextWidth: current.width - 12.0,
+                            isDarkBackground: page.isDarkBackground,
+                          );
+                      if (toggled != null) {
+                        widget.onChecklistToggle!(toggled);
+                      }
+                    }
+                    if (widget.focusNode != null &&
+                        !widget.focusNode!.hasFocus) {
+                      widget.focusNode!.requestFocus();
+                    }
+                  },
+                  onTapOutside: (_) {},
+                  onTapUpOutside: (_) {},
+                  decoration: _transparentTextFieldDecoration(
+                    hintText: l10n.objectTextHint,
+                    hintStyle: baseStyle.copyWith(
+                      color: textColor.withValues(alpha: 0.38),
+                    ),
+                  ),
+                  onChanged: (value) {
+                    final latest = page.objectById(textObject.id);
+                    final current = latest is TextPageObject
+                        ? latest
+                        : textObject;
+                    final controller = widget.textController;
+                    var updated = controller is RichTextEditingController
+                        ? controller.handleUserTextChanged(current)
+                        : current.copyWith(text: value);
+                    updated = TextBoxAutoGrow.ensureHeightFits(
+                      updated,
+                      isDarkBackground: page.isDarkBackground,
+                      isWhiteboard: page.isWhiteboard,
+                      pageHeight: page.height,
+                    );
+                    widget.onTextChanged(updated);
+                  },
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
