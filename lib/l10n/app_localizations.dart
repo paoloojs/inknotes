@@ -4829,6 +4829,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Imported {notebooks} notebook(s) ({pages} page(s)), skipped {skipped}'**
   String syncImportSuccessWithSkipped(int notebooks, int pages, int skipped);
+
+  /// Tooltip for the compact Portrait button that cycles between the three quick pen slots without opening the full pen settings popover.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch pen slot (1 / 2 / 3)'**
+  String get toolbarPenQuickSwitchTooltip;
+
+  /// Accessible label and popover title for the Insert & STEM toolbar hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert & STEM'**
+  String get toolbarInsertHubLabel;
+
+  /// Tooltip for the Insert & STEM hub button in the editor toolbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert sticky note, photo, LaTeX equation, elements, or internal link'**
+  String get toolbarInsertHubTooltip;
+
+  /// Accessible label and popover title for the sticky Sheet & Study toolbar hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Sheet & Study'**
+  String get toolbarStudyHubLabel;
+
+  /// Tooltip for the sticky Sheet & Study hub primary icon button.
+  ///
+  /// In en, this message translates to:
+  /// **'{toolName} — tap again or use chevron to switch study tool'**
+  String toolbarStudyHubTooltip(String toolName);
+
+  /// Tooltip for the chevron trigger next to the sticky Sheet & Study hub button.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch Sheet & Study tool'**
+  String get toolbarStudyHubChooserTooltip;
+
+  /// Tooltip for the three-dot document overflow menu in the right zone of the editor toolbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Document & page options'**
+  String get toolbarOverflowMenuTooltip;
+
+  /// Section header in the editor overflow menu for document and view controls.
+  ///
+  /// In en, this message translates to:
+  /// **'Document & View'**
+  String get toolbarOverflowSectionDocument;
+
+  /// Section header in the editor overflow menu for current page actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Page'**
+  String get toolbarOverflowSectionPage;
+
+  /// Section header in the editor overflow menu for tool settings, diagnostics, and shortcuts.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings & Help'**
+  String get toolbarOverflowSectionPreferences;
+
+  /// Tooltip for the settings icon next to the ruler entry inside the Sheet & Study hub popover.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure ruler & protractor'**
+  String get toolbarGeometryConfigureTooltip;
+
+  /// Tooltip for the icon-first Text tool button on the editor toolbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Text box (T)'**
+  String get toolbarTextTooltip;
+
+  /// Tooltip for the icon-first Sticky Note button on the editor toolbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticky note'**
+  String get toolbarStickyNoteTooltip;
+
+  /// Tooltip for the Laser pointer tool inside the Sheet & Study hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Laser pointer'**
+  String get toolbarLaserTooltip;
 }
 
 class _AppLocalizationsDelegate

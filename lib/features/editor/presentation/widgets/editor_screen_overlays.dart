@@ -16,6 +16,9 @@ import '../../state/zoombox_controller.dart';
 import 'diagnostics_bar.dart';
 import 'editor_toolbar.dart';
 import 'floating_zoom_pill.dart';
+import 'toolbar/toolbar_hover_tooltip.dart';
+import 'toolbar/toolbar_icon_buttons.dart';
+import 'toolbar/toolbar_layout_metrics.dart';
 import 'toolbar_action_buttons.dart';
 import 'whiteboard_minimap.dart';
 import 'zoombox_panel.dart';
@@ -74,8 +77,9 @@ class EditorExitZenButton extends StatelessWidget {
         tooltip: exitTooltip,
         onTap: onExitZen,
         excludeSemantics: true,
-        child: Tooltip(
+        child: ToolbarHoverTooltip(
           message: exitTooltip,
+          formatShortcuts: false,
           child: Material(
             color: Colors.transparent,
             child: InkWell(
@@ -141,8 +145,9 @@ class EditorTopBarOverlay extends StatelessWidget {
     required this.onToggleMinimap,
     required this.onToggleZoombox,
     required this.onTogglePageLayoutMode,
-    required this.onPreviousPage,
-    required this.onNextPage,
+    this.onPreviousPage,
+    this.onNextPage,
+    this.availableWidth,
   });
 
   final NotebookEditorController notebookController;
@@ -173,15 +178,19 @@ class EditorTopBarOverlay extends StatelessWidget {
   final VoidCallback onToggleMinimap;
   final VoidCallback onToggleZoombox;
   final VoidCallback onTogglePageLayoutMode;
-  final VoidCallback onPreviousPage;
-  final VoidCallback onNextPage;
+  final VoidCallback? onPreviousPage;
+  final VoidCallback? onNextPage;
+  final double? availableWidth;
 
   @override
   Widget build(BuildContext context) {
-    final isCompact =
-        MediaQuery.sizeOf(context).width <
-        EditorToolbar.compactSplitWidthThreshold;
-    final horizontalInset = isCompact ? 12.0 : 16.0;
+    final width = availableWidth ?? MediaQuery.sizeOf(context).width;
+    final horizontalInset =
+        width < ToolbarLayoutMetrics.fullTargetWidthThreshold
+        ? 6.0
+        : (width < ToolbarLayoutMetrics.landscapeViewportThreshold
+              ? 10.0
+              : 16.0);
 
     return Positioned(
       top: 12,
@@ -263,11 +272,8 @@ class EditorInternalLinkBackOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isCompact =
-        MediaQuery.sizeOf(context).width <
-        EditorToolbar.compactSplitWidthThreshold;
     return Positioned(
-      top: isCompact ? 108 : 72,
+      top: 116,
       left: 16,
       child: ListenableBuilder(
         listenable: notebookController,
@@ -456,7 +462,8 @@ class EditorWhiteboardMinimapOverlay extends StatelessWidget {
   }
 }
 
-/// Dedicated bottom-right floating zoom controls mini-pill.
+/// Dedicated bottom-right floating zoom controls mini-pill, paired on Portrait
+/// viewports (`< 840 dp`) with the compact `1/N` Go-to-Page chip.
 class EditorFloatingZoomOverlay extends StatelessWidget {
   const EditorFloatingZoomOverlay({
     super.key,
@@ -466,6 +473,10 @@ class EditorFloatingZoomOverlay extends StatelessWidget {
     required this.onZoomIn,
     required this.onResetZoomInPlace,
     required this.onFitPage,
+    this.notebookController,
+    this.effectiveLayoutMode = EditorPageLayoutMode.singlePage,
+    this.onGoToPage,
+    this.availableWidth,
   });
 
   final ValueNotifier<double> zoomNotifier;
@@ -474,31 +485,74 @@ class EditorFloatingZoomOverlay extends StatelessWidget {
   final VoidCallback onZoomIn;
   final VoidCallback onResetZoomInPlace;
   final VoidCallback onFitPage;
+  final NotebookEditorController? notebookController;
+  final EditorPageLayoutMode effectiveLayoutMode;
+  final VoidCallback? onGoToPage;
+  final double? availableWidth;
 
   @override
   Widget build(BuildContext context) {
+    final width = availableWidth ?? MediaQuery.sizeOf(context).width;
+    final showBottomPagePill =
+        !isWhiteboard &&
+        notebookController != null &&
+        width < ToolbarLayoutMetrics.landscapeViewportThreshold;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final rightInset = width < ToolbarLayoutMetrics.narrowScrollThreshold
+        ? 12.0
+        : 16.0;
+
     return Positioned(
-      right: 16,
+      right: rightInset,
       bottom: 14,
-      child: Consumer(
-        builder: (context, ref, _) {
-          final lockZoom = ref.watch(
-            editorToolProvider.select((s) => s.lockZoom),
-          );
-          return FloatingZoomPill(
-            zoomNotifier: zoomNotifier,
-            isZoomLocked: lockZoom,
-            minScale: isWhiteboard
-                ? ViewportController.whiteboardMinScale
-                : ViewportController.minScale,
-            onToggleLockZoom: () =>
-                ref.read(editorToolProvider.notifier).toggleLockZoom(),
-            onZoomOut: onZoomOut,
-            onZoomIn: onZoomIn,
-            onResetZoomInPlace: onResetZoomInPlace,
-            onFitPage: onFitPage,
-          );
-        },
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showBottomPagePill) ...[
+            ListenableBuilder(
+              listenable: notebookController!,
+              builder: (context, _) {
+                if (!notebookController!.hasPages) {
+                  return const SizedBox.shrink();
+                }
+                return KeyedSubtree(
+                  key: const Key('bottom_zoom_page_indicator'),
+                  child: CompactPageIndicatorChip(
+                    key: const Key('toolbar_page_indicator_button'),
+                    currentPageIndex: notebookController!.currentPageIndex,
+                    pageCount: notebookController!.pageCount,
+                    effectiveLayoutMode: effectiveLayoutMode,
+                    isBookmarked: notebookController!.currentPage.isBookmarked,
+                    isDark: isDark,
+                    asFloatingPill: true,
+                    onTap: onGoToPage,
+                  ),
+                );
+              },
+            ),
+            const SizedBox(width: 8),
+          ],
+          Consumer(
+            builder: (context, ref, _) {
+              final lockZoom = ref.watch(
+                editorToolProvider.select((s) => s.lockZoom),
+              );
+              return FloatingZoomPill(
+                zoomNotifier: zoomNotifier,
+                isZoomLocked: lockZoom,
+                minScale: isWhiteboard
+                    ? ViewportController.whiteboardMinScale
+                    : ViewportController.minScale,
+                onToggleLockZoom: () =>
+                    ref.read(editorToolProvider.notifier).toggleLockZoom(),
+                onZoomOut: onZoomOut,
+                onZoomIn: onZoomIn,
+                onResetZoomInPlace: onResetZoomInPlace,
+                onFitPage: onFitPage,
+              );
+            },
+          ),
+        ],
       ),
     );
   }

@@ -659,9 +659,7 @@ void main() {
       final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
 
       // Activate Text tool and click on the page to create a text box.
-      final textToolFinder = find.text(l10n.toolbarText);
-      await tester.ensureVisible(textToolFinder);
-      await tester.pumpAndSettle();
+      final textToolFinder = find.byKey(const Key('toolbar_text_button'));
       await tester.tap(textToolFinder);
       await tester.pumpAndSettle();
 
@@ -734,11 +732,10 @@ void main() {
 
       expect(find.text('1/1'), findsOneWidget);
 
-      // Opt-in diagnostics bar to inspect stroke counts across pages.
-      final diagToggle = find.byTooltip(l10n.toolbarDiagnosticsTooltip);
-      await tester.ensureVisible(diagToggle);
+      // Opt-in diagnostics bar via Document Overflow menu to inspect stroke counts across pages.
+      await tester.tap(find.byKey(const Key('toolbar_overflow_menu_button')));
       await tester.pumpAndSettle();
-      await tester.tap(diagToggle);
+      await tester.tap(find.byKey(const Key('overflow_menu_diagnostics')));
       await tester.pumpAndSettle();
 
       // Scroll toolbar back to the far left so thumbnails & new page are visible.
@@ -943,9 +940,7 @@ void main() {
       final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
 
       // Activate Text tool.
-      final textToolFinder = find.text(l10n.toolbarText);
-      await tester.ensureVisible(textToolFinder);
-      await tester.pumpAndSettle();
+      final textToolFinder = find.byKey(const Key('toolbar_text_button'));
       await tester.tap(textToolFinder);
       await tester.pumpAndSettle();
 
@@ -1029,9 +1024,9 @@ void main() {
 
       // 6. Switch to StickyNote tool -> tap spawns high-contrast dark-ink TextField
       //    with transparent background (no dark theme fill bleeding through).
-      final stickyToolFinder = find.text(l10n.toolbarStickyNote);
-      await tester.ensureVisible(stickyToolFinder);
-      await tester.pumpAndSettle();
+      final stickyToolFinder = find.byKey(
+        const Key('toolbar_sticky_note_button'),
+      );
       await tester.tap(stickyToolFinder);
       await tester.pumpAndSettle();
 

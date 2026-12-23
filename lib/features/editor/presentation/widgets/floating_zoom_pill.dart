@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../state/viewport_controller.dart';
+import 'toolbar/toolbar_hover_tooltip.dart';
 
 /// Compact bottom-right floating zoom control pill displaying current zoom
 /// percentage with zoom-out, reset-in-place, zoom-in, zoom-lock, and fit-page
@@ -74,10 +75,11 @@ class FloatingZoomPill extends StatelessWidget {
                 color: canZoomOut ? fg : fgDisabled,
                 onTap: canZoomOut ? onZoomOut : null,
               ),
-              Tooltip(
+              ToolbarHoverTooltip(
                 message: isZoomLocked
                     ? l10n.zoomUnlockTooltip
                     : l10n.zoomResetInPlaceTooltip,
+                preferBelow: false,
                 child: InkWell(
                   key: const Key('zoom_percentage_button'),
                   onTap: isZoomLocked ? null : onResetZoomInPlace,
@@ -149,8 +151,9 @@ class _ZoomPillIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
+    return ToolbarHoverTooltip(
       message: tooltip,
+      preferBelow: false,
       child: InkWell(
         onTap: onTap,
         child: Padding(

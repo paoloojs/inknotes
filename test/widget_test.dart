@@ -23,17 +23,20 @@ void main() {
 
       final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
 
-      expect(find.text(l10n.toolbarPalmRejectOnLabel), findsOneWidget);
+      expect(
+        find.byKey(const Key('toolbar_palm_reject_button')),
+        findsOneWidget,
+      );
       // Diagnostics bar is hidden by default for zero 120Hz UI overhead;
       // dedicated floating zoom pill is always available.
       expect(find.byKey(const Key('floating_zoom_pill')), findsOneWidget);
       expect(find.text(l10n.diagStrokes(0)), findsNothing);
 
-      // Enable opt-in diagnostics bar to inspect live palm rejection & stroke counts.
-      final diagToggle = find.byTooltip(l10n.toolbarDiagnosticsTooltip);
-      await tester.ensureVisible(diagToggle);
+      // Enable opt-in diagnostics bar via Document Overflow menu to inspect
+      // live palm rejection & stroke counts.
+      await tester.tap(find.byKey(const Key('toolbar_overflow_menu_button')));
       await tester.pumpAndSettle();
-      await tester.tap(diagToggle);
+      await tester.tap(find.byKey(const Key('overflow_menu_diagnostics')));
       await tester.pumpAndSettle();
       expect(find.text(l10n.diagStrokes(0)), findsOneWidget);
 

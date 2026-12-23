@@ -717,48 +717,34 @@ void main() {
 
           expect(tester.takeException(), isNull);
 
-          // Narrow split-screen viewport switches to the 2-row compact toolbar.
+          // Narrow split-screen viewport (< 480 dp) renders compact single-row toolbar
+          // with scrollable center strip, overflow menu, and floating Undo/Redo pill.
           expect(
-            find.byKey(const Key('editor_toolbar_compact_two_row')),
+            find.byKey(const Key('editor_toolbar_container')),
             findsOneWidget,
           );
           expect(
-            find.byKey(const Key('editor_toolbar_compact_top_row')),
+            find.byKey(const Key('toolbar_overflow_menu_button')),
             findsOneWidget,
           );
           expect(
-            find.byKey(const Key('editor_toolbar_compact_tools_row')),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(const Key('toolbar_compact_overflow_menu')),
+            find.byKey(const Key('floating_undo_redo_pill')),
             findsOneWidget,
           );
           expect(find.byKey(const Key('toolbar_undo_button')), findsOneWidget);
           expect(find.byKey(const Key('toolbar_redo_button')), findsOneWidget);
 
-          // Bottom tool strip occupies the full compact toolbar width and scrolls cleanly.
-          final topRect = tester.getRect(
-            find.byKey(const Key('editor_toolbar_compact_top_row')),
-          );
-          final toolsRect = tester.getRect(
-            find.byKey(const Key('editor_toolbar_compact_tools_row')),
-          );
-          expect(toolsRect.top, greaterThanOrEqualTo(topRect.bottom));
-          expect(toolsRect.width, closeTo(topRect.width, 1.0));
-          expect(toolsRect.width, greaterThan(350.0));
-
           final toolsScroll = find.descendant(
-            of: find.byKey(const Key('editor_toolbar_compact_tools_row')),
+            of: find.byKey(const Key('toolbar_center_scroll')),
             matching: find.byType(SingleChildScrollView),
           );
           expect(toolsScroll, findsOneWidget);
-          await tester.drag(toolsScroll, const Offset(-180, 0));
+          await tester.drag(toolsScroll, const Offset(-160, 0));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
 
           // Scroll back to start and open Pen, Eraser, and Shape popovers:
-          // all must fit cleanly within (420 - 24) = 396 px without overflow.
+          // all must fit cleanly within (420 - 12) = 408 px without overflow.
           await tester.drag(toolsScroll, const Offset(220, 0));
           await tester.pumpAndSettle();
 
@@ -767,7 +753,7 @@ void main() {
           expect(find.byKey(const Key('pen_settings_popover')), findsOneWidget);
           expect(
             tester.getSize(find.byKey(const Key('pen_settings_popover'))).width,
-            lessThanOrEqualTo(396.0),
+            lessThanOrEqualTo(408.0),
           );
           expect(tester.takeException(), isNull);
 
@@ -786,7 +772,7 @@ void main() {
             tester
                 .getSize(find.byKey(const Key('eraser_settings_popover')))
                 .width,
-            lessThanOrEqualTo(396.0),
+            lessThanOrEqualTo(408.0),
           );
           expect(tester.takeException(), isNull);
 
@@ -803,7 +789,7 @@ void main() {
             tester
                 .getSize(find.byKey(const Key('shape_settings_popover')))
                 .width,
-            lessThanOrEqualTo(396.0),
+            lessThanOrEqualTo(408.0),
           );
           expect(tester.takeException(), isNull);
 
@@ -842,10 +828,16 @@ void main() {
           );
           await tester.pumpAndSettle();
 
+          await tester.tap(
+            find.byKey(const Key('toolbar_overflow_menu_button')),
+          );
+          await tester.pumpAndSettle();
           expect(
-            find.byKey(const Key('toolbar_shortcuts_button')),
+            find.byKey(const Key('overflow_menu_shortcuts')),
             findsNothing,
           );
+          await tester.tapAt(const Offset(10, 10));
+          await tester.pumpAndSettle();
 
           final androidTooltips = tester
               .widgetList<Tooltip>(find.byType(Tooltip))
@@ -860,7 +852,7 @@ void main() {
             );
           }
 
-          // 2. On TargetPlatform.windows: '?' button is shown and Ctrl+ tooltips are preserved.
+          // 2. On TargetPlatform.windows: Shortcuts menu item is shown and Ctrl+ tooltips are preserved.
           debugDefaultTargetPlatformOverride = TargetPlatform.windows;
           await tester.pumpWidget(
             ProviderScope(
@@ -870,10 +862,16 @@ void main() {
           );
           await tester.pumpAndSettle();
 
+          await tester.tap(
+            find.byKey(const Key('toolbar_overflow_menu_button')),
+          );
+          await tester.pumpAndSettle();
           expect(
-            find.byKey(const Key('toolbar_shortcuts_button')),
+            find.byKey(const Key('overflow_menu_shortcuts')),
             findsOneWidget,
           );
+          await tester.tapAt(const Offset(10, 10));
+          await tester.pumpAndSettle();
           final desktopTooltips = tester
               .widgetList<Tooltip>(find.byType(Tooltip))
               .map((t) => t.message ?? '')

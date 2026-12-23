@@ -688,13 +688,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Enable Read-Only mode: navigation shortcuts Ctrl+F & Ctrl+G must still work!
-        final readOnlyFinder = find.byKey(
-          const Key('toolbar_read_only_button'),
-        );
-        await tester.ensureVisible(readOnlyFinder);
+        // Enable Read-Only mode via Document Overflow menu: Ctrl+F & Ctrl+G must still work!
+        await tester.tap(find.byKey(const Key('toolbar_overflow_menu_button')));
         await tester.pumpAndSettle();
-        await tester.tap(readOnlyFinder);
+        await tester.tap(find.byKey(const Key('overflow_menu_read_only')));
         await tester.pumpAndSettle();
         final container = ProviderScope.containerOf(
           tester.element(find.byType(EditorScreen)),

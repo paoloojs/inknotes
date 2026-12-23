@@ -2816,4 +2816,51 @@ class AppLocalizationsIt extends AppLocalizations {
   String syncImportSuccessWithSkipped(int notebooks, int pages, int skipped) {
     return 'Importati $notebooks quaderni ($pages pagine), saltati $skipped';
   }
+
+  @override
+  String get toolbarPenQuickSwitchTooltip => 'Cambia slot penna (1 / 2 / 3)';
+
+  @override
+  String get toolbarInsertHubLabel => 'Inserisci & STEM';
+
+  @override
+  String get toolbarInsertHubTooltip =>
+      'Inserisci post-it, foto, equazione LaTeX, elementi o collegamento interno';
+
+  @override
+  String get toolbarStudyHubLabel => 'Foglio & Studio';
+
+  @override
+  String toolbarStudyHubTooltip(String toolName) {
+    return '$toolName — tocca di nuovo o usa la freccia per cambiare strumento di studio';
+  }
+
+  @override
+  String get toolbarStudyHubChooserTooltip =>
+      'Scegli strumento Foglio & Studio';
+
+  @override
+  String get toolbarOverflowMenuTooltip => 'Opzioni documento e pagina';
+
+  @override
+  String get toolbarOverflowSectionDocument => 'Documento e vista';
+
+  @override
+  String get toolbarOverflowSectionPage => 'Pagina corrente';
+
+  @override
+  String get toolbarOverflowSectionPreferences => 'Impostazioni e guida';
+
+  @override
+  String get toolbarGeometryConfigureTooltip =>
+      'Configura righello e goniometro';
+
+  @override
+  String get toolbarTextTooltip => 'Casella di testo (T)';
+
+  @override
+  String get toolbarStickyNoteTooltip => 'Post-it';
+
+  @override
+  String get toolbarLaserTooltip => 'Puntatore laser';
 }
