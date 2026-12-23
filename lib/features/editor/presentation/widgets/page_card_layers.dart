@@ -24,6 +24,7 @@ import '../../state/notebook_editor_controller.dart';
 import '../../state/tools/lasso_selection_controller.dart';
 import '../../state/viewport_controller.dart';
 import 'geometry_tool_overlay.dart';
+import 'page_objects/page_object_handle_geometry.dart';
 import 'page_objects_layer.dart';
 
 /// Resolves the mouse cursor for an editor canvas surface given the active tool
@@ -74,6 +75,7 @@ class PageCardLayers extends StatelessWidget {
     required this.pdfReadingFilter,
     required this.resolveImageFile,
     required this.onClaimPointer,
+    this.activeToolMode,
     this.pdfKeyPrefix = 'pdf_',
     this.selectedObjectId,
     this.onActivatePage,
@@ -94,6 +96,7 @@ class PageCardLayers extends StatelessWidget {
   final PdfReadingFilter pdfReadingFilter;
   final Future<File?> Function(ImagePageObject img) resolveImageFile;
   final ValueChanged<int> onClaimPointer;
+  final EditorActiveMode? activeToolMode;
   final String pdfKeyPrefix;
   final String? selectedObjectId;
   final VoidCallback? onActivatePage;
@@ -109,210 +112,224 @@ class PageCardLayers extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pageSize = Size(page.width, page.height);
+    final quarterTurns = page.rotationQuarterTurns % 4;
 
-    return ClipRect(
-      child: RotatedBox(
-        quarterTurns: page.rotationQuarterTurns % 4,
-        child: SizedBox(
-          width: pageSize.width,
-          height: pageSize.height,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Layer 1a: PDF page background (pdfrx) + screen-only reading filter
-              if (page.hasPdf)
-                RepaintBoundary(
-                  child: PdfPageLayer(
-                    key: ValueKey('$pdfKeyPrefix${page.id}'),
-                    document: page.pdfDocument!,
-                    pageNumber: page.pdfPageNumber!,
-                    pageWidth: page.width,
-                    pageHeight: page.height,
-                    zoomNotifier: zoomNotifier,
-                    readingFilter: pdfReadingFilter,
-                  ),
-                ),
-
-              // Layer 1b: Crisp pure-vector paper & template guides
-              if (!page.hasPdf || page.template != PaperTemplate.blank)
-                RepaintBoundary(
-                  child: CustomPaint(
-                    size: pageSize,
-                    painter: PaperTemplatePainter(
-                      style: page.style,
-                      drawPaperFill: !page.hasPdf,
+    final Widget pageStack = UnboundedObjectsStack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        // Clipped page surface (Layers 1a–2b: PDF, paper, rasters, committed ink)
+        Positioned.fill(
+          child: ClipRect(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Layer 1a: PDF page background (pdfrx) + screen-only reading filter
+                if (page.hasPdf)
+                  RepaintBoundary(
+                    child: PdfPageLayer(
+                      key: ValueKey('$pdfKeyPrefix${page.id}'),
+                      document: page.pdfDocument!,
+                      pageNumber: page.pdfPageNumber!,
+                      pageWidth: page.width,
+                      pageHeight: page.height,
+                      zoomNotifier: zoomNotifier,
+                      readingFilter: pdfReadingFilter,
                     ),
                   ),
-                ),
 
-              // Layer 1c: Image rasters beneath ink so users can annotate and
-              // highlight directly on top of screenshots, diagrams, and photos.
-              RepaintBoundary(
-                child: PageImageRasterLayer(
-                  page: page,
-                  resolveImageFile: resolveImageFile,
-                ),
-              ),
-
-              // Layer 2a: Cached committed highlighters (GPU raster cache +
-              // instant vector fallback)
-              RepaintBoundary(
-                child: CustomPaint(
-                  size: pageSize,
-                  painter: CommittedInkPainter(
-                    controller: page.canvasController,
-                    isDarkBackground: page.isDarkBackground,
-                    layer: CommittedInkLayer.highlightersOnly,
-                    zoomListenable: zoomNotifier,
-                    isViewportInteracting: isViewportInteracting,
-                    devicePixelRatio: devicePixelRatio,
-                    useRasterCache: true,
-                  ),
-                ),
-              ),
-
-              // Layer 2a-live: Active highlighter glides immediately beneath
-              // committed pen strokes (zero visual jump on PointerUp)
-              RepaintBoundary(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    size: pageSize,
-                    painter: ActiveHighlighterPainter(
-                      controller: page.canvasController,
-                      isDarkBackground: page.isDarkBackground,
+                // Layer 1b: Crisp pure-vector paper & template guides
+                if (!page.hasPdf || page.template != PaperTemplate.blank)
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      size: pageSize,
+                      painter: PaperTemplatePainter(
+                        style: page.style,
+                        drawPaperFill: !page.hasPdf,
+                      ),
                     ),
                   ),
-                ),
-              ),
 
-              // Layer 2b: Cached committed pen & pencil strokes (GPU raster
-              // cache + instant vector fallback)
-              RepaintBoundary(
-                child: CustomPaint(
-                  size: pageSize,
-                  painter: CommittedInkPainter(
-                    controller: page.canvasController,
-                    isDarkBackground: page.isDarkBackground,
-                    layer: CommittedInkLayer.pensOnly,
-                    zoomListenable: zoomNotifier,
-                    isViewportInteracting: isViewportInteracting,
-                    devicePixelRatio: devicePixelRatio,
-                    useRasterCache: true,
+                // Layer 1c: Image rasters beneath ink so users can annotate and
+                // highlight directly on top of screenshots, diagrams, and photos.
+                RepaintBoundary(
+                  child: PageImageRasterLayer(
+                    page: page,
+                    resolveImageFile: resolveImageFile,
                   ),
                 ),
-              ),
 
-              // Layer 2.5: Persisted page objects (shapes, text boxes,
-              // sticky notes, and image selection/handles) isolated in a
-              // RepaintBoundary so 120Hz Layer 3 repaints never dirty objects.
-              RepaintBoundary(
-                child: PageObjectsLayer(
-                  page: page,
-                  selectedObjectId: selectedObjectId,
-                  interactive: objectsInteractive,
-                  renderImageRasters: false,
-                  zoomListenable: zoomNotifier,
-                  resolveImageFile: resolveImageFile,
-                  onClaimPointer: onClaimPointer,
-                  onSelectObject: (id) {
-                    onActivatePage?.call();
-                    onSelectObject?.call(id);
-                  },
-                  onUpdateObject: (updated) =>
-                      page.updateObjectUndoable(updated),
-                  onLiveUpdateObject: (updated) => page.updateObject(updated),
-                  onCommitObjectTransform: (before, after) => page
-                      .commitObjectUpdateUndoable(before: before, after: after),
-                  onTextChanged: (updated) => page.updateObjectUndoable(
-                    updated,
-                    coalesceKey: 'text_${updated.id}',
-                  ),
-                  onDeleteObject: (id) {
-                    page.removeObjectUndoable(id);
-                    if (selectedObjectId == id) {
-                      onSelectObject?.call(null);
-                    }
-                  },
-                  onDuplicateObject: (dup) {
-                    page.addObjectUndoable(dup);
-                    onSelectObject?.call(dup.id);
-                  },
-                  onEditEquation: onEditEquation == null
-                      ? null
-                      : (eq) => onEditEquation!(page, eq),
-                  onFollowInternalLink: onFollowInternalLink,
-                  onEditInternalLink: onEditInternalLink == null
-                      ? null
-                      : (link) => onEditInternalLink!(page, link),
-                  onSaveObjectAsElement: onSaveObjectAsElement,
-                  onToggleTape: (tape) => page.toggleStudyTapeRevealed(tape.id),
-                ),
-              ),
-
-              // Layer 3: 120Hz active pen stroke / shape preview /
-              // eraser / lasso overlay isolated in its own RepaintBoundary.
-              // Hidden (zero paint cost) on the source page ONLY while the
-              // floating CrossPageLassoOverlayPainter renders that page's drag
-              // unclipped above all page cards.
-              _buildActiveOverlayLayer(pageSize),
-
-              // Layer 3a: Live SpaceCut drag overlay & shifted strokes preview
-              RepaintBoundary(
-                child: IgnorePointer(
+                // Layer 2a: Cached committed highlighters (GPU raster cache +
+                // instant vector fallback)
+                RepaintBoundary(
                   child: CustomPaint(
                     size: pageSize,
-                    painter: SpaceCutOverlayPainter(
+                    painter: CommittedInkPainter(
                       controller: page.canvasController,
                       isDarkBackground: page.isDarkBackground,
+                      layer: CommittedInkLayer.highlightersOnly,
                       zoomListenable: zoomNotifier,
-                      formatDeltaLabel:
-                          AppLocalizations.of(context)?.spaceCutDeltaLabel ??
-                          (delta) => '$delta pt',
+                      isViewportInteracting: isViewportInteracting,
+                      devicePixelRatio: devicePixelRatio,
+                      useRasterCache: true,
                     ),
                   ),
                 ),
-              ),
 
-              // Layer 3b: Dedicated RepaintBoundary for the
-              // lightweight fading red Laser Pointer trail
-              RepaintBoundary(
-                child: IgnorePointer(
+                // Layer 2a-live: Active highlighter glides immediately beneath
+                // committed pen strokes (zero visual jump on PointerUp)
+                RepaintBoundary(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      size: pageSize,
+                      painter: ActiveHighlighterPainter(
+                        controller: page.canvasController,
+                        isDarkBackground: page.isDarkBackground,
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Layer 2b: Cached committed pen & pencil strokes (GPU raster
+                // cache + instant vector fallback)
+                RepaintBoundary(
                   child: CustomPaint(
                     size: pageSize,
-                    painter: LaserOverlayPainter(
+                    painter: CommittedInkPainter(
                       controller: page.canvasController,
+                      isDarkBackground: page.isDarkBackground,
+                      layer: CommittedInkLayer.pensOnly,
+                      zoomListenable: zoomNotifier,
+                      isViewportInteracting: isViewportInteracting,
+                      devicePixelRatio: devicePixelRatio,
+                      useRasterCache: true,
                     ),
                   ),
                 ),
-              ),
-
-              // Layer 3c: Interactive Virtual Geometry Tools
-              // (Ruler, 45°/30°60° Set Squares, Protractor). Mounted
-              // conditionally via ValueListenableBuilder (zero idle overhead).
-              ValueListenableBuilder<bool>(
-                valueListenable:
-                    page.canvasController.geometryTool.visibleListenable,
-                builder: (context, isGeometryVisible, _) {
-                  if (!isGeometryVisible) return const SizedBox.shrink();
-                  return GeometryToolOverlay(
-                    controller: page.canvasController.geometryTool,
-                    pageWidth: page.width,
-                    pageHeight: page.height,
-                    isDarkBackground: page.isDarkBackground,
-                    interactive: !readOnlyMode,
-                    zoomListenable: zoomNotifier,
-                    onClaimPointer: onClaimPointer,
-                  );
-                },
-              ),
-
-              // Optional Layer 3d: Active-page overlay hook (e.g. Zoombox frame)
-              ?activeOverlay,
-            ],
+              ],
+            ),
           ),
         ),
+
+        // Layer 2.5: Persisted page objects (shapes, text boxes,
+        // sticky notes, handles, and mini-toolbars) inside UnboundedHitTestBox
+        // so handles/toolbars protruding outside object or page bounds stay
+        // 100% hittable while isolated in a RepaintBoundary.
+        Positioned.fill(
+          child: UnboundedHitTestBox(
+            isRepaintBoundary: true,
+            child: PageObjectsLayer(
+              page: page,
+              selectedObjectId: selectedObjectId,
+              interactive: objectsInteractive,
+              activeToolMode: activeToolMode,
+              renderImageRasters: false,
+              zoomListenable: zoomNotifier,
+              resolveImageFile: resolveImageFile,
+              onClaimPointer: onClaimPointer,
+              onSelectObject: (id) {
+                onActivatePage?.call();
+                onSelectObject?.call(id);
+              },
+              onUpdateObject: (updated) => page.updateObjectUndoable(updated),
+              onLiveUpdateObject: (updated) => page.updateObject(updated),
+              onCommitObjectTransform: (before, after) =>
+                  page.commitObjectUpdateUndoable(before: before, after: after),
+              onTextChanged: (updated) => page.updateObjectUndoable(
+                updated,
+                coalesceKey: 'text_${updated.id}',
+              ),
+              onDeleteObject: (id) {
+                page.removeObjectUndoable(id);
+                if (selectedObjectId == id) {
+                  onSelectObject?.call(null);
+                }
+              },
+              onDuplicateObject: (dup) {
+                page.addObjectUndoable(dup);
+                onSelectObject?.call(dup.id);
+              },
+              onEditEquation: onEditEquation == null
+                  ? null
+                  : (eq) => onEditEquation!(page, eq),
+              onFollowInternalLink: onFollowInternalLink,
+              onEditInternalLink: onEditInternalLink == null
+                  ? null
+                  : (link) => onEditInternalLink!(page, link),
+              onSaveObjectAsElement: onSaveObjectAsElement,
+              onToggleTape: (tape) => page.toggleStudyTapeRevealed(tape.id),
+            ),
+          ),
+        ),
+
+        // Clipped Layer 3–3b: active ink/shape/lasso, SpaceCut, and Laser trail
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ClipRect(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _buildActiveOverlayLayer(pageSize),
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      size: pageSize,
+                      painter: SpaceCutOverlayPainter(
+                        controller: page.canvasController,
+                        isDarkBackground: page.isDarkBackground,
+                        zoomListenable: zoomNotifier,
+                        formatDeltaLabel:
+                            AppLocalizations.of(context)?.spaceCutDeltaLabel ??
+                            (delta) => '$delta pt',
+                      ),
+                    ),
+                  ),
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      size: pageSize,
+                      painter: LaserOverlayPainter(
+                        controller: page.canvasController,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+
+        // Layer 3c: Interactive Virtual Geometry Tools
+        ValueListenableBuilder<bool>(
+          valueListenable: page.canvasController.geometryTool.visibleListenable,
+          builder: (context, isGeometryVisible, _) {
+            if (!isGeometryVisible) return const SizedBox.shrink();
+            return GeometryToolOverlay(
+              controller: page.canvasController.geometryTool,
+              pageWidth: page.width,
+              pageHeight: page.height,
+              isDarkBackground: page.isDarkBackground,
+              interactive: !readOnlyMode,
+              zoomListenable: zoomNotifier,
+              onClaimPointer: onClaimPointer,
+            );
+          },
+        ),
+
+        // Optional Layer 3d: Active-page overlay hook (e.g. Zoombox frame)
+        ?activeOverlay,
+      ],
+    );
+
+    final sized = UnboundedHitTestBox(
+      child: SizedBox(
+        width: pageSize.width,
+        height: pageSize.height,
+        child: pageStack,
       ),
     );
+
+    return quarterTurns == 0
+        ? sized
+        : RotatedBox(quarterTurns: quarterTurns, child: sized);
   }
 
   Widget _buildActiveOverlayLayer(Size pageSize) {

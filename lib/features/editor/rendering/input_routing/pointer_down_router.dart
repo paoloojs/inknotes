@@ -259,27 +259,61 @@ final class PointerDownRouter {
       final page = targetSlot.page;
       final pagePos = ViewportController.stripToPage(surfacePos, targetSlot);
 
+      // Priority 1: When an object is selected and PointerDown lands on its
+      // mini-toolbar, resize/rotation handles (44x44 dp touch zone), or body,
+      // ALWAYS yield the pointer to the selected object without spawning a
+      // second object, switching to an overlapping background object, or
+      // starting canvas pan/scroll.
       if (!page.canvasController.polylineDraft.isActive &&
-          (effectiveToolState.activeMode.isObjectTool || hadSelectedObject) &&
-          surface.hitsAnyObject(page, pagePos, rawSelectedId)) {
+          hadSelectedObject &&
+          surface.hitsSelectedObject(page, pagePos, rawSelectedId)) {
         tapSpawn.cancel();
         if (targetSlot.index != notebook.currentPageIndex) {
           notebook.setCurrentPageIndexFromScroll(targetSlot.index);
         }
-        if (surface.selectHitObjectOnObjectToolDown) {
-          final hitObj = surface.hitTestObject(page, pagePos);
-          if (hitObj != null &&
-              effectiveToolState.activeMode.isObjectTool &&
-              hitObj.id != rawSelectedId) {
-            onSelectObject?.call(hitObj.id);
-          }
-        }
         return true;
       }
 
+      // Priority 2: With Shape, TextBox, StickyNote, or StudyTape tool active,
+      // tapping an existing unlocked object of the same type (or a tool-less
+      // unlocked object like Image/Equation/Link) re-selects it for direct
+      // editing instead of spawning a duplicate on top.
+      if (!page.canvasController.polylineDraft.isActive &&
+          effectiveToolState.activeMode.isObjectTool) {
+        final hitObj = surface.hitTestSelectableObject(
+          page,
+          pagePos,
+          effectiveToolState.activeMode,
+        );
+        if (hitObj != null) {
+          tapSpawn.cancel();
+          if (targetSlot.index != notebook.currentPageIndex) {
+            notebook.setCurrentPageIndexFromScroll(targetSlot.index);
+          }
+          if (surface.selectHitObjectOnObjectToolDown &&
+              hitObj.id != rawSelectedId) {
+            onSelectObject?.call(hitObj.id);
+          }
+          return true;
+        }
+      }
+
+      // Priority 3: Tapping empty space deselects any active object without
+      // immediately spawning a new shape/text/sticky on that same tap.
       if (hadSelectedObject) {
         onUnfocusText();
         onSelectObject?.call(null);
+        if (effectiveToolState.activeMode.isObjectTool) {
+          if (kind == PointerDeviceKind.touch) {
+            navigation.registerTouchPointer(
+              event.pointer,
+              event.localPosition,
+              timeStamp: event.timeStamp,
+              beginInteraction: effectiveToolState.rejectTouchForDrawing,
+            );
+          }
+          return true;
+        }
       }
 
       if (DeferredTapSpawnController.isTapSpawnMode(
@@ -299,7 +333,6 @@ final class PointerDownRouter {
             return true;
           }
         }
-        if (hadSelectedObject) return true;
         if (page.isWhiteboard ||
             (pagePos.x >= 0 &&
                 pagePos.x <= page.width &&

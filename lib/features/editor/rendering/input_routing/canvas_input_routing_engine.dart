@@ -249,12 +249,27 @@ final class CanvasInputRoutingEngine {
         target.slot,
       );
       final selectedId = readSelectedObjectId();
-      if (surface.hitsAnyObject(target.slot.page, target.pagePos, selectedId) ||
-          surface.hitsAnyObject(target.slot.page, upPagePos, selectedId)) {
-        final existing =
-            surface.hitTestObject(target.slot.page, upPagePos) ??
-            surface.hitTestObject(target.slot.page, target.pagePos);
-        if (existing != null) onSelectObject?.call(existing.id);
+      if (surface.hitsSelectedObject(
+            target.slot.page,
+            target.pagePos,
+            selectedId,
+          ) ||
+          surface.hitsSelectedObject(target.slot.page, upPagePos, selectedId)) {
+        return;
+      }
+      final existing =
+          surface.hitTestSelectableObject(
+            target.slot.page,
+            upPagePos,
+            toolState.activeMode,
+          ) ??
+          surface.hitTestSelectableObject(
+            target.slot.page,
+            target.pagePos,
+            toolState.activeMode,
+          );
+      if (existing != null) {
+        onSelectObject?.call(existing.id);
         return;
       }
     }

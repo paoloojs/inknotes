@@ -20,6 +20,7 @@ class PopoverStepperSlider extends StatelessWidget {
     this.minusKey,
     this.plusKey,
     this.sliderKey,
+    this.onClaimPointer,
   });
 
   final String label;
@@ -33,6 +34,7 @@ class PopoverStepperSlider extends StatelessWidget {
   final Key? minusKey;
   final Key? plusKey;
   final Key? sliderKey;
+  final ValueChanged<int>? onClaimPointer;
 
   @override
   Widget build(BuildContext context) {
@@ -85,28 +87,36 @@ class PopoverStepperSlider extends StatelessWidget {
               icon: Icons.remove_rounded,
               tooltip: l10n.penPopoverDecreaseTooltip,
               enabled: canDecrease,
+              onClaimPointer: onClaimPointer,
               onTap: () => onChanged((clamped - step).clamp(min, max)),
             ),
             Expanded(
-              child: SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  activeTrackColor: const Color(0xFF60A5FA),
-                  inactiveTrackColor: const Color(0xFF2B3548),
-                  thumbColor: Colors.white,
-                  trackHeight: 3.2,
-                  overlayShape: const RoundSliderOverlayShape(
-                    overlayRadius: 11,
+              child: Focus(
+                canRequestFocus: false,
+                descendantsAreFocusable: false,
+                child: Listener(
+                  onPointerDown: (e) => onClaimPointer?.call(e.pointer),
+                  child: SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      activeTrackColor: const Color(0xFF60A5FA),
+                      inactiveTrackColor: const Color(0xFF2B3548),
+                      thumbColor: Colors.white,
+                      trackHeight: 3.2,
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 11,
+                      ),
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 6.5,
+                      ),
+                    ),
+                    child: Slider(
+                      key: sliderKey,
+                      value: clamped,
+                      min: min,
+                      max: max,
+                      onChanged: onChanged,
+                    ),
                   ),
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 6.5,
-                  ),
-                ),
-                child: Slider(
-                  key: sliderKey,
-                  value: clamped,
-                  min: min,
-                  max: max,
-                  onChanged: onChanged,
                 ),
               ),
             ),
@@ -115,6 +125,7 @@ class PopoverStepperSlider extends StatelessWidget {
               icon: Icons.add_rounded,
               tooltip: l10n.penPopoverIncreaseTooltip,
               enabled: canIncrease,
+              onClaimPointer: onClaimPointer,
               onTap: () => onChanged((clamped + step).clamp(min, max)),
             ),
           ],
@@ -131,36 +142,42 @@ class _StepperMiniButton extends StatelessWidget {
     required this.tooltip,
     required this.enabled,
     required this.onTap,
+    this.onClaimPointer,
   });
 
   final IconData icon;
   final String tooltip;
   final bool enabled;
   final VoidCallback onTap;
+  final ValueChanged<int>? onClaimPointer;
 
   @override
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: const Color(0xFF1F2736),
-        borderRadius: BorderRadius.circular(7),
-        child: InkWell(
-          onTap: enabled ? onTap : null,
+      child: Listener(
+        onPointerDown: (e) => onClaimPointer?.call(e.pointer),
+        child: Material(
+          color: const Color(0xFF1F2736),
           borderRadius: BorderRadius.circular(7),
-          child: Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(7),
-              border: Border.all(color: const Color(0xFF2F3A4E)),
-            ),
-            child: Icon(
-              icon,
-              size: 14,
-              color: enabled
-                  ? const Color(0xFFE2E8F0)
-                  : const Color(0xFF475569),
+          child: InkWell(
+            canRequestFocus: false,
+            onTap: enabled ? onTap : null,
+            borderRadius: BorderRadius.circular(7),
+            child: Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(color: const Color(0xFF2F3A4E)),
+              ),
+              child: Icon(
+                icon,
+                size: 14,
+                color: enabled
+                    ? const Color(0xFFE2E8F0)
+                    : const Color(0xFF475569),
+              ),
             ),
           ),
         ),

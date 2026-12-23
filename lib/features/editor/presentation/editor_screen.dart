@@ -683,7 +683,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     ref.listen<EditorActiveMode>(
       editorToolProvider.select((s) => s.activeMode),
       (prev, next) {
-        if (!next.isObjectTool && _selectedObjectId.value != null) {
+        if (prev != next && _selectedObjectId.value != null) {
           _selectedObjectId.value = null;
         }
       },
@@ -764,8 +764,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                             resolveImageFile:
                                 _notebookController.resolveImageFile,
                             selectedObjectId: selectedObjectId,
-                            onSelectObject: (id) =>
-                                _selectedObjectId.value = id,
+                            onSelectObject: (id) {
+                              if (id != null && _notebookController.hasPages) {
+                                _notebookController.currentPage.canvasController
+                                    .clearLassoSelection();
+                              }
+                              _selectedObjectId.value = id;
+                            },
                             onEditEquation: (page, eq) => unawaited(
                               _documentActions.handleEditEquation(page, eq),
                             ),
@@ -801,7 +806,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                           resolveImageFile:
                               _notebookController.resolveImageFile,
                           selectedObjectId: selectedObjectId,
-                          onSelectObject: (id) => _selectedObjectId.value = id,
+                          onSelectObject: (id) {
+                            if (id != null && _notebookController.hasPages) {
+                              _notebookController.currentPage.canvasController
+                                  .clearLassoSelection();
+                            }
+                            _selectedObjectId.value = id;
+                          },
                           onLassoScreenshot:
                               _documentActions.handleLassoScreenshot,
                           onLassoCopied: () {

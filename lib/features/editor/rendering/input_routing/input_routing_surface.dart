@@ -41,12 +41,22 @@ abstract interface class InputRoutingSurface {
   void stopFling();
   void startFling(Offset velocity);
 
+  bool hitsSelectedObject(
+    EditorPageSession page,
+    Vec2 pagePos,
+    String? selectedObjectId,
+  );
   bool hitsAnyObject(
     EditorPageSession page,
     Vec2 pagePos,
     String? selectedObjectId,
   );
   PageObject? hitTestObject(EditorPageSession page, Vec2 pagePos);
+  PageObject? hitTestSelectableObject(
+    EditorPageSession page,
+    Vec2 pagePos,
+    EditorActiveMode mode,
+  );
   void spawnTapObject(
     EditorPageSession page,
     Vec2 pagePos,

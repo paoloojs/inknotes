@@ -120,6 +120,9 @@ final class ShapePageObject extends PageObject {
       copyWith(rotationRadians: rotationRadians);
 
   @override
+  ShapePageObject copyWithZIndex(int zIndex) => copyWith(zIndex: zIndex);
+
+  @override
   Map<String, Object?> toJson() => <String, Object?>{
     'type': 'shape',
     'id': id,

@@ -364,6 +364,9 @@
   "objectLock": "Blocca oggetto",
   "objectUnlock": "Sblocca oggetto",
   "objectDelete": "Elimina oggetto",
+  "objectBringToFront": "Porta in primo piano",
+  "objectSendToBack": "Porta in secondo piano",
+  "objectTextColor": "Colore testo",
 
   "sidebarTabThumbnails": "Pagine",
   "sidebarTabOutline": "Indice",

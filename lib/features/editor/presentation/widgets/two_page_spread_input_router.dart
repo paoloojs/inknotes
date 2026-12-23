@@ -160,16 +160,16 @@ final class _SpreadCanvasRoutingSurface implements InputRoutingSurface {
   bool get supportsFling => false;
 
   @override
-  bool get selectHitObjectOnObjectToolDown => false;
+  bool get selectHitObjectOnObjectToolDown => true;
 
   @override
-  bool get verifyHitBeforeTapSpawnUp => false;
+  bool get verifyHitBeforeTapSpawnUp => true;
 
   @override
   bool get panTouchOutsideSlotsWhenDrawingAllowed => true;
 
   @override
-  bool get cancelPendingSpawnOnClaimObjectPointer => false;
+  bool get cancelPendingSpawnOnClaimObjectPointer => true;
 
   @override
   Offset viewportToSurface(Offset viewportPos) =>
@@ -181,8 +181,9 @@ final class _SpreadCanvasRoutingSurface implements InputRoutingSurface {
 
   @override
   double pointerDownEdgeSlop(EditorToolState toolState) =>
-      toolState.activeMode == EditorActiveMode.lasso
-      ? (44.0 / _router.camera.scale.clamp(0.5, 3.0))
+      toolState.activeMode == EditorActiveMode.lasso ||
+          _router.readSelectedObjectId() != null
+      ? (56.0 / _router.camera.scale.clamp(0.5, 3.0))
       : 14.0;
 
   @override
@@ -221,11 +222,11 @@ final class _SpreadCanvasRoutingSurface implements InputRoutingSurface {
   void startFling(Offset velocity) {}
 
   @override
-  bool hitsAnyObject(
+  bool hitsSelectedObject(
     EditorPageSession page,
     Vec2 pagePos,
     String? selectedObjectId,
-  ) => SpreadObjectInteractionHelper.hitsAnyObject(
+  ) => PageObjectRoutingHelper.hitsSelectedObject(
     page: page,
     pagePos: pagePos,
     selectedObjectId: selectedObjectId,
@@ -233,7 +234,27 @@ final class _SpreadCanvasRoutingSurface implements InputRoutingSurface {
   );
 
   @override
-  PageObject? hitTestObject(EditorPageSession page, Vec2 pagePos) => null;
+  bool hitsAnyObject(
+    EditorPageSession page,
+    Vec2 pagePos,
+    String? selectedObjectId,
+  ) => PageObjectRoutingHelper.hitsAnyObject(
+    page: page,
+    pagePos: pagePos,
+    selectedObjectId: selectedObjectId,
+    scale: _router.camera.scale,
+  );
+
+  @override
+  PageObject? hitTestObject(EditorPageSession page, Vec2 pagePos) =>
+      PageObjectRoutingHelper.hitTestObject(page, pagePos);
+
+  @override
+  PageObject? hitTestSelectableObject(
+    EditorPageSession page,
+    Vec2 pagePos,
+    EditorActiveMode mode,
+  ) => PageObjectRoutingHelper.hitTestSelectableObject(page, pagePos, mode);
 
   @override
   void spawnTapObject(

@@ -20,6 +20,7 @@ import '../../state/viewport_controller.dart';
 import '../../state/zoombox_controller.dart';
 import 'canvas_hud_overlays.dart';
 import 'page_card_layers.dart';
+import 'page_objects/page_object_handle_geometry.dart';
 import 'whiteboard_canvas_surface.dart';
 import 'zoombox_overlay.dart';
 
@@ -315,6 +316,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     PageSlot slot, {
     required bool isActive,
     required bool objectsInteractive,
+    required EditorActiveMode activeToolMode,
     required bool readOnlyMode,
     required PdfReadingFilter pdfReadingFilter,
   }) {
@@ -324,53 +326,70 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     }
     final pageSize = Size(page.width, page.height);
 
-    return Container(
+    return UnboundedHitTestBox(
       key: ValueKey('canvas_page_${page.id}'),
-      width: slot.rect.width,
-      height: slot.rect.height,
-      decoration: BoxDecoration(
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isActive ? 0.14 : 0.08),
-            blurRadius: isActive ? 24 : 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: PageCardLayers(
-        page: page,
-        pdfKeyPrefix: 'pdf_',
-        zoomNotifier: widget.zoomNotifier,
-        devicePixelRatio: _lastDevicePixelRatio,
-        isViewportInteracting: () => _viewport.isInteracting,
-        objectsInteractive: objectsInteractive,
-        readOnlyMode: readOnlyMode,
-        pdfReadingFilter: pdfReadingFilter,
-        resolveImageFile: widget.resolveImageFile,
-        selectedObjectId: widget.selectedObjectId,
-        onClaimPointer: (pointerId) =>
-            _inputRouter.claimObjectPointer(pointerId, pageIndex: slot.index),
-        onActivatePage: () {
-          if (slot.index != _notebook.currentPageIndex) {
-            _notebook.setCurrentPageIndexFromScroll(slot.index);
-          }
-        },
-        onSelectObject: widget.onSelectObject,
-        onEditEquation: widget.onEditEquation,
-        onFollowInternalLink: widget.onFollowInternalLink,
-        onEditInternalLink: widget.onEditInternalLink,
-        onSaveObjectAsElement: widget.onSaveObjectAsElement,
-        activeOverlay: widget.zoomboxController != null && isActive
-            ? ZoomboxOverlay(
-                controller: widget.zoomboxController!,
-                pageSize: pageSize,
-                zoomListenable: widget.zoomNotifier,
-                onClaimPointer: (pointerId) => _inputRouter.claimObjectPointer(
-                  pointerId,
-                  pageIndex: slot.index,
+      child: SizedBox(
+        width: slot.rect.width,
+        height: slot.rect.height,
+        child: UnboundedObjectsStack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: isActive ? 0.14 : 0.08,
+                        ),
+                        blurRadius: isActive ? 24 : 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
                 ),
-              )
-            : null,
+              ),
+            ),
+            PageCardLayers(
+              page: page,
+              pdfKeyPrefix: 'pdf_',
+              zoomNotifier: widget.zoomNotifier,
+              devicePixelRatio: _lastDevicePixelRatio,
+              isViewportInteracting: () => _viewport.isInteracting,
+              objectsInteractive: objectsInteractive,
+              activeToolMode: activeToolMode,
+              readOnlyMode: readOnlyMode,
+              pdfReadingFilter: pdfReadingFilter,
+              resolveImageFile: widget.resolveImageFile,
+              selectedObjectId: widget.selectedObjectId,
+              onClaimPointer: (pointerId) => _inputRouter.claimObjectPointer(
+                pointerId,
+                pageIndex: slot.index,
+              ),
+              onActivatePage: () {
+                if (slot.index != _notebook.currentPageIndex) {
+                  _notebook.setCurrentPageIndexFromScroll(slot.index);
+                }
+              },
+              onSelectObject: widget.onSelectObject,
+              onEditEquation: widget.onEditEquation,
+              onFollowInternalLink: widget.onFollowInternalLink,
+              onEditInternalLink: widget.onEditInternalLink,
+              onSaveObjectAsElement: widget.onSaveObjectAsElement,
+              activeOverlay: widget.zoomboxController != null && isActive
+                  ? ZoomboxOverlay(
+                      controller: widget.zoomboxController!,
+                      pageSize: pageSize,
+                      zoomListenable: widget.zoomNotifier,
+                      onClaimPointer: (pointerId) => _inputRouter
+                          .claimObjectPointer(pointerId, pageIndex: slot.index),
+                    )
+                  : null,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -484,6 +503,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
               activeSlot: activeSlot,
               activePage: activePage,
               objectsInteractive: objectsInteractive,
+              activeToolMode: toolState.activeMode,
               readOnlyMode: toolState.readOnlyMode,
               resolveImageFile: widget.resolveImageFile,
               selectedObjectId: widget.selectedObjectId,
@@ -512,7 +532,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                     _lastRenderedSlotIds = <String>{
                       for (final slot in visibleSlots) slot.page.id,
                     };
-                    return Stack(
+                    return UnboundedObjectsStack(
                       clipBehavior: Clip.none,
                       children: [
                         for (final slot in visibleSlots)
@@ -522,6 +542,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                               slot,
                               isActive: slot.index == activeIndex,
                               objectsInteractive: objectsInteractive,
+                              activeToolMode: toolState.activeMode,
                               readOnlyMode: toolState.readOnlyMode,
                               pdfReadingFilter: toolState.pdfReadingFilter,
                             ),
@@ -612,6 +633,9 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                   onLassoCopied: widget.onLassoCopied,
                   onLassoCut: widget.onLassoCut,
                   onLassoSaveToElements: widget.onLassoSaveToElements,
+                  onEditEquation: widget.onEditEquation,
+                  onFollowInternalLink: widget.onFollowInternalLink,
+                  onEditInternalLink: widget.onEditInternalLink,
                 ),
 
               // Interactive Polyline draft floating action pill (zero setState()).

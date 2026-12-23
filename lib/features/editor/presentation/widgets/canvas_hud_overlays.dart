@@ -6,6 +6,7 @@ import '../../../../core/ink_engine/ink_engine.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/advanced_lasso.dart';
 import '../../domain/page_model.dart';
+import '../../domain/page_objects.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/viewport_controller.dart';
 import 'lasso_floating_toolbar.dart';
@@ -26,6 +27,9 @@ class CanvasLassoToolbarOverlay extends StatelessWidget {
     this.onLassoCopied,
     this.onLassoCut,
     this.onLassoSaveToElements,
+    this.onEditEquation,
+    this.onFollowInternalLink,
+    this.onEditInternalLink,
   });
 
   final NotebookEditorController notebook;
@@ -37,17 +41,28 @@ class CanvasLassoToolbarOverlay extends StatelessWidget {
   final VoidCallback? onLassoCopied;
   final VoidCallback? onLassoCut;
   final ValueChanged<EditorPageSession>? onLassoSaveToElements;
+  final void Function(EditorPageSession page, EquationPageObject eq)?
+  onEditEquation;
+  final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
+  final void Function(EditorPageSession page, InternalLinkPageObject link)?
+  onEditInternalLink;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: activePage.canvasController.toolbarStateListenable,
+      listenable: Listenable.merge(<Listenable>[
+        activePage.canvasController.toolbarStateListenable,
+        activePage.sidecarRevision,
+      ]),
       builder: (context, _) {
         final cc = activePage.canvasController;
         final sel = cc.advancedLassoSelection;
         if (sel.isEmpty || cc.isLassoTransforming) {
           return const SizedBox.shrink();
         }
+        final singleObj = sel.strokeIds.isEmpty && sel.objectIds.length == 1
+            ? activePage.objectById(sel.objectIds.single)
+            : null;
         return ListenableBuilder(
           listenable: viewport,
           builder: (context, _) {
@@ -71,6 +86,9 @@ class CanvasLassoToolbarOverlay extends StatelessWidget {
               selectionViewportRect: viewportRect,
               viewportSize: viewportSize,
               avoidViewportRect: rotateHandleViewportRect,
+              toolbarWidth: singleObj != null
+                  ? LassoFloatingToolbar.unifiedSingleObjectEstimatedWidth
+                  : LassoFloatingToolbar.estimatedWidth,
             );
             return Positioned(
               left: origin.dx,
@@ -78,6 +96,27 @@ class CanvasLassoToolbarOverlay extends StatelessWidget {
               child: LassoFloatingToolbar(
                 selection: sel,
                 hasClipboard: notebook.hasLassoClipboard,
+                singleSelectedObject: singleObj,
+                onUpdateObject: singleObj == null
+                    ? null
+                    : (updated) {
+                        activePage.updateObjectUndoable(updated);
+                        cc.setLassoSelection(objectIds: <String>[updated.id]);
+                      },
+                onEditEquation:
+                    singleObj is EquationPageObject && onEditEquation != null
+                    ? () => onEditEquation!(activePage, singleObj)
+                    : null,
+                onFollowInternalLink:
+                    singleObj is InternalLinkPageObject &&
+                        onFollowInternalLink != null
+                    ? () => onFollowInternalLink!(singleObj)
+                    : null,
+                onEditInternalLink:
+                    singleObj is InternalLinkPageObject &&
+                        onEditInternalLink != null
+                    ? () => onEditInternalLink!(activePage, singleObj)
+                    : null,
                 onDuplicate: cc.duplicateLassoSelection,
                 onRecolor: (argb, {colorFollowsTheme = false}) =>
                     cc.recolorLassoSelection(

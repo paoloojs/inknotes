@@ -65,6 +65,9 @@ final class ImagePageObject extends PageObject {
       copyWith(rotationRadians: rotationRadians);
 
   @override
+  ImagePageObject copyWithZIndex(int zIndex) => copyWith(zIndex: zIndex);
+
+  @override
   Map<String, Object?> toJson() => <String, Object?>{
     'type': 'image',
     'id': id,
@@ -152,6 +155,9 @@ final class EquationPageObject extends PageObject {
   @override
   EquationPageObject copyWithRotation(double rotationRadians) =>
       copyWith(rotationRadians: rotationRadians);
+
+  @override
+  EquationPageObject copyWithZIndex(int zIndex) => copyWith(zIndex: zIndex);
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
@@ -245,6 +251,9 @@ final class TapePageObject extends PageObject {
   @override
   TapePageObject copyWithRotation(double rotationRadians) =>
       copyWith(rotationRadians: rotationRadians);
+
+  @override
+  TapePageObject copyWithZIndex(int zIndex) => copyWith(zIndex: zIndex);
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{

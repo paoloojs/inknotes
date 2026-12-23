@@ -87,6 +87,9 @@ final class TextPageObject extends PageObject {
       copyWith(rotationRadians: rotationRadians);
 
   @override
+  TextPageObject copyWithZIndex(int zIndex) => copyWith(zIndex: zIndex);
+
+  @override
   Map<String, Object?> toJson() => <String, Object?>{
     'type': 'text',
     'id': id,
@@ -170,6 +173,9 @@ final class StickyNotePageObject extends PageObject {
   @override
   StickyNotePageObject copyWithRotation(double rotationRadians) =>
       copyWith(rotationRadians: rotationRadians);
+
+  @override
+  StickyNotePageObject copyWithZIndex(int zIndex) => copyWith(zIndex: zIndex);
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
@@ -302,6 +308,9 @@ final class InternalLinkPageObject extends PageObject {
   @override
   InternalLinkPageObject copyWithRotation(double rotationRadians) =>
       copyWith(rotationRadians: rotationRadians);
+
+  @override
+  InternalLinkPageObject copyWithZIndex(int zIndex) => copyWith(zIndex: zIndex);
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
