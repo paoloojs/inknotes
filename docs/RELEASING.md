@@ -2,7 +2,7 @@
 
 This guide documents the end-to-end maintainer workflow for cutting, verifying, and publishing a new **InkNotes** release.
 
-InkNotes follows [Semantic Versioning 2.0.0](https://semver.org/) and [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and distributes binaries under **GPLv3** via [`.github/workflows/release.yml`](../.github/workflows/release.yml).
+InkNotes follows [Semantic Versioning 2.0.0](https://semver.org/) and [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and distributes binaries under **MPL-2.0** via [`.github/workflows/release.yml`](../.github/workflows/release.yml).
 
 ---
 
@@ -113,10 +113,10 @@ git push origin vX.Y.Z
 Pushing a `v*` tag automatically triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml), which builds all four target platforms and aggregates their artifacts into a **Draft** GitHub Release (`draft: true`):
 
 1. **Version resolution & verification:** Validates the SemVer version (marking tags containing `-`, such as `v0.9.3-rc.1`, as GitHub **Pre-releases** and passing the numeric `X.Y.Z` prefix to Inno Setup `VersionInfoVersion`), checks `lib/l10n/` freshness, runs `flutter analyze --no-pub`, and executes the full test suite plus ink regression tests (`T0`–`T5`).
-2. **Windows x64 (`build-windows` on `windows-latest`):** Builds `flutter build windows --release`, packages the portable archive `InkNotes-X.Y.Z-windows-x64.zip` (excluding `*.pdb`/`*.lib`/`*.exp` and bundling the verbatim GPLv3 `LICENSE`), and compiles the Inno Setup installer `InkNotes-X.Y.Z-windows-setup.exe` using [`packaging/windows/inknotes.iss`](../packaging/windows/inknotes.iss).
+2. **Windows x64 (`build-windows` on `windows-latest`):** Builds `flutter build windows --release`, packages the portable archive `InkNotes-X.Y.Z-windows-x64.zip` (excluding `*.pdb`/`*.lib`/`*.exp` and bundling the verbatim MPL-2.0 `LICENSE` and `NOTICE`), and compiles the Inno Setup installer `InkNotes-X.Y.Z-windows-setup.exe` using [`packaging/windows/inknotes.iss`](../packaging/windows/inknotes.iss).
 3. **Android `arm64-v8a` (`build-android` on `ubuntu-latest`):** Configures release signing from GitHub secrets (failing fast if missing on tagged releases), runs `flutter build apk --release --target-platform android-arm64` with R8 code & resource shrinking enabled (`android/app/proguard-rules.pro`), and stages `InkNotes-X.Y.Z-android-arm64.apk`.
-4. **Linux x64 (`build-linux` on `ubuntu-latest`):** Builds `flutter build linux --release` and packages both `InkNotes-X.Y.Z-linux-x64.tar.gz` and `InkNotes-X.Y.Z-linux-x64.AppImage` (with desktop integration metadata and the verbatim GPLv3 `LICENSE`).
-5. **macOS (`build-macos` on `macos-latest`):** Builds `flutter build macos --release` and packages `InkNotes-X.Y.Z-macos.dmg` containing `InkNotes.app` and the verbatim GPLv3 `LICENSE`.
+4. **Linux x64 (`build-linux` on `ubuntu-latest`):** Builds `flutter build linux --release` and packages both `InkNotes-X.Y.Z-linux-x64.tar.gz` and `InkNotes-X.Y.Z-linux-x64.AppImage` (with desktop integration metadata and the verbatim MPL-2.0 `LICENSE` and `NOTICE`).
+5. **macOS (`build-macos` on `macos-latest`):** Builds `flutter build macos --release` and packages `InkNotes-X.Y.Z-macos.dmg` containing `InkNotes.app` and the verbatim MPL-2.0 `LICENSE` and `NOTICE`.
 6. **Unified checksums & Draft Release:** Extracts the matching release notes from `CHANGELOG.md`, aggregates every platform artifact's SHA-256 digest into a single UTF-8 (no BOM), LF-terminated `SHA256SUMS.txt` using relative filenames, and attaches all packages plus `SHA256SUMS.txt` to the **Draft** GitHub Release.
 
 > **Dry-run / manual trigger:** You can also trigger the workflow manually from **Actions → Release → Run workflow** (`workflow_dispatch`), optionally specifying a version without a leading `v`.
@@ -163,8 +163,8 @@ Verify the unified `SHA256SUMS.txt` in the directory containing all downloaded r
 
 ### 4.2 Smoke-test the Windows packages
 
-- [ ] **Installer (`.exe`):** Run `InkNotes-X.Y.Z-windows-setup.exe`, confirm the GPLv3 license prompt, version metadata (Properties → Details), installed `LICENSE` file in `{app}`, Start Menu shortcut, clean launch, ink writing, and PDF export.
-- [ ] **Portable archive (`.zip`):** Extract `InkNotes-X.Y.Z-windows-x64.zip` to a fresh folder, verify `LICENSE` is present and no `*.pdb` files exist, and launch `ink_notes.exe`.
+- [ ] **Installer (`.exe`):** Run `InkNotes-X.Y.Z-windows-setup.exe`, confirm the MPL-2.0 license prompt, version metadata (Properties → Details), installed `LICENSE` and `NOTICE` files in `{app}`, Start Menu shortcut, clean launch, ink writing, and PDF export.
+- [ ] **Portable archive (`.zip`):** Extract `InkNotes-X.Y.Z-windows-x64.zip` to a fresh folder, verify `LICENSE` and `NOTICE` are present and no `*.pdb` files exist, and launch `ink_notes.exe`.
 - [ ] **Release notes:** Review the extracted changelog text, download links, SmartScreen/Gatekeeper notices, and unified `SHA256SUMS.txt` in the GitHub Draft Release.
 
 Once verified, click **Publish release** on GitHub.
@@ -260,7 +260,7 @@ Configure the following repository secrets under **Settings → Secrets and vari
 
 ## 6. Linux Releases (`.AppImage` & `.tar.gz`)
 
-The `build-linux` job in [`.github/workflows/release.yml`](../.github/workflows/release.yml) produces two x86_64 packages on `ubuntu-latest`, both bundled with the verbatim GPLv3 `LICENSE`:
+The `build-linux` job in [`.github/workflows/release.yml`](../.github/workflows/release.yml) produces two x86_64 packages on `ubuntu-latest`, both bundled with the verbatim MPL-2.0 `LICENSE` and `NOTICE`:
 
 - `InkNotes-X.Y.Z-linux-x64.AppImage` — self-contained AppImage for desktop Linux distributions.
 - `InkNotes-X.Y.Z-linux-x64.tar.gz` — portable tarball containing the Flutter bundle, desktop metadata, and `LICENSE`.
@@ -275,7 +275,7 @@ The `build-linux` job in [`.github/workflows/release.yml`](../.github/workflows/
 
 ## 7. macOS Releases (`.dmg`)
 
-The `build-macos` job in [`.github/workflows/release.yml`](../.github/workflows/release.yml) builds `InkNotes.app` on `macos-latest` and packages it into `InkNotes-X.Y.Z-macos.dmg` alongside the GPLv3 `LICENSE`.
+The `build-macos` job in [`.github/workflows/release.yml`](../.github/workflows/release.yml) builds `InkNotes.app` on `macos-latest` and packages it into `InkNotes-X.Y.Z-macos.dmg` alongside the MPL-2.0 `LICENSE` and `NOTICE`.
 
 ### macOS Smoke-Test Checklist
 
@@ -284,7 +284,7 @@ The `build-macos` job in [`.github/workflows/release.yml`](../.github/workflows/
 
 ### Gatekeeper Unsigned Notice & Future Notarization
 
-Because InkNotes is a community-maintained GPLv3 project without a commercial Apple Developer ID certificate yet, `InkNotes-X.Y.Z-macos.dmg` is distributed **unsigned / unnotarized**. On first launch, macOS Gatekeeper may display *"InkNotes cannot be opened because the developer cannot be verified"* or *"cannot be opened because it is from an unidentified developer"*.
+Because InkNotes is a community-maintained MPL-2.0 project without a commercial Apple Developer ID certificate yet, `InkNotes-X.Y.Z-macos.dmg` is distributed **unsigned / unnotarized**. On first launch, macOS Gatekeeper may display *"InkNotes cannot be opened because the developer cannot be verified"* or *"cannot be opened because it is from an unidentified developer"*.
 
 Users can verify the download against `SHA256SUMS.txt` and then open the app via:
 - **Right-click (or Control-click) `InkNotes.app` → Open → Open**, or
@@ -300,7 +300,7 @@ Users can verify the download against `SHA256SUMS.txt` and then open the app via
 
 ## 8. F-Droid Submission
 
-InkNotes maintains a clean-room, 100% FOSS (`GPL-3.0-only`) F-Droid metadata recipe at [`packaging/fdroid/io.github.paoloojs.inknotes.yml`](../packaging/fdroid/io.github.paoloojs.inknotes.yml).
+InkNotes maintains a clean-room, 100% FOSS (`MPL-2.0`) F-Droid metadata recipe at [`packaging/fdroid/io.github.paoloojs.inknotes.yml`](../packaging/fdroid/io.github.paoloojs.inknotes.yml).
 
 ### Key Properties of the F-Droid Build
 

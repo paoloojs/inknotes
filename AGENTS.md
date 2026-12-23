@@ -1,6 +1,6 @@
 # AGENTS.md — Guidelines for AI Coding Agents & Contributors
 
-This repository contains **InkNotes**, a lightweight, offline-first Flutter note-taking and PDF annotation app tailored for engineering and STEM workflows, licensed under **GPLv3** and targeting **Windows, Android, Linux, and macOS**.
+This repository contains **InkNotes**, a lightweight, offline-first Flutter note-taking and PDF annotation app tailored for engineering and STEM workflows, licensed under **MPL-2.0** and targeting **Windows, Android, Linux, and macOS**.
 
 ## 1. Repository Layout
 
@@ -68,7 +68,7 @@ lib/
 
 - **Clean-Room Only:** Never copy source code, proprietary logic, or copyrighted assets from third-party apps or repositories.
 - **Dependency Policy:**
-  - Only add dependencies with **GPLv3-compatible** licenses (e.g., MIT, BSD, Apache-2.0, MPL-2.0, GPLv3).
+  - Only add dependencies with **MPL-2.0-compatible** licenses (prefer MIT, BSD, Apache-2.0, MPL-2.0; **no GPL/AGPL** dependencies; flag any **LGPL** dependency for explicit static-linking review).
   - Strongly prefer lightweight **pure-Dart** packages over platform-specific native wrappers when feasible.
   - **Prohibited:** heavyweight telemetry/analytics SDKs, cloud-sync vendor SDKs, embedded WebViews, and non-essential ML runtimes. Every core workflow must remain 100% functional offline.
 - **Privacy & Secrets:**

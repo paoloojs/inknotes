@@ -8,7 +8,7 @@
 #   3. Open a Merge Request against `fdroid/fdroiddata`.
 #
 # FOSS & Reproducibility notes:
-#   - 100% GPL-3.0-only, offline-first, zero telemetry, zero proprietary SDKs.
+#   - 100% MPL-2.0, offline-first, zero telemetry, zero proprietary SDKs.
 #   - No Google Drive OAuth secrets (`INKNOTES_GDRIVE_CLIENT_ID` /
 #     `INKNOTES_GDRIVE_CLIENT_SECRET`) are baked into F-Droid builds; users can
 #     still configure Syncthing, WebDAV, or their own OAuth credentials locally.
@@ -20,7 +20,7 @@
 Categories:
   - Writing
   - Science & Education
-License: GPL-3.0-only
+License: MPL-2.0
 AuthorName: InkNotes Contributors
 WebSite: https://github.com/paoloojs/inknotes
 SourceCode: https://github.com/paoloojs/inknotes

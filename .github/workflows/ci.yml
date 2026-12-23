@@ -21,6 +21,76 @@ env:
   FLUTTER_VERSION: '3.50.1'
 
 jobs:
+  dco-check:
+    name: DCO Sign-off Check
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository (full history for PR range)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Verify DCO Signed-off-by trailer on PR commits
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+
+          if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null && \
+             git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null; then
+            commit_range="${BASE_SHA}..${HEAD_SHA}"
+          else
+            commit_range="origin/${BASE_REF}..HEAD"
+          fi
+
+          mapfile -t commits < <(git rev-list --no-merges "${commit_range}")
+          if [[ "${#commits[@]}" -eq 0 ]]; then
+            echo "No non-merge commits to verify in ${commit_range}."
+            exit 0
+          fi
+
+          missing=()
+          checked=0
+          for sha in "${commits[@]}"; do
+            author_name="$(git log -1 --format='%an' "${sha}")"
+            author_email="$(git log -1 --format='%ae' "${sha}")"
+            if [[ "${author_name}" == "dependabot[bot]" || "${author_email}" == *"dependabot[bot]"* ]]; then
+              echo "Skipping Dependabot commit ${sha:0:12} (${author_name})."
+              continue
+            fi
+
+            checked=$((checked + 1))
+            if ! git log -1 --format='%B' "${sha}" | tr -d '\r' | grep -Eq '^Signed-off-by: .+ <.+@.+>$'; then
+              subject="$(git log -1 --format='%s' "${sha}")"
+              missing+=("${sha} ${subject}")
+            fi
+          done
+
+          if [[ "${#missing[@]}" -gt 0 ]]; then
+            echo "::error::Missing valid DCO Signed-off-by trailer on ${#missing[@]} commit(s):"
+            for entry in "${missing[@]}"; do
+              echo "  - ${entry}"
+            done
+            echo ""
+            echo "Each non-merge commit must include a valid trailer matching:"
+            echo "  Signed-off-by: Your Name <your.email@example.com>"
+            echo ""
+            echo "To fix your branch:"
+            echo "  - Single commit:    git commit --amend -s --no-edit && git push --force-with-lease"
+            echo "  - Multiple commits: git rebase --signoff origin/${BASE_REF} && git push --force-with-lease"
+            exit 1
+          fi
+
+          echo "DCO check passed for ${checked} non-merge commit(s) in ${commit_range}."
+
   analyze-and-test:
     name: Analyze & Test (Ubuntu)
     runs-on: ubuntu-latest

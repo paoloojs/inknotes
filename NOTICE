@@ -1,0 +1,32 @@
+InkNotes
+Copyright (c) InkNotes Contributors
+
+This project is licensed under the Mozilla Public License Version 2.0 (MPL-2.0).
+See the LICENSE file in the repository root for the full license text.
+
+================================================================================
+Third-Party Components & Attributions Included in This Repository
+================================================================================
+
+1. STIX Two Math Font
+   - Path: assets/fonts/STIXTwoMath-Regular.ttf
+   - Copyright: Copyright 2001-2021 The STIX Fonts Project Authors
+     (https://github.com/stipub/stixfonts), with Reserved Font Name "TM Math".
+     STIX Fonts™ is a trademark of The Institute of Electrical and Electronics
+     Engineers, Inc.
+   - License: SIL Open Font License, Version 1.1 (OFL-1.1)
+   - Full license text: assets/fonts/LICENSE.txt
+
+2. Flutter Platform Runner Templates
+   - Paths: android/, linux/, macos/, windows/
+   - Copyright: Copyright The Flutter Authors (https://flutter.dev)
+   - License: BSD-3-Clause
+
+3. Dart & Flutter Package Dependencies
+   - Complete resolved dependency versions are listed in pubspec.lock.
+   - `dbus` (used transitively for Linux desktop SecretService / D-Bus
+     integration) is licensed under the Mozilla Public License Version 2.0
+     (MPL-2.0).
+   - All remaining direct and transitive Dart/Flutter packages are licensed
+     under permissive open-source licenses (MIT, BSD-2-Clause, BSD-3-Clause,
+     Apache-2.0, ISC, zlib).

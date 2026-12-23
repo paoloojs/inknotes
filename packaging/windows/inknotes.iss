@@ -61,8 +61,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 ; Main Flutter runner executable
 Source: "..\..\build\windows\x64\runner\Release\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-; GPLv3 license file (required alongside distributed binaries)
+; MPL-2.0 license and third-party notices (bundled alongside distributed binaries)
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
 ; All bundled runtime DLLs (flutter_windows.dll, pdfium.dll, sqlite3.dll, plugins) and data\ assets
 Source: "..\..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Excludes: "*.pdb,*.lib,*.exp,{#MyAppExeName}"; Flags: ignoreversion recursesubdirs createallsubdirs
 

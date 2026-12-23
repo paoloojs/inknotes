@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml/badge.svg)](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/Release-v0.9.8-2563EB)](https://github.com/paoloojs/inknotes/releases/tag/v0.9.8)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Platforms](https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Android%20arm64%20%7C%20Linux%20x64%20%7C%20macOS-475569)](#platform-support)
 
@@ -16,7 +16,7 @@
 - **Open, Documented File Format (`INK1`):** Strokes are stored in a compact, versioned ZLib-compressed binary format (`INK1` v1–v4, including compact per-point timestamps) alongside human-readable JSON sidecars, atomic sync manifests/tombstones, and a strictly local SQLite index ([docs/FILE_FORMAT.md](docs/FILE_FORMAT.md)).
 - **Built for Engineering & STEM Workflows:** Calibrated pressure-sensitive pens, **Zoombox** magnified writing window with auto-advance, **Two-Page Spread View**, **Reusable Vector Elements Library** & **Internal Hyperlinks**, Precision Eraser, Hold-to-Shape (including Arrows), Parametric 2D/3D STEM Shapes Pack, Virtual Ruler / Set Squares (`45°` & `30°/60°`) / Protractor, Vertical Insert Space (`SpaceCut`), Infinite Whiteboards, pure-Dart Offline LaTeX Equations (with bundled STIX Two Math) & Study Tape, password-protected PDF support with flexible/bulk/rasterized PDF export, and procedural STEM vector templates.
 - **Lightweight Pure-Dart Ink Engine & Zoom Raster Cache:** Zero-lag default input path (`streamline = 0`), optional isotropic 2D One-Euro stabilization, Centripetal Catmull-Rom curves, O(1) incremental live stroke baking, and a resolution-aware `PageStrokeCache` (`ui.Image` offscreen cache capped at `2048px`) for fluid zooming even on dense scribbles — with zero embedded WebViews or heavyweight ML runtimes.
-- **Free & Open Source (GPLv3):** Clean-room architecture designed for longevity and community ownership.
+- **Free & Open Source (MPL-2.0):** Clean-room architecture designed for longevity and community ownership.
 
 ---
 
@@ -238,6 +238,8 @@ flutter build apk --release --target-platform android-arm64
 - [**PRIVACY.md**](PRIVACY.md) — Offline-first, zero-telemetry privacy policy and Google Drive opt-in OAuth scope disclosure.
 - [**CONTRIBUTING.md**](CONTRIBUTING.md) — Onboarding map, development workflow, benchmarks, code generation, and `.arb` translation guide.
 - [**SECURITY.md**](SECURITY.md) — Vulnerability reporting process, SignPath code signing policy, and opt-in network/privacy security model.
+- [**SUPPORT.md**](SUPPORT.md) — Bug reporting, diagnostic log export, feature requests, and community support channels.
+- [**NOTICE**](NOTICE) & [**TRADEMARK.md**](TRADEMARK.md) — Third-party attributions and InkNotes name/logo branding policy.
 - [**CODE_OF_CONDUCT.md**](CODE_OF_CONDUCT.md) — Community standards and collaboration guidelines.
 - [**AGENTS.md**](AGENTS.md) — Strict non-regression invariants, verification gates, and rules for contributors and AI coding agents.
 
@@ -245,4 +247,8 @@ flutter build apk --release --target-platform android-arm64
 
 ## License
 
-InkNotes is free software licensed under the **GNU General Public License v3.0 (GPLv3)**. See [LICENSE](LICENSE) for the full text.
+InkNotes is free software licensed under the **Mozilla Public License 2.0 (MPL-2.0)**. See [LICENSE](LICENSE) for the full text.
+
+Releases up to `v0.9.8` remain licensed under GPLv3 for recipients; all development after `v0.9.8` is licensed under MPL-2.0.
+
+See also [NOTICE](NOTICE) for third-party attributions, [TRADEMARK.md](TRADEMARK.md) for name and logo usage guidelines, and [SUPPORT.md](SUPPORT.md) for support channels.

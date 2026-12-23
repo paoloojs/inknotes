@@ -250,8 +250,9 @@ jobs:
           Copy-Item -Path "$releaseDir\*" -Destination $stageDir -Recurse -Force
           Get-ChildItem -Path $stageDir -Recurse -Include "*.pdb", "*.lib", "*.exp" | Remove-Item -Force
 
-          # GPLv3 compliance: accompany binary archive with the verbatim LICENSE file.
+          # MPL-2.0 compliance: accompany binary archive with the verbatim LICENSE and NOTICE files.
           Copy-Item -Path "LICENSE" -Destination (Join-Path $stageDir "LICENSE") -Force
+          Copy-Item -Path "NOTICE" -Destination (Join-Path $stageDir "NOTICE") -Force
 
           $zipPath = Join-Path $distDir "InkNotes-$version-windows-x64.zip"
           Compress-Archive -Path "$stageDir\*" -DestinationPath $zipPath -CompressionLevel Optimal -Force
@@ -988,26 +989,26 @@ jobs:
           header = textwrap.dedent(f"""\
               ## InkNotes {tag}
 
-              Lightweight, offline-first handwritten note-taking and PDF annotation app for engineering & STEM workflows (GPLv3).
+              Lightweight, offline-first handwritten note-taking and PDF annotation app for engineering & STEM workflows (MPL-2.0).
           """).strip()
 
           downloads_core = textwrap.dedent(f"""\
               ### Windows Downloads (x64)
-              - **Installer (`InkNotes-{version}-windows-setup.exe`)** — Recommended. Installs per-user by default (no admin privileges required) with Start Menu shortcut, GPLv3 `LICENSE`, and optional Desktop icon.
-              - **Portable Archive (`InkNotes-{version}-windows-x64.zip`)** — Extract anywhere and run `ink_notes.exe` directly (includes GPLv3 `LICENSE`).
+              - **Installer (`InkNotes-{version}-windows-setup.exe`)** — Recommended. Installs per-user by default (no admin privileges required) with Start Menu shortcut, MPL-2.0 `LICENSE` & `NOTICE`, and optional Desktop icon.
+              - **Portable Archive (`InkNotes-{version}-windows-x64.zip`)** — Extract anywhere and run `ink_notes.exe` directly (includes MPL-2.0 `LICENSE` & `NOTICE`).
 
               ### Android Download (arm64-v8a)
               - **Android APK (`InkNotes-{version}-android-arm64.apk`)** — Native 64-bit ARM APK with tablet stylus optimization, Split View, Scoped Storage PDF/image intents, and password-protected PDF support.
 
               ### Linux Downloads (x64)
-              - **AppImage (`InkNotes-{version}-linux-x64.AppImage`)** — Self-contained executable bundle (`chmod +x` and run directly; includes Freedesktop `.desktop` entry, icon, and GPLv3 `LICENSE`).
-              - **Portable Archive (`InkNotes-{version}-linux-x64.tar.gz`)** — Extract and run `./ink_notes` (includes `.desktop` file, icon, and GPLv3 `LICENSE`).
+              - **AppImage (`InkNotes-{version}-linux-x64.AppImage`)** — Self-contained executable bundle (`chmod +x` and run directly; includes Freedesktop `.desktop` entry, icon, and MPL-2.0 `LICENSE` & `NOTICE`).
+              - **Portable Archive (`InkNotes-{version}-linux-x64.tar.gz`)** — Extract and run `./ink_notes` (includes `.desktop` file, icon, and MPL-2.0 `LICENSE` & `NOTICE`).
           """).strip()
 
           if has_macos:
               macos_section = textwrap.dedent(f"""\
                   ### macOS Download
-                  - **Disk Image (`InkNotes-{version}-macos.dmg`)** — Open the `.dmg`, drag **InkNotes.app** into **Applications** (includes GPLv3 `LICENSE`).
+                  - **Disk Image (`InkNotes-{version}-macos.dmg`)** — Open the `.dmg`, drag **InkNotes.app** into **Applications** (includes MPL-2.0 `LICENSE` & `NOTICE`).
               """).strip()
               macos_notice = (
                   "> **macOS Gatekeeper Notice:** Because this open-source build is not notarized with an Apple Developer ID, "

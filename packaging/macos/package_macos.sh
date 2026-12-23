@@ -32,6 +32,10 @@ if [[ ! -f "LICENSE" ]]; then
   echo "Missing required file: LICENSE" >&2
   exit 1
 fi
+if [[ ! -f "NOTICE" ]]; then
+  echo "Missing required file: NOTICE" >&2
+  exit 1
+fi
 
 rm -rf "${DIST_DIR}" "${STAGE_DIR}"
 mkdir -p "${DIST_DIR}" "${STAGE_DIR}"
@@ -39,8 +43,9 @@ mkdir -p "${DIST_DIR}" "${STAGE_DIR}"
 # Use ditto to preserve macOS bundle metadata, symlinks, and frameworks.
 ditto "${APP_BUNDLE}" "${STAGE_DIR}/InkNotes.app"
 ln -s /Applications "${STAGE_DIR}/Applications"
-# GPLv3 compliance: accompany distributed binary image with verbatim LICENSE.
+# MPL-2.0 compliance: accompany distributed binary image with verbatim LICENSE and NOTICE.
 cp "LICENSE" "${STAGE_DIR}/LICENSE"
+cp "NOTICE" "${STAGE_DIR}/NOTICE"
 
 hdiutil create \
   -volname "InkNotes" \

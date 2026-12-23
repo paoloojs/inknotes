@@ -1,6 +1,6 @@
 # Contributing to InkNotes
 
-Thank you for your interest in contributing to **InkNotes**! This project is open source under the **GNU General Public License v3.0 (GPLv3)** and follows a clean-room, offline-first, lightweight design philosophy.
+Thank you for your interest in contributing to **InkNotes**! This project is open source under the **Mozilla Public License 2.0 (MPL-2.0)** and follows a clean-room, offline-first, lightweight design philosophy.
 
 Please review our [Code of Conduct](CODE_OF_CONDUCT.md) before participating. To report a security issue privately, see [SECURITY.md](SECURITY.md).
 
@@ -12,7 +12,7 @@ Please review our [Code of Conduct](CODE_OF_CONDUCT.md) before participating. To
 - Read [docs/FILE_FORMAT.md](docs/FILE_FORMAT.md) before touching `.ink` serialization, `.json` sidecars, `preferences.json`, or SQLite schemas.
 - Read [ROADMAP.md](ROADMAP.md) to see which milestones are completed (M1–M9) and what is planned next.
 - Read [AGENTS.md](AGENTS.md) for strict non-regression invariants (especially around `lib/core/ink_engine/pipeline/` and 120 Hz canvas rendering).
-- **Dependency policy:** Keep dependencies minimal and GPLv3-compatible (MIT, BSD, Apache-2.0, MPL-2.0, GPLv3). Avoid heavyweight native runtimes, embedded WebViews, cloud SDKs, or telemetry. Every core workflow must stay 100% functional offline.
+- **Dependency policy:** Keep dependencies minimal and **MPL-2.0-compatible** (prefer MIT, BSD, Apache-2.0, MPL-2.0; **no GPL or AGPL dependencies**; any **LGPL** dependency requires explicit maintainer review due to static-linking constraints on mobile/iOS). Avoid heavyweight native runtimes, embedded WebViews, cloud SDKs, or telemetry. Every core workflow must stay 100% functional offline.
 - **Clean-room rule:** Never copy proprietary code, decompiled code, or copyrighted assets from third-party applications.
 
 ---
@@ -148,6 +148,69 @@ InkNotes uses Flutter's official `flutter_localizations` + `intl` stack configur
 
 ---
 
+## Developer Certificate of Origin (DCO 1.1)
+
+All pull requests to InkNotes require contributors to certify their submissions under the **Developer Certificate of Origin (DCO) Version 1.1** by including a `Signed-off-by` trailer in every commit message. Compliance is verified automatically in CI by the `dco-check` job on pull requests.
+
+```text
+Developer Certificate of Origin
+Version 1.1
+
+Copyright (C) 2004, 2006 The Linux Foundation and its contributors.
+
+Everyone is permitted to copy and distribute verbatim copies of this
+license document, but changing it is not allowed.
+
+
+Developer's Certificate of Origin 1.1
+
+By making a contribution to this project, I certify that:
+
+(a) The contribution was created in whole or in part by me and I
+    have the right to submit it under the open source license
+    indicated in the file; or
+
+(b) The contribution is based upon previous work that, to the best
+    of my knowledge, is covered under an appropriate open source
+    license and I have the right under that license to submit that
+    work with modifications, whether created in whole or in part
+    by me, under the same open source license (unless I am
+    permitted to submit under a different license), as indicated
+    in the file; or
+
+(c) The contribution was provided directly to me by some other
+    person who certified (a), (b) or (c) and I have not modified
+    it.
+
+(d) I understand and agree that this project and the contribution
+    are public and that a record of the contribution (including all
+    personal information I submit with it, including my sign-off) is
+    maintained indefinitely and may be redistributed consistent with
+    this project or the open source license(s) involved.
+```
+
+### Signing Off Commits
+
+Use `-s` / `--signoff` when creating commits so Git automatically appends `Signed-off-by: Your Name <your.email@example.com>` using your configured `user.name` and `user.email`:
+
+```bash
+git commit -s -m "feat: describe your change"
+```
+
+If you forgot to sign off a commit before pushing your PR branch:
+
+```bash
+# Single commit on HEAD
+git commit --amend -s --no-edit
+git push --force-with-lease
+
+# Multiple commits in your PR branch relative to main
+git rebase --signoff origin/main
+git push --force-with-lease
+```
+
+---
+
 ## Licensing
 
-By contributing to InkNotes, you agree that your contributions will be licensed under the **GNU General Public License v3.0 (GPLv3)** as described in [LICENSE](LICENSE).
+By contributing to InkNotes, you agree that your contributions will be licensed under the **Mozilla Public License 2.0 (MPL-2.0)** as described in [LICENSE](LICENSE), and that you certify compliance with the **Developer Certificate of Origin (DCO 1.1)** above.

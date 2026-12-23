@@ -32,7 +32,7 @@ body:
     attributes:
       label: Offline-First & Lightweight Considerations
       description: |
-        InkNotes prioritizes being **100% offline-first, low-latency, lightweight, and GPLv3-compatible** (no cloud lock-in, telemetry, embedded WebViews, or heavyweight ML runtimes).
+        InkNotes prioritizes being **100% offline-first, low-latency, lightweight, and MPL-2.0-compatible** (no cloud lock-in, telemetry, embedded WebViews, or heavyweight ML runtimes).
         Note any performance, storage, or pure-Dart design considerations.
       placeholder: "Can be implemented fully offline using..."
     validations:
