@@ -11,4 +11,4 @@ PRODUCT_NAME = InkNotes
 PRODUCT_BUNDLE_IDENTIFIER = com.personal.inknotes.inkNotes
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 InkNotes Contributors. Licensed under GPLv3.
+PRODUCT_COPYRIGHT = Copyright © 2026 InkNotes Contributors. Licensed under MPL-2.0.

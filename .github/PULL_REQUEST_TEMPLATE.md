@@ -41,5 +41,6 @@ Please verify all applicable items before requesting review (see [CONTRIBUTING.m
 
 ### Licensing, Privacy & UI
 - [ ] Clean-room implementation: no proprietary code, decompiled logic, or copyrighted assets from third-party apps.
-- [ ] Offline-first & GPLv3 compliance: any new dependency uses a GPLv3-compatible license and introduces no telemetry, cloud-sync SDKs, embedded WebViews, or non-essential ML runtimes.
+- [ ] Offline-first & MPL-2.0 compliance: any new dependency uses an MPL-2.0-compatible license (no GPL/AGPL dependencies; any LGPL dependency flagged for static-linking review) and introduces no telemetry, cloud-sync SDKs, embedded WebViews, or non-essential ML runtimes.
+- [ ] All commits include a valid DCO `Signed-off-by` trailer via `git commit -s`.
 - [ ] Screenshots or GIFs attached for UI/UX changes (or N/A).

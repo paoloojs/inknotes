@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **License & Governance Transition (MPL-2.0 + DCO 1.1):** Transitioned the project license from GPLv3 to the **Mozilla Public License 2.0 (MPL-2.0)** for all development after `v0.9.8` (releases up to `v0.9.8` remain licensed under GPLv3 for recipients), adopted the **Developer Certificate of Origin (DCO 1.1)** with an automated `dco-check` CI job on pull requests, and added repository governance files (`CODEOWNERS`, `SUPPORT.md`, `NOTICE`, and `TRADEMARK.md`).
+
 ## [0.9.8] - 2026-12-22
 
 > **Pre-Release & Licensing Notice:** This pre-release is dedicated to gathering real-hardware validation reports on Android stylus tablets and Windows devices (see [`docs/DEVICE_MATRIX.md`](docs/DEVICE_MATRIX.md) and the `device_report` issue template). `v0.9.8` is the **final release distributed under GPLv3**; subsequent versions after the `v0.9.8` tag will transition to **MPL-2.0** + **DCO**.

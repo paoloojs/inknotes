@@ -30,6 +30,7 @@ APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/${A
 for required_file in \
   "${BUNDLE_DIR}/ink_notes" \
   "LICENSE" \
+  "NOTICE" \
   "${DESKTOP_SRC}" \
   "${ICON_SRC}"; do
   if [[ ! -f "${required_file}" ]]; then
@@ -64,8 +65,9 @@ mkdir -p "${TARBALL_STAGE}"
 cp -a "${BUNDLE_DIR}/." "${TARBALL_STAGE}/"
 cp "${DESKTOP_SRC}" "${TARBALL_STAGE}/io.github.paoloojs.inknotes.desktop"
 cp "${ICON_SRC}" "${TARBALL_STAGE}/inknotes.png"
-# GPLv3 compliance: accompany distributed binary archive with verbatim LICENSE.
+# MPL-2.0 compliance: accompany distributed binary archive with verbatim LICENSE and NOTICE.
 cp "LICENSE" "${TARBALL_STAGE}/LICENSE"
+cp "NOTICE" "${TARBALL_STAGE}/NOTICE"
 chmod +x "${TARBALL_STAGE}/ink_notes"
 
 tar -C "${STAGE_DIR}" -czf "${TARBALL_PATH}" "${TARBALL_ROOT}"
@@ -106,8 +108,9 @@ cp "${DESKTOP_SRC}" "${APPDIR}/usr/share/applications/io.github.paoloojs.inknote
 cp "${ICON_SRC}" "${APPDIR}/inknotes.png"
 cp "${ICON_SRC}" "${APPDIR}/usr/share/icons/hicolor/512x512/apps/inknotes.png"
 ln -sf "inknotes.png" "${APPDIR}/.DirIcon"
-# GPLv3 compliance: include verbatim LICENSE inside the AppImage bundle.
+# MPL-2.0 compliance: include verbatim LICENSE and NOTICE inside the AppImage bundle.
 cp "LICENSE" "${APPDIR}/LICENSE"
+cp "NOTICE" "${APPDIR}/NOTICE"
 
 APPIMAGETOOL_CMD="${APPIMAGETOOL_BIN:-}"
 if [[ -z "${APPIMAGETOOL_CMD}" ]]; then
