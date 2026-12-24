@@ -11,45 +11,21 @@ import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
 import '../../rendering/input_router.dart';
-import '../../rendering/page_canvas_painters.dart';
-import '../../rendering/paper_template_painter.dart';
-import '../../rendering/pdf_page_layer.dart';
 import '../../state/zoombox_controller.dart';
-import 'page_objects_layer.dart';
+import 'zoombox_page_objects_layer.dart';
+import 'zoombox_panel_header.dart';
 
-/// Localized user-visible labels and tooltips for [ZoomboxPanel].
-final class ZoomboxPanelLabels {
-  const ZoomboxPanelLabels({
-    required this.title,
-    required this.moveLeftTooltip,
-    required this.moveRightTooltip,
-    required this.carriageReturnTooltip,
-    required this.autoAdvanceTooltip,
-    required this.autoAdvanceLabel,
-    required this.zoomOutTooltip,
-    required this.zoomInTooltip,
-    required this.closeTooltip,
-  });
-
-  final String title;
-  final String moveLeftTooltip;
-  final String moveRightTooltip;
-  final String carriageReturnTooltip;
-  final String autoAdvanceTooltip;
-  final String autoAdvanceLabel;
-  final String zoomOutTooltip;
-  final String zoomInTooltip;
-  final String closeTooltip;
-}
+export 'zoombox_panel_header.dart' show ZoomboxPanelLabels;
 
 /// Docked magnified writing panel synchronized with [ZoomboxController].
 ///
 /// Renders a live magnified view of [page] cropped to
 /// [ZoomboxController.targetRect] using the page's exact rendering layers
-/// (PDF, template, image rasters, highlighters, active highlighter, pens,
-/// active overlay, and laser), and routes writing/erasing pointer events
-/// straight into [EditorPageSession.canvasController] with zero `setState()`
-/// rebuilds on high-frequency pointer moves.
+/// (PDF, template, image rasters beneath ink, highlighters, active highlighter,
+/// pens, strict read-through non-image page objects above committed ink, active
+/// overlay, and laser), and routes writing/erasing pointer events straight into
+/// [EditorPageSession.canvasController] with zero `setState()` rebuilds on
+/// high-frequency pointer moves.
 class ZoomboxPanel extends StatefulWidget {
   const ZoomboxPanel({
     super.key,
@@ -62,6 +38,7 @@ class ZoomboxPanel extends StatefulWidget {
     required this.onClose,
     this.onEraseAutoDeselect,
     this.autoAdvanceDebounce = ZoomboxController.defaultAutoAdvanceDebounce,
+    this.hiddenObjectIds = const <String>{},
   });
 
   final ZoomboxController controller;
@@ -73,6 +50,7 @@ class ZoomboxPanel extends StatefulWidget {
   final VoidCallback onClose;
   final VoidCallback? onEraseAutoDeselect;
   final Duration autoAdvanceDebounce;
+  final Set<String> hiddenObjectIds;
 
   @override
   State<ZoomboxPanel> createState() => _ZoomboxPanelState();
@@ -266,275 +244,18 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
     super.dispose();
   }
 
-  Widget _buildHeader(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final dividerColor = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : Colors.black.withValues(alpha: 0.10);
-
-    return ListenableBuilder(
-      listenable: widget.controller,
-      builder: (context, _) {
-        final ctrl = widget.controller;
-        final autoAdvanceOn = ctrl.autoAdvanceEnabled;
-        final magLabel = '${ctrl.magnification.toStringAsFixed(1)}×';
-
-        return Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest.withValues(
-              alpha: isDark ? 0.65 : 0.85,
-            ),
-            border: Border(bottom: BorderSide(color: dividerColor)),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.zoom_in_rounded, size: 16, color: colorScheme.primary),
-              const SizedBox(width: 6),
-              Text(
-                widget.labels.title,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: colorScheme.primary.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  magLabel,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const <FontFeature>[
-                      FontFeature.tabularFigures(),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _ZoomboxIconButton(
-                          key: const Key('zoombox_btn_left'),
-                          icon: Icons.chevron_left_rounded,
-                          tooltip: widget.labels.moveLeftTooltip,
-                          onTap: () {
-                            _cancelAutoAdvanceTimer();
-                            ctrl.advanceLeft();
-                          },
-                        ),
-                        _ZoomboxIconButton(
-                          key: const Key('zoombox_btn_right'),
-                          icon: Icons.chevron_right_rounded,
-                          tooltip: widget.labels.moveRightTooltip,
-                          onTap: () {
-                            _cancelAutoAdvanceTimer();
-                            ctrl.advanceRight();
-                          },
-                        ),
-                        _ZoomboxIconButton(
-                          key: const Key('zoombox_btn_return'),
-                          icon: Icons.keyboard_return_rounded,
-                          tooltip: widget.labels.carriageReturnTooltip,
-                          onTap: () {
-                            _cancelAutoAdvanceTimer();
-                            ctrl.carriageReturn();
-                          },
-                        ),
-                        const SizedBox(width: 4),
-                        Tooltip(
-                          message: widget.labels.autoAdvanceTooltip,
-                          child: InkWell(
-                            key: const Key('zoombox_btn_auto_advance'),
-                            onTap: () {
-                              _cancelAutoAdvanceTimer();
-                              ctrl.toggleAutoAdvance();
-                            },
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: autoAdvanceOn
-                                    ? _accentColor.withValues(alpha: 0.18)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: autoAdvanceOn
-                                      ? _accentColor
-                                      : dividerColor,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.fast_forward_rounded,
-                                    size: 14,
-                                    color: autoAdvanceOn
-                                        ? _accentColor
-                                        : colorScheme.onSurfaceVariant,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    widget.labels.autoAdvanceLabel,
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: autoAdvanceOn
-                                          ? _accentColor
-                                          : colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        _ZoomboxIconButton(
-                          key: const Key('zoombox_btn_zoom_out'),
-                          icon: Icons.remove_rounded,
-                          tooltip: widget.labels.zoomOutTooltip,
-                          onTap: ctrl.zoomOut,
-                        ),
-                        _ZoomboxIconButton(
-                          key: const Key('zoombox_btn_zoom_in'),
-                          icon: Icons.add_rounded,
-                          tooltip: widget.labels.zoomInTooltip,
-                          onTap: ctrl.zoomIn,
-                        ),
-                        const SizedBox(width: 4),
-                        _ZoomboxIconButton(
-                          key: const Key('zoombox_btn_close'),
-                          icon: Icons.close_rounded,
-                          tooltip: widget.labels.closeTooltip,
-                          onTap: widget.onClose,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   Widget _buildWritingSurface(BuildContext context) {
     final page = widget.page;
     final pageSize = Size(page.width, page.height);
     final dpr = View.maybeOf(context)?.devicePixelRatio ?? 1.5;
 
-    final pageContentStack = SizedBox(
-      width: pageSize.width,
-      height: pageSize.height,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (page.hasPdf)
-            RepaintBoundary(
-              child: PdfPageLayer(
-                key: ValueKey('zoombox_pdf_${page.id}'),
-                document: page.pdfDocument!,
-                pageNumber: page.pdfPageNumber!,
-                pageWidth: page.width,
-                pageHeight: page.height,
-                zoomNotifier: widget.zoomNotifier,
-                readingFilter: widget.toolState.pdfReadingFilter,
-              ),
-            ),
-          if (!page.hasPdf || page.template != PaperTemplate.blank)
-            RepaintBoundary(
-              child: CustomPaint(
-                size: pageSize,
-                painter: PaperTemplatePainter(
-                  style: page.style,
-                  drawPaperFill: !page.hasPdf,
-                ),
-              ),
-            ),
-          RepaintBoundary(
-            child: PageImageRasterLayer(
-              page: page,
-              resolveImageFile: widget.resolveImageFile,
-            ),
-          ),
-          RepaintBoundary(
-            child: CustomPaint(
-              size: pageSize,
-              painter: CommittedInkPainter(
-                controller: page.canvasController,
-                isDarkBackground: page.isDarkBackground,
-                layer: CommittedInkLayer.highlightersOnly,
-                zoomListenable: widget.zoomNotifier,
-                devicePixelRatio: dpr,
-                useRasterCache: true,
-              ),
-            ),
-          ),
-          RepaintBoundary(
-            child: IgnorePointer(
-              child: CustomPaint(
-                size: pageSize,
-                painter: ActiveHighlighterPainter(
-                  controller: page.canvasController,
-                  isDarkBackground: page.isDarkBackground,
-                ),
-              ),
-            ),
-          ),
-          RepaintBoundary(
-            child: CustomPaint(
-              size: pageSize,
-              painter: CommittedInkPainter(
-                controller: page.canvasController,
-                isDarkBackground: page.isDarkBackground,
-                layer: CommittedInkLayer.pensOnly,
-                zoomListenable: widget.zoomNotifier,
-                devicePixelRatio: dpr,
-                useRasterCache: true,
-              ),
-            ),
-          ),
-          RepaintBoundary(
-            child: IgnorePointer(
-              child: CustomPaint(
-                size: pageSize,
-                painter: ActiveOverlayPainter(
-                  controller: page.canvasController,
-                  isDarkBackground: page.isDarkBackground,
-                  includeHighlighter: false,
-                ),
-              ),
-            ),
-          ),
-          RepaintBoundary(
-            child: IgnorePointer(
-              child: CustomPaint(
-                size: pageSize,
-                painter: LaserOverlayPainter(controller: page.canvasController),
-              ),
-            ),
-          ),
-        ],
-      ),
+    final pageContentStack = ZoomboxPageContentStack(
+      page: page,
+      pdfReadingFilter: widget.toolState.pdfReadingFilter,
+      zoomNotifier: widget.zoomNotifier,
+      devicePixelRatio: dpr,
+      resolveImageFile: widget.resolveImageFile,
+      hiddenObjectIds: widget.hiddenObjectIds,
     );
 
     return LayoutBuilder(
@@ -578,6 +299,7 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
                               : const Color(0xFFE9EDF4),
                         ),
                         Transform(
+                          key: const Key('zoombox_page_transform'),
                           alignment: Alignment.topLeft,
                           transform: transform,
                           child: OverflowBox(
@@ -656,41 +378,15 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
         ),
         child: Column(
           children: [
-            _buildHeader(context),
+            ZoomboxPanelHeader(
+              controller: widget.controller,
+              labels: widget.labels,
+              accentColor: _accentColor,
+              onCancelAutoAdvance: _cancelAutoAdvanceTimer,
+              onClose: widget.onClose,
+            ),
             Expanded(child: _buildWritingSurface(context)),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ZoomboxIconButton extends StatelessWidget {
-  const _ZoomboxIconButton({
-    super.key,
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Icon(
-            icon,
-            size: 18,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
         ),
       ),
     );
