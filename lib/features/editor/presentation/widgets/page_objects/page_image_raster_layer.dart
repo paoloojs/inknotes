@@ -24,10 +24,12 @@ class PageImageRasterLayer extends StatelessWidget {
     super.key,
     required this.page,
     required this.resolveImageFile,
+    this.hiddenObjectIds = const <String>{},
   });
 
   final EditorPageSession page;
   final Future<File?> Function(ImagePageObject img) resolveImageFile;
+  final Set<String> hiddenObjectIds;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +38,8 @@ class PageImageRasterLayer extends StatelessWidget {
       builder: (context, _, _) {
         final images = <ImagePageObject>[
           for (final obj in page.objects)
-            if (obj is ImagePageObject) obj,
+            if (obj is ImagePageObject && !hiddenObjectIds.contains(obj.id))
+              obj,
         ];
         if (images.isEmpty) return const SizedBox.shrink();
 
