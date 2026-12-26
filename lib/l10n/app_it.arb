@@ -895,5 +895,9 @@
   "textBarInsertInternalLink": "Inserisci collegamento interno",
   "textBarSetDefaultStyle": "Imposta come stile predefinito",
   "textBarDefaultStyleSavedMessage": "Stile predefinito casella di testo salvato.",
-  "textBarCustomColorTooltip": "Colore personalizzato"
+  "textBarCustomColorTooltip": "Colore personalizzato",
+  "highlighterTipLabel": "Punta",
+  "highlighterTipRound": "Tonda",
+  "highlighterTipChisel": "Scalpello 22°",
+  "highlighterTipRectangle": "Rettangolare"
 }

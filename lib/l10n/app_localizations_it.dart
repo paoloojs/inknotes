@@ -2949,4 +2949,16 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get textBarCustomColorTooltip => 'Colore personalizzato';
+
+  @override
+  String get highlighterTipLabel => 'Punta';
+
+  @override
+  String get highlighterTipRound => 'Tonda';
+
+  @override
+  String get highlighterTipChisel => 'Scalpello 22°';
+
+  @override
+  String get highlighterTipRectangle => 'Rettangolare';
 }

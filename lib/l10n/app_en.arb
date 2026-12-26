@@ -1785,5 +1785,21 @@
   "textBarCustomColorTooltip": "Custom color",
   "@textBarCustomColorTooltip": {
     "description": "Tooltip for the custom HSV color picker trigger inside text color popovers."
+  },
+  "highlighterTipLabel": "Tip",
+  "@highlighterTipLabel": {
+    "description": "Section label for selecting the highlighter nib shape in the highlighter settings popover."
+  },
+  "highlighterTipRound": "Round",
+  "@highlighterTipRound": {
+    "description": "Label for the classic rounded highlighter tip."
+  },
+  "highlighterTipChisel": "Chisel 22°",
+  "@highlighterTipChisel": {
+    "description": "Label for the 22-degree angled calligraphic chisel highlighter tip."
+  },
+  "highlighterTipRectangle": "Rectangle",
+  "@highlighterTipRectangle": {
+    "description": "Label for the perpendicular flat rectangular highlighter tip."
   }
 }

@@ -2924,4 +2924,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textBarCustomColorTooltip => 'Custom color';
+
+  @override
+  String get highlighterTipLabel => 'Tip';
+
+  @override
+  String get highlighterTipRound => 'Round';
+
+  @override
+  String get highlighterTipChisel => 'Chisel 22°';
+
+  @override
+  String get highlighterTipRectangle => 'Rectangle';
 }

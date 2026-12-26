@@ -6,6 +6,7 @@ import '../../../../core/widgets/custom_color_picker_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../state/editor_providers.dart';
+import 'highlighter_tip_controls.dart';
 import 'popover_stepper_slider.dart';
 
 /// Dark floating popover for configuring the Highlighter tool with a live
@@ -123,9 +124,10 @@ class HighlighterSettingsPopover extends StatelessWidget {
                       children: [
                         CustomPaint(
                           size: const Size(double.infinity, 74),
-                          painter: _HighlighterBandPreviewPainter(
-                            color: Color(state.highlighterColorArgb),
+                          painter: HighlighterBandPreviewPainter(
+                            colorArgb: state.highlighterColorArgb,
                             widthPt: state.highlighterWidth,
+                            tip: state.highlighterTip,
                           ),
                         ),
                         Padding(
@@ -160,6 +162,14 @@ class HighlighterSettingsPopover extends StatelessWidget {
                   plusKey: const Key('highlighter_thickness_plus'),
                   sliderKey: const Key('highlighter_thickness_slider'),
                   onChanged: notifier.setHighlighterWidth,
+                ),
+                const SizedBox(height: 10),
+
+                // Compact 3-tip selector (`Round`, `Chisel 22°`, `Rectangle`)
+                HighlighterTipSelector(
+                  selectedTip: state.highlighterTip,
+                  accentColor: Color(state.highlighterColorArgb),
+                  onSelected: notifier.setHighlighterTip,
                 ),
                 const SizedBox(height: 10),
 
@@ -243,51 +253,6 @@ class HighlighterSettingsPopover extends StatelessWidget {
       ),
     );
   }
-}
-
-class _HighlighterBandPreviewPainter extends CustomPainter {
-  const _HighlighterBandPreviewPainter({
-    required this.color,
-    required this.widthPt,
-  });
-
-  final Color color;
-  final double widthPt;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Subtle notebook rule line for realism.
-    final rulePaint = Paint()
-      ..color = const Color(0xFFE2E8F0)
-      ..strokeWidth = 1.0;
-    canvas.drawLine(
-      Offset(14, size.height * 0.68),
-      Offset(size.width - 14, size.height * 0.68),
-      rulePaint,
-    );
-
-    final strokeH = widthPt.clamp(6.0, 42.0);
-    final bandPaint = Paint()
-      ..color = color.withValues(alpha: 0.45)
-      ..strokeWidth = strokeH
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    // Gentle hand-drawn highlighter sweep across the sample text.
-    final path = Path()
-      ..moveTo(28, size.height * 0.52)
-      ..quadraticBezierTo(
-        size.width * 0.50,
-        size.height * 0.47,
-        size.width - 28,
-        size.height * 0.51,
-      );
-    canvas.drawPath(path, bandPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _HighlighterBandPreviewPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.widthPt != widthPt;
 }
 
 class _HighlighterColorSwatch extends StatelessWidget {

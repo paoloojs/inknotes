@@ -246,6 +246,7 @@ final class EditorToolState {
     this.highlighterCustomColors = const <int>[],
     this.penWidth = 2.6,
     this.highlighterWidth = 16.0,
+    this.highlighterTip = HighlighterTip.round,
     this.eraserMode = EraserMode.wholeStroke,
     this.eraserRadius = 12.0,
     this.eraseHighlightersOnly = false,
@@ -342,6 +343,7 @@ final class EditorToolState {
   final List<int> highlighterCustomColors;
   final double penWidth;
   final double highlighterWidth;
+  final HighlighterTip highlighterTip;
   final EraserMode eraserMode;
   final double eraserRadius;
   final bool eraseHighlightersOnly;
@@ -497,6 +499,7 @@ final class EditorToolState {
       simulatePressure: simulatePressure,
       colorFollowsTheme: isHighlighter ? false : penColorFollowsTheme,
       lineType: isHighlighter ? StrokeLineType.solid : penLineType,
+      highlighterTip: isHighlighter ? highlighterTip : HighlighterTip.round,
     );
   }
 
@@ -537,6 +540,7 @@ final class EditorToolState {
     List<int>? highlighterCustomColors,
     double? penWidth,
     double? highlighterWidth,
+    HighlighterTip? highlighterTip,
     EraserMode? eraserMode,
     double? eraserRadius,
     bool? eraseHighlightersOnly,
@@ -598,6 +602,7 @@ final class EditorToolState {
         highlighterCustomColors ?? this.highlighterCustomColors,
     penWidth: penWidth ?? this.penWidth,
     highlighterWidth: highlighterWidth ?? this.highlighterWidth,
+    highlighterTip: highlighterTip ?? this.highlighterTip,
     eraserMode: eraserMode ?? this.eraserMode,
     eraserRadius: eraserRadius ?? this.eraserRadius,
     eraseHighlightersOnly: eraseHighlightersOnly ?? this.eraseHighlightersOnly,
@@ -683,6 +688,7 @@ final class EditorToolState {
           _listEquals(highlighterCustomColors, other.highlighterCustomColors) &&
           penWidth == other.penWidth &&
           highlighterWidth == other.highlighterWidth &&
+          highlighterTip == other.highlighterTip &&
           eraserMode == other.eraserMode &&
           eraserRadius == other.eraserRadius &&
           eraseHighlightersOnly == other.eraseHighlightersOnly &&
@@ -745,6 +751,7 @@ final class EditorToolState {
     Object.hashAll(highlighterCustomColors),
     penWidth,
     highlighterWidth,
+    highlighterTip,
     eraserMode,
     eraserRadius,
     eraseHighlightersOnly,

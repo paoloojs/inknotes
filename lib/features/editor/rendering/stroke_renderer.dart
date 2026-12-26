@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import '../../../core/ink_engine/ink_engine.dart';
+import 'highlighter_compositor.dart';
 import 'stroke_path_cache.dart';
 
 /// Translates pure [Stroke] / [StrokeOutline] models into Flutter `Canvas` calls.
@@ -94,6 +95,7 @@ abstract final class StrokeRenderer {
     Set<String> hiddenStrokeIds = const <String>{},
     bool isDarkBackground = false,
     StrokePathCache? pathCache,
+    ui.Rect? clipBounds,
   }) {
     drawHighlighters(
       canvas,
@@ -101,6 +103,7 @@ abstract final class StrokeRenderer {
       hiddenStrokeIds: hiddenStrokeIds,
       isDarkBackground: isDarkBackground,
       pathCache: pathCache,
+      clipBounds: clipBounds,
     );
     drawPenStrokes(
       canvas,
@@ -111,25 +114,24 @@ abstract final class StrokeRenderer {
     );
   }
 
-  /// Renders only highlighter strokes (Pass 1 — optical blend beneath ink).
+  /// Renders only highlighter strokes (Pass 1 — OKLCH perceptual zero-streak
+  /// compositing beneath ink).
   static void drawHighlighters(
     ui.Canvas canvas,
     Iterable<Stroke> strokes, {
     Set<String> hiddenStrokeIds = const <String>{},
     bool isDarkBackground = false,
     StrokePathCache? pathCache,
+    ui.Rect? clipBounds,
   }) {
-    for (final stroke in strokes) {
-      if (!stroke.style.isHighlighter || hiddenStrokeIds.contains(stroke.id)) {
-        continue;
-      }
-      drawStroke(
-        canvas,
-        stroke,
-        isDarkBackground: isDarkBackground,
-        pathCache: pathCache,
-      );
-    }
+    HighlighterCompositor.drawHighlighters(
+      canvas,
+      strokes,
+      hiddenStrokeIds: hiddenStrokeIds,
+      isDarkBackground: isDarkBackground,
+      pathCache: pathCache,
+      clipBounds: clipBounds,
+    );
   }
 
   /// Renders only non-highlighter ink & pencil strokes (Pass 2).
@@ -161,13 +163,25 @@ abstract final class StrokeRenderer {
     Stroke stroke, {
     bool isDarkBackground = false,
     StrokePathCache? pathCache,
+    ui.Rect? clipBounds,
   }) {
+    if (stroke.style.isHighlighter) {
+      HighlighterCompositor.drawHighlighters(
+        canvas,
+        <Stroke>[stroke],
+        isDarkBackground: isDarkBackground,
+        pathCache: pathCache,
+        clipBounds: clipBounds,
+      );
+      return;
+    }
     if (pathCache == null) {
       drawRawStroke(
         canvas,
         stroke.points,
         stroke.style,
         isDarkBackground: isDarkBackground,
+        clipBounds: clipBounds,
       );
       return;
     }
@@ -193,32 +207,6 @@ abstract final class StrokeRenderer {
     );
     final effectiveColor = ui.Color(resolvedArgb)
         .withValues(alpha: style.opacity);
-
-    if (style.isHighlighter) {
-      final paint = ui.Paint()
-        ..color = effectiveColor
-        ..strokeCap = ui.StrokeCap.round
-        ..strokeJoin = ui.StrokeJoin.round
-        ..blendMode = isDarkBackground
-            ? ui.BlendMode.screen
-            : ui.BlendMode.multiply
-        ..isAntiAlias = true;
-      switch (geom.kind) {
-        case StrokeGeometryKind.dot:
-          paint.style = ui.PaintingStyle.fill;
-          canvas.drawCircle(geom.dotCenter!, geom.dotRadius, paint);
-        case StrokeGeometryKind.strokedPath:
-          paint
-            ..style = ui.PaintingStyle.stroke
-            ..strokeWidth = style.baseWidth;
-          canvas.drawPath(geom.path!, paint);
-        case StrokeGeometryKind.empty:
-        case StrokeGeometryKind.filledPath:
-        case StrokeGeometryKind.dottedPositions:
-          break;
-      }
-      return;
-    }
 
     switch (geom.kind) {
       case StrokeGeometryKind.empty:
@@ -299,8 +287,21 @@ abstract final class StrokeRenderer {
     StrokeStyle style, {
     StrokeOutline? prebuiltOutline,
     bool isDarkBackground = false,
+    ui.Rect? clipBounds,
   }) {
     if (points.isEmpty) return;
+
+    if (style.isHighlighter) {
+      HighlighterCompositor.drawActiveHighlighter(
+        canvas,
+        points,
+        style,
+        prebuiltOutline: prebuiltOutline,
+        isDarkBackground: isDarkBackground,
+        clipBounds: clipBounds,
+      );
+      return;
+    }
 
     final resolvedArgb = style.resolvedColorArgb(
       isDarkBackground: isDarkBackground,
@@ -312,7 +313,6 @@ abstract final class StrokeRenderer {
     // StrokeOutlineBuilder.build() when only the uniform polyline is needed.
     if (style.isUniformShape &&
         points.length >= 2 &&
-        !style.isHighlighter &&
         style.lineType == StrokeLineType.solid &&
         (prebuiltOutline == null || !prebuiltOutline.isEmpty)) {
       _drawUniformShapeStroke(
@@ -328,17 +328,6 @@ abstract final class StrokeRenderer {
     final outline =
         prebuiltOutline ?? StrokeOutlineBuilder.build(points, style);
     if (outline.isEmpty) return;
-
-    if (style.isHighlighter) {
-      _drawHighlighter(
-        canvas,
-        outline,
-        effectiveColor,
-        style.baseWidth,
-        isDarkBackground: isDarkBackground,
-      );
-      return;
-    }
 
     if (style.lineType != StrokeLineType.solid && !outline.isDot) {
       _drawPatternedStroke(
@@ -518,39 +507,5 @@ abstract final class StrokeRenderer {
     );
     final dashedPath = StrokePathCache.buildDashedPath(source, width);
     canvas.drawPath(dashedPath, strokePaint);
-  }
-
-  static void _drawHighlighter(
-    ui.Canvas canvas,
-    StrokeOutline outline,
-    ui.Color color,
-    double width, {
-    required bool isDarkBackground,
-  }) {
-    final pts = outline.centerline;
-    if (pts.isEmpty) return;
-
-    final paint = ui.Paint()
-      ..color = color
-      ..style = ui.PaintingStyle.stroke
-      ..strokeWidth = width
-      ..strokeCap = ui.StrokeCap.round
-      ..strokeJoin = ui.StrokeJoin.round
-      ..blendMode = isDarkBackground
-          ? ui.BlendMode.screen
-          : ui.BlendMode.multiply
-      ..isAntiAlias = true;
-
-    if (pts.length == 1) {
-      canvas.drawCircle(
-        ui.Offset(pts.first.x, pts.first.y),
-        width * 0.5,
-        paint..style = ui.PaintingStyle.fill,
-      );
-      return;
-    }
-
-    final path = StrokePathCache.buildSmoothOpenPath(pts);
-    canvas.drawPath(path, paint);
   }
 }

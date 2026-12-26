@@ -107,14 +107,21 @@ abstract final class LassoScreenshotService {
         for (final s in page.canvasController.document.strokes)
           if (s.bounds.overlaps(crop)) s,
       ];
-      StrokeRenderer.drawStrokes(
-        canvas,
-        visibleStrokes.where((s) => s.style.isHighlighter),
-        isDarkBackground: page.isDarkBackground,
+      final cropRect = ui.Rect.fromLTRB(
+        crop.left,
+        crop.top,
+        crop.right,
+        crop.bottom,
       );
-      StrokeRenderer.drawStrokes(
+      StrokeRenderer.drawHighlighters(
         canvas,
-        visibleStrokes.where((s) => !s.style.isHighlighter),
+        visibleStrokes,
+        isDarkBackground: page.isDarkBackground,
+        clipBounds: cropRect,
+      );
+      StrokeRenderer.drawPenStrokes(
+        canvas,
+        visibleStrokes,
         isDarkBackground: page.isDarkBackground,
       );
 

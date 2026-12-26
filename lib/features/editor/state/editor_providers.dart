@@ -307,6 +307,12 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     _update(state.copyWith(highlighterWidth: width.clamp(6.0, 42.0)));
   }
 
+  /// Sets the highlighter nib tip geometry (`round`, `chisel`, `rectangle`).
+  void setHighlighterTip(HighlighterTip tip) {
+    if (state.highlighterTip == tip) return;
+    _update(state.copyWith(highlighterTip: tip));
+  }
+
   /// Adds [argb] to the saved custom highlighter palette and selects it.
   void addCustomHighlighterColor(int argb) {
     final opaque = 0xFF000000 | (argb & 0x00FFFFFF);
