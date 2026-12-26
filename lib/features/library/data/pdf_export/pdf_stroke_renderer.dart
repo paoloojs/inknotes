@@ -26,9 +26,79 @@ abstract final class PdfStrokeRenderer {
 
     canvas.saveContext();
 
-    // Highlighters & patterned strokes (dashed/dotted) draw along smooth centerline.
-    if (style.isHighlighter ||
-        (style.lineType != StrokeLineType.solid && !outline.isDot)) {
+    // Highlighters: OKLCH perceptual tint + zero-streak darken/lighten blend +
+    // full parity across Round, Chisel 22°, and Rectangle tip geometries.
+    if (style.isHighlighter) {
+      final pts = outline.centerline;
+      if (pts.isEmpty) {
+        canvas.restoreContext();
+        return;
+      }
+
+      final calibratedArgb = OklchHighlighterColor.calibrateTintArgb(
+        style.colorArgb,
+        isDarkBackground: isDarkBackground,
+        opacity: style.opacity,
+      );
+      final hlColor = PdfColor.fromInt(calibratedArgb);
+      final blendMode = isDarkBackground
+          ? PdfBlendMode.lighten
+          : PdfBlendMode.darken;
+      canvas.setGraphicState(
+        PdfGraphicState(
+          fillOpacity: 1.0,
+          strokeOpacity: 1.0,
+          blendMode: blendMode,
+        ),
+      );
+
+      if (style.highlighterTip != HighlighterTip.round) {
+        final ribbon = HighlighterTipGeometry.buildRibbon(
+          pts,
+          width: style.baseWidth,
+          tip: style.highlighterTip,
+        );
+        if (!ribbon.isEmpty) {
+          canvas.setFillColor(hlColor);
+          for (final polygon in ribbon.polygons) {
+            if (polygon.length < 3) continue;
+            canvas.moveTo(polygon.first.x, pdfY(polygon.first.y));
+            for (var i = 1; i < polygon.length; i++) {
+              canvas.lineTo(polygon[i].x, pdfY(polygon[i].y));
+            }
+            canvas.closePath();
+          }
+          canvas.fillPath();
+        }
+        canvas.restoreContext();
+        return;
+      }
+
+      if (pts.length == 1) {
+        canvas.setFillColor(hlColor);
+        canvas.drawEllipse(
+          pts.first.x,
+          pdfY(pts.first.y),
+          style.baseWidth * 0.5,
+          style.baseWidth * 0.5,
+        );
+        canvas.fillPath();
+        canvas.restoreContext();
+        return;
+      }
+
+      canvas.setStrokeColor(hlColor);
+      canvas.setLineWidth(style.baseWidth);
+      canvas.setLineCap(PdfLineCap.round);
+      canvas.setLineJoin(PdfLineJoin.round);
+      _traceSmoothOpenPath(canvas, pts, pageHeight);
+      canvas.strokePath();
+      canvas.restoreContext();
+      return;
+    }
+
+    // Patterned pen strokes (dashed/dotted) draw along smooth centerline.
+    if (style.lineType != StrokeLineType.solid && !outline.isDot) {
       final pts = outline.centerline;
       if (pts.isEmpty) {
         canvas.restoreContext();
@@ -62,15 +132,13 @@ abstract final class PdfStrokeRenderer {
       canvas.setLineCap(PdfLineCap.round);
       canvas.setLineJoin(PdfLineJoin.round);
 
-      if (!style.isHighlighter) {
-        if (style.lineType == StrokeLineType.dashed) {
-          final dash = (style.baseWidth * 3.0).clamp(4.0, 28.0);
-          final gap = (style.baseWidth * 2.2).clamp(3.5, 22.0);
-          canvas.setLineDashPattern(<num>[dash, gap]);
-        } else if (style.lineType == StrokeLineType.dotted) {
-          final gap = (style.baseWidth * 2.2).clamp(4.0, 22.0);
-          canvas.setLineDashPattern(<num>[0.1, gap]);
-        }
+      if (style.lineType == StrokeLineType.dashed) {
+        final dash = (style.baseWidth * 3.0).clamp(4.0, 28.0);
+        final gap = (style.baseWidth * 2.2).clamp(3.5, 22.0);
+        canvas.setLineDashPattern(<num>[dash, gap]);
+      } else if (style.lineType == StrokeLineType.dotted) {
+        final gap = (style.baseWidth * 2.2).clamp(4.0, 22.0);
+        canvas.setLineDashPattern(<num>[0.1, gap]);
       }
 
       _traceSmoothOpenPath(canvas, pts, pageHeight);

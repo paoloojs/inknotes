@@ -107,6 +107,7 @@ final class EditorPreferencesStore {
         'highlighterCustomColors': state.highlighterCustomColors,
         'penWidth': state.penWidth,
         'highlighterWidth': state.highlighterWidth,
+        'highlighterTip': state.highlighterTip.name,
         'eraserMode': state.eraserMode.name,
         'eraserRadius': state.eraserRadius,
         'eraseHighlightersOnly': state.eraseHighlightersOnly,
@@ -255,6 +256,11 @@ final class EditorPreferencesStore {
         defaults.highlighterWidth,
         6.0,
         42.0,
+      ),
+      highlighterTip: HighlighterTip.fromStorageName(
+        json['highlighterTip'] is String
+            ? json['highlighterTip'] as String
+            : null,
       ),
       eraserMode: EraserMode.fromStorageName(json['eraserMode'] as String?),
       eraserRadius: _asDouble(

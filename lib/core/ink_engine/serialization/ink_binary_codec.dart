@@ -57,6 +57,8 @@ abstract final class InkBinaryCodec {
   static const int _flagColorFollowsTheme = 1 << 1;
   static const int _flagUniformShape = 1 << 2;
   static const int _flagHasTimestamps = 1 << 3;
+  static const int _flagHighlighterTipShift = 4;
+  static const int _flagHighlighterTipMask = 0x03 << _flagHighlighterTipShift;
 
   /// Decompresses a ZLib-encoded ink payload in 16 KB chunks while strictly
   /// bounding cumulative decompressed bytes to [maxBytes].
@@ -158,6 +160,12 @@ abstract final class InkBinaryCodec {
       if (stroke.style.colorFollowsTheme) flags |= _flagColorFollowsTheme;
       if (stroke.style.isUniformShape) flags |= _flagUniformShape;
       if (hasTimestamps) flags |= _flagHasTimestamps;
+      if (stroke.style.isHighlighter &&
+          stroke.style.highlighterTip != HighlighterTip.round) {
+        flags |=
+            (stroke.style.highlighterTip.index & 0x03) <<
+            _flagHighlighterTipShift;
+      }
       meta.setUint8(offset++, flags);
       meta.setUint8(offset++, stroke.style.lineType.index);
 
@@ -328,6 +336,14 @@ abstract final class InkBinaryCodec {
           ? (flags & _flagUniformShape) != 0
           : false;
       final hasTimestamps = version >= 4 && (flags & _flagHasTimestamps) != 0;
+      var highlighterTip = HighlighterTip.round;
+      if (version >= 4 && toolType == InkToolType.highlighter) {
+        final tipBits =
+            (flags & _flagHighlighterTipMask) >>> _flagHighlighterTipShift;
+        if (tipBits < HighlighterTip.values.length) {
+          highlighterTip = HighlighterTip.values[tipBits];
+        }
+      }
 
       var lineType = StrokeLineType.solid;
       if (version >= 2) {
@@ -455,6 +471,7 @@ abstract final class InkBinaryCodec {
             colorFollowsTheme: colorFollowsTheme,
             lineType: lineType,
             isUniformShape: isUniformShape,
+            highlighterTip: highlighterTip,
           ),
           points: points,
         ),

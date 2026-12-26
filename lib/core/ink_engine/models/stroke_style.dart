@@ -33,6 +33,29 @@ enum StrokeLineType {
   dotted,
 }
 
+/// Tip geometry profile for [InkToolType.highlighter] strokes.
+///
+/// Enum order is persisted in `INK1` v4 reserved `flags` bits 4–5 (`0..2`):
+/// always append new tip values at the end to preserve backward compatibility.
+enum HighlighterTip {
+  /// Classic rounded felt tip (default; preserves legacy geometry identically).
+  round,
+
+  /// Angled 22° chisel marker nib producing crisp calligraphic beveled ends.
+  chisel,
+
+  /// Rectangular flat marker nib perpendicular to the stroke tangent.
+  rectangle;
+
+  static HighlighterTip fromStorageName(String? value) {
+    if (value == null) return HighlighterTip.round;
+    for (final tip in HighlighterTip.values) {
+      if (tip.name == value) return tip;
+    }
+    return HighlighterTip.round;
+  }
+}
+
 /// Visual and behavioral style of a [Stroke].
 ///
 /// Uses raw 32-bit ARGB integers for color so `core/ink_engine` stays free of
@@ -50,6 +73,7 @@ final class StrokeStyle {
     this.colorFollowsTheme = false,
     this.lineType = StrokeLineType.solid,
     this.isUniformShape = false,
+    this.highlighterTip = HighlighterTip.round,
   });
 
   final InkToolType toolType;
@@ -82,6 +106,9 @@ final class StrokeStyle {
   /// zero start/end tapering so closed shapes have uniform thickness all around.
   final bool isUniformShape;
 
+  /// Tip geometry profile when [toolType] is [InkToolType.highlighter].
+  final HighlighterTip highlighterTip;
+
   bool get isHighlighter => toolType == InkToolType.highlighter;
   bool get isPencil => toolType == InkToolType.pencil;
 
@@ -97,7 +124,8 @@ final class StrokeStyle {
       InkToolType.ballpoint => 1.12,
       InkToolType.fountainPen => 1.50,
       InkToolType.brushPen => 1.90,
-      InkToolType.highlighter => 1.05,
+      InkToolType.highlighter =>
+        highlighterTip == HighlighterTip.round ? 1.05 : 1.18,
       InkToolType.pencil => 1.20,
     };
     return (baseWidth * 0.5) * factor;
@@ -115,6 +143,7 @@ final class StrokeStyle {
     bool? colorFollowsTheme,
     StrokeLineType? lineType,
     bool? isUniformShape,
+    HighlighterTip? highlighterTip,
   }) => StrokeStyle(
     toolType: toolType ?? this.toolType,
     colorArgb: colorArgb ?? this.colorArgb,
@@ -127,6 +156,7 @@ final class StrokeStyle {
     colorFollowsTheme: colorFollowsTheme ?? this.colorFollowsTheme,
     lineType: lineType ?? this.lineType,
     isUniformShape: isUniformShape ?? this.isUniformShape,
+    highlighterTip: highlighterTip ?? this.highlighterTip,
   );
 
   @override
@@ -142,7 +172,8 @@ final class StrokeStyle {
       simulatePressure == other.simulatePressure &&
       colorFollowsTheme == other.colorFollowsTheme &&
       lineType == other.lineType &&
-      isUniformShape == other.isUniformShape;
+      isUniformShape == other.isUniformShape &&
+      highlighterTip == other.highlighterTip;
 
   @override
   int get hashCode => Object.hash(
@@ -157,5 +188,6 @@ final class StrokeStyle {
     colorFollowsTheme,
     lineType,
     isUniformShape,
+    highlighterTip,
   );
 }

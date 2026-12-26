@@ -149,6 +149,7 @@ class WhiteboardCanvasSurface extends StatelessWidget {
                     child: ActiveHighlighterPainter(
                       controller: cc,
                       isDarkBackground: activePage.isDarkBackground,
+                      unbounded: true,
                     ),
                     childRepaint: cc.activeLayerListenable,
                   ),

@@ -62,6 +62,7 @@ final class StrokeLayerRasterizer {
             hiddenStrokeIds: hiddenStrokeIds,
             isDarkBackground: isDarkBackground,
             pathCache: pathCache,
+            clipBounds: logicalBounds,
           ),
         );
       }
@@ -148,6 +149,7 @@ final class StrokeLayerRasterizer {
             mergeHighlighters,
             isDarkBackground: isDarkBackground,
             pathCache: pathCache,
+            clipBounds: logicalBounds,
           ),
         );
       }

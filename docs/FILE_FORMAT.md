@@ -124,7 +124,8 @@ Unknown out-of-range ordinals are clamped to `[0, InkToolType.values.length - 1]
 | 1 | `0x02` | `colorFollowsTheme` | v2+ | Render adaptive dark ink on light paper and light ink on dark paper (`false` in v1) |
 | 2 | `0x04` | `isUniformShape` | v3+ | Hold-to-Shape constant-width primitive with round caps/joins and no tapering (`false` in v1/v2) |
 | 3 | `0x08` | `hasTimestamps` (`_flagHasTimestamps`) | **v4+** | Stroke carries the optional trailing per-point `timestampMicros` section (`false` in v1–v3, or when all points have `timestampMicros == 0` / `ptCount == 0`) |
-| 4–7 | `0xF0` | *reserved* | — | Written as `0` |
+| 4–5 | `0x30` | `highlighterTip` (`(flags >>> 4) & 0x03`) | **v4+** | Additive 2-bit nib profile for `InkToolType.highlighter` strokes only: `0` = `round` (default), `1` = `chisel` (22°), `2` = `rectangle`, `3` = reserved (decodes as `round`). Written as `0` for all non-highlighter strokes and `round` highlighters so byte layout and `v0.9.9` compatibility stay 100% intact (older v4 readers mask bits 0–3 and gracefully render as `round`). |
+| 6–7 | `0xC0` | *reserved* | — | Written as `0` |
 
 ### 2.4 Point Record (`20` bytes per point)
 
@@ -223,7 +224,7 @@ Stored at `<root>/preferences.json` (pretty-printed JSON, `version: 1`, 350 ms d
 | :--- | :--- |
 | **Schema & Active Tool** | `version` (`1`), `activeMode`, `lastPenMode`, `lastWritingMode`, `activePenSlotIndex` (`0..2`) |
 | **3 Independent Pen Slots** | `penSlots`: array of 3 objects, each containing `penMode`, `colorArgb`, `colorFollowsTheme`, `width` (`0.8..18.0`), `lineType`, `pressureSensitivity` (`0.0..1.0`), `holdToShapeEnabled`, `streamline` (`0.0..1.0`), `customColors` (up to 12 opaque ARGB ints) |
-| **Active Pen & Highlighter** | `penColorArgb`, `penColorFollowsTheme`, `penLineType`, `penWidth` (`0.8..18.0`), `highlighterColorArgb`, `highlighterCustomColors` (max 12), `highlighterWidth` (`6.0..42.0`) |
+| **Active Pen & Highlighter** | `penColorArgb`, `penColorFollowsTheme`, `penLineType`, `penWidth` (`0.8..18.0`), `highlighterColorArgb`, `highlighterCustomColors` (max 12), `highlighterWidth` (`6.0..42.0`), `highlighterTip` (`round` / `chisel` / `rectangle`, optional; defaults to `round`) |
 | **Ink Tuning & Gestures** | `smoothing` (`0.0..1.0`), `streamline` (`0.0..1.0`), `pressureSensitivity` (`0.0..1.0`), `simulatePressure`, `scribbleToEraseEnabled`, `scribbleEraseShapesAndHighlighters`, `holdToShapeEnabled` |
 | **Eraser** | `eraserMode` (`precision` / `wholeStroke`), `eraserRadius` (`4.0..40.0`), `eraseHighlightersOnly`, `eraserAutoDeselect` |
 | **Advanced Lasso** | `lassoMode` (`freehand` / `rectangular`), `lassoFullSelectionOnly`, `lassoFilterInk`, `lassoFilterShapes`, `lassoFilterText`, `lassoFilterImages`, `lassoFilterStickyNotes` |

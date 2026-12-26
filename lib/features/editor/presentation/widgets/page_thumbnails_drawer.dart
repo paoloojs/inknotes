@@ -563,7 +563,11 @@ class _PageThumbnailTile extends StatelessWidget {
                               size: pageSize,
                               painter: CommittedInkPainter(
                                 controller: page.canvasController,
-                                isDarkBackground: page.isDarkBackground,
+                                isDarkBackground:
+                                    page.isDarkBackground ||
+                                    (page.hasPdf &&
+                                        pdfReadingFilter ==
+                                            PdfReadingFilter.night),
                                 devicePixelRatio: 1.0,
                                 useRasterCache: true,
                                 allowZoomReschedule: false,

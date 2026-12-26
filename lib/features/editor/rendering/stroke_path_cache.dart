@@ -3,6 +3,7 @@
 import 'dart:ui' as ui;
 
 import '../../../core/ink_engine/ink_engine.dart';
+import 'highlighter_compositor.dart';
 
 /// Categorizes precomputed geometric primitives for a committed [Stroke] so
 /// [StrokeRenderer] can replay strokes in O(1) without recomputing outlines or
@@ -137,6 +138,18 @@ final class StrokePathCache {
         return StrokeCachedGeometry(
           strokeRef: stroke,
           kind: StrokeGeometryKind.empty,
+        );
+      }
+      if (style.highlighterTip != HighlighterTip.round) {
+        final tipPath = HighlighterCompositor.buildTipPath(
+          pts,
+          width: style.baseWidth,
+          tip: style.highlighterTip,
+        );
+        return StrokeCachedGeometry(
+          strokeRef: stroke,
+          kind: StrokeGeometryKind.filledPath,
+          path: tipPath,
         );
       }
       if (pts.length == 1) {

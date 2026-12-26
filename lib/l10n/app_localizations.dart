@@ -5081,6 +5081,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Custom color'**
   String get textBarCustomColorTooltip;
+
+  /// Section label for selecting the highlighter nib shape in the highlighter settings popover.
+  ///
+  /// In en, this message translates to:
+  /// **'Tip'**
+  String get highlighterTipLabel;
+
+  /// Label for the classic rounded highlighter tip.
+  ///
+  /// In en, this message translates to:
+  /// **'Round'**
+  String get highlighterTipRound;
+
+  /// Label for the 22-degree angled calligraphic chisel highlighter tip.
+  ///
+  /// In en, this message translates to:
+  /// **'Chisel 22°'**
+  String get highlighterTipChisel;
+
+  /// Label for the perpendicular flat rectangular highlighter tip.
+  ///
+  /// In en, this message translates to:
+  /// **'Rectangle'**
+  String get highlighterTipRectangle;
 }
 
 class _AppLocalizationsDelegate

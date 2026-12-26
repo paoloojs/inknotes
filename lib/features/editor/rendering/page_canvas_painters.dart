@@ -12,6 +12,7 @@ import '../domain/editor_tool_state.dart';
 import '../state/canvas_controller.dart';
 import '../state/tools/polyline_draft_controller.dart';
 import '../state/viewport_controller.dart';
+import 'highlighter_compositor.dart';
 import 'page_stroke_cache.dart';
 import 'shape_object_painter.dart';
 import 'stroke_renderer.dart';
@@ -127,9 +128,9 @@ final class CommittedInkPainter extends CustomPainter {
           dstRect,
           Paint()
             ..filterQuality = FilterQuality.medium
-            ..blendMode = isDarkBackground
-                ? ui.BlendMode.screen
-                : ui.BlendMode.multiply,
+            ..blendMode = HighlighterCompositor.blendModeFor(
+              isDarkBackground: isDarkBackground,
+            ),
         );
       }
       if (snapshot.warmHighlighters.isNotEmpty) {
@@ -138,6 +139,7 @@ final class CommittedInkPainter extends CustomPainter {
           snapshot.warmHighlighters,
           isDarkBackground: isDarkBackground,
           pathCache: pathCache,
+          clipBounds: dstRect,
         );
       }
     }
@@ -220,10 +222,12 @@ final class ActiveHighlighterPainter extends CustomPainter {
   ActiveHighlighterPainter({
     required this.controller,
     this.isDarkBackground = false,
+    this.unbounded = false,
   }) : super(repaint: controller.activeLayerListenable);
 
   final CanvasController controller;
   final bool isDarkBackground;
+  final bool unbounded;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -233,19 +237,29 @@ final class ActiveHighlighterPainter extends CustomPainter {
         controller.activePoints.isEmpty) {
       return;
     }
+    final clipBounds = unbounded
+        ? null
+        : ui.Rect.fromLTWH(
+            0,
+            0,
+            controller.document.pageWidth,
+            controller.document.pageHeight,
+          );
     StrokeRenderer.drawRawStroke(
       canvas,
       controller.activePoints,
       style,
       prebuiltOutline: controller.activeOutline,
       isDarkBackground: isDarkBackground,
+      clipBounds: clipBounds,
     );
   }
 
   @override
   bool shouldRepaint(covariant ActiveHighlighterPainter oldDelegate) =>
       oldDelegate.controller != controller ||
-      oldDelegate.isDarkBackground != isDarkBackground;
+      oldDelegate.isDarkBackground != isDarkBackground ||
+      oldDelegate.unbounded != unbounded;
 }
 
 /// Layer 3: ultra-lightweight painter for 120Hz active stroke preview,

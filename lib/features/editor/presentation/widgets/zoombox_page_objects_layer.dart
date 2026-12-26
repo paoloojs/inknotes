@@ -51,6 +51,9 @@ class ZoomboxPageContentStack extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pageSize = Size(page.width, page.height);
+    final effectiveDarkSurface =
+        page.isDarkBackground ||
+        (page.hasPdf && pdfReadingFilter == PdfReadingFilter.night);
     return SizedBox(
       width: pageSize.width,
       height: pageSize.height,
@@ -91,7 +94,7 @@ class ZoomboxPageContentStack extends StatelessWidget {
               size: pageSize,
               painter: CommittedInkPainter(
                 controller: page.canvasController,
-                isDarkBackground: page.isDarkBackground,
+                isDarkBackground: effectiveDarkSurface,
                 layer: CommittedInkLayer.highlightersOnly,
                 zoomListenable: zoomNotifier,
                 devicePixelRatio: devicePixelRatio,
@@ -105,7 +108,7 @@ class ZoomboxPageContentStack extends StatelessWidget {
                 size: pageSize,
                 painter: ActiveHighlighterPainter(
                   controller: page.canvasController,
-                  isDarkBackground: page.isDarkBackground,
+                  isDarkBackground: effectiveDarkSurface,
                 ),
               ),
             ),
@@ -115,7 +118,7 @@ class ZoomboxPageContentStack extends StatelessWidget {
               size: pageSize,
               painter: CommittedInkPainter(
                 controller: page.canvasController,
-                isDarkBackground: page.isDarkBackground,
+                isDarkBackground: effectiveDarkSurface,
                 layer: CommittedInkLayer.pensOnly,
                 zoomListenable: zoomNotifier,
                 devicePixelRatio: devicePixelRatio,
@@ -130,7 +133,7 @@ class ZoomboxPageContentStack extends StatelessWidget {
                 size: pageSize,
                 painter: ActiveOverlayPainter(
                   controller: page.canvasController,
-                  isDarkBackground: page.isDarkBackground,
+                  isDarkBackground: effectiveDarkSurface,
                   includeHighlighter: false,
                 ),
               ),

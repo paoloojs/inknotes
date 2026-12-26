@@ -120,6 +120,9 @@ class PageCardLayers extends StatelessWidget {
   Widget build(BuildContext context) {
     final pageSize = Size(page.width, page.height);
     final quarterTurns = page.rotationQuarterTurns % 4;
+    final effectiveDarkSurface =
+        page.isDarkBackground ||
+        (page.hasPdf && pdfReadingFilter == PdfReadingFilter.night);
 
     final Widget pageStack = UnboundedObjectsStack(
       fit: StackFit.expand,
@@ -173,7 +176,7 @@ class PageCardLayers extends StatelessWidget {
                     size: pageSize,
                     painter: CommittedInkPainter(
                       controller: page.canvasController,
-                      isDarkBackground: page.isDarkBackground,
+                      isDarkBackground: effectiveDarkSurface,
                       layer: CommittedInkLayer.highlightersOnly,
                       zoomListenable: zoomNotifier,
                       isViewportInteracting: isViewportInteracting,
@@ -191,7 +194,7 @@ class PageCardLayers extends StatelessWidget {
                       size: pageSize,
                       painter: ActiveHighlighterPainter(
                         controller: page.canvasController,
-                        isDarkBackground: page.isDarkBackground,
+                        isDarkBackground: effectiveDarkSurface,
                       ),
                     ),
                   ),
@@ -204,7 +207,7 @@ class PageCardLayers extends StatelessWidget {
                     size: pageSize,
                     painter: CommittedInkPainter(
                       controller: page.canvasController,
-                      isDarkBackground: page.isDarkBackground,
+                      isDarkBackground: effectiveDarkSurface,
                       layer: CommittedInkLayer.pensOnly,
                       zoomListenable: zoomNotifier,
                       isViewportInteracting: isViewportInteracting,
@@ -279,7 +282,10 @@ class PageCardLayers extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _buildActiveOverlayLayer(pageSize),
+                  _buildActiveOverlayLayer(
+                    pageSize,
+                    isDarkBackground: effectiveDarkSurface,
+                  ),
                   RepaintBoundary(
                     child: CustomPaint(
                       size: pageSize,
@@ -342,14 +348,17 @@ class PageCardLayers extends StatelessWidget {
         : RotatedBox(quarterTurns: quarterTurns, child: sized);
   }
 
-  Widget _buildActiveOverlayLayer(Size pageSize) {
+  Widget _buildActiveOverlayLayer(
+    Size pageSize, {
+    required bool isDarkBackground,
+  }) {
     final activeOverlayChild = RepaintBoundary(
       child: IgnorePointer(
         child: CustomPaint(
           size: pageSize,
           painter: ActiveOverlayPainter(
             controller: page.canvasController,
-            isDarkBackground: page.isDarkBackground,
+            isDarkBackground: isDarkBackground,
             includeHighlighter: false,
           ),
         ),

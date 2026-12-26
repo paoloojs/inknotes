@@ -5,6 +5,8 @@ library;
 
 export 'history/ink_command_stack.dart';
 export 'models/geometry.dart';
+export 'models/highlighter_tip_geometry.dart';
+export 'models/oklch_highlighter_color.dart';
 export 'models/page_ink_document.dart';
 export 'models/stroke.dart';
 export 'models/stroke_point.dart';

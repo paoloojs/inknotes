@@ -178,6 +178,7 @@ final class PageInkCache {
       hiddenStrokeIds: hiddenStrokeIds,
       isDarkBackground: isDarkBackground,
       pathCache: pathCache,
+      clipBounds: unbounded ? null : cullRect,
     );
     _highlighterPicture = hlRecorder.endRecording();
 

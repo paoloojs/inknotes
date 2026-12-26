@@ -204,6 +204,7 @@ abstract final class PdfRasterRenderer {
         canvas,
         page.strokes,
         isDarkBackground: isDarkSurface,
+        clipBounds: Rect.fromLTWH(0, 0, page.widthPt, page.heightPt),
       );
 
       // 6-7. Shapes, text boxes, sticky notes, equations, study tapes, and
