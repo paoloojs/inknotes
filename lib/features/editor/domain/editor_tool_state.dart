@@ -2,6 +2,7 @@
 // Copyright (c) 2026 InkNotes Contributors
 import '../../../core/document_model/page_style.dart';
 import '../../../core/ink_engine/ink_engine.dart';
+import '../../../core/stylus/stylus_button_binding.dart';
 import '../state/page_layout_mode.dart';
 import 'advanced_lasso.dart';
 import 'page_objects.dart';
@@ -12,6 +13,8 @@ import 'toolbar_preferences.dart';
 
 export '../../../core/document_model/page_style.dart'
     show PageBackground, PageStyle, PaperTemplate;
+export '../../../core/stylus/stylus_button_binding.dart'
+    show StylusButtonBinding;
 export '../state/page_layout_mode.dart' show EditorPageLayoutMode;
 export 'stylus_gesture_policy.dart' show StylusSideButtonAction;
 export 'text_box_defaults.dart' show TextBoxDefaults;
@@ -280,6 +283,7 @@ final class EditorToolState {
     this.pageLayoutMode = EditorPageLayoutMode.singlePage,
     this.rejectTouchForDrawing = true,
     this.stylusSideButtonAction = StylusSideButtonAction.eraser,
+    this.stylusButtonBinding = StylusButtonBinding.none,
     this.palmCooldownMs = kDefaultPalmCooldownMs,
     this.multiFingerUndoRedoEnabled = true,
     this.readOnlyMode = false,
@@ -403,6 +407,9 @@ final class EditorToolState {
 
   /// Action triggered while holding a stylus side/barrel button.
   final StylusSideButtonAction stylusSideButtonAction;
+
+  /// Optional per-device learned hardware binding for the stylus side button.
+  final StylusButtonBinding stylusButtonBinding;
 
   /// Post-stylus touch suppression cooldown window in milliseconds (`0..1500`).
   final int palmCooldownMs;
@@ -575,6 +582,7 @@ final class EditorToolState {
     EditorPageLayoutMode? pageLayoutMode,
     bool? rejectTouchForDrawing,
     StylusSideButtonAction? stylusSideButtonAction,
+    StylusButtonBinding? stylusButtonBinding,
     int? palmCooldownMs,
     bool? multiFingerUndoRedoEnabled,
     bool? readOnlyMode,
@@ -646,6 +654,7 @@ final class EditorToolState {
     rejectTouchForDrawing: rejectTouchForDrawing ?? this.rejectTouchForDrawing,
     stylusSideButtonAction:
         stylusSideButtonAction ?? this.stylusSideButtonAction,
+    stylusButtonBinding: stylusButtonBinding ?? this.stylusButtonBinding,
     palmCooldownMs: palmCooldownMs ?? this.palmCooldownMs,
     multiFingerUndoRedoEnabled:
         multiFingerUndoRedoEnabled ?? this.multiFingerUndoRedoEnabled,
@@ -723,6 +732,7 @@ final class EditorToolState {
           pageLayoutMode == other.pageLayoutMode &&
           rejectTouchForDrawing == other.rejectTouchForDrawing &&
           stylusSideButtonAction == other.stylusSideButtonAction &&
+          stylusButtonBinding == other.stylusButtonBinding &&
           palmCooldownMs == other.palmCooldownMs &&
           multiFingerUndoRedoEnabled == other.multiFingerUndoRedoEnabled &&
           readOnlyMode == other.readOnlyMode &&
@@ -785,6 +795,7 @@ final class EditorToolState {
     pageLayoutMode,
     rejectTouchForDrawing,
     stylusSideButtonAction,
+    stylusButtonBinding,
     palmCooldownMs,
     multiFingerUndoRedoEnabled,
     readOnlyMode,

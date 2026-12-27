@@ -1801,5 +1801,111 @@
   "highlighterTipRectangle": "Rectangle",
   "@highlighterTipRectangle": {
     "description": "Label for the perpendicular flat rectangular highlighter tip."
+  },
+  "settingsStylusProbeTitle": "Stylus Probe & Button Learning",
+  "@settingsStylusProbeTitle": {
+    "description": "Title for the Stylus Probe diagnostic and custom side-button learning entry in Settings."
+  },
+  "settingsStylusProbeSubtitle": "Inspect live stylus telemetry and learn your device's side button.",
+  "@settingsStylusProbeSubtitle": {
+    "description": "Subtitle explaining the Stylus Probe diagnostic tool in Settings."
+  },
+  "settingsStylusProbeOpenButton": "Open Probe",
+  "@settingsStylusProbeOpenButton": {
+    "description": "Button label that opens the Stylus Probe diagnostic dialog from Settings."
+  },
+  "settingsStylusBindingDefault": "Default (S-Pen / USI / Wacom)",
+  "@settingsStylusBindingDefault": {
+    "description": "Status label indicating built-in default stylus side-button detection is active."
+  },
+  "settingsStylusBindingCustom": "Custom: {binding}",
+  "@settingsStylusBindingCustom": {
+    "description": "Status label showing the currently learned custom stylus side-button binding.",
+    "placeholders": {
+      "binding": {
+        "type": "String"
+      }
+    }
+  },
+  "stylusProbeDialogTitle": "Stylus Probe",
+  "@stylusProbeDialogTitle": {
+    "description": "Title of the local Stylus Probe diagnostic dialog."
+  },
+  "stylusProbeOfflineNote": "100% local hardware inspection — zero telemetry or network access.",
+  "@stylusProbeOfflineNote": {
+    "description": "Privacy assurance subtitle shown in the Stylus Probe dialog."
+  },
+  "stylusProbePadPrompt": "Hover or press your stylus on this test pad",
+  "@stylusProbePadPrompt": {
+    "description": "Prompt text displayed inside the Stylus Probe live test pad when idle."
+  },
+  "stylusProbePadLearningPrompt": "Press your stylus side button now (pointer button or Bluetooth/USI key)…",
+  "@stylusProbePadLearningPrompt": {
+    "description": "Prompt text displayed inside the Stylus Probe pad while learning mode is active."
+  },
+  "stylusProbeDeviceLabel": "Device",
+  "@stylusProbeDeviceLabel": {
+    "description": "Telemetry row label for the detected PointerDeviceKind."
+  },
+  "stylusProbeCoordsLabel": "Coordinates",
+  "@stylusProbeCoordsLabel": {
+    "description": "Telemetry row label for local pointer X/Y coordinates."
+  },
+  "stylusProbePressureLabel": "Pressure",
+  "@stylusProbePressureLabel": {
+    "description": "Telemetry row label for live stylus pressure and hardware range."
+  },
+  "stylusProbeTiltLabel": "Tilt",
+  "@stylusProbeTiltLabel": {
+    "description": "Telemetry row label for stylus tilt angle in degrees."
+  },
+  "stylusProbeOrientationLabel": "Orientation",
+  "@stylusProbeOrientationLabel": {
+    "description": "Telemetry row label for stylus orientation/azimuth angle in degrees."
+  },
+  "stylusProbeButtonsLabel": "Buttons",
+  "@stylusProbeButtonsLabel": {
+    "description": "Telemetry row label for the hex pointer buttons bitmask and decoded flags."
+  },
+  "stylusProbeLastKeyLabel": "Last key",
+  "@stylusProbeLastKeyLabel": {
+    "description": "Telemetry row label for the last received hardware KeyEvent."
+  },
+  "stylusProbeNoneValue": "—",
+  "@stylusProbeNoneValue": {
+    "description": "Placeholder shown in Stylus Probe telemetry fields before any input is received."
+  },
+  "stylusProbeLearnButton": "Learn Stylus Button",
+  "@stylusProbeLearnButton": {
+    "description": "Action button starting guided learning for the stylus side button."
+  },
+  "stylusProbeCancelLearnButton": "Cancel learning",
+  "@stylusProbeCancelLearnButton": {
+    "description": "Action button cancelling active stylus button learning mode."
+  },
+  "stylusProbeResetButton": "Reset to default",
+  "@stylusProbeResetButton": {
+    "description": "Action button clearing any learned custom stylus button binding."
+  },
+  "stylusProbeActiveBindingLabel": "Active button binding",
+  "@stylusProbeActiveBindingLabel": {
+    "description": "Label above the currently saved stylus button binding in Stylus Probe."
+  },
+  "stylusProbeLearnedConfirmation": "Saved custom stylus button: {binding}",
+  "@stylusProbeLearnedConfirmation": {
+    "description": "Confirmation message shown after learning and saving a stylus side button.",
+    "placeholders": {
+      "binding": {
+        "type": "String"
+      }
+    }
+  },
+  "stylusProbeResetConfirmation": "Restored default stylus button detection.",
+  "@stylusProbeResetConfirmation": {
+    "description": "Confirmation message shown after resetting the custom stylus button binding to default."
+  },
+  "stylusProbeIgnorePrimaryTipHint": "Plain nib touch is ignored during learning so writing never triggers the side button.",
+  "@stylusProbeIgnorePrimaryTipHint": {
+    "description": "Helper hint explaining that normal stylus tip contact is filtered out during button learning."
   }
 }

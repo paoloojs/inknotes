@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/logging/local_log_service.dart';
+import '../../../../core/widgets/stylus_probe_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../shared/theme/theme_provider.dart';
 import '../../../editor/domain/editor_tool_state.dart';
@@ -64,6 +65,9 @@ class SettingsDialog extends ConsumerWidget {
     final currentLang = ref.watch(editorToolProvider.select((s) => s.language));
     final stylusSideButtonAction = ref.watch(
       editorToolProvider.select((s) => s.stylusSideButtonAction),
+    );
+    final stylusButtonBinding = ref.watch(
+      editorToolProvider.select((s) => s.stylusButtonBinding),
     );
     final palmCooldownMs = ref.watch(
       editorToolProvider.select((s) => s.palmCooldownMs),
@@ -152,6 +156,14 @@ class SettingsDialog extends ConsumerWidget {
                     ),
                   ),
                 ],
+                stylusButtonBinding: stylusButtonBinding,
+                onOpenStylusProbe: () => showStylusProbeDialog(
+                  context,
+                  initialBinding: ref
+                      .read(editorToolProvider)
+                      .stylusButtonBinding,
+                  onBindingChanged: editorNotifier.setStylusButtonBinding,
+                ),
                 palmCooldownMs: palmCooldownMs,
                 minPalmCooldownMs: kMinPalmCooldownMs,
                 maxPalmCooldownMs: kMaxPalmCooldownMs,

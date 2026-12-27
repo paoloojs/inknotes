@@ -581,6 +581,17 @@ final class EditorToolNotifier extends Notifier<EditorToolState> {
     _update(state.copyWith(stylusSideButtonAction: action));
   }
 
+  /// Persists a per-device learned hardware binding for the stylus side button.
+  void setStylusButtonBinding(StylusButtonBinding binding) {
+    if (state.stylusButtonBinding == binding) return;
+    _update(state.copyWith(stylusButtonBinding: binding));
+  }
+
+  /// Clears any learned custom stylus button binding, restoring defaults.
+  void resetStylusButtonBinding() {
+    setStylusButtonBinding(StylusButtonBinding.none);
+  }
+
   void setPalmCooldownMs(int ms) {
     final clamped = ms.clamp(kMinPalmCooldownMs, kMaxPalmCooldownMs);
     if (state.palmCooldownMs == clamped) return;

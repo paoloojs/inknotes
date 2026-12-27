@@ -139,6 +139,8 @@ final class EditorPreferencesStore {
         'pageLayoutMode': state.pageLayoutMode.name,
         'rejectTouchForDrawing': state.rejectTouchForDrawing,
         'stylusSideButtonAction': state.stylusSideButtonAction.name,
+        if (state.stylusButtonBinding.isCustom)
+          'stylusButtonBinding': state.stylusButtonBinding.toJson(),
         'palmCooldownMs': state.palmCooldownMs,
         'multiFingerUndoRedoEnabled': state.multiFingerUndoRedoEnabled,
         'lockZoom': state.lockZoom,
@@ -365,6 +367,9 @@ final class EditorPreferencesStore {
         json['stylusSideButtonAction'] is String
             ? json['stylusSideButtonAction'] as String
             : null,
+      ),
+      stylusButtonBinding: StylusButtonBinding.fromJson(
+        json['stylusButtonBinding'],
       ),
       palmCooldownMs: _asClampedInt(
         json['palmCooldownMs'],

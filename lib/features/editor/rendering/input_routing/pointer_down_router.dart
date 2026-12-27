@@ -53,6 +53,7 @@ final class PointerDownRouter {
   final bool Function() isSpacePressed;
 
   void handlePointerDown(PointerDownEvent event) {
+    hoverCursor.clearToolHover();
     surface.stopFling();
     final notebook = surface.notebook;
     if (!notebook.hasPages) return;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +16,7 @@ import '../../rendering/input_routing/page_object_routing_helper.dart';
 import '../../rendering/input_routing/palm_rejection_arbiter.dart';
 import '../../rendering/input_routing/pointer_canvas_dispatcher.dart';
 import '../../rendering/input_routing/viewport_navigation_handler.dart';
+import '../../rendering/tool_hover_cursor.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/tools/stylus_side_button_controller.dart';
 import '../../state/viewport_controller.dart';
@@ -94,6 +96,8 @@ class TwoPageSpreadInputRouter {
   late final CanvasInputRoutingEngine _engine;
 
   ValueNotifier<bool> get isMousePanning => _navigation.isMousePanning;
+  ValueListenable<ToolHoverCursorState?> get toolHoverListenable =>
+      _hoverCursor.toolHoverListenable;
   CardinalScrollAxisLocker get scrollAxisLocker => _navigation.scrollAxisLocker;
 
   static void _defaultUnfocusText() =>

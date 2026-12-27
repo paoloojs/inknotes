@@ -181,14 +181,15 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       onInsertEquation: () =>
           unawaited(_documentActions.handleInsertEquation()),
       onConfirmActiveDraft: _handleConfirmActiveDraft,
-      onStylusSideButtonKeyEvent: (event) =>
-          _stylusSideButtonController.handleKeyEvent(
-            event,
-            configuredAction: ref
-                .read(editorToolProvider)
-                .stylusSideButtonAction,
-            readOnly: _isReadOnly,
-          ),
+      onStylusSideButtonKeyEvent: (event) {
+        final toolState = ref.read(editorToolProvider);
+        return _stylusSideButtonController.handleKeyEvent(
+          event,
+          configuredAction: toolState.stylusSideButtonAction,
+          binding: toolState.stylusButtonBinding,
+          readOnly: _isReadOnly,
+        );
+      },
     );
     HardwareKeyboard.instance.addHandler(_shortcutsHandler.handleKeyEvent);
   }
@@ -733,6 +734,14 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       editorToolProvider.select((s) => s.stylusSideButtonAction),
       (prev, next) {
         if (next == StylusSideButtonAction.none) {
+          _stylusSideButtonController.clear();
+        }
+      },
+    );
+    ref.listen<StylusButtonBinding>(
+      editorToolProvider.select((s) => s.stylusButtonBinding),
+      (prev, next) {
+        if (prev != next) {
           _stylusSideButtonController.clear();
         }
       },

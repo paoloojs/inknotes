@@ -2961,4 +2961,87 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get highlighterTipRectangle => 'Rettangolare';
+
+  @override
+  String get settingsStylusProbeTitle => 'Stylus Probe e apprendimento tasto';
+
+  @override
+  String get settingsStylusProbeSubtitle =>
+      'Ispeziona la telemetria live dello stilo e associa il pulsante laterale del dispositivo.';
+
+  @override
+  String get settingsStylusProbeOpenButton => 'Apri Probe';
+
+  @override
+  String get settingsStylusBindingDefault =>
+      'Predefinito (S-Pen / USI / Wacom)';
+
+  @override
+  String settingsStylusBindingCustom(String binding) {
+    return 'Personalizzato: $binding';
+  }
+
+  @override
+  String get stylusProbeDialogTitle => 'Stylus Probe';
+
+  @override
+  String get stylusProbeOfflineNote =>
+      'Ispezione hardware 100% locale — zero telemetria o traffico di rete.';
+
+  @override
+  String get stylusProbePadPrompt =>
+      'Passa o appoggia lo stilo su questo pad di test';
+
+  @override
+  String get stylusProbePadLearningPrompt =>
+      'Premi ora il pulsante laterale dello stilo (pulsante puntatore o tasto Bluetooth/USI)…';
+
+  @override
+  String get stylusProbeDeviceLabel => 'Dispositivo';
+
+  @override
+  String get stylusProbeCoordsLabel => 'Coordinate';
+
+  @override
+  String get stylusProbePressureLabel => 'Pressione';
+
+  @override
+  String get stylusProbeTiltLabel => 'Inclinazione';
+
+  @override
+  String get stylusProbeOrientationLabel => 'Orientamento';
+
+  @override
+  String get stylusProbeButtonsLabel => 'Pulsanti';
+
+  @override
+  String get stylusProbeLastKeyLabel => 'Ultimo tasto';
+
+  @override
+  String get stylusProbeNoneValue => '—';
+
+  @override
+  String get stylusProbeLearnButton => 'Impara pulsante stilo';
+
+  @override
+  String get stylusProbeCancelLearnButton => 'Annulla apprendimento';
+
+  @override
+  String get stylusProbeResetButton => 'Ripristina predefinito';
+
+  @override
+  String get stylusProbeActiveBindingLabel => 'Associazione pulsante attiva';
+
+  @override
+  String stylusProbeLearnedConfirmation(String binding) {
+    return 'Pulsante stilo personalizzato salvato: $binding';
+  }
+
+  @override
+  String get stylusProbeResetConfirmation =>
+      'Rilevamento predefinito del pulsante stilo ripristinato.';
+
+  @override
+  String get stylusProbeIgnorePrimaryTipHint =>
+      'Il semplice tocco della punta viene ignorato durante l\'apprendimento così la scrittura non attiva mai il tasto laterale.';
 }
