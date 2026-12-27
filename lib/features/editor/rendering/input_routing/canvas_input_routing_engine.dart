@@ -323,6 +323,7 @@ final class CanvasInputRoutingEngine {
       viewportToSurface: surface.viewportToSurface,
       findSlot: surface.findSlot,
       eraserEdgeSlop: surface.eraserHoverEdgeSlop,
+      zoom: surface.scale,
     );
   }
 
@@ -340,7 +341,7 @@ final class CanvasInputRoutingEngine {
   }
 
   void dispose() {
-    hoverCursor.clear();
+    hoverCursor.dispose();
     dispatcher.dispose();
     navigation.dispose();
     palmRejection.reset();

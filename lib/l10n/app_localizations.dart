@@ -5105,6 +5105,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Rectangle'**
   String get highlighterTipRectangle;
+
+  /// Title for the Stylus Probe diagnostic and custom side-button learning entry in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Stylus Probe & Button Learning'**
+  String get settingsStylusProbeTitle;
+
+  /// Subtitle explaining the Stylus Probe diagnostic tool in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect live stylus telemetry and learn your device\'s side button.'**
+  String get settingsStylusProbeSubtitle;
+
+  /// Button label that opens the Stylus Probe diagnostic dialog from Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Probe'**
+  String get settingsStylusProbeOpenButton;
+
+  /// Status label indicating built-in default stylus side-button detection is active.
+  ///
+  /// In en, this message translates to:
+  /// **'Default (S-Pen / USI / Wacom)'**
+  String get settingsStylusBindingDefault;
+
+  /// Status label showing the currently learned custom stylus side-button binding.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom: {binding}'**
+  String settingsStylusBindingCustom(String binding);
+
+  /// Title of the local Stylus Probe diagnostic dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Stylus Probe'**
+  String get stylusProbeDialogTitle;
+
+  /// Privacy assurance subtitle shown in the Stylus Probe dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'100% local hardware inspection — zero telemetry or network access.'**
+  String get stylusProbeOfflineNote;
+
+  /// Prompt text displayed inside the Stylus Probe live test pad when idle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hover or press your stylus on this test pad'**
+  String get stylusProbePadPrompt;
+
+  /// Prompt text displayed inside the Stylus Probe pad while learning mode is active.
+  ///
+  /// In en, this message translates to:
+  /// **'Press your stylus side button now (pointer button or Bluetooth/USI key)…'**
+  String get stylusProbePadLearningPrompt;
+
+  /// Telemetry row label for the detected PointerDeviceKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get stylusProbeDeviceLabel;
+
+  /// Telemetry row label for local pointer X/Y coordinates.
+  ///
+  /// In en, this message translates to:
+  /// **'Coordinates'**
+  String get stylusProbeCoordsLabel;
+
+  /// Telemetry row label for live stylus pressure and hardware range.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressure'**
+  String get stylusProbePressureLabel;
+
+  /// Telemetry row label for stylus tilt angle in degrees.
+  ///
+  /// In en, this message translates to:
+  /// **'Tilt'**
+  String get stylusProbeTiltLabel;
+
+  /// Telemetry row label for stylus orientation/azimuth angle in degrees.
+  ///
+  /// In en, this message translates to:
+  /// **'Orientation'**
+  String get stylusProbeOrientationLabel;
+
+  /// Telemetry row label for the hex pointer buttons bitmask and decoded flags.
+  ///
+  /// In en, this message translates to:
+  /// **'Buttons'**
+  String get stylusProbeButtonsLabel;
+
+  /// Telemetry row label for the last received hardware KeyEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Last key'**
+  String get stylusProbeLastKeyLabel;
+
+  /// Placeholder shown in Stylus Probe telemetry fields before any input is received.
+  ///
+  /// In en, this message translates to:
+  /// **'—'**
+  String get stylusProbeNoneValue;
+
+  /// Action button starting guided learning for the stylus side button.
+  ///
+  /// In en, this message translates to:
+  /// **'Learn Stylus Button'**
+  String get stylusProbeLearnButton;
+
+  /// Action button cancelling active stylus button learning mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel learning'**
+  String get stylusProbeCancelLearnButton;
+
+  /// Action button clearing any learned custom stylus button binding.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get stylusProbeResetButton;
+
+  /// Label above the currently saved stylus button binding in Stylus Probe.
+  ///
+  /// In en, this message translates to:
+  /// **'Active button binding'**
+  String get stylusProbeActiveBindingLabel;
+
+  /// Confirmation message shown after learning and saving a stylus side button.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved custom stylus button: {binding}'**
+  String stylusProbeLearnedConfirmation(String binding);
+
+  /// Confirmation message shown after resetting the custom stylus button binding to default.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored default stylus button detection.'**
+  String get stylusProbeResetConfirmation;
+
+  /// Helper hint explaining that normal stylus tip contact is filtered out during button learning.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain nib touch is ignored during learning so writing never triggers the side button.'**
+  String get stylusProbeIgnorePrimaryTipHint;
 }
 
 class _AppLocalizationsDelegate

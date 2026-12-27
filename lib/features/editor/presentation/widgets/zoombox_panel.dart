@@ -11,6 +11,7 @@ import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
 import '../../rendering/input_router.dart';
+import '../../rendering/tool_hover_cursor.dart';
 import '../../state/zoombox_controller.dart';
 import 'zoombox_page_objects_layer.dart';
 import 'zoombox_panel_header.dart';
@@ -62,6 +63,9 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
   int? _activePointerId;
   EditorActiveMode? _activePointerMode;
   Timer? _autoAdvanceTimer;
+  final ValueNotifier<ToolHoverCursorState?> _toolHover =
+      ValueNotifier<ToolHoverCursorState?>(null);
+  bool _hasEraserHover = false;
 
   static bool _isStylusKind(PointerDeviceKind kind) =>
       kind == PointerDeviceKind.stylus ||
@@ -92,7 +96,49 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
     return widget.controller.magnification;
   }
 
+  void _clearHover({EditorPageSession? targetPage}) {
+    if (_toolHover.value != null) _toolHover.value = null;
+    if (_hasEraserHover) {
+      _hasEraserHover = false;
+      (targetPage ?? widget.page).canvasController.clearEraserHover();
+    }
+  }
+
+  void _handlePointerHover(PointerHoverEvent event, Size panelSize) {
+    final ts = widget.toolState;
+    if (ts.readOnlyMode || _activePointerId != null) {
+      _clearHover();
+      return;
+    }
+    if (ts.activeMode == EditorActiveMode.strokeEraser ||
+        event.kind == PointerDeviceKind.invertedStylus) {
+      if (_toolHover.value != null) _toolHover.value = null;
+      final pt = widget.controller.panelToPage(event.localPosition, panelSize);
+      _hasEraserHover = true;
+      widget.page.canvasController.updateEraserHover(
+        Vec2(pt.dx, pt.dy),
+        radius: ts.eraserRadius,
+        mode: ts.eraserMode,
+      );
+      return;
+    }
+    if (_hasEraserHover) {
+      _hasEraserHover = false;
+      widget.page.canvasController.clearEraserHover();
+    }
+    final nextHover = ToolHoverCursorGeometry.fromToolState(
+      viewportPosition: event.localPosition,
+      toolState: ts,
+      zoom: _computeScale(panelSize),
+      isDarkBackground:
+          widget.page.isDarkBackground ||
+          (widget.page.hasPdf && ts.pdfReadingFilter == PdfReadingFilter.night),
+    );
+    if (_toolHover.value != nextHover) _toolHover.value = nextHover;
+  }
+
   void _handlePointerDown(PointerDownEvent event, Size panelSize) {
+    _clearHover();
     _cancelAutoAdvanceTimer();
     final toolState = widget.toolState;
     if (toolState.readOnlyMode) return;
@@ -190,14 +236,14 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
       timestampMicros: event.timeStamp.inMicroseconds,
     );
 
-    final toolState = widget.toolState;
-    if (toolState.eraserAutoDeselect &&
+    final style = widget.toolState;
+    if (style.eraserAutoDeselect &&
         (startedMode == EditorActiveMode.strokeEraser ||
-            toolState.activeMode == EditorActiveMode.strokeEraser)) {
+            style.activeMode == EditorActiveMode.strokeEraser)) {
       widget.onEraseAutoDeselect?.call();
     }
 
-    final effectiveMode = startedMode ?? toolState.activeMode;
+    final effectiveMode = startedMode ?? style.activeMode;
     final isWritingTool =
         effectiveMode.isPenTool ||
         effectiveMode == EditorActiveMode.highlighter;
@@ -212,35 +258,37 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
   }
 
   void _handlePointerCancel(PointerCancelEvent event) {
-    if (_activePointerId != event.pointer) return;
+    if (_activePointerId == event.pointer) _cancelActivePointer(widget.page);
+  }
+
+  void _cancelActivePointer(EditorPageSession page) {
+    final activeId = _activePointerId;
+    if (activeId == null) return;
+    page.canvasController.cancelPointer(activeId);
     _activePointerId = null;
     _activePointerMode = null;
-    widget.page.canvasController.cancelPointer(event.pointer);
   }
 
   @override
   void didUpdateWidget(covariant ZoomboxPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.page != widget.page) {
+      _clearHover(targetPage: oldWidget.page);
       _cancelAutoAdvanceTimer();
-      final activeId = _activePointerId;
-      if (activeId != null) {
-        oldWidget.page.canvasController.cancelPointer(activeId);
-        _activePointerId = null;
-        _activePointerMode = null;
-      }
+      _cancelActivePointer(oldWidget.page);
+    } else if (oldWidget.toolState.readOnlyMode !=
+            widget.toolState.readOnlyMode ||
+        oldWidget.toolState.activeMode != widget.toolState.activeMode) {
+      _clearHover();
     }
   }
 
   @override
   void dispose() {
+    _clearHover();
+    _toolHover.dispose();
     _cancelAutoAdvanceTimer();
-    final activeId = _activePointerId;
-    if (activeId != null) {
-      widget.page.canvasController.cancelPointer(activeId);
-      _activePointerId = null;
-      _activePointerMode = null;
-    }
+    _cancelActivePointer(widget.page);
     super.dispose();
   }
 
@@ -264,6 +312,7 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
         return Listener(
           key: const Key('zoombox_writing_surface'),
           behavior: HitTestBehavior.opaque,
+          onPointerHover: (e) => _handlePointerHover(e, panelSize),
           onPointerDown: (e) => _handlePointerDown(e, panelSize),
           onPointerMove: (e) => _handlePointerMove(e, panelSize),
           onPointerUp: (e) => _handlePointerUp(e, panelSize),
@@ -272,6 +321,7 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
             cursor: widget.toolState.readOnlyMode
                 ? SystemMouseCursors.basic
                 : SystemMouseCursors.precise,
+            onExit: (_) => _clearHover(),
             child: ClipRect(
               child: RepaintBoundary(
                 child: ListenableBuilder(
@@ -348,6 +398,10 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
                               ),
                             ),
                           ),
+                        ToolHoverCursorOverlay(
+                          key: const Key('zoombox_tool_hover_cursor'),
+                          cursorListenable: _toolHover,
+                        ),
                       ],
                     );
                   },

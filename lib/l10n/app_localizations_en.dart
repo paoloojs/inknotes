@@ -2936,4 +2936,86 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get highlighterTipRectangle => 'Rectangle';
+
+  @override
+  String get settingsStylusProbeTitle => 'Stylus Probe & Button Learning';
+
+  @override
+  String get settingsStylusProbeSubtitle =>
+      'Inspect live stylus telemetry and learn your device\'s side button.';
+
+  @override
+  String get settingsStylusProbeOpenButton => 'Open Probe';
+
+  @override
+  String get settingsStylusBindingDefault => 'Default (S-Pen / USI / Wacom)';
+
+  @override
+  String settingsStylusBindingCustom(String binding) {
+    return 'Custom: $binding';
+  }
+
+  @override
+  String get stylusProbeDialogTitle => 'Stylus Probe';
+
+  @override
+  String get stylusProbeOfflineNote =>
+      '100% local hardware inspection — zero telemetry or network access.';
+
+  @override
+  String get stylusProbePadPrompt =>
+      'Hover or press your stylus on this test pad';
+
+  @override
+  String get stylusProbePadLearningPrompt =>
+      'Press your stylus side button now (pointer button or Bluetooth/USI key)…';
+
+  @override
+  String get stylusProbeDeviceLabel => 'Device';
+
+  @override
+  String get stylusProbeCoordsLabel => 'Coordinates';
+
+  @override
+  String get stylusProbePressureLabel => 'Pressure';
+
+  @override
+  String get stylusProbeTiltLabel => 'Tilt';
+
+  @override
+  String get stylusProbeOrientationLabel => 'Orientation';
+
+  @override
+  String get stylusProbeButtonsLabel => 'Buttons';
+
+  @override
+  String get stylusProbeLastKeyLabel => 'Last key';
+
+  @override
+  String get stylusProbeNoneValue => '—';
+
+  @override
+  String get stylusProbeLearnButton => 'Learn Stylus Button';
+
+  @override
+  String get stylusProbeCancelLearnButton => 'Cancel learning';
+
+  @override
+  String get stylusProbeResetButton => 'Reset to default';
+
+  @override
+  String get stylusProbeActiveBindingLabel => 'Active button binding';
+
+  @override
+  String stylusProbeLearnedConfirmation(String binding) {
+    return 'Saved custom stylus button: $binding';
+  }
+
+  @override
+  String get stylusProbeResetConfirmation =>
+      'Restored default stylus button detection.';
+
+  @override
+  String get stylusProbeIgnorePrimaryTipHint =>
+      'Plain nib touch is ignored during learning so writing never triggers the side button.';
 }

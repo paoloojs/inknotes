@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +20,7 @@ import 'input_routing/page_object_routing_helper.dart';
 import 'input_routing/palm_rejection_arbiter.dart';
 import 'input_routing/pointer_canvas_dispatcher.dart';
 import 'input_routing/viewport_navigation_handler.dart';
+import 'tool_hover_cursor.dart';
 
 /// Routes raw pointer and scroll/scale events across the continuous multi-page
 /// canvas between viewport navigation (mouse pan, touch pan + fling inertia,
@@ -116,6 +118,11 @@ final class InputRouter {
   /// Fires when desktop middle/right/Space+Left mouse panning starts or stops
   /// so the cursor updates without rebuilding [PageCanvasView].
   ValueNotifier<bool> get isMousePanning => _navigation.isMousePanning;
+
+  /// Viewport-space hover cursor preview for Pen, Highlighter, and Lasso
+  /// driven directly into [ToolHoverCursorPainter] with zero widget rebuilds.
+  ValueListenable<ToolHoverCursorState?> get toolHoverListenable =>
+      _hoverCursor.toolHoverListenable;
 
   /// Page ID currently receiving an active ink/shape/lasso/eraser gesture so
   /// viewport culling never unmounts a page mid-stroke.

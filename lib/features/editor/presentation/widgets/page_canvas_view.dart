@@ -13,6 +13,7 @@ import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
 import '../../rendering/input_router.dart';
+import '../../rendering/tool_hover_cursor.dart';
 import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/tools/stylus_side_button_controller.dart';
@@ -424,7 +425,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     ref.listen<EditorActiveMode>(
       editorToolProvider.select((s) => s.activeMode),
       (prev, next) {
-        if (next != EditorActiveMode.strokeEraser) {
+        if (prev != next) {
           _inputRouter.clearHoverCursor();
         }
         if (next != EditorActiveMode.shape) {
@@ -632,7 +633,16 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                     onPointerUp: _handlePointerUp,
                     onPointerCancel: _handlePointerCancel,
                     onPointerSignal: _inputRouter.handlePointerSignal,
-                    child: canvasSurface,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        canvasSurface,
+                        ToolHoverCursorOverlay(
+                          key: const Key('canvas_tool_hover_cursor'),
+                          cursorListenable: _inputRouter.toolHoverListenable,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 InkNotes Contributors
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/stylus/stylus_button_binding.dart';
 import '../../../../../l10n/app_localizations.dart';
 import 'settings_section_primitives.dart';
 
@@ -27,6 +28,8 @@ class SettingsStylusGesturesSection extends StatelessWidget {
   const SettingsStylusGesturesSection({
     super.key,
     required this.sideButtonOptions,
+    this.stylusButtonBinding = StylusButtonBinding.none,
+    this.onOpenStylusProbe,
     required this.palmCooldownMs,
     required this.minPalmCooldownMs,
     required this.maxPalmCooldownMs,
@@ -39,6 +42,8 @@ class SettingsStylusGesturesSection extends StatelessWidget {
   });
 
   final List<SettingsOptionChipItem> sideButtonOptions;
+  final StylusButtonBinding stylusButtonBinding;
+  final VoidCallback? onOpenStylusProbe;
   final int palmCooldownMs;
   final int minPalmCooldownMs;
   final int maxPalmCooldownMs;
@@ -74,6 +79,58 @@ class SettingsStylusGesturesSection extends StatelessWidget {
           rowKey: const Key('settings_stylus_side_button'),
           items: sideButtonOptions,
         ),
+        if (onOpenStylusProbe != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.04)
+                  : const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.10)
+                    : Colors.black.withValues(alpha: 0.08),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.settingsStylusProbeTitle,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        stylusButtonBinding.isCustom
+                            ? l10n.settingsStylusBindingCustom(
+                                stylusButtonBinding.displayToken,
+                              )
+                            : l10n.settingsStylusBindingDefault,
+                        key: const Key('settings_stylus_binding_status'),
+                        style: TextStyle(fontSize: 11.5, color: subColor),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  key: const Key('settings_open_stylus_probe_button'),
+                  onPressed: onOpenStylusProbe,
+                  icon: const Icon(Icons.sensors_rounded, size: 16),
+                  label: Text(l10n.settingsStylusProbeOpenButton),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
         Row(
           children: [

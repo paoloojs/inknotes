@@ -10,6 +10,7 @@ import '../../../../core/ink_engine/ink_engine.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
+import '../../rendering/tool_hover_cursor.dart';
 import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/page_layout_mode.dart';
@@ -208,7 +209,7 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
     ref.listen<EditorActiveMode>(
       editorToolProvider.select((s) => s.activeMode),
       (prev, next) {
-        if (next != EditorActiveMode.strokeEraser) {
+        if (prev != next) {
           _inputRouter.clearHoverCursor();
         }
         if (next != EditorActiveMode.shape) {
@@ -483,6 +484,10 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                                 ),
                               );
                             },
+                          ),
+                          ToolHoverCursorOverlay(
+                            key: const Key('spread_tool_hover_cursor'),
+                            cursorListenable: _inputRouter.toolHoverListenable,
                           ),
                         ],
                       ),

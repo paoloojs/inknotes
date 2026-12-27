@@ -51,6 +51,7 @@ final class PointerCanvasDispatcher {
     sideButtons.updateFromPointerButtons(
       buttons: buttons,
       configuredAction: rawToolState.stylusSideButtonAction,
+      binding: rawToolState.stylusButtonBinding,
       readOnly: rawToolState.readOnlyMode,
     );
     return sideButtons.effectiveToolState(rawToolState);
@@ -66,6 +67,7 @@ final class PointerCanvasDispatcher {
     readStylusSideButtonController().updateFromPointerButtons(
       buttons: buttons,
       configuredAction: rawToolState.stylusSideButtonAction,
+      binding: rawToolState.stylusButtonBinding,
       readOnly: forceReadOnly ?? rawToolState.readOnlyMode,
     );
   }
