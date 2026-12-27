@@ -25,6 +25,7 @@ BUNDLE_DIR="${BUNDLE_DIR:-build/linux/x64/release/bundle}"
 DIST_DIR="${DIST_DIR:-dist}"
 STAGE_DIR="build/linux/packaging-stage"
 DESKTOP_SRC="packaging/linux/io.github.paoloojs.inknotes.desktop"
+MIME_SRC="packaging/linux/io.github.paoloojs.inknotes.xml"
 ICON_SRC="assets/branding/inknotes_icon_512.png"
 APPIMAGETOOL_VERSION="${APPIMAGETOOL_VERSION:-1.9.1}"
 APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-x86_64.AppImage"
@@ -34,6 +35,7 @@ for required_file in \
   "LICENSE" \
   "NOTICE" \
   "${DESKTOP_SRC}" \
+  "${MIME_SRC}" \
   "${ICON_SRC}"; do
   if [[ ! -f "${required_file}" ]]; then
     echo "Missing required file: ${required_file}" >&2
@@ -66,6 +68,7 @@ TARBALL_PATH="${DIST_DIR}/${TARBALL_NAME}"
 mkdir -p "${TARBALL_STAGE}"
 cp -a "${BUNDLE_DIR}/." "${TARBALL_STAGE}/"
 cp "${DESKTOP_SRC}" "${TARBALL_STAGE}/io.github.paoloojs.inknotes.desktop"
+cp "${MIME_SRC}" "${TARBALL_STAGE}/io.github.paoloojs.inknotes.xml"
 cp "${ICON_SRC}" "${TARBALL_STAGE}/inknotes.png"
 # MPL-2.0 compliance: accompany distributed binary archive with verbatim LICENSE and NOTICE.
 cp "LICENSE" "${TARBALL_STAGE}/LICENSE"
@@ -87,6 +90,7 @@ APPIMAGE_PATH="${DIST_DIR}/${APPIMAGE_NAME}"
 
 mkdir -p \
   "${APPDIR}/usr/share/applications" \
+  "${APPDIR}/usr/share/mime/packages" \
   "${APPDIR}/usr/share/icons/hicolor/512x512/apps"
 
 # Keep ink_notes, lib/, and data/ together at AppDir root so both the
@@ -107,6 +111,7 @@ chmod +x "${APPDIR}/AppRun"
 
 cp "${DESKTOP_SRC}" "${APPDIR}/io.github.paoloojs.inknotes.desktop"
 cp "${DESKTOP_SRC}" "${APPDIR}/usr/share/applications/io.github.paoloojs.inknotes.desktop"
+cp "${MIME_SRC}" "${APPDIR}/usr/share/mime/packages/io.github.paoloojs.inknotes.xml"
 cp "${ICON_SRC}" "${APPDIR}/inknotes.png"
 cp "${ICON_SRC}" "${APPDIR}/usr/share/icons/hicolor/512x512/apps/inknotes.png"
 ln -sf "inknotes.png" "${APPDIR}/.DirIcon"

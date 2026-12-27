@@ -50,6 +50,7 @@ UninstallDisplayName={#MyAppName}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+ChangesAssociations=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -70,6 +71,25 @@ Source: "..\..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Excludes: 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+
+[Registry]
+; Dedicated file association for portable InkNotes archives (.inkpack)
+Root: HKA; Subkey: "Software\Classes\.inkpack"; ValueType: string; ValueName: ""; ValueData: "InkNotes.InkPack"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.inkpack"; ValueType: string; ValueName: "Content Type"; ValueData: "application/x-inknotes-inkpack"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.inkpack\OpenWithProgids"; ValueType: string; ValueName: "InkNotes.InkPack"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\InkNotes.InkPack"; ValueType: string; ValueName: ""; ValueData: "InkNotes Archive"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\InkNotes.InkPack\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\InkNotes.InkPack\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Flags: uninsdeletekey
+
+; Optional "Open with -> InkNotes" registration for .pdf (never overrides the user's default PDF viewer)
+Root: HKA; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "InkNotes.PDF"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\InkNotes.PDF"; ValueType: string; ValueName: ""; ValueData: "InkNotes PDF Document"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\InkNotes.PDF\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\InkNotes.PDF\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".pdf"; ValueData: ""; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".inkpack"; ValueData: ""; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Flags: uninsdeletekey
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent

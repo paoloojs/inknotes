@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/platform/android_intent_service.dart';
+import '../../../core/platform/desktop_file_open_service.dart';
 import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../data/database_backup_service.dart';
@@ -60,6 +61,15 @@ final androidIntentServiceProvider = Provider<AndroidIntentService>((ref) {
   final service = AndroidIntentService();
   ref.onDispose(service.dispose);
   return service;
+});
+
+/// Desktop cold-start and warm-start file-open bridge (`.pdf` and `.inkpack`).
+///
+/// Defaults to the process-wide [DesktopFileOpenService.instance] seeded by
+/// `main(List<String> args)`. Override in widget tests with an isolated
+/// instance.
+final desktopFileOpenServiceProvider = Provider<DesktopFileOpenService>((ref) {
+  return DesktopFileOpenService.instance;
 });
 
 /// Main transactional library repository.

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Copyright (c) 2026 InkNotes Contributors -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-inknotes-inkpack">
+    <comment>InkNotes Portable Archive</comment>
+    <comment xml:lang="it">Archivio portatile InkNotes</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.inkpack"/>
+    <generic-icon name="package-x-generic"/>
+  </mime-type>
+</mime-info>

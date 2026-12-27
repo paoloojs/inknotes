@@ -8,9 +8,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app/app.dart';
 import 'core/logging/local_log_service.dart';
+import 'core/platform/desktop_file_open_service.dart';
 import 'shared/platform/app_directories.dart';
 
-void main() {
+void main(List<String> args) {
   runZonedGuarded<void>(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +24,11 @@ void main() {
       } catch (_) {
         // Proceed even if local log directory setup fails.
       }
+
+      // Buffer any cold-start file arguments and start listening on the
+      // desktop single-instance MethodChannel before the first frame mounts.
+      DesktopFileOpenService.instance.seedInitialArgs(args);
+      DesktopFileOpenService.instance.startListening();
 
       final previousFlutterOnError = FlutterError.onError;
       FlutterError.onError = (FlutterErrorDetails details) {
