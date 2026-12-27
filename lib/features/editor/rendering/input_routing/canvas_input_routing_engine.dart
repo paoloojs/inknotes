@@ -8,6 +8,7 @@ import '../../state/viewport_controller.dart';
 import 'canvas_hover_cursor_controller.dart';
 import 'input_routing_surface.dart';
 import 'page_object_routing_helper.dart';
+import 'palm_first_viewport_rollback_controller.dart';
 import 'palm_rejection_arbiter.dart';
 import 'pointer_canvas_dispatcher.dart';
 import 'pointer_down_router.dart';
@@ -21,6 +22,7 @@ final class CanvasInputRoutingEngine {
   CanvasInputRoutingEngine({
     required this.surface,
     required this.palmRejection,
+    PalmFirstViewportRollbackController? palmRollback,
     required this.navigation,
     required this.tapSpawn,
     required this.hoverCursor,
@@ -35,10 +37,11 @@ final class CanvasInputRoutingEngine {
     required this.isSpacePressed,
     required this.isCtrlPressed,
     required this.isShiftPressed,
-  }) {
+  }) : palmRollback = palmRollback ?? PalmFirstViewportRollbackController() {
     _pointerDownRouter = PointerDownRouter(
       surface: surface,
       palmRejection: palmRejection,
+      palmRollback: this.palmRollback,
       navigation: navigation,
       tapSpawn: tapSpawn,
       hoverCursor: hoverCursor,
@@ -47,6 +50,7 @@ final class CanvasInputRoutingEngine {
       readToolState: readToolState,
       readSelectedObjectId: readSelectedObjectId,
       onSelectObject: onSelectObject,
+      onStylusArrival: _handleStylusArrival,
       resolveNowMicros: resolveNowMicros,
       onUnfocusText: onUnfocusText,
       isSpacePressed: isSpacePressed,
@@ -55,6 +59,7 @@ final class CanvasInputRoutingEngine {
 
   final InputRoutingSurface surface;
   final PalmRejectionArbiter palmRejection;
+  final PalmFirstViewportRollbackController palmRollback;
   final CanvasNavigationGestureHandler navigation;
   final DeferredTapSpawnController tapSpawn;
   final CanvasHoverCursorController hoverCursor;
@@ -76,6 +81,7 @@ final class CanvasInputRoutingEngine {
 
   void claimObjectPointer(int pointerId, {int? pageIndex}) {
     surface.stopFling();
+    palmRollback.invalidate();
     _objectClaimedPointers.add(pointerId);
     if (surface.cancelPendingSpawnOnClaimObjectPointer) {
       tapSpawn.cancelIfMatchingPointer(pointerId);
@@ -121,10 +127,20 @@ final class CanvasInputRoutingEngine {
         event.timeStamp,
         event.localPosition,
       );
+      if (event.kind == PointerDeviceKind.touch &&
+          navigation.touchPointerCount == 1) {
+        palmRollback.onSingleTouchMove(
+          pointerId: event.pointer,
+          currentPosition: event.localPosition,
+          currentMatrix: surface.transformMatrix,
+          nowMicros: nowMicros,
+        );
+      }
       return;
     }
 
     if (navigation.isMousePanPointer(event.pointer)) {
+      palmRollback.invalidate();
       final rawToolState = readToolState();
       if (navigation.handleMousePanMove(
         event,
@@ -155,6 +171,16 @@ final class CanvasInputRoutingEngine {
         onPanBy: surface.panBy,
         onPinchZoom: surface.pinchZoom,
       );
+      if (navigation.touchPointerCount == 1) {
+        palmRollback.onSingleTouchMove(
+          pointerId: event.pointer,
+          currentPosition: event.localPosition,
+          currentMatrix: surface.transformMatrix,
+          nowMicros: nowMicros,
+        );
+      } else {
+        palmRollback.onMultiTouchDetected();
+      }
       return;
     }
 
@@ -177,7 +203,10 @@ final class CanvasInputRoutingEngine {
       return;
     }
 
-    if (navigation.endMousePanIfMatching(event.pointer)) return;
+    if (navigation.endMousePanIfMatching(event.pointer)) {
+      palmRollback.invalidate();
+      return;
+    }
 
     final wasTouchPan =
         event.kind == PointerDeviceKind.touch &&
@@ -186,6 +215,13 @@ final class CanvasInputRoutingEngine {
           activeCanvasPointerId: dispatcher.activeCanvasPointerId,
         );
     final removedTouch = navigation.detachTouchPointer(event.pointer);
+    if (event.kind == PointerDeviceKind.touch && removedTouch) {
+      palmRollback.onSingleTouchEnd(
+        pointerId: event.pointer,
+        currentMatrix: surface.transformMatrix,
+        nowMicros: nowMicros,
+      );
+    }
     if (isStylus) palmRejection.releaseStylusLock();
 
     if (event.kind == PointerDeviceKind.touch) {
@@ -292,6 +328,13 @@ final class CanvasInputRoutingEngine {
     tapSpawn.cancelIfMatchingPointer(event.pointer);
     navigation.endMousePanIfMatching(event.pointer);
     final removedTouch = navigation.detachTouchPointer(event.pointer);
+    if (event.kind == PointerDeviceKind.touch && removedTouch) {
+      palmRollback.onSingleTouchEnd(
+        pointerId: event.pointer,
+        currentMatrix: surface.transformMatrix,
+        nowMicros: nowMicros,
+      );
+    }
     navigation.finalizeTouchRelease(removedTouch: removedTouch);
 
     if (event.kind == PointerDeviceKind.touch) {
@@ -306,14 +349,22 @@ final class CanvasInputRoutingEngine {
       hoverCursor.clear();
       return;
     }
+    final rawToolState = readToolState();
     final isStylus = PalmRejectionArbiter.isStylusKind(event.kind);
     if (isStylus) {
-      palmRejection.recordStylusActivity(resolveNowMicros(event));
+      final nowMicros = resolveNowMicros(event);
+      palmRejection.recordStylusActivity(nowMicros);
+      _handleStylusArrival(
+        kind: event.kind,
+        nowMicros: nowMicros,
+        rawToolState: rawToolState,
+        wasFlinging: surface.isFlinging,
+      );
     }
     final effectiveToolState = dispatcher.resolveToolStateForPointer(
       isStylus: isStylus,
       buttons: event.buttons,
-      rawToolState: readToolState(),
+      rawToolState: rawToolState,
     );
     hoverCursor.updateHover(
       event: event,
@@ -329,6 +380,7 @@ final class CanvasInputRoutingEngine {
 
   void handlePointerSignal(PointerSignalEvent event) {
     surface.stopFling();
+    palmRollback.invalidate();
     navigation.handlePointerSignal(
       event,
       isCtrlPressed: isCtrlPressed(),
@@ -340,10 +392,33 @@ final class CanvasInputRoutingEngine {
     );
   }
 
+  void _handleStylusArrival({
+    required PointerDeviceKind kind,
+    required int nowMicros,
+    required EditorToolState rawToolState,
+    required bool wasFlinging,
+  }) {
+    final decision = palmRollback.consumeRollbackOnStylus(
+      kind: kind,
+      currentMatrix: surface.transformMatrix,
+      palmRejectEnabled: rawToolState.rejectTouchForDrawing,
+      readOnlyMode: rawToolState.readOnlyMode,
+      isFlinging: wasFlinging,
+      nowMicros: nowMicros,
+    );
+    if (decision == null) return;
+    surface.stopFling();
+    navigation.clearTouchPointers();
+    tapSpawn.cancel();
+    dispatcher.multiFingerTapRecognizer.reset();
+    surface.restoreTransformMatrix(decision.snapshotMatrix);
+  }
+
   void dispose() {
     hoverCursor.dispose();
     dispatcher.dispose();
     navigation.dispose();
+    palmRollback.reset();
     palmRejection.reset();
   }
 }

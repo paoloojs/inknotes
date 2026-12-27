@@ -30,6 +30,21 @@ abstract final class ViewportGeometry {
     ..translateByDouble(panOffset.dx, panOffset.dy, 0, 1)
     ..scaleByDouble(scale, scale, 1, 1);
 
+  /// Extracts `(scale, panOffset)` from a 2D translate-then-scale camera
+  /// [matrix], returning `null` if any component is non-finite or scale `<= 0`.
+  static ({double scale, Offset panOffset})? extractCameraFromMatrix(
+    Matrix4 matrix,
+  ) {
+    final storage = matrix.storage;
+    final scale = storage[0];
+    final tx = storage[12];
+    final ty = storage[13];
+    if (!scale.isFinite || scale <= 0 || !tx.isFinite || !ty.isFinite) {
+      return null;
+    }
+    return (scale: scale, panOffset: Offset(tx, ty));
+  }
+
   /// Maps a viewport local coordinate into continuous strip logical space.
   static Offset viewportToStrip(
     Offset viewportPos, {

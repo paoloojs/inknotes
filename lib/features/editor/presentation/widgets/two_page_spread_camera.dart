@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../state/viewport/viewport_geometry.dart';
 import '../../state/viewport_controller.dart';
 
 /// Camera and coordinate-mapping controller for [TwoPageSpreadView].
@@ -167,6 +168,20 @@ class TwoPageSpreadCamera {
     if (viewportSize == Size.zero) return;
     _panOffset = _clampPan(_panOffset + delta);
     _commitTransform(syncZoom: false);
+  }
+
+  /// Instantaneously restores the spread camera from [matrix] via
+  /// [transformNotifier] with zero widget `setState()`.
+  void restoreTransformMatrix(Matrix4 matrix) {
+    final extracted = ViewportGeometry.extractCameraFromMatrix(matrix);
+    if (extracted == null) return;
+    final scaleChanged = (extracted.scale - _scale).abs() > 1e-6;
+    final panChanged =
+        (extracted.panOffset - _panOffset).distanceSquared > 1e-9;
+    if (!scaleChanged && !panChanged) return;
+    _scale = extracted.scale;
+    _panOffset = extracted.panOffset;
+    _commitTransform(syncZoom: scaleChanged);
   }
 
   void zoomAround(Offset focalViewportPos, double factor) {
