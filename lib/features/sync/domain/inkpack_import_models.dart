@@ -49,6 +49,7 @@ final class InkpackInspectionResult {
     required this.notebookCount,
     required this.totalPagesCount,
     required this.collisions,
+    this.elementsCount = 0,
   });
 
   final InkpackScope scope;
@@ -56,6 +57,7 @@ final class InkpackInspectionResult {
   final int notebookCount;
   final int totalPagesCount;
   final List<InkpackCollisionEntry> collisions;
+  final int elementsCount;
 
   bool get hasCollisions => collisions.isNotEmpty;
 }
@@ -68,6 +70,7 @@ final class InkpackExportResult {
     required this.pageCount,
     required this.assetCount,
     required this.totalBytes,
+    this.elementsCount = 0,
   });
 
   final String archivePath;
@@ -75,6 +78,7 @@ final class InkpackExportResult {
   final int pageCount;
   final int assetCount;
   final int totalBytes;
+  final int elementsCount;
 }
 
 /// Summary of a completed `.inkpack` import committed into the local library.
@@ -87,6 +91,8 @@ final class InkpackImportResult {
     this.skippedDueToCollisionCount = 0,
     this.overwrittenDueToCollisionCount = 0,
     this.copiedDueToCollisionCount = 0,
+    this.importedElementsCount = 0,
+    this.skippedElementsCount = 0,
   });
 
   final List<Notebook> importedNotebooks;
@@ -98,6 +104,23 @@ final class InkpackImportResult {
   final int skippedDueToCollisionCount;
   final int overwrittenDueToCollisionCount;
   final int copiedDueToCollisionCount;
+  final int importedElementsCount;
+  final int skippedElementsCount;
+
+  InkpackImportResult withElementsSummary({
+    required int importedElementsCount,
+    required int skippedElementsCount,
+  }) => InkpackImportResult(
+    importedNotebooks: importedNotebooks,
+    importedFoldersCount: importedFoldersCount,
+    importedPagesCount: importedPagesCount,
+    renamedDueToCollisionCount: renamedDueToCollisionCount,
+    skippedDueToCollisionCount: skippedDueToCollisionCount,
+    overwrittenDueToCollisionCount: overwrittenDueToCollisionCount,
+    copiedDueToCollisionCount: copiedDueToCollisionCount,
+    importedElementsCount: importedElementsCount,
+    skippedElementsCount: skippedElementsCount,
+  );
 }
 
 /// Validated staging plan produced by the `.inkpack` validation isolate and
@@ -107,11 +130,46 @@ final class InkpackStagedPlan {
     required this.scope,
     required this.folders,
     required this.notebooks,
+    this.elements = const <InkpackStagedElement>[],
   });
 
   final InkpackScope scope;
   final List<InkpackStagedFolder> folders;
   final List<InkpackStagedNotebook> notebooks;
+  final List<InkpackStagedElement> elements;
+}
+
+/// Validated reusable element staged from `elements/` in an `.inkpack` archive.
+final class InkpackStagedElement {
+  const InkpackStagedElement({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.tags,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.width,
+    required this.height,
+    required this.strokeCount,
+    required this.objectCount,
+    required this.contentSha256,
+    required this.stagedInkPath,
+    required this.objects,
+  });
+
+  final String id;
+  final String title;
+  final String category;
+  final List<String> tags;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final double width;
+  final double height;
+  final int strokeCount;
+  final int objectCount;
+  final String contentSha256;
+  final String? stagedInkPath;
+  final List<PageObject> objects;
 }
 
 /// Validated folder entry extracted from `inkpack.json`.

@@ -4,25 +4,32 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../../../elements/data/elements_repository.dart';
 import '../../../library/data/library_repository.dart';
 import '../../../library/data/page_storage_service.dart';
 import '../../../library/domain/folder.dart';
 import '../../../library/domain/notebook.dart';
 import '../../domain/inkpack_import_models.dart';
+import '../elements_inkpack_codec.dart';
 import 'inkpack_models.dart';
 import 'inkpack_security.dart';
 
-/// Main-isolate collector that reads notebook, folder, page, and asset
-/// metadata from [LibraryRepository] and [PageStorageService] and builds an
-/// isolate-safe [InkpackExportCollectionSpec].
+/// Main-isolate collector that reads notebook, folder, page, asset, and
+/// reusable element metadata from [LibraryRepository], [PageStorageService],
+/// and [ElementsRepository] to build an isolate-safe
+/// [InkpackExportCollectionSpec].
 final class InkpackExportCollector {
-  const InkpackExportCollector({
+  InkpackExportCollector({
     required this._repository,
     required this._storage,
-  });
+    ElementsRepository? elementsRepository,
+  }) : _elementsRepository =
+           elementsRepository ??
+           ElementsRepository(directories: _storage.directories);
 
   final LibraryRepository _repository;
   final PageStorageService _storage;
+  final ElementsRepository _elementsRepository;
 
   /// Collects metadata and file paths for a single active notebook and its
   /// ancestor folder chain.
@@ -78,11 +85,16 @@ final class InkpackExportCollector {
       notebookDtos.add(await _collectNotebookDto(notebook, rootDir));
     }
 
+    final elementDtos = scope == InkpackScope.fullLibrary
+        ? await ElementsInkpackCodec.collectExportDtos(_elementsRepository)
+        : const <InkpackExportElementDto>[];
+
     return InkpackExportCollectionSpec(
       scopeName: scope.name,
       exportedAtIso: DateTime.now().toUtc().toIso8601String(),
       folders: folderDtos,
       notebooks: notebookDtos,
+      elements: elementDtos,
     );
   }
 

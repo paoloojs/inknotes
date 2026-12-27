@@ -3,21 +3,18 @@
 import 'package:uuid/uuid.dart';
 
 import '../../../core/logging/local_log_service.dart';
+import '../../elements/data/elements_repository.dart';
 import '../../library/data/library_repository.dart';
 import '../../library/data/page_storage_service.dart';
 import '../domain/notebook_manifest.dart';
 import '../domain/notebook_tombstone.dart';
 import '../domain/sync_remote_provider.dart';
+import 'elements_sync_engine.dart';
 import 'manifest_sync/local_manifest_builder.dart';
 import 'manifest_sync/manifest_sync_models.dart';
 import 'manifest_sync/manifest_sync_planner.dart';
-import 'manifest_sync/notebook_merge_coordinator.dart';
 import 'manifest_sync/notebook_sync_dispatcher.dart';
-import 'manifest_sync/notebook_transfer_executor.dart';
-import 'manifest_sync/page_conflict_copy_writer.dart';
-import 'manifest_sync/page_merge_executor.dart';
 import 'manifest_sync/remote_discovery_service.dart';
-import 'manifest_sync/sync_payload_transfer.dart';
 import 'sync_remote_lock_manager.dart';
 import 'sync_state_store.dart';
 import 'sync_tombstone_reconciler.dart';
@@ -55,6 +52,7 @@ final class ManifestSyncEngine {
   ManifestSyncEngine({
     required this._repository,
     required this._storage,
+    ElementsRepository? elementsRepository,
     Uuid? uuid,
     Duration maxClockSkew = defaultMaxClockSkew,
     Duration tombstoneRetention = defaultTombstoneRetention,
@@ -75,6 +73,15 @@ final class ManifestSyncEngine {
        _clock = clock ?? DateTime.now,
        _logger = logger ?? LocalLogService.instance,
        _explicitNodeId = nodeId {
+    _elementsSyncEngine = ElementsSyncEngine(
+      elementsRepository:
+          elementsRepository ??
+          ElementsRepository(directories: _storage.directories),
+      storage: _storage,
+      tombstoneRetention: _tombstoneRetention,
+      clock: _clock,
+      logger: _logger,
+    );
     _stateStore = SyncStateStore(
       storage: _storage,
       logger: _logger,
@@ -96,50 +103,14 @@ final class ManifestSyncEngine {
       logger: _logger,
       logSource: _logSource,
     );
-    final payloadTransfer = SyncPayloadTransfer(
-      storage: _storage,
-      logger: _logger,
-      logSource: _logSource,
-    );
     _remoteDiscovery = const RemoteDiscoveryService();
-    final notebookTransfer = NotebookTransferExecutor(
+    _notebookDispatcher = NotebookSyncDispatcher.create(
       repository: _repository,
       storage: _storage,
-      lockManager: _lockManager,
-      manifestBuilder: _manifestBuilder,
-      payloadTransfer: payloadTransfer,
-      logger: _logger,
-      logSource: _logSource,
-    );
-    final conflictWriter = PageConflictCopyWriter(
-      repository: _repository,
-      storage: _storage,
-      payloadTransfer: payloadTransfer,
       uuid: _uuid,
-    );
-    final pageMerger = PageMergeExecutor(
-      repository: _repository,
-      storage: _storage,
-      lockManager: _lockManager,
-      payloadTransfer: payloadTransfer,
-      conflictWriter: conflictWriter,
-      logger: _logger,
-      logSource: _logSource,
-    );
-    final notebookMerger = NotebookMergeCoordinator(
-      repository: _repository,
-      storage: _storage,
       lockManager: _lockManager,
       manifestBuilder: _manifestBuilder,
-      payloadTransfer: payloadTransfer,
-      pageMerger: pageMerger,
-      logger: _logger,
-      logSource: _logSource,
-    );
-    _notebookDispatcher = NotebookSyncDispatcher(
       tombstoneReconciler: _tombstoneReconciler,
-      notebookTransfer: notebookTransfer,
-      notebookMerger: notebookMerger,
       maxClockSkew: _maxClockSkew,
       logger: _logger,
       logSource: _logSource,
@@ -149,6 +120,7 @@ final class ManifestSyncEngine {
   final LibraryRepository _repository;
   final PageStorageService _storage;
   final Uuid _uuid;
+  late final ElementsSyncEngine _elementsSyncEngine;
   late final SyncStateStore _stateStore;
   late final SyncTombstoneReconciler _tombstoneReconciler;
   late final SyncRemoteLockManager _lockManager;
@@ -176,6 +148,7 @@ final class ManifestSyncEngine {
     var deletedNotebooks = 0;
     var uploadedPages = 0;
     var downloadedPages = 0;
+    var elementsDelta = const ElementsSyncDelta();
     final conflictsCreated = <SyncConflictRecord>[];
     final errors = <String>[];
     final warnings = <SyncWarning>[];
@@ -219,6 +192,10 @@ final class ManifestSyncEngine {
       errors: errors,
       warnings: warnings,
       cancelled: cancelled,
+      uploadedElements: elementsDelta.uploadedElements,
+      downloadedElements: elementsDelta.downloadedElements,
+      deletedElements: elementsDelta.deletedElements,
+      elementConflictsCreated: elementsDelta.conflictsCreated,
       completedAt: _clock().toUtc(),
     );
 
@@ -390,6 +367,15 @@ final class ManifestSyncEngine {
         processedNotebooks++;
         emitProgress(SyncPhase.syncingNotebooks);
       }
+
+      // 4b. Synchronize reusable Elements library (`elements/manifest.json`).
+      elementsDelta = await _elementsSyncEngine.syncElements(
+        provider: provider,
+        nowUtc: _clock().toUtc(),
+        warnings: warnings,
+        errors: errors,
+        cancellationToken: cancellationToken,
+      );
 
       // 5. Conservatively prune verified expired local tombstones in a single
       //    atomic write and persist updated base snapshot.

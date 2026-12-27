@@ -8,6 +8,7 @@ import '../../../library/domain/notebook.dart';
 import '../../domain/inkpack_import_models.dart';
 import '../../domain/manifest_compatibility.dart';
 import '../../domain/notebook_manifest.dart';
+import '../elements_inkpack_codec.dart';
 import 'inkpack_archive_extractor.dart';
 import 'inkpack_models.dart';
 import 'inkpack_page_validator.dart';
@@ -69,11 +70,15 @@ abstract final class InkpackManifestValidator {
       for (final notebookId in notebookIds)
         validateNotebookPackage(notebookId, stagedByPath),
     ];
+    final validatedElements = ElementsInkpackCodec.validateStagedElements(
+      stagedByPath,
+    );
 
     return InkpackStagedPlan(
       scope: scope,
       folders: parsedFolders,
       notebooks: validatedNotebooks,
+      elements: validatedElements,
     );
   }
 

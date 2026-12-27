@@ -8,6 +8,7 @@ import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../../core/document_model/document_model.dart';
+import '../elements_inkpack_codec.dart';
 import 'inkpack_models.dart';
 import 'inkpack_security.dart';
 import 'inkpack_streaming_io.dart';
@@ -28,6 +29,7 @@ abstract final class InkpackArchiveEncoder {
     var succeeded = false;
     var totalPageCount = 0;
     var totalAssetCount = 0;
+    var totalElementsCount = 0;
 
     final output = OutputFileStream(
       request.outputTempPath,
@@ -49,6 +51,14 @@ abstract final class InkpackArchiveEncoder {
         totalAssetCount += counts.assetCount;
       }
 
+      if (request.elements.isNotEmpty) {
+        totalElementsCount = ElementsInkpackCodec.encodeToZip(
+          encoder,
+          request.elements,
+          exportedAtIso: request.exportedAtIso,
+        );
+      }
+
       encoder.endEncode();
       succeeded = true;
     } on InkpackException {
@@ -68,6 +78,7 @@ abstract final class InkpackArchiveEncoder {
       pageCount: totalPageCount,
       assetCount: totalAssetCount,
       totalBytes: totalBytes,
+      elementsCount: totalElementsCount,
     );
   }
 

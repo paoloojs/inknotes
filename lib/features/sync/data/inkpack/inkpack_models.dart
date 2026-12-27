@@ -19,20 +19,23 @@ abstract final class InkpackFormatConstants {
   static const int ioBufferSize = 64 * 1024;
 }
 
-/// Immutable main-isolate snapshot of folders, notebooks, pages, and asset
-/// paths ready to be dispatched to the background export isolate.
+/// Immutable main-isolate snapshot of folders, notebooks, pages, assets, and
+/// optional reusable elements ready to be dispatched to the background export
+/// isolate.
 final class InkpackExportCollectionSpec {
   const InkpackExportCollectionSpec({
     required this.scopeName,
     required this.exportedAtIso,
     required this.folders,
     required this.notebooks,
+    this.elements = const <InkpackExportElementDto>[],
   });
 
   final String scopeName;
   final String exportedAtIso;
   final List<InkpackExportFolderDto> folders;
   final List<InkpackExportNotebookDto> notebooks;
+  final List<InkpackExportElementDto> elements;
 }
 
 /// Isolate-safe request payload for streaming `.inkpack` archive encoding.
@@ -43,6 +46,7 @@ final class InkpackExportJobRequest {
     required this.outputTempPath,
     required this.folders,
     required this.notebooks,
+    this.elements = const <InkpackExportElementDto>[],
   });
 
   final String scopeName;
@@ -50,6 +54,7 @@ final class InkpackExportJobRequest {
   final String outputTempPath;
   final List<InkpackExportFolderDto> folders;
   final List<InkpackExportNotebookDto> notebooks;
+  final List<InkpackExportElementDto> elements;
 }
 
 /// Isolate-safe folder metadata DTO for `inkpack.json` serialization.
@@ -145,6 +150,38 @@ final class InkpackExportAssetDto {
   final String diskPath;
 }
 
+/// Isolate-safe reusable element metadata and disk-path DTO for archive
+/// encoding under `elements/`.
+final class InkpackExportElementDto {
+  const InkpackExportElementDto({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.tags,
+    required this.createdAtIso,
+    required this.updatedAtIso,
+    required this.width,
+    required this.height,
+    required this.strokeCount,
+    required this.objectCount,
+    required this.inkDiskPath,
+    required this.objectsDiskPath,
+  });
+
+  final String id;
+  final String title;
+  final String category;
+  final List<String> tags;
+  final String createdAtIso;
+  final String updatedAtIso;
+  final double width;
+  final double height;
+  final int strokeCount;
+  final int objectCount;
+  final String? inkDiskPath;
+  final String? objectsDiskPath;
+}
+
 /// Summary returned by the background export isolate after finishing ZIP output.
 final class InkpackExportJobSummary {
   const InkpackExportJobSummary({
@@ -152,12 +189,14 @@ final class InkpackExportJobSummary {
     required this.pageCount,
     required this.assetCount,
     required this.totalBytes,
+    this.elementsCount = 0,
   });
 
   final int notebookCount;
   final int pageCount;
   final int assetCount;
   final int totalBytes;
+  final int elementsCount;
 }
 
 /// Isolate-safe request payload for `.inkpack` extraction and validation.

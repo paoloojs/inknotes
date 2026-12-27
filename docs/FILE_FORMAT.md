@@ -15,7 +15,13 @@ By default, InkNotes stores data under `<ApplicationSupportDir>/ink_notes/` (res
 ├── settings.json                              # App theme mode (dark / light / system)
 ├── sync_preferences.json                      # Opt-in sync provider config (no secrets; stored in SecureCredentialStore)
 ├── sync_state.json                            # Last-synced base manifests for 3-way merge (local)
-├── sync_tombstones.json                       # Local persistent deletion tombstones (local)
+├── sync_tombstones.json                       # Local persistent notebook deletion tombstones (local)
+├── sync_elements_state.json                   # Last-synced Elements 3-way baseline (local)
+├── sync_elements_tombstones.json              # Local persistent Elements deletion tombstones (local)
+├── elements/                                  # Reusable vector Elements library (synced via elements/manifest.json)
+│   ├── index.json                             # Atomic local catalog index (+ index.json.bak)
+│   ├── <elementId>.ink                        # Optional INK1 binary strokes payload
+│   └── <elementId>.objects.json               # Optional PageObject JSON payload
 ├── logs/
 │   ├── inknotes.log                           # Active local diagnostic log (max 1 MiB, paths redacted on export)
 │   └── inknotes.log.1                         # Previous rotated diagnostic log (max 1 MiB)
@@ -284,8 +290,8 @@ Managed by `DatabaseBackupService` (`lib/features/library/data/database_backup_s
 
 Implemented in `lib/features/sync/data/inkpack_service.dart`. `.inkpack` files are standard ZIP archives storing lossless snapshots of a single notebook or the entire library (excluding `library.sqlite`):
 
-- **Contents:** Root archive manifest (`manifest.json`, `formatVersion: 1`) listing folders, notebooks, pages, assets, and lowercase hex **SHA-256** checksums alongside `notebooks/<notebookId>/pages/<pageId>.ink`, `.json` sidecars, optional `source.pdf`, and `assets/<file>`.
-- **Security & transactional commit before mutation:** `InkpackService.importInkpack` validates ZIP CRCs, rejects path-traversal / zip-slip entries and `.sqlite` files, enforces a `256 MB` decompressed payload cap (`defaultMaxDecompressedBytes`), verifies every SHA-256 digest, and validates every `.ink` stream via `InkBinaryCodec` before committing. `InkpackImportCommitter` commits all folders, notebooks, and pages inside a single SQLite transaction with full filesystem rollback (deleting newly created directories and restoring swapped overwrite backups if any filesystem or database error occurs mid-import). On notebook ID collision, callers and UI can choose `skip`, `overwrite`, or `importAsCopy` (which preserves the original title cleanly and sets `notebooks.is_imported_copy = true` for localized UI badge rendering).
+- **Contents:** Root archive manifest (`inkpack.json`, `formatVersion: 1`) listing folders, notebooks, pages, assets, and lowercase hex **SHA-256** checksums alongside `notebooks/<notebookId>/manifest.json`, `notebooks/<notebookId>/pages/<pageId>.ink`, `.json` sidecars, optional `source.pdf`, and `assets/<file>`. Full-library exports also include `elements/manifest.json` together with `elements/<elementId>.ink` and `elements/<elementId>.objects.json` whenever local reusable elements exist (omitted cleanly when empty; legacy archives without `elements/` remain 100% importable).
+- **Security & transactional commit before mutation:** `InkpackService.importInkpack` validates ZIP CRCs, rejects path-traversal / zip-slip entries and `.sqlite` files, enforces a `256 MB` decompressed payload cap (`defaultMaxDecompressedBytes`), verifies every SHA-256 digest (including `elements/` payloads and `contentSha256`), and validates every `.ink` stream via `InkBinaryCodec` before committing. `InkpackImportCommitter` commits all folders, notebooks, and pages inside a single SQLite transaction with full filesystem rollback (deleting newly created directories and restoring swapped overwrite backups if any filesystem or database error occurs mid-import). On notebook ID collision, callers and UI can choose `skip`, `overwrite`, or `importAsCopy` (which preserves the original title cleanly and sets `notebooks.is_imported_copy = true` for localized UI badge rendering). Reusable elements are merged non-destructively and idempotently via `ElementsInkpackCodec` after notebook commit (new IDs are inserted, identical `contentSha256` entries are skipped with zero duplicates, strictly newer imported entries update in place, strictly newer local entries are preserved, and equal-timestamp divergent edits keep both via a deterministic `<id>_conflict_<hash8>` copy).
 
 ### 7.2 Sync Deletion Tombstones (`NotebookTombstone` / `NotebookTombstoneStore`)
 
@@ -363,3 +369,50 @@ Implemented in `lib/features/sync/domain/notebook_manifest.dart` and merged dete
 | `minReaderVersion` | `int` | No | Optional minimum reader capability version (`>= 1`, omitted when `null`, current client supports up to `currentReaderVersion = 1`). When present and `> currentReaderVersion`, older clients skip mutating or merging the notebook, preserve local and remote files untouched, and surface a localized warning inviting the user to update InkNotes. When omitted, compatibility falls back to `schemaVersion <= currentSchemaVersion`. |
 | `pageOrder` | `string[]` | No | Optional explicit ordered list of active page IDs. When omitted by legacy `v0.9.4`/`v0.9.5` manifests, order is derived deterministically from `pages` sorted by `(pageIndex, id)`. When written, `pages[i].pageIndex` is always emitted densely (`0..N-1`) matching `pageOrder` so legacy clients observe the exact same sequence. |
 | `pageOrderHlc` | `object` (`HlcTimestamp`) | No | Optional Hybrid Logical Clock (`physicalMs`, `logical`, `nodeId`) advanced **only** when the notebook's page order changes. Prevents unrelated metadata or stroke edits from overriding an intentional page reorder on concurrent or baseline-less merges, and resolves concurrent reorders commutatively. |
+
+### 7.4 Reusable Elements Sync & Archive Manifest (`elements/manifest.json`)
+
+Implemented in `lib/features/sync/data/elements_sync_manifest.dart`, `elements_manifest_security.dart`, `elements_inkpack_codec.dart`, `elements_sync_state_store.dart`, `elements_sync_transfer.dart`, and `elements_sync_engine.dart`. Shared verbatim between full-library `.inkpack` archives and all `SyncRemoteProvider` backends (Syncthing folder, WebDAV, and Google Drive):
+
+```json
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-27T20:00:00.000Z",
+  "elements": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "title": "Wheatstone Bridge",
+      "category": "Circuits",
+      "tags": ["electronics", "bridge"],
+      "createdAt": "2026-12-27T19:00:00.000Z",
+      "updatedAt": "2026-12-27T19:30:00.000Z",
+      "width": 180.0,
+      "height": 120.0,
+      "strokeCount": 4,
+      "objectCount": 1,
+      "inkPath": "elements/550e8400-e29b-41d4-a716-446655440000.ink",
+      "inkSha256": "<64-char lowercase hex>",
+      "objectsPath": "elements/550e8400-e29b-41d4-a716-446655440000.objects.json",
+      "objectsSha256": "<64-char lowercase hex>",
+      "contentSha256": "<64-char lowercase hex>"
+    }
+  ],
+  "tombstones": {
+    "deleted-element-uuid": {
+      "schemaVersion": 1,
+      "elementId": "deleted-element-uuid",
+      "deletedAtUtcMs": 1798399200000,
+      "deletedAt": "2026-12-27T19:20:00.000Z",
+      "deviceId": "8f2b1c40-3d9a-4e21-9b0c-123456789abc"
+    }
+  }
+}
+```
+
+| Field / Rule | Description |
+| :--- | :--- |
+| **`schemaVersion` / `minReaderVersion`** | `schemaVersion` is currently `1`; optional `minReaderVersion` (`currentReaderVersion = 1`) enables safe forward compatibility (`UnsupportedFormatVersionException` skips mutating local/remote elements and surfaces a warning). |
+| **Deterministic ordering & POSIX paths** | `elements` are sorted ascending by `id` and `tombstones` by `elementId`. Payload paths MUST be canonical POSIX relative paths strictly matching `elements/<elementId>.ink` or `elements/<elementId>.objects.json`; traversal (`..`), raw backslashes (`\`), absolute/drive paths, NUL bytes, `.sqlite` names, and prefixes outside `elements/` are rejected. |
+| **SHA-256 verification & `contentSha256`** | `inkSha256` and `objectsSha256` verify payload bytes before local persistence. `contentSha256` hashes canonical metadata (`title`, `category`, `tags`, normalized `width`/`height`, counts) plus `inkSha256` and `objectsSha256` so metadata-only renames/re-tags sync cleanly and identical re-imports skip without duplicates. |
+| **Local 3-way state & tombstones** | Stored strictly locally in `<root>/sync_elements_state.json` and `<root>/sync_elements_tombstones.json` (never synced directly). Corrupt local state, tombstone files, or remote `elements/manifest.json` payloads are quarantined to `<file>.corrupt.<timestamp>` and logged via `LocalLogService` without ever deleting local elements. |
+| **Conflicts, tombstones & legacy remotes** | Concurrent offline edits on the same element pick a deterministic winner (`updatedAt`, tie-break `contentSha256`) and preserve the losing variant under `<id>_conflict_<hash8>` so both devices converge with zero data loss. Permanent deletions propagate via tombstones while a strictly newer offline modification (`updatedAt > deletedAtUtcMs`) resurrects the element and clears the tombstone after transfer completes. Legacy remotes without `elements/manifest.json` perform a clean no-op when local elements are empty or an initial push when local elements exist. |

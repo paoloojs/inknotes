@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/platform/app_directories.dart';
+import '../../elements/state/elements_providers.dart';
 import '../../library/data/page_storage_service.dart';
 import '../../library/state/library_providers.dart';
 import '../data/google_drive_oauth_client.dart';
@@ -50,15 +51,26 @@ export '../data/webdav_tls_context.dart'
 final inkpackServiceProvider = Provider<InkpackService>((ref) {
   final repository = ref.watch(libraryRepositoryProvider);
   final storage = ref.watch(pageStorageServiceProvider);
-  return InkpackService(repository: repository, storage: storage);
+  final elementsRepo = ref.watch(elementsRepositoryProvider);
+  return InkpackService(
+    repository: repository,
+    storage: storage,
+    elementsRepository: elementsRepo,
+    onElementsMutated: () => ref.invalidate(elementsListProvider),
+  );
 });
 
-/// Two-way manifest-based sync engine coordinating local notebooks with any
-/// [SyncRemoteProvider].
+/// Two-way manifest-based sync engine coordinating local notebooks and reusable
+/// elements with any [SyncRemoteProvider].
 final manifestSyncEngineProvider = Provider<ManifestSyncEngine>((ref) {
   final repository = ref.watch(libraryRepositoryProvider);
   final storage = ref.watch(pageStorageServiceProvider);
-  return ManifestSyncEngine(repository: repository, storage: storage);
+  final elementsRepo = ref.watch(elementsRepositoryProvider);
+  return ManifestSyncEngine(
+    repository: repository,
+    storage: storage,
+    elementsRepository: elementsRepo,
+  );
 });
 
 /// Persistent local JSON store for non-sensitive sync preferences
@@ -423,6 +435,11 @@ final class SyncRunNotifier extends Notifier<SyncRunState> {
         cancellationToken: token,
       );
       if (ref.mounted) {
+        if (report.downloadedElements > 0 ||
+            report.deletedElements > 0 ||
+            report.elementConflictsCreated > 0) {
+          ref.invalidate(elementsListProvider);
+        }
         state = SyncRunState(
           isRunning: false,
           progress: null,

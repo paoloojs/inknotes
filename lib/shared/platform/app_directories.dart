@@ -58,6 +58,25 @@ final class AppDirectories {
     return File(p.join(root.path, 'sync_tombstones.json'));
   }
 
+  Future<File> syncElementsStateFile() async {
+    final root = await rootDir();
+    return File(p.join(root.path, 'sync_elements_state.json'));
+  }
+
+  Future<File> syncElementsTombstonesFile() async {
+    final root = await rootDir();
+    return File(p.join(root.path, 'sync_elements_tombstones.json'));
+  }
+
+  Future<Directory> elementsDir() async {
+    final root = await rootDir();
+    final dir = Directory(p.join(root.path, 'elements'));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
   Future<Directory> backupsDir() async {
     final root = await rootDir();
     final dir = Directory(p.join(root.path, 'backups'));
