@@ -5374,6 +5374,28 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Image'**
   String get canvasSemanticsImage;
+
+  /// Title of the confirmation dialog shown when opening an .inkpack archive from the desktop file manager or command line.
+  ///
+  /// In en, this message translates to:
+  /// **'Import backup archive?'**
+  String get desktopOpenInkpackConfirmTitle;
+
+  /// Body message asking the user to confirm importing an external .inkpack archive opened on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to import \"{fileName}\" ({notebooks, plural, =1{1 notebook} other{{notebooks} notebooks}}, {pages, plural, =1{1 page} other{{pages} pages}}) into your library?'**
+  String desktopOpenInkpackConfirmBody(
+    String fileName,
+    int notebooks,
+    int pages,
+  );
+
+  /// Primary confirmation button label for importing an .inkpack archive opened on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get desktopOpenInkpackConfirmButton;
 }
 
 class _AppLocalizationsDelegate

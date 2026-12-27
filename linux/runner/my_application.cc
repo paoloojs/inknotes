@@ -1,12 +1,33 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 InkNotes Contributors
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
 
 #include "flutter/generated_plugin_registrant.h"
 
+namespace {
+
+constexpr const char* kDesktopFileOpenChannelName =
+    "inknotes/desktop_file_open";
+constexpr const char* kDesktopFileOpenMethodName = "openFiles";
+
+gchar* extract_file_path_or_uri(GFile* file) {
+  if (file == nullptr) return nullptr;
+  gchar* local_path = g_file_get_path(file);
+  if (local_path != nullptr) {
+    return local_path;
+  }
+  return g_file_get_uri(file);
+}
+
+}  // namespace
+
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  GtkWindow* window;
+  FlMethodChannel* file_open_channel;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -14,6 +35,13 @@ G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+}
+
+static void window_destroy_cb(GtkWidget* widget, gpointer user_data) {
+  (void)widget;
+  MyApplication* self = MY_APPLICATION(user_data);
+  self->window = nullptr;
+  g_clear_object(&self->file_open_channel);
 }
 
 // Sets the GTK window icon from the bundled data/ directory, falling back
@@ -36,22 +64,42 @@ static void apply_window_icon(GtkWindow* window) {
   gtk_window_set_icon_name(window, "inknotes");
 }
 
+static void dispatch_open_files_to_dart(MyApplication* self,
+                                        GFile** files,
+                                        gint n_files) {
+  if (self->file_open_channel == nullptr || files == nullptr || n_files <= 0) {
+    return;
+  }
+
+  g_autoptr(FlValue) args = fl_value_new_list();
+  for (gint i = 0; i < n_files; ++i) {
+    g_autofree gchar* path = extract_file_path_or_uri(files[i]);
+    if (path != nullptr && path[0] != '\0') {
+      fl_value_append_take(args, fl_value_new_string(path));
+    }
+  }
+
+  if (fl_value_get_length(args) > 0) {
+    fl_method_channel_invoke_method(self->file_open_channel,
+                                    kDesktopFileOpenMethodName, args, nullptr,
+                                    nullptr, nullptr);
+  }
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
 
+  // Single-instance reuse: focus the existing primary window instead of
+  // spawning a second Flutter engine.
+  if (self->window != nullptr) {
+    gtk_window_present(self->window);
+    return;
+  }
+
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   gtk_window_set_default_size(window, 1280, 720);
-
-  // If you want to use a header bar, uncomment the following lines.
-  // Header bars are commonly used in GNOME based desktop environments and
-  // allow additional widgets to be added to the title bar.
-  // See https://docs.gtk.org/gtk3/class.HeaderBar.html
-  // GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
-  // gtk_widget_show(GTK_WIDGET(header_bar));
-  // gtk_header_bar_set_show_close_button(header_bar, TRUE);
-  // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
   gtk_window_set_title(window, "InkNotes");
   apply_window_icon(window);
@@ -77,7 +125,47 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  FlBinaryMessenger* messenger =
+      fl_engine_get_binary_messenger(fl_view_get_engine(view));
+  g_clear_object(&self->file_open_channel);
+  self->file_open_channel = fl_method_channel_new(
+      messenger, kDesktopFileOpenChannelName, FL_METHOD_CODEC(codec));
+  self->window = window;
+  g_signal_connect(window, "destroy", G_CALLBACK(window_destroy_cb), self);
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
+}
+
+// Implements GApplication::open for both cold-start and warm-start file handoff.
+static void my_application_open(GApplication* application,
+                                GFile** files,
+                                gint n_files,
+                                const gchar* hint) {
+  (void)hint;
+  MyApplication* self = MY_APPLICATION(application);
+
+  if (self->window == nullptr) {
+    GPtrArray* paths = g_ptr_array_new();
+    for (gint i = 0; i < n_files; ++i) {
+      gchar* path = extract_file_path_or_uri(files[i]);
+      if (path != nullptr && path[0] != '\0') {
+        g_ptr_array_add(paths, path);
+      } else {
+        g_free(path);
+      }
+    }
+    g_ptr_array_add(paths, nullptr);
+    g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+    self->dart_entrypoint_arguments =
+        reinterpret_cast<char**>(g_ptr_array_free(paths, FALSE));
+
+    my_application_activate(application);
+    return;
+  }
+
+  gtk_window_present(self->window);
+  dispatch_open_files_to_dart(self, files, n_files);
 }
 
 // Implements GApplication::local_command_line.
@@ -85,8 +173,6 @@ static gboolean my_application_local_command_line(GApplication* application,
                                                   gchar*** arguments,
                                                   int* exit_status) {
   MyApplication* self = MY_APPLICATION(application);
-  // Strip out the first argument as it is the binary name.
-  self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
 
   g_autoptr(GError) error = nullptr;
   if (!g_application_register(application, nullptr, &error)) {
@@ -95,27 +181,50 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
-  g_application_activate(application);
-  *exit_status = 0;
+  gchar** argv = *arguments;
+  if (!g_application_get_is_remote(application) && argv != nullptr &&
+      argv[0] != nullptr) {
+    g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+    self->dart_entrypoint_arguments = g_strdupv(argv + 1);
+  }
 
+  g_autoptr(GPtrArray) gfiles = g_ptr_array_new_with_free_func(g_object_unref);
+  bool end_of_options = false;
+  if (argv != nullptr && argv[0] != nullptr) {
+    for (int i = 1; argv[i] != nullptr; ++i) {
+      const gchar* arg = argv[i];
+      if (!end_of_options && g_strcmp0(arg, "--") == 0) {
+        end_of_options = true;
+        continue;
+      }
+      if (!end_of_options && arg[0] == '-') {
+        continue;
+      }
+      if (arg[0] == '\0') {
+        continue;
+      }
+      g_ptr_array_add(gfiles, g_file_new_for_commandline_arg(arg));
+    }
+  }
+
+  if (gfiles->len > 0) {
+    g_application_open(application, reinterpret_cast<GFile**>(gfiles->pdata),
+                       static_cast<gint>(gfiles->len), "");
+  } else {
+    g_application_activate(application);
+  }
+
+  *exit_status = 0;
   return TRUE;
 }
 
 // Implements GApplication::startup.
 static void my_application_startup(GApplication* application) {
-  // MyApplication* self = MY_APPLICATION(object);
-
-  // Perform any actions required at application startup.
-
   G_APPLICATION_CLASS(my_application_parent_class)->startup(application);
 }
 
 // Implements GApplication::shutdown.
 static void my_application_shutdown(GApplication* application) {
-  // MyApplication* self = MY_APPLICATION(object);
-
-  // Perform any actions required at application shutdown.
-
   G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
 }
 
@@ -123,11 +232,14 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->file_open_channel);
+  self->window = nullptr;
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
 static void my_application_class_init(MyApplicationClass* klass) {
   G_APPLICATION_CLASS(klass)->activate = my_application_activate;
+  G_APPLICATION_CLASS(klass)->open = my_application_open;
   G_APPLICATION_CLASS(klass)->local_command_line =
       my_application_local_command_line;
   G_APPLICATION_CLASS(klass)->startup = my_application_startup;
@@ -135,7 +247,11 @@ static void my_application_class_init(MyApplicationClass* klass) {
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
 }
 
-static void my_application_init(MyApplication* self) {}
+static void my_application_init(MyApplication* self) {
+  self->dart_entrypoint_arguments = nullptr;
+  self->window = nullptr;
+  self->file_open_channel = nullptr;
+}
 
 MyApplication* my_application_new() {
   // Set the program name to the application ID, which helps various systems
@@ -146,5 +262,5 @@ MyApplication* my_application_new() {
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+                                     G_APPLICATION_HANDLES_OPEN, nullptr));
 }

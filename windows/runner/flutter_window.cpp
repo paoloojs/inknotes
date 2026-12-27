@@ -1,8 +1,12 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <optional>
+#include <utility>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "single_instance.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -25,6 +29,12 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  inknotes::RegisterPrimaryInstanceWindow(GetHandle());
+  file_open_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          inknotes::kDesktopFileOpenChannelName,
+          &flutter::StandardMethodCodec::GetInstance());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -40,6 +50,9 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  inknotes::UnregisterPrimaryInstanceWindow(GetHandle());
+  file_open_channel_.reset();
+
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -51,6 +64,26 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_COPYDATA) {
+    const auto* cds = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+    if (inknotes::IsValidSingleInstanceCopyData(cds)) {
+      inknotes::BringWindowToForeground(hwnd);
+      auto paths = inknotes::DeserializeArgumentsFromCopyData(cds);
+      if (!paths.empty() && file_open_channel_) {
+        flutter::EncodableList encoded_paths;
+        encoded_paths.reserve(paths.size());
+        for (const auto& path : paths) {
+          encoded_paths.emplace_back(path);
+        }
+        file_open_channel_->InvokeMethod(
+            inknotes::kDesktopFileOpenMethodName,
+            std::make_unique<flutter::EncodableValue>(
+                std::move(encoded_paths)));
+      }
+      return TRUE;
+    }
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

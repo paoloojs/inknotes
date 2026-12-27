@@ -2064,5 +2064,28 @@
   "canvasSemanticsImage": "Image",
   "@canvasSemanticsImage": {
     "description": "Screen reader label for an imported image page object on the canvas."
+  },
+  "desktopOpenInkpackConfirmTitle": "Import backup archive?",
+  "@desktopOpenInkpackConfirmTitle": {
+    "description": "Title of the confirmation dialog shown when opening an .inkpack archive from the desktop file manager or command line."
+  },
+  "desktopOpenInkpackConfirmBody": "Do you want to import \"{fileName}\" ({notebooks, plural, =1{1 notebook} other{{notebooks} notebooks}}, {pages, plural, =1{1 page} other{{pages} pages}}) into your library?",
+  "@desktopOpenInkpackConfirmBody": {
+    "description": "Body message asking the user to confirm importing an external .inkpack archive opened on desktop.",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      },
+      "notebooks": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "desktopOpenInkpackConfirmButton": "Import",
+  "@desktopOpenInkpackConfirmButton": {
+    "description": "Primary confirmation button label for importing an .inkpack archive opened on desktop."
   }
 }

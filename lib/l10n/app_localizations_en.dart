@@ -3110,4 +3110,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get canvasSemanticsImage => 'Image';
+
+  @override
+  String get desktopOpenInkpackConfirmTitle => 'Import backup archive?';
+
+  @override
+  String desktopOpenInkpackConfirmBody(
+    String fileName,
+    int notebooks,
+    int pages,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      notebooks,
+      locale: localeName,
+      other: '$notebooks notebooks',
+      one: '1 notebook',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      pages,
+      locale: localeName,
+      other: '$pages pages',
+      one: '1 page',
+    );
+    return 'Do you want to import \"$fileName\" ($_temp0, $_temp1) into your library?';
+  }
+
+  @override
+  String get desktopOpenInkpackConfirmButton => 'Import';
 }

@@ -61,7 +61,7 @@ flowchart TD
 | **Editor Feature** | `lib/features/editor/` | Multi-page continuous viewport, `TwoPageSpreadView`, `ZoomboxOverlay`/`ZoomboxPanel`, pointer routing & palm rejection, GPU `ui.Picture` + `PageStrokeCache` raster ink caching, interactive page objects (`Shape`, `Text`, `StickyNote`, `Image`, `Equation`, `StudyTape`), responsive toolbar, sidebar (Thumbnails / Outline / Bookmarks), and async search. |
 | **Library Feature** | `lib/features/library/` | Nested folders, Speed-Dial FAB, custom HSV/Hex covers, file-type sort, favorites, recoverable Trash, Drift SQLite persistence, atomic `.ink`/`.json` storage with `.bak` recovery, rotating SQLite backups, PDF import (`pdfrx`), and vector PDF export (`pdf` via `NotebookExportHelper`). |
 | **Sync & Updates Features** | `lib/features/sync/`, `lib/features/updates/` | Offline-first `.inkpack` ZIP backup/restore, `SyncRemoteProvider` adapters (Syncthing folder, WebDAV, optional Google Drive OAuth PKCE), deterministic 3-way `ManifestSyncEngine`, `NotebookTombstoneStore`, and strictly manual GitHub Releases update checks. |
-| **Shared & App Shell** | `lib/shared/`, `lib/app/`, `lib/core/widgets/`, `lib/l10n/` | Platform storage root (`AppDirectories`), screen wake-lock wrapper, Light/Dark themes (`material_ui` / `cupertino_ui`), shared `CustomColorPickerDialog`, and `app_en.arb` / `app_it.arb` localization. |
+| **Shared & App Shell** | `lib/shared/`, `lib/app/`, `lib/core/platform/`, `lib/core/widgets/`, `lib/l10n/` | Platform storage root (`AppDirectories`), screen wake-lock wrapper, Light/Dark themes (`material_ui` / `cupertino_ui`), shared `CustomColorPickerDialog`, Android intent bridge (`AndroidIntentService`), desktop single-instance file-open bridge (`IncomingFilePathParser`, `DesktopFileOpenService`, `DesktopFileOpenCoordinator`), and `app_en.arb` / `app_it.arb` localization. |
 
 ---
 
@@ -302,3 +302,20 @@ All sync logic under `lib/features/sync/` is **100% opt-in, pure-Dart, and zero-
   - Uses standard Authorization Code + PKCE with a local loopback redirect (`127.0.0.1`), supporting optional Desktop `client_secret` (`INKNOTES_GDRIVE_CLIENT_SECRET` build-time define or override in `SyncSettingsDialog`) required by Google Desktop OAuth clients.
   - Tokens (`GoogleDriveTokens`) live strictly in volatile session memory (`googleDriveSessionTokensProvider`), are never persisted or logged, and are automatically cleared whenever the user switches storage scope (`drive.appdata` ↔ `drive.file`) to prevent stale-scope `HTTP 403` errors.
   - **Android/HyperOS background resilience:** After the browser redirects back to `127.0.0.1`, if the app is still transitioning from background (`AppLifecycleState != resumed`), `GoogleDriveOAuthClient` waits up to `30s` for `AppLifecycleState.resumed` and retries transient `SocketException`/`HttpException` failures (up to 4 attempts, `1.5s` backoff) before surfacing sanitized Google `error_description` details.
+
+---
+
+## 6. Desktop File Associations & Single-Instance Handoff
+
+Windows and Linux desktop builds support opening `.pdf` and `.inkpack` files directly from the OS file manager or CLI while keeping a single active Flutter engine instance:
+
+- **Unified Dart Bridge (`lib/core/platform/incoming_file_path_parser.dart`, `desktop_file_open_service.dart`):**
+  - `IncomingFilePathParser` decodes `file://` URIs (including `%20` and Unicode), strips outer quotes, ignores CLI switches (`-` / `--`), and accepts **only** existing regular files ending in `.pdf` or `.inkpack` (case-insensitive), logging rejected entries via `LocalLogService` with path redaction.
+  - `DesktopFileOpenService` seeds cold-start arguments from `main(List<String> args)`, listens on `MethodChannel('inknotes/desktop_file_open')` (`openFiles`), buffers files arriving before the first frame, deduplicates rapid repeated deliveries, and drains sequentially in FIFO order once `InkNotesApp` attaches `DesktopFileOpenCoordinator` (`lib/app/desktop_file_open_coordinator.dart`).
+  - `.pdf` files reuse `LibraryRepository.importPdfAsNotebook` and open the created notebook in `EditorScreen`; `.inkpack` files run read-only `InkpackService.inspectInkpack` first and always prompt via confirmation dialog (or `InkpackCollisionDialog` on ID collision) before importing — never overwriting local data silently.
+- **Windows Win32 Single-Instance & Associations (`windows/runner/single_instance.h/.cpp`, `flutter_window.cpp`, `packaging/windows/inknotes.iss`):**
+  - Acquires per-user mutex `Local\InkNotes_SingleInstance_Mutex`; secondary launches locate the tagged primary `FlutterWindow`, bring it to the foreground, forward UTF-8 arguments via bounded `SendMessageTimeoutW(..., WM_COPYDATA, ...)` (`<= 64 KiB`, magic `0x494E4B46`), and exit `0` cleanly.
+  - Inno Setup registers dedicated ProgID `InkNotes.InkPack` (`application/x-inknotes-inkpack`) for `.inkpack` and registers `.pdf` strictly under `OpenWithProgids` / `SupportedTypes` so the user's default PDF viewer is never overridden.
+- **Linux GTK/GIO Single-Instance & Freedesktop Metadata (`linux/runner/my_application.cc`, `packaging/linux/io.github.paoloojs.inknotes.desktop`, `io.github.paoloojs.inknotes.xml`):**
+  - Uses `GtkApplication` with `G_APPLICATION_HANDLES_OPEN` so secondary invocations forward `GFile*` arguments over D-Bus to the primary instance, call `gtk_window_present`, and dispatch paths over `inknotes/desktop_file_open`.
+  - Ships a Freedesktop `.desktop` entry (`Exec=ink_notes %U`, `MimeType=application/pdf;application/x-inknotes-inkpack;`, `SingleMainWindow=true`) and Shared MIME Info XML defining `application/x-inknotes-inkpack` (`*.inkpack`, sub-class of `application/zip`).
