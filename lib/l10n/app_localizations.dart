@@ -5249,6 +5249,131 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Plain nib touch is ignored during learning so writing never triggers the side button.'**
   String get stylusProbeIgnorePrimaryTipHint;
+
+  /// Screen reader landmark label for a paginated notebook page on the editor canvas.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {pageNumber} of {totalPages}'**
+  String canvasSemanticsPage(int pageNumber, int totalPages);
+
+  /// Screen reader landmark label for a paginated notebook page that also has a manual or PDF outline title.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {pageNumber} of {totalPages} — {title}'**
+  String canvasSemanticsPageWithTitle(
+    int pageNumber,
+    int totalPages,
+    String title,
+  );
+
+  /// Screen reader landmark label for an infinite whiteboard canvas.
+  ///
+  /// In en, this message translates to:
+  /// **'Infinite whiteboard'**
+  String get canvasSemanticsWhiteboard;
+
+  /// Screen reader landmark label for an infinite whiteboard canvas with an outline title.
+  ///
+  /// In en, this message translates to:
+  /// **'Infinite whiteboard — {title}'**
+  String canvasSemanticsWhiteboardWithTitle(String title);
+
+  /// Screen reader label for a text box page object that currently contains no text.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty text box'**
+  String get canvasSemanticsTextBoxEmpty;
+
+  /// Screen reader label for a sticky note page object including its text content.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticky note: {text}'**
+  String canvasSemanticsStickyNote(String text);
+
+  /// Screen reader label for a sticky note page object with no text.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty sticky note'**
+  String get canvasSemanticsStickyNoteEmpty;
+
+  /// Screen reader label for a LaTeX equation page object rendered as human-readable plain text.
+  ///
+  /// In en, this message translates to:
+  /// **'Equation: {expression}'**
+  String canvasSemanticsEquation(String expression);
+
+  /// Screen reader label for an equation page object with empty LaTeX content.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty equation'**
+  String get canvasSemanticsEquationEmpty;
+
+  /// Screen reader label for an internal link object targeting a page in the same notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Link: {label}, page {pageNumber}'**
+  String canvasSemanticsInternalLink(String label, int pageNumber);
+
+  /// Screen reader label for an unlabeled internal link targeting a page in the same notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Link to page {pageNumber}'**
+  String canvasSemanticsInternalLinkDefault(int pageNumber);
+
+  /// Screen reader label for an internal link object targeting a page in another notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Link: {label}, {notebookTitle}, page {pageNumber}'**
+  String canvasSemanticsInternalLinkCrossNotebook(
+    String label,
+    String notebookTitle,
+    int pageNumber,
+  );
+
+  /// Screen reader label for an unlabeled internal link targeting a page in another notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Link to {notebookTitle}, page {pageNumber}'**
+  String canvasSemanticsInternalLinkCrossNotebookDefault(
+    String notebookTitle,
+    int pageNumber,
+  );
+
+  /// Screen reader label for an unlabeled study tape mask currently hiding underlying notes.
+  ///
+  /// In en, this message translates to:
+  /// **'Study tape hidden'**
+  String get canvasSemanticsStudyTapeHidden;
+
+  /// Screen reader label for a labeled study tape mask currently hiding underlying notes.
+  ///
+  /// In en, this message translates to:
+  /// **'Study tape hidden: {label}'**
+  String canvasSemanticsStudyTapeHiddenWithLabel(String label);
+
+  /// Screen reader label for an unlabeled study tape mask currently revealed.
+  ///
+  /// In en, this message translates to:
+  /// **'Study tape revealed'**
+  String get canvasSemanticsStudyTapeRevealed;
+
+  /// Screen reader label for a labeled study tape mask currently revealed.
+  ///
+  /// In en, this message translates to:
+  /// **'Study tape revealed: {label}'**
+  String canvasSemanticsStudyTapeRevealedWithLabel(String label);
+
+  /// Screen reader label for a preset geometric shape page object.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape: {shapeKind}'**
+  String canvasSemanticsShape(String shapeKind);
+
+  /// Screen reader label for an imported image page object on the canvas.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get canvasSemanticsImage;
 }
 
 class _AppLocalizationsDelegate

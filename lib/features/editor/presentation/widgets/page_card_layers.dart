@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/ink_engine/ink_engine.dart';
+import '../../../../core/text/bidi_text_utils.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/advanced_lasso.dart';
 import '../../domain/editor_tool_state.dart';
@@ -27,6 +28,7 @@ import 'geometry_tool_overlay.dart';
 import 'page_objects/page_object_handle_geometry.dart';
 import 'page_objects/text/rich_text_editing_controller.dart';
 import 'page_objects_layer.dart';
+import 'page_semantics_overlay.dart';
 
 /// Resolves the mouse cursor for an editor canvas surface given the active tool
 /// and desktop mouse-pan state.
@@ -68,6 +70,9 @@ class PageCardLayers extends StatelessWidget {
   const PageCardLayers({
     super.key,
     required this.page,
+    this.pageIndex = 0,
+    this.totalPages = 1,
+    this.pdfOutlineTitle,
     required this.zoomNotifier,
     required this.devicePixelRatio,
     required this.isViewportInteracting,
@@ -92,6 +97,9 @@ class PageCardLayers extends StatelessWidget {
   });
 
   final EditorPageSession page;
+  final int pageIndex;
+  final int totalPages;
+  final String? pdfOutlineTitle;
   final ValueNotifier<double> zoomNotifier;
   final double devicePixelRatio;
   final bool Function() isViewportInteracting;
@@ -130,94 +138,113 @@ class PageCardLayers extends StatelessWidget {
       children: [
         // Clipped page surface (Layers 1a–2b: PDF, paper, rasters, committed ink)
         Positioned.fill(
-          child: ClipRect(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // Layer 1a: PDF page background (pdfrx) + screen-only reading filter
-                if (page.hasPdf)
-                  RepaintBoundary(
-                    child: PdfPageLayer(
-                      key: ValueKey('$pdfKeyPrefix${page.id}'),
-                      document: page.pdfDocument!,
-                      pageNumber: page.pdfPageNumber!,
-                      pageWidth: page.width,
-                      pageHeight: page.height,
-                      zoomNotifier: zoomNotifier,
-                      readingFilter: pdfReadingFilter,
-                    ),
-                  ),
-
-                // Layer 1b: Crisp pure-vector paper & template guides
-                if (!page.hasPdf || page.template != PaperTemplate.blank)
-                  RepaintBoundary(
-                    child: CustomPaint(
-                      size: pageSize,
-                      painter: PaperTemplatePainter(
-                        style: page.style,
-                        drawPaperFill: !page.hasPdf,
+          child: ExcludeSemantics(
+            child: ClipRect(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Layer 1a: PDF page background (pdfrx) + screen-only reading filter
+                  if (page.hasPdf)
+                    RepaintBoundary(
+                      child: PdfPageLayer(
+                        key: ValueKey('$pdfKeyPrefix${page.id}'),
+                        document: page.pdfDocument!,
+                        pageNumber: page.pdfPageNumber!,
+                        pageWidth: page.width,
+                        pageHeight: page.height,
+                        zoomNotifier: zoomNotifier,
+                        readingFilter: pdfReadingFilter,
                       ),
                     ),
-                  ),
 
-                // Layer 1c: Image rasters beneath ink so users can annotate and
-                // highlight directly on top of screenshots, diagrams, and photos.
-                RepaintBoundary(
-                  child: PageImageRasterLayer(
-                    page: page,
-                    resolveImageFile: resolveImageFile,
-                  ),
-                ),
+                  // Layer 1b: Crisp pure-vector paper & template guides
+                  if (!page.hasPdf || page.template != PaperTemplate.blank)
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        size: pageSize,
+                        painter: PaperTemplatePainter(
+                          style: page.style,
+                          drawPaperFill: !page.hasPdf,
+                        ),
+                      ),
+                    ),
 
-                // Layer 2a: Cached committed highlighters (GPU raster cache +
-                // instant vector fallback)
-                RepaintBoundary(
-                  child: CustomPaint(
-                    size: pageSize,
-                    painter: CommittedInkPainter(
-                      controller: page.canvasController,
-                      isDarkBackground: effectiveDarkSurface,
-                      layer: CommittedInkLayer.highlightersOnly,
-                      zoomListenable: zoomNotifier,
-                      isViewportInteracting: isViewportInteracting,
-                      devicePixelRatio: devicePixelRatio,
-                      useRasterCache: true,
+                  // Layer 1c: Image rasters beneath ink so users can annotate and
+                  // highlight directly on top of screenshots, diagrams, and photos.
+                  RepaintBoundary(
+                    child: PageImageRasterLayer(
+                      page: page,
+                      resolveImageFile: resolveImageFile,
                     ),
                   ),
-                ),
 
-                // Layer 2a-live: Active highlighter glides immediately beneath
-                // committed pen strokes (zero visual jump on PointerUp)
-                RepaintBoundary(
-                  child: IgnorePointer(
+                  // Layer 2a: Cached committed highlighters (GPU raster cache +
+                  // instant vector fallback)
+                  RepaintBoundary(
                     child: CustomPaint(
                       size: pageSize,
-                      painter: ActiveHighlighterPainter(
+                      painter: CommittedInkPainter(
                         controller: page.canvasController,
                         isDarkBackground: effectiveDarkSurface,
+                        layer: CommittedInkLayer.highlightersOnly,
+                        zoomListenable: zoomNotifier,
+                        isViewportInteracting: isViewportInteracting,
+                        devicePixelRatio: devicePixelRatio,
+                        useRasterCache: true,
                       ),
                     ),
                   ),
-                ),
 
-                // Layer 2b: Cached committed pen & pencil strokes (GPU raster
-                // cache + instant vector fallback)
-                RepaintBoundary(
-                  child: CustomPaint(
-                    size: pageSize,
-                    painter: CommittedInkPainter(
-                      controller: page.canvasController,
-                      isDarkBackground: effectiveDarkSurface,
-                      layer: CommittedInkLayer.pensOnly,
-                      zoomListenable: zoomNotifier,
-                      isViewportInteracting: isViewportInteracting,
-                      devicePixelRatio: devicePixelRatio,
-                      useRasterCache: true,
+                  // Layer 2a-live: Active highlighter glides immediately beneath
+                  // committed pen strokes (zero visual jump on PointerUp)
+                  RepaintBoundary(
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        size: pageSize,
+                        painter: ActiveHighlighterPainter(
+                          controller: page.canvasController,
+                          isDarkBackground: effectiveDarkSurface,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ],
+
+                  // Layer 2b: Cached committed pen & pencil strokes (GPU raster
+                  // cache + instant vector fallback)
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      size: pageSize,
+                      painter: CommittedInkPainter(
+                        controller: page.canvasController,
+                        isDarkBackground: effectiveDarkSurface,
+                        layer: CommittedInkLayer.pensOnly,
+                        zoomListenable: zoomNotifier,
+                        isViewportInteracting: isViewportInteracting,
+                        devicePixelRatio: devicePixelRatio,
+                        useRasterCache: true,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
+          ),
+        ),
+
+        // Layer 2.4: Targeted page & object Semantics overlay (zero hot-path
+        // rebuilds). Placed BEFORE PageObjectsLayer so live TextField editing
+        // and selection toolbars in Layer 2.5 are never semantically occluded.
+        Positioned.fill(
+          child: PageSemanticsOverlay(
+            page: page,
+            pageIndex: pageIndex,
+            totalPages: totalPages,
+            pdfOutlineTitle: pdfOutlineTitle,
+            objectsInteractive: objectsInteractive,
+            selectedObjectId: selectedObjectId,
+            activeTextBindingNotifier: activeTextBindingNotifier,
+            onFollowInternalLink: onFollowInternalLink,
+            onToggleTape: (tape) => page.toggleStudyTapeRevealed(tape.id),
           ),
         ),
 
@@ -277,37 +304,40 @@ class PageCardLayers extends StatelessWidget {
 
         // Clipped Layer 3–3b: active ink/shape/lasso, SpaceCut, and Laser trail
         Positioned.fill(
-          child: IgnorePointer(
-            child: ClipRect(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _buildActiveOverlayLayer(
-                    pageSize,
-                    isDarkBackground: effectiveDarkSurface,
-                  ),
-                  RepaintBoundary(
-                    child: CustomPaint(
-                      size: pageSize,
-                      painter: SpaceCutOverlayPainter(
-                        controller: page.canvasController,
-                        isDarkBackground: page.isDarkBackground,
-                        zoomListenable: zoomNotifier,
-                        formatDeltaLabel:
-                            AppLocalizations.of(context)?.spaceCutDeltaLabel ??
-                            (delta) => '$delta pt',
+          child: ExcludeSemantics(
+            child: IgnorePointer(
+              child: ClipRect(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _buildActiveOverlayLayer(
+                      pageSize,
+                      isDarkBackground: effectiveDarkSurface,
+                    ),
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        size: pageSize,
+                        painter: SpaceCutOverlayPainter(
+                          controller: page.canvasController,
+                          isDarkBackground: page.isDarkBackground,
+                          zoomListenable: zoomNotifier,
+                          formatDeltaLabel:
+                              AppLocalizations.of(context)
+                                  ?.spaceCutDeltaLabel ??
+                              (delta) => '$delta pt',
+                        ),
                       ),
                     ),
-                  ),
-                  RepaintBoundary(
-                    child: CustomPaint(
-                      size: pageSize,
-                      painter: LaserOverlayPainter(
-                        controller: page.canvasController,
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        size: pageSize,
+                        painter: LaserOverlayPainter(
+                          controller: page.canvasController,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -836,14 +866,19 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
             ..strokeWidth = t.borderColorValue != null ? 1.2 : 1.0,
         );
         if (t.text.isNotEmpty) {
+          final maxW = math.max(8.0, rect.width - 12.0);
+          final dir = TextBoxRichStyleHelper.resolveTextDirection(t);
           final tp = TextPainter(
             text: TextBoxRichStyleHelper.buildRichTextSpan(
               t,
               isDarkBackground: isDarkBackground,
             ),
-            textDirection: TextDirection.ltr,
-            textAlign: TextBoxRichStyleHelper.flutterTextAlign(t.align),
-          )..layout(maxWidth: math.max(8.0, rect.width - 12.0));
+            textDirection: dir,
+            textAlign: TextBoxRichStyleHelper.resolveTextAlign(
+              t.align,
+              textDirection: dir,
+            ),
+          )..layout(minWidth: maxW, maxWidth: maxW);
           canvas.save();
           canvas.clipRRect(rrect);
           tp.paint(canvas, Offset(rect.left + 6.0, rect.top + 6.0));
@@ -860,6 +895,7 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
             ..strokeWidth = 1.5,
         );
         if (sn.text.isNotEmpty) {
+          final maxW = math.max(8.0, rect.width - 16.0);
           final tp = TextPainter(
             text: TextSpan(
               text: sn.text,
@@ -868,8 +904,8 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
                 fontSize: sn.fontSize,
               ),
             ),
-            textDirection: TextDirection.ltr,
-          )..layout(maxWidth: math.max(8.0, rect.width - 16.0));
+            textDirection: detectTextDirection(sn.text),
+          )..layout(minWidth: maxW, maxWidth: maxW);
           canvas.save();
           canvas.clipRect(rect);
           tp.paint(canvas, Offset(rect.left + 8.0, rect.top + 8.0));
@@ -965,6 +1001,7 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
             ..strokeWidth = 1.4,
         );
         if (link.label.isNotEmpty) {
+          final maxW = math.max(8.0, rect.width - 16.0);
           final tp = TextPainter(
             text: TextSpan(
               text: link.label,
@@ -974,9 +1011,9 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            textDirection: TextDirection.ltr,
+            textDirection: detectTextDirection(link.label),
             maxLines: 1,
-          )..layout(maxWidth: math.max(8.0, rect.width - 16.0));
+          )..layout(minWidth: maxW, maxWidth: maxW);
           canvas.save();
           canvas.clipRect(rect);
           tp.paint(

@@ -1907,5 +1907,162 @@
   "stylusProbeIgnorePrimaryTipHint": "Plain nib touch is ignored during learning so writing never triggers the side button.",
   "@stylusProbeIgnorePrimaryTipHint": {
     "description": "Helper hint explaining that normal stylus tip contact is filtered out during button learning."
+  },
+  "canvasSemanticsPage": "Page {pageNumber} of {totalPages}",
+  "@canvasSemanticsPage": {
+    "description": "Screen reader landmark label for a paginated notebook page on the editor canvas.",
+    "placeholders": {
+      "pageNumber": {
+        "type": "int"
+      },
+      "totalPages": {
+        "type": "int"
+      }
+    }
+  },
+  "canvasSemanticsPageWithTitle": "Page {pageNumber} of {totalPages} — {title}",
+  "@canvasSemanticsPageWithTitle": {
+    "description": "Screen reader landmark label for a paginated notebook page that also has a manual or PDF outline title.",
+    "placeholders": {
+      "pageNumber": {
+        "type": "int"
+      },
+      "totalPages": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "canvasSemanticsWhiteboard": "Infinite whiteboard",
+  "@canvasSemanticsWhiteboard": {
+    "description": "Screen reader landmark label for an infinite whiteboard canvas."
+  },
+  "canvasSemanticsWhiteboardWithTitle": "Infinite whiteboard — {title}",
+  "@canvasSemanticsWhiteboardWithTitle": {
+    "description": "Screen reader landmark label for an infinite whiteboard canvas with an outline title.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "canvasSemanticsTextBoxEmpty": "Empty text box",
+  "@canvasSemanticsTextBoxEmpty": {
+    "description": "Screen reader label for a text box page object that currently contains no text."
+  },
+  "canvasSemanticsStickyNote": "Sticky note: {text}",
+  "@canvasSemanticsStickyNote": {
+    "description": "Screen reader label for a sticky note page object including its text content.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "canvasSemanticsStickyNoteEmpty": "Empty sticky note",
+  "@canvasSemanticsStickyNoteEmpty": {
+    "description": "Screen reader label for a sticky note page object with no text."
+  },
+  "canvasSemanticsEquation": "Equation: {expression}",
+  "@canvasSemanticsEquation": {
+    "description": "Screen reader label for a LaTeX equation page object rendered as human-readable plain text.",
+    "placeholders": {
+      "expression": {
+        "type": "String"
+      }
+    }
+  },
+  "canvasSemanticsEquationEmpty": "Empty equation",
+  "@canvasSemanticsEquationEmpty": {
+    "description": "Screen reader label for an equation page object with empty LaTeX content."
+  },
+  "canvasSemanticsInternalLink": "Link: {label}, page {pageNumber}",
+  "@canvasSemanticsInternalLink": {
+    "description": "Screen reader label for an internal link object targeting a page in the same notebook.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "pageNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "canvasSemanticsInternalLinkDefault": "Link to page {pageNumber}",
+  "@canvasSemanticsInternalLinkDefault": {
+    "description": "Screen reader label for an unlabeled internal link targeting a page in the same notebook.",
+    "placeholders": {
+      "pageNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "canvasSemanticsInternalLinkCrossNotebook": "Link: {label}, {notebookTitle}, page {pageNumber}",
+  "@canvasSemanticsInternalLinkCrossNotebook": {
+    "description": "Screen reader label for an internal link object targeting a page in another notebook.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "notebookTitle": {
+        "type": "String"
+      },
+      "pageNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "canvasSemanticsInternalLinkCrossNotebookDefault": "Link to {notebookTitle}, page {pageNumber}",
+  "@canvasSemanticsInternalLinkCrossNotebookDefault": {
+    "description": "Screen reader label for an unlabeled internal link targeting a page in another notebook.",
+    "placeholders": {
+      "notebookTitle": {
+        "type": "String"
+      },
+      "pageNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "canvasSemanticsStudyTapeHidden": "Study tape hidden",
+  "@canvasSemanticsStudyTapeHidden": {
+    "description": "Screen reader label for an unlabeled study tape mask currently hiding underlying notes."
+  },
+  "canvasSemanticsStudyTapeHiddenWithLabel": "Study tape hidden: {label}",
+  "@canvasSemanticsStudyTapeHiddenWithLabel": {
+    "description": "Screen reader label for a labeled study tape mask currently hiding underlying notes.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "canvasSemanticsStudyTapeRevealed": "Study tape revealed",
+  "@canvasSemanticsStudyTapeRevealed": {
+    "description": "Screen reader label for an unlabeled study tape mask currently revealed."
+  },
+  "canvasSemanticsStudyTapeRevealedWithLabel": "Study tape revealed: {label}",
+  "@canvasSemanticsStudyTapeRevealedWithLabel": {
+    "description": "Screen reader label for a labeled study tape mask currently revealed.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "canvasSemanticsShape": "Shape: {shapeKind}",
+  "@canvasSemanticsShape": {
+    "description": "Screen reader label for a preset geometric shape page object.",
+    "placeholders": {
+      "shapeKind": {
+        "type": "String"
+      }
+    }
+  },
+  "canvasSemanticsImage": "Image",
+  "@canvasSemanticsImage": {
+    "description": "Screen reader label for an imported image page object on the canvas."
   }
 }

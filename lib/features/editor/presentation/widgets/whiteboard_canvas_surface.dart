@@ -19,6 +19,7 @@ import '../../state/viewport_controller.dart';
 import 'geometry_tool_overlay.dart';
 import 'page_objects/text/rich_text_editing_controller.dart';
 import 'page_objects_layer.dart';
+import 'page_semantics_overlay.dart';
 
 /// Infinite procedural vector whiteboard canvas surface with unbounded world
 /// coordinate hit-testing and strict `RepaintBoundary` layer isolation.
@@ -37,6 +38,7 @@ class WhiteboardCanvasSurface extends StatelessWidget {
     required this.objectsInteractive,
     required this.readOnlyMode,
     required this.resolveImageFile,
+    this.pdfOutlineTitle,
     this.activeToolMode,
     this.selectedObjectId,
     this.onSelectObject,
@@ -58,6 +60,7 @@ class WhiteboardCanvasSurface extends StatelessWidget {
   final bool objectsInteractive;
   final bool readOnlyMode;
   final Future<File?> Function(ImagePageObject img) resolveImageFile;
+  final String? pdfOutlineTitle;
   final EditorActiveMode? activeToolMode;
   final String? selectedObjectId;
   final ValueChanged<String?>? onSelectObject;
@@ -87,93 +90,84 @@ class WhiteboardCanvasSurface extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Layer 1: Infinite procedural vector whiteboard background
+          // Layers 1–2b: Purely visual high-frequency ink, rasters & grid.
           Positioned.fill(
-            child: RepaintBoundary(
-              child: CustomPaint(
-                painter: WhiteboardBackgroundPainter(
-                  viewport: viewport,
-                  style: activePage.style,
-                ),
-              ),
-            ),
-          ),
-
-          // Layer 1c: Image rasters beneath ink (unbounded world coords)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: RepaintBoundary(
-                child: ListenableBuilder(
-                  listenable: viewport,
-                  child: PageImageRasterLayer(
-                    page: activePage,
-                    resolveImageFile: resolveImageFile,
-                  ),
-                  builder: (context, child) => Transform(
-                    transform: viewport.transformMatrix,
-                    alignment: Alignment.topLeft,
-                    child: child,
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // Layer 2a: Committed highlighters (unbounded world coords)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: ViewportTransformPainter(
-                    viewport: viewport,
-                    child: CommittedInkPainter(
-                      controller: cc,
-                      isDarkBackground: activePage.isDarkBackground,
-                      layer: CommittedInkLayer.highlightersOnly,
-                      unbounded: true,
+            child: ExcludeSemantics(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      painter: WhiteboardBackgroundPainter(
+                        viewport: viewport,
+                        style: activePage.style,
+                      ),
                     ),
-                    childRepaint: committedRepaint,
                   ),
-                ),
-              ),
-            ),
-          ),
-
-          // Layer 2a-live: Active highlighter beneath committed pen strokes
-          Positioned.fill(
-            child: IgnorePointer(
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: ViewportTransformPainter(
-                    viewport: viewport,
-                    child: ActiveHighlighterPainter(
-                      controller: cc,
-                      isDarkBackground: activePage.isDarkBackground,
-                      unbounded: true,
+                  IgnorePointer(
+                    child: RepaintBoundary(
+                      child: ListenableBuilder(
+                        listenable: viewport,
+                        child: PageImageRasterLayer(
+                          page: activePage,
+                          resolveImageFile: resolveImageFile,
+                        ),
+                        builder: (context, child) => Transform(
+                          transform: viewport.transformMatrix,
+                          alignment: Alignment.topLeft,
+                          child: child,
+                        ),
+                      ),
                     ),
-                    childRepaint: cc.activeLayerListenable,
                   ),
-                ),
-              ),
-            ),
-          ),
-
-          // Layer 2b: Committed pen & pencil strokes (unbounded world coords)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: ViewportTransformPainter(
-                    viewport: viewport,
-                    child: CommittedInkPainter(
-                      controller: cc,
-                      isDarkBackground: activePage.isDarkBackground,
-                      layer: CommittedInkLayer.pensOnly,
-                      unbounded: true,
+                  IgnorePointer(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: ViewportTransformPainter(
+                          viewport: viewport,
+                          child: CommittedInkPainter(
+                            controller: cc,
+                            isDarkBackground: activePage.isDarkBackground,
+                            layer: CommittedInkLayer.highlightersOnly,
+                            unbounded: true,
+                          ),
+                          childRepaint: committedRepaint,
+                        ),
+                      ),
                     ),
-                    childRepaint: committedRepaint,
                   ),
-                ),
+                  IgnorePointer(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: ViewportTransformPainter(
+                          viewport: viewport,
+                          child: ActiveHighlighterPainter(
+                            controller: cc,
+                            isDarkBackground: activePage.isDarkBackground,
+                            unbounded: true,
+                          ),
+                          childRepaint: cc.activeLayerListenable,
+                        ),
+                      ),
+                    ),
+                  ),
+                  IgnorePointer(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: ViewportTransformPainter(
+                          viewport: viewport,
+                          child: CommittedInkPainter(
+                            controller: cc,
+                            isDarkBackground: activePage.isDarkBackground,
+                            layer: CommittedInkLayer.pensOnly,
+                            unbounded: true,
+                          ),
+                          childRepaint: committedRepaint,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -190,6 +184,20 @@ class WhiteboardCanvasSurface extends StatelessWidget {
                   clipBehavior: Clip.none,
                   fit: StackFit.expand,
                   children: [
+                    Positioned.fill(
+                      child: PageSemanticsOverlay(
+                        page: activePage,
+                        pageIndex: activeSlot.index,
+                        totalPages: notebook.pageCount,
+                        pdfOutlineTitle: pdfOutlineTitle,
+                        objectsInteractive: objectsInteractive,
+                        selectedObjectId: selectedObjectId,
+                        activeTextBindingNotifier: activeTextBindingNotifier,
+                        onFollowInternalLink: onFollowInternalLink,
+                        onToggleTape: (tape) =>
+                            activePage.toggleStudyTapeRevealed(tape.id),
+                      ),
+                    ),
                     _UnboundedHitTestBox(
                       isRepaintBoundary: true,
                       child: PageObjectsLayer(
@@ -275,57 +283,53 @@ class WhiteboardCanvasSurface extends StatelessWidget {
             ),
           ),
 
-          // Layer 3: Active stroke / shape / eraser / lasso overlay
+          // Layers 3–3b: Purely visual active ink, SpaceCut, and Laser trail.
           Positioned.fill(
-            child: IgnorePointer(
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: ViewportTransformPainter(
-                    viewport: viewport,
-                    child: ActiveOverlayPainter(
-                      controller: cc,
-                      isDarkBackground: activePage.isDarkBackground,
-                      includeHighlighter: false,
+            child: ExcludeSemantics(
+              child: IgnorePointer(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        painter: ViewportTransformPainter(
+                          viewport: viewport,
+                          child: ActiveOverlayPainter(
+                            controller: cc,
+                            isDarkBackground: activePage.isDarkBackground,
+                            includeHighlighter: false,
+                          ),
+                          childRepaint: cc.activeLayerListenable,
+                        ),
+                      ),
                     ),
-                    childRepaint: cc.activeLayerListenable,
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // Layer 3a: Live SpaceCut drag overlay
-          Positioned.fill(
-            child: IgnorePointer(
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: ViewportTransformPainter(
-                    viewport: viewport,
-                    child: SpaceCutOverlayPainter(
-                      controller: cc,
-                      isDarkBackground: activePage.isDarkBackground,
-                      readZoom: () => zoomNotifier.value,
-                      formatDeltaLabel:
-                          AppLocalizations.of(context)?.spaceCutDeltaLabel ??
-                          (delta) => '$delta pt',
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        painter: ViewportTransformPainter(
+                          viewport: viewport,
+                          child: SpaceCutOverlayPainter(
+                            controller: cc,
+                            isDarkBackground: activePage.isDarkBackground,
+                            readZoom: () => zoomNotifier.value,
+                            formatDeltaLabel:
+                                AppLocalizations.of(context)
+                                    ?.spaceCutDeltaLabel ??
+                                (delta) => '$delta pt',
+                          ),
+                          childRepaint: cc.spaceCutPreview,
+                        ),
+                      ),
                     ),
-                    childRepaint: cc.spaceCutPreview,
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // Layer 3b: Lightweight fading red Laser Pointer trail
-          Positioned.fill(
-            child: IgnorePointer(
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: ViewportTransformPainter(
-                    viewport: viewport,
-                    child: LaserOverlayPainter(controller: cc),
-                    childRepaint: cc.laserLayerListenable,
-                  ),
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        painter: ViewportTransformPainter(
+                          viewport: viewport,
+                          child: LaserOverlayPainter(controller: cc),
+                          childRepaint: cc.laserLayerListenable,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

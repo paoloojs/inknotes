@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../core/document_model/document_model.dart';
+import '../../../../../../core/text/bidi_text_utils.dart';
 import '../../../../../../core/widgets/text_box_rich_style_helper.dart';
 import '../../../../domain/page_model.dart';
 import 'text_box_smart_lists.dart';
@@ -27,6 +28,10 @@ final class RichTextEditingController extends TextEditingController {
   TextStyleSpan? pendingTypingStyle;
 
   TextPageObject get model => _model;
+
+  /// Resolved BiDi text direction for the live text currently in this
+  /// controller.
+  TextDirection get resolvedTextDirection => detectTextDirection(text);
 
   /// Synchronizes the controller with an external [model] update (such as
   /// formatting toolbar buttons or Undo/Redo) without losing selection or

@@ -424,10 +424,14 @@ class ToolHoverCursorOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Positioned.fill(
-      child: IgnorePointer(
-        child: RepaintBoundary(
-          child: CustomPaint(
-            painter: ToolHoverCursorPainter(cursorListenable: cursorListenable),
+      child: ExcludeSemantics(
+        child: IgnorePointer(
+          child: RepaintBoundary(
+            child: CustomPaint(
+              painter: ToolHoverCursorPainter(
+                cursorListenable: cursorListenable,
+              ),
+            ),
           ),
         ),
       ),

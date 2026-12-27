@@ -24,6 +24,7 @@ import 'page_card_layers.dart';
 import 'page_objects/page_object_handle_geometry.dart';
 import 'page_objects/text/canvas_text_toolbar_overlay.dart';
 import 'page_objects/text/rich_text_editing_controller.dart';
+import 'page_semantics_overlay.dart';
 import 'whiteboard_canvas_surface.dart';
 import 'zoombox_overlay.dart';
 
@@ -364,6 +365,12 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
             ),
             PageCardLayers(
               page: page,
+              pageIndex: slot.index,
+              totalPages: _notebook.pageCount,
+              pdfOutlineTitle: PageSemanticsOverlay.resolvePdfOutlineTitle(
+                _notebook,
+                slot.index,
+              ),
               pdfKeyPrefix: 'pdf_',
               zoomNotifier: widget.zoomNotifier,
               devicePixelRatio: _lastDevicePixelRatio,
@@ -455,141 +462,144 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
         !toolState.readOnlyMode &&
         (toolState.activeMode.isObjectTool || widget.selectedObjectId != null);
 
-    return ExcludeSemantics(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final size = constraints.biggest;
-          final scrollDir = toolState.scrollDirection;
-          final navRev = _notebook.navigationRevision;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.biggest;
+        final scrollDir = toolState.scrollDirection;
+        final navRev = _notebook.navigationRevision;
 
-          _viewport.updateViewportSize(size, notify: false);
-          _viewport.updateLayout(_notebook.pages, scrollDir, notify: false);
+        _viewport.updateViewportSize(size, notify: false);
+        _viewport.updateLayout(_notebook.pages, scrollDir, notify: false);
 
-          if (!_initializedViewport && size.width > 0 && size.height > 0) {
-            _initializedViewport = true;
-            _lastHandledNavRevision = navRev;
-            _lastScrollDirection = scrollDir;
+        if (!_initializedViewport && size.width > 0 && size.height > 0) {
+          _initializedViewport = true;
+          _lastHandledNavRevision = navRev;
+          _lastScrollDirection = scrollDir;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _notebook.hasPages) {
+              if (_notebook.isWhiteboard) {
+                fitToContent(animate: false);
+              } else {
+                _viewport.fitPageToViewport(
+                  _notebook.currentPageIndex,
+                  ignoreLock: true,
+                );
+              }
+            }
+          });
+        } else if (_initializedViewport &&
+            (navRev != _lastHandledNavRevision ||
+                _lastScrollDirection != scrollDir)) {
+          _lastHandledNavRevision = navRev;
+          _lastScrollDirection = scrollDir;
+          if (!_notebook.isWhiteboard) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted && _notebook.hasPages) {
-                if (_notebook.isWhiteboard) {
-                  fitToContent(animate: false);
-                } else {
-                  _viewport.fitPageToViewport(
-                    _notebook.currentPageIndex,
-                    ignoreLock: true,
-                  );
-                }
+                _viewport.scrollToPageIndex(_notebook.currentPageIndex);
               }
             });
-          } else if (_initializedViewport &&
-              (navRev != _lastHandledNavRevision ||
-                  _lastScrollDirection != scrollDir)) {
-            _lastHandledNavRevision = navRev;
-            _lastScrollDirection = scrollDir;
-            if (!_notebook.isWhiteboard) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _notebook.hasPages) {
-                  _viewport.scrollToPageIndex(_notebook.currentPageIndex);
-                }
-              });
-            }
           }
+        }
 
-          final layout = _viewport.layout;
-          final activeIndex = _notebook.hasPages && layout.slots.isNotEmpty
-              ? _notebook.currentPageIndex.clamp(0, layout.slots.length - 1)
-              : 0;
-          final activeSlot = layout.slots.isNotEmpty
-              ? layout.slots[activeIndex]
-              : null;
-          final activePage = activeSlot?.page;
+        final layout = _viewport.layout;
+        final activeIndex = _notebook.hasPages && layout.slots.isNotEmpty
+            ? _notebook.currentPageIndex.clamp(0, layout.slots.length - 1)
+            : 0;
+        final activeSlot = layout.slots.isNotEmpty
+            ? layout.slots[activeIndex]
+            : null;
+        final activePage = activeSlot?.page;
 
-          final Widget canvasSurface;
-          if (_notebook.isWhiteboard &&
-              activeSlot != null &&
-              activePage != null) {
-            canvasSurface = WhiteboardCanvasSurface(
-              notebook: _notebook,
-              viewport: _viewport,
-              inputRouter: _inputRouter,
-              zoomNotifier: widget.zoomNotifier,
-              activeSlot: activeSlot,
-              activePage: activePage,
-              objectsInteractive: objectsInteractive,
-              activeToolMode: toolState.activeMode,
-              readOnlyMode: toolState.readOnlyMode,
-              resolveImageFile: widget.resolveImageFile,
-              selectedObjectId: widget.selectedObjectId,
-              onSelectObject: widget.onSelectObject,
-              onEditEquation: widget.onEditEquation,
-              onFollowInternalLink: widget.onFollowInternalLink,
-              onEditInternalLink: widget.onEditInternalLink,
-              onSaveObjectAsElement: widget.onSaveObjectAsElement,
-              onInsertInternalLink: widget.onInsertInternalLink,
-              activeTextBindingNotifier: _activeTextBinding,
-              showTextFloatingToolbar: false,
-            );
-          } else {
-            // Culled page stack rebuilds ONLY when layout changes or pan/zoom
-            // crosses a culling bucket (NOT on every 60/120Hz transform frame).
-            final stripContent = Align(
-              alignment: Alignment.topLeft,
-              child: SizedBox(
-                width: math.max(1.0, layout.stripSize.width),
-                height: math.max(1.0, layout.stripSize.height),
-                child: ListenableBuilder(
-                  listenable: _cullingVersion,
-                  builder: (context, _) {
-                    final visibleSlots = _viewport.visibleSlots(
-                      activeIndex: activeIndex,
-                      activeGesturePageId:
-                          _inputRouter.activeGesturePageId.value,
-                    );
-                    _lastRenderedSlotIds = <String>{
-                      for (final slot in visibleSlots) slot.page.id,
-                    };
-                    return UnboundedObjectsStack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        for (final slot in visibleSlots)
-                          Positioned.fromRect(
-                            rect: slot.rect,
-                            child: _buildPageCard(
-                              slot,
-                              isActive: slot.index == activeIndex,
-                              objectsInteractive: objectsInteractive,
-                              activeToolMode: toolState.activeMode,
-                              readOnlyMode: toolState.readOnlyMode,
-                              pdfReadingFilter: toolState.pdfReadingFilter,
-                            ),
+        final Widget canvasSurface;
+        if (_notebook.isWhiteboard &&
+            activeSlot != null &&
+            activePage != null) {
+          canvasSurface = WhiteboardCanvasSurface(
+            notebook: _notebook,
+            viewport: _viewport,
+            inputRouter: _inputRouter,
+            zoomNotifier: widget.zoomNotifier,
+            activeSlot: activeSlot,
+            activePage: activePage,
+            pdfOutlineTitle: PageSemanticsOverlay.resolvePdfOutlineTitle(
+              _notebook,
+              activeSlot.index,
+            ),
+            objectsInteractive: objectsInteractive,
+            activeToolMode: toolState.activeMode,
+            readOnlyMode: toolState.readOnlyMode,
+            resolveImageFile: widget.resolveImageFile,
+            selectedObjectId: widget.selectedObjectId,
+            onSelectObject: widget.onSelectObject,
+            onEditEquation: widget.onEditEquation,
+            onFollowInternalLink: widget.onFollowInternalLink,
+            onEditInternalLink: widget.onEditInternalLink,
+            onSaveObjectAsElement: widget.onSaveObjectAsElement,
+            onInsertInternalLink: widget.onInsertInternalLink,
+            activeTextBindingNotifier: _activeTextBinding,
+            showTextFloatingToolbar: false,
+          );
+        } else {
+          // Culled page stack rebuilds ONLY when layout changes or pan/zoom
+          // crosses a culling bucket (NOT on every 60/120Hz transform frame).
+          final stripContent = Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: math.max(1.0, layout.stripSize.width),
+              height: math.max(1.0, layout.stripSize.height),
+              child: ListenableBuilder(
+                listenable: _cullingVersion,
+                builder: (context, _) {
+                  final visibleSlots = _viewport.visibleSlots(
+                    activeIndex: activeIndex,
+                    activeGesturePageId: _inputRouter.activeGesturePageId.value,
+                  );
+                  _lastRenderedSlotIds = <String>{
+                    for (final slot in visibleSlots) slot.page.id,
+                  };
+                  return UnboundedObjectsStack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      for (final slot in visibleSlots)
+                        Positioned.fromRect(
+                          rect: slot.rect,
+                          child: _buildPageCard(
+                            slot,
+                            isActive: slot.index == activeIndex,
+                            objectsInteractive: objectsInteractive,
+                            activeToolMode: toolState.activeMode,
+                            readOnlyMode: toolState.readOnlyMode,
+                            pdfReadingFilter: toolState.pdfReadingFilter,
                           ),
-                      ],
-                    );
-                  },
-                ),
+                        ),
+                    ],
+                  );
+                },
               ),
-            );
+            ),
+          );
 
-            canvasSurface = Container(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              child: ClipRect(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ListenableBuilder(
-                      listenable: _viewport,
-                      child: stripContent,
-                      builder: (context, child) => Transform(
-                        transform: _viewport.transformMatrix,
-                        alignment: Alignment.topLeft,
-                        child: child,
-                      ),
+          canvasSurface = Container(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: ClipRect(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ListenableBuilder(
+                    listenable: _viewport,
+                    child: stripContent,
+                    builder: (context, child) => Transform(
+                      transform: _viewport.transformMatrix,
+                      alignment: Alignment.topLeft,
+                      child: child,
                     ),
-                    ValueListenableBuilder<bool>(
-                      valueListenable: _crossPageLasso.isActive,
-                      builder: (context, isActive, _) {
-                        if (!isActive) return const SizedBox.shrink();
-                        return IgnorePointer(
+                  ),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _crossPageLasso.isActive,
+                    builder: (context, isActive, _) {
+                      if (!isActive) return const SizedBox.shrink();
+                      return ExcludeSemantics(
+                        child: IgnorePointer(
                           child: RepaintBoundary(
                             child: CustomPaint(
                               key: const Key('cross_page_lasso_overlay'),
@@ -603,153 +613,152 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                               ),
                             ),
                           ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: _inputRouter.isMousePanning,
-                  builder: (context, isMousePanning, child) => MouseRegion(
-                    cursor: editorCanvasCursorFor(
-                      toolState,
-                      isMousePanning: isMousePanning,
-                    ),
-                    onExit: (_) => _inputRouter.clearHoverCursor(),
-                    child: child,
-                  ),
-                  child: Listener(
-                    behavior: HitTestBehavior.opaque,
-                    onPointerHover: _inputRouter.handlePointerHover,
-                    onPointerDown: _handlePointerDown,
-                    onPointerMove: _handlePointerMove,
-                    onPointerUp: _handlePointerUp,
-                    onPointerCancel: _handlePointerCancel,
-                    onPointerSignal: _inputRouter.handlePointerSignal,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        canvasSurface,
-                        ToolHoverCursorOverlay(
-                          key: const Key('canvas_tool_hover_cursor'),
-                          cursorListenable: _inputRouter.toolHoverListenable,
                         ),
-                      ],
-                    ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _inputRouter.isMousePanning,
+                builder: (context, isMousePanning, child) => MouseRegion(
+                  cursor: editorCanvasCursorFor(
+                    toolState,
+                    isMousePanning: isMousePanning,
+                  ),
+                  onExit: (_) => _inputRouter.clearHoverCursor(),
+                  child: child,
+                ),
+                child: Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerHover: _inputRouter.handlePointerHover,
+                  onPointerDown: _handlePointerDown,
+                  onPointerMove: _handlePointerMove,
+                  onPointerUp: _handlePointerUp,
+                  onPointerCancel: _handlePointerCancel,
+                  onPointerSignal: _inputRouter.handlePointerSignal,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      canvasSurface,
+                      ToolHoverCursorOverlay(
+                        key: const Key('canvas_tool_hover_cursor'),
+                        cursorListenable: _inputRouter.toolHoverListenable,
+                      ),
+                    ],
                   ),
                 ),
               ),
+            ),
 
-              if (activeSlot != null && activePage != null)
-                CanvasLassoToolbarOverlay(
-                  notebook: _notebook,
-                  viewport: _viewport,
-                  activeSlot: activeSlot,
-                  activePage: activePage,
-                  viewportSize: size,
-                  onLassoScreenshot: widget.onLassoScreenshot,
-                  onLassoCopied: widget.onLassoCopied,
-                  onLassoCut: widget.onLassoCut,
-                  onLassoSaveToElements: widget.onLassoSaveToElements,
-                  onEditEquation: widget.onEditEquation,
-                  onFollowInternalLink: widget.onFollowInternalLink,
-                  onEditInternalLink: widget.onEditInternalLink,
-                ),
+            if (activeSlot != null && activePage != null)
+              CanvasLassoToolbarOverlay(
+                notebook: _notebook,
+                viewport: _viewport,
+                activeSlot: activeSlot,
+                activePage: activePage,
+                viewportSize: size,
+                onLassoScreenshot: widget.onLassoScreenshot,
+                onLassoCopied: widget.onLassoCopied,
+                onLassoCut: widget.onLassoCut,
+                onLassoSaveToElements: widget.onLassoSaveToElements,
+                onEditEquation: widget.onEditEquation,
+                onFollowInternalLink: widget.onFollowInternalLink,
+                onEditInternalLink: widget.onEditInternalLink,
+              ),
 
-              if (widget.selectedObjectId != null && layout.slots.isNotEmpty)
-                Builder(
-                  builder: (_) {
-                    final selId = widget.selectedObjectId!;
-                    PageSlot? textSlot;
-                    if (activeSlot != null &&
-                        activeSlot.page.objectById(selId) is TextPageObject) {
-                      textSlot = activeSlot;
-                    } else {
-                      for (final s in layout.slots) {
-                        if (s.page.objectById(selId) is TextPageObject) {
-                          textSlot = s;
-                          break;
-                        }
+            if (widget.selectedObjectId != null && layout.slots.isNotEmpty)
+              Builder(
+                builder: (_) {
+                  final selId = widget.selectedObjectId!;
+                  PageSlot? textSlot;
+                  if (activeSlot != null &&
+                      activeSlot.page.objectById(selId) is TextPageObject) {
+                    textSlot = activeSlot;
+                  } else {
+                    for (final s in layout.slots) {
+                      if (s.page.objectById(selId) is TextPageObject) {
+                        textSlot = s;
+                        break;
                       }
                     }
-                    if (textSlot == null) return const SizedBox.shrink();
-                    final slot = textSlot;
-                    return CanvasTextToolbarOverlay(
-                      page: slot.page,
-                      selectedObjectId: selId,
-                      readOnlyMode: toolState.readOnlyMode,
-                      viewportSize: size,
-                      transformListenable: _viewport,
-                      pageRectToViewport: (r) => _viewport.pageRectToViewport(
-                        Rect2D(r.left, r.top, r.right, r.bottom),
-                        slot,
-                      ),
-                      activeBindingListenable: _activeTextBinding,
-                      onSelectObject: (id) => widget.onSelectObject?.call(id),
-                      onClaimPointer: (pointerId) => _inputRouter
-                          .claimObjectPointer(pointerId, pageIndex: slot.index),
-                      onInsertInternalLink: widget.onInsertInternalLink,
-                      onSaveObjectAsElement: widget.onSaveObjectAsElement,
-                      onShowMessage: widget.onShowMessage,
-                    );
-                  },
-                ),
+                  }
+                  if (textSlot == null) return const SizedBox.shrink();
+                  final slot = textSlot;
+                  return CanvasTextToolbarOverlay(
+                    page: slot.page,
+                    selectedObjectId: selId,
+                    readOnlyMode: toolState.readOnlyMode,
+                    viewportSize: size,
+                    transformListenable: _viewport,
+                    pageRectToViewport: (r) => _viewport.pageRectToViewport(
+                      Rect2D(r.left, r.top, r.right, r.bottom),
+                      slot,
+                    ),
+                    activeBindingListenable: _activeTextBinding,
+                    onSelectObject: (id) => widget.onSelectObject?.call(id),
+                    onClaimPointer: (pointerId) => _inputRouter
+                        .claimObjectPointer(pointerId, pageIndex: slot.index),
+                    onInsertInternalLink: widget.onInsertInternalLink,
+                    onSaveObjectAsElement: widget.onSaveObjectAsElement,
+                    onShowMessage: widget.onShowMessage,
+                  );
+                },
+              ),
 
-              // Interactive Polyline draft floating action pill (zero setState()).
-              if (activePage != null)
-                ValueListenableBuilder<bool>(
-                  valueListenable: activePage
-                      .canvasController
-                      .polylineDraft
-                      .activeListenable,
-                  builder: (context, isDraftActive, _) {
-                    if (!isDraftActive) return const SizedBox.shrink();
-                    final draft = activePage.canvasController.polylineDraft;
-                    return ValueListenableBuilder<int>(
-                      valueListenable: draft.vertexCountListenable,
-                      builder: (context, count, _) => PolylineDraftPillOverlay(
-                        vertexCount: count,
-                        onUndoVertex: draft.undoLastVertex,
-                        onCloseLoop: () {
-                          _inputRouter.ensureShapeCallbackBound(activePage);
-                          draft.confirm(forceClosed: true);
-                        },
-                        onConfirm: () {
-                          _inputRouter.ensureShapeCallbackBound(activePage);
-                          draft.confirm();
-                        },
-                        onCancel: draft.cancel,
-                      ),
-                    );
-                  },
-                ),
+            // Interactive Polyline draft floating action pill (zero setState()).
+            if (activePage != null)
+              ValueListenableBuilder<bool>(
+                valueListenable:
+                    activePage.canvasController.polylineDraft.activeListenable,
+                builder: (context, isDraftActive, _) {
+                  if (!isDraftActive) return const SizedBox.shrink();
+                  final draft = activePage.canvasController.polylineDraft;
+                  return ValueListenableBuilder<int>(
+                    valueListenable: draft.vertexCountListenable,
+                    builder: (context, count, _) => PolylineDraftPillOverlay(
+                      vertexCount: count,
+                      onUndoVertex: draft.undoLastVertex,
+                      onCloseLoop: () {
+                        _inputRouter.ensureShapeCallbackBound(activePage);
+                        draft.confirm(forceClosed: true);
+                      },
+                      onConfirm: () {
+                        _inputRouter.ensureShapeCallbackBound(activePage);
+                        draft.confirm();
+                      },
+                      onCancel: draft.cancel,
+                    ),
+                  );
+                },
+              ),
 
-              // 4-edge directional "Back to page" pill when the active page
-              // moves > 40px outside the viewport (up / down / left / right).
-              // Hidden on infinite whiteboards (where Fit-to-Content / Minimap
-              // provide spatial navigation instead).
-              if (!_notebook.isWhiteboard)
-                ValueListenableBuilder<OffscreenDirection?>(
-                  valueListenable: _viewport.offscreenDirection,
-                  builder: (context, dir, _) {
-                    if (dir == null) return const SizedBox.shrink();
-                    return BackToPagePillOverlay(
-                      direction: dir,
-                      onTap: animateBackToActivePage,
-                    );
-                  },
-                ),
-            ],
-          );
-        },
-      ),
+            // 4-edge directional "Back to page" pill when the active page
+            // moves > 40px outside the viewport (up / down / left / right).
+            // Hidden on infinite whiteboards (where Fit-to-Content / Minimap
+            // provide spatial navigation instead).
+            if (!_notebook.isWhiteboard)
+              ValueListenableBuilder<OffscreenDirection?>(
+                valueListenable: _viewport.offscreenDirection,
+                builder: (context, dir, _) {
+                  if (dir == null) return const SizedBox.shrink();
+                  return BackToPagePillOverlay(
+                    direction: dir,
+                    onTap: animateBackToActivePage,
+                  );
+                },
+              ),
+          ],
+        );
+      },
     );
   }
 }

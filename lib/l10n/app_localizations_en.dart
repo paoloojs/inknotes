@@ -3018,4 +3018,96 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get stylusProbeIgnorePrimaryTipHint =>
       'Plain nib touch is ignored during learning so writing never triggers the side button.';
+
+  @override
+  String canvasSemanticsPage(int pageNumber, int totalPages) {
+    return 'Page $pageNumber of $totalPages';
+  }
+
+  @override
+  String canvasSemanticsPageWithTitle(
+    int pageNumber,
+    int totalPages,
+    String title,
+  ) {
+    return 'Page $pageNumber of $totalPages — $title';
+  }
+
+  @override
+  String get canvasSemanticsWhiteboard => 'Infinite whiteboard';
+
+  @override
+  String canvasSemanticsWhiteboardWithTitle(String title) {
+    return 'Infinite whiteboard — $title';
+  }
+
+  @override
+  String get canvasSemanticsTextBoxEmpty => 'Empty text box';
+
+  @override
+  String canvasSemanticsStickyNote(String text) {
+    return 'Sticky note: $text';
+  }
+
+  @override
+  String get canvasSemanticsStickyNoteEmpty => 'Empty sticky note';
+
+  @override
+  String canvasSemanticsEquation(String expression) {
+    return 'Equation: $expression';
+  }
+
+  @override
+  String get canvasSemanticsEquationEmpty => 'Empty equation';
+
+  @override
+  String canvasSemanticsInternalLink(String label, int pageNumber) {
+    return 'Link: $label, page $pageNumber';
+  }
+
+  @override
+  String canvasSemanticsInternalLinkDefault(int pageNumber) {
+    return 'Link to page $pageNumber';
+  }
+
+  @override
+  String canvasSemanticsInternalLinkCrossNotebook(
+    String label,
+    String notebookTitle,
+    int pageNumber,
+  ) {
+    return 'Link: $label, $notebookTitle, page $pageNumber';
+  }
+
+  @override
+  String canvasSemanticsInternalLinkCrossNotebookDefault(
+    String notebookTitle,
+    int pageNumber,
+  ) {
+    return 'Link to $notebookTitle, page $pageNumber';
+  }
+
+  @override
+  String get canvasSemanticsStudyTapeHidden => 'Study tape hidden';
+
+  @override
+  String canvasSemanticsStudyTapeHiddenWithLabel(String label) {
+    return 'Study tape hidden: $label';
+  }
+
+  @override
+  String get canvasSemanticsStudyTapeRevealed => 'Study tape revealed';
+
+  @override
+  String canvasSemanticsStudyTapeRevealedWithLabel(String label) {
+    return 'Study tape revealed: $label';
+  }
+
+  @override
+  String canvasSemanticsShape(String shapeKind) {
+    return 'Shape: $shapeKind';
+  }
+
+  @override
+  String get canvasSemanticsImage => 'Image';
 }

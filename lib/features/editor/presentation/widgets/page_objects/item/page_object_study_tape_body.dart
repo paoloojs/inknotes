@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../../core/text/bidi_text_utils.dart';
 import '../../../../domain/page_objects.dart';
 
 /// Renders a [TapePageObject] study-masking band in either its opaque hatched
@@ -51,6 +52,7 @@ class PageObjectStudyTapeBody extends StatelessWidget {
                         labelText,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        textDirection: detectTextDirection(labelText),
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,

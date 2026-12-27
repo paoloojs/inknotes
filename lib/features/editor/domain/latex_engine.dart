@@ -51,4 +51,11 @@ abstract final class LatexEngine {
     if (latex.trim().isEmpty) return '';
     return LatexPlainTextFormatter.format(parse(latex));
   }
+
+  /// Flattens [latex] into screen-reader-friendly plain text without residual
+  /// raw backslashes. Never throws on malformed input.
+  static String toReadablePlainText(String latex) {
+    if (latex.trim().isEmpty) return '';
+    return LatexPlainTextFormatter.formatForSemantics(parse(latex));
+  }
 }
