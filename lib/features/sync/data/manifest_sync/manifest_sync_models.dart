@@ -200,6 +200,10 @@ final class SyncReport {
     required this.errors,
     this.warnings = const <SyncWarning>[],
     this.cancelled = false,
+    this.uploadedElements = 0,
+    this.downloadedElements = 0,
+    this.deletedElements = 0,
+    this.elementConflictsCreated = 0,
     required this.completedAt,
   });
 
@@ -212,6 +216,10 @@ final class SyncReport {
   final List<String> errors;
   final List<SyncWarning> warnings;
   final bool cancelled;
+  final int uploadedElements;
+  final int downloadedElements;
+  final int deletedElements;
+  final int elementConflictsCreated;
   final DateTime completedAt;
 
   bool get hasErrors => errors.isNotEmpty;

@@ -7,9 +7,11 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import '../../elements/data/elements_repository.dart';
 import '../../library/data/library_repository.dart';
 import '../../library/data/page_storage_service.dart';
 import '../domain/inkpack_import_models.dart';
+import 'elements_inkpack_codec.dart';
 import 'inkpack/inkpack_archive_encoder.dart';
 import 'inkpack/inkpack_export_collector.dart';
 import 'inkpack/inkpack_manifest_validator.dart';
@@ -41,9 +43,14 @@ final class InkpackService {
   InkpackService({
     required this._repository,
     required this._storage,
+    ElementsRepository? elementsRepository,
+    this.onElementsMutated,
     Uuid? uuid,
     this._tempBaseDir,
-  }) : _uuid = uuid ?? const Uuid();
+  }) : _elementsRepository =
+           elementsRepository ??
+           ElementsRepository(directories: _storage.directories),
+       _uuid = uuid ?? const Uuid();
 
   static const int formatVersion = InkpackFormatConstants.formatVersion;
   static const int defaultMaxDecompressedBytes =
@@ -51,12 +58,15 @@ final class InkpackService {
 
   final LibraryRepository _repository;
   final PageStorageService _storage;
+  final ElementsRepository _elementsRepository;
+  final void Function()? onElementsMutated;
   final Uuid _uuid;
   final Directory? _tempBaseDir;
 
   late final InkpackExportCollector _exportCollector = InkpackExportCollector(
     repository: _repository,
     storage: _storage,
+    elementsRepository: _elementsRepository,
   );
   late final InkpackImportCommitter _committer = InkpackImportCommitter(
     repository: _repository,
@@ -159,6 +169,7 @@ final class InkpackService {
         notebookCount: plan.notebooks.length,
         totalPagesCount: totalPagesCount,
         collisions: List<InkpackCollisionEntry>.unmodifiable(collisions),
+        elementsCount: plan.elements.length,
       );
     } finally {
       await InkpackFileIo.deleteDirectorySafely(stagingDir);
@@ -197,11 +208,25 @@ final class InkpackService {
       final plan = await Isolate.run(
         () => runInkpackImportValidationIsolate(request),
       );
-      return await _committer.commit(
+      final notebookResult = await _committer.commit(
         plan,
         collisionPolicy: collisionPolicy,
         collisionPoliciesByNotebookId: collisionPoliciesByNotebookId,
         onStageForTesting: onCommitStageForTesting,
+      );
+      final elementsResult = await ElementsInkpackCodec.commitStagedElements(
+        elementsRepository: _elementsRepository,
+        stagedElements: plan.elements,
+      );
+      if (elementsResult.mutatedLocalLibrary) {
+        onElementsMutated?.call();
+      }
+      return notebookResult.withElementsSummary(
+        importedElementsCount:
+            elementsResult.importedCount +
+            elementsResult.updatedCount +
+            elementsResult.conflictCopiesCount,
+        skippedElementsCount: elementsResult.skippedCount,
       );
     } finally {
       await InkpackFileIo.deleteDirectorySafely(stagingDir);
@@ -277,6 +302,7 @@ final class InkpackService {
       outputTempPath: tempFile.path,
       folders: spec.folders,
       notebooks: spec.notebooks,
+      elements: spec.elements,
     );
 
     try {
@@ -295,6 +321,7 @@ final class InkpackService {
         pageCount: summary.pageCount,
         assetCount: summary.assetCount,
         totalBytes: summary.totalBytes,
+        elementsCount: summary.elementsCount,
       );
     } finally {
       await InkpackFileIo.deleteFileSafely(tempFile);
@@ -316,6 +343,7 @@ final class InkpackService {
         outputTempPath: tempArchivePath,
         folders: spec.folders,
         notebooks: spec.notebooks,
+        elements: spec.elements,
       );
       await Isolate.run(() => runInkpackExportIsolate(request));
       try {

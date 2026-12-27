@@ -12,6 +12,7 @@ import '../../../core/ink_engine/ink_engine.dart';
 import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../domain/reusable_element.dart';
+import 'elements_tombstone_store.dart';
 
 /// Offline-first, atomic local storage repository for [ReusableElement]s under
 /// `<rootDir>/elements/`.
@@ -21,7 +22,11 @@ import '../domain/reusable_element.dart';
 /// - `<id>.ink` (`INK1` binary strokes payload; omitted/deleted when empty)
 /// - `<id>.objects.json` (`PageObject` JSON payload; omitted/deleted when empty)
 final class ElementsRepository {
-  ElementsRepository({required this._directories});
+  ElementsRepository({
+    required this._directories,
+    ElementsTombstoneStore? tombstoneStore,
+  }) : _tombstoneStore =
+           tombstoneStore ?? ElementsTombstoneStore(directories: _directories);
 
   static const int indexFormatVersion = 1;
   static const String _elementsFolderName = 'elements';
@@ -29,7 +34,12 @@ final class ElementsRepository {
   static const List<int> _inkMagic = <int>[0x49, 0x4E, 0x4B, 0x31]; // "INK1"
 
   final AppDirectories _directories;
-  Future<void> _writeLock = Future<void>.value();
+  final ElementsTombstoneStore _tombstoneStore;
+  Future<void>? _writeLock;
+
+  /// Local deletion tombstone store synchronized with `deleteElement` /
+  /// `saveElement`.
+  ElementsTombstoneStore get tombstoneStore => _tombstoneStore;
 
   /// Returns `true` when [id] is a safe single-segment filename identifier
   /// free of path traversal or separator characters.
@@ -93,8 +103,14 @@ final class ElementsRepository {
 
   /// Atomically persists [element] (strokes, objects, and index metadata).
   ///
+  /// When [clearTombstone] is `true` (default), clears any local deletion
+  /// tombstone for `element.id` after the atomic write succeeds.
+  ///
   /// Throws [FormatException] if `element.id` is invalid.
-  Future<ReusableElement> saveElement(ReusableElement element) {
+  Future<ReusableElement> saveElement(
+    ReusableElement element, {
+    bool clearTombstone = true,
+  }) {
     _validateElementId(element.id);
     return _synchronized(() async {
       final dir = await elementsDir();
@@ -131,6 +147,10 @@ final class ElementsRepository {
       entries.add(normalized.metadata);
       _sortMetadata(entries);
       await _writeIndexEntries(dir, entries);
+
+      if (clearTombstone) {
+        await _tombstoneStore.removeTombstone(normalized.id);
+      }
 
       return normalized;
     });
@@ -189,7 +209,14 @@ final class ElementsRepository {
 
   /// Removes [id] from `index.json` and deletes its `.ink` and `.objects.json`
   /// payload files from disk. Returns `true` if the element existed.
-  Future<bool> deleteElement(String id) {
+  ///
+  /// When [recordTombstone] is `true` (default), records a local deletion
+  /// tombstone so cross-device sync propagates the deletion cleanly.
+  Future<bool> deleteElement(
+    String id, {
+    bool recordTombstone = true,
+    DateTime? deletedAt,
+  }) {
     _validateElementId(id);
     return _synchronized(() async {
       final dir = await elementsDir();
@@ -208,7 +235,12 @@ final class ElementsRepository {
         await _writeIndexEntries(dir, entries);
       }
 
-      return removedFromIndex || deletedInk || deletedObjects;
+      final deletedAny = removedFromIndex || deletedInk || deletedObjects;
+      if (deletedAny && recordTombstone) {
+        await _tombstoneStore.recordDeletion(id, deletedAt: deletedAt);
+      }
+
+      return deletedAny;
     });
   }
 
@@ -273,17 +305,18 @@ final class ElementsRepository {
     return result;
   }
 
-  Future<T> _synchronized<T>(Future<T> Function() action) {
+  Future<T> _synchronized<T>(Future<T> Function() action) async {
     final prev = _writeLock;
     final completer = Completer<void>();
     _writeLock = completer.future;
-    return prev.catchError((_) {}).then((_) async {
-      try {
-        return await action();
-      } finally {
-        completer.complete();
-      }
-    });
+    if (prev != null) {
+      await prev.catchError((_) {});
+    }
+    try {
+      return await action();
+    } finally {
+      completer.complete();
+    }
   }
 
   static void _validateElementId(String id) {

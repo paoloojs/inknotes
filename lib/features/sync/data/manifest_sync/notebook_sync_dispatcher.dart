@@ -1,16 +1,25 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'package:uuid/uuid.dart';
+
 import '../../../../core/ink_engine/serialization/ink_binary_codec.dart';
 import '../../../../core/logging/local_log_service.dart';
+import '../../../library/data/library_repository.dart';
+import '../../../library/data/page_storage_service.dart';
 import '../../../library/domain/notebook.dart';
 import '../../domain/notebook_manifest.dart';
 import '../../domain/notebook_tombstone.dart';
 import '../../domain/sync_remote_provider.dart';
+import '../sync_remote_lock_manager.dart';
 import '../sync_tombstone_reconciler.dart';
+import 'local_manifest_builder.dart';
 import 'manifest_sync_models.dart';
 import 'manifest_sync_planner.dart';
 import 'notebook_merge_coordinator.dart';
 import 'notebook_transfer_executor.dart';
+import 'page_conflict_copy_writer.dart';
+import 'page_merge_executor.dart';
+import 'sync_payload_transfer.dart';
 
 /// Per-notebook transfer and deletion counter deltas produced by
 /// [NotebookSyncDispatcher.syncNotebook].
@@ -34,6 +43,68 @@ final class NotebookSyncDispatcher {
     required this._logger,
     this.logSource = 'ManifestSyncEngine',
   });
+
+  /// Convenience factory that wires transfer, page-merge, and coordinator
+  /// collaborators for [ManifestSyncEngine].
+  factory NotebookSyncDispatcher.create({
+    required LibraryRepository repository,
+    required PageStorageService storage,
+    required Uuid uuid,
+    required SyncRemoteLockManager lockManager,
+    required LocalManifestBuilder manifestBuilder,
+    required SyncTombstoneReconciler tombstoneReconciler,
+    required Duration maxClockSkew,
+    required LocalLogService logger,
+    String logSource = 'ManifestSyncEngine',
+  }) {
+    final payloadTransfer = SyncPayloadTransfer(
+      storage: storage,
+      logger: logger,
+      logSource: logSource,
+    );
+    final notebookTransfer = NotebookTransferExecutor(
+      repository: repository,
+      storage: storage,
+      lockManager: lockManager,
+      manifestBuilder: manifestBuilder,
+      payloadTransfer: payloadTransfer,
+      logger: logger,
+      logSource: logSource,
+    );
+    final conflictWriter = PageConflictCopyWriter(
+      repository: repository,
+      storage: storage,
+      payloadTransfer: payloadTransfer,
+      uuid: uuid,
+    );
+    final pageMerger = PageMergeExecutor(
+      repository: repository,
+      storage: storage,
+      lockManager: lockManager,
+      payloadTransfer: payloadTransfer,
+      conflictWriter: conflictWriter,
+      logger: logger,
+      logSource: logSource,
+    );
+    final notebookMerger = NotebookMergeCoordinator(
+      repository: repository,
+      storage: storage,
+      lockManager: lockManager,
+      manifestBuilder: manifestBuilder,
+      payloadTransfer: payloadTransfer,
+      pageMerger: pageMerger,
+      logger: logger,
+      logSource: logSource,
+    );
+    return NotebookSyncDispatcher(
+      tombstoneReconciler: tombstoneReconciler,
+      notebookTransfer: notebookTransfer,
+      notebookMerger: notebookMerger,
+      maxClockSkew: maxClockSkew,
+      logger: logger,
+      logSource: logSource,
+    );
+  }
 
   static const NotebookSyncDelta _emptyDelta = (
     uploadedNotebooks: 0,
