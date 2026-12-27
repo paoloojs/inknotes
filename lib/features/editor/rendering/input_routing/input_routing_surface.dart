@@ -20,6 +20,8 @@ abstract interface class InputRoutingSurface {
   double get minScale;
   bool get isZoomLocked;
   bool get supportsFling;
+  bool get isFlinging;
+  Matrix4 get transformMatrix;
   bool get selectHitObjectOnObjectToolDown;
   bool get verifyHitBeforeTapSpawnUp;
   bool get panTouchOutsideSlotsWhenDrawingAllowed;
@@ -40,6 +42,7 @@ abstract interface class InputRoutingSurface {
   void scrollByWheel(Offset scrollDelta, {required bool isShiftPressed});
   void stopFling();
   void startFling(Offset velocity);
+  void restoreTransformMatrix(Matrix4 matrix);
 
   bool hitsSelectedObject(
     EditorPageSession page,

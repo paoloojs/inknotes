@@ -17,6 +17,7 @@ import 'input_routing/canvas_hover_cursor_controller.dart';
 import 'input_routing/canvas_input_routing_engine.dart';
 import 'input_routing/input_routing_surface.dart';
 import 'input_routing/page_object_routing_helper.dart';
+import 'input_routing/palm_first_viewport_rollback_controller.dart';
 import 'input_routing/palm_rejection_arbiter.dart';
 import 'input_routing/pointer_canvas_dispatcher.dart';
 import 'input_routing/viewport_navigation_handler.dart';
@@ -50,6 +51,7 @@ final class InputRouter {
     this.onMultiFingerRedo,
     StylusSideButtonController? stylusSideButtonController,
     StylusPalmCooldownTracker? palmCooldownTracker,
+    PalmFirstViewportRollbackController? palmFirstRollbackController,
     MultiFingerTapRecognizer? multiFingerTapRecognizer,
     this.nowMicros,
     VoidCallback? onUnfocusText,
@@ -61,7 +63,10 @@ final class InputRouter {
            stylusSideButtonController ?? StylusSideButtonController(),
        _palmRejection = PalmRejectionArbiter(
          cooldownTracker: palmCooldownTracker,
-       ) {
+       ),
+       _palmRollback =
+           palmFirstRollbackController ??
+           PalmFirstViewportRollbackController() {
     _dispatcher = PointerCanvasDispatcher(
       palmRejection: _palmRejection,
       readStylusSideButtonController: () => _stylusSideButtonController,
@@ -70,6 +75,7 @@ final class InputRouter {
     _engine = CanvasInputRoutingEngine(
       surface: _StripCanvasRoutingSurface(this),
       palmRejection: _palmRejection,
+      palmRollback: _palmRollback,
       navigation: _navigation,
       tapSpawn: _tapSpawn,
       hoverCursor: _hoverCursor,
@@ -107,6 +113,7 @@ final class InputRouter {
   final bool _ownsStylusSideButtonController;
   final StylusSideButtonController _stylusSideButtonController;
   final PalmRejectionArbiter _palmRejection;
+  final PalmFirstViewportRollbackController _palmRollback;
   final CanvasNavigationGestureHandler _navigation =
       CanvasNavigationGestureHandler(trackFlingVelocity: true);
   final DeferredTapSpawnController _tapSpawn = DeferredTapSpawnController();
@@ -136,6 +143,8 @@ final class InputRouter {
       _stylusSideButtonController;
   StylusPalmCooldownTracker get palmCooldownTracker =>
       _palmRejection.cooldownTracker;
+  PalmFirstViewportRollbackController get palmFirstRollbackController =>
+      _palmRollback;
   MultiFingerTapRecognizer get multiFingerTapRecognizer =>
       _dispatcher.multiFingerTapRecognizer;
 
@@ -256,6 +265,12 @@ final class _StripCanvasRoutingSurface implements InputRoutingSurface {
   bool get supportsFling => true;
 
   @override
+  bool get isFlinging => _router.viewport.isFlinging;
+
+  @override
+  Matrix4 get transformMatrix => _router.viewport.transformMatrix;
+
+  @override
   bool get selectHitObjectOnObjectToolDown => true;
 
   @override
@@ -316,6 +331,10 @@ final class _StripCanvasRoutingSurface implements InputRoutingSurface {
 
   @override
   void startFling(Offset velocity) => _router.viewport.startFling(velocity);
+
+  @override
+  void restoreTransformMatrix(Matrix4 matrix) =>
+      _router.viewport.restoreTransformMatrix(matrix);
 
   @override
   bool hitsSelectedObject(

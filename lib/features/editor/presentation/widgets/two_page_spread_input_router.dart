@@ -13,6 +13,7 @@ import '../../rendering/input_routing/canvas_hover_cursor_controller.dart';
 import '../../rendering/input_routing/canvas_input_routing_engine.dart';
 import '../../rendering/input_routing/input_routing_surface.dart';
 import '../../rendering/input_routing/page_object_routing_helper.dart';
+import '../../rendering/input_routing/palm_first_viewport_rollback_controller.dart';
 import '../../rendering/input_routing/palm_rejection_arbiter.dart';
 import '../../rendering/input_routing/pointer_canvas_dispatcher.dart';
 import '../../rendering/input_routing/viewport_navigation_handler.dart';
@@ -44,7 +45,11 @@ class TwoPageSpreadInputRouter {
     required this.onSelectObject,
     required this.readMultiFingerUndo,
     required this.readMultiFingerRedo,
-  }) {
+    PalmFirstViewportRollbackController? palmFirstRollbackController,
+    this.nowMicros,
+  }) : _palmRollback =
+           palmFirstRollbackController ??
+           PalmFirstViewportRollbackController() {
     _navigation = CanvasNavigationGestureHandler(
       trackFlingVelocity: false,
       allowPinchAboveTwoPointers: true,
@@ -60,6 +65,7 @@ class TwoPageSpreadInputRouter {
     _engine = CanvasInputRoutingEngine(
       surface: _SpreadCanvasRoutingSurface(this),
       palmRejection: _palmRejection,
+      palmRollback: _palmRollback,
       navigation: _navigation,
       tapSpawn: _tapSpawn,
       hoverCursor: _hoverCursor,
@@ -69,7 +75,8 @@ class TwoPageSpreadInputRouter {
       onSelectObject: onSelectObject,
       readMultiFingerUndo: readMultiFingerUndo,
       readMultiFingerRedo: readMultiFingerRedo,
-      resolveNowMicros: (event) => event.timeStamp.inMicroseconds,
+      resolveNowMicros: (event) =>
+          nowMicros?.call() ?? event.timeStamp.inMicroseconds,
       onUnfocusText: _defaultUnfocusText,
       isSpacePressed: _isSpacePressed,
       isCtrlPressed: _isCtrlPressed,
@@ -86,8 +93,10 @@ class TwoPageSpreadInputRouter {
   final ValueChanged<String?> onSelectObject;
   final VoidCallback? Function() readMultiFingerUndo;
   final VoidCallback? Function() readMultiFingerRedo;
+  final int Function()? nowMicros;
 
   final PalmRejectionArbiter _palmRejection = PalmRejectionArbiter();
+  final PalmFirstViewportRollbackController _palmRollback;
   final DeferredTapSpawnController _tapSpawn = DeferredTapSpawnController();
   final CanvasHoverCursorController _hoverCursor =
       CanvasHoverCursorController();
@@ -99,6 +108,8 @@ class TwoPageSpreadInputRouter {
   ValueListenable<ToolHoverCursorState?> get toolHoverListenable =>
       _hoverCursor.toolHoverListenable;
   CardinalScrollAxisLocker get scrollAxisLocker => _navigation.scrollAxisLocker;
+  PalmFirstViewportRollbackController get palmFirstRollbackController =>
+      _palmRollback;
 
   static void _defaultUnfocusText() =>
       FocusManager.instance.primaryFocus?.unfocus();
@@ -164,6 +175,12 @@ final class _SpreadCanvasRoutingSurface implements InputRoutingSurface {
   bool get supportsFling => false;
 
   @override
+  bool get isFlinging => false;
+
+  @override
+  Matrix4 get transformMatrix => _router.camera.transformNotifier.value;
+
+  @override
   bool get selectHitObjectOnObjectToolDown => true;
 
   @override
@@ -224,6 +241,10 @@ final class _SpreadCanvasRoutingSurface implements InputRoutingSurface {
 
   @override
   void startFling(Offset velocity) {}
+
+  @override
+  void restoreTransformMatrix(Matrix4 matrix) =>
+      _router.camera.restoreTransformMatrix(matrix);
 
   @override
   bool hitsSelectedObject(

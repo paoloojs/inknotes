@@ -320,6 +320,11 @@ final class ViewportController extends ChangeNotifier {
   /// Immediately halts any active fling or "Back to page" camera animation.
   void stopFling() => _engine.stopFling();
 
+  /// Halts any active fling/animation and instantaneously restores the camera
+  /// transform from [matrix] without triggering widget `setState()`.
+  void restoreTransformMatrix(Matrix4 matrix) =>
+      _engine.restoreTransformMatrix(matrix);
+
   /// Computes the page index with the largest visible intersection area
   /// (breaking ties by closest center distance).
   int computeActivePageIndex({int fallbackIndex = 0}) =>

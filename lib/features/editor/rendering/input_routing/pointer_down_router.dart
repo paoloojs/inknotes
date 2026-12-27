@@ -9,6 +9,7 @@ import '../../state/viewport_controller.dart';
 import 'canvas_hover_cursor_controller.dart';
 import 'input_routing_surface.dart';
 import 'page_object_routing_helper.dart';
+import 'palm_first_viewport_rollback_controller.dart';
 import 'palm_rejection_arbiter.dart';
 import 'pointer_canvas_dispatcher.dart';
 import 'viewport_navigation_handler.dart';
@@ -25,6 +26,7 @@ final class PointerDownRouter {
   const PointerDownRouter({
     required this.surface,
     required this.palmRejection,
+    required this.palmRollback,
     required this.navigation,
     required this.tapSpawn,
     required this.hoverCursor,
@@ -33,6 +35,7 @@ final class PointerDownRouter {
     required this.readToolState,
     required this.readSelectedObjectId,
     required this.onSelectObject,
+    required this.onStylusArrival,
     required this.resolveNowMicros,
     required this.onUnfocusText,
     required this.isSpacePressed,
@@ -40,6 +43,7 @@ final class PointerDownRouter {
 
   final InputRoutingSurface surface;
   final PalmRejectionArbiter palmRejection;
+  final PalmFirstViewportRollbackController palmRollback;
   final CanvasNavigationGestureHandler navigation;
   final DeferredTapSpawnController tapSpawn;
   final CanvasHoverCursorController hoverCursor;
@@ -48,12 +52,20 @@ final class PointerDownRouter {
   final EditorToolState Function() readToolState;
   final String? Function() readSelectedObjectId;
   final ValueChanged<String?>? onSelectObject;
+  final void Function({
+    required PointerDeviceKind kind,
+    required int nowMicros,
+    required EditorToolState rawToolState,
+    required bool wasFlinging,
+  })
+  onStylusArrival;
   final int Function(PointerEvent event) resolveNowMicros;
   final VoidCallback onUnfocusText;
   final bool Function() isSpacePressed;
 
   void handlePointerDown(PointerDownEvent event) {
     hoverCursor.clearToolHover();
+    final wasFlinging = surface.isFlinging;
     surface.stopFling();
     final notebook = surface.notebook;
     if (!notebook.hasPages) return;
@@ -69,6 +81,7 @@ final class PointerDownRouter {
 
     if (objectClaimedPointers.contains(event.pointer)) {
       tapSpawn.cancel();
+      palmRollback.invalidate();
       return;
     }
 
@@ -77,8 +90,20 @@ final class PointerDownRouter {
 
     // Read-Only Mode: route all inputs strictly to viewport navigation.
     if (rawToolState.readOnlyMode) {
+      palmRollback.invalidate();
       _handleReadOnlyDown(event, rawToolState, isStylus: isStylus);
       return;
+    }
+
+    // Palm-first viewport rollback: must execute BEFORE viewportToSurface so
+    // the stylus down-point and hit-testing use the restored camera matrix.
+    if (isStylus) {
+      onStylusArrival(
+        kind: kind,
+        nowMicros: nowMicros,
+        rawToolState: rawToolState,
+        wasFlinging: wasFlinging,
+      );
     }
 
     // Post-stylus palm cooldown & active stylus lock on touch (checked before
@@ -110,6 +135,7 @@ final class PointerDownRouter {
           ) ||
           isSpacePressed()) {
         tapSpawn.cancel();
+        palmRollback.invalidate();
         navigation.beginMousePan(event.pointer, event.localPosition);
         return;
       }
@@ -135,9 +161,11 @@ final class PointerDownRouter {
       notebook: notebook,
       surfacePos: surfacePos,
       targetSlot: targetSlot,
+      rawToolState: rawToolState,
       effectiveToolState: effectiveToolState,
       rawSelectedId: rawSelectedId,
       hadSelectedObject: hadSelectedObject,
+      nowMicros: nowMicros,
     )) {
       return;
     }
@@ -147,10 +175,10 @@ final class PointerDownRouter {
         effectiveToolState.rejectTouchForDrawing) {
       final page = targetSlot?.page ?? notebook.currentPage;
       page.canvasController.recordRejectedTouch();
-      navigation.registerTouchPointer(
-        event.pointer,
-        event.localPosition,
-        timeStamp: event.timeStamp,
+      _registerTouchPointer(
+        event,
+        rawToolState: rawToolState,
+        nowMicros: nowMicros,
         beginInteraction: true,
       );
       return;
@@ -159,10 +187,10 @@ final class PointerDownRouter {
     if (targetSlot == null) {
       if (surface.panTouchOutsideSlotsWhenDrawingAllowed &&
           kind == PointerDeviceKind.touch) {
-        navigation.registerTouchPointer(
-          event.pointer,
-          event.localPosition,
-          timeStamp: event.timeStamp,
+        _registerTouchPointer(
+          event,
+          rawToolState: rawToolState,
+          nowMicros: nowMicros,
           beginInteraction: true,
         );
       }
@@ -190,10 +218,10 @@ final class PointerDownRouter {
     }
 
     if (kind == PointerDeviceKind.touch) {
-      navigation.registerTouchPointer(
-        event.pointer,
-        event.localPosition,
-        timeStamp: event.timeStamp,
+      _registerTouchPointer(
+        event,
+        rawToolState: rawToolState,
+        nowMicros: nowMicros,
       );
       if (palmRejection.shouldCancelDrawingForMultiTouch(
         navigation.touchPointerCount,
@@ -251,9 +279,11 @@ final class PointerDownRouter {
     required NotebookEditorController notebook,
     required Offset surfacePos,
     required PageSlot? targetSlot,
+    required EditorToolState rawToolState,
     required EditorToolState effectiveToolState,
     required String? rawSelectedId,
     required bool hadSelectedObject,
+    required int nowMicros,
   }) {
     final kind = event.kind;
     if (targetSlot != null) {
@@ -269,6 +299,7 @@ final class PointerDownRouter {
           hadSelectedObject &&
           surface.hitsSelectedObject(page, pagePos, rawSelectedId)) {
         tapSpawn.cancel();
+        palmRollback.invalidate();
         if (targetSlot.index != notebook.currentPageIndex) {
           notebook.setCurrentPageIndexFromScroll(targetSlot.index);
         }
@@ -288,6 +319,7 @@ final class PointerDownRouter {
         );
         if (hitObj != null) {
           tapSpawn.cancel();
+          palmRollback.invalidate();
           if (targetSlot.index != notebook.currentPageIndex) {
             notebook.setCurrentPageIndexFromScroll(targetSlot.index);
           }
@@ -306,10 +338,10 @@ final class PointerDownRouter {
         onSelectObject?.call(null);
         if (effectiveToolState.activeMode.isObjectTool) {
           if (kind == PointerDeviceKind.touch) {
-            navigation.registerTouchPointer(
-              event.pointer,
-              event.localPosition,
-              timeStamp: event.timeStamp,
+            _registerTouchPointer(
+              event,
+              rawToolState: rawToolState,
+              nowMicros: nowMicros,
               beginInteraction: effectiveToolState.rejectTouchForDrawing,
             );
           }
@@ -321,10 +353,10 @@ final class PointerDownRouter {
         effectiveToolState.activeMode,
       )) {
         if (kind == PointerDeviceKind.touch) {
-          navigation.registerTouchPointer(
-            event.pointer,
-            event.localPosition,
-            timeStamp: event.timeStamp,
+          _registerTouchPointer(
+            event,
+            rawToolState: rawToolState,
+            nowMicros: nowMicros,
           );
           if (palmRejection.shouldCancelPendingSpawnOnTouch(
             navigation.touchPointerCount,
@@ -357,15 +389,42 @@ final class PointerDownRouter {
       effectiveToolState.activeMode,
     )) {
       if (kind == PointerDeviceKind.touch && !palmRejection.isStylusDown) {
-        navigation.registerTouchPointer(
-          event.pointer,
-          event.localPosition,
-          timeStamp: event.timeStamp,
+        _registerTouchPointer(
+          event,
+          rawToolState: rawToolState,
+          nowMicros: nowMicros,
           beginInteraction: true,
         );
       }
       return true;
     }
     return false;
+  }
+
+  void _registerTouchPointer(
+    PointerDownEvent event, {
+    required EditorToolState rawToolState,
+    required int nowMicros,
+    bool beginInteraction = false,
+  }) {
+    final matrixBefore = surface.transformMatrix;
+    navigation.registerTouchPointer(
+      event.pointer,
+      event.localPosition,
+      timeStamp: event.timeStamp,
+      beginInteraction: beginInteraction,
+    );
+    if (navigation.touchPointerCount == 1) {
+      palmRollback.onSingleTouchStart(
+        pointerId: event.pointer,
+        startPosition: event.localPosition,
+        currentMatrix: matrixBefore,
+        palmRejectEnabled: rawToolState.rejectTouchForDrawing,
+        readOnlyMode: rawToolState.readOnlyMode,
+        nowMicros: nowMicros,
+      );
+    } else {
+      palmRollback.onMultiTouchDetected();
+    }
   }
 }

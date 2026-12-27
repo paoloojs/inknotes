@@ -323,6 +323,19 @@ final class ViewportCameraEngine {
       _motion.stepFlingAt(elapsedSeconds);
   void stopFling() => _motion.stopFling();
 
+  void restoreTransformMatrix(Matrix4 matrix) {
+    stopFling();
+    final extracted = ViewportGeometry.extractCameraFromMatrix(matrix);
+    if (extracted == null) return;
+    final scaleChanged = (extracted.scale - _scale).abs() > 1e-6;
+    final panChanged =
+        (extracted.panOffset - _panOffset).distanceSquared > 1e-9;
+    if (!scaleChanged && !panChanged) return;
+    _scale = extracted.scale;
+    _panOffset = extracted.panOffset;
+    _commitCameraUpdate(syncZoom: scaleChanged, syncActivePage: true);
+  }
+
   int computeActivePageIndex({int fallbackIndex = 0}) =>
       ViewportVisibility.computeActivePageIndex(
         layout: layout,
