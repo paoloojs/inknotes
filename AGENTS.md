@@ -75,8 +75,9 @@ lib/
   - Never commit local machine paths (e.g. `C:\Users\...`), private analysis notes (`ANALYSIS_*.md`, `RESEARCH_*.md`), SQLite databases (`*.sqlite`), `.tmp` files, or Android signing secrets (`*.jks`, `key.properties`).
   - **Credential Storage:** Persist OAuth tokens and WebDAV passwords exclusively via `SecureCredentialStore` (OS keystore, with in-memory fallback). Never serialize tokens or passwords into `sync_preferences.json` or write them to logs.
 - **Git Hygiene:**
-  - Commit locally only when changes are clean, analyzed, and tested.
-  - **NEVER** run `git push` unless the user explicitly confirms the build works or explicitly asks to push.
+  - Commit locally only when changes are clean, analyzed, and tested, always using **DCO 1.1 sign-off** (`git commit -s` so every commit includes a valid `Signed-off-by:` trailer required by CI).
+  - Never use `git add .` or `git add -A`; stage tracked changes (`git add -u`) and new files explicitly.
+  - **NEVER** run `git push` or GitHub write commands (`gh pr create`, `gh pr merge`, etc.) unless the user explicitly asks for them (see Section 7.7).
   - **NEVER** run `git push --force`.
 
 ## 5. Testing & State Conventions
@@ -126,36 +127,56 @@ flutter build windows --debug
 These rules are mandatory for all human and AI-assisted changes (including Google Antigravity agents).
 
 ### 7.1 Module Size & Architectural Boundaries
+
 - **Line budget:** Every **new** or **refactored** Dart file under `lib/` MUST stay ≤ 450 lines (`CanvasController` remains strictly ≤ 400 lines).
 - **God-file freeze:** Do NOT add new features or non-trivial logic to any existing file > 700 lines (`manifest_sync_engine.dart`, `inkpack_service.dart`, `latex_engine.dart`, `latex_painter.dart`, `page_objects.dart`, `settings_dialog.dart`, etc.). Extract a focused sub-module first using the `safe-module-split` skill.
 - **No cross-feature cycles:** `features/library` and `features/sync` MUST NOT introduce new imports from `features/editor`. Shared document/page models belong in a neutral core package (e.g. `lib/core/document_model/`).
 - **Single source of truth for UI widgets:** Never duplicate shared dialogs/components across features (e.g. color pickers belong in `lib/core/widgets/`).
 
 ### 7.2 Error Handling, Logging & Localization Purity
+
 - **No silent catches:** Never introduce bare `catch (_)` blocks that swallow errors without logging or an explicit, documented fallback reason.
 - **Structured logging only:** Never use `debugPrint` or `print` in `data/` or `state/` layers for persistence, sync, or I/O failures. Route all operational warnings/errors through `LocalLogService` (which enforces path redaction).
 - **No user-facing strings in data/domain:** Never hardcode English/Italian labels (`[Conflict]`, `(Imported)`, `Page N`, etc.) in `data/` or `domain/`. Store structured metadata (enums/booleans/indices) and format localized strings exclusively in the presentation/export UI layer via `AppLocalizations`.
 - **ARB parity & translator context:** Every new key added to `lib/l10n/app_en.arb` MUST include a `@key` description and a matching entry in `lib/l10n/app_it.arb` in the same diff.
 
 ### 7.3 Memory, Sync & Data-Integrity Invariants
+
 - **No full-notebook hydration for search/indexing:** Search and metadata scans MUST read lightweight indices/sidecars; never invoke `ensureAllPagesLoaded()` for search.
 - **Streaming over RAM buffering:** For sync transfers, `.inkpack` archives, and PDF payloads > 5 MB, prefer file-backed streaming over in-memory `Uint8List` buffers.
 - **Never-lose-data sync rule:** Never soft-delete or trash a local page if its remote payload still exists; never silently reset corrupted sync state without quarantining (`.corrupt.<timestamp>`), logging, and notifying the user.
 - **Mandatory regression test:** Every bugfix in `core/ink_engine`, `library/data`, or `sync/data` MUST include a test that fails before the fix and passes after.
 
 ### 7.4 Documentation-in-the-Same-Diff Rule
+
 Whenever a PR changes any of the following, the corresponding docs MUST be updated in the **same PR** (no follow-up TODOs):
+
 - `pubspec.yaml` version → `README.md`, `CHANGELOG.md`, `ROADMAP.md`
 - `InkBinaryCodec` `currentVersion` or Drift `schemaVersion` → `docs/FILE_FORMAT.md`
 - Credential storage, OAuth scopes, network calls, or logging → `PRIVACY.md`, `SECURITY.md`
 - Folder layout, state management, or feature boundaries → `docs/ARCHITECTURE.md`
 
 ### 7.5 Formatting & Static Analysis
+
 - `dart format --output=none --set-exit-if-changed lib test tool` MUST pass before commit.
 - `flutter analyze` MUST pass with zero warnings and zero infos.
 - If a formatting or lint pass touches locked ink-engine files, run the full T0–T5 equivalence/invariance suite and golden tests to prove zero behavioral drift.
 
 ### 7.6 Antigravity Execution Protocol
+
 - **Worktree isolation:** Run every refactor, multi-file feature, or sync/storage fix in a dedicated Git worktree outside the main repo directory (never work on overlapping tasks in the same checkout).
 - **Plan before coding:** For any task touching > 3 files, sync concurrency, cryptography, or `ink_engine`, run `/grill-me` → save spec → `/plan` → stop for human review after each step.
 - **Small atomic diffs:** Prefer 1 focused PR per extracted module or bugfix. Always invoke the `ink-quality-gate` skill before declaring a task complete.
+
+### 7.7 Two-Phase PR & GitHub CLI Workflow
+
+- **Phase A (Implement & Verify — default):**
+  1. Start from a clean, up-to-date `main` on a dedicated feature branch (never commit directly to `main`).
+  2. Implement changes respecting all invariants, SPDX `MPL-2.0` headers on new files, and `<= 450` LOC budgets.
+  3. Run verification gates (`git diff --name-only`, `dart run tool/check_spdx_headers.dart`, `dart run tool/check_docs_sync.dart`, `dart format --output=none --set-exit-if-changed lib test tool integration_test`, `flutter analyze --fatal-infos --fatal-warnings --no-pub`, `flutter test --no-pub -j 2`).
+  4. **Stop without committing, pushing, or running GitHub write commands** and present the concise report, unless the user explicitly requested an end-to-end run including Phase B.
+- **Phase B (Commit, Push, PR & Auto-Merge — explicit user approval only):**
+  1. Confirm the active branch is the intended feature branch (never `main`) and inspect `git status --short` for stray files.
+  2. Stage explicitly (`git add -u` plus named new files; never `git add .` or `git add -A`), commit with DCO sign-off (`git commit -s -m "<conventional title>"`), and push (`git push -u origin <branch>`; never `--force`).
+  3. As **separate shell commands** (never chained with `git` via `&&`), use the GitHub CLI plugin launcher (`gh`) to open the PR against `main` (`gh pr create --base main --head <branch> --title "..." --body "..."`) and enable squash auto-merge (`gh pr merge <number> --squash --delete-branch --auto`).
+  4. Report the PR URL, auto-merge status, and `git log -1 --stat` back to the user.
