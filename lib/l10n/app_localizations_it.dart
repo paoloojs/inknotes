@@ -3044,4 +3044,96 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get stylusProbeIgnorePrimaryTipHint =>
       'Il semplice tocco della punta viene ignorato durante l\'apprendimento così la scrittura non attiva mai il tasto laterale.';
+
+  @override
+  String canvasSemanticsPage(int pageNumber, int totalPages) {
+    return 'Pagina $pageNumber di $totalPages';
+  }
+
+  @override
+  String canvasSemanticsPageWithTitle(
+    int pageNumber,
+    int totalPages,
+    String title,
+  ) {
+    return 'Pagina $pageNumber di $totalPages — $title';
+  }
+
+  @override
+  String get canvasSemanticsWhiteboard => 'Lavagna infinita';
+
+  @override
+  String canvasSemanticsWhiteboardWithTitle(String title) {
+    return 'Lavagna infinita — $title';
+  }
+
+  @override
+  String get canvasSemanticsTextBoxEmpty => 'Casella di testo vuota';
+
+  @override
+  String canvasSemanticsStickyNote(String text) {
+    return 'Post-it: $text';
+  }
+
+  @override
+  String get canvasSemanticsStickyNoteEmpty => 'Post-it vuoto';
+
+  @override
+  String canvasSemanticsEquation(String expression) {
+    return 'Equazione: $expression';
+  }
+
+  @override
+  String get canvasSemanticsEquationEmpty => 'Equazione vuota';
+
+  @override
+  String canvasSemanticsInternalLink(String label, int pageNumber) {
+    return 'Collegamento: $label, pagina $pageNumber';
+  }
+
+  @override
+  String canvasSemanticsInternalLinkDefault(int pageNumber) {
+    return 'Collegamento a pagina $pageNumber';
+  }
+
+  @override
+  String canvasSemanticsInternalLinkCrossNotebook(
+    String label,
+    String notebookTitle,
+    int pageNumber,
+  ) {
+    return 'Collegamento: $label, $notebookTitle, pagina $pageNumber';
+  }
+
+  @override
+  String canvasSemanticsInternalLinkCrossNotebookDefault(
+    String notebookTitle,
+    int pageNumber,
+  ) {
+    return 'Collegamento a $notebookTitle, pagina $pageNumber';
+  }
+
+  @override
+  String get canvasSemanticsStudyTapeHidden => 'Nastro di studio nascosto';
+
+  @override
+  String canvasSemanticsStudyTapeHiddenWithLabel(String label) {
+    return 'Nastro di studio nascosto: $label';
+  }
+
+  @override
+  String get canvasSemanticsStudyTapeRevealed => 'Nastro di studio rivelato';
+
+  @override
+  String canvasSemanticsStudyTapeRevealedWithLabel(String label) {
+    return 'Nastro di studio rivelato: $label';
+  }
+
+  @override
+  String canvasSemanticsShape(String shapeKind) {
+    return 'Forma: $shapeKind';
+  }
+
+  @override
+  String get canvasSemanticsImage => 'Immagine';
 }

@@ -241,128 +241,163 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
         (toolState.activeMode.isObjectTool || widget.selectedObjectId != null);
     final isDarkTheme = Theme.of(context).brightness == Brightness.dark;
 
-    return ExcludeSemantics(
-      child: ListenableBuilder(
-        listenable: _notebook,
-        builder: (context, _) {
-          final pages = _notebook.pages;
-          if (pages.isEmpty) {
-            _camera.leftSlot = null;
-            _camera.rightSlot = null;
-            return Container(color: Theme.of(context).scaffoldBackgroundColor);
-          }
+    return ListenableBuilder(
+      listenable: _notebook,
+      builder: (context, _) {
+        final pages = _notebook.pages;
+        if (pages.isEmpty) {
+          _camera.leftSlot = null;
+          _camera.rightSlot = null;
+          return Container(color: Theme.of(context).scaffoldBackgroundColor);
+        }
 
-          final activeIndex = _notebook.currentPageIndex.clamp(
-            0,
-            pages.length - 1,
-          );
-          final pair = PageSpreadLayout.pairForPage(activeIndex, pages.length);
-          final spreadIndex = PageSpreadLayout.spreadIndexForPage(
-            activeIndex,
-            pages.length,
-          );
+        final activeIndex = _notebook.currentPageIndex.clamp(
+          0,
+          pages.length - 1,
+        );
+        final pair = PageSpreadLayout.pairForPage(activeIndex, pages.length);
+        final spreadIndex = PageSpreadLayout.spreadIndexForPage(
+          activeIndex,
+          pages.length,
+        );
 
-          final leftPage = pages[pair.leftPageIndex];
-          final rightPage = pair.rightPageIndex != null
-              ? pages[pair.rightPageIndex!]
-              : null;
+        final leftPage = pages[pair.leftPageIndex];
+        final rightPage = pair.rightPageIndex != null
+            ? pages[pair.rightPageIndex!]
+            : null;
 
-          final leftW = leftPage.visualWidth;
-          final leftH = leftPage.visualHeight;
-          final rightW = rightPage?.visualWidth ?? 0.0;
-          final rightH = rightPage?.visualHeight ?? 0.0;
-          final spreadHeight = math.max(1.0, math.max(leftH, rightH));
-          final spreadWidth = math.max(
-            1.0,
-            rightPage == null
-                ? leftW
-                : leftW + TwoPageSpreadCamera.spineWidth + rightW,
-          );
-          _camera.spreadSize = Size(spreadWidth, spreadHeight);
+        final leftW = leftPage.visualWidth;
+        final leftH = leftPage.visualHeight;
+        final rightW = rightPage?.visualWidth ?? 0.0;
+        final rightH = rightPage?.visualHeight ?? 0.0;
+        final spreadHeight = math.max(1.0, math.max(leftH, rightH));
+        final spreadWidth = math.max(
+          1.0,
+          rightPage == null
+              ? leftW
+              : leftW + TwoPageSpreadCamera.spineWidth + rightW,
+        );
+        _camera.spreadSize = Size(spreadWidth, spreadHeight);
 
-          final leftRect = Rect.fromLTWH(
-            0.0,
-            (spreadHeight - leftH) * 0.5,
-            leftW,
-            leftH,
-          );
-          final rightRect = rightPage == null
-              ? null
-              : Rect.fromLTWH(
-                  leftW + TwoPageSpreadCamera.spineWidth,
-                  (spreadHeight - rightH) * 0.5,
-                  rightW,
-                  rightH,
-                );
-          final spineRect = rightPage == null
-              ? null
-              : Rect.fromLTWH(
-                  leftW,
-                  0.0,
-                  TwoPageSpreadCamera.spineWidth,
-                  spreadHeight,
-                );
+        final leftRect = Rect.fromLTWH(
+          0.0,
+          (spreadHeight - leftH) * 0.5,
+          leftW,
+          leftH,
+        );
+        final rightRect = rightPage == null
+            ? null
+            : Rect.fromLTWH(
+                leftW + TwoPageSpreadCamera.spineWidth,
+                (spreadHeight - rightH) * 0.5,
+                rightW,
+                rightH,
+              );
+        final spineRect = rightPage == null
+            ? null
+            : Rect.fromLTWH(
+                leftW,
+                0.0,
+                TwoPageSpreadCamera.spineWidth,
+                spreadHeight,
+              );
 
-          final leftSlot = PageSlot(
-            index: pair.leftPageIndex,
-            page: leftPage,
-            rect: leftRect,
-          );
-          final rightSlot = rightPage == null
-              ? null
-              : PageSlot(
-                  index: pair.rightPageIndex!,
-                  page: rightPage,
-                  rect: rightRect!,
-                );
-          _camera.leftSlot = leftSlot;
-          _camera.rightSlot = rightSlot;
-          _crossPageLasso.syncBindings(
-            notebook: _notebook,
-            slotsProvider: _currentSpreadSlots,
-            pages: <EditorPageSession>[leftPage, ?rightPage],
-            enabled: !_notebook.isWhiteboard,
-          );
+        final leftSlot = PageSlot(
+          index: pair.leftPageIndex,
+          page: leftPage,
+          rect: leftRect,
+        );
+        final rightSlot = rightPage == null
+            ? null
+            : PageSlot(
+                index: pair.rightPageIndex!,
+                page: rightPage,
+                rect: rightRect!,
+              );
+        _camera.leftSlot = leftSlot;
+        _camera.rightSlot = rightSlot;
+        _crossPageLasso.syncBindings(
+          notebook: _notebook,
+          slotsProvider: _currentSpreadSlots,
+          pages: <EditorPageSession>[leftPage, ?rightPage],
+          enabled: !_notebook.isWhiteboard,
+        );
 
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              final size = constraints.biggest;
-              _camera.viewportSize = size;
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final size = constraints.biggest;
+            _camera.viewportSize = size;
 
-              if (!_initializedViewport && size.width > 0 && size.height > 0) {
-                _initializedViewport = true;
-                _lastSpreadIndex = spreadIndex;
-                _camera.applyInitialFit();
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (!mounted) return;
-                  _camera.syncZoomNotifier();
-                  _scheduleVisiblePagesZoomUpdate();
-                });
-              } else if (_initializedViewport &&
-                  spreadIndex != _lastSpreadIndex) {
-                _lastSpreadIndex = spreadIndex;
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (!mounted) return;
-                  _inputRouter.clearHoverCursor();
-                  _camera.fitSpreadToViewport(ignoreLock: false);
-                });
-              }
+            if (!_initializedViewport && size.width > 0 && size.height > 0) {
+              _initializedViewport = true;
+              _lastSpreadIndex = spreadIndex;
+              _camera.applyInitialFit();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted) return;
+                _camera.syncZoomNotifier();
+                _scheduleVisiblePagesZoomUpdate();
+              });
+            } else if (_initializedViewport &&
+                spreadIndex != _lastSpreadIndex) {
+              _lastSpreadIndex = spreadIndex;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted) return;
+                _inputRouter.clearHoverCursor();
+                _camera.fitSpreadToViewport(ignoreLock: false);
+              });
+            }
 
-              final spreadContent = Align(
-                alignment: Alignment.topLeft,
-                child: SizedBox(
-                  width: spreadWidth,
-                  height: spreadHeight,
-                  child: UnboundedObjectsStack(
-                    clipBehavior: Clip.none,
-                    children: [
+            final spreadContent = Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: spreadWidth,
+                height: spreadHeight,
+                child: UnboundedObjectsStack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fromRect(
+                      rect: leftRect,
+                      child: SpreadPageCard(
+                        notebook: _notebook,
+                        slot: leftSlot,
+                        isLeft: true,
+                        isActive: activeIndex == pair.leftPageIndex,
+                        objectsInteractive: objectsInteractive,
+                        activeToolMode: toolState.activeMode,
+                        readOnlyMode: toolState.readOnlyMode,
+                        pdfReadingFilter: toolState.pdfReadingFilter,
+                        zoomNotifier: widget.zoomNotifier,
+                        devicePixelRatio: _lastDevicePixelRatio,
+                        isViewportInteracting: () =>
+                            _camera.isInteracting.value,
+                        resolveImageFile: widget.resolveImageFile,
+                        selectedObjectId: widget.selectedObjectId,
+                        onClaimPointer: _inputRouter.claimObjectPointer,
+                        onSelectObject: widget.onSelectObject,
+                        onEditEquation: widget.onEditEquation,
+                        onFollowInternalLink: widget.onFollowInternalLink,
+                        onEditInternalLink: widget.onEditInternalLink,
+                        onSaveObjectAsElement: widget.onSaveObjectAsElement,
+                        onInsertInternalLink: widget.onInsertInternalLink,
+                        activeTextBindingNotifier: _activeTextBinding,
+                        showTextFloatingToolbar: false,
+                        activePageOverlayBuilder:
+                            widget.activePageOverlayBuilder,
+                      ),
+                    ),
+                    if (spineRect != null)
+                      SpreadSpineDivider(
+                        rect: spineRect,
+                        isDarkTheme: isDarkTheme,
+                      ),
+                    if (rightSlot != null && rightRect != null)
                       Positioned.fromRect(
-                        rect: leftRect,
+                        rect: rightRect,
                         child: SpreadPageCard(
                           notebook: _notebook,
-                          slot: leftSlot,
-                          isLeft: true,
-                          isActive: activeIndex == pair.leftPageIndex,
+                          slot: rightSlot,
+                          isLeft: false,
+                          isActive: activeIndex == pair.rightPageIndex,
                           objectsInteractive: objectsInteractive,
                           activeToolMode: toolState.activeMode,
                           readOnlyMode: toolState.readOnlyMode,
@@ -386,85 +421,50 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                               widget.activePageOverlayBuilder,
                         ),
                       ),
-                      if (spineRect != null)
-                        SpreadSpineDivider(
-                          rect: spineRect,
-                          isDarkTheme: isDarkTheme,
-                        ),
-                      if (rightSlot != null && rightRect != null)
-                        Positioned.fromRect(
-                          rect: rightRect,
-                          child: SpreadPageCard(
-                            notebook: _notebook,
-                            slot: rightSlot,
-                            isLeft: false,
-                            isActive: activeIndex == pair.rightPageIndex,
-                            objectsInteractive: objectsInteractive,
-                            activeToolMode: toolState.activeMode,
-                            readOnlyMode: toolState.readOnlyMode,
-                            pdfReadingFilter: toolState.pdfReadingFilter,
-                            zoomNotifier: widget.zoomNotifier,
-                            devicePixelRatio: _lastDevicePixelRatio,
-                            isViewportInteracting: () =>
-                                _camera.isInteracting.value,
-                            resolveImageFile: widget.resolveImageFile,
-                            selectedObjectId: widget.selectedObjectId,
-                            onClaimPointer: _inputRouter.claimObjectPointer,
-                            onSelectObject: widget.onSelectObject,
-                            onEditEquation: widget.onEditEquation,
-                            onFollowInternalLink: widget.onFollowInternalLink,
-                            onEditInternalLink: widget.onEditInternalLink,
-                            onSaveObjectAsElement: widget.onSaveObjectAsElement,
-                            onInsertInternalLink: widget.onInsertInternalLink,
-                            activeTextBindingNotifier: _activeTextBinding,
-                            showTextFloatingToolbar: false,
-                            activePageOverlayBuilder:
-                                widget.activePageOverlayBuilder,
-                          ),
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
-              );
+              ),
+            );
 
-              final spreadSurface = ValueListenableBuilder<bool>(
-                valueListenable: _inputRouter.isMousePanning,
-                builder: (context, isMousePanning, child) => MouseRegion(
-                  cursor: editorCanvasCursorFor(
-                    toolState,
-                    isMousePanning: isMousePanning,
-                  ),
-                  onExit: (_) => _inputRouter.clearHoverCursor(),
-                  child: child,
+            final spreadSurface = ValueListenableBuilder<bool>(
+              valueListenable: _inputRouter.isMousePanning,
+              builder: (context, isMousePanning, child) => MouseRegion(
+                cursor: editorCanvasCursorFor(
+                  toolState,
+                  isMousePanning: isMousePanning,
                 ),
-                child: Listener(
-                  behavior: HitTestBehavior.opaque,
-                  onPointerHover: _inputRouter.handlePointerHover,
-                  onPointerDown: _inputRouter.handlePointerDown,
-                  onPointerMove: _inputRouter.handlePointerMove,
-                  onPointerUp: _inputRouter.handlePointerUp,
-                  onPointerCancel: _inputRouter.handlePointerCancel,
-                  onPointerSignal: _inputRouter.handlePointerSignal,
-                  child: Container(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    child: ClipRect(
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          ValueListenableBuilder<Matrix4>(
-                            valueListenable: _camera.transformNotifier,
-                            child: spreadContent,
-                            builder: (context, matrix, child) => Transform(
-                              transform: matrix,
-                              alignment: Alignment.topLeft,
-                              child: child,
-                            ),
+                onExit: (_) => _inputRouter.clearHoverCursor(),
+                child: child,
+              ),
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerHover: _inputRouter.handlePointerHover,
+                onPointerDown: _inputRouter.handlePointerDown,
+                onPointerMove: _inputRouter.handlePointerMove,
+                onPointerUp: _inputRouter.handlePointerUp,
+                onPointerCancel: _inputRouter.handlePointerCancel,
+                onPointerSignal: _inputRouter.handlePointerSignal,
+                child: Container(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  child: ClipRect(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ValueListenableBuilder<Matrix4>(
+                          valueListenable: _camera.transformNotifier,
+                          child: spreadContent,
+                          builder: (context, matrix, child) => Transform(
+                            transform: matrix,
+                            alignment: Alignment.topLeft,
+                            child: child,
                           ),
-                          ValueListenableBuilder<bool>(
-                            valueListenable: _crossPageLasso.isActive,
-                            builder: (context, isActive, _) {
-                              if (!isActive) return const SizedBox.shrink();
-                              return IgnorePointer(
+                        ),
+                        ValueListenableBuilder<bool>(
+                          valueListenable: _crossPageLasso.isActive,
+                          builder: (context, isActive, _) {
+                            if (!isActive) return const SizedBox.shrink();
+                            return ExcludeSemantics(
+                              child: IgnorePointer(
                                 child: RepaintBoundary(
                                   child: CustomPaint(
                                     key: const Key(
@@ -482,66 +482,66 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                                     ),
                                   ),
                                 ),
-                              );
-                            },
-                          ),
-                          ToolHoverCursorOverlay(
-                            key: const Key('spread_tool_hover_cursor'),
-                            cursorListenable: _inputRouter.toolHoverListenable,
-                          ),
-                        ],
-                      ),
+                              ),
+                            );
+                          },
+                        ),
+                        ToolHoverCursorOverlay(
+                          key: const Key('spread_tool_hover_cursor'),
+                          cursorListenable: _inputRouter.toolHoverListenable,
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              );
+              ),
+            );
 
-              PageSlot? textSlot;
-              final selId = widget.selectedObjectId;
-              if (selId != null) {
-                if (leftSlot.page.objectById(selId) is TextPageObject) {
-                  textSlot = leftSlot;
-                } else if (rightSlot != null &&
-                    rightSlot.page.objectById(selId) is TextPageObject) {
-                  textSlot = rightSlot;
-                }
+            PageSlot? textSlot;
+            final selId = widget.selectedObjectId;
+            if (selId != null) {
+              if (leftSlot.page.objectById(selId) is TextPageObject) {
+                textSlot = leftSlot;
+              } else if (rightSlot != null &&
+                  rightSlot.page.objectById(selId) is TextPageObject) {
+                textSlot = rightSlot;
               }
+            }
 
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  spreadSurface,
-                  if (textSlot != null && selId != null)
-                    CanvasTextToolbarOverlay(
-                      page: textSlot.page,
-                      selectedObjectId: selId,
-                      readOnlyMode: toolState.readOnlyMode,
-                      viewportSize: size,
-                      transformListenable: _camera.transformNotifier,
-                      pageRectToViewport: (r) =>
-                          ViewportGeometry.pageRectToViewport(
-                            Rect2D(r.left, r.top, r.right, r.bottom),
-                            textSlot!,
-                            panOffset: _camera.panOffset,
-                            scale: _camera.scale,
-                          ),
-                      activeBindingListenable: _activeTextBinding,
-                      onSelectObject: (id) => widget.onSelectObject?.call(id),
-                      onClaimPointer: (pointerId) =>
-                          _inputRouter.claimObjectPointer(
-                            pointerId,
-                            pageIndex: textSlot!.index,
-                          ),
-                      onInsertInternalLink: widget.onInsertInternalLink,
-                      onSaveObjectAsElement: widget.onSaveObjectAsElement,
-                      onShowMessage: widget.onShowMessage,
-                    ),
-                ],
-              );
-            },
-          );
-        },
-      ),
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                spreadSurface,
+                if (textSlot != null && selId != null)
+                  CanvasTextToolbarOverlay(
+                    page: textSlot.page,
+                    selectedObjectId: selId,
+                    readOnlyMode: toolState.readOnlyMode,
+                    viewportSize: size,
+                    transformListenable: _camera.transformNotifier,
+                    pageRectToViewport: (r) =>
+                        ViewportGeometry.pageRectToViewport(
+                          Rect2D(r.left, r.top, r.right, r.bottom),
+                          textSlot!,
+                          panOffset: _camera.panOffset,
+                          scale: _camera.scale,
+                        ),
+                    activeBindingListenable: _activeTextBinding,
+                    onSelectObject: (id) => widget.onSelectObject?.call(id),
+                    onClaimPointer: (pointerId) =>
+                        _inputRouter.claimObjectPointer(
+                          pointerId,
+                          pageIndex: textSlot!.index,
+                        ),
+                    onInsertInternalLink: widget.onInsertInternalLink,
+                    onSaveObjectAsElement: widget.onSaveObjectAsElement,
+                    onShowMessage: widget.onShowMessage,
+                  ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 }

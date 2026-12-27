@@ -16,6 +16,18 @@ abstract final class LatexPlainTextFormatter {
     return raw.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
+  /// Flattens [node] into screen-reader-friendly plain text without residual
+  /// raw LaTeX backslashes (e.g., unknown command prefixes).
+  static String formatForSemantics(LatexNode node) {
+    final plain = format(node);
+    if (!plain.contains(r'\')) return plain;
+    return plain
+        .replaceAll(RegExp(r'\\(?=[A-Za-z])'), '')
+        .replaceAll(r'\', '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
   /// Flattens a single [LatexNode] without outer whitespace trimming.
   static String flattenNode(LatexNode node) {
     switch (node) {

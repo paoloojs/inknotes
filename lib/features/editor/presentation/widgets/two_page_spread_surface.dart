@@ -15,6 +15,7 @@ import '../../state/viewport_controller.dart';
 import 'page_card_layers.dart';
 import 'page_objects/page_object_handle_geometry.dart';
 import 'page_objects/text/rich_text_editing_controller.dart';
+import 'page_semantics_overlay.dart';
 
 /// Single page tile inside [TwoPageSpreadView], reusing [PageCardLayers] for
 /// strict `RepaintBoundary` layer isolation and adding the active-page accent
@@ -118,6 +119,12 @@ class SpreadPageCard extends StatelessWidget {
               ),
               PageCardLayers(
                 page: page,
+                pageIndex: slot.index,
+                totalPages: notebook.pageCount,
+                pdfOutlineTitle: PageSemanticsOverlay.resolvePdfOutlineTitle(
+                  notebook,
+                  slot.index,
+                ),
                 pdfKeyPrefix: 'spread_pdf_',
                 zoomNotifier: zoomNotifier,
                 devicePixelRatio: devicePixelRatio,
@@ -188,21 +195,23 @@ class SpreadSpineDivider extends StatelessWidget {
 
     return Positioned.fromRect(
       rect: rect,
-      child: IgnorePointer(
-        child: DecoratedBox(
-          key: const Key('spread_spine_divider'),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: <Color>[
-                edgeShadow,
-                Colors.transparent,
-                creaseLine,
-                Colors.transparent,
-                edgeShadow,
-              ],
-              stops: const <double>[0.0, 0.35, 0.5, 0.65, 1.0],
+      child: ExcludeSemantics(
+        child: IgnorePointer(
+          child: DecoratedBox(
+            key: const Key('spread_spine_divider'),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: <Color>[
+                  edgeShadow,
+                  Colors.transparent,
+                  creaseLine,
+                  Colors.transparent,
+                  edgeShadow,
+                ],
+                stops: const <double>[0.0, 0.35, 0.5, 0.65, 1.0],
+              ),
             ),
           ),
         ),

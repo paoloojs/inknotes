@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' as pdfrx;
 
 import '../../../../core/document_model/document_model.dart';
+import '../../../../core/text/bidi_text_utils.dart';
 import '../../../editor/rendering/latex_painter.dart';
 import '../../../editor/rendering/paper_template_painter.dart';
 import '../../../../core/widgets/text_box_rich_style_helper.dart';
@@ -312,14 +313,19 @@ abstract final class PdfRasterRenderer {
         );
       }
       if (textObj.text.isEmpty) return;
+      final maxW = math.max(8.0, textObj.width - 12.0);
+      final dir = TextBoxRichStyleHelper.resolveTextDirection(textObj);
       final painter = TextPainter(
         text: TextBoxRichStyleHelper.buildRichTextSpan(
           textObj,
           isDarkBackground: isDarkBackground,
         ),
-        textAlign: TextBoxRichStyleHelper.flutterTextAlign(textObj.align),
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: math.max(8.0, textObj.width - 12.0));
+        textAlign: TextBoxRichStyleHelper.resolveTextAlign(
+          textObj.align,
+          textDirection: dir,
+        ),
+        textDirection: dir,
+      )..layout(minWidth: maxW, maxWidth: maxW);
       canvas.save();
       canvas.clipRRect(rrect);
       painter.paint(canvas, Offset(textObj.x + 6.0, textObj.y + 6.0));
@@ -351,6 +357,7 @@ abstract final class PdfRasterRenderer {
           ..strokeWidth = 1.2,
       );
       if (sticky.text.isNotEmpty) {
+        final maxW = math.max(8.0, sticky.width - 16.0);
         final painter = TextPainter(
           text: TextSpan(
             text: sticky.text,
@@ -360,8 +367,8 @@ abstract final class PdfRasterRenderer {
               height: 1.32,
             ),
           ),
-          textDirection: TextDirection.ltr,
-        )..layout(maxWidth: math.max(8.0, sticky.width - 16.0));
+          textDirection: detectTextDirection(sticky.text),
+        )..layout(minWidth: maxW, maxWidth: maxW);
         painter.paint(canvas, Offset(sticky.x + 8.0, sticky.y + 10.0));
       }
     });
@@ -438,6 +445,7 @@ abstract final class PdfRasterRenderer {
 
         final labelText = tape.label?.trim() ?? '';
         if (labelText.isNotEmpty) {
+          final maxW = math.max(8.0, tape.width - 16.0);
           final painter = TextPainter(
             text: TextSpan(
               text: labelText,
@@ -449,8 +457,8 @@ abstract final class PdfRasterRenderer {
             ),
             maxLines: 1,
             ellipsis: '…',
-            textDirection: TextDirection.ltr,
-          )..layout(maxWidth: math.max(8.0, tape.width - 16.0));
+            textDirection: detectTextDirection(labelText),
+          )..layout(minWidth: maxW, maxWidth: maxW);
           painter.paint(
             canvas,
             Offset(tape.x + 8.0, tape.y + (tape.height - painter.height) * 0.5),
@@ -614,8 +622,8 @@ abstract final class PdfRasterRenderer {
             ),
             maxLines: 1,
             ellipsis: '…',
-            textDirection: TextDirection.ltr,
-          )..layout(maxWidth: availW);
+            textDirection: detectTextDirection(primaryText),
+          )..layout(minWidth: availW, maxWidth: availW);
 
           final subPainter = TextPainter(
             text: TextSpan(
@@ -629,8 +637,8 @@ abstract final class PdfRasterRenderer {
             ),
             maxLines: 1,
             ellipsis: '…',
-            textDirection: TextDirection.ltr,
-          )..layout(maxWidth: availW);
+            textDirection: detectTextDirection(subtitleText),
+          )..layout(minWidth: availW, maxWidth: availW);
 
           const gap = 1.0;
           final totalH = primaryPainter.height + gap + subPainter.height;
@@ -653,8 +661,8 @@ abstract final class PdfRasterRenderer {
             ),
             maxLines: 1,
             ellipsis: '…',
-            textDirection: TextDirection.ltr,
-          )..layout(maxWidth: availW);
+            textDirection: detectTextDirection(primaryText),
+          )..layout(minWidth: availW, maxWidth: availW);
           painter.paint(
             canvas,
             Offset(textLeft, link.y + (link.height - painter.height) * 0.5),

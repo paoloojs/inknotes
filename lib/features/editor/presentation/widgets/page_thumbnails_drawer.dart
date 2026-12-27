@@ -521,71 +521,73 @@ class _PageThumbnailTile extends StatelessWidget {
                 width: isSelected ? 2.0 : 1.0,
               ),
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: AspectRatio(
-                aspectRatio: aspectRatio,
-                child: FittedBox(
-                  fit: BoxFit.contain,
-                  child: RotatedBox(
-                    quarterTurns: page.rotationQuarterTurns % 4,
-                    child: SizedBox(
-                      width: pageSize.width,
-                      height: pageSize.height,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (page.hasPdf)
-                            PdfPageLayer(
-                              key: ValueKey('thumb_pdf_${page.id}'),
-                              document: page.pdfDocument!,
-                              pageNumber: page.pdfPageNumber!,
-                              pageWidth: page.width,
-                              pageHeight: page.height,
+            child: ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: AspectRatio(
+                  aspectRatio: aspectRatio,
+                  child: FittedBox(
+                    fit: BoxFit.contain,
+                    child: RotatedBox(
+                      quarterTurns: page.rotationQuarterTurns % 4,
+                      child: SizedBox(
+                        width: pageSize.width,
+                        height: pageSize.height,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (page.hasPdf)
+                              PdfPageLayer(
+                                key: ValueKey('thumb_pdf_${page.id}'),
+                                document: page.pdfDocument!,
+                                pageNumber: page.pdfPageNumber!,
+                                pageWidth: page.width,
+                                pageHeight: page.height,
+                                isThumbnail: true,
+                                readingFilter: pdfReadingFilter,
+                              ),
+                            if (!page.hasPdf ||
+                                page.template != PaperTemplate.blank)
+                              CustomPaint(
+                                size: pageSize,
+                                painter: PaperTemplatePainter(
+                                  style: page.style,
+                                  drawPaperFill: !page.hasPdf,
+                                ),
+                              ),
+                            PageImageRasterLayer(
+                              page: page,
+                              resolveImageFile: resolveImageFile,
+                            ),
+                            RepaintBoundary(
+                              child: CustomPaint(
+                                size: pageSize,
+                                painter: CommittedInkPainter(
+                                  controller: page.canvasController,
+                                  isDarkBackground:
+                                      page.isDarkBackground ||
+                                      (page.hasPdf &&
+                                          pdfReadingFilter ==
+                                              PdfReadingFilter.night),
+                                  devicePixelRatio: 1.0,
+                                  useRasterCache: true,
+                                  allowZoomReschedule: false,
+                                ),
+                              ),
+                            ),
+                            PageObjectsLayer(
+                              page: page,
+                              selectedObjectId: null,
+                              interactive: false,
                               isThumbnail: true,
-                              readingFilter: pdfReadingFilter,
+                              renderImageRasters: false,
+                              resolveImageFile: resolveImageFile,
+                              onSelectObject: (_) {},
+                              onUpdateObject: (_) {},
+                              onDeleteObject: (_) {},
                             ),
-                          if (!page.hasPdf ||
-                              page.template != PaperTemplate.blank)
-                            CustomPaint(
-                              size: pageSize,
-                              painter: PaperTemplatePainter(
-                                style: page.style,
-                                drawPaperFill: !page.hasPdf,
-                              ),
-                            ),
-                          PageImageRasterLayer(
-                            page: page,
-                            resolveImageFile: resolveImageFile,
-                          ),
-                          RepaintBoundary(
-                            child: CustomPaint(
-                              size: pageSize,
-                              painter: CommittedInkPainter(
-                                controller: page.canvasController,
-                                isDarkBackground:
-                                    page.isDarkBackground ||
-                                    (page.hasPdf &&
-                                        pdfReadingFilter ==
-                                            PdfReadingFilter.night),
-                                devicePixelRatio: 1.0,
-                                useRasterCache: true,
-                                allowZoomReschedule: false,
-                              ),
-                            ),
-                          ),
-                          PageObjectsLayer(
-                            page: page,
-                            selectedObjectId: null,
-                            interactive: false,
-                            isThumbnail: true,
-                            renderImageRasters: false,
-                            resolveImageFile: resolveImageFile,
-                            onSelectObject: (_) {},
-                            onUpdateObject: (_) {},
-                            onDeleteObject: (_) {},
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

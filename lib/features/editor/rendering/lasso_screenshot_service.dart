@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
+import '../../../core/text/bidi_text_utils.dart';
 import '../domain/page_model.dart';
 import '../domain/page_objects.dart';
 import 'latex_painter.dart';
@@ -234,14 +235,19 @@ abstract final class LassoScreenshotService {
         );
       }
       if (textObj.text.isEmpty) return;
+      final maxW = math.max(8.0, textObj.width - 12.0);
+      final dir = TextBoxRichStyleHelper.resolveTextDirection(textObj);
       final painter = TextPainter(
         text: TextBoxRichStyleHelper.buildRichTextSpan(
           textObj,
           isDarkBackground: isDarkBackground,
         ),
-        textAlign: TextBoxRichStyleHelper.flutterTextAlign(textObj.align),
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: math.max(8.0, textObj.width - 12.0));
+        textAlign: TextBoxRichStyleHelper.resolveTextAlign(
+          textObj.align,
+          textDirection: dir,
+        ),
+        textDirection: dir,
+      )..layout(minWidth: maxW, maxWidth: maxW);
       canvas.save();
       canvas.clipRRect(rrect);
       painter.paint(canvas, Offset(textObj.x + 6.0, textObj.y + 6.0));
@@ -270,6 +276,7 @@ abstract final class LassoScreenshotService {
           ..strokeWidth = 1.2,
       );
       if (sticky.text.isNotEmpty) {
+        final maxW = math.max(8.0, sticky.width - 16.0);
         final painter = TextPainter(
           text: TextSpan(
             text: sticky.text,
@@ -279,8 +286,8 @@ abstract final class LassoScreenshotService {
               height: 1.32,
             ),
           ),
-          textDirection: TextDirection.ltr,
-        )..layout(maxWidth: math.max(8.0, sticky.width - 16.0));
+          textDirection: detectTextDirection(sticky.text),
+        )..layout(minWidth: maxW, maxWidth: maxW);
         painter.paint(canvas, Offset(sticky.x + 8.0, sticky.y + 22.0));
       }
     });
@@ -357,6 +364,7 @@ abstract final class LassoScreenshotService {
 
         final labelText = tape.label?.trim() ?? '';
         if (labelText.isNotEmpty) {
+          final maxW = math.max(8.0, tape.width - 16.0);
           final painter = TextPainter(
             text: TextSpan(
               text: labelText,
@@ -368,8 +376,8 @@ abstract final class LassoScreenshotService {
             ),
             maxLines: 1,
             ellipsis: '…',
-            textDirection: TextDirection.ltr,
-          )..layout(maxWidth: math.max(8.0, tape.width - 16.0));
+            textDirection: detectTextDirection(labelText),
+          )..layout(minWidth: maxW, maxWidth: maxW);
           painter.paint(
             canvas,
             Offset(tape.x + 8.0, tape.y + (tape.height - painter.height) * 0.5),
@@ -443,6 +451,7 @@ abstract final class LassoScreenshotService {
       final fg = isDarkBackground
           ? Color.lerp(accent, Colors.white, 0.55)!
           : Color.lerp(accent, const Color(0xFF0F172A), 0.25)!;
+      final maxW = math.max(8.0, link.width - 20.0);
       final painter = TextPainter(
         text: TextSpan(
           text: label,
@@ -454,8 +463,8 @@ abstract final class LassoScreenshotService {
         ),
         maxLines: 1,
         ellipsis: '…',
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: math.max(8.0, link.width - 20.0));
+        textDirection: detectTextDirection(label),
+      )..layout(minWidth: maxW, maxWidth: maxW);
       painter.paint(
         canvas,
         Offset(link.x + 10.0, link.y + (link.height - painter.height) * 0.5),

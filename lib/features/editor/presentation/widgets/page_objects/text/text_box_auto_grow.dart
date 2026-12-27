@@ -28,13 +28,17 @@ abstract final class TextBoxAutoGrow {
     final maxTextWidth = math.max(8.0, targetWidth - horizontalPadding);
     final measureText = obj.text.isEmpty ? 'Ag' : obj.text;
     final measureObj = obj.text.isEmpty ? obj.copyWith(text: measureText) : obj;
+    final dir = TextBoxRichStyleHelper.resolveTextDirection(measureObj);
     final painter = TextPainter(
       text: TextBoxRichStyleHelper.buildRichTextSpan(
         measureObj,
         isDarkBackground: isDarkBackground,
       ),
-      textAlign: TextBoxRichStyleHelper.flutterTextAlign(obj.align),
-      textDirection: TextDirection.ltr,
+      textAlign: TextBoxRichStyleHelper.resolveTextAlign(
+        obj.align,
+        textDirection: dir,
+      ),
+      textDirection: dir,
     )..layout(maxWidth: maxTextWidth);
 
     // Account for a trailing newline that opens a fresh editable line.

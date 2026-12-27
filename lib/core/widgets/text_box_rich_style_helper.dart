@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../document_model/document_model.dart';
+import '../text/bidi_text_utils.dart';
 
 /// Shared Flutter text-style and [TextSpan] builder for [TextPageObject],
 /// guaranteeing identical rendering across live [TextField] editing, static
@@ -38,6 +39,27 @@ abstract final class TextBoxRichStyleHelper {
     TextObjectAlign.left => TextAlign.left,
     TextObjectAlign.center => TextAlign.center,
     TextObjectAlign.right => TextAlign.right,
+  };
+
+  /// Resolves the effective [TextDirection] for [obj] using Unicode UAX #9
+  /// first-strong detection.
+  static TextDirection resolveTextDirection(
+    TextPageObject obj, {
+    TextDirection fallback = TextDirection.ltr,
+  }) => detectTextDirection(obj.text, fallback: fallback);
+
+  /// Resolves [align] with BiDi awareness so default-aligned (`left`) RTL text
+  /// starts cleanly on the right edge while centered and end-aligned text
+  /// mirror predictably.
+  static TextAlign resolveTextAlign(
+    TextObjectAlign align, {
+    required TextDirection textDirection,
+  }) => switch (align) {
+    TextObjectAlign.left =>
+      textDirection == TextDirection.rtl ? TextAlign.right : TextAlign.left,
+    TextObjectAlign.center => TextAlign.center,
+    TextObjectAlign.right =>
+      textDirection == TextDirection.rtl ? TextAlign.left : TextAlign.right,
   };
 
   static TextDecoration? combineDecoration({

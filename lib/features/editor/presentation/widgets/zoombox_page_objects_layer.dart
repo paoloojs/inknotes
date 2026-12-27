@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/text/bidi_text_utils.dart';
 import '../../../../core/widgets/text_box_rich_style_helper.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/editor_tool_state.dart';
@@ -308,7 +309,15 @@ class _ZoomboxTextObjectBody extends StatelessWidget {
     final textColor = Color(
       textObject.resolvedColorArgb(isDarkBackground: isDarkBackground),
     );
-    final align = TextBoxRichStyleHelper.flutterTextAlign(textObject.align);
+    final fallbackDir = Directionality.of(context);
+    final resolvedDir = TextBoxRichStyleHelper.resolveTextDirection(
+      textObject,
+      fallback: fallbackDir,
+    );
+    final align = TextBoxRichStyleHelper.resolveTextAlign(
+      textObject.align,
+      textDirection: resolvedDir,
+    );
     final baseStyle = TextBoxRichStyleHelper.buildBaseTextStyle(
       textObject,
       isDarkBackground: isDarkBackground,
@@ -320,6 +329,7 @@ class _ZoomboxTextObjectBody extends StatelessWidget {
           ? Text(
               l10n?.objectTextPlaceholder ?? '',
               textAlign: align,
+              textDirection: fallbackDir,
               style: baseStyle.copyWith(
                 color: textColor.withValues(alpha: 0.35),
               ),
@@ -330,6 +340,7 @@ class _ZoomboxTextObjectBody extends StatelessWidget {
                 isDarkBackground: isDarkBackground,
               ),
               textAlign: align,
+              textDirection: resolvedDir,
             ),
     );
 
@@ -410,6 +421,9 @@ class _ZoomboxStickyNoteObjectBody extends StatelessWidget {
                   stickyNote.text.isEmpty
                       ? (l10n?.objectStickyHint ?? '')
                       : stickyNote.text,
+                  textDirection: stickyNote.text.isEmpty
+                      ? Directionality.of(context)
+                      : detectTextDirection(stickyNote.text),
                   style: stickyNote.text.isEmpty
                       ? textStyle.copyWith(color: const Color(0xFF475569))
                       : textStyle,

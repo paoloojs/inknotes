@@ -313,13 +313,22 @@ class _PageObjectItemState extends State<PageObjectItem> {
       ),
     };
 
+    // Exclude non-editing visual bodies from Semantics because
+    // `PageSemanticsOverlay` provides structured, localized screen-reader
+    // nodes without duplicates; keep live `TextField` editing accessible.
+    final isLiveTextEditing =
+        !widget.isThumbnail &&
+        widget.isSelected &&
+        !obj.isLocked &&
+        (obj is TextPageObject || obj is StickyNotePageObject);
+
     final decorated = PageObjectSelectionChrome(
       objectId: obj.id,
       isLocked: obj.isLocked,
       isSelected: widget.isSelected,
       isThumbnail: widget.isThumbnail,
       interactive: widget.interactive,
-      child: body,
+      child: ExcludeSemantics(excluding: !isLiveTextEditing, child: body),
     );
 
     // Selected TextBox and StickyNote separate their dedicated drag bar from

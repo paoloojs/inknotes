@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../core/logging/local_log_service.dart';
+import '../../../../../../core/text/bidi_text_utils.dart';
 import '../../../../../../l10n/app_localizations.dart';
 import '../../../../domain/page_objects.dart';
 import '../../../../rendering/latex_painter.dart';
@@ -195,6 +196,10 @@ class PageObjectInternalLinkBody extends StatelessWidget {
                   displayLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  textDirection: detectTextDirection(
+                    displayLabel,
+                    fallback: Directionality.of(context),
+                  ),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -207,6 +212,10 @@ class PageObjectInternalLinkBody extends StatelessWidget {
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    textDirection: detectTextDirection(
+                      subtitle,
+                      fallback: Directionality.of(context),
+                    ),
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w500,
@@ -231,7 +240,7 @@ class PageObjectInternalLinkBody extends StatelessWidget {
       return badge;
     }
 
-    final tooltip = l10n.internalLinkFollowTooltip(displayLabel);
+    final tooltip = l10n.internalLinkFollowTooltip(isolateBidi(displayLabel));
     return Semantics(
       container: true,
       button: true,

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../../core/text/bidi_text_utils.dart';
 import '../../../../../../l10n/app_localizations.dart';
 import '../../../../domain/page_model.dart';
 import '../../../../domain/page_objects.dart';
@@ -110,14 +111,19 @@ class PageObjectTextBoxBody extends StatefulWidget {
       return null;
     }
     if (textLocalPos.dx < 0 || textLocalPos.dy < 0) return null;
+    final layoutWidth = math.max(8.0, maxTextWidth);
+    final dir = TextBoxRichStyleHelper.resolveTextDirection(obj);
     final painter = TextPainter(
       text: TextBoxRichStyleHelper.buildRichTextSpan(
         obj,
         isDarkBackground: isDarkBackground,
       ),
-      textAlign: TextBoxRichStyleHelper.flutterTextAlign(obj.align),
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: math.max(8.0, maxTextWidth));
+      textAlign: TextBoxRichStyleHelper.resolveTextAlign(
+        obj.align,
+        textDirection: dir,
+      ),
+      textDirection: dir,
+    )..layout(minWidth: layoutWidth, maxWidth: layoutWidth);
     if (textLocalPos.dy > painter.height + 6.0) return null;
     final pos = painter.getPositionForOffset(textLocalPos);
     return TextBoxSmartLists.toggleChecklistAtCharOffset(obj, pos.offset);
@@ -155,7 +161,15 @@ class _PageObjectTextBoxBodyState extends State<PageObjectTextBoxBody> {
     final textColor = Color(
       textObject.resolvedColorArgb(isDarkBackground: page.isDarkBackground),
     );
-    final align = TextBoxRichStyleHelper.flutterTextAlign(textObject.align);
+    final fallbackDir = Directionality.of(context);
+    final resolvedDir = TextBoxRichStyleHelper.resolveTextDirection(
+      textObject,
+      fallback: fallbackDir,
+    );
+    final align = TextBoxRichStyleHelper.resolveTextAlign(
+      textObject.align,
+      textDirection: resolvedDir,
+    );
     final baseStyle = TextBoxRichStyleHelper.buildBaseTextStyle(
       textObject,
       isDarkBackground: page.isDarkBackground,
@@ -169,6 +183,7 @@ class _PageObjectTextBoxBodyState extends State<PageObjectTextBoxBody> {
               ? Text(
                   l10n.objectTextPlaceholder,
                   textAlign: align,
+                  textDirection: fallbackDir,
                   style: baseStyle.copyWith(
                     color: textColor.withValues(alpha: 0.35),
                   ),
@@ -179,6 +194,7 @@ class _PageObjectTextBoxBodyState extends State<PageObjectTextBoxBody> {
                     isDarkBackground: page.isDarkBackground,
                   ),
                   textAlign: align,
+                  textDirection: resolvedDir,
                 ),
         ),
       );
@@ -222,6 +238,11 @@ class _PageObjectTextBoxBodyState extends State<PageObjectTextBoxBody> {
                   stylusHandwritingEnabled: false,
                   maxLines: null,
                   expands: true,
+                  textDirection:
+                      widget.textController is RichTextEditingController
+                      ? (widget.textController! as RichTextEditingController)
+                            .resolvedTextDirection
+                      : resolvedDir,
                   textAlign: align,
                   style: baseStyle,
                   cursorColor: textColor,
@@ -376,6 +397,9 @@ class PageObjectStickyNoteBody extends StatelessWidget {
                       stickyNote.text.isEmpty
                           ? l10n.objectStickyHint
                           : stickyNote.text,
+                      textDirection: stickyNote.text.isEmpty
+                          ? Directionality.of(context)
+                          : detectTextDirection(stickyNote.text),
                       style: stickyNote.text.isEmpty
                           ? textStyle.copyWith(color: const Color(0xFF475569))
                           : textStyle,
@@ -387,6 +411,10 @@ class PageObjectStickyNoteBody extends StatelessWidget {
                       stylusHandwritingEnabled: false,
                       maxLines: null,
                       expands: true,
+                      textDirection: detectTextDirection(
+                        textController?.text ?? stickyNote.text,
+                        fallback: Directionality.of(context),
+                      ),
                       style: textStyle,
                       cursorColor: stickyInkColor,
                       onTap: () {
