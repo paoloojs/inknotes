@@ -498,7 +498,7 @@ void main() {
         expect(v11Start, greaterThan(v1Start));
 
         final v1Section = roadmap.substring(v1Start, v11Start);
-        expect(v1Section, contains('*(Planned)*'));
+        expect(v1Section, contains('*(Completed)*'));
         expect(v1Section, contains('- [x] **Zoombox Object Parity:**'));
         expect(
           v1Section,

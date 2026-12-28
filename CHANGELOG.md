@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-28
+
+### Added
+- **Zoombox Object Parity:** Rendered a transformed read-through `PageObjectsLayer` inside `ZoomboxPanel` so LaTeX equations, shapes, text boxes, sticky notes, Study Tape, and internal links remain visible while writing in the magnified window.
+- **Zero-Streak OKLCH Highlighter & 3 Nib Tips:** Added pure-Dart OKLCH perceptual color calibration for light and dark paper, per-color opaque `saveLayer` compositing (`BlendMode.darken` / `BlendMode.lighten`) to eliminate overlap streaks, and 3 selectable highlighter tips (`Round`, `Chisel 22°`, `Rectangle`).
+- **Proportional Hover Cursor & `StylusProbe`:** Added a zero-rebuild, zoom-scaled hover preview cursor for Pen, Highlighter, and Lasso, plus an offline `StylusProbe` hardware diagnostic and per-device stylus side-button learner in Settings.
+- **Palm-First Viewport Rollback (`250 ms`):** Added camera matrix snapshotting on single-finger touch start that automatically reverts accidental palm pans/flings (`< 85 px`) whenever stylus hover or contact arrives within `250 ms` across single-page notebooks, Infinite Whiteboards, and Two-Page Spread views.
+- **Elements Sync & Backup Parity:** Included the reusable vector elements library (`elements/manifest.json` with SHA-256 content hashes, 3-way merge, and tombstone propagation) in `.inkpack` portable archives and `ManifestSyncEngine` across Syncthing/Local Folder, WebDAV, and Google Drive.
+- **Accessibility, BiDi/RTL & Desktop Polish:** Replaced whole-canvas `ExcludeSemantics` with targeted `PageSemanticsOverlay` semantic nodes (text boxes, sticky notes, LaTeX equations via `LatexPlainText`, internal links, and outlines), added BiDi/RTL direction detection (`detectTextDirection` / `isolateBidi`) in canvas painters and PDF export, and added Windows/Linux `.pdf`/`.inkpack` file associations with single-instance handoff.
+
+### Changed
+- **CI, Supply-Chain & Distribution Readiness:** Enforced file-LOC and feature-import boundary ratchets (`tool/check_arch_ratchets.dart`) in CI and local verification scripts, added deterministic CycloneDX 1.5 SBOM generation (`tool/generate_sbom.dart`), wired least-privilege SLSA Build Provenance attestations (`actions/attest-build-provenance`) into `.github/workflows/release.yml`, and added automated Winget v1.6.0 manifest generation (`tool/generate_winget_manifests.dart`).
+- **Release Alignment (`v1.0.0`):** Updated `ROADMAP.md` (marking `v1.0.0` completed), `README.md`, `SECURITY.md`, `PRIVACY.md`, and Windows/F-Droid packaging metadata for the `v1.0.0` (`1.0.0+24`) release.
+
 ## [0.9.9] - 2026-12-23
 
 ### Added
@@ -422,7 +436,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v0.9.9...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/paoloojs/inknotes/compare/v0.9.9...v1.0.0
 [0.9.9]: https://github.com/paoloojs/inknotes/compare/v0.9.8...v0.9.9
 [0.9.8]: https://github.com/paoloojs/inknotes/compare/v0.9.7...v0.9.8
 [0.9.7]: https://github.com/paoloojs/inknotes/compare/v0.9.6...v0.9.7
