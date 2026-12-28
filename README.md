@@ -1,7 +1,7 @@
 # InkNotes
 
 [![CI](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml/badge.svg)](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/Release-v0.9.9-2563EB)](https://github.com/paoloojs/inknotes/releases/tag/v0.9.9)
+[![Version](https://img.shields.io/badge/Release-v1.0.0-2563EB)](https://github.com/paoloojs/inknotes/releases/tag/v1.0.0)
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Platforms](https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Android%20arm64%20%7C%20Linux%20x64%20%7C%20macOS-475569)](#platform-support)
@@ -58,7 +58,7 @@ winget install paoloojs.InkNotes
 
 ## Features
 
-Implemented through **Milestone M20 (`v0.9.9`)** (see [ROADMAP.md](ROADMAP.md) for the full M1–M20 plan and `v0.9.9` → `v2.0` roadmap, and [CHANGELOG.md](CHANGELOG.md) for `v0.9.2`–`v0.9.9` hardening, `MPL-2.0` + `DCO 1.1` governance, direct object editing & Lasso parity, compact responsive toolbar, and auto-grow rich text boxes):
+Implemented through **Milestone M20 (`v1.0.0`)** (see [ROADMAP.md](ROADMAP.md) for the full M1–M20 plan and `v1.0.0` → `v2.0` roadmap, and [CHANGELOG.md](CHANGELOG.md) for `v0.9.2`–`v1.0.0` hardening, `MPL-2.0` + `DCO 1.1` governance, direct object editing & Lasso parity, compact responsive toolbar, auto-grow rich text boxes, Zoombox object parity, zero-streak OKLCH highlighter, proportional hover cursor & `StylusProbe`, palm-first rollback, Elements sync parity, BiDi/RTL accessibility, desktop file associations, and SBOM/SLSA/Winget release automation):
 
 - **Pure-Dart Ink Engine & Zoom Performance (`core/ink_engine` + `PageStrokeCache`)**
   - 4 calibrated writing instruments (**Fountain Pen**, **Ballpoint**, **Brush Pen**, **Pencil**) across **3 independent Quick Pen Slots (`1`/`2`/`3`)**, plus translucent **Highlighter** rendered beneath pen ink with zero lift-off jump.
@@ -99,7 +99,7 @@ Implemented through **Milestone M20 (`v0.9.9`)** (see [ROADMAP.md](ROADMAP.md) f
 - **Offline-First Local Library & Versioned Storage**
   - **Speed-Dial FAB & Dedicated Creation Dialogs:** Animated `+` Speed-Dial FAB (*New notebook*, *New infinite whiteboard*, *Import PDF*, *Import backup (.inkpack)*), dedicated Notebook/Whiteboard creation flows, **custom HSV/Hex cover colors** with WCAG adaptive text/icon contrast, **Grid / List view** toggle, **Pinned Notes**, **Keep Folders on Top**, nested folders, favorites filter, search, **file-type sorting** (*Notebook → Whiteboard → PDF*), recoverable **Trash**, and automatic rotating local **SQLite** backups.
   - Hardened atomic writes with `.bak` rolling snapshots, `.tmp` startup recovery, `.corrupt.*` quarantine (with `128 MB` `InkPayloadTooLargeException` separation), ZLib-compressed **versioned `INK1` binary codec** (`v1–v4` backwards-compatible `.ink` page files), additive `.json` sidecars, and POSIX-normalized relative paths.
-  - **Local Storage & Encryption Status:** Notebooks, `.ink` files, `.json` sidecars, imported PDFs, and `library.sqlite` are stored locally without application-level encryption at rest (relying on your OS/device storage encryption; optional app lock and at-rest encryption are on the roadmap toward `v1.0`).
+  - **Local Storage & Encryption Status:** Notebooks, `.ink` files, `.json` sidecars, imported PDFs, and `library.sqlite` are stored locally without application-level encryption at rest (relying on your OS/device storage encryption; optional app lock and at-rest encryption are planned for `v1.3`).
   - Persisted editor preferences (`preferences.json`), **Dark / Light / System** themes, **Zen / Fullscreen** mode (`F11`), context-aware keyboard shortcuts + `?` help dialog, and **Multilingual UI (English & Italian)** with instant in-app switching.
 
 ---
@@ -139,7 +139,7 @@ dart run tool/benchmark_incremental_outline.dart
 - **Unsigned Windows & non-notarized macOS binaries:** Pre-built Windows releases are not yet Authenticode-signed (Windows SmartScreen prompts on first execution), and macOS builds are not yet Apple-notarized (macOS Gatekeeper requires **Right-click / Control-click `InkNotes.app` → Open → Open** or approval under *System Settings → Privacy & Security* on first launch).
 - **Linux / macOS stylus hardware coverage:** Pre-built Linux (`AppImage` / `.tar.gz`) and macOS (`.dmg`) builds are distributed on GitHub Releases, while stylus and digitizer hardware coverage on those platforms is currently community-tested.
 - **Flutter frame-pacing latency floor:** While the Dart geometry pipeline runs in ~20 µs/frame on desktop, InkNotes does not yet use OS-specific front-buffer rendering or predictive stylus APIs (such as DirectInk / Android `MotionEvent` low-latency front-buffer), so visual latency follows Flutter's standard frame pipeline.
-- **No application-level encryption at rest (yet):** Local notebooks, `.ink` files, `.json` sidecars, and `library.sqlite` are currently stored unencrypted on disk (relying on OS/device full-disk encryption). Optional app lock and encryption at rest are on the roadmap toward `v1.0`.
+- **No application-level encryption at rest (yet):** Local notebooks, `.ink` files, `.json` sidecars, and `library.sqlite` are currently stored unencrypted on disk (relying on OS/device full-disk encryption). Optional app lock and encryption at rest are planned for `v1.3`.
 - **Custom `.ink` storage format:** Page ink is persisted in InkNotes' custom ZLib-compressed `INK1` binary format rather than a generic interchange format (e.g., raw SVG). However, the format is **100% open, versioned (`v1–v4`), and byte-level documented** in [docs/FILE_FORMAT.md](docs/FILE_FORMAT.md), and every notebook or whiteboard can be exported to standard vector PDF offline.
 
 ---
@@ -233,7 +233,7 @@ flutter build apk --release --target-platform android-arm64
 - [**docs/RELEASING.md**](docs/RELEASING.md) — Release checklist, version-bump files, GitHub Actions secrets, packaging, and artifact verification guide.
 - [**docs/DEVICE_MATRIX.md**](docs/DEVICE_MATRIX.md) — Hardware & stylus compatibility matrix (Samsung S Pen, Lenovo, Surface, Xiaomi, Linux/Wacom, experimental macOS status) and `1.0.0-rc.1` tester checklist.
 - [**docs/LATENCY_BASELINE.md**](docs/LATENCY_BASELINE.md) — Reproducible pen-to-frame software latency harness (`StylusLatencyTracker`), Windows baseline metrics, and standardized 240 fps camera protocol.
-- [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M20 through `v0.9.9`) and upcoming `v1.0.0` → `v2.0` stabilization, features, and distribution polish.
+- [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M20 through `v1.0.0`) and upcoming `v1.1` → `v2.0` features and distribution polish.
 - [**CHANGELOG.md**](CHANGELOG.md) — Release history and notable changes in *Keep a Changelog* format.
 - [**PRIVACY.md**](PRIVACY.md) — Offline-first, zero-telemetry privacy policy and Google Drive opt-in OAuth scope disclosure.
 - [**CONTRIBUTING.md**](CONTRIBUTING.md) — Onboarding map, development workflow, benchmarks, code generation, and `.arb` translation guide.
