@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 
 import '../../../../core/ink_engine/ink_engine.dart';
@@ -8,6 +9,7 @@ import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/viewport_controller.dart';
+import 'page_object_routing_helper.dart';
 
 /// Surface adapter isolating coordinate mapping, camera operations, and object
 /// hit/spawn policy between continuous strip view ([InputRouter]) and
@@ -26,6 +28,7 @@ abstract interface class InputRoutingSurface {
   bool get verifyHitBeforeTapSpawnUp;
   bool get panTouchOutsideSlotsWhenDrawingAllowed;
   bool get cancelPendingSpawnOnClaimObjectPointer;
+  bool get hasPriorityOverlay;
 
   Offset viewportToSurface(Offset viewportPos);
   PageSlot? findSlot(Offset surfacePos, {required double edgeSlop});
@@ -49,6 +52,7 @@ abstract interface class InputRoutingSurface {
     Vec2 pagePos,
     String? selectedObjectId,
   );
+  bool hitsPriorityOverlay(EditorPageSession page, Vec2 pagePos);
   bool hitsAnyObject(
     EditorPageSession page,
     Vec2 pagePos,
@@ -66,4 +70,69 @@ abstract interface class InputRoutingSurface {
     EditorToolState toolState,
   );
   void bindPageCallbacks(EditorPageSession page);
+}
+
+/// Priority-overlay pointer claiming helper shared by [PointerDownRouter].
+extension InputRoutingSurfacePriorityOverlay on InputRoutingSurface {
+  bool tryClaimPriorityOverlay(
+    PointerDownEvent event,
+    Set<int> objectClaimedPointers,
+  ) {
+    if (!hasPriorityOverlay) return false;
+    final surfacePos = viewportToSurface(event.localPosition);
+    final slot = findSlot(surfacePos, edgeSlop: 56.0 / scale.clamp(0.5, 3.0));
+    if (slot == null) return false;
+    final pagePos = ViewportController.stripToPage(surfacePos, slot);
+    if (!hitsPriorityOverlay(slot.page, pagePos)) return false;
+    objectClaimedPointers.add(event.pointer);
+    return true;
+  }
+
+  /// Completes a deferred tap-to-spawn gesture on `PointerUp`, re-checking
+  /// selectable object hits when [verifyHitBeforeTapSpawnUp] is enabled.
+  void completeTapSpawn(
+    PointerUpEvent event,
+    PendingSpawnTarget? target, {
+    required EditorToolState toolState,
+    required String? selectedObjectId,
+    required ValueChanged<String?>? onSelectObject,
+  }) {
+    if (target == null ||
+        !DeferredTapSpawnController.isTapSpawnMode(toolState.activeMode)) {
+      return;
+    }
+    if (verifyHitBeforeTapSpawnUp) {
+      final upPagePos = ViewportController.stripToPage(
+        viewportToSurface(event.localPosition),
+        target.slot,
+      );
+      if (hitsSelectedObject(
+            target.slot.page,
+            target.pagePos,
+            selectedObjectId,
+          ) ||
+          hitsSelectedObject(target.slot.page, upPagePos, selectedObjectId)) {
+        return;
+      }
+      final existing =
+          hitTestSelectableObject(
+            target.slot.page,
+            upPagePos,
+            toolState.activeMode,
+          ) ??
+          hitTestSelectableObject(
+            target.slot.page,
+            target.pagePos,
+            toolState.activeMode,
+          );
+      if (existing != null) {
+        onSelectObject?.call(existing.id);
+        return;
+      }
+    }
+    if (target.slot.index != notebook.currentPageIndex) {
+      notebook.setCurrentPageIndexFromScroll(target.slot.index);
+    }
+    spawnTapObject(target.slot.page, target.pagePos, toolState);
+  }
 }

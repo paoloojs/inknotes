@@ -34,7 +34,6 @@ import 'widgets/sidebar_outline_view.dart';
 import 'widgets/stylus_latch_badge.dart';
 import 'widgets/toolbar/floating_undo_redo_pill.dart';
 import 'widgets/two_page_spread_view.dart';
-import 'widgets/zoombox_overlay.dart';
 
 /// Multi-page notebook editor screen with vector templates, PDF background
 /// import (`pdfrx` + `file_picker`), silent background `.ink` autosave,
@@ -831,12 +830,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                                     _stylusSideButtonController,
                                 onMultiFingerUndo: _handleMultiFingerUndo,
                                 onMultiFingerRedo: _handleMultiFingerRedo,
-                                activePageOverlayBuilder: (page, pageSize) =>
-                                    ZoomboxOverlay(
-                                      controller: _zoomboxController,
-                                      pageSize: pageSize,
-                                      zoomListenable: _zoomNotifier,
-                                    ),
+                                zoomboxController:
+                                    _notebookController.isWhiteboard
+                                    ? null
+                                    : _zoomboxController,
                               );
                             }
                             return PageCanvasView(

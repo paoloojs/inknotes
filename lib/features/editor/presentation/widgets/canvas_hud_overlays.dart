@@ -10,6 +10,7 @@ import '../../domain/page_objects.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/viewport_controller.dart';
 import 'lasso_floating_toolbar.dart';
+import 'overlay_pill_tap_target.dart';
 
 /// Screen-space clamped Advanced Lasso floating action toolbar overlay.
 ///
@@ -215,41 +216,22 @@ class BackToPagePillOverlay extends StatelessWidget {
         alignment: alignment,
         child: Padding(
           padding: margin,
-          child: Tooltip(
-            message: l10n.backToPageTooltip,
-            child: Material(
-              key: const Key('back_to_page_pill'),
-              color: bg,
-              elevation: 6,
-              shadowColor: Colors.black.withValues(alpha: isDark ? 0.4 : 0.14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-                side: BorderSide(color: border, width: 1.2),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: direction == OffscreenDirection.right
-                        ? <Widget>[
-                            labelWidget,
-                            const SizedBox(width: 6),
-                            arrowWidget,
-                          ]
-                        : <Widget>[
-                            arrowWidget,
-                            const SizedBox(width: 6),
-                            labelWidget,
-                          ],
-                  ),
-                ),
-              ),
+          child: OverlayPillTapTarget(
+            pillKey: const Key('back_to_page_pill'),
+            tooltip: l10n.backToPageTooltip,
+            backgroundColor: bg,
+            borderColor: border,
+            shadowColor: Colors.black.withValues(alpha: isDark ? 0.4 : 0.14),
+            onTap: onTap,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: direction == OffscreenDirection.right
+                  ? <Widget>[labelWidget, const SizedBox(width: 6), arrowWidget]
+                  : <Widget>[
+                      arrowWidget,
+                      const SizedBox(width: 6),
+                      labelWidget,
+                    ],
             ),
           ),
         ),

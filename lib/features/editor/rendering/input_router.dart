@@ -10,9 +10,11 @@ import '../domain/editor_tool_state.dart';
 import '../domain/page_model.dart';
 import '../domain/page_objects.dart';
 import '../domain/stylus_gesture_policy.dart';
+import '../presentation/widgets/zoombox_overlay_geometry.dart';
 import '../state/notebook_editor_controller.dart';
 import '../state/tools/stylus_side_button_controller.dart';
 import '../state/viewport_controller.dart';
+import '../state/zoombox_controller.dart';
 import 'input_routing/canvas_hover_cursor_controller.dart';
 import 'input_routing/canvas_input_routing_engine.dart';
 import 'input_routing/input_routing_surface.dart';
@@ -49,6 +51,7 @@ final class InputRouter {
     this.onEraseAutoDeselect,
     this.onMultiFingerUndo,
     this.onMultiFingerRedo,
+    this.zoomboxController,
     StylusSideButtonController? stylusSideButtonController,
     StylusPalmCooldownTracker? palmCooldownTracker,
     PalmFirstViewportRollbackController? palmFirstRollbackController,
@@ -108,6 +111,7 @@ final class InputRouter {
   final VoidCallback? onEraseAutoDeselect;
   final VoidCallback? onMultiFingerUndo;
   final VoidCallback? onMultiFingerRedo;
+  final ZoomboxController? zoomboxController;
   final int Function()? nowMicros;
 
   final bool _ownsStylusSideButtonController;
@@ -168,6 +172,10 @@ final class InputRouter {
   /// [Listener] does not deselect or initiate a canvas gesture.
   void claimObjectPointer(int pointerId, {int? pageIndex}) =>
       _engine.claimObjectPointer(pointerId, pageIndex: pageIndex);
+
+  /// Returns `true` if [pointerId] has been claimed by a page object or
+  /// priority overlay handle (e.g. `ZoomboxOverlay`).
+  bool isPointerClaimed(int pointerId) => _engine.isPointerClaimed(pointerId);
 
   /// Normalizes pointer pressure into `[0.05, 1.0]`, defaulting to `0.5`.
   static double normalizePressure(PointerEvent event) =>
@@ -283,6 +291,9 @@ final class _StripCanvasRoutingSurface implements InputRoutingSurface {
   bool get cancelPendingSpawnOnClaimObjectPointer => true;
 
   @override
+  bool get hasPriorityOverlay => _router.zoomboxController?.isEnabled ?? false;
+
+  @override
   Offset viewportToSurface(Offset viewportPos) =>
       _router.viewport.viewportToStrip(viewportPos);
 
@@ -347,6 +358,19 @@ final class _StripCanvasRoutingSurface implements InputRoutingSurface {
     selectedObjectId: selectedObjectId,
     scale: _router.viewport.scale,
   );
+
+  @override
+  bool hitsPriorityOverlay(EditorPageSession page, Vec2 pagePos) {
+    final zb = _router.zoomboxController;
+    if (zb == null || !zb.isEnabled || !notebook.hasPages) return false;
+    if (page.id != notebook.currentPage.id) return false;
+    return ZoomboxOverlayGeometry.hitsInteractiveHandle(
+      Offset(pagePos.x, pagePos.y),
+      targetRect: zb.targetRect,
+      pageSize: Size(page.width, page.height),
+      zoom: _router.viewport.scale,
+    );
+  }
 
   @override
   bool hitsAnyObject(

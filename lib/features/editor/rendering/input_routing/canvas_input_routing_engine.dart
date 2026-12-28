@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../state/viewport_controller.dart';
 import 'canvas_hover_cursor_controller.dart';
+import 'cooldown_touch_hold_tracker.dart';
 import 'input_routing_surface.dart';
 import 'page_object_routing_helper.dart';
 import 'palm_first_viewport_rollback_controller.dart';
@@ -42,6 +43,7 @@ final class CanvasInputRoutingEngine {
       surface: surface,
       palmRejection: palmRejection,
       palmRollback: this.palmRollback,
+      cooldownHold: _cooldownHold,
       navigation: navigation,
       tapSpawn: tapSpawn,
       hoverCursor: hoverCursor,
@@ -77,7 +79,11 @@ final class CanvasInputRoutingEngine {
   final bool Function() isShiftPressed;
 
   final Set<int> _objectClaimedPointers = <int>{};
+  final CooldownTouchHoldTracker _cooldownHold = CooldownTouchHoldTracker();
   late final PointerDownRouter _pointerDownRouter;
+
+  bool isPointerClaimed(int pointerId) =>
+      _objectClaimedPointers.contains(pointerId);
 
   void claimObjectPointer(int pointerId, {int? pageIndex}) {
     surface.stopFling();
@@ -106,7 +112,10 @@ final class CanvasInputRoutingEngine {
       );
     }
 
-    if (_objectClaimedPointers.contains(event.pointer)) return;
+    if (_objectClaimedPointers.contains(event.pointer) ||
+        _cooldownHold.handleTouchMove(event)) {
+      return;
+    }
 
     if (event.kind == PointerDeviceKind.touch) {
       dispatcher.handleMultiFingerTouchMove(
@@ -202,6 +211,13 @@ final class CanvasInputRoutingEngine {
       if (isStylus) palmRejection.releaseStylusLock();
       return;
     }
+    if (_cooldownHold.handleHeldTouchRelease(
+      event,
+      surface.notebook,
+      navigation,
+    )) {
+      return;
+    }
 
     if (navigation.endMousePanIfMatching(event.pointer)) {
       palmRollback.invalidate();
@@ -244,7 +260,16 @@ final class CanvasInputRoutingEngine {
       navigation.clearVelocityTracker();
       navigation.scrollAxisLocker.reset();
       navigation.endTouchInteractionIfIdle();
-      _completeTapSpawn(event, spawnUp.target);
+      if (!navigation.hasTouchPointers) {
+        _cooldownHold.onAllTouchPointersReleased();
+      }
+      surface.completeTapSpawn(
+        event,
+        spawnUp.target,
+        toolState: readToolState(),
+        selectedObjectId: readSelectedObjectId(),
+        onSelectObject: onSelectObject,
+      );
       return;
     }
 
@@ -263,57 +288,20 @@ final class CanvasInputRoutingEngine {
         fitScale: surface.fitScale,
       );
       if (velocity != null) surface.startFling(velocity);
+      if (!navigation.hasTouchPointers) {
+        _cooldownHold.onAllTouchPointersReleased();
+      }
       return;
     }
 
     navigation.finalizeTouchRelease(removedTouch: removedTouch);
+    if (!navigation.hasTouchPointers) {
+      _cooldownHold.onAllTouchPointersReleased();
+    }
     dispatcher.endActivePointer(
       event,
       viewportToSurface: surface.viewportToSurface,
     );
-  }
-
-  void _completeTapSpawn(PointerUpEvent event, PendingSpawnTarget? target) {
-    if (target == null) return;
-    final toolState = readToolState();
-    if (!DeferredTapSpawnController.isTapSpawnMode(toolState.activeMode)) {
-      return;
-    }
-    if (surface.verifyHitBeforeTapSpawnUp) {
-      final upPagePos = ViewportController.stripToPage(
-        surface.viewportToSurface(event.localPosition),
-        target.slot,
-      );
-      final selectedId = readSelectedObjectId();
-      if (surface.hitsSelectedObject(
-            target.slot.page,
-            target.pagePos,
-            selectedId,
-          ) ||
-          surface.hitsSelectedObject(target.slot.page, upPagePos, selectedId)) {
-        return;
-      }
-      final existing =
-          surface.hitTestSelectableObject(
-            target.slot.page,
-            upPagePos,
-            toolState.activeMode,
-          ) ??
-          surface.hitTestSelectableObject(
-            target.slot.page,
-            target.pagePos,
-            toolState.activeMode,
-          );
-      if (existing != null) {
-        onSelectObject?.call(existing.id);
-        return;
-      }
-    }
-    final notebook = surface.notebook;
-    if (target.slot.index != notebook.currentPageIndex) {
-      notebook.setCurrentPageIndexFromScroll(target.slot.index);
-    }
-    surface.spawnTapObject(target.slot.page, target.pagePos, toolState);
   }
 
   void handlePointerCancel(PointerCancelEvent event) {
@@ -325,6 +313,13 @@ final class CanvasInputRoutingEngine {
     }
 
     _objectClaimedPointers.remove(event.pointer);
+    if (_cooldownHold.handleHeldTouchRelease(
+      event,
+      surface.notebook,
+      navigation,
+    )) {
+      return;
+    }
     tapSpawn.cancelIfMatchingPointer(event.pointer);
     navigation.endMousePanIfMatching(event.pointer);
     final removedTouch = navigation.detachTouchPointer(event.pointer);
@@ -336,6 +331,9 @@ final class CanvasInputRoutingEngine {
       );
     }
     navigation.finalizeTouchRelease(removedTouch: removedTouch);
+    if (!navigation.hasTouchPointers) {
+      _cooldownHold.onAllTouchPointersReleased();
+    }
 
     if (event.kind == PointerDeviceKind.touch) {
       dispatcher.multiFingerTapRecognizer.onTouchCancel(event.pointer);
@@ -398,6 +396,10 @@ final class CanvasInputRoutingEngine {
     required EditorToolState rawToolState,
     required bool wasFlinging,
   }) {
+    if (navigation.touchPointerCount >= 2) {
+      palmRollback.invalidate();
+      return;
+    }
     final decision = palmRollback.consumeRollbackOnStylus(
       kind: kind,
       currentMatrix: surface.transformMatrix,
@@ -418,6 +420,7 @@ final class CanvasInputRoutingEngine {
     hoverCursor.dispose();
     dispatcher.dispose();
     navigation.dispose();
+    _cooldownHold.reset();
     palmRollback.reset();
     palmRejection.reset();
   }

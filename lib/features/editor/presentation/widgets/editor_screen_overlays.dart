@@ -16,6 +16,7 @@ import '../../state/zoombox_controller.dart';
 import 'diagnostics_bar.dart';
 import 'editor_toolbar.dart';
 import 'floating_zoom_pill.dart';
+import 'overlay_pill_tap_target.dart';
 import 'toolbar/toolbar_hover_tooltip.dart';
 import 'toolbar/toolbar_icon_buttons.dart';
 import 'toolbar/toolbar_layout_metrics.dart';
@@ -273,7 +274,7 @@ class EditorInternalLinkBackOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Positioned(
-      top: 116,
+      top: 114,
       left: 16,
       child: ListenableBuilder(
         listenable: notebookController,
@@ -295,53 +296,29 @@ class EditorInternalLinkBackOverlay extends StatelessWidget {
               : const Color(0xFF93C5FD);
           final fg = isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8);
 
-          return Semantics(
-            container: true,
-            button: true,
-            enabled: true,
-            label: backLabel,
+          return OverlayPillTapTarget(
+            pillKey: const Key('internal_link_back_pill'),
+            semanticLabel: backLabel,
             tooltip: l10n.internalLinkBackPillTooltip,
+            backgroundColor: bg,
+            borderColor: border,
+            shadowColor: Colors.black.withValues(alpha: isDark ? 0.40 : 0.14),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             onTap: onNavigateBack,
-            excludeSemantics: true,
-            child: Tooltip(
-              message: l10n.internalLinkBackPillTooltip,
-              child: Material(
-                key: const Key('internal_link_back_pill'),
-                color: bg,
-                elevation: 6,
-                shadowColor: Colors.black.withValues(
-                  alpha: isDark ? 0.40 : 0.14,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  side: BorderSide(color: border, width: 1.2),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: onNavigateBack,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.arrow_back_rounded, size: 15, color: fg),
-                        const SizedBox(width: 6),
-                        Text(
-                          backLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: fg,
-                          ),
-                        ),
-                      ],
-                    ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.arrow_back_rounded, size: 15, color: fg),
+                const SizedBox(width: 6),
+                Text(
+                  backLabel,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: fg,
                   ),
                 ),
-              ),
+              ],
             ),
           );
         },
