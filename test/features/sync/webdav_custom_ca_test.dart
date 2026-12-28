@@ -452,11 +452,8 @@ void main() {
           dirs = AppDirectories(overrideRootDir: rootDir);
         });
         addTearDown(() async {
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.runAsync(() async {
-            await _deleteTempDirSafely(rootDir);
-            await _deleteTempDirSafely(externalDir);
-          });
+          await _deleteTempDirSafely(rootDir);
+          await _deleteTempDirSafely(externalDir);
         });
 
         final creds = InMemorySecureCredentialStore();
@@ -468,140 +465,156 @@ void main() {
         );
         addTearDown(container.dispose);
 
-        await tester.runAsync(() async {
-          await container.read(syncPreferencesProvider.notifier).ensureLoaded();
-          await container
-              .read(syncPreferencesProvider.notifier)
-              .setMode(SyncMode.webdav);
-        });
+        try {
+          await tester.runAsync(() async {
+            await container
+                .read(syncPreferencesProvider.notifier)
+                .ensureLoaded();
+            await container
+                .read(syncPreferencesProvider.notifier)
+                .setMode(SyncMode.webdav);
+          });
 
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: container,
-            child: MaterialApp(
-              locale: const Locale('en'),
-              localizationsDelegates: const [
-                AppLocalizations.delegate,
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(
-                body: SyncSettingsDialog(
-                  pickWebDavCaCertPath: () async => caFile.path,
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                locale: const Locale('en'),
+                localizationsDelegates: const [
+                  AppLocalizations.delegate,
+                  GlobalMaterialLocalizations.delegate,
+                  GlobalWidgetsLocalizations.delegate,
+                  GlobalCupertinoLocalizations.delegate,
+                ],
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: SyncSettingsDialog(
+                    pickWebDavCaCertPath: () async => caFile.path,
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
+          );
+          await tester.pumpAndSettle();
 
-        final en = AppLocalizationsEn();
-        expect(find.text(en.syncWebDavCustomCaNone), findsOneWidget);
-        expect(
-          find.byKey(const Key('sync_webdav_ca_import_button')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const Key('sync_webdav_ca_remove_button')),
-          findsNothing,
-        );
+          final en = AppLocalizationsEn();
+          expect(find.text(en.syncWebDavCustomCaNone), findsOneWidget);
+          expect(
+            find.byKey(const Key('sync_webdav_ca_import_button')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('sync_webdav_ca_remove_button')),
+            findsNothing,
+          );
 
-        // Tap Import CA button
-        await tester.ensureVisible(
-          find.byKey(const Key('sync_webdav_ca_import_button')),
-        );
-        await tester.tap(find.byKey(const Key('sync_webdav_ca_import_button')));
-        for (var i = 0; i < 40; i++) {
+          // Tap Import CA button
+          await tester.ensureVisible(
+            find.byKey(const Key('sync_webdav_ca_import_button')),
+          );
+          await tester.tap(
+            find.byKey(const Key('sync_webdav_ca_import_button')),
+          );
+          for (var i = 0; i < 40; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 25)),
+            );
+            await tester.pump();
+            if (container.read(syncPreferencesProvider).hasWebDavCustomCa &&
+                find.byType(LinearProgressIndicator).evaluate().isEmpty) {
+              break;
+            }
+          }
           await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+            () => container
+                .read(syncPreferencesProvider.notifier)
+                .flushPendingSaves(),
           );
           await tester.pump();
-          if (container.read(syncPreferencesProvider).hasWebDavCustomCa &&
-              find.byType(LinearProgressIndicator).evaluate().isEmpty) {
-            break;
-          }
-        }
-        await tester.runAsync(
-          () => container
-              .read(syncPreferencesProvider.notifier)
-              .flushPendingSaves(),
-        );
-        await tester.pump();
 
-        expect(
-          find.text(en.syncWebDavCustomCaConfigured('synology-root.pem')),
-          findsOneWidget,
-        );
-        expect(
-          find.text(en.syncWebDavCustomCaImportedStatus('synology-root.pem')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const Key('sync_webdav_ca_remove_button')),
-          findsOneWidget,
-        );
-
-        // Verify persisted JSON uses POSIX relative path (never external abs path)
-        late String rawPrefsJson;
-        late SyncPreferences reloadedPrefs;
-        await tester.runAsync(() async {
-          final prefsFile = await dirs.syncPreferencesFile();
-          rawPrefsJson = await prefsFile.readAsString();
-          final store = SyncPreferencesStore(directories: dirs);
-          reloadedPrefs = await store.load();
-        });
-        expect(rawPrefsJson, isNot(contains(externalDir.path)));
-        expect(
-          reloadedPrefs.webdavCustomCaRelPath,
-          WebDavTlsContext.relativeCaPath,
-        );
-        expect(reloadedPrefs.webdavCustomCaFileName, 'synology-root.pem');
-        expect(reloadedPrefs.hasWebDavCustomCa, isTrue);
-
-        // Verify Italian localization strings exist cleanly
-        final it = AppLocalizationsIt();
-        expect(it.syncWebDavCustomCaTitle, isNotEmpty);
-        expect(it.syncWebDavCustomCaImportButton, isNotEmpty);
-        expect(it.syncWebDavCustomCaRemoveButton, isNotEmpty);
-
-        // Tap Remove CA button
-        await tester.ensureVisible(
-          find.byKey(const Key('sync_webdav_ca_remove_button')),
-        );
-        await tester.tap(find.byKey(const Key('sync_webdav_ca_remove_button')));
-        for (var i = 0; i < 40; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          expect(
+            find.text(en.syncWebDavCustomCaConfigured('synology-root.pem')),
+            findsOneWidget,
           );
-          await tester.pump();
-          if (!container.read(syncPreferencesProvider).hasWebDavCustomCa &&
-              find.byType(LinearProgressIndicator).evaluate().isEmpty) {
-            break;
-          }
-        }
-        await tester.runAsync(
-          () => container
-              .read(syncPreferencesProvider.notifier)
-              .flushPendingSaves(),
-        );
-        await tester.pump();
+          expect(
+            find.text(en.syncWebDavCustomCaImportedStatus('synology-root.pem')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('sync_webdav_ca_remove_button')),
+            findsOneWidget,
+          );
 
-        expect(find.text(en.syncWebDavCustomCaNone), findsOneWidget);
-        expect(
-          find.byKey(const Key('sync_webdav_ca_remove_button')),
-          findsNothing,
-        );
-
-        late bool certFileStillExists;
-        await tester.runAsync(() async {
-          final certFile = await dirs.resolveRelativeFile(
+          // Verify persisted JSON uses POSIX relative path (never external abs path)
+          late String rawPrefsJson;
+          late SyncPreferences reloadedPrefs;
+          await tester.runAsync(() async {
+            final prefsFile = await dirs.syncPreferencesFile();
+            rawPrefsJson = await prefsFile.readAsString();
+            final store = SyncPreferencesStore(directories: dirs);
+            reloadedPrefs = await store.load();
+          });
+          expect(rawPrefsJson, isNot(contains(externalDir.path)));
+          expect(
+            reloadedPrefs.webdavCustomCaRelPath,
             WebDavTlsContext.relativeCaPath,
           );
-          certFileStillExists = await certFile.exists();
-        });
-        expect(certFileStillExists, isFalse);
+          expect(reloadedPrefs.webdavCustomCaFileName, 'synology-root.pem');
+          expect(reloadedPrefs.hasWebDavCustomCa, isTrue);
+
+          // Verify Italian localization strings exist cleanly
+          final it = AppLocalizationsIt();
+          expect(it.syncWebDavCustomCaTitle, isNotEmpty);
+          expect(it.syncWebDavCustomCaImportButton, isNotEmpty);
+          expect(it.syncWebDavCustomCaRemoveButton, isNotEmpty);
+
+          // Tap Remove CA button
+          await tester.ensureVisible(
+            find.byKey(const Key('sync_webdav_ca_remove_button')),
+          );
+          await tester.tap(
+            find.byKey(const Key('sync_webdav_ca_remove_button')),
+          );
+          for (var i = 0; i < 40; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 25)),
+            );
+            await tester.pump();
+            if (!container.read(syncPreferencesProvider).hasWebDavCustomCa &&
+                find.byType(LinearProgressIndicator).evaluate().isEmpty) {
+              break;
+            }
+          }
+          await tester.runAsync(
+            () => container
+                .read(syncPreferencesProvider.notifier)
+                .flushPendingSaves(),
+          );
+          await tester.pump();
+
+          expect(find.text(en.syncWebDavCustomCaNone), findsOneWidget);
+          expect(
+            find.byKey(const Key('sync_webdav_ca_remove_button')),
+            findsNothing,
+          );
+
+          late bool certFileStillExists;
+          await tester.runAsync(() async {
+            final certFile = await dirs.resolveRelativeFile(
+              WebDavTlsContext.relativeCaPath,
+            );
+            certFileStillExists = await certFile.exists();
+          });
+          expect(certFileStillExists, isFalse);
+        } finally {
+          await tester.runAsync(
+            () => container
+                .read(syncPreferencesProvider.notifier)
+                .flushPendingSaves(),
+          );
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        }
       },
     );
 
@@ -618,10 +631,7 @@ void main() {
           await keyFile.writeAsString(_testServer1KeyPem, flush: true);
           dirs = AppDirectories(overrideRootDir: rootDir);
         });
-        addTearDown(() async {
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.runAsync(() => _deleteTempDirSafely(rootDir));
-        });
+        addTearDown(() => _deleteTempDirSafely(rootDir));
 
         final container = ProviderContainer(
           overrides: [
@@ -633,58 +643,76 @@ void main() {
         );
         addTearDown(container.dispose);
 
-        await tester.runAsync(() async {
-          await container.read(syncPreferencesProvider.notifier).ensureLoaded();
-          await container
-              .read(syncPreferencesProvider.notifier)
-              .setMode(SyncMode.webdav);
-        });
+        try {
+          await tester.runAsync(() async {
+            await container
+                .read(syncPreferencesProvider.notifier)
+                .ensureLoaded();
+            await container
+                .read(syncPreferencesProvider.notifier)
+                .setMode(SyncMode.webdav);
+          });
 
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: container,
-            child: MaterialApp(
-              locale: const Locale('it'),
-              localizationsDelegates: const [
-                AppLocalizations.delegate,
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(
-                body: SyncSettingsDialog(
-                  pickWebDavCaCertPath: () async => keyFile.path,
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                locale: const Locale('it'),
+                localizationsDelegates: const [
+                  AppLocalizations.delegate,
+                  GlobalMaterialLocalizations.delegate,
+                  GlobalWidgetsLocalizations.delegate,
+                  GlobalCupertinoLocalizations.delegate,
+                ],
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: SyncSettingsDialog(
+                    pickWebDavCaCertPath: () async => keyFile.path,
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final it = AppLocalizationsIt();
-        await tester.ensureVisible(
-          find.byKey(const Key('sync_webdav_ca_import_button')),
-        );
-        await tester.tap(find.byKey(const Key('sync_webdav_ca_import_button')));
-        for (var i = 0; i < 30; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 25)),
           );
-          await tester.pump();
-          if (find
-              .text(it.syncWebDavCustomCaErrorPrivateKey)
-              .evaluate()
-              .isNotEmpty) {
-            break;
-          }
-        }
+          await tester.pumpAndSettle();
 
-        expect(find.text(it.syncWebDavCustomCaErrorPrivateKey), findsOneWidget);
-        expect(
-          container.read(syncPreferencesProvider).hasWebDavCustomCa,
-          isFalse,
-        );
+          final it = AppLocalizationsIt();
+          await tester.ensureVisible(
+            find.byKey(const Key('sync_webdav_ca_import_button')),
+          );
+          await tester.tap(
+            find.byKey(const Key('sync_webdav_ca_import_button')),
+          );
+          for (var i = 0; i < 30; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 25)),
+            );
+            await tester.pump();
+            if (find
+                    .text(it.syncWebDavCustomCaErrorPrivateKey)
+                    .evaluate()
+                    .isNotEmpty &&
+                find.byType(LinearProgressIndicator).evaluate().isEmpty) {
+              break;
+            }
+          }
+
+          expect(
+            find.text(it.syncWebDavCustomCaErrorPrivateKey),
+            findsOneWidget,
+          );
+          expect(
+            container.read(syncPreferencesProvider).hasWebDavCustomCa,
+            isFalse,
+          );
+        } finally {
+          await tester.runAsync(
+            () => container
+                .read(syncPreferencesProvider.notifier)
+                .flushPendingSaves(),
+          );
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        }
       },
     );
   });
