@@ -21,8 +21,10 @@ import '../../rendering/tool_hover_cursor.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/tools/stylus_side_button_controller.dart';
 import '../../state/viewport_controller.dart';
+import '../../state/zoombox_controller.dart';
 import 'two_page_spread_camera.dart';
 import 'two_page_spread_surface.dart';
+import 'zoombox_overlay_geometry.dart';
 
 /// Dedicated pointer and gesture router for [TwoPageSpreadView].
 ///
@@ -45,6 +47,7 @@ class TwoPageSpreadInputRouter {
     required this.onSelectObject,
     required this.readMultiFingerUndo,
     required this.readMultiFingerRedo,
+    this.readZoomboxController,
     PalmFirstViewportRollbackController? palmFirstRollbackController,
     this.nowMicros,
   }) : _palmRollback =
@@ -93,6 +96,7 @@ class TwoPageSpreadInputRouter {
   final ValueChanged<String?> onSelectObject;
   final VoidCallback? Function() readMultiFingerUndo;
   final VoidCallback? Function() readMultiFingerRedo;
+  final ZoomboxController? Function()? readZoomboxController;
   final int Function()? nowMicros;
 
   final PalmRejectionArbiter _palmRejection = PalmRejectionArbiter();
@@ -193,6 +197,10 @@ final class _SpreadCanvasRoutingSurface implements InputRoutingSurface {
   bool get cancelPendingSpawnOnClaimObjectPointer => true;
 
   @override
+  bool get hasPriorityOverlay =>
+      _router.readZoomboxController?.call()?.isEnabled ?? false;
+
+  @override
   Offset viewportToSurface(Offset viewportPos) =>
       _router.camera.viewportToSpread(viewportPos);
 
@@ -257,6 +265,19 @@ final class _SpreadCanvasRoutingSurface implements InputRoutingSurface {
     selectedObjectId: selectedObjectId,
     scale: _router.camera.scale,
   );
+
+  @override
+  bool hitsPriorityOverlay(EditorPageSession page, Vec2 pagePos) {
+    final zb = _router.readZoomboxController?.call();
+    if (zb == null || !zb.isEnabled || !notebook.hasPages) return false;
+    if (page.id != notebook.currentPage.id) return false;
+    return ZoomboxOverlayGeometry.hitsInteractiveHandle(
+      Offset(pagePos.x, pagePos.y),
+      targetRect: zb.targetRect,
+      pageSize: Size(page.width, page.height),
+      zoom: _router.camera.scale,
+    );
+  }
 
   @override
   bool hitsAnyObject(

@@ -129,6 +129,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
       stylusSideButtonController: widget.stylusSideButtonController,
       onMultiFingerUndo: widget.onMultiFingerUndo,
       onMultiFingerRedo: widget.onMultiFingerRedo,
+      zoomboxController: widget.zoomboxController,
     );
     _viewport.cullingRevision.addListener(_onViewportCullingChanged);
     _viewport.interactingListenable.addListener(_onViewportInteractingChanged);
@@ -157,14 +158,11 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     }
   }
 
-  void _onViewportCullingChanged() {
-    _cullingVersion.value++;
-  }
+  void _onViewportCullingChanged() => _cullingVersion.value++;
 
   void _onActiveGesturePageChanged() {
     final gesturePageId = _inputRouter.activeGesturePageId.value;
-    // Skip rebuilding the page stack on every PointerDown/PointerUp when the
-    // gesture's page is already mounted inside the visible slot set.
+    // Skip rebuilding page stack if gesture page is already visible.
     if (gesturePageId != null &&
         !_lastRenderedSlotIds.contains(gesturePageId)) {
       _cullingVersion.value++;
@@ -183,9 +181,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
   }
 
   void _onViewportInteractingChanged() {
-    if (!_viewport.isInteracting) {
-      _scheduleVisiblePagesZoomUpdate();
-    }
+    if (!_viewport.isInteracting) _scheduleVisiblePagesZoomUpdate();
   }
 
   void _onZoomChanged() {
@@ -218,11 +214,17 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
   }
 
   void _handlePointerDown(PointerDownEvent event) {
-    if (event.kind == PointerDeviceKind.touch) {
+    final claimed = _inputRouter.isPointerClaimed(event.pointer);
+    if (event.kind == PointerDeviceKind.touch && !claimed) {
       _activeTouchPointers.add(event.pointer);
     }
     _inputRouter.handlePointerDown(event);
-    if (event.kind == PointerDeviceKind.touch && !_touchInteractionActive) {
+    final isNowClaimed =
+        claimed || _inputRouter.isPointerClaimed(event.pointer);
+    if (isNowClaimed) _activeTouchPointers.remove(event.pointer);
+    if (event.kind == PointerDeviceKind.touch &&
+        !isNowClaimed &&
+        !_touchInteractionActive) {
       if (_activeTouchPointers.length >= 2 ||
           _inputRouter.activeGesturePageId.value == null) {
         _touchInteractionActive = true;
@@ -315,13 +317,9 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     _viewport.animateToPageIndex(_notebook.currentPageIndex);
   }
 
-  void resetZoomInPlace() {
-    _viewport.resetZoomInPlace();
-  }
+  void resetZoomInPlace() => _viewport.resetZoomInPlace();
 
-  void zoomBy(double factor) {
-    _viewport.zoomBy(factor);
-  }
+  void zoomBy(double factor) => _viewport.zoomBy(factor);
 
   Widget _buildPageCard(
     PageSlot slot, {
@@ -741,10 +739,8 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
                 },
               ),
 
-            // 4-edge directional "Back to page" pill when the active page
-            // moves > 40px outside the viewport (up / down / left / right).
-            // Hidden on infinite whiteboards (where Fit-to-Content / Minimap
-            // provide spatial navigation instead).
+            // 4-edge directional "Back to page" pill when active page moves
+            // > 40px offscreen (hidden on infinite whiteboards).
             if (!_notebook.isWhiteboard)
               ValueListenableBuilder<OffscreenDirection?>(
                 valueListenable: _viewport.offscreenDirection,

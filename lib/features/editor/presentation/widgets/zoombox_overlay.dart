@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../state/zoombox_controller.dart';
+import 'page_objects/page_object_handle_geometry.dart';
+import 'zoombox_overlay_geometry.dart';
 
 enum _ZoomboxOverlayDragKind { move, resize }
 
 /// Interactive page-space overlay showing the magnified [ZoomboxController]
 /// target rectangle on the active page.
 ///
-/// Placed inside the page `Stack` in logical page coordinates. Uses
-/// [ListenableBuilder] (zero `setState()` during drag/resize) and claims
-/// pointers via [onClaimPointer] so moving or resizing the target frame never
-/// triggers ink strokes on the underlying canvas.
+/// Placed inside the page `UnboundedObjectsStack` in logical page coordinates.
+/// Uses [ListenableBuilder] (zero `setState()` during drag/resize), provides
+/// zoom-invariant `>= 44×44 dp` touch targets for drag (`===`) and resize
+/// handles, and claims pointers via [onClaimPointer] before `InputRouter` sees
+/// them so moving or resizing never draws ink, increments rejected touches, or
+/// pans the underlying page.
 class ZoomboxOverlay extends StatefulWidget {
   const ZoomboxOverlay({
     super.key,
@@ -41,6 +44,10 @@ class _ZoomboxOverlayState extends State<ZoomboxOverlay> {
   _ZoomboxOverlayDragKind? _dragKind;
   Offset? _lastPagePos;
 
+  static bool _isAllowedPointer(PointerDownEvent event) =>
+      event.kind != PointerDeviceKind.mouse ||
+      (event.buttons & kPrimaryMouseButton) != 0;
+
   Offset? _globalToPage(Offset globalPosition) {
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return null;
@@ -51,6 +58,7 @@ class _ZoomboxOverlayState extends State<ZoomboxOverlay> {
     PointerDownEvent event,
     _ZoomboxOverlayDragKind kind,
   ) {
+    if (!_isAllowedPointer(event)) return;
     widget.onClaimPointer?.call(event.pointer);
     if (_activePointerId != null && _activePointerId != event.pointer) return;
     _activePointerId = event.pointer;
@@ -81,17 +89,9 @@ class _ZoomboxOverlayState extends State<ZoomboxOverlay> {
     _lastPagePos = null;
   }
 
-  Widget _buildEdgeDragStrip({
-    required double left,
-    required double top,
-    required double width,
-    required double height,
-  }) {
-    return Positioned(
-      left: left,
-      top: top,
-      width: math.max(1.0, width),
-      height: math.max(1.0, height),
+  Widget _buildEdgeDragStrip(Rect stripRect) {
+    return Positioned.fromRect(
+      rect: stripRect,
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerDown: (e) =>
@@ -108,199 +108,168 @@ class _ZoomboxOverlayState extends State<ZoomboxOverlay> {
   }
 
   Widget _buildOverlayContent(double zoom) {
-    final safeZoom = zoom.clamp(0.35, 5.0);
+    final safeZoom = ZoomboxOverlayGeometry.safeZoom(zoom);
     final rect = widget.controller.targetRect;
-    final pageW = widget.pageSize.width;
-    final pageH = widget.pageSize.height;
+    final pageSize = widget.pageSize;
 
-    final borderWidth = (2.0 / safeZoom).clamp(1.2, 3.5);
-    final edgeHit = (10.0 / safeZoom).clamp(6.0, 14.0);
-    final handleSize = (22.0 / safeZoom).clamp(14.0, 32.0);
-    final dragHandleW = (handleSize * 1.75).clamp(24.0, 56.0);
-    final dragHandleH = handleSize;
-
-    final dragLeft = (rect.left + (rect.width - dragHandleW) * 0.5)
-        .clamp(0.0, math.max(0.0, pageW - dragHandleW))
-        .toDouble();
-    final dragTop = (rect.top - dragHandleH * 0.5)
-        .clamp(0.0, math.max(0.0, pageH - dragHandleH))
-        .toDouble();
-
-    final resizeLeft = (rect.right - handleSize * 0.5)
-        .clamp(0.0, math.max(0.0, pageW - handleSize))
-        .toDouble();
-    final resizeTop = (rect.bottom - handleSize * 0.5)
-        .clamp(0.0, math.max(0.0, pageH - handleSize))
-        .toDouble();
-
+    final borderWidth = ZoomboxOverlayGeometry.borderWidthForZoom(zoom);
+    final dragVisual = ZoomboxOverlayGeometry.dragVisualSizeForZoom(zoom);
+    final resizeVisual = ZoomboxOverlayGeometry.resizeVisualSizeForZoom(zoom);
+    final dragHitRect = ZoomboxOverlayGeometry.dragHandleHitRect(
+      rect,
+      pageSize,
+      zoom,
+    );
+    final resizeHitRect = ZoomboxOverlayGeometry.resizeHandleHitRect(
+      rect,
+      pageSize,
+      zoom,
+    );
+    final edgeStrips = ZoomboxOverlayGeometry.edgeDragRects(rect, zoom);
     final autoAdvanceWidth = widget.controller.autoAdvanceEnabled
         ? rect.width * widget.controller.autoAdvanceZoneFraction
         : 0.0;
 
-    return SizedBox(
-      width: pageW,
-      height: pageH,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          // 1. Visual target frame (fill + border + optional auto-advance band).
-          Positioned(
-            left: rect.left,
-            top: rect.top,
-            width: rect.width,
-            height: rect.height,
-            child: IgnorePointer(
-              child: Container(
-                key: const Key('zoombox_target_frame'),
-                decoration: BoxDecoration(
-                  color: _accentColor.withValues(alpha: 0.08),
-                  border: Border.all(
-                    color: _accentColor.withValues(alpha: 0.85),
-                    width: borderWidth,
+    return UnboundedHitTestBox(
+      child: SizedBox(
+        width: pageSize.width,
+        height: pageSize.height,
+        child: UnboundedObjectsStack(
+          clipBehavior: Clip.none,
+          children: [
+            // 1. Visual target frame (interior remains 100% transparent to ink).
+            Positioned.fromRect(
+              rect: rect,
+              child: IgnorePointer(
+                child: Container(
+                  key: const Key('zoombox_target_frame'),
+                  decoration: BoxDecoration(
+                    color: _accentColor.withValues(alpha: 0.08),
+                    border: Border.all(
+                      color: _accentColor.withValues(alpha: 0.85),
+                      width: borderWidth,
+                    ),
+                    borderRadius: BorderRadius.circular(3.0),
                   ),
-                  borderRadius: BorderRadius.circular(3.0),
-                ),
-                child: autoAdvanceWidth > 0.5
-                    ? Align(
-                        alignment: Alignment.centerRight,
-                        child: Container(
-                          width: autoAdvanceWidth,
-                          decoration: BoxDecoration(
-                            color: _accentColor.withValues(alpha: 0.14),
-                            border: Border(
-                              left: BorderSide(
-                                color: _accentColor.withValues(alpha: 0.45),
-                                width: (1.0 / safeZoom).clamp(0.75, 2.0),
+                  child: autoAdvanceWidth > 0.5
+                      ? Align(
+                          alignment: Alignment.centerRight,
+                          child: Container(
+                            width: autoAdvanceWidth,
+                            decoration: BoxDecoration(
+                              color: _accentColor.withValues(alpha: 0.14),
+                              border: Border(
+                                left: BorderSide(
+                                  color: _accentColor.withValues(alpha: 0.45),
+                                  width: (1.0 / safeZoom).clamp(0.75, 2.0),
+                                ),
                               ),
                             ),
                           ),
+                        )
+                      : null,
+                ),
+              ),
+            ),
+
+            // 2. Draggable frame borders (move target box without blocking interior ink).
+            for (final strip in edgeStrips) _buildEdgeDragStrip(strip),
+
+            // 3. Top-center drag pill (`>= 56×44 dp` zoom-invariant hit zone).
+            Positioned.fromRect(
+              rect: dragHitRect,
+              child: Listener(
+                key: const Key('zoombox_overlay_drag_handle'),
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (e) =>
+                    _onHandlePointerDown(e, _ZoomboxOverlayDragKind.move),
+                onPointerMove: _onHandlePointerMove,
+                onPointerUp: (e) => _onHandlePointerEnd(e.pointer),
+                onPointerCancel: (e) => _onHandlePointerEnd(e.pointer),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.grab,
+                  child: Center(
+                    child: SizedBox(
+                      width: dragVisual.width,
+                      height: dragVisual.height,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: _accentColor,
+                          borderRadius: BorderRadius.circular(
+                            dragVisual.height * 0.5,
+                          ),
+                          border: Border.all(
+                            color: Colors.white,
+                            width: (1.5 / safeZoom).clamp(1.0, 2.5),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.25),
+                              blurRadius: (4.0 / safeZoom).clamp(2.0, 8.0),
+                            ),
+                          ],
                         ),
-                      )
-                    : null,
-              ),
-            ),
-          ),
-
-          // 2. Draggable frame borders (move target box without blocking interior ink).
-          _buildEdgeDragStrip(
-            left: rect.left,
-            top: (rect.top - edgeHit * 0.5)
-                .clamp(0.0, math.max(0.0, pageH - edgeHit))
-                .toDouble(),
-            width: rect.width,
-            height: edgeHit,
-          ),
-          _buildEdgeDragStrip(
-            left: rect.left,
-            top: (rect.bottom - edgeHit * 0.5)
-                .clamp(0.0, math.max(0.0, pageH - edgeHit))
-                .toDouble(),
-            width: rect.width,
-            height: edgeHit,
-          ),
-          _buildEdgeDragStrip(
-            left: (rect.left - edgeHit * 0.5)
-                .clamp(0.0, math.max(0.0, pageW - edgeHit))
-                .toDouble(),
-            top: rect.top,
-            width: edgeHit,
-            height: rect.height,
-          ),
-          _buildEdgeDragStrip(
-            left: (rect.right - edgeHit * 0.5)
-                .clamp(0.0, math.max(0.0, pageW - edgeHit))
-                .toDouble(),
-            top: rect.top,
-            width: edgeHit,
-            height: rect.height,
-          ),
-
-          // 3. Top-center drag handle.
-          Positioned(
-            left: dragLeft,
-            top: dragTop,
-            width: dragHandleW,
-            height: dragHandleH,
-            child: Listener(
-              key: const Key('zoombox_overlay_drag_handle'),
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: (e) =>
-                  _onHandlePointerDown(e, _ZoomboxOverlayDragKind.move),
-              onPointerMove: _onHandlePointerMove,
-              onPointerUp: (e) => _onHandlePointerEnd(e.pointer),
-              onPointerCancel: (e) => _onHandlePointerEnd(e.pointer),
-              child: MouseRegion(
-                cursor: SystemMouseCursors.grab,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: _accentColor,
-                    borderRadius: BorderRadius.circular(dragHandleH * 0.5),
-                    border: Border.all(
-                      color: Colors.white,
-                      width: (1.5 / safeZoom).clamp(1.0, 2.5),
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.25),
-                        blurRadius: (4.0 / safeZoom).clamp(2.0, 8.0),
+                        child: Center(
+                          child: Icon(
+                            Icons.drag_handle_rounded,
+                            size: (dragVisual.height * 0.68).clamp(10.0, 20.0),
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Icon(
-                      Icons.drag_handle_rounded,
-                      size: (dragHandleH * 0.68).clamp(10.0, 20.0),
-                      color: Colors.white,
                     ),
                   ),
                 ),
               ),
             ),
-          ),
 
-          // 4. Bottom-right resize handle.
-          Positioned(
-            left: resizeLeft,
-            top: resizeTop,
-            width: handleSize,
-            height: handleSize,
-            child: Listener(
-              key: const Key('zoombox_overlay_resize_handle'),
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: (e) =>
-                  _onHandlePointerDown(e, _ZoomboxOverlayDragKind.resize),
-              onPointerMove: _onHandlePointerMove,
-              onPointerUp: (e) => _onHandlePointerEnd(e.pointer),
-              onPointerCancel: (e) => _onHandlePointerEnd(e.pointer),
-              child: MouseRegion(
-                cursor: SystemMouseCursors.resizeUpLeftDownRight,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: _accentColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white,
-                      width: (1.5 / safeZoom).clamp(1.0, 2.5),
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.25),
-                        blurRadius: (4.0 / safeZoom).clamp(2.0, 8.0),
-                      ),
-                    ],
-                  ),
+            // 4. Bottom-right resize knob (`>= 44×44 dp` zoom-invariant hit zone).
+            Positioned.fromRect(
+              rect: resizeHitRect,
+              child: Listener(
+                key: const Key('zoombox_overlay_resize_handle'),
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (e) =>
+                    _onHandlePointerDown(e, _ZoomboxOverlayDragKind.resize),
+                onPointerMove: _onHandlePointerMove,
+                onPointerUp: (e) => _onHandlePointerEnd(e.pointer),
+                onPointerCancel: (e) => _onHandlePointerEnd(e.pointer),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.resizeUpLeftDownRight,
                   child: Center(
-                    child: Icon(
-                      Icons.open_in_full_rounded,
-                      size: (handleSize * 0.56).clamp(8.0, 16.0),
-                      color: Colors.white,
+                    child: SizedBox(
+                      width: resizeVisual,
+                      height: resizeVisual,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: _accentColor,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white,
+                            width: (1.5 / safeZoom).clamp(1.0, 2.5),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.25),
+                              blurRadius: (4.0 / safeZoom).clamp(2.0, 8.0),
+                            ),
+                          ],
+                        ),
+                        child: Center(
+                          child: Icon(
+                            Icons.open_in_full_rounded,
+                            size: (resizeVisual * 0.56).clamp(8.0, 16.0),
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

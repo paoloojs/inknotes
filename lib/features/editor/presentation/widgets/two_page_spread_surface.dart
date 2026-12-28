@@ -12,10 +12,12 @@ import '../../domain/page_objects.dart';
 import '../../rendering/input_routing/page_object_routing_helper.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/viewport_controller.dart';
+import '../../state/zoombox_controller.dart';
 import 'page_card_layers.dart';
 import 'page_objects/page_object_handle_geometry.dart';
 import 'page_objects/text/rich_text_editing_controller.dart';
 import 'page_semantics_overlay.dart';
+import 'zoombox_overlay.dart';
 
 /// Single page tile inside [TwoPageSpreadView], reusing [PageCardLayers] for
 /// strict `RepaintBoundary` layer isolation and adding the active-page accent
@@ -45,7 +47,7 @@ class SpreadPageCard extends StatelessWidget {
     this.onInsertInternalLink,
     this.activeTextBindingNotifier,
     this.showTextFloatingToolbar = true,
-    this.activePageOverlayBuilder,
+    this.zoomboxController,
   });
 
   final NotebookEditorController notebook;
@@ -72,8 +74,7 @@ class SpreadPageCard extends StatelessWidget {
   final VoidCallback? onInsertInternalLink;
   final ActiveTextEditingRegistry? activeTextBindingNotifier;
   final bool showTextFloatingToolbar;
-  final Widget? Function(EditorPageSession page, Size pageSize)?
-  activePageOverlayBuilder;
+  final ZoomboxController? zoomboxController;
 
   @override
   Widget build(BuildContext context) {
@@ -82,8 +83,14 @@ class SpreadPageCard extends StatelessWidget {
       unawaited(notebook.ensurePageLoaded(slot.index));
     }
     final pageSize = Size(page.width, page.height);
-    final activeOverlay = isActive
-        ? activePageOverlayBuilder?.call(page, pageSize)
+    final activeOverlay = isActive && zoomboxController != null
+        ? ZoomboxOverlay(
+            controller: zoomboxController!,
+            pageSize: pageSize,
+            zoomListenable: zoomNotifier,
+            onClaimPointer: (pointerId) =>
+                onClaimPointer(pointerId, pageIndex: slot.index),
+          )
         : null;
     final accentColor = Theme.of(context).colorScheme.primary;
 

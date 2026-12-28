@@ -7,6 +7,7 @@ import '../../domain/editor_tool_state.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/viewport_controller.dart';
 import 'canvas_hover_cursor_controller.dart';
+import 'cooldown_touch_hold_tracker.dart';
 import 'input_routing_surface.dart';
 import 'page_object_routing_helper.dart';
 import 'palm_first_viewport_rollback_controller.dart';
@@ -27,6 +28,7 @@ final class PointerDownRouter {
     required this.surface,
     required this.palmRejection,
     required this.palmRollback,
+    required this.cooldownHold,
     required this.navigation,
     required this.tapSpawn,
     required this.hoverCursor,
@@ -44,6 +46,7 @@ final class PointerDownRouter {
   final InputRoutingSurface surface;
   final PalmRejectionArbiter palmRejection;
   final PalmFirstViewportRollbackController palmRollback;
+  final CooldownTouchHoldTracker cooldownHold;
   final CanvasNavigationGestureHandler navigation;
   final DeferredTapSpawnController tapSpawn;
   final CanvasHoverCursorController hoverCursor;
@@ -77,9 +80,11 @@ final class PointerDownRouter {
     if (isStylus) {
       palmRejection.recordStylusActivity(nowMicros);
       dispatcher.multiFingerTapRecognizer.invalidate();
+      cooldownHold.preemptOnStylusDown(notebook);
     }
 
-    if (objectClaimedPointers.contains(event.pointer)) {
+    if (objectClaimedPointers.contains(event.pointer) ||
+        surface.tryClaimPriorityOverlay(event, objectClaimedPointers)) {
       tapSpawn.cancel();
       palmRollback.invalidate();
       return;
@@ -109,11 +114,17 @@ final class PointerDownRouter {
     // Post-stylus palm cooldown & active stylus lock on touch (checked before
     // deselection, tap-spawn, drawing, pan, or multi-finger undo/redo).
     if (kind == PointerDeviceKind.touch) {
-      if (palmRejection.shouldSuppressTouchDown(
-        nowMicros,
-        palmCooldownMs: rawToolState.palmCooldownMs,
+      if (cooldownHold.arbitrateTouchDown(
+        event: event,
+        notebook: notebook,
+        rawToolState: rawToolState,
+        nowMicros: nowMicros,
+        palmRejection: palmRejection,
+        palmRollback: palmRollback,
+        navigation: navigation,
+        tapSpawn: tapSpawn,
+        dispatcher: dispatcher,
       )) {
-        notebook.currentPage.canvasController.recordRejectedTouch();
         return;
       }
       dispatcher.handleMultiFingerTouchDown(

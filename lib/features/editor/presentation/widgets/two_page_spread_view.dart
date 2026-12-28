@@ -17,6 +17,7 @@ import '../../state/page_layout_mode.dart';
 import '../../state/tools/stylus_side_button_controller.dart';
 import '../../state/viewport/viewport_geometry.dart';
 import '../../state/viewport_controller.dart';
+import '../../state/zoombox_controller.dart';
 import 'page_card_layers.dart';
 import 'page_objects/page_object_handle_geometry.dart';
 import 'page_objects/text/canvas_text_toolbar_overlay.dart';
@@ -53,7 +54,7 @@ class TwoPageSpreadView extends ConsumerStatefulWidget {
     this.stylusSideButtonController,
     this.onMultiFingerUndo,
     this.onMultiFingerRedo,
-    this.activePageOverlayBuilder,
+    this.zoomboxController,
   });
 
   final NotebookEditorController notebookController;
@@ -73,8 +74,7 @@ class TwoPageSpreadView extends ConsumerStatefulWidget {
   final StylusSideButtonController? stylusSideButtonController;
   final VoidCallback? onMultiFingerUndo;
   final VoidCallback? onMultiFingerRedo;
-  final Widget? Function(EditorPageSession page, Size pageSize)?
-  activePageOverlayBuilder;
+  final ZoomboxController? zoomboxController;
 
   @override
   ConsumerState<TwoPageSpreadView> createState() => TwoPageSpreadViewState();
@@ -117,6 +117,7 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
       onSelectObject: (id) => widget.onSelectObject?.call(id),
       readMultiFingerUndo: () => widget.onMultiFingerUndo,
       readMultiFingerRedo: () => widget.onMultiFingerRedo,
+      readZoomboxController: () => widget.zoomboxController,
     );
     widget.zoomNotifier.addListener(_onExternalZoomChanged);
   }
@@ -381,8 +382,7 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                         onInsertInternalLink: widget.onInsertInternalLink,
                         activeTextBindingNotifier: _activeTextBinding,
                         showTextFloatingToolbar: false,
-                        activePageOverlayBuilder:
-                            widget.activePageOverlayBuilder,
+                        zoomboxController: widget.zoomboxController,
                       ),
                     ),
                     if (spineRect != null)
@@ -417,8 +417,7 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                           onInsertInternalLink: widget.onInsertInternalLink,
                           activeTextBindingNotifier: _activeTextBinding,
                           showTextFloatingToolbar: false,
-                          activePageOverlayBuilder:
-                              widget.activePageOverlayBuilder,
+                          zoomboxController: widget.zoomboxController,
                         ),
                       ),
                   ],
