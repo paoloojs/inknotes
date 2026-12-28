@@ -151,6 +151,9 @@ jobs:
       - name: Verify SPDX license headers
         run: dart run tool/check_spdx_headers.dart
 
+      - name: Verify architectural ratchets (LOC & module boundaries)
+        run: dart run tool/check_arch_ratchets.dart
+
       - name: Check Dart formatting
         run: dart format --output=none --set-exit-if-changed lib test tool integration_test
 
