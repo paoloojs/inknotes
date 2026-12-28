@@ -256,6 +256,7 @@ echo "Repository: ${REPO_ROOT}"
 
 # Fast Gate
 run_step "Generate localizations (flutter gen-l10n)" flutter gen-l10n
+run_step "Check architectural ratchets (check_arch_ratchets.dart)" dart run tool/check_arch_ratchets.dart
 run_step "Check Dart formatting (dart format)" dart format --output=none --set-exit-if-changed lib test tool integration_test
 run_step "Static analysis (flutter analyze)" flutter analyze
 run_flutter_test_step "Full test suite (flutter test)"

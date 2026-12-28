@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "maxLinesDefault": 450,
+  "canvasControllerMaxLines": 400,
+  "legacyLoc": {
+    "lib/core/ink_engine/pipeline/outline_builder.dart": 849,
+    "lib/core/ink_engine/pipeline/stroke_smoother.dart": 493,
+    "lib/core/ink_engine/serialization/ink_binary_codec.dart": 508,
+    "lib/core/ink_engine/tools/ruler_engine.dart": 587,
+    "lib/core/ink_engine/tools/scribble_detector.dart": 467,
+    "lib/core/ink_engine/tools/shape_recognizer.dart": 956,
+    "lib/features/editor/domain/advanced_lasso.dart": 842,
+    "lib/features/editor/domain/editor_tool_state.dart": 864,
+    "lib/features/editor/domain/notebook_navigation.dart": 646,
+    "lib/features/editor/domain/page_model.dart": 504,
+    "lib/features/editor/presentation/editor_screen.dart": 1084,
+    "lib/features/editor/presentation/widgets/create_internal_link_dialog.dart": 519,
+    "lib/features/editor/presentation/widgets/editor_document_actions.dart": 635,
+    "lib/features/editor/presentation/widgets/editor_screen_overlays.dart": 664,
+    "lib/features/editor/presentation/widgets/elements_library_panel.dart": 911,
+    "lib/features/editor/presentation/widgets/equation_editor_dialog.dart": 671,
+    "lib/features/editor/presentation/widgets/eraser_settings_popover.dart": 595,
+    "lib/features/editor/presentation/widgets/geometry_tool_overlay.dart": 569,
+    "lib/features/editor/presentation/widgets/geometry_tool_popover.dart": 496,
+    "lib/features/editor/presentation/widgets/page_canvas_view.dart": 764,
+    "lib/features/editor/presentation/widgets/page_card_layers.dart": 1098,
+    "lib/features/editor/presentation/widgets/page_thumbnails_drawer.dart": 810,
+    "lib/features/editor/presentation/widgets/pen_settings_popover.dart": 851,
+    "lib/features/editor/presentation/widgets/toolbar_action_buttons.dart": 819,
+    "lib/features/editor/presentation/widgets/two_page_spread_view.dart": 547,
+    "lib/features/editor/presentation/widgets/whiteboard_minimap.dart": 818,
+    "lib/features/editor/rendering/geometry_tool_painter.dart": 881,
+    "lib/features/editor/rendering/lasso_screenshot_service.dart": 474,
+    "lib/features/editor/rendering/page_canvas_painters.dart": 1012,
+    "lib/features/editor/rendering/shape_geometry.dart": 738,
+    "lib/features/editor/rendering/stroke_renderer.dart": 511,
+    "lib/features/editor/rendering/whiteboard_background_painter.dart": 463,
+    "lib/features/editor/state/editor_preferences_store.dart": 525,
+    "lib/features/editor/state/editor_providers.dart": 720,
+    "lib/features/editor/state/notebook/notebook_autosave_coordinator.dart": 490,
+    "lib/features/editor/state/notebook/notebook_hydration_coordinator.dart": 475,
+    "lib/features/editor/state/sessions/stroke_session.dart": 630,
+    "lib/features/editor/state/tools/lasso_selection_controller.dart": 773,
+    "lib/features/elements/data/elements_repository.dart": 612,
+    "lib/features/library/data/library_integrity_service.dart": 752,
+    "lib/features/library/data/page_storage_service.dart": 813,
+    "lib/features/library/data/pdf_export/pdf_background_renderer.dart": 473,
+    "lib/features/library/data/pdf_export/pdf_latex_vector_glyphs.dart": 509,
+    "lib/features/library/data/pdf_export/pdf_objects_renderer.dart": 732,
+    "lib/features/library/data/pdf_export/pdf_raster_renderer.dart": 704,
+    "lib/features/library/presentation/library_screen.dart": 920,
+    "lib/features/library/presentation/widgets/create_notebook_dialog.dart": 511,
+    "lib/features/library/presentation/widgets/library_grid_view.dart": 968,
+    "lib/features/library/presentation/widgets/library_list_view.dart": 643,
+    "lib/features/library/presentation/widgets/notebook_card.dart": 677,
+    "lib/features/sync/data/google_drive_oauth_client.dart": 756,
+    "lib/features/sync/data/secure_credential_store.dart": 536,
+    "lib/features/sync/data/webdav_sync_provider.dart": 830,
+    "lib/features/sync/domain/notebook_manifest.dart": 714,
+    "lib/features/sync/domain/notebook_tombstone.dart": 623,
+    "lib/features/sync/presentation/widgets/sync_settings_dialog.dart": 845,
+    "lib/features/sync/state/sync_providers.dart": 471
+  },
+  "legacyImports": {
+    "lib/core/platform/android_intent_service.dart": [
+      "lib/features/library/data/library_repository.dart",
+      "lib/features/library/domain/notebook.dart"
+    ],
+    "lib/features/library/data/pdf_export/exportable_page_data.dart": [
+      "lib/features/editor/domain/page_model.dart"
+    ],
+    "lib/features/library/data/pdf_export/pdf_background_renderer.dart": [
+      "lib/features/editor/domain/editor_tool_state.dart"
+    ],
+    "lib/features/library/data/pdf_export/pdf_latex_decorations.dart": [
+      "lib/features/editor/domain/latex_engine.dart",
+      "lib/features/editor/domain/latex_layout/latex_layout_engine.dart"
+    ],
+    "lib/features/library/data/pdf_export/pdf_latex_math_boxes.dart": [
+      "lib/features/editor/domain/latex_layout/latex_layout_engine.dart"
+    ],
+    "lib/features/library/data/pdf_export/pdf_latex_renderer.dart": [
+      "lib/features/editor/domain/latex/latex_symbols.dart",
+      "lib/features/editor/domain/latex_engine.dart",
+      "lib/features/editor/domain/latex_layout/latex_layout_engine.dart"
+    ],
+    "lib/features/library/data/pdf_export/pdf_objects_renderer.dart": [
+      "lib/features/editor/domain/latex_engine.dart",
+      "lib/features/editor/rendering/shape_geometry.dart"
+    ],
+    "lib/features/library/data/pdf_export/pdf_raster_renderer.dart": [
+      "lib/features/editor/rendering/latex_painter.dart",
+      "lib/features/editor/rendering/paper_template_painter.dart",
+      "lib/features/editor/rendering/shape_object_painter.dart",
+      "lib/features/editor/rendering/stroke_renderer.dart"
+    ],
+    "lib/features/library/data/pdf_import_service.dart": [
+      "lib/features/editor/domain/editor_tool_state.dart"
+    ],
+    "lib/features/library/domain/notebook.dart": [
+      "lib/features/editor/domain/editor_tool_state.dart"
+    ],
+    "lib/features/library/domain/page_record.dart": [
+      "lib/features/editor/domain/editor_tool_state.dart"
+    ],
+    "lib/features/library/presentation/library_screen.dart": [
+      "lib/features/editor/presentation/editor_screen.dart"
+    ],
+    "lib/features/library/presentation/widgets/create_notebook_dialog.dart": [
+      "lib/features/editor/domain/editor_tool_state.dart"
+    ],
+    "lib/features/library/presentation/widgets/library_grid_view.dart": [
+      "lib/features/editor/domain/editor_tool_state.dart"
+    ],
+    "lib/features/library/presentation/widgets/library_list_view.dart": [
+      "lib/features/editor/domain/editor_tool_state.dart"
+    ],
+    "lib/features/library/presentation/widgets/settings_dialog.dart": [
+      "lib/features/editor/domain/editor_tool_state.dart",
+      "lib/features/editor/domain/stylus_gesture_policy.dart",
+      "lib/features/editor/state/editor_providers.dart"
+    ],
+    "lib/features/sync/data/inkpack/inkpack_manifest_validator.dart": [
+      "lib/features/editor/domain/editor_tool_state.dart"
+    ],
+    "lib/features/sync/data/inkpack_import_committer.dart": [
+      "lib/features/editor/domain/editor_tool_state.dart"
+    ],
+    "lib/features/sync/data/manifest_sync/notebook_merge_coordinator.dart": [
+      "lib/features/editor/domain/editor_tool_state.dart"
+    ],
+    "lib/features/sync/data/manifest_sync/notebook_transfer_executor.dart": [
+      "lib/features/editor/domain/editor_tool_state.dart"
+    ],
+    "lib/features/sync/data/manifest_sync/page_merge_executor.dart": [
+      "lib/features/editor/domain/editor_tool_state.dart"
+    ]
+  }
+}
