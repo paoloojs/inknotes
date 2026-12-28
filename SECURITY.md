@@ -31,19 +31,30 @@ Instead, please report them privately using **GitHub Private Vulnerability Repor
 
 ---
 
-## Code Signing Policy
+## Release Verification & Supply-Chain Integrity
 
-Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). *(Onboarding and integration for official Windows releases are currently in progress.)*
+Official release binaries (Windows Installer `.exe`, Portable Archive `.zip`, Linux AppImage / `.tar.gz`, Android `arm64-v8a` `.apk`, and macOS `.dmg` when built) are compiled **exclusively from public commits on the `main` branch** through the transparent **GitHub Actions** workflow ([`.github/workflows/release.yml`](.github/workflows/release.yml)) — never from local developer machines.
 
-### Roles & Responsibilities
+Every official GitHub Release publishes three complementary verification artifacts:
 
-- **Committers / Reviewers:** [`paoloojs`](https://github.com/paoloojs) (repository maintainer).
-- **Approvers:** [`paoloojs`](https://github.com/paoloojs) — mandatory manual approval is required for every release signing request.
+1. **SLSA Build Provenance Attestations** (generated via `actions/attest-build-provenance` with GitHub OIDC):
+   Verify that any downloaded binary or SBOM was built by the official `paoloojs/inknotes` release workflow using the [GitHub CLI](https://cli.github.com/):
+   ```bash
+   gh attestation verify InkNotes-<version>-windows-setup.exe --owner paoloojs
+   gh attestation verify inknotes-v<version>-sbom.cdx.json --owner paoloojs
+   ```
+2. **SHA-256 Checksum Manifest (`SHA256SUMS.txt`):**
+   Verify file integrity locally before execution:
+   - **Linux / macOS:** `sha256sum -c SHA256SUMS.txt` (or `shasum -a 256 -c SHA256SUMS.txt`)
+   - **Windows (PowerShell):** `(Get-FileHash .\InkNotes-<version>-windows-setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()` and compare against `SHA256SUMS.txt`.
+3. **CycloneDX 1.5 SBOM (`inknotes-v<version>-sbom.cdx.json`):**
+   A deterministic Software Bill of Materials generated directly from `pubspec.yaml` and `pubspec.lock` (`tool/generate_sbom.dart`) listing all locked Dart/Flutter dependencies, Package URLs (`pkg:pub/...`), and SHA-256 package hashes.
 
-### Build & Signing Process
+### Windows SmartScreen & Future Code Signing
 
-- Official release binaries (Windows Installer `.exe`, Portable Archive `.zip`, and Android `arm64-v8a` `.apk`) are compiled **exclusively from public commits on the `main` branch** through the transparent, reproducible **GitHub Actions** workflow ([`.github/workflows/release.yml`](.github/workflows/release.yml)) — never from local developer machines.
-- Every official release is published together with a self-verified `SHA256SUMS.txt` checksum manifest so users can independently verify binary integrity before execution.
+- **Windows SmartScreen Notice:** Official Windows installers and portable binaries are not yet Authenticode-signed. On first launch, Windows Defender SmartScreen may display a *"Windows protected your PC"* warning. Users should verify downloaded binaries with `gh attestation verify` and `SHA256SUMS.txt` before choosing **More info → Run anyway**.
+- **Future Authenticode Signing:** Free open-source Authenticode signing (e.g., via [SignPath Foundation](https://signpath.org/)) is tracked as a post-`v1.0.0` fast-follow once public adoption eligibility thresholds are reached.
+- **Maintainer & Release Approver:** [`paoloojs`](https://github.com/paoloojs) (repository maintainer).
 
 ### Privacy & Opt-In Network Policy
 
@@ -69,9 +80,9 @@ Because InkNotes operates locally without a remote backend, security reports are
 - **PDF Import & Vector PDF Export:** Vulnerabilities triggered when loading, rendering, or extracting text/outlines from untrusted PDF documents via `pdfrx` (PDFium), or when exporting notebooks via the `pdf` package.
 - **Local SQLite Storage (`Drift`):** Database corruption vectors, unsafe query construction, or exposure across rotating local backups and Trash recovery.
 - **Filesystem & Path Handling:** Path traversal or arbitrary file read/write when resolving relative asset/page paths across platforms (including POSIX `/` vs. Windows `\` normalization in `AppDirectories.resolveRelativeFile`) and atomic file persistence.
-- **Release Distribution Integrity:** Build, signing, or packaging integrity issues affecting official Windows installers (`.exe`), portable archives (`.zip`), Android `arm64-v8a` APKs (`.apk`), and `SHA256SUMS.txt` checksums published on GitHub Releases.
+- **Release Distribution Integrity:** Build, provenance, SBOM, or packaging integrity issues affecting official Windows installers (`.exe`), portable archives (`.zip`), Linux packages, Android `arm64-v8a` APKs (`.apk`), CycloneDX SBOMs (`inknotes-v*-sbom.cdx.json`), SLSA build provenance attestations, and `SHA256SUMS.txt` checksums published on GitHub Releases.
 
 ### Out of Scope
 
-- **Windows SmartScreen Warnings (Pre-Signing):** Until SignPath Foundation code signing is active on official releases, Windows SmartScreen prompts on first launch are expected behavior (see [README.md](README.md#download)). Always verify downloaded binaries against the published `SHA256SUMS.txt`.
+- **Windows SmartScreen Warnings (Unsigned Releases):** Until Windows Authenticode signing is enabled on official releases, Windows SmartScreen prompts on first launch are expected behavior (see [README.md](README.md#download)). Always verify downloaded binaries using `gh attestation verify` and the published `SHA256SUMS.txt`.
 - **Upstream Runtime / OS Vulnerabilities:** Vulnerabilities residing solely in the host operating system, Flutter engine, or upstream PDFium library should also be reported upstream; however, if InkNotes needs a dependency upgrade or mitigation, feel free to notify us privately.

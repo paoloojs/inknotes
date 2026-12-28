@@ -340,6 +340,32 @@ jobs:
 
           Get-Content -Path $sumsPath
 
+      - name: Generate Winget v1.6.0 manifests
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $version = $env:RELEASE_VERSION
+          $setupPath = "dist\InkNotes-$version-windows-setup.exe"
+          if (-not (Test-Path $setupPath)) {
+            throw "Windows installer not found for Winget manifest generation: $setupPath"
+          }
+          $sha256 = (Get-FileHash -Path $setupPath -Algorithm SHA256).Hash.ToUpperInvariant()
+          $wingetDir = "dist\winget"
+          if (Test-Path $wingetDir) { Remove-Item -Recurse -Force $wingetDir }
+          dart run tool/generate_winget_manifests.dart `
+            --version $version `
+            --sha256 $sha256 `
+            --output-dir $wingetDir
+          if ($LASTEXITCODE -ne 0) {
+            throw "Winget manifest generation failed with exit code $LASTEXITCODE."
+          }
+          $generated = Get-ChildItem -Path $wingetDir -Filter "*.yaml"
+          if ($generated.Count -ne 3) {
+            throw "Expected 3 Winget manifest YAML files, found $($generated.Count)."
+          }
+          $generated | ForEach-Object { Write-Host $_.Name }
+
       - name: Upload Windows release artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -348,6 +374,13 @@ jobs:
             dist/InkNotes-${{ steps.meta.outputs.version }}-windows-setup.exe
             dist/InkNotes-${{ steps.meta.outputs.version }}-windows-x64.zip
             dist/SHA256SUMS-windows.txt
+          if-no-files-found: error
+
+      - name: Upload Winget manifests artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winget-manifests
+          path: dist/winget/*.yaml
           if-no-files-found: error
 
   build-android:
@@ -760,6 +793,8 @@ jobs:
       needs.build-linux.result == 'success'
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -834,6 +869,36 @@ jobs:
           name: release-macos
           path: dist
 
+      - name: Set up Flutter (for SBOM generator)
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Generate CycloneDX 1.5 SBOM
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          version="${RELEASE_VERSION}"
+          sbom_name="inknotes-v${version}-sbom.cdx.json"
+          commit_ts="$(TZ=UTC git show -s --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ HEAD)"
+          dart run tool/generate_sbom.dart \
+            --version "${version}" \
+            --timestamp "${commit_ts}" \
+            --output "dist/${sbom_name}"
+          if [[ ! -s "dist/${sbom_name}" ]]; then
+            echo "Expected non-empty SBOM not found: dist/${sbom_name}" >&2
+            exit 1
+          fi
+          (
+            cd dist
+            sha256sum "${sbom_name}" > SHA256SUMS-sbom.txt
+            sha256sum -c SHA256SUMS-sbom.txt
+          )
+
       - name: Merge and verify unified SHA256SUMS.txt
         id: checksums
         shell: bash
@@ -854,11 +919,13 @@ jobs:
             "InkNotes-${version}-linux-x64.tar.gz"
             "InkNotes-${version}-windows-setup.exe"
             "InkNotes-${version}-windows-x64.zip"
+            "inknotes-v${version}-sbom.cdx.json"
           )
           fragments=(
             "dist/SHA256SUMS-windows.txt"
             "dist/SHA256SUMS-android.txt"
             "dist/SHA256SUMS-linux.txt"
+            "dist/SHA256SUMS-sbom.txt"
           )
 
           if [[ "${has_macos}" == "true" ]]; then
@@ -933,6 +1000,14 @@ jobs:
           } >> "${GITHUB_OUTPUT}"
 
           cat release-assets/SHA256SUMS.txt
+
+      - name: Attest SLSA Build Provenance for release artifacts
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release-assets/InkNotes-*
+            release-assets/inknotes-v*-sbom.cdx.json
+            release-assets/SHA256SUMS.txt
 
       - name: Extract release notes from CHANGELOG.md
         shell: bash
@@ -1023,10 +1098,12 @@ jobs:
               macos_notice = ""
 
           verification_section = textwrap.dedent(f"""\
-              ### Verification
-              - **Checksums (`SHA256SUMS.txt`)** — SHA-256 verification hashes for all {artifact_count} included release packages (`sha256sum -c SHA256SUMS.txt` or `shasum -a 256 -c SHA256SUMS.txt`).
+              ### Verification & Supply-Chain Integrity
+              - **Checksums (`SHA256SUMS.txt`)** — SHA-256 verification hashes for all {artifact_count} included release assets (`sha256sum -c SHA256SUMS.txt` or `shasum -a 256 -c SHA256SUMS.txt`).
+              - **SBOM (`inknotes-v{version}-sbom.cdx.json`)** — Deterministic CycloneDX 1.5 Software Bill of Materials listing all locked Dart/Flutter dependencies.
+              - **SLSA Build Provenance** — Verify any downloaded binary or SBOM directly with GitHub CLI: `gh attestation verify <file> --owner paoloojs` (see [SECURITY.md](https://github.com/{repo}/blob/{tag}/SECURITY.md)).
 
-              > **Windows SmartScreen Notice:** Because this open-source executable is not commercially code-signed, Windows Defender SmartScreen may display a *"Windows protected your PC"* warning on first launch. Click **More info → Run anyway** to proceed, and optionally verify the download against `SHA256SUMS.txt`.
+              > **Windows SmartScreen Notice:** Because this open-source executable is not yet commercially Authenticode-signed, Windows Defender SmartScreen may display a *"Windows protected your PC"* warning on first launch. Verify the download with `gh attestation verify` and `SHA256SUMS.txt`, then click **More info → Run anyway** to proceed.
           """).strip()
 
           footer_parts = [downloads_core, macos_section, verification_section]
