@@ -203,7 +203,7 @@
 | Release | Focus | Status |
 | :---: | :--- | :---: |
 | **`v0.9.9`** | Governance (`MPL-2.0` + `DCO 1.1`), Tablet P0 Direct-Editing Fixes, Responsive Toolbar & Rich Text Box | Completed |
-| **`v1.0.0`** | Stabilization, High-Impact Quick Wins, Authenticode/SBOM/SLSA Signing & Distribution | Planned |
+| **`v1.0.0`** | Stabilization, High-Impact Quick Wins, SBOM/SLSA Provenance & Distribution | Planned |
 | **`v1.1`** | Lossless Incremental PDF Engine, PDF Text Selection, Tiled Cache, Tilt/Ink Physics & Multi-Document Workspace | Planned |
 | **`v1.2`** | Cross-Notebook `FTS5` Search, Command Palette, Element-Level 3-Way Sync (`INK1` v5) & Interoperability | Planned |
 | **`v1.3`** | Pure-Dart Interactive STEM Math & 60 fps Graphs, Timestamp-Synced Audio, Page Layers & Opt-In Encryption | Planned |
@@ -233,17 +233,24 @@
 
 ---
 
-### `v1.0.0` — Stabilization, Quick Wins & Signed Distribution *(Planned)*
-- **High-Impact Quick Wins:**
-  - **Zoombox Object Parity:** render a transformed read-through `PageObjectsLayer` inside `ZoomboxPanel` so LaTeX equations, shapes, text boxes, sticky notes, Study Tape, and internal links remain visible while writing in the magnified window.
-  - **Zero-Streak OKLCH Highlighter & 3 Nib Tips:** add pure-Dart OKLCH perceptual color calibration (inverse `multiply`/`screen` for light/dark paper), per-color opaque `saveLayer` compositing (`BlendMode.darken` / `BlendMode.lighten`) to eliminate overlap streaks, and selectable `Round`, `Chisel 22°`, and `Rectangle` tips.
-  - **Proportional Hover Cursor & `StylusProbe`:** display a zoom-scaled hover preview ring (`baseWidth * zoom`) for Pen, Highlighter, and Lasso, plus a `StylusProbe` hardware diagnostic & per-device stylus button learner in Settings.
-  - **Palm-First Viewport Rollback (`250 ms`):** snapshot the camera matrix on single-finger touch start and revert unintended palm pan/fling (`< 85 px`) whenever stylus hover or contact arrives within `250 ms`.
-  - **Elements Sync & Backup Parity:** include `elements/` (`elements/manifest.json`) in `.inkpack` archives and `ManifestSyncEngine`.
-  - **Accessibility, BiDi/RTL & Desktop Polish:** replace whole-canvas `ExcludeSemantics` with targeted semantic nodes for text, sticky notes, equations (`LatexPlainText`), links, and outlines; remove hardcoded `TextDirection.ltr` in painters with proper BiDi/RTL detection and Unicode FSI/PDI isolation; add Windows/Linux desktop file associations and single-instance handoff for `.pdf` and `.inkpack`.
-- **Signing, Supply-Chain Provenance & Distribution:**
-  - Windows Authenticode signing via **SignPath Foundation**, **SBOM** generation + **SLSA provenance** (`actions/attest-build-provenance`) in release workflows, CI ratchet checks (file LOC and feature import boundaries), and hardware verification across tablets and large multi-hundred-page PDFs recorded in `docs/DEVICE_MATRIX.md`.
-  - Initial `v1.0.0` release distribution on **GitHub Releases** and **Winget**, with **F-Droid**, **Flathub**, and **Google OAuth verification** (leveraging [PRIVACY.md](PRIVACY.md)) tracked as fast-follow channels.
+### `v1.0.0` — Stabilization, Quick Wins & Verified Distribution *(Planned)*
+- **High-Impact Quick Wins *(All 6 Completed on `main`)*:**
+  - [x] **Zoombox Object Parity:** render a transformed read-through `PageObjectsLayer` inside `ZoomboxPanel` so LaTeX equations, shapes, text boxes, sticky notes, Study Tape, and internal links remain visible while writing in the magnified window.
+  - [x] **Zero-Streak OKLCH Highlighter & 3 Nib Tips:** add pure-Dart OKLCH perceptual color calibration (inverse `multiply`/`screen` for light/dark paper), per-color opaque `saveLayer` compositing (`BlendMode.darken` / `BlendMode.lighten`) to eliminate overlap streaks, and selectable `Round`, `Chisel 22°`, and `Rectangle` tips.
+  - [x] **Proportional Hover Cursor & `StylusProbe`:** display a zoom-scaled hover preview ring (`baseWidth * zoom`) for Pen, Highlighter, and Lasso, plus a `StylusProbe` hardware diagnostic & per-device stylus button learner in Settings.
+  - [x] **Palm-First Viewport Rollback (`250 ms`):** snapshot the camera matrix on single-finger touch start and revert unintended palm pan/fling (`< 85 px`) whenever stylus hover or contact arrives within `250 ms`.
+  - [x] **Elements Sync & Backup Parity:** include `elements/` (`elements/manifest.json`) in `.inkpack` archives and `ManifestSyncEngine`.
+  - [x] **Accessibility, BiDi/RTL & Desktop Polish:** replace whole-canvas `ExcludeSemantics` with targeted semantic nodes for text, sticky notes, equations (`LatexPlainText`), links, and outlines; remove hardcoded `TextDirection.ltr` in painters with proper BiDi/RTL detection and Unicode FSI/PDI isolation; add Windows/Linux desktop file associations and single-instance handoff for `.pdf` and `.inkpack`.
+- **CI Guardrails, Supply-Chain Provenance & Distribution Automation *(Completed on `main`)*:**
+  - [x] **CI Architectural Ratchet Checks:** automated file LOC ceilings and feature import boundary enforcement (`tool/check_arch_ratchets.dart`) wired into CI and local verification scripts.
+  - [x] **CycloneDX 1.5 SBOM Generation:** deterministic pure-Dart generator (`tool/generate_sbom.dart`) wired into `.github/workflows/release.yml`, publishing `inknotes-v<version>-sbom.cdx.json` on GitHub Releases and in `SHA256SUMS.txt`.
+  - [x] **SLSA Build Provenance Attestations:** `actions/attest-build-provenance` in `.github/workflows/release.yml` (least-privilege OIDC `id-token: write` + `attestations: write` scoped exclusively to the release job), with end-user verification documented in [SECURITY.md](SECURITY.md).
+  - [x] **Winget Manifest Automation:** pure-Dart Winget v1.6.0 manifest generator (`tool/generate_winget_manifests.dart` + `packaging/winget/README.md`) producing ready-to-submit `paoloojs.InkNotes` manifests automatically in release CI.
+- **Final `v1.0.0` Release Gate *(Pending for Release Cut)*:**
+  - [ ] Hardware verification across tablets and large multi-hundred-page PDFs recorded in `docs/DEVICE_MATRIX.md`.
+  - [ ] Final `v1.0.0` version bump and release publication on **GitHub Releases** and **Winget**.
+- **Post-`v1.0.0` Distribution Fast-Follows *(Non-Blocking for `v1.0.0`)*:**
+  - Windows Authenticode code signing (e.g., once public adoption thresholds required by open-source signing programs are met), **F-Droid**, **Flathub**, and **Google OAuth verification** (leveraging [PRIVACY.md](PRIVACY.md)).
 
 ---
 
