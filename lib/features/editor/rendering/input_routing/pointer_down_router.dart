@@ -219,6 +219,7 @@ final class PointerDownRouter {
     if (isStylus) {
       dispatcher.startStylusPointer(
         event: event,
+        surface: surface,
         targetSlot: targetSlot,
         pagePos: pagePos,
         effectiveToolState: effectiveToolState,
@@ -245,6 +246,7 @@ final class PointerDownRouter {
 
     dispatcher.startNonStylusPointer(
       event: event,
+      surface: surface,
       targetSlot: targetSlot,
       pagePos: pagePos,
       effectiveToolState: effectiveToolState,

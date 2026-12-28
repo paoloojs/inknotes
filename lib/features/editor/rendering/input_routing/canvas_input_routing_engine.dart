@@ -193,10 +193,7 @@ final class CanvasInputRoutingEngine {
       return;
     }
 
-    dispatcher.updateActivePointer(
-      event,
-      viewportToSurface: surface.viewportToSurface,
-    );
+    dispatcher.updateActivePointer(event, surface: surface);
   }
 
   void handlePointerUp(PointerUpEvent event) {
@@ -298,10 +295,7 @@ final class CanvasInputRoutingEngine {
     if (!navigation.hasTouchPointers) {
       _cooldownHold.onAllTouchPointersReleased();
     }
-    dispatcher.endActivePointer(
-      event,
-      viewportToSurface: surface.viewportToSurface,
-    );
+    dispatcher.endActivePointer(event, surface: surface);
   }
 
   void handlePointerCancel(PointerCancelEvent event) {
@@ -369,9 +363,9 @@ final class CanvasInputRoutingEngine {
       effectiveToolState: effectiveToolState,
       hasPages: true,
       isMousePanning: navigation.isMousePanning.value,
+      isWhiteboard: surface.isWhiteboard,
+      slots: surface.slots,
       viewportToSurface: surface.viewportToSurface,
-      findSlot: surface.findSlot,
-      eraserEdgeSlop: surface.eraserHoverEdgeSlop,
       zoom: surface.scale,
     );
   }

@@ -111,6 +111,9 @@ class TwoPageSpreadInputRouter {
   ValueNotifier<bool> get isMousePanning => _navigation.isMousePanning;
   ValueListenable<ToolHoverCursorState?> get toolHoverListenable =>
       _hoverCursor.toolHoverListenable;
+  ValueListenable<int?> get hoveredPageIndexListenable =>
+      _hoverCursor.hoveredPageIndexListenable;
+  int? get hoveredPageIndex => _hoverCursor.hoveredPageIndex;
   CardinalScrollAxisLocker get scrollAxisLocker => _navigation.scrollAxisLocker;
   PalmFirstViewportRollbackController get palmFirstRollbackController =>
       _palmRollback;
@@ -203,6 +206,12 @@ final class _SpreadCanvasRoutingSurface implements InputRoutingSurface {
   @override
   Offset viewportToSurface(Offset viewportPos) =>
       _router.camera.viewportToSpread(viewportPos);
+
+  @override
+  List<PageSlot> get slots => <PageSlot>[
+    ?_router.camera.leftSlot,
+    ?_router.camera.rightSlot,
+  ];
 
   @override
   PageSlot? findSlot(Offset surfacePos, {required double edgeSlop}) =>

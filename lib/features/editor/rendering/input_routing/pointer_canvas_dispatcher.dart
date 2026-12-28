@@ -9,18 +9,24 @@ import '../../domain/stylus_gesture_policy.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/tools/stylus_side_button_controller.dart';
 import '../../state/viewport_controller.dart';
+import 'cross_page_pointer_handoff.dart';
+import 'input_routing_surface.dart';
 import 'palm_rejection_arbiter.dart';
 
-/// Shared active-page gesture dispatcher, stylus side-button synchronizer, and
-/// multi-finger tap undo/redo coordinator used by both [InputRouter] and
-/// [TwoPageSpreadInputRouter].
+/// Shared active-page gesture dispatcher, cross-page handoff host, stylus
+/// side-button synchronizer, and multi-finger tap undo/redo coordinator used
+/// by both [InputRouter] and [TwoPageSpreadInputRouter].
 final class PointerCanvasDispatcher {
   PointerCanvasDispatcher({
     required this.palmRejection,
     required this.readStylusSideButtonController,
     MultiFingerTapRecognizer? multiFingerTapRecognizer,
   }) : multiFingerTapRecognizer =
-           multiFingerTapRecognizer ?? MultiFingerTapRecognizer();
+           multiFingerTapRecognizer ?? MultiFingerTapRecognizer() {
+    _handoff = CrossPagePointerHandoff(
+      onActiveGesturePageIdChanged: _updateActiveGesturePageId,
+    );
+  }
 
   final PalmRejectionArbiter palmRejection;
   final StylusSideButtonController Function() readStylusSideButtonController;
@@ -32,12 +38,13 @@ final class PointerCanvasDispatcher {
     null,
   );
 
-  PageSlot? _activeGestureSlot;
+  late final CrossPagePointerHandoff _handoff;
 
-  PageSlot? get activeGestureSlot => _activeGestureSlot;
+  PageSlot? get activeGestureSlot => _handoff.activeSlot;
 
   int? get activeCanvasPointerId =>
-      _activeGestureSlot?.page.canvasController.activePointerId;
+      _handoff.activePointerId ??
+      _handoff.activeSlot?.page.canvasController.activePointerId;
 
   /// Resolves the effective transient [EditorToolState] for [event], syncing
   /// stylus barrel/side-button latches when [isStylus] is `true`.
@@ -149,175 +156,88 @@ final class PointerCanvasDispatcher {
   /// stale active pointer and engaging the palm-rejection stylus lock.
   void startStylusPointer({
     required PointerDownEvent event,
+    required InputRoutingSurface surface,
     required PageSlot targetSlot,
     required Vec2 pagePos,
     required EditorToolState effectiveToolState,
     required double zoom,
     required VoidCallback onPreemptTouchNavigation,
   }) {
-    final prevSlot = _activeGestureSlot;
-    final prevPtrId = prevSlot?.page.canvasController.activePointerId;
-    if (prevSlot != null &&
+    final prevPtrId = activeCanvasPointerId;
+    if (prevPtrId != null &&
         palmRejection.shouldPreemptActivePointer(
           activePointerId: prevPtrId,
           incomingStylusPointerId: event.pointer,
         )) {
-      prevSlot.page.canvasController.cancelPointer(prevPtrId!);
+      _handoff.cancel(prevPtrId);
     }
     palmRejection.engageStylusLock();
     onPreemptTouchNavigation();
-    _setActiveGestureSlot(targetSlot);
 
     final forceEraser =
         event.kind == PointerDeviceKind.invertedStylus ||
         readStylusSideButtonController().currentLatch ==
             StylusSideButtonAction.eraser;
-    final page = targetSlot.page;
-    page.canvasController.startPointer(
-      pointerId: event.pointer,
+    _handoff.start(
+      event: event,
+      surface: surface,
+      targetSlot: targetSlot,
       pagePos: pagePos,
-      pressure: PalmRejectionArbiter.normalizePressure(event),
-      hasHardwarePressure: PalmRejectionArbiter.hasHardwarePressure(event),
-      tiltX: event.tilt,
-      tiltY: event.orientation,
-      timestampMicros: event.timeStamp.inMicroseconds,
-      kind: event.kind,
-      toolState: effectiveToolState,
+      effectiveToolState: effectiveToolState,
       forceEraser: forceEraser,
       zoom: zoom,
-      rawPressure: event.pressure,
-      pressureMin: event.pressureMin,
-      pressureMax: event.pressureMax,
     );
-    if (page.canvasController.activePointerId == null) {
-      _setActiveGestureSlot(null);
-    }
   }
 
   /// Starts a mouse or touch drawing/tool gesture on [targetSlot].
   void startNonStylusPointer({
     required PointerDownEvent event,
+    required InputRoutingSurface surface,
     required PageSlot targetSlot,
     required Vec2 pagePos,
     required EditorToolState effectiveToolState,
     required double zoom,
   }) {
-    _setActiveGestureSlot(targetSlot);
-    final page = targetSlot.page;
-    page.canvasController.startPointer(
-      pointerId: event.pointer,
+    _handoff.start(
+      event: event,
+      surface: surface,
+      targetSlot: targetSlot,
       pagePos: pagePos,
-      pressure: PalmRejectionArbiter.normalizePressure(event),
-      hasHardwarePressure: PalmRejectionArbiter.hasHardwarePressure(event),
-      tiltX: event.tilt,
-      tiltY: event.orientation,
-      timestampMicros: event.timeStamp.inMicroseconds,
-      kind: event.kind,
-      toolState: effectiveToolState,
+      effectiveToolState: effectiveToolState,
+      forceEraser: false,
       zoom: zoom,
-      rawPressure: event.pressure,
-      pressureMin: event.pressureMin,
-      pressureMax: event.pressureMax,
     );
-    if (page.canvasController.activePointerId == null) {
-      _setActiveGestureSlot(null);
-    }
   }
 
-  /// Forwards a `PointerMoveEvent` to the active page gesture if [event] owns
-  /// the active canvas pointer.
+  /// Forwards a `PointerMoveEvent` through the cross-page handoff coordinator
+  /// if [event] owns the active canvas pointer.
   void updateActivePointer(
     PointerMoveEvent event, {
-    required Offset Function(Offset viewportPos) viewportToSurface,
-  }) {
-    final activeSlot = _activeGestureSlot;
-    final activeController = activeSlot?.page.canvasController;
-    if (activeSlot == null ||
-        activeController == null ||
-        activeController.activePointerId != event.pointer) {
-      return;
-    }
-    final pagePos = ViewportController.stripToPage(
-      viewportToSurface(event.localPosition),
-      activeSlot,
-    );
-    activeController.updatePointer(
-      pointerId: event.pointer,
-      pagePos: pagePos,
-      pressure: PalmRejectionArbiter.normalizePressure(event),
-      tiltX: event.tilt,
-      tiltY: event.orientation,
-      timestampMicros: event.timeStamp.inMicroseconds,
-      kind: event.kind,
-      rawPressure: event.pressure,
-      pressureMin: event.pressureMin,
-      pressureMax: event.pressureMax,
-    );
-  }
+    required InputRoutingSurface surface,
+  }) => _handoff.update(event, surface: surface);
 
-  /// Forwards a `PointerUpEvent` to the active page gesture if [event] owns
-  /// the active canvas pointer.
+  /// Forwards a `PointerUpEvent` through the cross-page handoff coordinator if
+  /// [event] owns the active canvas pointer.
   void endActivePointer(
     PointerUpEvent event, {
-    required Offset Function(Offset viewportPos) viewportToSurface,
-  }) {
-    final activeSlot = _activeGestureSlot;
-    final activeController = activeSlot?.page.canvasController;
-    if (activeSlot == null ||
-        activeController == null ||
-        activeController.activePointerId != event.pointer) {
-      return;
-    }
-    final pagePos = ViewportController.stripToPage(
-      viewportToSurface(event.localPosition),
-      activeSlot,
-    );
-    activeController.endPointer(
-      pointerId: event.pointer,
-      pagePos: pagePos,
-      pressure: PalmRejectionArbiter.normalizePressure(event),
-      tiltX: event.tilt,
-      tiltY: event.orientation,
-      timestampMicros: event.timeStamp.inMicroseconds,
-    );
-    _setActiveGestureSlot(null);
-  }
+    required InputRoutingSurface surface,
+  }) => _handoff.end(event, surface: surface);
 
   /// Cancels the active page gesture with [pointerId] (used on `PointerCancel`).
-  void cancelActivePointer(int pointerId) {
-    final activeSlot = _activeGestureSlot;
-    if (activeSlot != null) {
-      activeSlot.page.canvasController.cancelPointer(pointerId);
-      _setActiveGestureSlot(null);
-    }
-  }
+  void cancelActivePointer(int pointerId) => _handoff.cancel(pointerId);
 
   /// Cancels any active pointer on the current gesture slot (used when a
   /// second touch finger preempts 1-finger touch drawing).
-  void cancelActiveGestureIfAny() {
-    final activeSlot = _activeGestureSlot;
-    final activeId = activeSlot?.page.canvasController.activePointerId;
-    if (activeSlot != null && activeId != null) {
-      activeSlot.page.canvasController.cancelPointer(activeId);
-    }
-    _setActiveGestureSlot(null);
-  }
+  void cancelActiveGestureIfAny() => _handoff.cancel();
 
-  void _setActiveGestureSlot(PageSlot? slot) {
-    _activeGestureSlot = slot;
-    final nextId = slot?.page.id;
+  void _updateActiveGesturePageId(String? nextId) {
     if (activeGesturePageId.value != nextId) {
       activeGesturePageId.value = nextId;
     }
   }
 
   void dispose() {
-    final activePage = _activeGestureSlot?.page;
-    final ptrId = activePage?.canvasController.activePointerId;
-    if (activePage != null && ptrId != null) {
-      activePage.canvasController.cancelPointer(ptrId);
-    }
-    _activeGestureSlot = null;
+    _handoff.cancel();
     multiFingerTapRecognizer.reset();
     activeGesturePageId.dispose();
   }
