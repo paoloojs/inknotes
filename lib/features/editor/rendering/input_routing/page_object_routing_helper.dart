@@ -389,7 +389,10 @@ abstract final class PageObjectRoutingHelper {
   }) {
     final bridge = page.canvasController.pageObjects;
     bridge.onShapeCreated = (shape) {
-      final positioned = shape.copyWith(zIndex: page.nextObjectZIndex());
+      final bounded = page.isWhiteboard
+          ? shape
+          : _clampShapeToPageBounds(shape, page.width, page.height);
+      final positioned = bounded.copyWith(zIndex: page.nextObjectZIndex());
       page.addObjectUndoable(positioned);
       onSelectObject?.call(positioned.id);
     };
@@ -403,5 +406,20 @@ abstract final class PageObjectRoutingHelper {
             onEraseAutoDeselect?.call();
           }
         };
+  }
+
+  static ShapePageObject _clampShapeToPageBounds(
+    ShapePageObject shape,
+    double pageWidth,
+    double pageHeight,
+  ) {
+    final w = shape.width.clamp(0.0, pageWidth).toDouble();
+    final h = shape.height.clamp(0.0, pageHeight).toDouble();
+    final x = shape.x.clamp(0.0, math.max(0.0, pageWidth - w)).toDouble();
+    final y = shape.y.clamp(0.0, math.max(0.0, pageHeight - h)).toDouble();
+    if (x == shape.x && y == shape.y && w == shape.width && h == shape.height) {
+      return shape;
+    }
+    return shape.copyWithRect(x: x, y: y, width: w, height: h);
   }
 }

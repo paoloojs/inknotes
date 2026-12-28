@@ -130,10 +130,16 @@ final class InputRouter {
   /// so the cursor updates without rebuilding [PageCanvasView].
   ValueNotifier<bool> get isMousePanning => _navigation.isMousePanning;
 
-  /// Viewport-space hover cursor preview for Pen, Highlighter, and Lasso
-  /// driven directly into [ToolHoverCursorPainter] with zero widget rebuilds.
+  /// Viewport-space hover cursor preview for Pen, Highlighter, Lasso, and
+  /// Laser driven directly into [ToolHoverCursorPainter] with zero rebuilds.
   ValueListenable<ToolHoverCursorState?> get toolHoverListenable =>
       _hoverCursor.toolHoverListenable;
+
+  /// Active page index currently under a hover cursor (`null` in gaps/exit).
+  ValueListenable<int?> get hoveredPageIndexListenable =>
+      _hoverCursor.hoveredPageIndexListenable;
+
+  int? get hoveredPageIndex => _hoverCursor.hoveredPageIndex;
 
   /// Page ID currently receiving an active ink/shape/lasso/eraser gesture so
   /// viewport culling never unmounts a page mid-stroke.
@@ -296,6 +302,9 @@ final class _StripCanvasRoutingSurface implements InputRoutingSurface {
   @override
   Offset viewportToSurface(Offset viewportPos) =>
       _router.viewport.viewportToStrip(viewportPos);
+
+  @override
+  List<PageSlot> get slots => _router.viewport.layout.slots;
 
   @override
   PageSlot? findSlot(Offset surfacePos, {required double edgeSlop}) =>

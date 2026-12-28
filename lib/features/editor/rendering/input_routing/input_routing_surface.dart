@@ -31,6 +31,7 @@ abstract interface class InputRoutingSurface {
   bool get hasPriorityOverlay;
 
   Offset viewportToSurface(Offset viewportPos);
+  List<PageSlot> get slots;
   PageSlot? findSlot(Offset surfacePos, {required double edgeSlop});
   double pointerDownEdgeSlop(EditorToolState toolState);
   double eraserHoverEdgeSlop(EditorToolState toolState);
