@@ -15,18 +15,14 @@ import 'page_objects/page_object_handle_geometry.dart';
 import 'page_objects/page_object_handle_transform_controller.dart';
 import 'page_objects/page_object_item.dart';
 import 'page_objects/page_object_selection_overlay.dart';
+import 'page_objects/page_object_top_drag_overlay.dart';
 import 'page_objects/text/rich_text_editing_controller.dart';
 
 export 'page_objects/page_image_raster_layer.dart';
 
-/// Interactive overlay layer displaying persisted [PageObject]s (preset shapes,
-/// keyboard text boxes, imported local images, colored sticky notes, LaTeX
-/// equations, study tape, and internal links) in exact logical
-/// `(page.width x page.height)` coordinates.
-///
-/// Renders resize/rotation handles and contextual toolbars as a sibling
-/// [PageObjectSelectionOverlay] inside an [UnboundedObjectsStack] so hits
-/// outside an object's bounding box or near page edges always succeed.
+/// Interactive overlay layer displaying persisted [PageObject]s in logical
+/// page coordinates, with sibling selection handles/toolbars inside an
+/// [UnboundedObjectsStack].
 class PageObjectsLayer extends StatefulWidget {
   const PageObjectsLayer({
     super.key,
@@ -84,19 +80,14 @@ class PageObjectsLayer extends StatefulWidget {
 
   static double resizeHitSizeForZoom(double zoom) =>
       PageObjectHandleGeometry.resizeHitSizeForZoom(zoom);
-
   static double interactiveHandleHitSizeForZoom(double zoom) =>
       PageObjectHandleGeometry.interactiveHandleHitSizeForZoom(zoom);
-
   static double rotateHandleHitSizeForZoom(double zoom) =>
       PageObjectHandleGeometry.rotateHandleHitSizeForZoom(zoom);
-
   static double resizeVisualDiameterForZoom(double zoom) =>
       PageObjectHandleGeometry.resizeVisualDiameterForZoom(zoom);
-
   static double resizeBorderWidthForZoom(double zoom) =>
       PageObjectHandleGeometry.resizeBorderWidthForZoom(zoom);
-
   static Rect toolbarRectFor(
     PageObject obj,
     double pageWidth,
@@ -108,7 +99,6 @@ class PageObjectsLayer extends StatefulWidget {
     pageHeight,
     unbounded: unbounded,
   );
-
   static Offset resizeHandleCenterFor(
     PageObject obj,
     double pageWidth,
@@ -122,13 +112,10 @@ class PageObjectsLayer extends StatefulWidget {
     pageHeight,
     unbounded: unbounded,
   );
-
   static Offset objectLocalToPage(PageObject obj, double lx, double ly) =>
       PageObjectHandleGeometry.objectLocalToPage(obj, lx, ly);
-
   static Offset shapeLocalToPage(ShapePageObject shape, double lx, double ly) =>
       objectLocalToPage(shape, lx, ly);
-
   static Offset objectCornerCenterFor(
     PageObject obj,
     double sx,
@@ -144,7 +131,6 @@ class PageObjectsLayer extends StatefulWidget {
     pageHeight,
     unbounded: unbounded,
   );
-
   static Offset shapeCornerCenterFor(
     ShapePageObject shape,
     double sx,
@@ -160,7 +146,6 @@ class PageObjectsLayer extends StatefulWidget {
     pageHeight,
     unbounded: unbounded,
   );
-
   static Offset objectRotateHandleCenterFor(
     PageObject obj,
     double zoom,
@@ -174,7 +159,6 @@ class PageObjectsLayer extends StatefulWidget {
     pageHeight,
     unbounded: unbounded,
   );
-
   static Offset shapeRotateHandleCenterFor(
     ShapePageObject shape,
     double zoom,
@@ -188,7 +172,6 @@ class PageObjectsLayer extends StatefulWidget {
     pageHeight,
     unbounded: unbounded,
   );
-
   static Object tapRegionGroupIdFor(String objectId) =>
       PageObjectHandleGeometry.tapRegionGroupIdFor(objectId);
 
@@ -198,6 +181,8 @@ class PageObjectsLayer extends StatefulWidget {
 
 class _PageObjectsLayerState extends State<PageObjectsLayer> {
   late final PageObjectHandleTransformController _transformController;
+  final PageObjectTextEditingTracker _textEditing =
+      PageObjectTextEditingTracker();
   ActiveTextEditingRegistry? _localTextBindingNotifier;
 
   ActiveTextEditingRegistry get _effectiveTextBindingNotifier =>
@@ -207,6 +192,11 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
   @override
   void initState() {
     super.initState();
+    _textEditing.initialize(
+      widget.page.objects,
+      selectedObjectId: widget.selectedObjectId,
+      isThumbnail: widget.isThumbnail,
+    );
     _transformController = PageObjectHandleTransformController(
       readPage: () => widget.page,
       globalToPageLocal: _globalToPageLocal,
@@ -217,17 +207,15 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
     _transformController.isTransforming.addListener(_syncTransformingState);
   }
 
-  void _syncTransformingState() {
-    _effectiveTextBindingNotifier.setTransforming(
-      _transformController.isTransforming.value,
-    );
-  }
+  void _syncTransformingState() => _effectiveTextBindingNotifier
+      .setTransforming(_transformController.isTransforming.value);
 
   @override
   void didUpdateWidget(covariant PageObjectsLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selectedObjectId != widget.selectedObjectId) {
       _transformController.resetOnSelectionChange();
+      _textEditing.onSelectedObjectChanged(widget.selectedObjectId);
     }
   }
 
@@ -245,10 +233,8 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
     return box.globalToLocal(globalPosition);
   }
 
-  void _liveUpdate(PageObject updated) {
-    final handler = widget.onLiveUpdateObject ?? widget.onUpdateObject;
-    handler(updated);
-  }
+  void _liveUpdate(PageObject updated) =>
+      (widget.onLiveUpdateObject ?? widget.onUpdateObject)(updated);
 
   void _duplicateObject(PageObject obj) {
     final latest = widget.page.objectById(obj.id) ?? obj;
@@ -265,14 +251,15 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
     }
   }
 
-  bool _isItemInteractive(PageObject obj, {required bool isSelected}) {
-    if (!widget.interactive) return false;
-    if (isSelected) return true;
-    final mode = widget.activeToolMode;
-    if (mode == null) return true;
-    if (!mode.isObjectTool) return false;
-    return PageObjectRoutingHelper.isSelectableForObjectTool(obj, mode);
-  }
+  bool _isItemInteractive(PageObject obj, {required bool isSelected}) =>
+      widget.interactive &&
+      (isSelected ||
+          widget.activeToolMode == null ||
+          (widget.activeToolMode!.isObjectTool &&
+              PageObjectRoutingHelper.isSelectableForObjectTool(
+                obj,
+                widget.activeToolMode!,
+              )));
 
   @override
   Widget build(BuildContext context) {
@@ -287,7 +274,10 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
       listenable: listenable,
       builder: (context, _) {
         final objects = widget.page.objects;
-        if (objects.isEmpty) return const SizedBox.shrink();
+        if (objects.isEmpty) {
+          _textEditing.clearAll();
+          return const SizedBox.shrink();
+        }
 
         Widget buildObjectsStack(SpaceCutPreviewState? spaceCutPreview) {
           final hasLassoSelection =
@@ -309,6 +299,17 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
             }
           }
 
+          _textEditing.syncForBuild(
+            objects,
+            selectedObject: selectedObj,
+            effectiveSelectedId: effectiveSelectedId,
+          );
+          final editingId = _textEditing.editingObjectId;
+
+          final suppressLinkFollowForTool =
+              hasLassoSelection ||
+              widget.activeToolMode == EditorActiveMode.lasso ||
+              widget.activeToolMode == EditorActiveMode.internalLink;
           final isSpaceCutActive = spaceCutPreview != null;
           final stackChildren = <Widget>[
             for (final obj in objects)
@@ -327,6 +328,12 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                         : obj,
                     page: widget.page,
                     isSelected: isSelected,
+                    isTextEditing: isSelected && editingId == obj.id,
+                    onEnterTextEditing: () {
+                      if (_textEditing.enterEditing(obj.id)) setState(() {});
+                    },
+                    suppressInternalLinkFollow:
+                        suppressLinkFollowForTool || isSelected,
                     isThumbnail: widget.isThumbnail,
                     interactive: _isItemInteractive(
                       obj,
@@ -341,14 +348,9 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                     onEditEquation: widget.onEditEquation,
                     onFollowInternalLink: widget.onFollowInternalLink,
                     onEditInternalLink: widget.onEditInternalLink,
-                    onToggleTape: (tape) {
-                      final handler = widget.onToggleTape;
-                      if (handler != null) {
-                        handler(tape);
-                      } else {
-                        widget.page.toggleStudyTapeRevealed(tape.id);
-                      }
-                    },
+                    onToggleTape: (tape) => widget.onToggleTape != null
+                        ? widget.onToggleTape!(tape)
+                        : widget.page.toggleStudyTapeRevealed(tape.id),
                     onSelect: () => widget.onSelectObject(obj.id),
                     onDragStart: () => _transformController.beginTransform(obj),
                     onLiveUpdate: _liveUpdate,
@@ -380,6 +382,17 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                       _transformController.handleRotatePointerMove,
                   onHandlePointerEnd:
                       _transformController.handleHandlePointerEnd,
+                  isTextEditing: editingId == selectedObj.id,
+                  onEditText: () {
+                    final id = selectedObj?.id;
+                    if (id != null && _textEditing.enterEditing(id)) {
+                      setState(() {});
+                    }
+                  },
+                  onTopDragPointerDown:
+                      _transformController.handleMovePointerDown,
+                  onTopDragPointerMove:
+                      _transformController.handleMovePointerMove,
                   onUpdateObject: widget.onUpdateObject,
                   onDuplicateObject: _duplicateObject,
                   onBringToFront: () => PageObjectActions.bringToFrontUndoable(
@@ -411,12 +424,11 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
             return IgnorePointer(ignoring: true, child: stack);
           }
 
-          final hasStudyTape = objects.any((o) => o is TapePageObject);
-          final hasInternalLinks = objects.any(
-            (o) => o is InternalLinkPageObject,
-          );
           final ignoreWholeStack =
-              !widget.interactive && !hasStudyTape && !hasInternalLinks;
+              !widget.interactive &&
+              !objects.any(
+                (o) => o is TapePageObject || o is InternalLinkPageObject,
+              );
           return ignoreWholeStack
               ? IgnorePointer(ignoring: true, child: stack)
               : stack;

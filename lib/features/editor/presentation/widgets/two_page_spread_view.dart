@@ -26,16 +26,8 @@ import 'two_page_spread_camera.dart';
 import 'two_page_spread_input_router.dart';
 import 'two_page_spread_surface.dart';
 
-/// Interactive side-by-side two-page spread view for standard multi-page
-/// notebooks.
-///
-/// Renders the active [PageSpreadPair] `(2k, 2k+1)` side by side with a book
-/// spine divider, reuses each page's isolated [CanvasController] and
-/// [PageStrokeCache], drives camera pan/zoom at 60/120Hz via a
-/// [ValueNotifier]<[Matrix4]> with zero hot-path `setState()`, and routes
-/// stylus/pen/eraser/lasso/shape/object interactions directly to whichever page
-/// in the spread is touched (automatically focusing that page without resetting
-/// camera zoom or pan).
+/// Interactive side-by-side two-page spread view for multi-page notebooks
+/// using zero-`setState` camera transforms via [TwoPageSpreadCamera].
 class TwoPageSpreadView extends ConsumerStatefulWidget {
   const TwoPageSpreadView({
     super.key,
@@ -50,6 +42,7 @@ class TwoPageSpreadView extends ConsumerStatefulWidget {
     this.onEditInternalLink,
     this.onSaveObjectAsElement,
     this.onInsertInternalLink,
+    this.onInsertInternalLinkAt,
     this.onShowMessage,
     this.stylusSideButtonController,
     this.onMultiFingerUndo,
@@ -70,6 +63,7 @@ class TwoPageSpreadView extends ConsumerStatefulWidget {
   onEditInternalLink;
   final ValueChanged<PageObject>? onSaveObjectAsElement;
   final VoidCallback? onInsertInternalLink;
+  final void Function(EditorPageSession, Offset)? onInsertInternalLinkAt;
   final ValueChanged<String>? onShowMessage;
   final StylusSideButtonController? stylusSideButtonController;
   final VoidCallback? onMultiFingerUndo;
@@ -115,6 +109,7 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
       onReturnToPreviousWritingTool: () =>
           ref.read(editorToolProvider.notifier).returnToPreviousWritingTool(),
       onSelectObject: (id) => widget.onSelectObject?.call(id),
+      onInsertInternalLinkAt: widget.onInsertInternalLinkAt,
       readMultiFingerUndo: () => widget.onMultiFingerUndo,
       readMultiFingerRedo: () => widget.onMultiFingerRedo,
       readZoomboxController: () => widget.zoomboxController,
@@ -348,56 +343,24 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
               });
             }
 
-            final spreadContent = Align(
-              alignment: Alignment.topLeft,
-              child: SizedBox(
-                width: spreadWidth,
-                height: spreadHeight,
-                child: UnboundedObjectsStack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned.fromRect(
-                      rect: leftRect,
-                      child: SpreadPageCard(
-                        notebook: _notebook,
-                        slot: leftSlot,
-                        isLeft: true,
-                        isActive: activeIndex == pair.leftPageIndex,
-                        objectsInteractive: objectsInteractive,
-                        activeToolMode: toolState.activeMode,
-                        readOnlyMode: toolState.readOnlyMode,
-                        pdfReadingFilter: toolState.pdfReadingFilter,
-                        zoomNotifier: widget.zoomNotifier,
-                        devicePixelRatio: _lastDevicePixelRatio,
-                        isViewportInteracting: () =>
-                            _camera.isInteracting.value,
-                        resolveImageFile: widget.resolveImageFile,
-                        selectedObjectId: widget.selectedObjectId,
-                        onClaimPointer: _inputRouter.claimObjectPointer,
-                        onSelectObject: widget.onSelectObject,
-                        onEditEquation: widget.onEditEquation,
-                        onFollowInternalLink: widget.onFollowInternalLink,
-                        onEditInternalLink: widget.onEditInternalLink,
-                        onSaveObjectAsElement: widget.onSaveObjectAsElement,
-                        onInsertInternalLink: widget.onInsertInternalLink,
-                        activeTextBindingNotifier: _activeTextBinding,
-                        showTextFloatingToolbar: false,
-                        zoomboxController: widget.zoomboxController,
-                      ),
-                    ),
-                    if (spineRect != null)
-                      SpreadSpineDivider(
-                        rect: spineRect,
-                        isDarkTheme: isDarkTheme,
-                      ),
-                    if (rightSlot != null && rightRect != null)
+            final spreadContent = UnboundedObjectsStack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  width: spreadWidth,
+                  height: spreadHeight,
+                  child: UnboundedObjectsStack(
+                    clipBehavior: Clip.none,
+                    children: [
                       Positioned.fromRect(
-                        rect: rightRect,
+                        rect: leftRect,
                         child: SpreadPageCard(
                           notebook: _notebook,
-                          slot: rightSlot,
-                          isLeft: false,
-                          isActive: activeIndex == pair.rightPageIndex,
+                          slot: leftSlot,
+                          isLeft: true,
+                          isActive: activeIndex == pair.leftPageIndex,
                           objectsInteractive: objectsInteractive,
                           activeToolMode: toolState.activeMode,
                           readOnlyMode: toolState.readOnlyMode,
@@ -420,9 +383,45 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
                           zoomboxController: widget.zoomboxController,
                         ),
                       ),
-                  ],
+                      if (spineRect != null)
+                        SpreadSpineDivider(
+                          rect: spineRect,
+                          isDarkTheme: isDarkTheme,
+                        ),
+                      if (rightSlot != null && rightRect != null)
+                        Positioned.fromRect(
+                          rect: rightRect,
+                          child: SpreadPageCard(
+                            notebook: _notebook,
+                            slot: rightSlot,
+                            isLeft: false,
+                            isActive: activeIndex == pair.rightPageIndex,
+                            objectsInteractive: objectsInteractive,
+                            activeToolMode: toolState.activeMode,
+                            readOnlyMode: toolState.readOnlyMode,
+                            pdfReadingFilter: toolState.pdfReadingFilter,
+                            zoomNotifier: widget.zoomNotifier,
+                            devicePixelRatio: _lastDevicePixelRatio,
+                            isViewportInteracting: () =>
+                                _camera.isInteracting.value,
+                            resolveImageFile: widget.resolveImageFile,
+                            selectedObjectId: widget.selectedObjectId,
+                            onClaimPointer: _inputRouter.claimObjectPointer,
+                            onSelectObject: widget.onSelectObject,
+                            onEditEquation: widget.onEditEquation,
+                            onFollowInternalLink: widget.onFollowInternalLink,
+                            onEditInternalLink: widget.onEditInternalLink,
+                            onSaveObjectAsElement: widget.onSaveObjectAsElement,
+                            onInsertInternalLink: widget.onInsertInternalLink,
+                            activeTextBindingNotifier: _activeTextBinding,
+                            showTextFloatingToolbar: false,
+                            zoomboxController: widget.zoomboxController,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             );
 
             final spreadSurface = ValueListenableBuilder<bool>(

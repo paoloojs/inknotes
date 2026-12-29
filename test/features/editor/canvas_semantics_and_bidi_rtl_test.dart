@@ -412,8 +412,12 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          // Active TextField is mounted; the static semantics overlay skips this
-          // object so the text is never announced twice.
+          // Tap the selected text box to enter inline editing: active TextField
+          // mounts and the static semantics overlay skips this object so the
+          // text is never announced twice.
+          await tester.tap(find.byKey(const ValueKey('obj_txt_edit_dedup')));
+          await tester.pumpAndSettle();
+
           expect(find.byType(TextField), findsOneWidget);
           expect(
             find.byKey(const ValueKey('semantics_page_obj_txt_edit_dedup')),

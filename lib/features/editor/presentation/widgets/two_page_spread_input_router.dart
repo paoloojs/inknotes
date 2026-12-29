@@ -45,6 +45,7 @@ class TwoPageSpreadInputRouter {
     required this.readStylusSideButtonController,
     required this.onReturnToPreviousWritingTool,
     required this.onSelectObject,
+    this.onInsertInternalLinkAt,
     required this.readMultiFingerUndo,
     required this.readMultiFingerRedo,
     this.readZoomboxController,
@@ -94,6 +95,8 @@ class TwoPageSpreadInputRouter {
   final StylusSideButtonController Function() readStylusSideButtonController;
   final VoidCallback onReturnToPreviousWritingTool;
   final ValueChanged<String?> onSelectObject;
+  final void Function(EditorPageSession page, Offset pagePos)?
+  onInsertInternalLinkAt;
   final VoidCallback? Function() readMultiFingerUndo;
   final VoidCallback? Function() readMultiFingerRedo;
   final ZoomboxController? Function()? readZoomboxController;
@@ -321,6 +324,7 @@ final class _SpreadCanvasRoutingSurface implements InputRoutingSurface {
     pagePos: pagePos,
     toolState: toolState,
     onSelectObject: _router.onSelectObject,
+    onRequestInsertInternalLink: _router.onInsertInternalLinkAt,
   );
 
   @override

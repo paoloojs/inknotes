@@ -79,6 +79,7 @@ class CanvasLassoToolbarOverlay extends StatelessWidget {
                     AdvancedLassoEngine.rotationHandlePageRect(
                       sel.bounds,
                       zoom: viewport.scale,
+                      orientedBox: sel.orientedBox,
                     ),
                     activeSlot,
                   )

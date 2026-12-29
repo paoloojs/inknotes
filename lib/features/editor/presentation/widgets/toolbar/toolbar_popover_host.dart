@@ -53,6 +53,7 @@ class ToolbarPopoverHost extends StatelessWidget {
     this.onInsertEquation,
     this.onOpenElements,
     this.onInsertInternalLink,
+    this.onSelectInternalLinkTool,
   });
 
   final ToolbarPopoverKind? activePopover;
@@ -74,6 +75,7 @@ class ToolbarPopoverHost extends StatelessWidget {
   final VoidCallback? onInsertEquation;
   final VoidCallback? onOpenElements;
   final VoidCallback? onInsertInternalLink;
+  final VoidCallback? onSelectInternalLinkTool;
 
   @override
   Widget build(BuildContext context) {
@@ -138,6 +140,7 @@ class ToolbarPopoverHost extends StatelessWidget {
           onInsertEquation: onInsertEquation,
           onOpenElements: onOpenElements,
           onInsertInternalLink: onInsertInternalLink,
+          onSelectInternalLinkTool: onSelectInternalLinkTool,
         ),
       ToolbarPopoverKind.studyHub when !state.readOnlyMode =>
         ValueListenableBuilder<bool>(

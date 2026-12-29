@@ -438,6 +438,7 @@ final class CrossPageLassoDragState {
   const CrossPageLassoDragState({
     required this.sourceHost,
     required this.selectionBounds,
+    this.orientedBox,
     required this.dragDelta,
     required this.liveTransform,
     required this.draggedStrokes,
@@ -450,6 +451,7 @@ final class CrossPageLassoDragState {
 
   final CanvasHost sourceHost;
   final Rect2D selectionBounds;
+  final LassoOrientedBox? orientedBox;
   final Vec2 dragDelta;
   final Transform2D liveTransform;
   final List<Stroke> draggedStrokes;
@@ -465,6 +467,7 @@ final class CrossPageLassoDragState {
   }) => CrossPageLassoDragState(
     sourceHost: sourceHost,
     selectionBounds: selectionBounds,
+    orientedBox: orientedBox,
     dragDelta: dragDelta,
     liveTransform: liveTransform,
     draggedStrokes: draggedStrokes,
@@ -488,10 +491,8 @@ typedef CrossPageLassoDropResolver = bool Function({
   required List<PageObject> originalObjects,
 });
 
-/// Per-[CanvasHost] hooks registered by the active multi-page canvas view
-/// (`PageCanvasView` or `TwoPageSpreadView`) so [LassoGestureSession] can
-/// drive an unclipped cross-page preview and commit cross-page transfers on
-/// release without adding widget/layout coupling to `CanvasController`.
+/// Per-[CanvasHost] hooks registered by multi-page canvas views for cross-page
+/// Lasso drag previews and atomic drop transfers.
 final class CrossPageLassoHostBinding {
   const CrossPageLassoHostBinding({
     required this.owner,
@@ -563,9 +564,8 @@ abstract final class CrossPageLassoRegistry {
   }
 }
 
-/// Pure-Dart coordinate conversion, target-page resolution, and safe
-/// out-of-bounds clamping helpers shared by cross-page Lasso drag previews,
-/// drops, and transfers.
+/// Pure-Dart coordinate conversion, target-page resolution, and bounds clamping
+/// helpers for cross-page Lasso transfers.
 abstract final class CrossPageLassoGeometry {
   /// Exact affine transform mapping a page's unrotated logical coordinates
   /// (`0..pageWidth x 0..pageHeight`) into world/strip/spread coordinates,

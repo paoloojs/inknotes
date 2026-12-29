@@ -3164,4 +3164,11 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get desktopOpenInkpackConfirmButton => 'Importa';
+
+  @override
+  String get objectEditText => 'Modifica testo';
+
+  @override
+  String get internalLinkTapPlaceTooltip =>
+      'Strumento Collegamento (tocca per posizionare o trascina i link)';
 }

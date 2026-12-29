@@ -455,11 +455,14 @@ void main() {
         );
         await tester.pump();
 
-        // Select the text box -> TextField focuses and Floating Bar mounts above it.
-        await _tapWithDevice(
-          tester,
-          tester.getCenter(find.byKey(const ValueKey('obj_rich-bar-1'))),
-        );
+        // Tap once to select the text box, then tap again while selected to
+        // enter inline editing and focus the TextField above the keyboard.
+        final richBoxFinder = find.byKey(const ValueKey('obj_rich-bar-1'));
+        final richBoxCenter = tester.getCenter(richBoxFinder);
+        await _tapWithDevice(tester, richBoxCenter);
+        await tester.pumpAndSettle();
+        expect(find.byType(TextField), findsNothing);
+        await _tapWithDevice(tester, richBoxCenter);
         await tester.pumpAndSettle();
 
         final tfFinder = find.byType(TextField);

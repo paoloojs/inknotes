@@ -142,11 +142,13 @@ class PageObjectInternalLinkBody extends StatelessWidget {
     required this.link,
     required this.isDarkBackground,
     required this.isThumbnail,
+    this.suppressFollowTooltip = false,
   });
 
   final InternalLinkPageObject link;
   final bool isDarkBackground;
   final bool isThumbnail;
+  final bool suppressFollowTooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -236,7 +238,7 @@ class PageObjectInternalLinkBody extends StatelessWidget {
       ),
     );
 
-    if (isThumbnail) {
+    if (isThumbnail || suppressFollowTooltip) {
       return badge;
     }
 

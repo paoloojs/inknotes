@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../../l10n/l10n_helpers.dart';
 import '../../../domain/page_objects.dart';
+import 'internal_link_color_picker.dart';
 import 'object_mini_toolbar_controls.dart';
 import 'stylus_tap_target.dart';
 
@@ -25,6 +26,7 @@ class ObjectMiniToolbar extends StatefulWidget {
     this.onDuplicate,
     this.onBringToFront,
     this.onSendToBack,
+    this.onEditText,
     this.onEditEquation,
     this.onFollowInternalLink,
     this.onEditInternalLink,
@@ -38,6 +40,7 @@ class ObjectMiniToolbar extends StatefulWidget {
   final VoidCallback? onDuplicate;
   final VoidCallback? onBringToFront;
   final VoidCallback? onSendToBack;
+  final VoidCallback? onEditText;
   final VoidCallback? onEditEquation;
   final VoidCallback? onFollowInternalLink;
   final VoidCallback? onEditInternalLink;
@@ -104,6 +107,14 @@ class _ObjectMiniToolbarState extends State<ObjectMiniToolbar> {
                         onUpdate: widget.onUpdate,
                       ),
                     if (obj is StickyNotePageObject) ...[
+                      if (widget.onEditText != null)
+                        ObjectMiniIconButton(
+                          key: ValueKey('object_edit_text_btn_${obj.id}'),
+                          icon: Icons.edit_outlined,
+                          tooltip: l10n.objectEditText,
+                          onClaimPointer: claim,
+                          onTap: widget.onEditText!,
+                        ),
                       for (final c in StickyNoteColor.values)
                         Tooltip(
                           message: localizedStickyNoteColorLabel(l10n, c),
@@ -240,15 +251,11 @@ class _ObjectMiniToolbarState extends State<ObjectMiniToolbar> {
                             onTap: widget.onEditInternalLink!,
                           ),
                         ),
-                      for (final colorArgb in InternalLinkPageObject.palette)
-                        ObjectMiniColorSwatch(
-                          color: Color(colorArgb),
-                          selected: obj.colorArgb == colorArgb,
-                          onClaimPointer: claim,
-                          onTap: () => widget.onUpdate(
-                            obj.copyWith(colorArgb: colorArgb),
-                          ),
-                        ),
+                      InternalLinkMiniColorControls(
+                        link: obj,
+                        onClaimPointer: claim,
+                        onUpdate: widget.onUpdate,
+                      ),
                     ],
                     if (widget.onDuplicate != null)
                       ObjectMiniIconButton(

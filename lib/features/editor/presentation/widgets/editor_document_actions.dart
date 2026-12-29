@@ -24,6 +24,7 @@ import '../../state/notebook_editor_controller.dart';
 import 'create_internal_link_dialog.dart';
 import 'elements_library_panel.dart';
 import 'equation_editor_dialog.dart';
+import 'page_objects/internal_link_color_picker.dart';
 import 'page_template_dialog.dart';
 
 /// Encapsulates dialog, file-picker, equation, image, template, and PDF
@@ -322,9 +323,12 @@ class EditorDocumentActions {
     }
   }
 
-  Future<void> handleInsertInternalLink() async {
+  Future<void> handleInsertInternalLink({
+    EditorPageSession? targetPage,
+    Offset? pagePosition,
+  }) async {
     if (isReadOnly() || !notebookController.hasPages) return;
-    final page = notebookController.currentPage;
+    final page = targetPage ?? notebookController.currentPage;
     final repository = notebookController.isPersistent
         ? ref.read(libraryRepositoryProvider)
         : null;
@@ -338,29 +342,18 @@ class EditorDocumentActions {
     final hasSubtitle =
         result.targetNotebookTitle != null &&
         result.targetNotebookTitle!.trim().isNotEmpty;
-    final estimatedLabelWidth = result.label.length * 7.8 + 56.0;
-    final boxW = estimatedLabelWidth.clamp(132.0, 260.0).toDouble();
-    final boxH = hasSubtitle ? 48.0 : 36.0;
-    final center = computeVisiblePageCenter(page);
-
-    final double x;
-    final double y;
-    if (page.isWhiteboard) {
-      x = center.dx - boxW * 0.5;
-      y = center.dy - boxH * 0.5;
-    } else {
-      final maxX = math.max(16.0, page.width - boxW - 16.0);
-      final maxY = math.max(16.0, page.height - boxH - 16.0);
-      x = (center.dx - boxW * 0.5).clamp(16.0, maxX).toDouble();
-      y = (center.dy - boxH * 0.5).clamp(16.0, maxY).toDouble();
-    }
-
+    final rect = InternalLinkPlacement.computeRect(
+      page: page,
+      label: result.label,
+      hasSubtitle: hasSubtitle,
+      anchorCenter: pagePosition ?? computeVisiblePageCenter(page),
+    );
     final link = InternalLinkPageObject(
       id: _uuid.v4(),
-      x: x,
-      y: y,
-      width: boxW,
-      height: boxH,
+      x: rect.left,
+      y: rect.top,
+      width: rect.width,
+      height: rect.height,
       zIndex: page.nextObjectZIndex(),
       targetNotebookId: result.targetNotebookId,
       targetNotebookTitle: result.targetNotebookTitle,
@@ -370,6 +363,9 @@ class EditorDocumentActions {
       colorArgb: result.colorArgb,
     );
     page.addObjectUndoable(link);
+    if (pagePosition != null) {
+      selectedObjectId.value = link.id;
+    }
   }
 
   Future<void> handleEditInternalLink(

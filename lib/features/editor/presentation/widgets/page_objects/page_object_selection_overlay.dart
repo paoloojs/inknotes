@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +8,7 @@ import '../../../domain/page_objects.dart';
 import '../shape_floating_toolbar.dart';
 import 'object_mini_toolbar.dart';
 import 'page_object_handle_geometry.dart';
+import 'page_object_top_drag_overlay.dart';
 import 'rotate_stem_painter.dart';
 import 'text/rich_text_editing_controller.dart';
 import 'text/text_floating_toolbar.dart';
@@ -35,6 +34,10 @@ class PageObjectSelectionOverlay extends StatelessWidget {
     required this.onRotatePointerDown,
     required this.onRotatePointerMove,
     required this.onHandlePointerEnd,
+    this.isTextEditing = false,
+    this.onEditText,
+    this.onTopDragPointerDown,
+    this.onTopDragPointerMove,
     required this.onUpdateObject,
     required this.onDuplicateObject,
     required this.onBringToFront,
@@ -67,6 +70,11 @@ class PageObjectSelectionOverlay extends StatelessWidget {
   final void Function(PointerMoveEvent event, PageObject obj)
   onRotatePointerMove;
   final ValueChanged<int> onHandlePointerEnd;
+  final bool isTextEditing;
+  final VoidCallback? onEditText;
+  final ValueChanged<PointerDownEvent>? onTopDragPointerDown;
+  final void Function(PointerMoveEvent event, PageObject obj)?
+  onTopDragPointerMove;
   final ValueChanged<PageObject> onUpdateObject;
   final ValueChanged<PageObject> onDuplicateObject;
   final VoidCallback onBringToFront;
@@ -116,7 +124,19 @@ class PageObjectSelectionOverlay extends StatelessWidget {
       page.height,
       unbounded: isUnbounded,
     );
-    final resizeHandles = PageObjectHandleGeometry.activeResizeHandlesFor(obj);
+    final showTopDragBar =
+        isTextEditing &&
+        (obj is TextPageObject || obj is StickyNotePageObject) &&
+        onTopDragPointerDown != null &&
+        onTopDragPointerMove != null;
+    final resizeHandles = <({String key, double sx, double sy})>[
+      for (final (keyName, sx, sy)
+          in PageObjectHandleGeometry.activeResizeHandlesFor(obj))
+        if (!(showTopDragBar && sx == 0.0 && sy == -1.0) &&
+            !(sx == 0.0 && obj.height < hitSize + 36.0) &&
+            !(sy == 0.0 && obj.width < hitSize + 36.0))
+          (key: keyName, sx: sx, sy: sy),
+    ];
 
     return UnboundedObjectsStack(
       clipBehavior: Clip.none,
@@ -135,9 +155,12 @@ class PageObjectSelectionOverlay extends StatelessWidget {
         ),
 
         // Corner & side resize handles with >= 44 x 44 dp touch hit zones.
-        for (final (keyName, sx, sy) in resizeHandles)
+        for (final handle in resizeHandles)
           Builder(
             builder: (_) {
+              final keyName = handle.key;
+              final sx = handle.sx;
+              final sy = handle.sy;
               final center = PageObjectHandleGeometry.objectHandleCenterFor(
                 obj,
                 sx,
@@ -211,6 +234,17 @@ class PageObjectSelectionOverlay extends StatelessWidget {
             },
           ),
 
+        // Priority top drag strip rendered above resize handles during active
+        // text editing so dragging the top bar never steals into resize.
+        if (showTopDragBar)
+          PageObjectTopDragOverlay(
+            object: obj,
+            zoom: zoom,
+            onPointerDown: onTopDragPointerDown!,
+            onPointerMove: onTopDragPointerMove!,
+            onPointerEnd: onHandlePointerEnd,
+          ),
+
         // Universal rotation handle with >= 48 x 48 dp touch hit zone.
         Positioned(
           left: rotateCenter.dx - rotateHit * 0.5,
@@ -261,47 +295,14 @@ class PageObjectSelectionOverlay extends StatelessWidget {
         ),
 
         // Live angle badge while rotating (isolated rebuild via ValueNotifier).
-        Positioned(
-          left: isUnbounded
-              ? rotateCenter.dx + rotateVisual * 0.7
-              : (rotateCenter.dx + rotateVisual * 0.7).clamp(
-                  4.0,
-                  math.max(4.0, page.width - 48.0),
-                ),
-          top: isUnbounded
-              ? rotateCenter.dy - 12.0
-              : (rotateCenter.dy - 12.0).clamp(
-                  4.0,
-                  math.max(4.0, page.height - 24.0),
-                ),
-          child: IgnorePointer(
-            child: ValueListenableBuilder<int?>(
-              valueListenable: liveRotationDegrees,
-              builder: (context, degrees, _) {
-                if (degrees == null) return const SizedBox.shrink();
-                return Container(
-                  key: ValueKey('rotate_badge_${obj.id}'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A).withValues(alpha: 0.92),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFF334155)),
-                  ),
-                  child: Text(
-                    '$degrees°',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
+        PageObjectRotateAngleBadge(
+          objectId: obj.id,
+          rotateCenter: rotateCenter,
+          rotateVisual: rotateVisual,
+          isUnbounded: isUnbounded,
+          pageWidth: page.width,
+          pageHeight: page.height,
+          liveRotationDegrees: liveRotationDegrees,
         ),
       ],
     );
@@ -392,6 +393,11 @@ class PageObjectSelectionOverlay extends StatelessWidget {
                                   onSendToBack: onSendToBack,
                                   onDelete: () => onDeleteObject(obj.id),
                                   onClaimPointer: onClaimPointer,
+                                  onEditText:
+                                      obj is StickyNotePageObject &&
+                                          !isTextEditing
+                                      ? onEditText
+                                      : null,
                                   onEditEquation: obj is EquationPageObject
                                       ? () => onEditEquation?.call(obj)
                                       : null,

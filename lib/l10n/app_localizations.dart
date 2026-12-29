@@ -5396,6 +5396,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import'**
   String get desktopOpenInkpackConfirmButton;
+
+  /// Tooltip for the edit-text action button in a selected sticky note or text object mini-toolbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit text'**
+  String get objectEditText;
+
+  /// Tooltip for activating the interactive internal link placement and dragging tool.
+  ///
+  /// In en, this message translates to:
+  /// **'Link tool (tap page to place or drag links)'**
+  String get internalLinkTapPlaceTooltip;
 }
 
 class _AppLocalizationsDelegate

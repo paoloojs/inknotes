@@ -9,6 +9,7 @@ import '../../../library/data/library_repository.dart';
 import '../../../library/domain/notebook.dart';
 import '../../domain/page_objects.dart';
 import '../../state/notebook_editor_controller.dart';
+import 'page_objects/internal_link_color_picker.dart';
 
 /// Result returned when the user confirms [CreateInternalLinkDialog].
 final class CreateInternalLinkResult {
@@ -438,7 +439,7 @@ class _CreateInternalLinkDialogState extends State<CreateInternalLinkDialog> {
               ),
               const SizedBox(height: 14),
 
-              // Badge accent color swatches
+              // Badge accent color swatches + custom HSV color wheel
               Text(
                 l10n.internalLinkColorLabel,
                 style: TextStyle(
@@ -448,45 +449,10 @@ class _CreateInternalLinkDialogState extends State<CreateInternalLinkDialog> {
                 ),
               ),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                children: [
-                  for (final argb in InternalLinkPageObject.palette)
-                    Semantics(
-                      button: true,
-                      selected: _selectedColorArgb == argb,
-                      label: l10n.internalLinkColorLabel,
-                      child: InkWell(
-                        key: Key(
-                          'internal_link_color_${argb.toRadixString(16)}',
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () => setState(() => _selectedColorArgb = argb),
-                        child: Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: Color(argb),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: _selectedColorArgb == argb
-                                  ? Theme.of(context).colorScheme.onSurface
-                                  : Colors.white38,
-                              width: _selectedColorArgb == argb ? 2.6 : 1.2,
-                            ),
-                          ),
-                          child: _selectedColorArgb == argb
-                              ? const Icon(
-                                  Icons.check_rounded,
-                                  size: 16,
-                                  color: Colors.white,
-                                )
-                              : null,
-                        ),
-                      ),
-                    ),
-                ],
+              InternalLinkColorPickerRow(
+                selectedColorArgb: _selectedColorArgb,
+                onSelectColor: (argb) =>
+                    setState(() => _selectedColorArgb = argb),
               ),
             ],
           ),

@@ -55,7 +55,8 @@ final class DeferredTapSpawnController {
   static bool isTapSpawnMode(EditorActiveMode mode) =>
       mode == EditorActiveMode.textBox ||
       mode == EditorActiveMode.stickyNote ||
-      mode == EditorActiveMode.studyTape;
+      mode == EditorActiveMode.studyTape ||
+      mode == EditorActiveMode.internalLink;
 
   void begin({
     required int pointerId,
@@ -157,6 +158,7 @@ abstract final class PageObjectRoutingHelper {
         EditorActiveMode.textBox => obj is TextPageObject,
         EditorActiveMode.stickyNote => obj is StickyNotePageObject,
         EditorActiveMode.studyTape => obj is TapePageObject,
+        EditorActiveMode.internalLink => obj is InternalLinkPageObject,
         _ => false,
       };
 
@@ -300,7 +302,13 @@ abstract final class PageObjectRoutingHelper {
     required Vec2 pagePos,
     required EditorToolState toolState,
     required ValueChanged<String?>? onSelectObject,
+    void Function(EditorPageSession page, Offset pagePos)?
+    onRequestInsertInternalLink,
   }) {
+    if (toolState.activeMode == EditorActiveMode.internalLink) {
+      onRequestInsertInternalLink?.call(page, Offset(pagePos.x, pagePos.y));
+      return;
+    }
     if (toolState.activeMode == EditorActiveMode.textBox) {
       final defaults = toolState.textBoxDefaults;
       const boxW = 200.0;

@@ -8,63 +8,11 @@ import '../../../../../../core/text/bidi_text_utils.dart';
 import '../../../../../../l10n/app_localizations.dart';
 import '../../../../domain/page_model.dart';
 import '../../../../domain/page_objects.dart';
+import '../page_object_top_drag_overlay.dart';
 import '../text/rich_text_editing_controller.dart';
 import '../text/text_box_auto_grow.dart';
 import '../text/text_box_smart_lists.dart';
 import 'page_object_drag_controller.dart';
-
-InputDecoration _transparentTextFieldDecoration({
-  required String hintText,
-  required TextStyle hintStyle,
-}) => InputDecoration(
-  border: InputBorder.none,
-  enabledBorder: InputBorder.none,
-  focusedBorder: InputBorder.none,
-  disabledBorder: InputBorder.none,
-  errorBorder: InputBorder.none,
-  focusedErrorBorder: InputBorder.none,
-  filled: false,
-  fillColor: Colors.transparent,
-  hoverColor: Colors.transparent,
-  isCollapsed: true,
-  contentPadding: EdgeInsets.zero,
-  hintText: hintText,
-  hintStyle: hintStyle,
-);
-
-/// Non-focusable top drag bar for selected editable objects so dragging never
-/// competes with `TextField` focus, caret placement, or text selection.
-class _PageObjectDragHandleBar extends StatelessWidget {
-  const _PageObjectDragHandleBar({
-    required this.objectId,
-    required this.pointerTracker,
-    required this.child,
-  });
-
-  final String objectId;
-  final PageObjectPointerTracker pointerTracker;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Focus(
-      canRequestFocus: false,
-      descendantsAreFocusable: false,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.grab,
-        child: Listener(
-          key: ValueKey('drag_handle_$objectId'),
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: pointerTracker.handleDragBarPointerDown,
-          onPointerMove: pointerTracker.handleDragBarPointerMove,
-          onPointerUp: pointerTracker.handleDragBarPointerUp,
-          onPointerCancel: pointerTracker.handleDragBarPointerCancel,
-          child: child,
-        ),
-      ),
-    );
-  }
-}
 
 /// Renders a [TextPageObject] either as static formatted rich text or as an
 /// inline editable rich text box with a dedicated top drag handle, box
@@ -76,6 +24,7 @@ class PageObjectTextBoxBody extends StatefulWidget {
     required this.textObject,
     required this.page,
     required this.isSelected,
+    this.isTextEditing = true,
     required this.isThumbnail,
     required this.tapRegionGroupId,
     required this.textController,
@@ -89,6 +38,7 @@ class PageObjectTextBoxBody extends StatefulWidget {
   final TextPageObject textObject;
   final EditorPageSession page;
   final bool isSelected;
+  final bool isTextEditing;
   final bool isThumbnail;
   final Object tapRegionGroupId;
   final TextEditingController? textController;
@@ -175,7 +125,10 @@ class _PageObjectTextBoxBodyState extends State<PageObjectTextBoxBody> {
       isDarkBackground: page.isDarkBackground,
     );
 
-    if (widget.isThumbnail || !widget.isSelected || textObject.isLocked) {
+    if (widget.isThumbnail ||
+        !widget.isSelected ||
+        !widget.isTextEditing ||
+        textObject.isLocked) {
       return _wrapBoxChrome(
         Padding(
           padding: const EdgeInsets.all(6),
@@ -200,24 +153,23 @@ class _PageObjectTextBoxBodyState extends State<PageObjectTextBoxBody> {
       );
     }
 
+    final dragBarH = PageObjectTopDragOverlay.dragBarHeightFor(textObject);
     return _wrapBoxChrome(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Dedicated top drag handle so moving a selected TextBox never
-          // competes with TextField focus, caret placement, or text selection.
-          _PageObjectDragHandleBar(
+          PageObjectDragHandleBar(
             objectId: textObject.id,
             pointerTracker: widget.pointerTracker,
             child: Container(
-              height: 18,
-              color: const Color(0xFF2563EB).withValues(alpha: 0.08),
+              height: dragBarH,
+              color: const Color(0xFF2563EB).withValues(alpha: 0.10),
               alignment: Alignment.center,
               child: Container(
-                width: 28,
-                height: 3.5,
+                width: 34,
+                height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.55),
+                  color: const Color(0xFF2563EB).withValues(alpha: 0.62),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -273,7 +225,7 @@ class _PageObjectTextBoxBodyState extends State<PageObjectTextBoxBody> {
                   },
                   onTapOutside: (_) {},
                   onTapUpOutside: (_) {},
-                  decoration: _transparentTextFieldDecoration(
+                  decoration: transparentPageObjectFieldDecoration(
                     hintText: l10n.objectTextHint,
                     hintStyle: baseStyle.copyWith(
                       color: textColor.withValues(alpha: 0.38),
@@ -314,6 +266,7 @@ class PageObjectStickyNoteBody extends StatelessWidget {
     required this.stickyNote,
     required this.page,
     required this.isSelected,
+    this.isTextEditing = true,
     required this.isThumbnail,
     required this.tapRegionGroupId,
     required this.textController,
@@ -326,6 +279,7 @@ class PageObjectStickyNoteBody extends StatelessWidget {
   final StickyNotePageObject stickyNote;
   final EditorPageSession page;
   final bool isSelected;
+  final bool isTextEditing;
   final bool isThumbnail;
   final Object tapRegionGroupId;
   final TextEditingController? textController;
@@ -347,18 +301,23 @@ class PageObjectStickyNoteBody extends StatelessWidget {
       height: 1.32,
     );
 
+    final liveEditing =
+        isSelected && isTextEditing && !isThumbnail && !stickyNote.isLocked;
+    final topBarHeight = liveEditing
+        ? PageObjectTopDragOverlay.dragBarHeightFor(stickyNote)
+        : 18.0;
     final topBar = Container(
-      height: 18,
+      height: topBarHeight,
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.28),
+        color: accent.withValues(alpha: liveEditing ? 0.34 : 0.28),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
       ),
       alignment: Alignment.center,
       child: Container(
-        width: 24,
-        height: 3,
+        width: liveEditing ? 34 : 24,
+        height: liveEditing ? 4 : 3,
         decoration: BoxDecoration(
-          color: accent.withValues(alpha: 0.65),
+          color: accent.withValues(alpha: liveEditing ? 0.78 : 0.65),
           borderRadius: BorderRadius.circular(2),
         ),
       ),
@@ -380,9 +339,8 @@ class PageObjectStickyNoteBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top sticky strip doubles as dedicated drag bar when selected.
-          if (isSelected && !isThumbnail && !stickyNote.isLocked)
-            _PageObjectDragHandleBar(
+          if (liveEditing)
+            PageObjectDragHandleBar(
               objectId: stickyNote.id,
               pointerTracker: pointerTracker,
               child: topBar,
@@ -392,7 +350,7 @@ class PageObjectStickyNoteBody extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
-              child: isThumbnail || !isSelected || stickyNote.isLocked
+              child: !liveEditing
                   ? Text(
                       stickyNote.text.isEmpty
                           ? l10n.objectStickyHint
@@ -425,7 +383,7 @@ class PageObjectStickyNoteBody extends StatelessWidget {
                       },
                       onTapOutside: (_) {},
                       onTapUpOutside: (_) {},
-                      decoration: _transparentTextFieldDecoration(
+                      decoration: transparentPageObjectFieldDecoration(
                         hintText: l10n.objectStickyHint,
                         hintStyle: textStyle.copyWith(
                           color: const Color(0xFF475569),

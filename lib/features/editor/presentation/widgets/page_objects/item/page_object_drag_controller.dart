@@ -88,12 +88,15 @@ class PageObjectPointerTracker {
     required this.onMoveBy,
     required this.onDragEnd,
     required this.onItemTap,
+    this.onItemDoubleTap,
   });
 
   static const double dragBarStartSlopPx = 1.5;
   static const double lockedTapMaxDriftPx = 24.0;
   static const double mouseDragThresholdPx = 4.0;
   static const double touchOrStylusDragThresholdPx = 12.0;
+  static const int doubleTapTimeoutMs = 320;
+  static const double doubleTapMaxDistancePx = 28.0;
 
   final ValueChanged<int> onClaimPointer;
   final VoidCallback onSelect;
@@ -101,6 +104,7 @@ class PageObjectPointerTracker {
   final ValueChanged<Offset> onMoveBy;
   final VoidCallback onDragEnd;
   final VoidCallback onItemTap;
+  final VoidCallback? onItemDoubleTap;
 
   int? _itemPointerId;
   Offset? _itemDownGlobalPos;
@@ -108,6 +112,8 @@ class PageObjectPointerTracker {
   Offset _itemPendingLocalDelta = Offset.zero;
   bool _itemDragStarted = false;
   bool _itemAllowsDrag = false;
+  Duration? _lastCompletedTapTimeStamp;
+  Offset? _lastCompletedTapGlobalPos;
 
   /// Local position of the most recent completed tap inside the item body.
   Offset? get lastTapLocalPosition => _lastTapLocalPos;
@@ -141,6 +147,8 @@ class PageObjectPointerTracker {
     _itemPendingLocalDelta = Offset.zero;
     _itemDragStarted = false;
     _itemAllowsDrag = false;
+    _lastCompletedTapTimeStamp = null;
+    _lastCompletedTapGlobalPos = null;
     _dragBarPointerId = null;
     _dragBarPendingLocalDelta = Offset.zero;
     _dragBarStarted = false;
@@ -182,6 +190,8 @@ class PageObjectPointerTracker {
     if (!_itemDragStarted) {
       if (globalDist < dragThreshold) return;
       _itemDragStarted = true;
+      _lastCompletedTapTimeStamp = null;
+      _lastCompletedTapGlobalPos = null;
       onSelect();
       onDragStart();
       onMoveBy(_itemPendingLocalDelta);
@@ -209,7 +219,24 @@ class PageObjectPointerTracker {
         start == null ||
         (event.position - start).distance <= lockedTapMaxDriftPx) {
       _lastTapLocalPos = event.localPosition;
-      onItemTap();
+      final prevTime = _lastCompletedTapTimeStamp;
+      final prevPos = _lastCompletedTapGlobalPos;
+      final isDoubleTap =
+          onItemDoubleTap != null &&
+          prevTime != null &&
+          prevPos != null &&
+          (event.timeStamp - prevTime).inMilliseconds.abs() <=
+              doubleTapTimeoutMs &&
+          (event.position - prevPos).distance <= doubleTapMaxDistancePx;
+      if (isDoubleTap) {
+        _lastCompletedTapTimeStamp = null;
+        _lastCompletedTapGlobalPos = null;
+        onItemDoubleTap!();
+      } else {
+        _lastCompletedTapTimeStamp = event.timeStamp;
+        _lastCompletedTapGlobalPos = event.position;
+        onItemTap();
+      }
     }
   }
 

@@ -11,10 +11,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/ink_engine/ink_engine.dart';
 import '../../../../core/text/bidi_text_utils.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../domain/advanced_lasso.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
+import '../../rendering/lasso_selection_frame_painter.dart';
 import '../../rendering/page_canvas_painters.dart';
 import '../../rendering/paper_template_painter.dart';
 import '../../rendering/pdf_page_layer.dart';
@@ -43,6 +43,7 @@ MouseCursor editorCanvasCursorFor(
     EditorActiveMode.textBox => SystemMouseCursors.text,
     EditorActiveMode.stickyNote => SystemMouseCursors.click,
     EditorActiveMode.studyTape => SystemMouseCursors.click,
+    EditorActiveMode.internalLink => SystemMouseCursors.click,
     EditorActiveMode.shape => SystemMouseCursors.precise,
     EditorActiveMode.insertSpace => SystemMouseCursors.resizeUpDown,
     EditorActiveMode.laser => SystemMouseCursors.precise,
@@ -736,83 +737,19 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
     }
 
     if (!state.selectionBounds.isEmpty) {
-      _paintSelectionFrame(canvas, state, zoom: zoom);
-    }
-
-    canvas.restore();
-    canvas.restore();
-  }
-
-  static void _paintSelectionFrame(
-    Canvas canvas,
-    CrossPageLassoDragState state, {
-    required double zoom,
-  }) {
-    final isAllLocked = state.allObjectsLocked && state.draggedStrokes.isEmpty;
-    final accentColor = isAllLocked
-        ? const Color(0xFFF59E0B)
-        : const Color(0xFF2563EB);
-    final frame = AdvancedLassoEngine.selectionFrameRect(state.selectionBounds);
-    final rect = Rect.fromLTRB(
-      frame.left,
-      frame.top,
-      frame.right,
-      frame.bottom,
-    );
-    final boxPath = ui.Path()
-      ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(6)));
-
-    canvas.drawPath(
-      boxPath,
-      Paint()
-        ..color = accentColor.withValues(alpha: 0.06)
-        ..style = PaintingStyle.fill,
-    );
-    _drawDashedPath(
-      canvas,
-      boxPath,
-      Paint()
-        ..color = accentColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = (1.4 / zoom).clamp(0.8, 2.5)
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-
-    final handleRadius = AdvancedLassoEngine.handleVisualRadiusForZoom(zoom);
-    final handleStroke = (1.8 / zoom).clamp(0.8, 3.0);
-
-    for (final corner in const <LassoHandleKind>[
-      LassoHandleKind.topLeft,
-      LassoHandleKind.topRight,
-      LassoHandleKind.bottomRight,
-      LassoHandleKind.bottomLeft,
-    ]) {
-      final pos = AdvancedLassoEngine.handlePosition(
-        state.selectionBounds,
-        corner,
+      LassoSelectionFramePainter.paintCrossPageSelectionFrame(
+        canvas,
+        selectionBounds: state.selectionBounds,
+        orientedBox: state.orientedBox,
+        allObjectsLocked: state.allObjectsLocked,
+        hasDraggedStrokes: state.draggedStrokes.isNotEmpty,
+        hasLockedObjects: state.hasLockedObjects,
         zoom: zoom,
       );
-      _drawHandleDot(
-        canvas,
-        Offset(pos.x, pos.y),
-        radius: handleRadius,
-        fill: accentColor,
-        border: Colors.white,
-        strokeWidth: handleStroke,
-      );
     }
 
-    if (state.hasLockedObjects) {
-      _drawHandleDot(
-        canvas,
-        Offset(frame.right, frame.top),
-        radius: handleRadius * 1.25,
-        fill: const Color(0xFFF59E0B),
-        border: Colors.white,
-        strokeWidth: handleStroke * 0.85,
-      );
-    }
+    canvas.restore();
+    canvas.restore();
   }
 
   static void _paintFloatingPageObjectPreview(
@@ -1031,64 +968,7 @@ final class CrossPageLassoOverlayPainter extends CustomPainter {
   }
 
   static Float64List _transform2DToMatrix4(Transform2D t) =>
-      Float64List.fromList(<double>[
-        t.a,
-        t.b,
-        0.0,
-        0.0,
-        t.c,
-        t.d,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        1.0,
-        0.0,
-        t.tx,
-        t.ty,
-        0.0,
-        1.0,
-      ]);
-
-  static void _drawHandleDot(
-    Canvas canvas,
-    Offset center, {
-    required double radius,
-    required Color fill,
-    required Color border,
-    required double strokeWidth,
-  }) {
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..color = fill
-        ..style = PaintingStyle.fill
-        ..isAntiAlias = true,
-    );
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..color = border
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
-        ..isAntiAlias = true,
-    );
-  }
-
-  static void _drawDashedPath(Canvas canvas, ui.Path source, Paint paint) {
-    const dashLen = 6.0;
-    const gapLen = 4.0;
-    for (final metric in source.computeMetrics()) {
-      var dist = 0.0;
-      while (dist < metric.length) {
-        final end = (dist + dashLen).clamp(0.0, metric.length);
-        canvas.drawPath(metric.extractPath(dist, end), paint);
-        dist += dashLen + gapLen;
-      }
-    }
-  }
+      LassoSelectionFramePainter.transform2DToMatrix4(t);
 
   @override
   bool shouldRepaint(covariant CrossPageLassoOverlayPainter oldDelegate) =>

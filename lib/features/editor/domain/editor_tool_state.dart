@@ -23,10 +23,7 @@ export 'toolbar_preferences.dart'
 
 /// Eraser cutting behavior: partial-stroke splitting vs whole-stroke removal.
 enum EraserMode {
-  /// Splits intersected strokes cleanly around the eraser radius.
   precision,
-
-  /// Removes any entire stroke touched by the eraser trail.
   wholeStroke;
 
   static EraserMode fromStorageName(String? value) {
@@ -139,7 +136,8 @@ enum EditorActiveMode {
   textBox,
   stickyNote,
   insertSpace,
-  studyTape;
+  studyTape,
+  internalLink;
 
   bool get isPenTool =>
       this == EditorActiveMode.ballpoint ||
@@ -151,7 +149,8 @@ enum EditorActiveMode {
       this == EditorActiveMode.shape ||
       this == EditorActiveMode.textBox ||
       this == EditorActiveMode.stickyNote ||
-      this == EditorActiveMode.studyTape;
+      this == EditorActiveMode.studyTape ||
+      this == EditorActiveMode.internalLink;
 }
 
 /// Configuration for one of the 3 independent pen slots in the editor toolbar.
@@ -485,7 +484,8 @@ final class EditorToolState {
       EditorActiveMode.textBox ||
       EditorActiveMode.stickyNote ||
       EditorActiveMode.insertSpace ||
-      EditorActiveMode.studyTape => InkToolType.ballpoint,
+      EditorActiveMode.studyTape ||
+      EditorActiveMode.internalLink => InkToolType.ballpoint,
     };
 
     final isHighlighter = toolType == InkToolType.highlighter;

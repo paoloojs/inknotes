@@ -90,6 +90,7 @@ class PageObjectInteractionWrapper extends StatelessWidget {
     required this.isThumbnail,
     required this.interactive,
     required this.useDedicatedDragHandle,
+    this.suppressInternalLinkFollow = false,
     required this.tapRegionGroupId,
     required this.pointerTracker,
     required this.onClaimPointer,
@@ -109,6 +110,7 @@ class PageObjectInteractionWrapper extends StatelessWidget {
   final bool isThumbnail;
   final bool interactive;
   final bool useDedicatedDragHandle;
+  final bool suppressInternalLinkFollow;
   final Object tapRegionGroupId;
   final PageObjectPointerTracker pointerTracker;
   final ValueChanged<int>? onClaimPointer;
@@ -171,6 +173,9 @@ class PageObjectInteractionWrapper extends StatelessWidget {
         );
       }
       if (obj is InternalLinkPageObject) {
+        if (suppressInternalLinkFollow) {
+          return IgnorePointer(child: child);
+        }
         // Internal hyperlink pill stays tappable to navigate even in Read-Only
         // mode or when a drawing tool is active, claiming the pointer so ink
         // or canvas pan never initiates underneath it.
@@ -190,20 +195,28 @@ class PageObjectInteractionWrapper extends StatelessWidget {
           cursor: SystemMouseCursors.click,
           onTap: () {
             onSelect();
-            onFollowInternalLink?.call(obj);
+            if (!suppressInternalLinkFollow) {
+              onFollowInternalLink?.call(obj);
+            }
           },
+        );
+      }
+      if (suppressInternalLinkFollow) {
+        return Listener(
+          key: ValueKey('internal_link_tap_${obj.id}'),
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (e) =>
+              pointerTracker.handleItemPointerDown(e, allowDrag: true),
+          onPointerMove: pointerTracker.handleItemPointerMove,
+          onPointerUp: pointerTracker.handleItemPointerUp,
+          onPointerCancel: pointerTracker.handleItemPointerCancel,
+          child: MouseRegion(cursor: SystemMouseCursors.grab, child: child),
         );
       }
       return _buildClaimedGesture(
         gestureKey: ValueKey('internal_link_tap_${obj.id}'),
-        cursor: isSelected ? SystemMouseCursors.grab : SystemMouseCursors.click,
-        onTap: () {
-          if (!isSelected) {
-            onFollowInternalLink?.call(obj);
-          } else {
-            onSelect();
-          }
-        },
+        cursor: SystemMouseCursors.click,
+        onTap: () => onFollowInternalLink?.call(obj),
         onLongPress: onSelect,
         onDoubleTap: () => onEditInternalLink?.call(obj),
         enablePan: true,
