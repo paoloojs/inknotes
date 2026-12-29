@@ -196,7 +196,7 @@
 
 ---
 
-## Next / Planned (Post-`v1.0.0` → `v2.0`)
+## Next / Planned (Post-`v1.0.1` → `v2.0`)
 
 *(Phase 0 quality/CI guardrails, Phase 1 sync/storage/E2E/latency/device-matrix hardening, Phase 2 14-module architectural decomposition, the `v0.9.9` governance/UX milestone, and the `v1.0.0` quick wins and supply-chain release were completed across `v0.9.2`–`v1.0.0` — see [CHANGELOG.md](CHANGELOG.md) for full release notes.)*
 

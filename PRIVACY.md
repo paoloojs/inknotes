@@ -1,6 +1,6 @@
 # InkNotes Privacy Policy
 
-*Last updated: 2026-12-28 (InkNotes v1.0.0)*
+*Last updated: 2026-12-29 (InkNotes v1.0.1)*
 
 **InkNotes** is a free, open-source (MPL-2.0), **offline-first** handwritten note-taking, infinite whiteboard, and PDF annotation application. Protecting user privacy is a core architectural invariant of the project.
 
