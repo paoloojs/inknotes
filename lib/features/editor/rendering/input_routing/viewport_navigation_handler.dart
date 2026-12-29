@@ -6,44 +6,9 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../state/viewport_controller.dart';
+import 'touch_velocity_tracker.dart';
 
-/// Lightweight, binding-independent touch velocity estimator over a sliding
-/// ~110ms window using event timestamps directly.
-final class TouchVelocityTracker {
-  static const Duration _window = Duration(milliseconds: 110);
-  static const Duration _pauseCutoff = Duration(milliseconds: 60);
-
-  final List<({Duration time, Offset pos})> _samples =
-      <({Duration time, Offset pos})>[];
-
-  void addPosition(Duration timeStamp, Offset position) {
-    _samples.add((time: timeStamp, pos: position));
-    final cutoff = timeStamp - _window;
-    while (_samples.length > 2 && _samples.first.time < cutoff) {
-      _samples.removeAt(0);
-    }
-    if (_samples.length > 16) {
-      _samples.removeRange(0, _samples.length - 16);
-    }
-  }
-
-  Offset getPixelsPerSecond() {
-    if (_samples.length < 2) return Offset.zero;
-    final last = _samples.last;
-    final prev = _samples[_samples.length - 2];
-    // If the user held their finger still before lifting, do not fling.
-    if (last.time - prev.time > _pauseCutoff &&
-        (last.pos - prev.pos).distanceSquared < 4.0) {
-      return Offset.zero;
-    }
-    final first = _samples.first;
-    final dtSec =
-        (last.time - first.time).inMicroseconds /
-        Duration.microsecondsPerSecond;
-    if (dtSec < 0.004) return Offset.zero;
-    return (last.pos - first.pos) / dtSec;
-  }
-}
+export 'touch_velocity_tracker.dart';
 
 /// Shared viewport navigation gesture handler for mouse pan, single-finger
 /// touch pan (with optional fling inertia), multi-touch pinch-zoom, cardinal
@@ -72,7 +37,15 @@ final class CanvasNavigationGestureHandler {
   /// Cardinal axis locker active at fit zoom when configured by user prefs.
   final CardinalScrollAxisLocker scrollAxisLocker = CardinalScrollAxisLocker();
 
+  static const double minPinchSpanPx = 24.0;
+  static const double _maxSingleEventSpanRatio = 3.0;
+  static const double _minSingleEventSpanRatio = 0.33;
+
   final Map<int, Offset> _touchPointers = <int, Offset>{};
+  int? _pinchPointerA;
+  int? _pinchPointerB;
+  double? _pinchBaselineSpan;
+  double? _pinchBaselineScale;
   TouchVelocityTracker? _touchVelocityTracker;
   int? _mousePanPointerId;
   Offset? _lastMousePanPos;
@@ -163,6 +136,21 @@ final class CanvasNavigationGestureHandler {
     }
   }
 
+  void _resetPinchBaseline() {
+    _pinchBaselineSpan = null;
+    _pinchBaselineScale = null;
+    if (_pinchPointerA != null && !_touchPointers.containsKey(_pinchPointerA)) {
+      _pinchPointerA = null;
+    }
+    if (_pinchPointerB != null && !_touchPointers.containsKey(_pinchPointerB)) {
+      _pinchPointerB = null;
+    }
+    if (_touchPointers.length < 2) {
+      _pinchPointerA = null;
+      _pinchPointerB = null;
+    }
+  }
+
   void registerTouchPointer(
     int pointerId,
     Offset localPosition, {
@@ -170,6 +158,7 @@ final class CanvasNavigationGestureHandler {
     bool beginInteraction = false,
   }) {
     _touchPointers[pointerId] = localPosition;
+    _resetPinchBaseline();
     scrollAxisLocker.reset();
     if (trackFlingVelocity) {
       if (_touchPointers.length == 1 && timeStamp != null) {
@@ -184,6 +173,15 @@ final class CanvasNavigationGestureHandler {
     }
   }
 
+  /// Keeps a registered touch pointer's position live while it is drawing or
+  /// within tap-spawn slop so promoting to pinch-zoom never jumps from stale
+  /// `PointerDown` coordinates.
+  void syncTouchPointerPosition(int pointerId, Offset localPosition) {
+    if (_touchPointers.containsKey(pointerId)) {
+      _touchPointers[pointerId] = localPosition;
+    }
+  }
+
   void recordTouchVelocitySample(Duration timeStamp, Offset localPosition) {
     _touchVelocityTracker?.addPosition(timeStamp, localPosition);
   }
@@ -195,6 +193,7 @@ final class CanvasNavigationGestureHandler {
   /// Clears all tracked touch pointers (e.g. when a stylus takes priority).
   void clearTouchPointers() {
     _touchPointers.clear();
+    _resetPinchBaseline();
     _touchVelocityTracker = null;
     scrollAxisLocker.reset();
     endTouchInteractionIfIdle();
@@ -214,7 +213,11 @@ final class CanvasNavigationGestureHandler {
   /// Detaches [pointerId] from [_touchPointers] without resetting axis lock or
   /// velocity tracking yet (used before evaluating fling velocity on up).
   bool detachTouchPointer(int pointerId) {
-    return _touchPointers.remove(pointerId) != null;
+    final removed = _touchPointers.remove(pointerId) != null;
+    if (removed) {
+      _resetPinchBaseline();
+    }
+    return removed;
   }
 
   /// Finalizes touch release cleanup after fling evaluation or cancellation.
@@ -229,7 +232,7 @@ final class CanvasNavigationGestureHandler {
   }
 
   /// Handles 1-finger touch pan or 2-finger pinch-zoom on [PointerMoveEvent].
-  void handleTouchNavigationMove(
+  ({bool moved, bool zoomed}) handleTouchNavigationMove(
     PointerMoveEvent event, {
     required bool lockScrollAxisAtFitZoom,
     required bool isWhiteboard,
@@ -262,8 +265,9 @@ final class CanvasNavigationGestureHandler {
       );
       if (delta != Offset.zero) {
         onPanBy(delta);
+        return (moved: delta.distance > 1.0, zoomed: false);
       }
-      return;
+      return (moved: false, zoomed: false);
     }
 
     final shouldPinch = allowPinchAboveTwoPointers
@@ -271,10 +275,26 @@ final class CanvasNavigationGestureHandler {
         : _touchPointers.length == 2;
     if (shouldPinch) {
       _touchVelocityTracker = null;
-      final otherEntry = _touchPointers.entries.firstWhere(
-        (e) => e.key != event.pointer,
-      );
-      final otherPos = otherEntry.value;
+      if (_pinchPointerA == null ||
+          _pinchPointerB == null ||
+          !_touchPointers.containsKey(_pinchPointerA) ||
+          !_touchPointers.containsKey(_pinchPointerB)) {
+        final ids = _touchPointers.keys.toList(growable: false);
+        _pinchPointerA = ids[0];
+        _pinchPointerB = ids[1];
+        _pinchBaselineSpan = null;
+        _pinchBaselineScale = null;
+      }
+
+      if (event.pointer != _pinchPointerA && event.pointer != _pinchPointerB) {
+        _touchPointers[event.pointer] = nextPos;
+        return (moved: false, zoomed: false);
+      }
+
+      final otherId = event.pointer == _pinchPointerA
+          ? _pinchPointerB!
+          : _pinchPointerA!;
+      final otherPos = _touchPointers[otherId]!;
 
       final prevCenter = (prevPos + otherPos) * 0.5;
       final nextCenter = (nextPos + otherPos) * 0.5;
@@ -283,9 +303,38 @@ final class CanvasNavigationGestureHandler {
 
       _touchPointers[event.pointer] = nextPos;
 
-      final scaleDelta = prevDist > 10.0
-          ? (nextDist / prevDist).clamp(0.85, 1.18)
-          : 1.0;
+      var scaleDelta = 1.0;
+      if (!isZoomLocked &&
+          prevDist >= minPinchSpanPx &&
+          nextDist >= minPinchSpanPx) {
+        final stepRatio = nextDist / prevDist;
+        if (stepRatio > _maxSingleEventSpanRatio ||
+            stepRatio < _minSingleEventSpanRatio) {
+          // Hardware glitch / teleport guard: re-anchor without a scale spike.
+          _pinchBaselineSpan = nextDist;
+          _pinchBaselineScale = currentScale;
+        } else {
+          if (_pinchBaselineSpan == null ||
+              (currentScale >= maxScale - 1e-4 && stepRatio < 1.0) ||
+              (currentScale <= minScale + 1e-4 && stepRatio > 1.0)) {
+            _pinchBaselineSpan = prevDist;
+            _pinchBaselineScale = currentScale;
+          }
+          final desiredScale =
+              (_pinchBaselineScale! * (nextDist / _pinchBaselineSpan!)).clamp(
+                minScale,
+                maxScale,
+              );
+          final rawDelta = currentScale > 1e-6
+              ? (desiredScale / currentScale)
+              : 1.0;
+          scaleDelta = rawDelta.clamp(0.85, 1.18).toDouble();
+        }
+      } else if (!isZoomLocked && nextDist >= minPinchSpanPx) {
+        _pinchBaselineSpan = nextDist;
+        _pinchBaselineScale = currentScale;
+      }
+
       final projectedScale = isZoomLocked
           ? currentScale
           : (currentScale * scaleDelta).clamp(minScale, maxScale);
@@ -301,10 +350,14 @@ final class CanvasNavigationGestureHandler {
         nextCenter: prevCenter + filteredPan,
         scaleDelta: scaleDelta,
       );
-      return;
+      return (
+        moved: filteredPan.distance > 1.0,
+        zoomed: !isZoomLocked && (scaleDelta - 1.0).abs() > 1e-4,
+      );
     }
 
     _touchPointers[event.pointer] = nextPos;
+    return (moved: false, zoomed: false);
   }
 
   /// Consumes the touch velocity tracker and returns an axis-constrained fling
@@ -364,6 +417,7 @@ final class CanvasNavigationGestureHandler {
 
   void dispose() {
     _touchPointers.clear();
+    _resetPinchBaseline();
     _touchVelocityTracker = null;
     _mousePanPointerId = null;
     _lastMousePanPos = null;

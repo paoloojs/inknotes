@@ -89,6 +89,8 @@ final class CanvasInputRoutingEngine {
     surface.stopFling();
     palmRollback.invalidate();
     _objectClaimedPointers.add(pointerId);
+    navigation.detachTouchPointer(pointerId);
+    _cooldownHold.releaseHeldPointer(pointerId);
     if (surface.cancelPendingSpawnOnClaimObjectPointer) {
       tapSpawn.cancelIfMatchingPointer(pointerId);
     }
@@ -96,6 +98,33 @@ final class CanvasInputRoutingEngine {
     if (pageIndex != null && pageIndex != notebook.currentPageIndex) {
       notebook.setCurrentPageIndexFromScroll(pageIndex);
     }
+  }
+
+  void _syncTouchIdleState() {
+    if (navigation.hasTouchPointers) return;
+    _cooldownHold.onAllTouchPointersReleased();
+    if (!_cooldownHold.hasHeld &&
+        dispatcher.multiFingerTapRecognizer.activePointerCount == 0) {
+      dispatcher.multiFingerTapRecognizer.onAllTouchesReleased();
+    }
+  }
+
+  bool _detachTouchWithRollback(PointerEvent event, int nowMicros) {
+    final removedTouch = navigation.detachTouchPointer(event.pointer);
+    if (event.kind == PointerDeviceKind.touch && removedTouch) {
+      palmRollback.onSingleTouchEnd(
+        pointerId: event.pointer,
+        currentMatrix: surface.transformMatrix,
+        nowMicros: nowMicros,
+      );
+    }
+    return removedTouch;
+  }
+
+  void _cancelTouchTap(int pointerId) {
+    dispatcher.multiFingerTapRecognizer
+      ..onTouchCancel(pointerId)
+      ..invalidateForNavigation();
   }
 
   void handlePointerDown(PointerDownEvent event) =>
@@ -113,7 +142,7 @@ final class CanvasInputRoutingEngine {
     }
 
     if (_objectClaimedPointers.contains(event.pointer) ||
-        _cooldownHold.handleTouchMove(event)) {
+        _cooldownHold.handleTouchMove(event, nowMicros: nowMicros)) {
       return;
     }
 
@@ -132,6 +161,9 @@ final class CanvasInputRoutingEngine {
       activeTouchCount: navigation.touchPointerCount,
     );
     if (spawnOutcome == PendingSpawnMoveOutcome.holdWithinSlop) {
+      if (event.kind == PointerDeviceKind.touch) {
+        navigation.syncTouchPointerPosition(event.pointer, event.localPosition);
+      }
       navigation.recordTouchVelocitySample(
         event.timeStamp,
         event.localPosition,
@@ -168,7 +200,8 @@ final class CanvasInputRoutingEngine {
         dispatcher.activeCanvasPointerId != event.pointer) {
       if (palmRejection.shouldSuppressTouchNavigation) return;
       final rawToolState = readToolState();
-      navigation.handleTouchNavigationMove(
+      final scaleBefore = surface.scale;
+      final navResult = navigation.handleTouchNavigationMove(
         event,
         lockScrollAxisAtFitZoom: rawToolState.lockScrollAxisAtFitZoom,
         isWhiteboard: surface.isWhiteboard,
@@ -180,6 +213,11 @@ final class CanvasInputRoutingEngine {
         onPanBy: surface.panBy,
         onPinchZoom: surface.pinchZoom,
       );
+      if (navResult.zoomed ||
+          navResult.moved ||
+          (surface.scale - scaleBefore).abs() > 1e-4) {
+        dispatcher.multiFingerTapRecognizer.invalidateForNavigation();
+      }
       if (navigation.touchPointerCount == 1) {
         palmRollback.onSingleTouchMove(
           pointerId: event.pointer,
@@ -193,6 +231,9 @@ final class CanvasInputRoutingEngine {
       return;
     }
 
+    if (event.kind == PointerDeviceKind.touch) {
+      navigation.syncTouchPointerPosition(event.pointer, event.localPosition);
+    }
     dispatcher.updateActivePointer(event, surface: surface);
   }
 
@@ -206,6 +247,9 @@ final class CanvasInputRoutingEngine {
 
     if (_objectClaimedPointers.remove(event.pointer)) {
       if (isStylus) palmRejection.releaseStylusLock();
+      navigation.detachTouchPointer(event.pointer);
+      _cooldownHold.releaseHeldPointer(event.pointer);
+      _syncTouchIdleState();
       return;
     }
     if (_cooldownHold.handleHeldTouchRelease(
@@ -213,6 +257,7 @@ final class CanvasInputRoutingEngine {
       surface.notebook,
       navigation,
     )) {
+      _syncTouchIdleState();
       return;
     }
 
@@ -227,14 +272,7 @@ final class CanvasInputRoutingEngine {
           event.pointer,
           activeCanvasPointerId: dispatcher.activeCanvasPointerId,
         );
-    final removedTouch = navigation.detachTouchPointer(event.pointer);
-    if (event.kind == PointerDeviceKind.touch && removedTouch) {
-      palmRollback.onSingleTouchEnd(
-        pointerId: event.pointer,
-        currentMatrix: surface.transformMatrix,
-        nowMicros: nowMicros,
-      );
-    }
+    final removedTouch = _detachTouchWithRollback(event, nowMicros);
     if (isStylus) palmRejection.releaseStylusLock();
 
     if (event.kind == PointerDeviceKind.touch) {
@@ -257,9 +295,7 @@ final class CanvasInputRoutingEngine {
       navigation.clearVelocityTracker();
       navigation.scrollAxisLocker.reset();
       navigation.endTouchInteractionIfIdle();
-      if (!navigation.hasTouchPointers) {
-        _cooldownHold.onAllTouchPointersReleased();
-      }
+      _syncTouchIdleState();
       surface.completeTapSpawn(
         event,
         spawnUp.target,
@@ -285,16 +321,12 @@ final class CanvasInputRoutingEngine {
         fitScale: surface.fitScale,
       );
       if (velocity != null) surface.startFling(velocity);
-      if (!navigation.hasTouchPointers) {
-        _cooldownHold.onAllTouchPointersReleased();
-      }
+      _syncTouchIdleState();
       return;
     }
 
     navigation.finalizeTouchRelease(removedTouch: removedTouch);
-    if (!navigation.hasTouchPointers) {
-      _cooldownHold.onAllTouchPointersReleased();
-    }
+    _syncTouchIdleState();
     dispatcher.endActivePointer(event, surface: surface);
   }
 
@@ -312,26 +344,16 @@ final class CanvasInputRoutingEngine {
       surface.notebook,
       navigation,
     )) {
+      _cancelTouchTap(event.pointer);
+      _syncTouchIdleState();
       return;
     }
     tapSpawn.cancelIfMatchingPointer(event.pointer);
     navigation.endMousePanIfMatching(event.pointer);
-    final removedTouch = navigation.detachTouchPointer(event.pointer);
-    if (event.kind == PointerDeviceKind.touch && removedTouch) {
-      palmRollback.onSingleTouchEnd(
-        pointerId: event.pointer,
-        currentMatrix: surface.transformMatrix,
-        nowMicros: nowMicros,
-      );
-    }
+    final removedTouch = _detachTouchWithRollback(event, nowMicros);
     navigation.finalizeTouchRelease(removedTouch: removedTouch);
-    if (!navigation.hasTouchPointers) {
-      _cooldownHold.onAllTouchPointersReleased();
-    }
-
-    if (event.kind == PointerDeviceKind.touch) {
-      dispatcher.multiFingerTapRecognizer.onTouchCancel(event.pointer);
-    }
+    if (event.kind == PointerDeviceKind.touch) _cancelTouchTap(event.pointer);
+    _syncTouchIdleState();
     if (isStylus) palmRejection.releaseStylusLock();
     dispatcher.cancelActivePointer(event.pointer);
   }
@@ -345,6 +367,12 @@ final class CanvasInputRoutingEngine {
     final isStylus = PalmRejectionArbiter.isStylusKind(event.kind);
     if (isStylus) {
       final nowMicros = resolveNowMicros(event);
+      if (palmRejection.isStylusDown) {
+        palmRejection.releaseStylusLock();
+        dispatcher.releaseStylusSideButtonLatch(rawToolState);
+        dispatcher.cancelActiveGestureIfAny();
+        _syncTouchIdleState();
+      }
       palmRejection.recordStylusActivity(nowMicros);
       _handleStylusArrival(
         kind: event.kind,

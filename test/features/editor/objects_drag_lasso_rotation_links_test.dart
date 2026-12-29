@@ -508,7 +508,11 @@ void main() {
         strokeIds: const <String>['mix_s1'],
         objectIds: const <String>['mix_rot_note'],
       );
-      expect(cc.advancedLassoSelection.orientedBox, isNull);
+      expect(cc.advancedLassoSelection.orientedBox, isNotNull);
+      expect(
+        cc.advancedLassoSelection.orientedBox!.rotationRadians,
+        closeTo(0.0, 1e-6),
+      );
 
       // Rotate mixed selection by +45° around shared pivot.
       rotateViaLassoHandle(
@@ -519,6 +523,11 @@ void main() {
 
       final afterObj = page.objectById('mix_rot_note')!;
       expect(afterObj.rotationRadians, closeTo(80.0 * math.pi / 180.0, 1e-5));
+      expect(cc.advancedLassoSelection.orientedBox, isNotNull);
+      expect(
+        cc.advancedLassoSelection.orientedBox!.rotationRadians,
+        closeTo(45.0 * math.pi / 180.0, 1e-5),
+      );
 
       // Verify aggregated bounds symmetrically enclose all 4 rotated corners
       // and the rotated stroke with zero offset/drift.

@@ -79,7 +79,7 @@ final class PointerDownRouter {
 
     if (isStylus) {
       palmRejection.recordStylusActivity(nowMicros);
-      dispatcher.multiFingerTapRecognizer.invalidate();
+      dispatcher.multiFingerTapRecognizer.invalidateForNavigation();
       cooldownHold.preemptOnStylusDown(notebook);
     }
 

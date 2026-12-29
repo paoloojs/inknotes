@@ -3,6 +3,7 @@
 import 'package:flutter/gestures.dart';
 
 import '../../domain/editor_tool_state.dart';
+import '../../domain/stylus_gesture_policy.dart';
 import '../../state/notebook_editor_controller.dart';
 import 'page_object_routing_helper.dart';
 import 'palm_first_viewport_rollback_controller.dart';
@@ -24,7 +25,8 @@ final class HeldCooldownTouch {
     required this.initialTimeStamp,
     required this.downMicros,
   }) : currentLocalPosition = initialLocalPosition,
-       currentTimeStamp = initialTimeStamp;
+       currentTimeStamp = initialTimeStamp,
+       lastActivityMicros = downMicros;
 
   final int pointerId;
   final Offset initialLocalPosition;
@@ -32,12 +34,21 @@ final class HeldCooldownTouch {
   final Duration initialTimeStamp;
   Duration currentTimeStamp;
   final int downMicros;
+  int lastActivityMicros;
 }
 
 /// Pure-Dart state machine coordinating temporary single-finger hold and
 /// immediate 2-finger promotion during post-stylus palm cooldown or stylus
 /// hover (`!isStylusDown`).
 final class CooldownTouchHoldTracker {
+  /// Maximum inactivity duration for a held pointer before it is pruned as a
+  /// stale/orphaned contact (e.g. OS dropped `PointerUp`/`PointerCancel`).
+  static const int staleHoldTimeoutMicros = 1500000;
+
+  /// Held-pointer travel threshold beyond which promotion enters pinch-zoom
+  /// directly and permanently disqualifies multi-finger tap Undo/Redo.
+  static const double heldTapSlopPx = 4.0;
+
   final Map<int, HeldCooldownTouch> _held = <int, HeldCooldownTouch>{};
   bool _multiTouchBypassActive = false;
 
@@ -78,27 +89,45 @@ final class CooldownTouchHoldTracker {
   bool updateHeldPointer(
     int pointerId,
     Offset localPosition,
-    Duration timeStamp,
-  ) {
+    Duration timeStamp, {
+    int? nowMicros,
+  }) {
     final entry = _held[pointerId];
     if (entry == null) return false;
     entry.currentLocalPosition = localPosition;
     entry.currentTimeStamp = timeStamp;
+    entry.lastActivityMicros = nowMicros ?? timeStamp.inMicroseconds;
     return true;
   }
 
   /// Consumes a touch [PointerMoveEvent] if its pointer is currently held.
-  bool handleTouchMove(PointerMoveEvent event) =>
+  bool handleTouchMove(PointerMoveEvent event, {int? nowMicros}) =>
       event.kind == PointerDeviceKind.touch &&
-      updateHeldPointer(event.pointer, event.localPosition, event.timeStamp);
+      updateHeldPointer(
+        event.pointer,
+        event.localPosition,
+        event.timeStamp,
+        nowMicros: nowMicros,
+      );
+
+  /// Prunes stale/orphaned held pointers that received no move/up/cancel for
+  /// longer than [staleHoldTimeoutMicros].
+  void pruneStaleHeldPointers(int nowMicros) {
+    if (_held.isEmpty) return;
+    _held.removeWhere((_, entry) {
+      final idle = nowMicros - entry.lastActivityMicros;
+      return idle < 0 || idle > staleHoldTimeoutMicros;
+    });
+  }
 
   /// Releases a held pointer on `PointerUp` or `PointerCancel` when no second
   /// finger ever joined. Returns `true` if [pointerId] was held (meaning it
-  /// should now be counted as a rejected single-finger palm touch).
+  /// should now be counted as a rejected single-finger palm touch on up).
   bool releaseHeldPointer(int pointerId) => _held.remove(pointerId) != null;
 
   /// Handles `PointerUp` / `PointerCancel` for a held touch pointer, recording
-  /// the rejected single-finger touch and clearing multi-touch bypass when idle.
+  /// the rejected single-finger touch on `PointerUp` and clearing multi-touch
+  /// bypass when idle.
   bool handleHeldTouchRelease(
     PointerEvent event,
     NotebookEditorController notebook,
@@ -108,7 +137,7 @@ final class CooldownTouchHoldTracker {
         !releaseHeldPointer(event.pointer)) {
       return false;
     }
-    if (notebook.hasPages) {
+    if (event is PointerUpEvent && notebook.hasPages) {
       notebook.currentPage.canvasController.recordRejectedTouch();
     }
     if (!navigation.hasTouchPointers) {
@@ -181,15 +210,22 @@ final class CooldownTouchHoldTracker {
     required PointerCanvasDispatcher dispatcher,
   }) {
     if (palmRejection.isStylusDown) {
+      dispatcher.multiFingerTapRecognizer.invalidateForNavigation();
       notebook.currentPage.canvasController.recordRejectedTouch();
       return true;
     }
 
+    pruneStaleHeldPointers(nowMicros);
+    _held.remove(event.pointer);
+
     if (hasHeld) {
+      final wasAlreadyBypassing =
+          isMultiTouchBypassActive || navigation.hasTouchPointers;
       final promoted = promoteAllForMultiTouch();
       tapSpawn.cancel();
       palmRollback.onMultiTouchDetected();
       dispatcher.cancelActiveGestureIfAny();
+      var disqualifyTap = wasAlreadyBypassing;
       for (final held in promoted) {
         navigation.registerTouchPointer(
           held.pointerId,
@@ -197,21 +233,14 @@ final class CooldownTouchHoldTracker {
           timeStamp: held.currentTimeStamp,
           beginInteraction: true,
         );
-        if (rawToolState.multiFingerUndoRedoEnabled) {
-          dispatcher.multiFingerTapRecognizer.onTouchDown(
-            held.pointerId,
-            held.initialLocalPosition.dx,
-            held.initialLocalPosition.dy,
-            held.downMicros,
-          );
-          if (held.currentLocalPosition != held.initialLocalPosition) {
-            dispatcher.multiFingerTapRecognizer.onTouchMove(
-              held.pointerId,
-              held.currentLocalPosition.dx,
-              held.currentLocalPosition.dy,
-              nowMicros,
-            );
-          }
+        final movedDuringHold =
+            (held.currentLocalPosition - held.initialLocalPosition).distance;
+        final holdElapsed = nowMicros - held.downMicros;
+        if (movedDuringHold > heldTapSlopPx ||
+            holdElapsed < 0 ||
+            holdElapsed >
+                MultiFingerTapRecognizer.defaultMaxArrivalSpreadMs * 1000) {
+          disqualifyTap = true;
         }
       }
       navigation.registerTouchPointer(
@@ -220,11 +249,33 @@ final class CooldownTouchHoldTracker {
         timeStamp: event.timeStamp,
         beginInteraction: true,
       );
-      dispatcher.handleMultiFingerTouchDown(
-        event,
-        nowMicros: nowMicros,
-        rawToolState: rawToolState,
-      );
+      if (disqualifyTap) {
+        dispatcher.multiFingerTapRecognizer.invalidateForNavigation();
+      } else {
+        for (final held in promoted) {
+          if (rawToolState.multiFingerUndoRedoEnabled) {
+            dispatcher.multiFingerTapRecognizer.onTouchDown(
+              held.pointerId,
+              held.initialLocalPosition.dx,
+              held.initialLocalPosition.dy,
+              held.downMicros,
+            );
+            if (held.currentLocalPosition != held.initialLocalPosition) {
+              dispatcher.multiFingerTapRecognizer.onTouchMove(
+                held.pointerId,
+                held.currentLocalPosition.dx,
+                held.currentLocalPosition.dy,
+                nowMicros,
+              );
+            }
+          }
+        }
+        dispatcher.handleMultiFingerTouchDown(
+          event,
+          nowMicros: nowMicros,
+          rawToolState: rawToolState,
+        );
+      }
       return true;
     }
 
@@ -236,6 +287,7 @@ final class CooldownTouchHoldTracker {
     }
 
     if (navigation.hasTouchPointers || isMultiTouchBypassActive) {
+      final wasBypassing = isMultiTouchBypassActive;
       activateMultiTouchBypass();
       tapSpawn.cancel();
       palmRollback.onMultiTouchDetected();
@@ -246,11 +298,15 @@ final class CooldownTouchHoldTracker {
         timeStamp: event.timeStamp,
         beginInteraction: true,
       );
-      dispatcher.handleMultiFingerTouchDown(
-        event,
-        nowMicros: nowMicros,
-        rawToolState: rawToolState,
-      );
+      if (wasBypassing) {
+        dispatcher.multiFingerTapRecognizer.invalidateForNavigation();
+      } else {
+        dispatcher.handleMultiFingerTouchDown(
+          event,
+          nowMicros: nowMicros,
+          rawToolState: rawToolState,
+        );
+      }
       return true;
     }
 

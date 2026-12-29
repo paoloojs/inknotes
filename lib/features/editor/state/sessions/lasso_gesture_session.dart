@@ -146,6 +146,7 @@ final class LassoGestureSession implements GestureSession {
     _hiddenStrokeIds.clear();
     _transformOriginalStrokes = const <Stroke>[];
     _transformOriginalObjects = const <PageObject>[];
+    _transformInitialOrientedBox = null;
     _transformStartPos = null;
     _activeHandle = null;
     _liveTransform = Transform2D.identity;
@@ -355,6 +356,8 @@ final class LassoGestureSession implements GestureSession {
     var effectiveMatrix = _liveTransform;
     final delta = _dragDelta;
     final initialBounds = _transformInitialBounds;
+    final initialRotation =
+        _transformInitialOrientedBox?.rotationRadians ?? 0.0;
     final origStrokes = _transformOriginalStrokes;
     final origObjects = _transformOriginalObjects;
 
@@ -390,13 +393,7 @@ final class LassoGestureSession implements GestureSession {
       }
     }
 
-    final isIdentity =
-        (effectiveMatrix.a - 1.0).abs() < 1e-4 &&
-        effectiveMatrix.b.abs() < 1e-4 &&
-        effectiveMatrix.c.abs() < 1e-4 &&
-        (effectiveMatrix.d - 1.0).abs() < 1e-4 &&
-        effectiveMatrix.tx.abs() < 0.25 &&
-        effectiveMatrix.ty.abs() < 0.25;
+    final isIdentity = LassoObbFitter.isIdentityTransform(effectiveMatrix);
     if (!isIdentity && (origStrokes.isNotEmpty || origObjects.isNotEmpty)) {
       if (origObjects.isEmpty) {
         host.document.transformStrokes(
@@ -411,34 +408,27 @@ final class LassoGestureSession implements GestureSession {
           for (final o in origObjects)
             AdvancedLassoEngine.transformPageObject(o, effectiveMatrix),
         ];
-        // Apply final stroke & object transforms atomically in one Undo/Redo step.
-        if (afterStrokes.isNotEmpty) {
-          host.document.replaceStrokesInternal(afterStrokes);
+        void applyTransform(List<Stroke> strokes, List<PageObject> objs) {
+          if (strokes.isNotEmpty) host.document.replaceStrokesInternal(strokes);
+          if (objs.isNotEmpty) {
+            host.pageObjects.onUpdateObjectsForLasso?.call(objs);
+          }
         }
-        host.pageObjects.onUpdateObjectsForLasso?.call(afterObjects);
+
+        applyTransform(afterStrokes, afterObjects);
         host.document.pushAppliedCustomAction(
-          onApply: () {
-            if (afterStrokes.isNotEmpty) {
-              host.document.replaceStrokesInternal(afterStrokes);
-            }
-            if (afterObjects.isNotEmpty) {
-              host.pageObjects.onUpdateObjectsForLasso?.call(afterObjects);
-            }
-          },
-          onRevert: () {
-            if (origStrokes.isNotEmpty) {
-              host.document.replaceStrokesInternal(origStrokes);
-            }
-            if (origObjects.isNotEmpty) {
-              host.pageObjects.onUpdateObjectsForLasso?.call(origObjects);
-            }
-          },
+          onApply: () => applyTransform(afterStrokes, afterObjects),
+          onRevert: () => applyTransform(origStrokes, origObjects),
         );
       }
 
-      selectionController.refreshSelection();
+      selectionController.refreshSelection(
+        rotationRadians: LassoObbFitter.nextRotationForTransform(
+          initialRotation,
+          effectiveMatrix,
+        ),
+      );
     } else if (origObjects.isNotEmpty) {
-      // Snap objects back cleanly if transform ended at identity (e.g. 0° snap).
       host.pageObjects.onUpdateObjectsForLasso?.call(origObjects);
     }
 

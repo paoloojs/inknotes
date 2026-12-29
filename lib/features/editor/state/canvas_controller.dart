@@ -275,8 +275,12 @@ final class CanvasController implements CanvasHost {
   void setLassoSelection({
     Iterable<String> strokeIds = const <String>[],
     Iterable<String> objectIds = const <String>[],
-  }) =>
-      _lassoSelection.setSelection(strokeIds: strokeIds, objectIds: objectIds);
+    double rotationRadians = 0.0,
+  }) => _lassoSelection.setSelection(
+    strokeIds: strokeIds,
+    objectIds: objectIds,
+    rotationRadians: rotationRadians,
+  );
 
   void clearLassoSelection() {
     final activeLasso = _gestureRouter.lasso;

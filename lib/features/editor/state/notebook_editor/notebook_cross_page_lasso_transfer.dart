@@ -100,6 +100,13 @@ abstract final class NotebookCrossPageLassoTransfer {
     final targetStrokeIds = <String>[for (final s in transferredStrokes) s.id];
     final targetObjectIds = <String>[for (final o in transferredObjects) o.id];
 
+    final sourceRotation =
+        sourceCc.advancedLassoSelection.orientedBox?.rotationRadians ?? 0.0;
+    final targetRotation = LassoObbFitter.nextRotationForTransform(
+      sourceRotation,
+      finalTransform,
+    );
+
     // 1. Clear source selection and remove strokes + unlocked objects in ONE
     //    atomic Undo/Redo step (reverting restores exact pre-drag snapshots).
     sourceCc.clearLassoSelection();
@@ -148,6 +155,7 @@ abstract final class NotebookCrossPageLassoTransfer {
     targetCc.setLassoSelection(
       strokeIds: targetStrokeIds,
       objectIds: targetObjectIds,
+      rotationRadians: targetRotation,
     );
     targetCc.diagnostics.value = targetCc.diagnostics.value.copyWith(
       strokeCount: targetDoc.strokeCount,
