@@ -43,16 +43,29 @@ abstract final class TextBoxSmartLists {
     required List<TextStyleSpan> spans,
   }) {
     if (newText.length != oldText.length + 1) return null;
-    var insertIdx = 0;
-    while (insertIdx < oldText.length &&
-        oldText.codeUnitAt(insertIdx) == newText.codeUnitAt(insertIdx)) {
-      insertIdx++;
+    int? insertIdx;
+    if (newSelection.isValid && newSelection.isCollapsed) {
+      final cand = newSelection.baseOffset - 1;
+      if (cand >= 0 &&
+          cand < newText.length &&
+          newText.codeUnitAt(cand) == 0x0A &&
+          oldText.substring(0, cand) == newText.substring(0, cand) &&
+          oldText.substring(cand) == newText.substring(cand + 1)) {
+        insertIdx = cand;
+      }
     }
-    if (insertIdx >= newText.length || newText.codeUnitAt(insertIdx) != 0x0A) {
-      return null;
-    }
-    if (oldText.substring(insertIdx) != newText.substring(insertIdx + 1)) {
-      return null;
+    if (insertIdx == null) {
+      var fallback = 0;
+      while (fallback < oldText.length &&
+          oldText.codeUnitAt(fallback) == newText.codeUnitAt(fallback)) {
+        fallback++;
+      }
+      if (fallback >= newText.length ||
+          newText.codeUnitAt(fallback) != 0x0A ||
+          oldText.substring(fallback) != newText.substring(fallback + 1)) {
+        return null;
+      }
+      insertIdx = fallback;
     }
 
     final lineStart = insertIdx == 0
@@ -189,7 +202,6 @@ abstract final class TextBoxSmartLists {
     final edits = <TextRangeReplacement>[];
     final buf = StringBuffer();
     var cursor = 0;
-
     for (final lineIdx in selectedLineIndices) {
       final r = ranges[lineIdx];
       final line = text.substring(r.start, r.end);
@@ -222,21 +234,20 @@ abstract final class TextBoxSmartLists {
         }
       }
     }
-    if (edits.isEmpty) {
-      return TextListTransformResult(
-        text: text,
-        spans: spans,
-        selection: selection,
-      );
-    }
-    return _finalizeLineEdits(
-      text: text,
-      buf: buf,
-      cursor: cursor,
-      edits: edits,
-      spans: spans,
-      selection: selection,
-    );
+    return edits.isEmpty
+        ? TextListTransformResult(
+            text: text,
+            spans: spans,
+            selection: selection,
+          )
+        : _finalizeLineEdits(
+            text: text,
+            buf: buf,
+            cursor: cursor,
+            edits: edits,
+            spans: spans,
+            selection: selection,
+          );
   }
 
   static TextListTransformResult _finalizeLineEdits({
@@ -304,17 +315,12 @@ abstract final class TextBoxSmartLists {
     TextPageObject obj,
     int glyphOffset,
     String currentGlyph,
-  ) {
-    final replacement = currentGlyph == uncheckedChar
-        ? checkedChar
-        : uncheckedChar;
-    return obj.copyWith(
-      text:
-          '${obj.text.substring(0, glyphOffset)}'
-          '$replacement'
-          '${obj.text.substring(glyphOffset + 1)}',
-    );
-  }
+  ) => obj.copyWith(
+    text:
+        '${obj.text.substring(0, glyphOffset)}'
+        '${currentGlyph == uncheckedChar ? checkedChar : uncheckedChar}'
+        '${obj.text.substring(glyphOffset + 1)}',
+  );
 
   static bool hasChecklistLines(String text) =>
       (text.contains(uncheckedChar) || text.contains(checkedChar)) &&
@@ -348,27 +354,24 @@ abstract final class TextBoxSmartLists {
       );
     }
     final numbered = _numberedPattern.firstMatch(line);
-    if (numbered != null) {
-      final numVal = int.tryParse(numbered.group(2)!);
-      if (numVal != null) {
-        return (
-          kind: TextListKind.numbered,
-          indent: numbered.group(1)!,
-          prefixEnd: numbered.end,
-          number: numVal,
-        );
-      }
-    }
-    final check = _checklistPattern.firstMatch(line);
-    if (check != null) {
+    final numVal = numbered == null ? null : int.tryParse(numbered.group(2)!);
+    if (numbered != null && numVal != null) {
       return (
-        kind: TextListKind.checklist,
-        indent: check.group(1)!,
-        prefixEnd: check.end,
-        number: null,
+        kind: TextListKind.numbered,
+        indent: numbered.group(1)!,
+        prefixEnd: numbered.end,
+        number: numVal,
       );
     }
-    return null;
+    final check = _checklistPattern.firstMatch(line);
+    return check == null
+        ? null
+        : (
+            kind: TextListKind.checklist,
+            indent: check.group(1)!,
+            prefixEnd: check.end,
+            number: null,
+          );
   }
 
   static List<({int start, int end})> _lineRanges(String text) {
@@ -390,9 +393,7 @@ abstract final class TextBoxSmartLists {
     String text,
   ) {
     if (ranges.isEmpty) return const <int>[];
-    if (!selection.isValid) {
-      return <int>[for (var i = 0; i < ranges.length; i++) i];
-    }
+    if (!selection.isValid) return List<int>.generate(ranges.length, (i) => i);
     final selStart = math
         .min(selection.start, selection.end)
         .clamp(0, text.length);

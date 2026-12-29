@@ -287,7 +287,6 @@ final class CooldownTouchHoldTracker {
     }
 
     if (navigation.hasTouchPointers || isMultiTouchBypassActive) {
-      final wasBypassing = isMultiTouchBypassActive;
       activateMultiTouchBypass();
       tapSpawn.cancel();
       palmRollback.onMultiTouchDetected();
@@ -298,9 +297,7 @@ final class CooldownTouchHoldTracker {
         timeStamp: event.timeStamp,
         beginInteraction: true,
       );
-      if (wasBypassing) {
-        dispatcher.multiFingerTapRecognizer.invalidateForNavigation();
-      } else {
+      if (!dispatcher.multiFingerTapRecognizer.isInvalidated) {
         dispatcher.handleMultiFingerTouchDown(
           event,
           nowMicros: nowMicros,

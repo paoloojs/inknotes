@@ -108,11 +108,20 @@ class CanvasTextToolbarOverlay extends ConsumerWidget {
                 customColors: customColors,
                 openSubPopoversAbove: openAbove,
                 onClaimPointer: onClaimPointer,
-                onUpdate: (updated) => page.updateObjectUndoable(updated),
-                onAddCustomColor: (argb) => ref
-                    .read(editorToolProvider.notifier)
-                    .addCustomTextColor(argb),
+                onUpdate: (updated) {
+                  if (!context.mounted || page.objectById(updated.id) == null) {
+                    return;
+                  }
+                  page.updateObjectUndoable(updated);
+                },
+                onAddCustomColor: (argb) {
+                  if (!context.mounted) return;
+                  ref
+                      .read(editorToolProvider.notifier)
+                      .addCustomTextColor(argb);
+                },
                 onSetDefaultStyle: (obj) {
+                  if (!context.mounted) return;
                   ref
                       .read(editorToolProvider.notifier)
                       .setTextBoxDefaults(

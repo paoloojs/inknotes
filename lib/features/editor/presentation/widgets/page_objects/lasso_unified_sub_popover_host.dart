@@ -46,7 +46,7 @@ class LassoUnifiedSubPopoverHost extends StatelessWidget {
       initialArgb: initial,
       emphasizeSave: emphasizeSave,
     );
-    if (result == null) return;
+    if (!context.mounted || result == null) return;
     final opaque = 0xFF000000 | (result.argb & 0x00FFFFFF);
     if (result.saveToPalette) onAddCustomColor(opaque);
     onUpdate(
@@ -169,7 +169,7 @@ class LassoUnifiedSubPopoverHost extends StatelessWidget {
                     initialArgb: obj.colorArgb,
                     emphasizeSave: false,
                   );
-                  if (result == null) return;
+                  if (!context.mounted || result == null) return;
                   final opaque = 0xFF000000 | (result.argb & 0x00FFFFFF);
                   if (result.saveToPalette) onAddCustomColor(opaque);
                   onUpdate(

@@ -177,19 +177,20 @@ abstract final class PageObjectHandleGeometry {
 
   /// Returns all active resize handle descriptors `(key, sx, sy)` for [obj].
   static List<(String key, double sx, double sy)> activeResizeHandlesFor(
-    PageObject obj,
-  ) {
+    PageObject obj, {
+    bool includeAllSideHandles = false,
+  }) {
     final handles = <(String, double, double)>[
       ('resize_handle_tl_${obj.id}', -1.0, -1.0),
       ('resize_handle_tr_${obj.id}', 1.0, -1.0),
       ('resize_handle_bl_${obj.id}', -1.0, 1.0),
       ('resize_handle_${obj.id}', 1.0, 1.0),
     ];
-    if (showVerticalSideHandles(obj)) {
+    if (includeAllSideHandles || showVerticalSideHandles(obj)) {
       handles.add(('resize_handle_t_${obj.id}', 0.0, -1.0));
       handles.add(('resize_handle_b_${obj.id}', 0.0, 1.0));
     }
-    if (showHorizontalSideHandles(obj)) {
+    if (includeAllSideHandles || showHorizontalSideHandles(obj)) {
       handles.add(('resize_handle_l_${obj.id}', -1.0, 0.0));
       handles.add(('resize_handle_r_${obj.id}', 1.0, 0.0));
     }

@@ -67,14 +67,16 @@ final class PointerKinematicsSnapshot {
     required Offset surfacePos,
     required double normalizedPressure,
   }) => PointerKinematicsSnapshot(
-    surfacePos: surfacePos,
-    pressure: normalizedPressure,
-    tiltX: event.tilt,
-    tiltY: event.orientation,
+    surfacePos: surfacePos.isFinite ? surfacePos : Offset.zero,
+    pressure: normalizedPressure.isFinite
+        ? normalizedPressure.clamp(0.05, 1.0)
+        : 0.5,
+    tiltX: event.tilt.isFinite ? event.tilt : 0.0,
+    tiltY: event.orientation.isFinite ? event.orientation : 0.0,
     timestampMicros: event.timeStamp.inMicroseconds,
-    rawPressure: event.pressure,
-    pressureMin: event.pressureMin,
-    pressureMax: event.pressureMax,
+    rawPressure: event.pressure.isFinite ? event.pressure : null,
+    pressureMin: event.pressureMin.isFinite ? event.pressureMin : 0.0,
+    pressureMax: event.pressureMax.isFinite ? event.pressureMax : 1.0,
   );
 
   final Offset surfacePos;

@@ -261,4 +261,11 @@ final class CanvasGestureRouter {
     _activeSession = null;
     _activePointerId = null;
   }
+
+  /// Cancels any active ephemeral gesture session and notifies the active layer.
+  void cancelActiveAndNotify() {
+    if (_activeSession == null) return;
+    cancelActiveSilently();
+    _host.notifyActiveLayer();
+  }
 }

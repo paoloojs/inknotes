@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:uuid/uuid.dart';
 
@@ -68,37 +69,36 @@ abstract final class NotebookCrossPageLassoTransfer {
       targetOffset: targetOffset,
     );
 
-    if (!targetPage.isHydrated) {
-      unawaited(ensurePageLoaded(targetPageIndex));
-    }
+    final wasTargetUnhydrated = !targetPage.isHydrated;
 
-    final transferredStrokes = <Stroke>[
+    var currentTransferredStrokes = <Stroke>[
       for (final s in origStrokes)
         s
             .transformed(finalTransform)
-            .copyWith(
-              id: targetDoc.strokeById(s.id) == null ? s.id : uuid.v4(),
-              zIndex: targetDoc.allocateZIndex(),
-            ),
+            .copyWith(id: uuid.v4(), zIndex: targetDoc.allocateZIndex()),
     ];
 
     var nextObjZ = targetPage.nextObjectZIndex();
-    final transferredObjects = <PageObject>[
+    var currentTransferredObjects = <PageObject>[
       for (final o in origObjects)
         copyPageObjectWithIdAndZIndex(
           AdvancedLassoEngine.transformPageObject(
             o.copyWithLocked(false),
             finalTransform,
           ),
-          id: targetPage.objectById(o.id) == null ? o.id : uuid.v4(),
+          id: uuid.v4(),
           zIndex: nextObjZ++,
         ),
     ];
 
     final sourceStrokeIds = <String>[for (final s in origStrokes) s.id];
     final sourceObjectIds = <String>[for (final o in origObjects) o.id];
-    final targetStrokeIds = <String>[for (final s in transferredStrokes) s.id];
-    final targetObjectIds = <String>[for (final o in transferredObjects) o.id];
+    final targetStrokeIds = <String>[
+      for (final s in currentTransferredStrokes) s.id,
+    ];
+    final targetObjectIds = <String>[
+      for (final o in currentTransferredObjects) o.id,
+    ];
 
     final sourceRotation =
         sourceCc.advancedLassoSelection.orientedBox?.rotationRadians ?? 0.0;
@@ -136,11 +136,11 @@ abstract final class NotebookCrossPageLassoTransfer {
     //    Undo/Redo step and activate the transferred Lasso selection.
     targetDoc.executeCustomAction(
       onApply: () {
-        if (transferredStrokes.isNotEmpty) {
-          targetDoc.insertStrokesInternal(transferredStrokes);
+        if (currentTransferredStrokes.isNotEmpty) {
+          targetDoc.insertStrokesInternal(currentTransferredStrokes);
         }
-        if (transferredObjects.isNotEmpty) {
-          targetPage.restoreObjects(transferredObjects);
+        if (currentTransferredObjects.isNotEmpty) {
+          targetPage.restoreObjects(currentTransferredObjects);
         }
       },
       onRevert: () {
@@ -164,7 +164,92 @@ abstract final class NotebookCrossPageLassoTransfer {
     targetCc.bumpCommittedLayer();
     targetCc.notifyToolbar();
 
+    if (wasTargetUnhydrated) {
+      final strokeIdSet = targetStrokeIds.toSet();
+      final objectIdSet = targetObjectIds.toSet();
+      unawaited(
+        ensurePageLoaded(targetPageIndex).then((_) {
+          if (targetCc.isDisposed) return;
+          final promoted = _promoteTransferredAboveHydrated(
+            targetPage: targetPage,
+            transferredStrokeIds: strokeIdSet,
+            transferredObjectIds: objectIdSet,
+          );
+          if (promoted.strokes != null) {
+            currentTransferredStrokes = promoted.strokes!;
+          }
+          if (promoted.objects != null) {
+            currentTransferredObjects = promoted.objects!;
+          }
+        }),
+      );
+    }
+
     return true;
+  }
+
+  static ({List<Stroke>? strokes, List<PageObject>? objects})
+  _promoteTransferredAboveHydrated({
+    required EditorPageSession targetPage,
+    required Set<String> transferredStrokeIds,
+    required Set<String> transferredObjectIds,
+  }) {
+    final targetCc = targetPage.canvasController;
+    final targetDoc = targetCc.document;
+    List<Stroke>? promotedStrokes;
+    List<PageObject>? promotedObjects;
+
+    if (transferredStrokeIds.isNotEmpty) {
+      var maxOtherZ = -1;
+      final mine = <Stroke>[];
+      for (final s in targetDoc.strokes) {
+        if (transferredStrokeIds.contains(s.id)) {
+          mine.add(s);
+        } else if (s.zIndex > maxOtherZ) {
+          maxOtherZ = s.zIndex;
+        }
+      }
+      if (mine.isNotEmpty && maxOtherZ >= 0) {
+        mine.sort((a, b) => a.zIndex.compareTo(b.zIndex));
+        if (mine.first.zIndex <= maxOtherZ) {
+          var nextZ = maxOtherZ + 1;
+          promotedStrokes = <Stroke>[
+            for (final s in mine)
+              () {
+                final allocated = math.max(nextZ, targetDoc.allocateZIndex());
+                nextZ = allocated + 1;
+                return s.copyWith(zIndex: allocated);
+              }(),
+          ];
+          targetDoc.replaceStrokesInternal(promotedStrokes);
+          targetCc.bumpCommittedLayer();
+        }
+      }
+    }
+
+    if (transferredObjectIds.isNotEmpty) {
+      var maxOtherObjZ = -1;
+      final mine = <PageObject>[];
+      for (final o in targetPage.objects) {
+        if (transferredObjectIds.contains(o.id)) {
+          mine.add(o);
+        } else if (o.zIndex > maxOtherObjZ) {
+          maxOtherObjZ = o.zIndex;
+        }
+      }
+      if (mine.isNotEmpty && maxOtherObjZ >= 0) {
+        mine.sort((a, b) => a.zIndex.compareTo(b.zIndex));
+        if (mine.first.zIndex <= maxOtherObjZ) {
+          var nextZ = maxOtherObjZ + 1;
+          promotedObjects = <PageObject>[
+            for (final o in mine) o.copyWithZIndex(nextZ++),
+          ];
+          targetPage.replaceObjects(promotedObjects);
+        }
+      }
+    }
+
+    return (strokes: promotedStrokes, objects: promotedObjects);
   }
 
   /// Computes the effective transform to land [strokes] and [objects] inside

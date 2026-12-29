@@ -38,4 +38,13 @@ final class PageObjectsBridge {
     }
     return null;
   }
+
+  /// Returns the next strictly higher `zIndex` above all current page objects.
+  int nextObjectZIndex() {
+    var maxZ = -1;
+    for (final o in currentPageObjects) {
+      if (o.zIndex > maxZ) maxZ = o.zIndex;
+    }
+    return maxZ + 1;
+  }
 }

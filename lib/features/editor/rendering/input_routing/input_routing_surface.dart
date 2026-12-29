@@ -102,6 +102,12 @@ extension InputRoutingSurfacePriorityOverlay on InputRoutingSurface {
         !DeferredTapSpawnController.isTapSpawnMode(toolState.activeMode)) {
       return;
     }
+    final livePageIndex = notebook.pages.indexWhere(
+      (pg) => identical(pg, target.slot.page),
+    );
+    if (livePageIndex == -1 || target.slot.page.canvasController.isDisposed) {
+      return;
+    }
     if (verifyHitBeforeTapSpawnUp) {
       final upPagePos = ViewportController.stripToPage(
         viewportToSurface(event.localPosition),
@@ -131,8 +137,8 @@ extension InputRoutingSurfacePriorityOverlay on InputRoutingSurface {
         return;
       }
     }
-    if (target.slot.index != notebook.currentPageIndex) {
-      notebook.setCurrentPageIndexFromScroll(target.slot.index);
+    if (livePageIndex != notebook.currentPageIndex) {
+      notebook.setCurrentPageIndexFromScroll(livePageIndex);
     }
     spawnTapObject(target.slot.page, target.pagePos, toolState);
   }

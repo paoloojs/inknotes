@@ -320,6 +320,10 @@ final class EditorPageSession {
     canvasController.notifyHistoryChanged();
   }
 
+  void _upsertObject(PageObject updated) => objectById(updated.id) == null
+      ? restoreObjects(<PageObject>[updated])
+      : updateObject(updated);
+
   /// Replaces an existing object with [updated] and records the mutation in
   /// the unified page Undo/Redo stack (optionally coalescing consecutive edits
   /// such as typing via [coalesceKey]).
@@ -334,13 +338,7 @@ final class EditorPageSession {
       _draftEmptyTextIds.remove(updated.id);
       canvasController.document.executeCustomAction(
         coalesceKey: coalesceKey,
-        onApply: () {
-          if (objectById(updated.id) == null) {
-            restoreObjects(<PageObject>[updated]);
-          } else {
-            updateObject(updated);
-          }
-        },
+        onApply: () => _upsertObject(updated),
         onRevert: () => removeObject(updated.id),
       );
       canvasController.notifyHistoryChanged();
@@ -348,7 +346,7 @@ final class EditorPageSession {
     }
     canvasController.document.executeCustomAction(
       coalesceKey: coalesceKey,
-      onApply: () => updateObject(updated),
+      onApply: () => _upsertObject(updated),
       onRevert: () => updateObject(previous),
     );
     canvasController.notifyHistoryChanged();

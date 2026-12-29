@@ -110,9 +110,12 @@ final class NotebookPageMutationCoordinator {
   /// pages before cloning strokes, objects, rotation, and bookmark state.
   Future<EditorPageSession?> duplicatePageAsync(int index) async {
     if (index < 0 || index >= _state.pages.length) return null;
+    final targetId = _state.pages[index].id;
     await _ensurePageLoaded(index);
-    if (_state.isDisposed || index >= _state.pages.length) return null;
-    return duplicatePage(index);
+    if (_state.isDisposed) return null;
+    final resolvedIndex = _state.pages.indexWhere((pg) => pg.id == targetId);
+    if (resolvedIndex == -1) return null;
+    return duplicatePage(resolvedIndex);
   }
 
   /// Duplicates the page at [index] (strokes, objects, style, rotation,
@@ -155,6 +158,7 @@ final class NotebookPageMutationCoordinator {
             ensurePageLoaded: _ensurePageLoaded,
             hydration: _hydration,
             uuid: _uuid,
+            isDisposed: () => _state.isDisposed,
           ),
         ),
       );
@@ -314,7 +318,12 @@ final class NotebookPageMutationCoordinator {
     _onNotify();
 
     if (_isPersistent) {
-      unawaited(_repository!.updatePageStyle(page.id, _notebookId!, style));
+      final repo = _repository!;
+      final nbId = _notebookId!;
+      final pageId = page.id;
+      unawaited(
+        _autosave.enqueue(() => repo.updatePageStyle(pageId, nbId, style)),
+      );
     }
   }
 
@@ -324,15 +333,17 @@ final class NotebookPageMutationCoordinator {
   Future<ImagePageObject?> importImageToCurrentPage(
     String sourceImagePath,
   ) async {
-    if (!_state.hasPages) return null;
+    if (!_state.hasPages || _state.isDisposed) return null;
     final obj = await NotebookPageOperations.importImageToPage(
       page: _state.currentPage,
       sourceImagePath: sourceImagePath,
       notebookId: _notebookId,
       repository: _repository,
       uuid: _uuid,
+      isDisposed: () => _state.isDisposed,
+      getPages: () => _state.pages,
     );
-    if (!_state.isDisposed) {
+    if (obj != null && !_state.isDisposed) {
       _onNotify();
     }
     return obj;

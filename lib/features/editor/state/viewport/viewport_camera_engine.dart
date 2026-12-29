@@ -83,14 +83,10 @@ final class ViewportCameraEngine {
 
   void setWhiteboardMode(bool enabled) {
     _isWhiteboard = enabled;
-    if (enabled) {
-      _status.clearOffscreenDirection();
-    }
+    if (enabled) _status.clearOffscreenDirection();
   }
 
-  void setZoomLocked(bool locked) {
-    _isZoomLocked = locked;
-  }
+  void setZoomLocked(bool locked) => _isZoomLocked = locked;
 
   bool updateLayout(
     List<EditorPageSession> pages,
@@ -98,9 +94,7 @@ final class ViewportCameraEngine {
     bool notify = true,
   }) {
     if (!_layoutCache.update(pages, direction)) return false;
-    if (notify) {
-      _status.bumpCullingRevision();
-    }
+    if (notify) _status.bumpCullingRevision();
     return true;
   }
 
@@ -135,12 +129,10 @@ final class ViewportCameraEngine {
   void fitPageToViewport(int pageIndex, {bool ignoreLock = false}) {
     stopFling();
     if (_viewportSize == Size.zero || layout.slots.isEmpty) return;
-
     if (_isZoomLocked && !ignoreLock) {
       scrollToPageIndex(pageIndex);
       return;
     }
-
     final idx = pageIndex.clamp(0, layout.slots.length - 1);
     final fitScale = computeFitScaleForPage(idx);
     _scale = fitScale;
@@ -155,7 +147,6 @@ final class ViewportCameraEngine {
   void scrollToPageIndex(int pageIndex) {
     stopFling();
     if (_viewportSize == Size.zero || layout.slots.isEmpty) return;
-
     _panOffset = _centeredPanOffsetForPage(pageIndex);
     _commitCameraUpdate(forceCulling: true);
   }
@@ -167,7 +158,6 @@ final class ViewportCameraEngine {
   }) {
     stopFling();
     if (_viewportSize == Size.zero || layout.slots.isEmpty) return false;
-
     final target = _centeredPanOffsetForPage(pageIndex);
     if ((target - _panOffset).distanceSquared < 0.25) {
       _panOffset = target;
@@ -175,7 +165,6 @@ final class ViewportCameraEngine {
       _syncOffscreenDirection();
       return false;
     }
-
     _motion.startRecenter(
       startOffset: _panOffset,
       targetOffset: target,
@@ -196,7 +185,6 @@ final class ViewportCameraEngine {
   }) {
     stopFling();
     if (_viewportSize == Size.zero) return;
-
     final target = ViewportGeometry.computeFitToContentCamera(
       contentBounds: contentBounds,
       viewportSize: _viewportSize,
@@ -206,7 +194,6 @@ final class ViewportCameraEngine {
       maxAllowedScale: ViewportGeometry.maxScale,
       paddingPt: paddingPt,
     );
-
     final needsAnimate =
         (target.panOffset - _panOffset).distanceSquared >= 0.25 ||
         (target.scale - _scale).abs() >= 1e-4;
@@ -221,15 +208,14 @@ final class ViewportCameraEngine {
       );
       return;
     }
-
     _scale = target.scale;
     _panOffset = target.panOffset;
     _commitCameraUpdate(syncZoom: true, forceCulling: true);
   }
 
   void centerWorldPoint(Offset worldPoint) {
+    if (!worldPoint.isFinite || _viewportSize == Size.zero) return;
     stopFling();
-    if (_viewportSize == Size.zero) return;
     _panOffset = clampIfBounded(
       Offset(_viewportSize.width * 0.5, _viewportSize.height * 0.5) -
           worldPoint * _scale,
@@ -241,6 +227,7 @@ final class ViewportCameraEngine {
   void stopRecenterAnimation() => _motion.stopRecenterAnimation();
 
   void panBy(Offset delta) {
+    if (!delta.isFinite) return;
     stopFling();
     _applyPanOffset(_panOffset + delta);
   }
@@ -249,6 +236,7 @@ final class ViewportCameraEngine {
     required Offset scrollDelta,
     required bool isShiftPressed,
   }) {
+    if (!scrollDelta.isFinite) return;
     stopFling();
     final delta = ViewportGeometry.computeWheelPanDelta(
       scrollDelta: scrollDelta,
@@ -258,8 +246,12 @@ final class ViewportCameraEngine {
     _applyPanOffset(_panOffset - delta);
   }
 
+  static bool _isPosFinite(double v) => v.isFinite && v > 0;
+
   void zoomBy(double factor) {
-    if (_isZoomLocked || _viewportSize == Size.zero) return;
+    if (!_isPosFinite(factor) || _isZoomLocked || _viewportSize == Size.zero) {
+      return;
+    }
     zoomAround(_viewportSize.center(Offset.zero), factor);
   }
 
@@ -270,7 +262,9 @@ final class ViewportCameraEngine {
   }
 
   void zoomAround(Offset focalViewportPos, double factor) {
-    if (_isZoomLocked) return;
+    if (_isZoomLocked || !focalViewportPos.isFinite || !_isPosFinite(factor)) {
+      return;
+    }
     stopFling();
     final next = ViewportGeometry.computeZoomAroundCamera(
       focalViewportPos: focalViewportPos,
@@ -294,6 +288,11 @@ final class ViewportCameraEngine {
     required Offset nextCenter,
     required double scaleDelta,
   }) {
+    if (!prevCenter.isFinite ||
+        !nextCenter.isFinite ||
+        !_isPosFinite(scaleDelta)) {
+      return;
+    }
     stopFling();
     if (_isZoomLocked) {
       _applyPanOffset(_panOffset + (nextCenter - prevCenter));
@@ -376,8 +375,11 @@ final class ViewportCameraEngine {
   }
 
   void _applyPanOffset(Offset rawNext) {
+    if (!rawNext.isFinite) return;
     final clamped = clampIfBounded(rawNext);
-    if ((clamped - _panOffset).distanceSquared < 1e-6) return;
+    if (!clamped.isFinite || (clamped - _panOffset).distanceSquared < 1e-6) {
+      return;
+    }
     _panOffset = clamped;
     _commitCameraUpdate(syncActivePage: true);
   }
@@ -436,7 +438,6 @@ final class ViewportCameraEngine {
     scale: _scale,
     isWhiteboard: _isWhiteboard,
   );
-
   void _syncInteractingState() =>
       _status.syncInteracting(isMotionActive: isFlinging || isAnimatingToPage);
 

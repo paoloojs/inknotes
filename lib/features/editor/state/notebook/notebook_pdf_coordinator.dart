@@ -128,6 +128,18 @@ final class NotebookPdfCoordinator {
     }
   }
 
+  Future<void> _disposePdfSafely(PdfDocument pdfDoc) async {
+    try {
+      await pdfDoc.dispose();
+    } catch (e, st) {
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'NotebookPdfCoordinator._disposePdfSafely',
+      );
+    }
+  }
+
   /// Opens a persisted notebook's `source.pdf` if present on disk, tracks
   /// ownership for disposal, and kicks off background outline loading.
   Future<PdfDocument?> openSourcePdfIfExists({
@@ -138,10 +150,12 @@ final class NotebookPdfCoordinator {
     PdfPasswordStore? passwordStore,
     String? documentTitle,
   }) async {
+    if (isDisposed()) return null;
     final pdfFile = await repository.storage.resolveFile(sourcePdfRelPath);
-    if (!await pdfFile.exists()) return null;
+    if (isDisposed() || !await pdfFile.exists() || isDisposed()) return null;
 
     await pdfrxFlutterInitialize();
+    if (isDisposed()) return null;
     final sourcePdfDoc = await PdfDocument.openFile(
       pdfFile.path,
       passwordProvider: passwordStore?.createPasswordProvider(
@@ -149,6 +163,10 @@ final class NotebookPdfCoordinator {
         documentTitle: documentTitle,
       ),
     );
+    if (isDisposed()) {
+      await _disposePdfSafely(sourcePdfDoc);
+      return null;
+    }
     _ownedPdfDocuments.add(sourcePdfDoc);
     unawaited(
       loadOutlineForDocument(
@@ -172,7 +190,9 @@ final class NotebookPdfCoordinator {
     required VoidCallback onOutlineLoaded,
     PdfPasswordStore? passwordStore,
   }) async {
+    if (isDisposed()) return const <EditorPageSession>[];
     await pdfrxFlutterInitialize();
+    if (isDisposed()) return const <EditorPageSession>[];
 
     var effectivePdfPath = filePath;
     if (notebookId != null && repository != null) {
@@ -180,7 +200,9 @@ final class NotebookPdfCoordinator {
         notebookId: notebookId,
         sourcePdfPath: filePath,
       );
+      if (isDisposed()) return const <EditorPageSession>[];
       effectivePdfPath = (await repository.storage.resolveFile(relPath)).path;
+      if (isDisposed()) return const <EditorPageSession>[];
     }
 
     final pdfDoc = await PdfDocument.openFile(
@@ -191,8 +213,8 @@ final class NotebookPdfCoordinator {
         documentTitle: p.basenameWithoutExtension(filePath),
       ),
     );
-    if (pdfDoc.pages.isEmpty) {
-      await pdfDoc.dispose();
+    if (isDisposed() || pdfDoc.pages.isEmpty) {
+      await _disposePdfSafely(pdfDoc);
       return const <EditorPageSession>[];
     }
 

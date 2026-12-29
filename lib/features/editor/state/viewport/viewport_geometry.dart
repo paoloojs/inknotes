@@ -139,6 +139,7 @@ abstract final class ViewportGeometry {
     required Size viewport,
     required double scale,
   }) {
+    if (!raw.isFinite || !scale.isFinite || scale <= 0) return Offset.zero;
     if (viewport == Size.zero || stripSize == Size.zero) return raw;
     final scaledW = stripSize.width * scale;
     final scaledH = stripSize.height * scale;
@@ -263,6 +264,7 @@ abstract final class ViewportGeometry {
     required PageScrollDirection scrollDirection,
     required bool isShiftPressed,
   }) {
+    if (!scrollDelta.isFinite) return Offset.zero;
     final horizontalMode = scrollDirection == PageScrollDirection.horizontal;
     return (horizontalMode != isShiftPressed)
         ? Offset(scrollDelta.dy, scrollDelta.dx)
@@ -282,11 +284,21 @@ abstract final class ViewportGeometry {
     required Size stripSize,
     required Size viewportSize,
   }) {
+    if (!focalViewportPos.isFinite ||
+        !factor.isFinite ||
+        factor <= 0 ||
+        !currentScale.isFinite ||
+        currentScale <= 0 ||
+        !currentPanOffset.isFinite) {
+      return null;
+    }
     final nextScale = (currentScale * factor).clamp(
       minAllowedScale,
       maxAllowedScale,
     );
-    if ((nextScale - currentScale).abs() < 1e-4) return null;
+    if (!nextScale.isFinite || (nextScale - currentScale).abs() < 1e-4) {
+      return null;
+    }
 
     final stripPointBefore =
         (focalViewportPos - currentPanOffset) / currentScale;
@@ -297,6 +309,7 @@ abstract final class ViewportGeometry {
       viewport: viewportSize,
       scale: nextScale,
     );
+    if (!nextPan.isFinite) return null;
     return (scale: nextScale, panOffset: nextPan);
   }
 
@@ -315,6 +328,15 @@ abstract final class ViewportGeometry {
     required Size stripSize,
     required Size viewportSize,
   }) {
+    if (!prevCenter.isFinite ||
+        !nextCenter.isFinite ||
+        !scaleDelta.isFinite ||
+        scaleDelta <= 0 ||
+        !currentScale.isFinite ||
+        currentScale <= 0 ||
+        !currentPanOffset.isFinite) {
+      return (scale: currentScale, panOffset: currentPanOffset);
+    }
     final rawNextScale = currentScale * scaleDelta;
     final nextScale = rawNextScale.clamp(minAllowedScale, maxAllowedScale);
 

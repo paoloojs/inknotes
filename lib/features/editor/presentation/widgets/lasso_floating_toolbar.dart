@@ -201,6 +201,16 @@ class _LassoFloatingToolbarState extends State<LassoFloatingToolbar> {
     });
   }
 
+  void _addCustomColor(int argb) {
+    if (mounted && !_sessionCustomColors.contains(argb)) {
+      setState(() => _sessionCustomColors.add(argb));
+    }
+  }
+
+  void _closeObjectSub() {
+    if (mounted) setState(() => _openObjectSub = UnifiedLassoSubPopover.none);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -359,13 +369,8 @@ class _LassoFloatingToolbarState extends State<LassoFloatingToolbar> {
               customColors: _sessionCustomColors,
               onClaimPointer: claim,
               onUpdate: widget.onUpdateObject!,
-              onAddCustomColor: (argb) {
-                if (!_sessionCustomColors.contains(argb)) {
-                  setState(() => _sessionCustomColors.add(argb));
-                }
-              },
-              onCloseSub: () =>
-                  setState(() => _openObjectSub = UnifiedLassoSubPopover.none),
+              onAddCustomColor: _addCustomColor,
+              onCloseSub: _closeObjectSub,
             ),
         ],
       ),
@@ -385,13 +390,8 @@ class _LassoFloatingToolbarState extends State<LassoFloatingToolbar> {
             customColors: _sessionCustomColors,
             onClaimPointer: claim,
             onUpdate: widget.onUpdateObject!,
-            onAddCustomColor: (argb) {
-              if (!_sessionCustomColors.contains(argb)) {
-                setState(() => _sessionCustomColors.add(argb));
-              }
-            },
-            onCloseSub: () =>
-                setState(() => _openObjectSub = UnifiedLassoSubPopover.none),
+            onAddCustomColor: _addCustomColor,
+            onCloseSub: _closeObjectSub,
           ),
       ],
     );

@@ -292,10 +292,12 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                                   openOnSelect: true,
                                 ),
                                 onSelectTextTool: () {
+                                  if (state.readOnlyMode) return;
                                   notifier.selectMode(EditorActiveMode.textBox);
                                   _setPopover(null);
                                 },
                                 onSelectStickyNote: () {
+                                  if (state.readOnlyMode) return;
                                   notifier.selectMode(
                                     EditorActiveMode.stickyNote,
                                   );
@@ -382,10 +384,12 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                 fgMuted: fgMuted,
                 onClose: () => _setPopover(null),
                 onSelectStickyNote: () {
+                  if (state.readOnlyMode) return;
                   notifier.selectMode(EditorActiveMode.stickyNote);
                   _setPopover(null);
                 },
                 onInsertPhoto: () {
+                  if (state.readOnlyMode) return;
                   _setPopover(null);
                   widget.onInsertImage();
                 },
@@ -393,6 +397,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                 onOpenElements: handleOpenElements,
                 onInsertInternalLink: handleInsertInternalLink,
                 onSelectInternalLinkTool: () {
+                  if (state.readOnlyMode) return;
                   notifier.selectMode(EditorActiveMode.internalLink);
                   _setPopover(null);
                 },

@@ -109,7 +109,7 @@ class _ShapeFloatingToolbarState extends State<ShapeFloatingToolbar> {
       initialArgb: initial,
       emphasizeSave: emphasizeSave,
     );
-    if (result == null) return;
+    if (!mounted || result == null) return;
     final opaque = 0xFF000000 | (result.argb & 0x00FFFFFF);
     if (result.saveToPalette && !_sessionCustomColors.contains(opaque)) {
       setState(() => _sessionCustomColors.add(opaque));

@@ -17,53 +17,10 @@ import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
 import '../../rendering/page_cache_budget.dart';
 import '../../rendering/page_ink_cache.dart';
+import 'notebook_hydration_models.dart';
 import 'notebook_pdf_coordinator.dart';
 
-/// Notice emitted when a persisted page `.ink` payload was found corrupt
-/// (and either restored from backup or quarantined) or exceeded the safety
-/// decompression cap (left untouched on disk) during lazy hydration.
-final class PageCorruptionNotice {
-  const PageCorruptionNotice({
-    required this.pageId,
-    required this.pageIndex,
-    required this.restoredFromBackup,
-    this.quarantinedPath,
-    this.payloadTooLarge = false,
-    this.maxAllowedBytes,
-    this.unsupportedFormatVersion = false,
-    this.foundFormatVersion,
-    this.maxSupportedFormatVersion,
-  });
-
-  final String pageId;
-  final int pageIndex;
-  final bool restoredFromBackup;
-  final String? quarantinedPath;
-  final bool payloadTooLarge;
-  final int? maxAllowedBytes;
-  final bool unsupportedFormatVersion;
-  final int? foundFormatVersion;
-  final int? maxSupportedFormatVersion;
-}
-
-/// Result of loading persisted notebook metadata and lightweight page stubs.
-final class LoadedNotebookStubs {
-  const LoadedNotebookStubs({
-    required this.title,
-    required this.defaultStyle,
-    required this.sessions,
-    required this.savedPageIndex,
-    this.notebookType,
-    this.pdfUnlockCancelled = false,
-  });
-
-  final String? title;
-  final PageStyle? defaultStyle;
-  final List<EditorPageSession> sessions;
-  final int savedPageIndex;
-  final NotebookType? notebookType;
-  final bool pdfUnlockCancelled;
-}
+export 'notebook_hydration_models.dart';
 
 /// Manages lazy `.ink` / `.json` sidecar hydration, deduplicated in-flight
 /// loads, and active-window pinning inside [PageCacheBudget].
@@ -99,9 +56,6 @@ final class NotebookHydrationCoordinator {
     }
   }
 
-  /// Loads notebook metadata, optional `source.pdf`, active page records, and
-  /// `lastOpenedPageIndex`, building lightweight unhydrated [EditorPageSession]
-  /// stubs ready to attach to the controller.
   Future<LoadedNotebookStubs> loadPersistedStubs({
     required LibraryRepository repository,
     required String notebookId,
@@ -111,7 +65,10 @@ final class NotebookHydrationCoordinator {
     required VoidCallback onOutlineLoaded,
     PdfPasswordStore? passwordStore,
   }) async {
+    bool dead() => _isCoordinatorDisposed || isDisposed();
+    if (dead()) return LoadedNotebookStubs.empty;
     final notebook = await repository.getNotebook(notebookId);
+    if (dead()) return LoadedNotebookStubs.empty;
     final effectiveDefaultStyle =
         notebook?.defaultPageStyle ?? fallbackDefaultStyle;
 
@@ -122,7 +79,7 @@ final class NotebookHydrationCoordinator {
         sourcePdfDoc = await pdfCoordinator.openSourcePdfIfExists(
           repository: repository,
           sourcePdfRelPath: notebook!.sourcePdfRelPath!,
-          isDisposed: isDisposed,
+          isDisposed: dead,
           onOutlineLoaded: onOutlineLoaded,
           passwordStore: passwordStore ?? repository.pdfPasswordStore,
           documentTitle: notebook.title,
@@ -130,42 +87,47 @@ final class NotebookHydrationCoordinator {
       } on PdfPasswordException {
         pdfUnlockCancelled = true;
       }
+      if (dead()) return LoadedNotebookStubs.empty;
     }
 
     var records = await repository.getActivePages(notebookId);
+    if (dead()) return LoadedNotebookStubs.empty;
     if (records.isEmpty) {
       final starter = await repository.insertPage(
         notebookId: notebookId,
         pageIndex: 0,
         style: effectiveDefaultStyle,
       );
+      if (dead()) return LoadedNotebookStubs.empty;
       records = [starter];
-    }
-
-    final isWhiteboard = notebook?.notebookType == NotebookType.whiteboard;
-    _pageRecordsById.clear();
-    final sessions = <EditorPageSession>[];
-    for (final record in records) {
-      _pageRecordsById[record.id] = record;
-      sessions.add(
-        EditorPageSession(
-          id: record.id,
-          width: record.widthPt,
-          height: record.heightPt,
-          style: record.style,
-          pdfDocument: record.hasPdfPage ? sourcePdfDoc : null,
-          pdfPageNumber: record.pdfPageNumber,
-          inkFileRelPath: record.inkFileRelPath,
-          isHydrated: false,
-          isWhiteboard: isWhiteboard,
-          cacheBudget: cacheBudget,
-        ),
-      );
     }
 
     final savedPageIndex = await repository.storage.loadLastOpenedPageIndex(
       notebookId,
     );
+    if (dead()) return LoadedNotebookStubs.empty;
+
+    final isWhiteboard = notebook?.notebookType == NotebookType.whiteboard;
+    _pageRecordsById.clear();
+    final sessions = <EditorPageSession>[
+      for (final record in records) ...[
+        () {
+          _pageRecordsById[record.id] = record;
+          return EditorPageSession(
+            id: record.id,
+            width: record.widthPt,
+            height: record.heightPt,
+            style: record.style,
+            pdfDocument: record.hasPdfPage ? sourcePdfDoc : null,
+            pdfPageNumber: record.pdfPageNumber,
+            inkFileRelPath: record.inkFileRelPath,
+            isHydrated: false,
+            isWhiteboard: isWhiteboard,
+            cacheBudget: cacheBudget,
+          );
+        }(),
+      ],
+    ];
 
     return LoadedNotebookStubs(
       title: notebook?.title,

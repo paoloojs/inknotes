@@ -214,7 +214,7 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
   void didUpdateWidget(covariant PageObjectsLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selectedObjectId != widget.selectedObjectId) {
-      _transformController.resetOnSelectionChange();
+      _transformController.resetOnSelectionChange(widget.selectedObjectId);
       _textEditing.onSelectedObjectChanged(widget.selectedObjectId);
     }
   }
@@ -222,6 +222,7 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
   @override
   void dispose() {
     _transformController.isTransforming.removeListener(_syncTransformingState);
+    _effectiveTextBindingNotifier.setTransforming(false);
     _localTextBindingNotifier?.dispose();
     _transformController.dispose();
     super.dispose();
@@ -411,6 +412,8 @@ class _PageObjectsLayerState extends State<PageObjectsLayer> {
                   onInsertInternalLink: widget.onInsertInternalLink,
                   activeTextBindingListenable: _effectiveTextBindingNotifier,
                   showTextFloatingToolbar: widget.showTextFloatingToolbar,
+                  hasActiveHandlePointer:
+                      _transformController.hasActiveHandlePointer,
                 ),
               ),
           ];

@@ -211,49 +211,66 @@ abstract final class NotebookPageOperations {
     required Future<void> Function(int index) ensurePageLoaded,
     required NotebookHydrationCoordinator hydration,
     required Uuid uuid,
+    bool Function()? isDisposed,
   }) async {
+    bool isCopyAlive() =>
+        !(isDisposed?.call() ?? false) &&
+        getPages().any((pg) => identical(pg, copy));
+    if (!isCopyAlive()) return;
+
     var finalStrokes = copiedStrokes;
     var finalSidecar = copy.toSidecarData();
     if (wasUnhydrated) {
-      final srcIdx = getPages().indexOf(source);
+      final srcIdx = getPages().indexWhere((pg) => identical(pg, source));
       if (srcIdx != -1) {
         await ensurePageLoaded(srcIdx);
-        finalStrokes = <Stroke>[
-          for (final s in source.canvasController.document.strokes)
-            s.copyWith(id: uuid.v4()),
-        ];
-        final clonedObjects = <PageObject>[
-          for (final o in source.objects) o.copyWithId(uuid.v4()),
-        ];
-        finalSidecar = PageSidecarData(
-          objects: clonedObjects,
-          rotationQuarterTurns: source.rotationQuarterTurns,
-          isBookmarked: source.isBookmarked,
-          outlineTitle: source.outlineTitle,
-          isConflictCopy: source.isConflictCopy,
-          conflictSourcePageIndex: source.conflictSourcePageIndex,
-        );
-        hydration.runWhileHydrating(copy.id, () {
-          copy.isHydrated = false;
-          copy.hydrateFromStorage(strokes: finalStrokes, sidecar: finalSidecar);
-        });
+        if (!isCopyAlive()) return;
+        if (getPages().any((pg) => identical(pg, source))) {
+          finalStrokes = <Stroke>[
+            for (final s in source.canvasController.document.strokes)
+              s.copyWith(id: uuid.v4()),
+          ];
+          final clonedObjects = <PageObject>[
+            for (final o in source.objects) o.copyWithId(uuid.v4()),
+          ];
+          finalSidecar = PageSidecarData(
+            objects: clonedObjects,
+            rotationQuarterTurns: source.rotationQuarterTurns,
+            isBookmarked: source.isBookmarked,
+            outlineTitle: source.outlineTitle,
+            isConflictCopy: source.isConflictCopy,
+            conflictSourcePageIndex: source.conflictSourcePageIndex,
+          );
+          hydration.runWhileHydrating(copy.id, () {
+            copy.isHydrated = false;
+            copy.hydrateFromStorage(
+              strokes: finalStrokes,
+              sidecar: finalSidecar,
+            );
+          });
+        }
       }
     }
+    if (!isCopyAlive()) return;
+    final liveInsertIndex = getPages().indexWhere((pg) => identical(pg, copy));
+    if (liveInsertIndex == -1) return;
     await repository.insertPage(
       notebookId: notebookId,
       pageId: copy.id,
-      pageIndex: insertIndex,
+      pageIndex: liveInsertIndex,
       widthPt: copy.width,
       heightPt: copy.height,
       style: copy.style,
       pdfPageNumber: copy.pdfPageNumber,
     );
+    if (isDisposed?.call() ?? false) return;
     if (finalStrokes.isNotEmpty) {
       await repository.savePageInk(
         notebookId: notebookId,
         pageId: copy.id,
         strokes: finalStrokes,
       );
+      if (isDisposed?.call() ?? false) return;
     }
     if (!finalSidecar.isEmpty) {
       await repository.savePageSidecar(
@@ -266,13 +283,19 @@ abstract final class NotebookPageOperations {
 
   /// Copies [sourceImagePath] into the notebook's local `assets/` directory
   /// when persistent, and adds a centered [ImagePageObject] to [page] undoably.
-  static Future<ImagePageObject> importImageToPage({
+  ///
+  /// Returns `null` if the controller was disposed or [page] was deleted while
+  /// copying the image asset.
+  static Future<ImagePageObject?> importImageToPage({
     required EditorPageSession page,
     required String sourceImagePath,
     required String? notebookId,
     required LibraryRepository? repository,
     required Uuid uuid,
+    bool Function()? isDisposed,
+    List<EditorPageSession> Function()? getPages,
   }) async {
+    if (isDisposed?.call() ?? false) return null;
     String relPath = '';
     String? fallbackAbs;
     if (notebookId != null && repository != null) {
@@ -282,6 +305,11 @@ abstract final class NotebookPageOperations {
       );
     } else {
       fallbackAbs = sourceImagePath;
+    }
+
+    if (isDisposed?.call() ?? false) return null;
+    if (getPages != null && !getPages().any((pg) => identical(pg, page))) {
+      return null;
     }
 
     const defaultW = 240.0;

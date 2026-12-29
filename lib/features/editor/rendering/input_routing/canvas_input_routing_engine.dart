@@ -131,6 +131,7 @@ final class CanvasInputRoutingEngine {
       _pointerDownRouter.handlePointerDown(event);
 
   void handlePointerMove(PointerMoveEvent event) {
+    if (!event.localPosition.isFinite) return;
     final nowMicros = resolveNowMicros(event);
     final isStylus = PalmRejectionArbiter.isStylusKind(event.kind);
     if (isStylus) {
@@ -359,7 +360,7 @@ final class CanvasInputRoutingEngine {
   }
 
   void handlePointerHover(PointerHoverEvent event) {
-    if (!surface.notebook.hasPages) {
+    if (!event.localPosition.isFinite || !surface.notebook.hasPages) {
       hoverCursor.clear();
       return;
     }

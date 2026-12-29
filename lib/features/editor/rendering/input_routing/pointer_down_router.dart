@@ -67,6 +67,7 @@ final class PointerDownRouter {
   final bool Function() isSpacePressed;
 
   void handlePointerDown(PointerDownEvent event) {
+    if (!event.localPosition.isFinite) return;
     hoverCursor.clearToolHover();
     final wasFlinging = surface.isFlinging;
     surface.stopFling();
@@ -90,7 +91,6 @@ final class PointerDownRouter {
       return;
     }
 
-    tapSpawn.cancelIfOtherPointer(event.pointer);
     final rawToolState = readToolState();
 
     // Read-Only Mode: route all inputs strictly to viewport navigation.
@@ -134,6 +134,8 @@ final class PointerDownRouter {
       );
     }
 
+    tapSpawn.cancelIfOtherPointer(event.pointer);
+
     final effectiveToolState = dispatcher.resolveToolStateForPointer(
       isStylus: isStylus,
       buttons: event.buttons,
@@ -163,10 +165,7 @@ final class PointerDownRouter {
     final hadSelectedObject =
         rawSelectedId != null &&
         notebook.pages.any((p) => p.objectById(rawSelectedId) != null);
-    if (rawSelectedId != null && !hadSelectedObject) {
-      onSelectObject?.call(null);
-    }
-
+    if (rawSelectedId != null && !hadSelectedObject) onSelectObject?.call(null);
     if (_handleObjectOrTapSpawnDown(
       event: event,
       notebook: notebook,
@@ -388,6 +387,9 @@ final class PointerDownRouter {
                 pagePos.x <= page.width &&
                 pagePos.y >= 0 &&
                 pagePos.y <= page.height)) {
+          if (PalmRejectionArbiter.isStylusKind(kind)) {
+            palmRejection.engageStylusLock();
+          }
           tapSpawn.begin(
             pointerId: event.pointer,
             startLocalPos: event.localPosition,
@@ -401,7 +403,6 @@ final class PointerDownRouter {
       onUnfocusText();
       onSelectObject?.call(null);
     }
-
     if (DeferredTapSpawnController.isTapSpawnMode(
       effectiveToolState.activeMode,
     )) {

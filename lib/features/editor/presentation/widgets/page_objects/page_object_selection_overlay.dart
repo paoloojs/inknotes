@@ -52,6 +52,7 @@ class PageObjectSelectionOverlay extends StatelessWidget {
     this.onInsertInternalLink,
     this.activeTextBindingListenable,
     this.showTextFloatingToolbar = true,
+    this.hasActiveHandlePointer = false,
   });
 
   final EditorPageSession page;
@@ -89,6 +90,7 @@ class PageObjectSelectionOverlay extends StatelessWidget {
   final VoidCallback? onInsertInternalLink;
   final ValueListenable<ActiveTextEditingBinding?>? activeTextBindingListenable;
   final bool showTextFloatingToolbar;
+  final bool hasActiveHandlePointer;
 
   static MouseCursor _cursorForHandle(double sx, double sy) {
     if (sx == 0.0) return SystemMouseCursors.resizeUpDown;
@@ -131,10 +133,14 @@ class PageObjectSelectionOverlay extends StatelessWidget {
         onTopDragPointerMove != null;
     final resizeHandles = <({String key, double sx, double sy})>[
       for (final (keyName, sx, sy)
-          in PageObjectHandleGeometry.activeResizeHandlesFor(obj))
+          in PageObjectHandleGeometry.activeResizeHandlesFor(
+            obj,
+            includeAllSideHandles: hasActiveHandlePointer,
+          ))
         if (!(showTopDragBar && sx == 0.0 && sy == -1.0) &&
-            !(sx == 0.0 && obj.height < hitSize + 36.0) &&
-            !(sy == 0.0 && obj.width < hitSize + 36.0))
+            (hasActiveHandlePointer ||
+                (!(sx == 0.0 && obj.height < hitSize + 36.0) &&
+                    !(sy == 0.0 && obj.width < hitSize + 36.0))))
           (key: keyName, sx: sx, sy: sy),
     ];
 
