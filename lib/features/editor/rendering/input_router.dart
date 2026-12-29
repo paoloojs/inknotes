@@ -48,6 +48,7 @@ final class InputRouter {
     required this.readToolState,
     required this.readSelectedObjectId,
     this.onSelectObject,
+    this.onInsertInternalLinkAt,
     this.onEraseAutoDeselect,
     this.onMultiFingerUndo,
     this.onMultiFingerRedo,
@@ -108,6 +109,8 @@ final class InputRouter {
   final EditorToolState Function() readToolState;
   final String? Function() readSelectedObjectId;
   final ValueChanged<String?>? onSelectObject;
+  final void Function(EditorPageSession page, Offset pagePos)?
+  onInsertInternalLinkAt;
   final VoidCallback? onEraseAutoDeselect;
   final VoidCallback? onMultiFingerUndo;
   final VoidCallback? onMultiFingerRedo;
@@ -409,6 +412,7 @@ final class _StripCanvasRoutingSurface implements InputRoutingSurface {
     pagePos: pagePos,
     toolState: toolState,
     onSelectObject: _router.onSelectObject,
+    onRequestInsertInternalLink: _router.onInsertInternalLinkAt,
   );
 
   @override

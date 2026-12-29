@@ -247,10 +247,13 @@ abstract final class SpreadObjectInteractionHelper {
     required Vec2 pagePos,
     required EditorToolState toolState,
     required ValueChanged<String?>? onSelectObject,
+    void Function(EditorPageSession page, Offset pagePos)?
+    onRequestInsertInternalLink,
   }) => PageObjectRoutingHelper.spawnTapObject(
     page: page,
     pagePos: pagePos,
     toolState: toolState,
     onSelectObject: onSelectObject,
+    onRequestInsertInternalLink: onRequestInsertInternalLink,
   );
 }

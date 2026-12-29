@@ -35,10 +35,8 @@ import 'widgets/stylus_latch_badge.dart';
 import 'widgets/toolbar/floating_undo_redo_pill.dart';
 import 'widgets/two_page_spread_view.dart';
 
-/// Multi-page notebook editor screen with vector templates, PDF background
-/// import (`pdfrx` + `file_picker`), silent background `.ink` autosave,
-/// vector PDF export, collapsible thumbnails panel, and isolated per-page
-/// ink & Undo/Redo state.
+/// Multi-page notebook editor screen with vector templates, PDF import/export,
+/// silent `.ink` autosave, thumbnails panel, and isolated per-page Undo/Redo.
 class EditorScreen extends ConsumerStatefulWidget {
   const EditorScreen({
     super.key,
@@ -48,19 +46,9 @@ class EditorScreen extends ConsumerStatefulWidget {
     this.initialPageIndex,
   });
 
-  /// When non-null, loads and persists the notebook via [libraryRepositoryProvider].
-  /// When null, runs as a standalone in-memory editor session (useful for tests).
   final String? notebookId;
-
-  /// Initial document mode (`notebook` or `whiteboard`) used for standalone
-  /// sessions and before persisted metadata loads from disk.
   final NotebookType initialNotebookType;
-
-  /// Optional stable page ID to open directly on (e.g. from cross-notebook
-  /// internal link navigation).
   final String? initialPageId;
-
-  /// Optional 0-based page index fallback when opening directly on a page.
   final int? initialPageIndex;
 
   @override
@@ -666,6 +654,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     return Offset(page.width * 0.5, page.height * 0.5);
   }
 
+  void _insertLinkAt(EditorPageSession page, Offset pagePos) => unawaited(
+    _documentActions.handleInsertInternalLink(
+      targetPage: page,
+      pagePosition: pagePos,
+    ),
+  );
+
   void _showMessage(String message) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger?.hideCurrentSnackBar();
@@ -809,6 +804,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                                 onInsertInternalLink: () => unawaited(
                                   _documentActions.handleInsertInternalLink(),
                                 ),
+                                onInsertInternalLinkAt: _insertLinkAt,
                                 onShowMessage: _showMessage,
                                 onEditEquation: (page, eq) => unawaited(
                                   _documentActions.handleEditEquation(page, eq),
@@ -858,6 +854,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                               onInsertInternalLink: () => unawaited(
                                 _documentActions.handleInsertInternalLink(),
                               ),
+                              onInsertInternalLinkAt: _insertLinkAt,
                               onShowMessage: _showMessage,
                               onLassoScreenshot:
                                   _documentActions.handleLassoScreenshot,

@@ -92,9 +92,10 @@ class ToolbarCenterTools extends StatelessWidget {
 
     final isInsertHubActive =
         activePopover == ToolbarPopoverKind.insertHub ||
-        (!promoteStickyNote &&
-            state.activeMode == EditorActiveMode.stickyNote &&
-            enabled);
+        (enabled &&
+            (state.activeMode == EditorActiveMode.internalLink ||
+                (!promoteStickyNote &&
+                    state.activeMode == EditorActiveMode.stickyNote)));
 
     return Row(
       key: const Key('toolbar_center_tools'),

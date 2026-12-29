@@ -63,8 +63,12 @@ abstract final class PageObjectHandleGeometry {
       obj is TextPageObject || obj.height >= minSpanForSideHandlesPt;
 
   /// Whether top/bottom side resize handles should be rendered for [obj].
+  /// Requires sufficient vertical span too so top and bottom `>= 44 dp` touch
+  /// targets never overlap and occlude the body center of compact links or
+  /// single-line text boxes.
   static bool showVerticalSideHandles(PageObject obj) =>
-      obj.width >= minSpanForSideHandlesPt;
+      obj.width >= minSpanForSideHandlesPt &&
+      obj.height >= minSpanForSideHandlesPt;
 
   /// Computes the bounding rect (in page logical coordinates) where the
   /// floating mini-toolbar for [obj] is positioned as a direct sibling inside

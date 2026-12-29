@@ -28,11 +28,8 @@ import 'page_semantics_overlay.dart';
 import 'whiteboard_canvas_surface.dart';
 import 'zoombox_overlay.dart';
 
-/// Interactive continuous multi-page canvas supporting 60/120Hz zero-`setState`
-/// pan/zoom & touch fling inertia via [ViewportController], dedicated pointer
-/// routing via [InputRouter], bucketed viewport culling, 90° page rotation,
-/// imported PDF pages, interactive page objects, and a 3-layer ink pipeline +
-/// dedicated laser layer under a single unified [Transform].
+/// Continuous multi-page canvas with zero-`setState` pan/zoom/fling, pointer
+/// routing via [InputRouter], viewport culling, PDF pages, and page objects.
 class PageCanvasView extends ConsumerStatefulWidget {
   const PageCanvasView({
     super.key,
@@ -51,6 +48,7 @@ class PageCanvasView extends ConsumerStatefulWidget {
     this.onEditInternalLink,
     this.onSaveObjectAsElement,
     this.onInsertInternalLink,
+    this.onInsertInternalLinkAt,
     this.onShowMessage,
     this.stylusSideButtonController,
     this.onMultiFingerUndo,
@@ -75,6 +73,7 @@ class PageCanvasView extends ConsumerStatefulWidget {
   onEditInternalLink;
   final ValueChanged<PageObject>? onSaveObjectAsElement;
   final VoidCallback? onInsertInternalLink;
+  final void Function(EditorPageSession, Offset)? onInsertInternalLinkAt;
   final ValueChanged<String>? onShowMessage;
   final StylusSideButtonController? stylusSideButtonController;
   final VoidCallback? onMultiFingerUndo;
@@ -124,6 +123,7 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
       readToolState: () => ref.read(editorToolProvider),
       readSelectedObjectId: () => widget.selectedObjectId,
       onSelectObject: widget.onSelectObject,
+      onInsertInternalLinkAt: widget.onInsertInternalLinkAt,
       onEraseAutoDeselect: () =>
           ref.read(editorToolProvider.notifier).returnToPreviousWritingTool(),
       stylusSideButtonController: widget.stylusSideButtonController,
@@ -162,7 +162,6 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
 
   void _onActiveGesturePageChanged() {
     final gesturePageId = _inputRouter.activeGesturePageId.value;
-    // Skip rebuilding page stack if gesture page is already visible.
     if (gesturePageId != null &&
         !_lastRenderedSlotIds.contains(gesturePageId)) {
       _cullingVersion.value++;
@@ -192,24 +191,16 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
   void _scheduleVisiblePagesZoomUpdate() {
     if (_notebook.isWhiteboard || !_notebook.hasPages) return;
     final zoom = widget.zoomNotifier.value;
-    final isInteracting = _viewport.isInteracting;
-    if (_lastRenderedSlotIds.isEmpty) {
-      _notebook.currentPage.canvasController.inkCache.strokeRasterCache
-          .scheduleZoomUpdate(
-            zoomScale: zoom,
-            devicePixelRatio: _lastDevicePixelRatio,
-            isViewportInteracting: isInteracting,
-          );
-      return;
-    }
-    for (final page in _notebook.pages) {
-      if (_lastRenderedSlotIds.contains(page.id)) {
-        page.canvasController.inkCache.strokeRasterCache.scheduleZoomUpdate(
-          zoomScale: zoom,
-          devicePixelRatio: _lastDevicePixelRatio,
-          isViewportInteracting: isInteracting,
-        );
-      }
+    final interacting = _viewport.isInteracting;
+    final targets = _lastRenderedSlotIds.isEmpty
+        ? <EditorPageSession>[_notebook.currentPage]
+        : _notebook.pages.where((p) => _lastRenderedSlotIds.contains(p.id));
+    for (final page in targets) {
+      page.canvasController.inkCache.strokeRasterCache.scheduleZoomUpdate(
+        zoomScale: zoom,
+        devicePixelRatio: _lastDevicePixelRatio,
+        isViewportInteracting: interacting,
+      );
     }
   }
 
@@ -538,43 +529,48 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
             showTextFloatingToolbar: false,
           );
         } else {
-          // Culled page stack rebuilds ONLY when layout changes or pan/zoom
-          // crosses a culling bucket (NOT on every 60/120Hz transform frame).
-          final stripContent = Align(
-            alignment: Alignment.topLeft,
-            child: SizedBox(
-              width: math.max(1.0, layout.stripSize.width),
-              height: math.max(1.0, layout.stripSize.height),
-              child: ListenableBuilder(
-                listenable: _cullingVersion,
-                builder: (context, _) {
-                  final visibleSlots = _viewport.visibleSlots(
-                    activeIndex: activeIndex,
-                    activeGesturePageId: _inputRouter.activeGesturePageId.value,
-                  );
-                  _lastRenderedSlotIds = <String>{
-                    for (final slot in visibleSlots) slot.page.id,
-                  };
-                  return UnboundedObjectsStack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      for (final slot in visibleSlots)
-                        Positioned.fromRect(
-                          rect: slot.rect,
-                          child: _buildPageCard(
-                            slot,
-                            isActive: slot.index == activeIndex,
-                            objectsInteractive: objectsInteractive,
-                            activeToolMode: toolState.activeMode,
-                            readOnlyMode: toolState.readOnlyMode,
-                            pdfReadingFilter: toolState.pdfReadingFilter,
+          // UnboundedObjectsStack + Positioned preserves unclamped stripSize
+          // hit-testing on page 2+ and when the soft keyboard shrinks viewport.
+          final stripContent = UnboundedObjectsStack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: 0,
+                top: 0,
+                width: math.max(1.0, layout.stripSize.width),
+                height: math.max(1.0, layout.stripSize.height),
+                child: ListenableBuilder(
+                  listenable: _cullingVersion,
+                  builder: (context, _) {
+                    final visibleSlots = _viewport.visibleSlots(
+                      activeIndex: activeIndex,
+                      activeGesturePageId:
+                          _inputRouter.activeGesturePageId.value,
+                    );
+                    _lastRenderedSlotIds = <String>{
+                      for (final slot in visibleSlots) slot.page.id,
+                    };
+                    return UnboundedObjectsStack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        for (final slot in visibleSlots)
+                          Positioned.fromRect(
+                            rect: slot.rect,
+                            child: _buildPageCard(
+                              slot,
+                              isActive: slot.index == activeIndex,
+                              objectsInteractive: objectsInteractive,
+                              activeToolMode: toolState.activeMode,
+                              readOnlyMode: toolState.readOnlyMode,
+                              pdfReadingFilter: toolState.pdfReadingFilter,
+                            ),
                           ),
-                        ),
-                    ],
-                  );
-                },
+                      ],
+                    );
+                  },
+                ),
               ),
-            ),
+            ],
           );
 
           canvasSurface = Container(

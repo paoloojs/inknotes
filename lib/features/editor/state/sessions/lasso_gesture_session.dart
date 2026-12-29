@@ -28,9 +28,9 @@ final class LassoGestureSession implements GestureSession {
   }) {
     final currentSel = selectionController.selection;
     if (currentSel.isNotEmpty && currentSel.hasUnlockedContent) {
-      final hitHandle = AdvancedLassoEngine.hitTestHandle(
+      final hitHandle = LassoSelectionGeometry.hitTestHandle(
+        selection: currentSel,
         pagePos: startPos,
-        bounds: currentSel.bounds,
         zoom: zoom,
       );
       if (hitHandle != null) {
@@ -44,7 +44,10 @@ final class LassoGestureSession implements GestureSession {
         return;
       }
 
-      if (currentSel.bounds.inflate(8.0).contains(startPos)) {
+      if (LassoSelectionGeometry.containsPoint(
+        selection: currentSel,
+        pagePos: startPos,
+      )) {
         _beginTransform(subState: _LassoSubState.drag, pagePos: startPos);
         return;
       }
@@ -80,6 +83,7 @@ final class LassoGestureSession implements GestureSession {
   List<Stroke> _transformOriginalStrokes = const <Stroke>[];
   List<PageObject> _transformOriginalObjects = const <PageObject>[];
   Rect2D _transformInitialBounds = Rect2D.empty;
+  LassoOrientedBox? _transformInitialOrientedBox;
   Vec2? _transformStartPos;
   LassoHandleKind? _activeHandle;
   Transform2D _liveTransform = Transform2D.identity;
@@ -138,6 +142,17 @@ final class LassoGestureSession implements GestureSession {
     }
   }
 
+  void _clearTransformState() {
+    _hiddenStrokeIds.clear();
+    _transformOriginalStrokes = const <Stroke>[];
+    _transformOriginalObjects = const <PageObject>[];
+    _transformStartPos = null;
+    _activeHandle = null;
+    _liveTransform = Transform2D.identity;
+    _dragDelta = Vec2.zero;
+    _liveRotationDegrees = null;
+  }
+
   @override
   void cancel() {
     switch (_subState) {
@@ -155,14 +170,7 @@ final class LassoGestureSession implements GestureSession {
             _transformOriginalObjects,
           );
         }
-        _hiddenStrokeIds.clear();
-        _transformOriginalStrokes = const <Stroke>[];
-        _transformOriginalObjects = const <PageObject>[];
-        _transformStartPos = null;
-        _activeHandle = null;
-        _liveTransform = Transform2D.identity;
-        _dragDelta = Vec2.zero;
-        _liveRotationDegrees = null;
+        _clearTransformState();
         host.bumpCommittedLayer();
         host.notifyToolbar();
     }
@@ -178,6 +186,7 @@ final class LassoGestureSession implements GestureSession {
     _transformStartPos = pagePos;
     _activeHandle = handle;
     _transformInitialBounds = currentSel.bounds;
+    _transformInitialOrientedBox = currentSel.orientedBox;
     _liveTransform = Transform2D.identity;
     _dragDelta = Vec2.zero;
     _liveRotationDegrees = subState == _LassoSubState.rotate ? 0.0 : null;
@@ -235,7 +244,6 @@ final class LassoGestureSession implements GestureSession {
     final wasTap =
         _maxDragDistSq <
         AdvancedLassoEngine.tapSlopPt * AdvancedLassoEngine.tapSlopPt;
-
     if (wasTap && start != null) {
       selectionController.replaceSelection(
         AdvancedLassoEngine.selectByTap(
@@ -293,6 +301,7 @@ final class LassoGestureSession implements GestureSession {
       CrossPageLassoDragState(
         sourceHost: host,
         selectionBounds: _transformInitialBounds,
+        orientedBox: _transformInitialOrientedBox,
         dragDelta: _dragDelta,
         liveTransform: _liveTransform,
         draggedStrokes: _transformOriginalStrokes,
@@ -307,8 +316,9 @@ final class LassoGestureSession implements GestureSession {
   void _updateResize(Vec2 pagePos) {
     final handle = _activeHandle;
     if (handle == null) return;
-    _liveTransform = AdvancedLassoEngine.computeCornerResizeTransform(
+    _liveTransform = LassoSelectionGeometry.computeCornerResizeTransform(
       initialBounds: _transformInitialBounds,
+      orientedBox: _transformInitialOrientedBox,
       draggedCorner: handle,
       pointerPos: pagePos,
     );
@@ -319,8 +329,9 @@ final class LassoGestureSession implements GestureSession {
   void _updateRotate(Vec2 pagePos) {
     final start = _transformStartPos;
     if (start == null) return;
-    final rot = AdvancedLassoEngine.computeRotationTransform(
+    final rot = LassoSelectionGeometry.computeRotationTransform(
       initialBounds: _transformInitialBounds,
+      orientedBox: _transformInitialOrientedBox,
       dragStartPos: start,
       currentPos: pagePos,
     );
@@ -348,15 +359,7 @@ final class LassoGestureSession implements GestureSession {
     final origObjects = _transformOriginalObjects;
 
     CrossPageLassoRegistry.clearDragState(host);
-
-    _hiddenStrokeIds.clear();
-    _transformOriginalStrokes = const <Stroke>[];
-    _transformOriginalObjects = const <PageObject>[];
-    _transformStartPos = null;
-    _activeHandle = null;
-    _liveTransform = Transform2D.identity;
-    _dragDelta = Vec2.zero;
-    _liveRotationDegrees = null;
+    _clearTransformState();
 
     if (subState == _LassoSubState.drag &&
         (origStrokes.isNotEmpty || origObjects.isNotEmpty)) {
@@ -394,7 +397,6 @@ final class LassoGestureSession implements GestureSession {
         (effectiveMatrix.d - 1.0).abs() < 1e-4 &&
         effectiveMatrix.tx.abs() < 0.25 &&
         effectiveMatrix.ty.abs() < 0.25;
-
     if (!isIdentity && (origStrokes.isNotEmpty || origObjects.isNotEmpty)) {
       if (origObjects.isEmpty) {
         host.document.transformStrokes(

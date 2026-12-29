@@ -1510,12 +1510,19 @@ void main() {
         expect(page.objects.whereType<TextPageObject>().length, 1);
         expect(find.byType(TextField), findsNothing);
 
-        // Tap the existing unselected TextPageObject with an Android stylus
-        // (buttons: 0 simulates Android active-stylus ACTION_DOWN with no side
-        // button bit set, plus small natural tip jitter).
+        // Tap #1 selects the existing TextPageObject (draggable, no duplicate);
+        // Tap #2 while selected enters inline text editing and focuses TextField.
         final existingCenter = tester.getCenter(
           find.byKey(const ValueKey('obj_stylus-text-1')),
         );
+        await stylusTapAt(
+          tester,
+          existingCenter,
+          buttons: 0,
+          jitter: const Offset(3, 2),
+        );
+        expect(page.objects.whereType<TextPageObject>().length, 1);
+        expect(find.byType(TextField), findsNothing);
         await stylusTapAt(
           tester,
           existingCenter,
@@ -1617,11 +1624,12 @@ void main() {
         );
         await tester.pump();
 
-        // Select via stylus tap and type text into the focused TextField.
-        await stylusTapAt(
-          tester,
-          tester.getCenter(find.byKey(const ValueKey('obj_stylus-text-fmt'))),
+        // Select via stylus tap, then tap again to enter inline editing and type.
+        final fmtCenter = tester.getCenter(
+          find.byKey(const ValueKey('obj_stylus-text-fmt')),
         );
+        await stylusTapAt(tester, fmtCenter);
+        await stylusTapAt(tester, fmtCenter);
         final tfFinder = find.byType(TextField);
         expect(tfFinder, findsOneWidget);
         await tester.enterText(tfFinder, 'Maxwell Equations');
@@ -1763,13 +1771,12 @@ void main() {
         );
         await tester.pump();
 
-        // Select via stylus tap so TextField is actively focused/editing.
-        await stylusTapAt(
-          tester,
-          tester.getCenter(
-            find.byKey(const ValueKey('obj_stylus-text-resize')),
-          ),
+        // Select via stylus tap, then tap again so TextField is actively editing.
+        final resizeBoxCenter = tester.getCenter(
+          find.byKey(const ValueKey('obj_stylus-text-resize')),
         );
+        await stylusTapAt(tester, resizeBoxCenter);
+        await stylusTapAt(tester, resizeBoxCenter);
         final tfFinder = find.byType(TextField);
         expect(tfFinder, findsOneWidget);
         expect(tester.widget<TextField>(tfFinder).focusNode?.hasFocus, isTrue);

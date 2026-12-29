@@ -744,10 +744,21 @@ void main() {
           );
           await tester.pump();
 
-          // Tap TextBox to focus inline TextField.
+          // Tap once to select TextBox (non-editing, draggable), then tap again
+          // while selected to enter inline text editing and focus TextField.
+          final textBoxCenter = tester.getCenter(
+            find.byKey(const ValueKey('obj_txt_focus_1')),
+          );
           await _tapWithDevice(
             tester,
-            tester.getCenter(find.byKey(const ValueKey('obj_txt_focus_1'))),
+            textBoxCenter,
+            kind: PointerDeviceKind.touch,
+          );
+          await tester.pumpAndSettle();
+          expect(find.byType(TextField), findsNothing);
+          await _tapWithDevice(
+            tester,
+            textBoxCenter,
             kind: PointerDeviceKind.touch,
           );
           await tester.pumpAndSettle();
@@ -824,9 +835,19 @@ void main() {
           );
           await tester.pump();
 
+          final stickyCenter = tester.getCenter(
+            find.byKey(const ValueKey('obj_stk_focus_1')),
+          );
           await _tapWithDevice(
             tester,
-            tester.getCenter(find.byKey(const ValueKey('obj_stk_focus_1'))),
+            stickyCenter,
+            kind: PointerDeviceKind.touch,
+          );
+          await tester.pumpAndSettle();
+          expect(tfFinder, findsNothing);
+          await _tapWithDevice(
+            tester,
+            stickyCenter,
             kind: PointerDeviceKind.touch,
           );
           await tester.pumpAndSettle();

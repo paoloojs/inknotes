@@ -7,12 +7,12 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
-import '../domain/advanced_lasso.dart';
 import '../domain/editor_tool_state.dart';
 import '../state/canvas_controller.dart';
 import '../state/tools/polyline_draft_controller.dart';
 import '../state/viewport_controller.dart';
 import 'highlighter_compositor.dart';
+import 'lasso_selection_frame_painter.dart';
 import 'page_stroke_cache.dart';
 import 'shape_object_painter.dart';
 import 'stroke_renderer.dart';
@@ -490,7 +490,9 @@ final class ActiveOverlayPainter extends CustomPainter {
     final draggedStrokes = controller.lassoDraggedStrokes;
     if (draggedStrokes.isNotEmpty) {
       canvas.save();
-      canvas.transform(_transform2DToMatrix4(liveTransform));
+      canvas.transform(
+        LassoSelectionFramePainter.transform2DToMatrix4(liveTransform),
+      );
       final lassoPicture = controller.inkCache.obtainLassoPicture(
         draggedStrokes,
         isDarkBackground: isDarkBackground,
@@ -502,272 +504,11 @@ final class ActiveOverlayPainter extends CustomPainter {
     }
 
     // 7. Active lasso selection frame, 4 zoom-invariant corner handles,
-    //    auto-flipping rotation stem, and lock badge.
-    final selection = controller.advancedLassoSelection;
-    if (selection.isNotEmpty) {
-      final zoom = controller.lassoZoomHint;
-      final isAllLocked =
-          selection.allObjectsLocked && selection.strokeIds.isEmpty;
-      final accentColor = isAllLocked
-          ? const Color(0xFFF59E0B)
-          : const Color(0xFF2563EB);
-
-      canvas.save();
-      if (controller.isLassoTransforming) {
-        canvas.transform(_transform2DToMatrix4(liveTransform));
-      }
-
-      final frame = AdvancedLassoEngine.selectionFrameRect(selection.bounds);
-      final rect = Rect.fromLTRB(
-        frame.left,
-        frame.top,
-        frame.right,
-        frame.bottom,
-      );
-      final boxPath = ui.Path()
-        ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(6)));
-
-      canvas.drawPath(
-        boxPath,
-        Paint()
-          ..color = accentColor.withValues(alpha: 0.06)
-          ..style = PaintingStyle.fill,
-      );
-      _drawDashedPath(
-        canvas,
-        boxPath,
-        Paint()
-          ..color = accentColor
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = (1.4 / zoom.clamp(0.5, 3.0)).clamp(0.8, 2.5)
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round,
-      );
-
-      final handleRadius = AdvancedLassoEngine.handleVisualRadiusForZoom(zoom);
-      final handleStroke = (1.8 / zoom.clamp(0.5, 3.0)).clamp(0.8, 3.0);
-
-      if (selection.hasUnlockedContent) {
-        // Rotation stem + circular handle with rotation arrow icon
-        // (flips downward when selection is near top of page).
-        final stemAnchor = AdvancedLassoEngine.rotationStemAnchor(
-          selection.bounds,
-          zoom: zoom,
-        );
-        final stemPos = AdvancedLassoEngine.handlePosition(
-          selection.bounds,
-          LassoHandleKind.rotateStem,
-          zoom: zoom,
-        );
-        canvas.drawLine(
-          Offset(stemAnchor.x, stemAnchor.y),
-          Offset(stemPos.x, stemPos.y),
-          Paint()
-            ..color = accentColor
-            ..strokeWidth = handleStroke
-            ..strokeCap = StrokeCap.round,
-        );
-        _drawRotationHandle(
-          canvas,
-          Offset(stemPos.x, stemPos.y),
-          radius: handleRadius * 1.65,
-          fill: accentColor,
-          border: Colors.white,
-          strokeWidth: handleStroke,
-        );
-
-        // 4 corner proportional resize handles.
-        for (final corner in const <LassoHandleKind>[
-          LassoHandleKind.topLeft,
-          LassoHandleKind.topRight,
-          LassoHandleKind.bottomRight,
-          LassoHandleKind.bottomLeft,
-        ]) {
-          final pos = AdvancedLassoEngine.handlePosition(
-            selection.bounds,
-            corner,
-            zoom: zoom,
-          );
-          _drawHandleDot(
-            canvas,
-            Offset(pos.x, pos.y),
-            radius: handleRadius,
-            fill: accentColor,
-            border: Colors.white,
-            strokeWidth: handleStroke,
-          );
-        }
-      }
-
-      // Discreet lock indicator pill when selection includes locked objects.
-      if (selection.hasLockedObjects) {
-        final badgeRadius = handleRadius * 1.25;
-        final badgeCenter = Offset(frame.right, frame.top);
-        _drawHandleDot(
-          canvas,
-          badgeCenter,
-          radius: badgeRadius,
-          fill: const Color(0xFFF59E0B),
-          border: Colors.white,
-          strokeWidth: handleStroke * 0.85,
-        );
-      }
-
-      canvas.restore();
-
-      // Live rotation angle readout pill while rotating.
-      final rotDeg = controller.lassoLiveRotationDegrees;
-      if (rotDeg != null) {
-        final center = selection.bounds.center;
-        final rounded = rotDeg.round();
-        final label = '${rounded == 0 ? 0 : rounded}°';
-        final tp = TextPainter(
-          text: TextSpan(
-            text: label,
-            style: TextStyle(
-              fontSize: (11.5 / zoom.clamp(0.5, 3.0)).clamp(6.0, 20.0),
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        final padX = (6.0 / zoom.clamp(0.5, 3.0)).clamp(3.0, 12.0);
-        final padY = (3.0 / zoom.clamp(0.5, 3.0)).clamp(1.5, 6.0);
-        final pill = RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: Offset(center.x, center.y),
-            width: tp.width + padX * 2,
-            height: tp.height + padY * 2,
-          ),
-          Radius.circular((8.0 / zoom.clamp(0.5, 3.0)).clamp(4.0, 14.0)),
-        );
-        canvas.drawRRect(
-          pill,
-          Paint()..color = const Color(0xFF0F172A).withValues(alpha: 0.88),
-        );
-        tp.paint(
-          canvas,
-          Offset(center.x - tp.width * 0.5, center.y - tp.height * 0.5),
-        );
-      }
-    }
-  }
-
-  static Float64List _transform2DToMatrix4(Transform2D t) =>
-      Float64List.fromList(<double>[
-        t.a,
-        t.b,
-        0.0,
-        0.0,
-        t.c,
-        t.d,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        1.0,
-        0.0,
-        t.tx,
-        t.ty,
-        0.0,
-        1.0,
-      ]);
-
-  static void _drawRotationHandle(
-    Canvas canvas,
-    Offset center, {
-    required double radius,
-    required Color fill,
-    required Color border,
-    required double strokeWidth,
-  }) {
-    // Soft outer halo shadow for high legibility on light & dark paper.
-    canvas.drawCircle(
-      center,
-      radius + strokeWidth * 0.65,
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.22)
-        ..style = PaintingStyle.fill
-        ..isAntiAlias = true,
-    );
-    _drawHandleDot(
+    //    auto-flipping rotation stem, lock badge, and live angle pill.
+    LassoSelectionFramePainter.paintActiveSelection(
       canvas,
-      center,
-      radius: radius,
-      fill: fill,
-      border: border,
-      strokeWidth: strokeWidth,
-    );
-
-    // Pure-vector clockwise circular rotation arrow icon inside the handle.
-    final iconR = radius * 0.46;
-    final iconStroke = (radius * 0.17).clamp(0.8, 3.0);
-    final iconPaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = iconStroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..isAntiAlias = true;
-
-    const startAngle = -math.pi * 0.65;
-    const sweepAngle = math.pi * 1.45;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: iconR),
-      startAngle,
-      sweepAngle,
-      false,
-      iconPaint,
-    );
-
-    // Arrowhead at the end of the arc.
-    final endAngle = startAngle + sweepAngle;
-    final tip = Offset(
-      center.dx + iconR * math.cos(endAngle),
-      center.dy + iconR * math.sin(endAngle),
-    );
-    final tangentAngle = endAngle + math.pi * 0.5;
-    final headLen = iconR * 0.68;
-    final wingA = Offset(
-      tip.dx - headLen * math.cos(tangentAngle - 0.65),
-      tip.dy - headLen * math.sin(tangentAngle - 0.65),
-    );
-    final wingB = Offset(
-      tip.dx - headLen * math.cos(tangentAngle + 0.65),
-      tip.dy - headLen * math.sin(tangentAngle + 0.65),
-    );
-    final headPath = ui.Path()
-      ..moveTo(wingA.dx, wingA.dy)
-      ..lineTo(tip.dx, tip.dy)
-      ..lineTo(wingB.dx, wingB.dy);
-    canvas.drawPath(headPath, iconPaint);
-  }
-
-  static void _drawHandleDot(
-    Canvas canvas,
-    Offset center, {
-    required double radius,
-    required Color fill,
-    required Color border,
-    required double strokeWidth,
-  }) {
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..color = fill
-        ..style = PaintingStyle.fill
-        ..isAntiAlias = true,
-    );
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..color = border
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
-        ..isAntiAlias = true,
+      controller: controller,
+      liveTransform: liveTransform,
     );
   }
 
@@ -853,7 +594,7 @@ final class ActiveOverlayPainter extends CustomPainter {
             ..isAntiAlias = true,
         );
       }
-      _drawHandleDot(
+      LassoSelectionFramePainter.drawHandleDot(
         canvas,
         center,
         radius: isFirstCloseTarget ? 4.2 : 3.6,

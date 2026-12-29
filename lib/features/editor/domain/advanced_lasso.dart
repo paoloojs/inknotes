@@ -3,7 +3,10 @@
 import 'dart:math' as math;
 
 import '../../../core/ink_engine/ink_engine.dart';
+import 'lasso_oriented_box.dart';
 import 'page_objects.dart';
+
+export 'lasso_oriented_box.dart';
 
 /// Geometric selection mode for the Lasso tool.
 enum LassoMode {
@@ -84,6 +87,7 @@ final class AdvancedLassoSelection {
     required List<String> strokeIds,
     required List<String> objectIds,
     required this.bounds,
+    this.orientedBox,
     this.hasLockedObjects = false,
     this.allObjectsLocked = false,
   }) : strokeIds = List<String>.unmodifiable(strokeIds),
@@ -98,6 +102,7 @@ final class AdvancedLassoSelection {
   final List<String> strokeIds;
   final List<String> objectIds;
   final Rect2D bounds;
+  final LassoOrientedBox? orientedBox;
   final bool hasLockedObjects;
   final bool allObjectsLocked;
 
@@ -239,7 +244,14 @@ abstract final class AdvancedLassoEngine {
 
   /// Returns the page-space bounding rect covering the rotation handle and its
   /// generous hit-test zone (used to ensure floating toolbars never overlap it).
-  static Rect2D rotationHandlePageRect(Rect2D bounds, {double zoom = 1.0}) {
+  static Rect2D rotationHandlePageRect(
+    Rect2D bounds, {
+    double zoom = 1.0,
+    LassoOrientedBox? orientedBox,
+  }) {
+    if (orientedBox != null) {
+      return orientedBox.rotationHandlePageRect(zoom: zoom);
+    }
     final center = handlePosition(
       bounds,
       LassoHandleKind.rotateStem,
@@ -412,88 +424,10 @@ abstract final class AdvancedLassoEngine {
 
   /// Applies [transform] to an unlocked [PageObject] (translation, proportional
   /// scale, center orbit around pivot, and local [PageObject.rotationRadians]).
-  static PageObject transformPageObject(PageObject obj, Transform2D transform) {
-    if (obj.isLocked) return obj;
-    final oldCenter = obj.bounds.center;
-    final newCenter = transform.apply(oldCenter);
-    final scale = transform.averageScale.clamp(0.15, 6.0);
-
-    final minW = obj is TextPageObject || obj is StickyNotePageObject
-        ? 48.0
-        : 24.0;
-    final minH = obj is TextPageObject || obj is StickyNotePageObject
-        ? 44.0
-        : 24.0;
-    final newW = math.max(minW, obj.width * scale);
-    final newH = math.max(minH, obj.height * scale);
-    final newX = newCenter.x - newW * 0.5;
-    final newY = newCenter.y - newH * 0.5;
-
-    final scaled = (scale - 1.0).abs() > 1e-4;
-    final deltaRot = math.atan2(transform.b, transform.a);
-    final nextRotation = deltaRot.abs() > 1e-6
-        ? normalizeRadians(obj.rotationRadians + deltaRot)
-        : obj.rotationRadians;
-    return switch (obj) {
-      ShapePageObject s => s.copyWith(
-        x: newX,
-        y: newY,
-        width: newW,
-        height: newH,
-        strokeWidth: scaled
-            ? (s.strokeWidth * scale).clamp(0.8, 24.0)
-            : s.strokeWidth,
-        rotationRadians: nextRotation,
-      ),
-      TextPageObject t => t.copyWith(
-        x: newX,
-        y: newY,
-        width: newW,
-        height: newH,
-        fontSize: scaled ? (t.fontSize * scale).clamp(8.0, 72.0) : t.fontSize,
-        rotationRadians: nextRotation,
-      ),
-      StickyNotePageObject sn => sn.copyWith(
-        x: newX,
-        y: newY,
-        width: newW,
-        height: newH,
-        fontSize: scaled ? (sn.fontSize * scale).clamp(8.0, 40.0) : sn.fontSize,
-        rotationRadians: nextRotation,
-      ),
-      ImagePageObject img => img.copyWith(
-        x: newX,
-        y: newY,
-        width: newW,
-        height: newH,
-        rotationRadians: nextRotation,
-      ),
-      EquationPageObject eq => eq.copyWith(
-        x: newX,
-        y: newY,
-        width: newW,
-        height: newH,
-        fontSizePt: scaled
-            ? (eq.fontSizePt * scale).clamp(10.0, 72.0)
-            : eq.fontSizePt,
-        rotationRadians: nextRotation,
-      ),
-      TapePageObject tape => tape.copyWith(
-        x: newX,
-        y: newY,
-        width: newW,
-        height: newH,
-        rotationRadians: nextRotation,
-      ),
-      InternalLinkPageObject link => link.copyWith(
-        x: newX,
-        y: newY,
-        width: newW,
-        height: newH,
-        rotationRadians: nextRotation,
-      ),
-    };
-  }
+  static PageObject transformPageObject(
+    PageObject obj,
+    Transform2D transform,
+  ) => LassoSelectionGeometry.transformPageObject(obj, transform);
 
   /// Computes a smart visible offset for Duplicate / Paste so duplicates never
   /// land directly on top of the source or completely off the page.
@@ -527,6 +461,7 @@ abstract final class AdvancedLassoEngine {
 
     final strokeIds = <String>[];
     final objectIds = <String>[];
+    PageObject? singleObj;
     var combined = Rect2D.empty;
 
     if (filter.includeInk) {
@@ -553,6 +488,7 @@ abstract final class AdvancedLassoEngine {
         fullOnly: filter.fullSelectionOnly,
       )) {
         objectIds.add(obj.id);
+        singleObj = objectIds.length == 1 ? obj : null;
         combined = combined.union(b);
       }
     }
@@ -564,6 +500,9 @@ abstract final class AdvancedLassoEngine {
       strokeIds: strokeIds,
       objectIds: objectIds,
       bounds: combined,
+      orientedBox: strokeIds.isEmpty && singleObj != null
+          ? LassoOrientedBox.fromObject(singleObj)
+          : null,
     );
   }
 
@@ -580,6 +519,7 @@ abstract final class AdvancedLassoEngine {
 
     final strokeIds = <String>[];
     final objectIds = <String>[];
+    PageObject? singleObj;
     var combined = Rect2D.empty;
 
     if (filter.includeInk) {
@@ -607,6 +547,7 @@ abstract final class AdvancedLassoEngine {
           : b.overlaps(rect);
       if (matches) {
         objectIds.add(obj.id);
+        singleObj = objectIds.length == 1 ? obj : null;
         combined = combined.union(b);
       }
     }
@@ -618,6 +559,9 @@ abstract final class AdvancedLassoEngine {
       strokeIds: strokeIds,
       objectIds: objectIds,
       bounds: combined,
+      orientedBox: strokeIds.isEmpty && singleObj != null
+          ? LassoOrientedBox.fromObject(singleObj)
+          : null,
     );
   }
 
@@ -640,6 +584,7 @@ abstract final class AdvancedLassoEngine {
           strokeIds: const <String>[],
           objectIds: <String>[obj.id],
           bounds: obj.rotatedBounds,
+          orientedBox: LassoOrientedBox.fromObject(obj),
           hasLockedObjects: obj.isLocked,
           allObjectsLocked: obj.isLocked,
         );
@@ -682,6 +627,7 @@ abstract final class AdvancedLassoEngine {
   }) {
     final liveStrokes = <String>[];
     final liveObjects = <String>[];
+    PageObject? singleObj;
     var bounds = Rect2D.empty;
     var lockedCount = 0;
 
@@ -696,6 +642,7 @@ abstract final class AdvancedLassoEngine {
       final o = lookupObject(id);
       if (o != null) {
         liveObjects.add(id);
+        singleObj = liveObjects.length == 1 ? o : null;
         bounds = bounds.union(o.rotatedBounds);
         if (o.isLocked) lockedCount++;
       }
@@ -708,6 +655,9 @@ abstract final class AdvancedLassoEngine {
       strokeIds: liveStrokes,
       objectIds: liveObjects,
       bounds: bounds,
+      orientedBox: liveStrokes.isEmpty && singleObj != null
+          ? LassoOrientedBox.fromObject(singleObj)
+          : null,
       hasLockedObjects: lockedCount > 0,
       allObjectsLocked:
           liveObjects.isNotEmpty && lockedCount == liveObjects.length,

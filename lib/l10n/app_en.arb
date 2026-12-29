@@ -2087,5 +2087,13 @@
   "desktopOpenInkpackConfirmButton": "Import",
   "@desktopOpenInkpackConfirmButton": {
     "description": "Primary confirmation button label for importing an .inkpack archive opened on desktop."
+  },
+  "objectEditText": "Edit text",
+  "@objectEditText": {
+    "description": "Tooltip for the edit-text action button in a selected sticky note or text object mini-toolbar."
+  },
+  "internalLinkTapPlaceTooltip": "Link tool (tap page to place or drag links)",
+  "@internalLinkTapPlaceTooltip": {
+    "description": "Tooltip for activating the interactive internal link placement and dragging tool."
   }
 }

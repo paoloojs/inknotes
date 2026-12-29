@@ -303,12 +303,16 @@ final class PointerDownRouter {
       final page = targetSlot.page;
       final pagePos = ViewportController.stripToPage(surfacePos, targetSlot);
 
-      // Priority 1: When an object is selected and PointerDown lands on its
-      // mini-toolbar, resize/rotation handles (44x44 dp touch zone), or body,
-      // ALWAYS yield the pointer to the selected object without spawning a
-      // second object, switching to an overlapping background object, or
+      // Priority 1: When an object is selected (and Lasso is not active) and
+      // PointerDown lands on its mini-toolbar, resize/rotation handles, or
+      // body, ALWAYS yield the pointer to the selected object without spawning
+      // a second object, switching to an overlapping background object, or
       // starting canvas pan/scroll.
-      if (!page.canvasController.polylineDraft.isActive &&
+      final isLassoActive =
+          effectiveToolState.activeMode == EditorActiveMode.lasso ||
+          page.canvasController.hasLassoSelection;
+      if (!isLassoActive &&
+          !page.canvasController.polylineDraft.isActive &&
           hadSelectedObject &&
           surface.hitsSelectedObject(page, pagePos, rawSelectedId)) {
         tapSpawn.cancel();

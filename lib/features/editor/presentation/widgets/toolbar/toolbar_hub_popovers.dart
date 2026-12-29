@@ -23,6 +23,7 @@ class InsertStemHubPopover extends StatelessWidget {
     this.onInsertEquation,
     this.onOpenElements,
     this.onInsertInternalLink,
+    this.onSelectInternalLinkTool,
   });
 
   final EditorActiveMode activeMode;
@@ -36,6 +37,7 @@ class InsertStemHubPopover extends StatelessWidget {
   final VoidCallback? onInsertEquation;
   final VoidCallback? onOpenElements;
   final VoidCallback? onInsertInternalLink;
+  final VoidCallback? onSelectInternalLinkTool;
 
   @override
   Widget build(BuildContext context) {
@@ -103,10 +105,33 @@ class InsertStemHubPopover extends StatelessWidget {
             key: const Key('toolbar_insert_hub_internal_link'),
             icon: Icons.add_link_rounded,
             label: l10n.toolbarInternalLinkTooltip,
-            selected: false,
+            selected: activeMode == EditorActiveMode.internalLink,
             isDark: isDark,
             fgPrimary: fgPrimary,
             fgMuted: fgMuted,
+            trailing: onSelectInternalLinkTool == null
+                ? null
+                : ToolbarHoverTooltip(
+                    message: l10n.internalLinkTapPlaceTooltip,
+                    formatShortcuts: false,
+                    child: InkWell(
+                      key: const Key('toolbar_insert_hub_internal_link_tool'),
+                      onTap: onSelectInternalLinkTool,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Icon(
+                          Icons.touch_app_outlined,
+                          size: 16,
+                          color: activeMode == EditorActiveMode.internalLink
+                              ? (isDark
+                                    ? const Color(0xFF93C5FD)
+                                    : const Color(0xFF1D4ED8))
+                              : fgMuted,
+                        ),
+                      ),
+                    ),
+                  ),
             onTap: onInsertInternalLink!,
           ),
       ],

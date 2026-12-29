@@ -24,6 +24,9 @@ class PageObjectItem extends StatefulWidget {
     required this.object,
     required this.page,
     required this.isSelected,
+    this.isTextEditing = false,
+    this.onEnterTextEditing,
+    this.suppressInternalLinkFollow = false,
     required this.isThumbnail,
     required this.renderImageRaster,
     required this.resolveImageFile,
@@ -46,6 +49,9 @@ class PageObjectItem extends StatefulWidget {
   final PageObject object;
   final EditorPageSession page;
   final bool isSelected;
+  final bool isTextEditing;
+  final VoidCallback? onEnterTextEditing;
+  final bool suppressInternalLinkFollow;
   final bool isThumbnail;
   final bool renderImageRaster;
   final Future<File?> Function(ImagePageObject img) resolveImageFile;
@@ -78,6 +84,12 @@ class _PageObjectItemState extends State<PageObjectItem> {
       (widget.object is TextPageObject ||
           widget.object is StickyNotePageObject);
 
+  bool get _isActivelyEditingText =>
+      _supportsTextEditing &&
+      widget.isSelected &&
+      widget.isTextEditing &&
+      !widget.isThumbnail;
+
   @override
   void initState() {
     super.initState();
@@ -88,10 +100,11 @@ class _PageObjectItemState extends State<PageObjectItem> {
       onMoveBy: _moveBy,
       onDragEnd: () => widget.onDragEnd(),
       onItemTap: _handleItemTap,
+      onItemDoubleTap: _handleItemDoubleTap,
     );
     _syncTextController();
     _syncActiveTextBinding();
-    if (widget.isSelected && !widget.isThumbnail && _supportsTextEditing) {
+    if (_isActivelyEditingText) {
       _requestTextFocusPostFrame();
     }
   }
@@ -105,11 +118,19 @@ class _PageObjectItemState extends State<PageObjectItem> {
     }
     _syncTextController();
     _syncActiveTextBinding();
-    if (!oldWidget.isSelected &&
-        widget.isSelected &&
-        !widget.isThumbnail &&
-        _supportsTextEditing) {
+    final wasEditing =
+        !oldWidget.object.isLocked &&
+        (oldWidget.object is TextPageObject ||
+            oldWidget.object is StickyNotePageObject) &&
+        oldWidget.isSelected &&
+        oldWidget.isTextEditing &&
+        !oldWidget.isThumbnail;
+    if (!wasEditing && _isActivelyEditingText) {
       _requestTextFocusPostFrame();
+    } else if (wasEditing && !_isActivelyEditingText) {
+      if (_focusNode?.hasFocus ?? false) {
+        _focusNode!.unfocus();
+      }
     }
   }
 
@@ -119,10 +140,8 @@ class _PageObjectItemState extends State<PageObjectItem> {
     final obj = widget.object;
     final ctrl = _textController;
     final focus = _focusNode;
-    if (widget.isSelected &&
-        !widget.isThumbnail &&
+    if (_isActivelyEditingText &&
         obj is TextPageObject &&
-        !obj.isLocked &&
         ctrl is RichTextEditingController &&
         focus != null) {
       final current = notifier.value;
@@ -165,18 +184,42 @@ class _PageObjectItemState extends State<PageObjectItem> {
         }
       }
     }
-    widget.onSelect();
-    if (widget.isSelected &&
-        _supportsTextEditing &&
-        _focusNode != null &&
-        !_focusNode!.hasFocus) {
+    if (!widget.isSelected) {
+      widget.onSelect();
+      return;
+    }
+    if (_supportsTextEditing && !widget.isTextEditing) {
+      widget.onEnterTextEditing?.call();
+      return;
+    }
+    if (_isActivelyEditingText && _focusNode != null && !_focusNode!.hasFocus) {
       _focusNode!.requestFocus();
+    }
+  }
+
+  void _handleItemDoubleTap() {
+    final obj = widget.object;
+    if (obj.isLocked) {
+      widget.onSelect();
+      return;
+    }
+    widget.onSelect();
+    if (_supportsTextEditing) {
+      if (!widget.isTextEditing) {
+        widget.onEnterTextEditing?.call();
+      } else if (_focusNode != null && !_focusNode!.hasFocus) {
+        _focusNode!.requestFocus();
+      }
+    } else if (obj is InternalLinkPageObject && widget.interactive) {
+      widget.onEditInternalLink?.call(obj);
+    } else if (obj is EquationPageObject && widget.interactive) {
+      widget.onEditEquation?.call(obj);
     }
   }
 
   void _requestTextFocusPostFrame() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !widget.isSelected || widget.isThumbnail) return;
+      if (!mounted || !_isActivelyEditingText) return;
       final node = _focusNode;
       if (node != null && !node.hasFocus) {
         node.requestFocus();
@@ -274,6 +317,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
         textObject: textObj,
         page: widget.page,
         isSelected: widget.isSelected,
+        isTextEditing: widget.isTextEditing,
         isThumbnail: widget.isThumbnail,
         tapRegionGroupId: widget.tapRegionGroupId,
         textController: _textController,
@@ -293,6 +337,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
         stickyNote: sticky,
         page: widget.page,
         isSelected: widget.isSelected,
+        isTextEditing: widget.isTextEditing,
         isThumbnail: widget.isThumbnail,
         tapRegionGroupId: widget.tapRegionGroupId,
         textController: _textController,
@@ -310,17 +355,14 @@ class _PageObjectItemState extends State<PageObjectItem> {
         link: link,
         isDarkBackground: widget.page.isDarkBackground,
         isThumbnail: widget.isThumbnail,
+        suppressFollowTooltip: widget.suppressInternalLinkFollow,
       ),
     };
 
     // Exclude non-editing visual bodies from Semantics because
     // `PageSemanticsOverlay` provides structured, localized screen-reader
     // nodes without duplicates; keep live `TextField` editing accessible.
-    final isLiveTextEditing =
-        !widget.isThumbnail &&
-        widget.isSelected &&
-        !obj.isLocked &&
-        (obj is TextPageObject || obj is StickyNotePageObject);
+    final isLiveTextEditing = _isActivelyEditingText;
 
     final decorated = PageObjectSelectionChrome(
       objectId: obj.id,
@@ -331,13 +373,11 @@ class _PageObjectItemState extends State<PageObjectItem> {
       child: ExcludeSemantics(excluding: !isLiveTextEditing, child: body),
     );
 
-    // Selected TextBox and StickyNote separate their dedicated drag bar from
-    // the TextField body so clicks/typing never fight an outer pan recognizer.
-    final useDedicatedDragHandle =
-        _supportsTextEditing &&
-        widget.isSelected &&
-        widget.interactive &&
-        !widget.isThumbnail;
+    // Selected TextBox and StickyNote only separate their dedicated drag bar
+    // from the TextField body while actively editing text; in selected
+    // non-editing state, the entire body drags immediately with zero TextField
+    // or Android TextMagnifier interference.
+    final useDedicatedDragHandle = _isActivelyEditingText && widget.interactive;
 
     final interactiveChild = PageObjectInteractionWrapper(
       object: obj,
@@ -345,6 +385,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
       isThumbnail: widget.isThumbnail,
       interactive: widget.interactive,
       useDedicatedDragHandle: useDedicatedDragHandle,
+      suppressInternalLinkFollow: widget.suppressInternalLinkFollow,
       tapRegionGroupId: widget.tapRegionGroupId,
       pointerTracker: _pointerTracker,
       onClaimPointer: widget.onClaimPointer,

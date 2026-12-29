@@ -392,6 +392,10 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                 onInsertEquation: handleInsertEquation,
                 onOpenElements: handleOpenElements,
                 onInsertInternalLink: handleInsertInternalLink,
+                onSelectInternalLinkTool: () {
+                  notifier.selectMode(EditorActiveMode.internalLink);
+                  _setPopover(null);
+                },
                 onSelectStudyHubTool: (tool) => _setPopover(
                   ToolbarInteractionDispatcher.handleStudyHubPopoverPick(
                     tool: tool,

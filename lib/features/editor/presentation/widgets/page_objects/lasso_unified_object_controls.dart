@@ -6,6 +6,7 @@ import '../../../../../core/ink_engine/ink_engine.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../../l10n/l10n_helpers.dart';
 import '../../../domain/page_objects.dart';
+import 'internal_link_color_picker.dart';
 import 'shape_toolbar_popovers.dart';
 import 'stylus_tap_target.dart';
 
@@ -394,6 +395,11 @@ class LassoUnifiedObjectControls extends StatelessWidget {
             onClaimPointer: onClaimPointer,
             onTap: onEditInternalLink!,
           ),
+        InternalLinkMiniColorControls(
+          link: link,
+          onClaimPointer: onClaimPointer,
+          onUpdate: onUpdate,
+        ),
       ],
       ImagePageObject _ => const <Widget>[],
     };
