@@ -245,6 +245,7 @@ class ToolbarCenterTools extends StatelessWidget {
           semanticLabel: l10n.toolbarText,
           tooltip: l10n.toolbarTextTooltip,
           selected: state.activeMode == EditorActiveMode.textBox && enabled,
+          enabled: enabled,
           isDark: isDark,
           width: btnW,
           height: btnH,

@@ -9,6 +9,7 @@ import '../../../../domain/page_model.dart';
 import 'rich_text_editing_controller.dart';
 import 'text_box_auto_grow.dart';
 import 'text_box_smart_lists.dart';
+import 'text_floating_toolbar_clipboard.dart';
 
 /// Stateless formatting, list, indent, and clipboard operations executed by
 /// `TextFloatingToolbar` while keeping `TextField` focus and selection intact.
@@ -83,33 +84,49 @@ abstract final class TextFloatingToolbarActions {
     return Offset(left, top);
   }
 
+  static bool _isLiveBinding(
+    TextPageObject obj,
+    ActiveTextEditingBinding? binding,
+  ) => TextFloatingToolbarClipboard.isLiveBinding(obj, binding);
+
   static TextSelection? _activeRangeSelection(
     TextPageObject obj,
     ActiveTextEditingBinding? binding,
-  ) {
-    if (binding == null || binding.objectId != obj.id) return null;
-    final sel = binding.controller.selection;
-    if (!sel.isValid || sel.isCollapsed) return null;
-    final s = math.min(sel.start, sel.end).clamp(0, obj.text.length);
-    final e = math.max(sel.start, sel.end).clamp(0, obj.text.length);
-    if (e <= s) return null;
-    return TextSelection(baseOffset: s, extentOffset: e);
-  }
+  ) => TextFloatingToolbarClipboard.activeRangeSelection(obj, binding);
 
   /// Resolves the effective style for the current caret/selection or whole box.
   static EffectiveTextStyle effectiveStyle(
     TextPageObject obj,
     ActiveTextEditingBinding? binding,
   ) {
-    if (binding != null &&
-        binding.objectId == obj.id &&
-        binding.controller.selection.isValid) {
+    if (_isLiveBinding(obj, binding) && binding!.controller.selection.isValid) {
       final sel = binding.controller.selection;
-      return TextSpanOperations.effectiveStyleForRange(
+      final base = TextSpanOperations.effectiveStyleForRange(
         obj,
         start: sel.start,
         end: sel.end,
       );
+      final pending = sel.isCollapsed
+          ? binding.controller.pendingTypingStyle
+          : null;
+      if (pending != null) {
+        return EffectiveTextStyle(
+          isBold: pending.isBold ?? base.isBold,
+          isItalic: pending.isItalic ?? base.isItalic,
+          isUnderline: pending.isUnderline ?? base.isUnderline,
+          isStrikethrough: pending.isStrikethrough ?? base.isStrikethrough,
+          colorArgb: pending.colorValue ?? base.colorArgb,
+          colorFollowsTheme: pending.colorValue == null
+              ? base.colorFollowsTheme
+              : false,
+          highlightColorValue: pending.highlightColorValue == 0
+              ? null
+              : (pending.highlightColorValue ?? base.highlightColorValue),
+          fontSize: pending.fontSize ?? base.fontSize,
+          fontFamily: pending.fontFamily ?? base.fontFamily,
+        );
+      }
+      return base;
     }
     return TextSpanOperations.effectiveStyleForRange(obj, start: 0, end: 0);
   }
@@ -171,6 +188,45 @@ abstract final class TextFloatingToolbarActions {
       return needsAutoGrow ? _maybeAutoGrow(updated, page) : updated;
     }
 
+    if (_isLiveBinding(obj, binding) &&
+        binding!.controller.selection.isValid &&
+        binding.controller.selection.isCollapsed &&
+        obj.spans.isNotEmpty) {
+      final selStart = binding.controller.selection.start.clamp(
+        0,
+        obj.text.length,
+      );
+      final probe = selStart > 0 ? selStart - 1 : 0;
+      TextStyleSpan? hitSpan;
+      for (final s in obj.spans) {
+        if (probe >= s.start && probe < s.end) {
+          hitSpan = s;
+          break;
+        }
+      }
+      if (hitSpan != null) {
+        final seed = binding.controller.pendingTypingStyle ?? hitSpan;
+        final nextPending = TextStyleSpan(
+          start: 0,
+          end: 1,
+          isBold: isBold ?? seed.isBold,
+          isItalic: isItalic ?? seed.isItalic,
+          isUnderline: isUnderline ?? seed.isUnderline,
+          isStrikethrough: isStrikethrough ?? seed.isStrikethrough,
+          colorValue: setAdaptiveColor ? null : (colorValue ?? seed.colorValue),
+          highlightColorValue: clearHighlight
+              ? 0
+              : (highlightColorValue ?? seed.highlightColorValue),
+          fontSize: fontSize?.clamp(10.0, 64.0) ?? seed.fontSize,
+          fontFamily: fontFamily ?? seed.fontFamily,
+        );
+        if (nextPending.hasOverrides) {
+          binding.controller.setPendingTypingStyle(nextPending);
+          return obj;
+        }
+      }
+    }
+
     var updated = obj.copyWith(
       isBold: isBold,
       isItalic: isItalic,
@@ -186,8 +242,27 @@ abstract final class TextFloatingToolbarActions {
       fontFamily: fontFamily,
     );
     if (updated.spans.isNotEmpty) {
+      final clearedSpans = <TextStyleSpan>[
+        for (final s in updated.spans)
+          TextStyleSpan(
+            start: s.start,
+            end: s.end,
+            isBold: isBold != null ? null : s.isBold,
+            isItalic: isItalic != null ? null : s.isItalic,
+            isUnderline: isUnderline != null ? null : s.isUnderline,
+            isStrikethrough: isStrikethrough != null ? null : s.isStrikethrough,
+            colorValue: (setAdaptiveColor || colorValue != null)
+                ? null
+                : s.colorValue,
+            highlightColorValue: (clearHighlight || highlightColorValue != null)
+                ? null
+                : s.highlightColorValue,
+            fontSize: fontSize != null ? null : s.fontSize,
+            fontFamily: fontFamily != null ? null : s.fontFamily,
+          ),
+      ];
       updated = updated.copyWith(
-        spans: TextSpanOperations.pruneRedundant(updated.spans, updated),
+        spans: TextSpanOperations.pruneRedundant(clearedSpans, updated),
       );
     }
     return needsAutoGrow ? _maybeAutoGrow(updated, page) : updated;
@@ -200,8 +275,8 @@ abstract final class TextFloatingToolbarActions {
     required EditorPageSession? page,
     required TextListKind kind,
   }) {
-    final selection = (binding != null && binding.objectId == obj.id)
-        ? binding.controller.selection
+    final selection = _isLiveBinding(obj, binding)
+        ? binding!.controller.selection
         : const TextSelection.collapsed(offset: -1);
     final result = TextBoxSmartLists.toggleListOnSelection(
       text: obj.text,
@@ -213,8 +288,8 @@ abstract final class TextFloatingToolbarActions {
       obj.copyWith(text: result.text, spans: result.spans),
       page,
     );
-    if (binding != null && binding.objectId == obj.id) {
-      binding.controller.applyProgrammaticEdit(
+    if (_isLiveBinding(obj, binding)) {
+      binding!.controller.applyProgrammaticEdit(
         updatedModel: updated,
         nextSelection: result.selection,
       );
@@ -229,8 +304,8 @@ abstract final class TextFloatingToolbarActions {
     required EditorPageSession? page,
     required bool increase,
   }) {
-    final selection = (binding != null && binding.objectId == obj.id)
-        ? binding.controller.selection
+    final selection = _isLiveBinding(obj, binding)
+        ? binding!.controller.selection
         : const TextSelection.collapsed(offset: -1);
     final result = TextBoxSmartLists.adjustIndentOnSelection(
       text: obj.text,
@@ -242,8 +317,8 @@ abstract final class TextFloatingToolbarActions {
       obj.copyWith(text: result.text, spans: result.spans),
       page,
     );
-    if (binding != null && binding.objectId == obj.id) {
-      binding.controller.applyProgrammaticEdit(
+    if (_isLiveBinding(obj, binding)) {
+      binding!.controller.applyProgrammaticEdit(
         updatedModel: updated,
         nextSelection: result.selection,
       );
@@ -256,20 +331,7 @@ abstract final class TextFloatingToolbarActions {
   static Future<void> copy({
     required TextPageObject obj,
     required ActiveTextEditingBinding? binding,
-  }) async {
-    final range = _activeRangeSelection(obj, binding);
-    final start = range?.start ?? 0;
-    final end = range?.end ?? obj.text.length;
-    if (end <= start) return;
-    final slice = obj.text.substring(start, end);
-    TextBoxRichClipboard.record(
-      plainText: slice,
-      sourceSpans: obj.spans,
-      selectionStart: start,
-      selectionEnd: end,
-    );
-    await Clipboard.setData(ClipboardData(text: slice));
-  }
+  }) => TextFloatingToolbarClipboard.copy(obj: obj, binding: binding);
 
   /// Cuts the active selection (or whole text if collapsed) and returns the
   /// updated [TextPageObject].
@@ -277,34 +339,8 @@ abstract final class TextFloatingToolbarActions {
     required TextPageObject obj,
     required ActiveTextEditingBinding? binding,
     required EditorPageSession? page,
-  }) async {
-    final range = _activeRangeSelection(obj, binding);
-    final start = range?.start ?? 0;
-    final end = range?.end ?? obj.text.length;
-    if (end <= start) return null;
-
-    await copy(obj: obj, binding: binding);
-    final nextText = obj.text.substring(0, start) + obj.text.substring(end);
-    final nextSpans = TextSpanOperations.applyRangeReplacements(
-      obj.spans,
-      edits: <TextRangeReplacement>[
-        TextRangeReplacement(start: start, end: end, replacementLength: 0),
-      ],
-      oldTextLength: obj.text.length,
-      newTextLength: nextText.length,
-    );
-    final updated = _maybeAutoGrow(
-      obj.copyWith(text: nextText, spans: nextSpans),
-      page,
-    );
-    if (binding != null && binding.objectId == obj.id) {
-      binding.controller.applyProgrammaticEdit(
-        updatedModel: updated,
-        nextSelection: TextSelection.collapsed(offset: start),
-      );
-    }
-    return updated;
-  }
+  }) =>
+      TextFloatingToolbarClipboard.cut(obj: obj, binding: binding, page: page);
 
   /// Pastes clipboard text at the active caret/selection, preserving spans
   /// from [TextBoxRichClipboard] unless [plainTextOnly] is `true`.
@@ -313,61 +349,10 @@ abstract final class TextFloatingToolbarActions {
     required ActiveTextEditingBinding? binding,
     required EditorPageSession? page,
     required bool plainTextOnly,
-  }) async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final pasted = data?.text;
-    if (pasted == null || pasted.isEmpty) return null;
-
-    final int start;
-    final int end;
-    if (binding != null &&
-        binding.objectId == obj.id &&
-        binding.controller.selection.isValid) {
-      final sel = binding.controller.selection;
-      start = math.min(sel.start, sel.end).clamp(0, obj.text.length);
-      end = math.max(sel.start, sel.end).clamp(0, obj.text.length);
-    } else {
-      start = obj.text.length;
-      end = obj.text.length;
-    }
-
-    final nextText =
-        obj.text.substring(0, start) + pasted + obj.text.substring(end);
-    var nextSpans = TextSpanOperations.applyRangeReplacements(
-      obj.spans,
-      edits: <TextRangeReplacement>[
-        TextRangeReplacement(
-          start: start,
-          end: end,
-          replacementLength: pasted.length,
-        ),
-      ],
-      oldTextLength: obj.text.length,
-      newTextLength: nextText.length,
-    );
-    if (!plainTextOnly) {
-      final copiedSpans = TextBoxRichClipboard.spansForPlainText(pasted);
-      if (copiedSpans.isNotEmpty) {
-        nextSpans = TextSpanOperations.normalize(<TextStyleSpan>[
-          ...nextSpans,
-          for (final s in copiedSpans)
-            s.copyWith(start: s.start + start, end: s.end + start),
-        ], nextText.length);
-      }
-    }
-    final updated = _maybeAutoGrow(
-      obj.copyWith(
-        text: nextText,
-        spans: TextSpanOperations.pruneRedundant(nextSpans, obj),
-      ),
-      page,
-    );
-    if (binding != null && binding.objectId == obj.id) {
-      binding.controller.applyProgrammaticEdit(
-        updatedModel: updated,
-        nextSelection: TextSelection.collapsed(offset: start + pasted.length),
-      );
-    }
-    return updated;
-  }
+  }) => TextFloatingToolbarClipboard.paste(
+    obj: obj,
+    binding: binding,
+    page: page,
+    plainTextOnly: plainTextOnly,
+  );
 }

@@ -9,6 +9,7 @@ import '../../../../core/logging/local_log_service.dart';
 import '../../../library/data/library_repository.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
+import 'notebook_unhydrated_merge_helper.dart';
 
 /// Discrete background autosave status exposed without rebuilding the canvas.
 enum NotebookSaveStatus {
@@ -71,6 +72,7 @@ final class NotebookAutosaveCoordinator {
   bool get isPersistent => notebookId != null && repository != null;
   bool get isSaving => _isSaving;
   String? get lastSaveError => _lastSaveError;
+  Future<void> get pendingSaveChain => _saveChain;
   bool get hasDirtyPages =>
       _dirtyInkPageIds.isNotEmpty || _dirtySidecarPageIds.isNotEmpty;
 
@@ -212,23 +214,8 @@ final class NotebookAutosaveCoordinator {
     return flushPendingSaves();
   }
 
-  // `PageInkDocument.strokes` is already an immutable unmodifiable snapshot
-  // replaced atomically on every document mutation, so holding the reference
-  // is an O(1) snapshot safe across concurrent edits.
-  static List<Stroke> _snapshotStrokes(EditorPageSession page) =>
-      page.canvasController.document.strokes;
-
-  static PageSidecarData _snapshotSidecar(EditorPageSession page) {
-    final raw = page.toSidecarData();
-    return PageSidecarData(
-      objects: List<PageObject>.unmodifiable(raw.objects),
-      rotationQuarterTurns: raw.rotationQuarterTurns,
-      isBookmarked: raw.isBookmarked,
-      outlineTitle: raw.outlineTitle,
-      isConflictCopy: raw.isConflictCopy,
-      conflictSourcePageIndex: raw.conflictSourcePageIndex,
-    );
-  }
+  static PageSidecarData _snapshotSidecar(EditorPageSession page) =>
+      NotebookUnhydratedMergeHelper.snapshotSidecar(page);
 
   int _nextGeneration(Map<String, int> generations, String pageId) {
     final next = (generations[pageId] ?? 0) + 1;
@@ -266,39 +253,36 @@ final class NotebookAutosaveCoordinator {
     final repo = repository!;
     final nbId = notebookId!;
     final pages = _getPages();
+    final snapshotPageIndex = pages.isNotEmpty ? _getCurrentPageIndex() : null;
 
     // Snapshot already-hydrated pages immediately with immutable copies;
-    // record unhydrated dirty page IDs so we hydrate-then-merge before saving.
+    // capture unhydrated dirty page snapshots so dispose() can still merge on
+    // disk even after `_state.pages` is cleared.
     final inkSnapshots = <String, ({int generation, List<Stroke> strokes})>{};
     final sidecarSnapshots =
         <String, ({int generation, PageSidecarData data})>{};
-    final unhydratedDirtyIds = <String>{};
-    final unhydratedInkGenerations = <String, int>{};
-    final unhydratedSidecarGenerations = <String, int>{};
+    final unhydratedSnapshots = <String, UnhydratedDirtyPageSnapshot>{};
     for (final page in pages) {
       final isDirtyInk = pendingInkIds.contains(page.id);
       final isDirtySidecar = pendingSidecarIds.contains(page.id);
       if (!isDirtyInk && !isDirtySidecar) continue;
       if (!page.isHydrated) {
-        unhydratedDirtyIds.add(page.id);
-        if (isDirtyInk) {
-          unhydratedInkGenerations[page.id] = _nextGeneration(
-            _latestEnqueuedInkGeneration,
-            page.id,
-          );
-        }
-        if (isDirtySidecar) {
-          unhydratedSidecarGenerations[page.id] = _nextGeneration(
-            _latestEnqueuedSidecarGeneration,
-            page.id,
-          );
-        }
+        unhydratedSnapshots[page.id] = UnhydratedDirtyPageSnapshot.capture(
+          page: page,
+          notebookId: nbId,
+          inkGeneration: isDirtyInk
+              ? _nextGeneration(_latestEnqueuedInkGeneration, page.id)
+              : null,
+          sidecarGeneration: isDirtySidecar
+              ? _nextGeneration(_latestEnqueuedSidecarGeneration, page.id)
+              : null,
+        );
         continue;
       }
       if (isDirtyInk && !page.isInkWriteProtected) {
         inkSnapshots[page.id] = (
           generation: _nextGeneration(_latestEnqueuedInkGeneration, page.id),
-          strokes: _snapshotStrokes(page),
+          strokes: page.canvasController.document.strokes,
         );
       } else if (isDirtyInk && page.isInkWriteProtected) {
         LocalLogService.instance.log(
@@ -321,7 +305,7 @@ final class NotebookAutosaveCoordinator {
 
     if (inkSnapshots.isEmpty &&
         sidecarSnapshots.isEmpty &&
-        unhydratedDirtyIds.isEmpty) {
+        unhydratedSnapshots.isEmpty) {
       persistLastOpenedPageIndexIfChanged();
       if (_pendingSaveBatches == 0 &&
           !_isDisposed() &&
@@ -341,48 +325,57 @@ final class NotebookAutosaveCoordinator {
       _setSaveStatus(NotebookSaveStatus.saving);
       var hadFailure = false;
       try {
-        for (final id in unhydratedDirtyIds) {
-          if (_isDisposed()) break;
-          final currentPages = _getPages();
-          final idx = currentPages.indexWhere((pg) => pg.id == id);
-          if (idx == -1) continue;
+        for (final entry in unhydratedSnapshots.entries) {
+          final id = entry.key;
+          final snap = entry.value;
           try {
+            if (_isDisposed()) {
+              await NotebookUnhydratedMergeHelper.mergeWithDiskIntoSnapshots(
+                repository: repo,
+                notebookId: nbId,
+                snapshot: snap,
+                inkSnapshots: inkSnapshots,
+                sidecarSnapshots: sidecarSnapshots,
+              );
+              continue;
+            }
+            final idx = _getPages().indexWhere((pg) => pg.id == id);
+            if (idx == -1) continue;
             await _ensurePageLoaded(idx);
-            if (_isDisposed()) break;
+            if (_isDisposed()) {
+              await NotebookUnhydratedMergeHelper.mergeWithDiskIntoSnapshots(
+                repository: repo,
+                notebookId: nbId,
+                snapshot: snap,
+                inkSnapshots: inkSnapshots,
+                sidecarSnapshots: sidecarSnapshots,
+              );
+              continue;
+            }
             final refreshedPages = _getPages();
             final refreshedIdx = refreshedPages.indexWhere((pg) => pg.id == id);
             if (refreshedIdx == -1) continue;
             final page = refreshedPages[refreshedIdx];
-            final inkGen = unhydratedInkGenerations[id];
-            if (inkGen != null && !page.isInkWriteProtected) {
+            if (snap.inkGeneration != null && !page.isInkWriteProtected) {
               inkSnapshots[id] = (
-                generation: inkGen,
-                strokes: _snapshotStrokes(page),
-              );
-            } else if (inkGen != null && page.isInkWriteProtected) {
-              LocalLogService.instance.log(
-                'Skipped post-hydration ink autosave for write-protected page '
-                '$id to preserve newer or oversized on-disk .ink payload.',
-                level: LogLevel.warn,
-                source: 'NotebookAutosaveCoordinator',
+                generation: snap.inkGeneration!,
+                strokes: page.canvasController.document.strokes,
               );
             }
-            final sidecarGen = unhydratedSidecarGenerations[id];
-            if (sidecarGen != null) {
+            if (snap.sidecarGeneration != null) {
               sidecarSnapshots[id] = (
-                generation: sidecarGen,
+                generation: snap.sidecarGeneration!,
                 data: _snapshotSidecar(page),
               );
             }
           } catch (e) {
-            final inkGen = unhydratedInkGenerations[id];
-            if (inkGen != null &&
-                (_latestEnqueuedInkGeneration[id] ?? 0) == inkGen) {
+            if (snap.inkGeneration != null &&
+                (_latestEnqueuedInkGeneration[id] ?? 0) == snap.inkGeneration) {
               _dirtyInkPageIds.add(id);
             }
-            final sidecarGen = unhydratedSidecarGenerations[id];
-            if (sidecarGen != null &&
-                (_latestEnqueuedSidecarGeneration[id] ?? 0) == sidecarGen) {
+            if (snap.sidecarGeneration != null &&
+                (_latestEnqueuedSidecarGeneration[id] ?? 0) ==
+                    snap.sidecarGeneration) {
               _dirtySidecarPageIds.add(id);
             }
             hadFailure = true;
@@ -448,8 +441,10 @@ final class NotebookAutosaveCoordinator {
             );
           }
         }
-        if (!_isDisposed() && _getCurrentPageIndex() != _lastSavedPageIndex) {
-          final targetIndex = _getCurrentPageIndex();
+        final targetIndex = !_isDisposed()
+            ? (_getPages().isNotEmpty ? _getCurrentPageIndex() : null)
+            : snapshotPageIndex;
+        if (targetIndex != null && targetIndex != _lastSavedPageIndex) {
           try {
             await repo.storage.saveLastOpenedPageIndex(nbId, targetIndex);
             _lastSavedPageIndex = targetIndex;

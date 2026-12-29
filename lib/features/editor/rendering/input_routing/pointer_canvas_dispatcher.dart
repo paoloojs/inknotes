@@ -198,6 +198,7 @@ final class PointerCanvasDispatcher {
     required EditorToolState effectiveToolState,
     required double zoom,
   }) {
+    if (_handoff.isActive) return;
     _handoff.start(
       event: event,
       surface: surface,

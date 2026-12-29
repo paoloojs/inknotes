@@ -85,10 +85,12 @@ final class CanvasHoverCursorController {
       _clearEraserHoverOnly();
       clearToolHover();
       if (_hoveredPolylinePage != null && _hoveredPolylinePage != page) {
-        _hoveredPolylinePage!.canvasController.polylineDraft.updateHover(null);
+        _clearPolylineHoverOnly();
       }
       _hoveredPolylinePage = page;
-      page.canvasController.polylineDraft.updateHover(pagePos);
+      if (!page.canvasController.isDisposed) {
+        page.canvasController.polylineDraft.updateHover(pagePos);
+      }
       return;
     }
 
@@ -100,14 +102,16 @@ final class CanvasHoverCursorController {
     if (showEraserHover) {
       clearToolHover();
       if (_hoveredEraserPage != null && _hoveredEraserPage != page) {
-        _hoveredEraserPage!.canvasController.clearEraserHover();
+        _clearEraserHoverOnly();
       }
       _hoveredEraserPage = page;
-      page.canvasController.updateEraserHover(
-        pagePos,
-        radius: effectiveToolState.eraserRadius,
-        mode: effectiveToolState.eraserMode,
-      );
+      if (!page.canvasController.isDisposed) {
+        page.canvasController.updateEraserHover(
+          pagePos,
+          radius: effectiveToolState.eraserRadius,
+          mode: effectiveToolState.eraserMode,
+        );
+      }
       return;
     }
 
@@ -167,13 +171,17 @@ final class CanvasHoverCursorController {
     final prev = _hoveredEraserPage;
     if (prev == null) return;
     _hoveredEraserPage = null;
-    prev.canvasController.clearEraserHover();
+    if (!prev.canvasController.isDisposed) {
+      prev.canvasController.clearEraserHover();
+    }
   }
 
   void _clearPolylineHoverOnly() {
     final prev = _hoveredPolylinePage;
     if (prev == null) return;
     _hoveredPolylinePage = null;
-    prev.canvasController.polylineDraft.updateHover(null);
+    if (!prev.canvasController.isDisposed) {
+      prev.canvasController.polylineDraft.updateHover(null);
+    }
   }
 }

@@ -275,6 +275,9 @@ final class NotebookEditorController extends ChangeNotifier {
 
   Future<void> flushPendingSaves() => _autosave.flushPendingSaves();
 
+  @visibleForTesting
+  Future<void> get pendingSaveChainForTesting => _autosave.pendingSaveChain;
+
   Future<void> retryPendingSaves() => _autosave.retryPendingSaves();
 
   void _handlePageCorrupted(PageCorruptionNotice notice) {

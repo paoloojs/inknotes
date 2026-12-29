@@ -78,6 +78,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
   TextEditingController? _textController;
   FocusNode? _focusNode;
   late final PageObjectPointerTracker _pointerTracker;
+  bool _pendingStickySync = false;
 
   bool get _supportsTextEditing =>
       !widget.object.isLocked &&
@@ -112,12 +113,6 @@ class _PageObjectItemState extends State<PageObjectItem> {
   @override
   void didUpdateWidget(covariant PageObjectItem oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.object.id != widget.object.id ||
-        (!oldWidget.object.isLocked && widget.object.isLocked)) {
-      _pointerTracker.cancelActiveTracking();
-    }
-    _syncTextController();
-    _syncActiveTextBinding();
     final wasEditing =
         !oldWidget.object.isLocked &&
         (oldWidget.object is TextPageObject ||
@@ -125,6 +120,16 @@ class _PageObjectItemState extends State<PageObjectItem> {
         oldWidget.isSelected &&
         oldWidget.isTextEditing &&
         !oldWidget.isThumbnail;
+    final oldDedicatedDrag = wasEditing && oldWidget.interactive;
+    final newDedicatedDrag = _isActivelyEditingText && widget.interactive;
+    if (oldWidget.object.id != widget.object.id ||
+        (!oldWidget.object.isLocked && widget.object.isLocked) ||
+        (oldWidget.interactive && !widget.interactive) ||
+        oldDedicatedDrag != newDedicatedDrag) {
+      _pointerTracker.cancelActiveTracking();
+    }
+    _syncTextController();
+    _syncActiveTextBinding();
     if (!wasEditing && _isActivelyEditingText) {
       _requestTextFocusPostFrame();
     } else if (wasEditing && !_isActivelyEditingText) {
@@ -250,12 +255,35 @@ class _PageObjectItemState extends State<PageObjectItem> {
       if (existing == null || existing is RichTextEditingController) {
         existing?.dispose();
         _textController = TextEditingController(text: obj.text);
-      } else if (existing.text != obj.text) {
-        final sel = existing.selection;
-        existing.text = obj.text;
-        if (sel.baseOffset >= 0 && sel.baseOffset <= obj.text.length) {
-          existing.selection = sel;
-        }
+      } else if (existing.text != obj.text && !_pendingStickySync) {
+        _pendingStickySync = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _pendingStickySync = false;
+          if (!mounted) return;
+          final currentObj = widget.object;
+          final ctrl = _textController;
+          if (currentObj is! StickyNotePageObject ||
+              ctrl == null ||
+              ctrl is RichTextEditingController ||
+              ctrl.text == currentObj.text) {
+            return;
+          }
+          final targetText = currentObj.text;
+          final sel = ctrl.selection;
+          final nextSel = sel.isValid
+              ? TextSelection(
+                  baseOffset: RichTextEditingController.clampUtf16Offset(
+                    targetText,
+                    sel.baseOffset,
+                  ),
+                  extentOffset: RichTextEditingController.clampUtf16Offset(
+                    targetText,
+                    sel.extentOffset,
+                  ),
+                )
+              : TextSelection.collapsed(offset: targetText.length);
+          ctrl.value = TextEditingValue(text: targetText, selection: nextSel);
+        });
       }
     } else {
       _textController?.dispose();
@@ -267,6 +295,7 @@ class _PageObjectItemState extends State<PageObjectItem> {
 
   @override
   void dispose() {
+    _pointerTracker.cancelActiveTracking();
     final notifier = widget.activeTextBindingNotifier;
     if (notifier != null && notifier.value?.objectId == widget.object.id) {
       final objId = widget.object.id;

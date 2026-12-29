@@ -1144,32 +1144,34 @@ void main() {
           expect(page0.objects, isEmpty);
           expect(cc0.hasLassoSelection, isFalse);
 
-          // Target page gains them at exact converted coordinates & activates selection.
+          // Target page gains them at exact converted coordinates with fresh
+          // UUIDs & activates selection.
           expect(cc1.document.strokeCount, equals(1));
           expect(page1.objects.length, equals(2));
           expect(cc1.hasLassoSelection, isTrue);
-          expect(
-            cc1.advancedLassoSelection.strokeIds,
-            equals(<String>['xp_s1']),
-          );
-          expect(
-            cc1.advancedLassoSelection.objectIds.toSet(),
-            equals(<String>{'xp_shape', 'xp_text'}),
-          );
+          expect(cc1.advancedLassoSelection.strokeIds.length, equals(1));
+          final p1StrokeId = cc1.advancedLassoSelection.strokeIds.single;
+          expect(p1StrokeId, isNot(equals('xp_s1')));
 
-          final movedStroke = cc1.document.strokeById('xp_s1')!;
+          final movedStroke = cc1.document.strokeById(p1StrokeId)!;
           expect(movedStroke.points.first.x, closeTo(120.0, 1e-3));
           expect(movedStroke.points.first.y, closeTo(100.0, 1e-3));
           expect(movedStroke.points.last.x, closeTo(200.0, 1e-3));
           expect(movedStroke.points.last.y, closeTo(140.0, 1e-3));
 
-          final movedShape = page1.objectById('xp_shape')! as ShapePageObject;
+          final movedShape = page1.objects.whereType<ShapePageObject>().single;
+          expect(movedShape.id, isNot(equals('xp_shape')));
           expect(movedShape.x, closeTo(130.0, 1e-3));
           expect(movedShape.y, closeTo(150.0, 1e-3));
 
-          final movedText = page1.objectById('xp_text')! as TextPageObject;
+          final movedText = page1.objects.whereType<TextPageObject>().single;
+          expect(movedText.id, isNot(equals('xp_text')));
           expect(movedText.x, closeTo(220.0, 1e-3));
           expect(movedText.y, closeTo(150.0, 1e-3));
+          expect(
+            cc1.advancedLassoSelection.objectIds.toSet(),
+            equals(<String>{movedShape.id, movedText.id}),
+          );
 
           // Active page switches smoothly WITHOUT bumping navigationRevision.
           expect(notebook.currentPageIndex, equals(1));
@@ -1194,11 +1196,12 @@ void main() {
           expect(page1.objects, isEmpty);
           expect(cc0.document.strokeCount, equals(1));
           expect(page0.objects.length, equals(2));
-          expect(
-            cc0.document.strokeById('xp_s1')!.points.first.y,
-            closeTo(500.0, 1e-3),
-          );
-          expect(page0.objectById('xp_shape')!.y, closeTo(550.0, 1e-3));
+          final backStroke = cc0.document.strokes.single;
+          expect(backStroke.id, isNot(equals(p1StrokeId)));
+          expect(backStroke.points.first.y, closeTo(500.0, 1e-3));
+          final backShape = page0.objects.whereType<ShapePageObject>().single;
+          expect(backShape.id, isNot(equals(movedShape.id)));
+          expect(backShape.y, closeTo(550.0, 1e-3));
 
           // Clean Undo/Redo on Page 0 (reverts transfer-in, then restores).
           cc0.undo();
@@ -1217,7 +1220,7 @@ void main() {
           cc1.undo();
           expect(cc1.document.strokeCount, equals(1));
           expect(page1.objects.length, equals(2));
-          expect(page1.objectById('xp_shape')!.y, closeTo(150.0, 1e-3));
+          expect(page1.objectById(movedShape.id)!.y, closeTo(150.0, 1e-3));
           cc1.undo();
           expect(cc1.document.strokeCount, equals(0));
           expect(page1.objects, isEmpty);
@@ -1313,10 +1316,13 @@ void main() {
 
         expect(cc1.document.strokeCount, equals(1));
         expect(page1.objects.length, equals(1));
-        expect(page1.objectById('lk_unlocked'), isNotNull);
-        expect(page1.objectById('lk_unlocked')!.x, closeTo(110.0, 1e-3));
-        expect(page1.objectById('lk_unlocked')!.y, closeTo(180.0, 1e-3));
-        expect(page1.objectById('lk_locked'), isNull);
+        final transferredShape = page1.objects
+            .whereType<ShapePageObject>()
+            .single;
+        expect(transferredShape.id, isNot(equals('lk_unlocked')));
+        expect(transferredShape.x, closeTo(110.0, 1e-3));
+        expect(transferredShape.y, closeTo(180.0, 1e-3));
+        expect(page1.objects.whereType<StickyNotePageObject>(), isEmpty);
       },
     );
 
@@ -1846,10 +1852,11 @@ void main() {
       // On Page 0 (90° CW), an unrotated shape visually appeared rotated
       // +90° CW, so on unrotated Page 1 its rotationRadians becomes +90°
       // (+pi/2) to preserve the exact visual orientation!
-      expect(
-        page1.objectById('rot_shape')!.rotationRadians,
-        closeTo(math.pi * 0.5, 1e-4),
-      );
+      final transferredShape = page1.objects
+          .whereType<ShapePageObject>()
+          .single;
+      expect(transferredShape.id, isNot(equals('rot_shape')));
+      expect(transferredShape.rotationRadians, closeTo(math.pi * 0.5, 1e-4));
       // Stroke landed cleanly inside Page 1 bounds.
       final sBounds = page1.canvasController.document.strokes.single.bounds;
       expect(sBounds.left, greaterThanOrEqualTo(0.0));

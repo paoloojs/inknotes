@@ -213,6 +213,9 @@ class _CreateInternalLinkDialogState extends State<CreateInternalLinkDialog> {
     }
   }
 
+  bool _isStaleLoad(int gen, String notebookId) =>
+      !mounted || gen != _loadGeneration || _selectedNotebookKey != notebookId;
+
   Future<void> _loadRemotePagesForNotebook(
     String notebookId, {
     String? preferredPageId,
@@ -228,7 +231,7 @@ class _CreateInternalLinkDialogState extends State<CreateInternalLinkDialog> {
     });
     try {
       final records = await repo.getActivePages(notebookId);
-      if (!mounted || gen != _loadGeneration) return;
+      if (_isStaleLoad(gen, notebookId)) return;
       final options = <_TargetPageOption>[
         for (var i = 0; i < records.length; i++)
           _TargetPageOption(pageId: records[i].id, pageIndex: i),
@@ -243,7 +246,7 @@ class _CreateInternalLinkDialogState extends State<CreateInternalLinkDialog> {
         );
       });
     } catch (_) {
-      if (!mounted || gen != _loadGeneration) return;
+      if (_isStaleLoad(gen, notebookId)) return;
       setState(() {
         _loadingPages = false;
         _pageOptions = const <_TargetPageOption>[];
@@ -254,15 +257,15 @@ class _CreateInternalLinkDialogState extends State<CreateInternalLinkDialog> {
 
   void _onNotebookChanged(String? nextKey) {
     if (nextKey == null || nextKey == _selectedNotebookKey) return;
-    setState(() {
-      _selectedNotebookKey = nextKey;
-    });
     if (nextKey == _currentNotebookSentinel) {
+      ++_loadGeneration;
       setState(() {
+        _selectedNotebookKey = nextKey;
         _loadingPages = false;
         _loadCurrentNotebookPages();
       });
     } else {
+      setState(() => _selectedNotebookKey = nextKey);
       unawaited(_loadRemotePagesForNotebook(nextKey));
     }
   }
@@ -330,10 +333,9 @@ class _CreateInternalLinkDialogState extends State<CreateInternalLinkDialog> {
     ];
 
     final effectiveNotebookValue =
-        notebookItems.any((item) => item.value == _selectedNotebookKey)
+        notebookItems.any((i) => i.value == _selectedNotebookKey)
         ? _selectedNotebookKey
         : _currentNotebookSentinel;
-
     final pageItems = <DropdownMenuItem<String>>[
       for (final opt in _pageOptions)
         DropdownMenuItem<String>(
@@ -349,9 +351,7 @@ class _CreateInternalLinkDialogState extends State<CreateInternalLinkDialog> {
           ),
         ),
     ];
-
-    final effectivePageValue =
-        pageItems.any((item) => item.value == _selectedPageId)
+    final effectivePageValue = pageItems.any((i) => i.value == _selectedPageId)
         ? _selectedPageId
         : (pageItems.isNotEmpty ? pageItems.first.value : null);
 

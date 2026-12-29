@@ -50,6 +50,8 @@ final class CrossPagePointerHandoff {
     required bool forceEraser,
     required double zoom,
   }) {
+    if (!event.localPosition.isFinite) return;
+    if (_pointerId != null && _pointerId != event.pointer) return;
     final isWhiteboard = surface.isWhiteboard || targetSlot.page.isWhiteboard;
     var policy = CrossPageBorderGeometry.resolvePolicy(
       toolState: effectiveToolState,
@@ -89,8 +91,8 @@ final class CrossPagePointerHandoff {
       kind: event.kind,
     );
 
-    if (page.canvasController.activePointerId == null) {
-      _clearState();
+    if (page.canvasController.activePointerId != event.pointer) {
+      if (_pointerId == null) _clearState();
       return;
     }
 
@@ -117,7 +119,7 @@ final class CrossPagePointerHandoff {
   /// Processes a `PointerMoveEvent`, performing seamless cross-page handoff or
   /// single-page clamping according to the active gesture's policy.
   void update(PointerMoveEvent event, {required InputRoutingSurface surface}) {
-    if (_pointerId != event.pointer) return;
+    if (_pointerId != event.pointer || !event.localPosition.isFinite) return;
 
     final sample = PointerKinematicsSnapshot.fromEvent(
       event,
@@ -186,6 +188,10 @@ final class CrossPagePointerHandoff {
   /// Finalizes the active gesture on `PointerUpEvent`.
   void end(PointerUpEvent event, {required InputRoutingSurface surface}) {
     if (_pointerId != event.pointer) return;
+    if (!event.localPosition.isFinite) {
+      cancel(event.pointer);
+      return;
+    }
 
     final sample = PointerKinematicsSnapshot.fromEvent(
       event,
@@ -380,7 +386,7 @@ final class CrossPagePointerHandoff {
       zoom: _zoom,
       kind: _kind,
     );
-    if (cc.activePointerId == null) return;
+    if (cc.activePointerId != pointerId) return;
 
     _activeSlot = slot;
     _lastVisitedSlot = slot;

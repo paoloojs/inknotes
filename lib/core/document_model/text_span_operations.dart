@@ -149,9 +149,7 @@ abstract final class TextSpanOperations {
         output.add(span);
         continue;
       }
-      if (span.start < s) {
-        output.add(span.copyWith(end: s));
-      }
+      if (span.start < s) output.add(span.copyWith(end: s));
       final overlapStart = math.max(span.start, s);
       final overlapEnd = math.min(span.end, e);
       if (cursor < overlapStart) {
@@ -161,9 +159,7 @@ abstract final class TextSpanOperations {
       final updated = mutate(span, overlapStart, overlapEnd);
       if (updated.hasOverrides) output.add(updated);
       cursor = overlapEnd;
-      if (span.end > e) {
-        output.add(span.copyWith(start: e));
-      }
+      if (span.end > e) output.add(span.copyWith(start: e));
     }
 
     if (cursor < e) {
@@ -194,12 +190,22 @@ abstract final class TextSpanOperations {
         oldText.codeUnitAt(prefix) == newText.codeUnitAt(prefix)) {
       prefix++;
     }
+    if (prefix > 0 &&
+        (_splitsSurrogate(oldText, prefix) ||
+            _splitsSurrogate(newText, prefix))) {
+      prefix--;
+    }
 
     var suffix = 0;
     while (suffix < (minLen - prefix) &&
         oldText.codeUnitAt(oldLen - 1 - suffix) ==
             newText.codeUnitAt(newLen - 1 - suffix)) {
       suffix++;
+    }
+    if (suffix > 0 &&
+        (_splitsSurrogate(oldText, oldLen - suffix) ||
+            _splitsSurrogate(newText, newLen - suffix))) {
+      suffix--;
     }
 
     final delStart = prefix;
@@ -283,10 +289,10 @@ abstract final class TextSpanOperations {
           continue;
         }
         if (edit.start == edit.end) {
-          // Pure insertion at edit.start: keep characters starting at
-          // edit.start shifted after the inserted prefix.
           if (offset == edit.start) {
-            return offset + shift + edit.replacementLength;
+            return isEnd
+                ? offset + shift
+                : offset + shift + edit.replacementLength;
           }
         } else if (isEnd && offset == edit.start) {
           return offset + shift;
@@ -318,12 +324,9 @@ abstract final class TextSpanOperations {
     var cursor = 0;
 
     ResolvedTextRun buildRun(int start, int end, TextStyleSpan? span) {
-      final int? highlight;
-      if (span?.highlightColorValue == 0) {
-        highlight = null;
-      } else {
-        highlight = span?.highlightColorValue ?? obj.highlightColorValue;
-      }
+      final highlight = span?.highlightColorValue == 0
+          ? null
+          : (span?.highlightColorValue ?? obj.highlightColorValue);
       return ResolvedTextRun(
         start: start,
         end: end,
@@ -343,15 +346,11 @@ abstract final class TextSpanOperations {
     }
 
     for (final span in spans) {
-      if (span.start > cursor) {
-        runs.add(buildRun(cursor, span.start, null));
-      }
+      if (span.start > cursor) runs.add(buildRun(cursor, span.start, null));
       runs.add(buildRun(span.start, span.end, span));
       cursor = span.end;
     }
-    if (cursor < text.length) {
-      runs.add(buildRun(cursor, text.length, null));
-    }
+    if (cursor < text.length) runs.add(buildRun(cursor, text.length, null));
     return runs;
   }
 
@@ -383,24 +382,23 @@ abstract final class TextSpanOperations {
 
     if (s == e) {
       final probe = s > 0 ? s - 1 : 0;
-      for (final run in runs) {
-        if (probe >= run.start && probe < run.end) {
+      for (final r in runs) {
+        if (probe >= r.start && probe < r.end) {
           return EffectiveTextStyle(
-            isBold: run.isBold,
-            isItalic: run.isItalic,
-            isUnderline: run.isUnderline,
-            isStrikethrough: run.isStrikethrough,
-            colorArgb: run.colorArgb,
-            colorFollowsTheme: run.colorFollowsTheme,
-            highlightColorValue: run.highlightColorValue,
-            fontSize: run.fontSize,
-            fontFamily: run.fontFamily,
+            isBold: r.isBold,
+            isItalic: r.isItalic,
+            isUnderline: r.isUnderline,
+            isStrikethrough: r.isStrikethrough,
+            colorArgb: r.colorArgb,
+            colorFollowsTheme: r.colorFollowsTheme,
+            highlightColorValue: r.highlightColorValue,
+            fontSize: r.fontSize,
+            fontFamily: r.fontFamily,
           );
         }
       }
       return base;
     }
-
     final covered = <ResolvedTextRun>[
       for (final r in runs)
         if (r.end > s && r.start < e) r,
@@ -419,6 +417,12 @@ abstract final class TextSpanOperations {
       fontFamily: first.fontFamily,
     );
   }
+
+  static bool _splitsSurrogate(String s, int i) =>
+      i > 0 &&
+      i < s.length &&
+      (s.codeUnitAt(i - 1) & 0xFC00) == 0xD800 &&
+      (s.codeUnitAt(i) & 0xFC00) == 0xDC00;
 
   static final RegExp _checkedChecklistLine = RegExp(r'^([ \t]*)☑ ');
 

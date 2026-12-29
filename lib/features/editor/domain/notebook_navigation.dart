@@ -152,33 +152,38 @@ final class NotebookSearchService {
     final lowerQuery = trimmed.toLowerCase();
     final results = <NotebookSearchResult>[];
     final pages = notebook.pages;
-    final pdfOutlineByPage = <int, List<NotebookOutlineItem>>{};
+    final pdfOutlineByPageId = <String, List<NotebookOutlineItem>>{};
     for (final item in notebook.pdfOutlineItems) {
-      pdfOutlineByPage
-          .putIfAbsent(item.pageIndex, () => <NotebookOutlineItem>[])
-          .add(item);
-    }
-
-    for (var i = 0; i < pages.length; i++) {
-      if (isCancelled?.call() ?? false) {
-        return const <NotebookSearchResult>[];
+      final pid =
+          item.pageId ??
+          (item.pageIndex >= 0 && item.pageIndex < pages.length
+              ? pages[item.pageIndex].id
+              : null);
+      if (pid != null) {
+        pdfOutlineByPageId.putIfAbsent(pid, () => []).add(item);
       }
+    }
+    int liveIndexOf(String pageId) =>
+        notebook.pages.indexWhere((pg) => pg.id == pageId);
+
+    for (final page in pages) {
+      if (isCancelled?.call() ?? false) return const <NotebookSearchResult>[];
       if (results.length >= maxResults) break;
 
-      final page = pages[i];
-      final sidecar = await notebook.readPageSidecarForSearch(i);
-      if (isCancelled?.call() ?? false) {
-        return const <NotebookSearchResult>[];
-      }
+      final readIndex = liveIndexOf(page.id);
+      if (readIndex == -1) continue;
+      final sidecar = await notebook.readPageSidecarForSearch(readIndex);
+      if (isCancelled?.call() ?? false) return const <NotebookSearchResult>[];
+      final resolvedIndex = liveIndexOf(page.id);
+      if (resolvedIndex == -1) continue;
 
-      // 1a. Manual outline title
       final outline = sidecar.outlineTitle;
       final normalizedManualOutline = outline?.trim().toLowerCase();
       if (outline != null && outline.trim().isNotEmpty) {
         _collectMatches(
           sourceText: outline,
           lowerQuery: lowerQuery,
-          pageIndex: i,
+          pageIndex: resolvedIndex,
           pageId: page.id,
           kind: NotebookSearchMatchKind.outlineTitle,
           out: results,
@@ -187,8 +192,7 @@ final class NotebookSearchService {
         );
       }
 
-      // 1b. Embedded PDF outline entries mapped to this page (zero hydration)
-      final pdfOutlineEntries = pdfOutlineByPage[i];
+      final pdfOutlineEntries = pdfOutlineByPageId[page.id];
       if (pdfOutlineEntries != null) {
         for (final entry in pdfOutlineEntries) {
           if (results.length >= maxResults) break;
@@ -201,7 +205,7 @@ final class NotebookSearchService {
           _collectMatches(
             sourceText: title,
             lowerQuery: lowerQuery,
-            pageIndex: i,
+            pageIndex: resolvedIndex,
             pageId: page.id,
             kind: NotebookSearchMatchKind.outlineTitle,
             out: results,
@@ -211,53 +215,28 @@ final class NotebookSearchService {
         }
       }
 
-      // 2. Text boxes, sticky notes, equations & internal links
       for (final obj in sidecar.objects) {
         if (results.length >= maxResults) break;
-        if (obj is TextPageObject && obj.text.trim().isNotEmpty) {
+        final (text, kind) = switch (obj) {
+          TextPageObject o => (o.text, NotebookSearchMatchKind.textBox),
+          StickyNotePageObject o => (
+            o.text,
+            NotebookSearchMatchKind.stickyNote,
+          ),
+          EquationPageObject o => (o.latex, NotebookSearchMatchKind.textBox),
+          InternalLinkPageObject o => (
+            o.label,
+            NotebookSearchMatchKind.textBox,
+          ),
+          _ => ('', null),
+        };
+        if (kind != null && text.trim().isNotEmpty) {
           _collectMatches(
-            sourceText: obj.text,
+            sourceText: text,
             lowerQuery: lowerQuery,
-            pageIndex: i,
+            pageIndex: resolvedIndex,
             pageId: page.id,
-            kind: NotebookSearchMatchKind.textBox,
-            objectId: obj.id,
-            out: results,
-            maxResults: maxResults,
-            maxPerSource: 3,
-          );
-        } else if (obj is StickyNotePageObject && obj.text.trim().isNotEmpty) {
-          _collectMatches(
-            sourceText: obj.text,
-            lowerQuery: lowerQuery,
-            pageIndex: i,
-            pageId: page.id,
-            kind: NotebookSearchMatchKind.stickyNote,
-            objectId: obj.id,
-            out: results,
-            maxResults: maxResults,
-            maxPerSource: 3,
-          );
-        } else if (obj is EquationPageObject && obj.latex.trim().isNotEmpty) {
-          _collectMatches(
-            sourceText: obj.latex,
-            lowerQuery: lowerQuery,
-            pageIndex: i,
-            pageId: page.id,
-            kind: NotebookSearchMatchKind.textBox,
-            objectId: obj.id,
-            out: results,
-            maxResults: maxResults,
-            maxPerSource: 3,
-          );
-        } else if (obj is InternalLinkPageObject &&
-            obj.label.trim().isNotEmpty) {
-          _collectMatches(
-            sourceText: obj.label,
-            lowerQuery: lowerQuery,
-            pageIndex: i,
-            pageId: page.id,
-            kind: NotebookSearchMatchKind.textBox,
+            kind: kind,
             objectId: obj.id,
             out: results,
             maxResults: maxResults,
@@ -266,18 +245,16 @@ final class NotebookSearchService {
         }
       }
 
-      // 3. Embedded PDF page text (async, cached per PDF page)
       if (results.length < maxResults &&
           (page.hasPdf || pdfTextExtractor != null)) {
         final pdfText = await _loadPdfPageText(page);
-        if (isCancelled?.call() ?? false) {
-          return const <NotebookSearchResult>[];
-        }
-        if (pdfText != null && pdfText.isNotEmpty) {
+        if (isCancelled?.call() ?? false) return const <NotebookSearchResult>[];
+        final pdfIdx = liveIndexOf(page.id);
+        if (pdfIdx != -1 && pdfText != null && pdfText.isNotEmpty) {
           _collectMatches(
             sourceText: pdfText,
             lowerQuery: lowerQuery,
-            pageIndex: i,
+            pageIndex: pdfIdx,
             pageId: page.id,
             kind: NotebookSearchMatchKind.pdfText,
             out: results,

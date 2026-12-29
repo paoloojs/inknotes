@@ -67,10 +67,12 @@ final class CanvasNavigationGestureHandler {
           (kPrimaryMouseButton | kMiddleMouseButton | kSecondaryMouseButton)) !=
       0;
 
-  static double wheelZoomFactor(double scrollDeltaDy) =>
-      math.exp(-scrollDeltaDy * 0.0022);
+  static double wheelZoomFactor(double scrollDeltaDy) => scrollDeltaDy.isFinite
+      ? math.exp((-scrollDeltaDy * 0.0022).clamp(-4.0, 4.0))
+      : 1.0;
 
   void beginMousePan(int pointerId, Offset localPosition) {
+    if (!localPosition.isFinite) return;
     scrollAxisLocker.reset();
     _mousePanPointerId = pointerId;
     _lastMousePanPos = localPosition;
@@ -93,6 +95,7 @@ final class CanvasNavigationGestureHandler {
     if (_mousePanPointerId != event.pointer || _lastMousePanPos == null) {
       return false;
     }
+    if (!event.localPosition.isFinite) return true;
     final rawDelta = event.localPosition - _lastMousePanPos!;
     _lastMousePanPos = event.localPosition;
     final delta = scrollAxisLocker.filterDelta(
@@ -157,6 +160,7 @@ final class CanvasNavigationGestureHandler {
     Duration? timeStamp,
     bool beginInteraction = false,
   }) {
+    if (!localPosition.isFinite) return;
     _touchPointers[pointerId] = localPosition;
     _resetPinchBaseline();
     scrollAxisLocker.reset();
@@ -177,13 +181,15 @@ final class CanvasNavigationGestureHandler {
   /// within tap-spawn slop so promoting to pinch-zoom never jumps from stale
   /// `PointerDown` coordinates.
   void syncTouchPointerPosition(int pointerId, Offset localPosition) {
-    if (_touchPointers.containsKey(pointerId)) {
+    if (localPosition.isFinite && _touchPointers.containsKey(pointerId)) {
       _touchPointers[pointerId] = localPosition;
     }
   }
 
   void recordTouchVelocitySample(Duration timeStamp, Offset localPosition) {
-    _touchVelocityTracker?.addPosition(timeStamp, localPosition);
+    if (localPosition.isFinite) {
+      _touchVelocityTracker?.addPosition(timeStamp, localPosition);
+    }
   }
 
   void clearVelocityTracker() {
@@ -252,6 +258,9 @@ final class CanvasNavigationGestureHandler {
     beginTouchInteraction();
     final prevPos = _touchPointers[event.pointer]!;
     final nextPos = event.localPosition;
+    if (!prevPos.isFinite || !nextPos.isFinite) {
+      return (moved: false, zoomed: false);
+    }
 
     if (_touchPointers.length == 1) {
       _touchPointers[event.pointer] = nextPos;
@@ -402,6 +411,7 @@ final class CanvasNavigationGestureHandler {
     required void Function(Offset scrollDelta, bool isShiftPressed) onScroll,
   }) {
     if (event is PointerScrollEvent) {
+      if (!event.localPosition.isFinite || !event.scrollDelta.isFinite) return;
       if (isCtrlPressed && !isZoomLocked) {
         onZoomAround(
           event.localPosition,
@@ -411,6 +421,11 @@ final class CanvasNavigationGestureHandler {
         onScroll(event.scrollDelta, isShiftPressed);
       }
     } else if (event is PointerScaleEvent) {
+      if (!event.localPosition.isFinite ||
+          !event.scale.isFinite ||
+          event.scale <= 0) {
+        return;
+      }
       onZoomAround(event.localPosition, event.scale);
     }
   }

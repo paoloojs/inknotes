@@ -23,7 +23,11 @@ abstract final class ViewportVisibility {
     required double scale,
     double margin = 0.0,
   }) {
-    if (viewportSize.width <= 0 || viewportSize.height <= 0) {
+    if (viewportSize.width <= 0 ||
+        viewportSize.height <= 0 ||
+        !scale.isFinite ||
+        scale <= 0 ||
+        !panOffset.isFinite) {
       return const Rect.fromLTWH(-1000, -1000, 3000, 3000);
     }
     return Rect.fromLTRB(
@@ -173,6 +177,13 @@ final class ViewportCullingTracker {
     bool force = false,
     double bucketPt = ViewportVisibility.cullingBucketPt,
   }) {
+    if (!scale.isFinite ||
+        scale <= 0 ||
+        !panOffset.isFinite ||
+        !bucketPt.isFinite ||
+        bucketPt <= 0) {
+      return false;
+    }
     final bx = (-panOffset.dx / (scale * bucketPt)).floor();
     final by = (-panOffset.dy / (scale * bucketPt)).floor();
     final bs = (scale * 5.0).round();

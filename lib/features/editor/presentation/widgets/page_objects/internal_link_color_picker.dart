@@ -62,9 +62,8 @@ class InternalLinkColorPickerRow extends StatelessWidget {
       context,
       initialArgb: selectedColorArgb,
     );
-    if (picked != null) {
-      onSelectColor(0xFF000000 | (picked & 0x00FFFFFF));
-    }
+    if (!context.mounted || picked == null) return;
+    onSelectColor(0xFF000000 | (picked & 0x00FFFFFF));
   }
 
   @override
@@ -161,7 +160,7 @@ class InternalLinkMiniColorControls extends StatelessWidget {
       context,
       initialArgb: link.colorArgb,
     );
-    if (picked == null) return;
+    if (!context.mounted || picked == null) return;
     onUpdate(link.copyWith(colorArgb: 0xFF000000 | (picked & 0x00FFFFFF)));
   }
 

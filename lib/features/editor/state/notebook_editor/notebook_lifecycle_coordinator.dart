@@ -78,6 +78,12 @@ final class NotebookLifecycleCoordinator {
         onOutlineLoaded: _onNotify,
         passwordStore: _pdfPasswordStore,
       );
+      if (_state.isDisposed) {
+        for (final session in loaded.sessions) {
+          session.dispose();
+        }
+        return;
+      }
       _state.pdfUnlockCancelled = loaded.pdfUnlockCancelled;
       if (loaded.title != null) _state.title = loaded.title!;
       if (loaded.defaultStyle != null) {
@@ -252,19 +258,26 @@ final class NotebookLifecycleCoordinator {
         onOutlineLoaded: _onNotify,
         passwordStore: _pdfPasswordStore,
       );
+      if (_state.isDisposed) {
+        for (final s in importedSessions) {
+          s.dispose();
+        }
+        return 0;
+      }
       if (importedSessions.isEmpty) return 0;
 
       if (_state.pages.isNotEmpty) {
         _state.currentPage.canvasController.clearLassoSelection();
       }
 
+      String? starterIdToPurge;
       final int firstImportedIndex;
       if (_state.pages.length == 1 && _state.pages.first.isUntouchedStarter) {
         final starter = _state.pages.removeAt(0);
         _autosave.detachPageListeners(starter);
         starter.dispose();
         if (_isPersistent) {
-          await _repository!.purgePage(starter.id);
+          starterIdToPurge = starter.id;
         }
         for (final s in importedSessions) {
           _attachPage(s);
@@ -280,17 +293,27 @@ final class NotebookLifecycleCoordinator {
         }
       }
 
-      if (_isPersistent) {
-        await _pdf.persistImportedSessions(
-          repository: _repository!,
-          notebookId: _notebookId!,
-          sessions: importedSessions,
-          firstImportedIndex: firstImportedIndex,
-        );
-      }
-
       _state.currentPageIndex = firstImportedIndex;
       _state.navigationRevision++;
+
+      if (_isPersistent) {
+        final repo = _repository!;
+        final nbId = _notebookId!;
+        await _autosave.enqueue(() async {
+          if (_state.isDisposed) return;
+          if (starterIdToPurge != null) {
+            await repo.purgePage(starterIdToPurge);
+          }
+          await _pdf.persistImportedSessions(
+            repository: repo,
+            notebookId: nbId,
+            sessions: importedSessions,
+            firstImportedIndex: firstImportedIndex,
+          );
+        });
+        if (_state.isDisposed) return 0;
+      }
+
       return importedSessions.length;
     } finally {
       _state.isImportingPdf = false;

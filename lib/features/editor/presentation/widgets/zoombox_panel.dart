@@ -104,7 +104,11 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
     }
   }
 
+  static double _finite(double v, [double fallback = 0.0]) =>
+      v.isFinite ? v : fallback;
+
   void _handlePointerHover(PointerHoverEvent event, Size panelSize) {
+    if (!event.localPosition.isFinite) return;
     final ts = widget.toolState;
     if (ts.readOnlyMode || _activePointerId != null) {
       _clearHover();
@@ -138,6 +142,7 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
   }
 
   void _handlePointerDown(PointerDownEvent event, Size panelSize) {
+    if (!event.localPosition.isFinite) return;
     _clearHover();
     _cancelAutoAdvanceTimer();
     final toolState = widget.toolState;
@@ -168,61 +173,64 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
       event.localPosition,
       panelSize,
     );
-    final scale = _computeScale(panelSize);
-    final forceEraser = kind == PointerDeviceKind.invertedStylus;
-
+    if (!pageOffset.isFinite) return;
+    final rawScale = _computeScale(panelSize);
     _activePointerId = event.pointer;
     _activePointerMode = toolState.activeMode;
-
     widget.page.canvasController.startPointer(
       pointerId: event.pointer,
       pagePos: Vec2(pageOffset.dx, pageOffset.dy),
       pressure: InputRouter.normalizePressure(event),
       hasHardwarePressure: InputRouter.hasHardwarePressure(event),
-      tiltX: event.tilt,
-      tiltY: event.orientation,
+      tiltX: _finite(event.tilt),
+      tiltY: _finite(event.orientation),
       timestampMicros: event.timeStamp.inMicroseconds,
       kind: kind,
       toolState: toolState,
-      forceEraser: forceEraser,
-      zoom: scale,
-      rawPressure: event.pressure,
-      pressureMin: event.pressureMin,
-      pressureMax: event.pressureMax,
+      forceEraser: kind == PointerDeviceKind.invertedStylus,
+      zoom: (rawScale.isFinite && rawScale > 0) ? rawScale : 1.0,
+      rawPressure: event.pressure.isFinite ? event.pressure : null,
+      pressureMin: _finite(event.pressureMin),
+      pressureMax: _finite(event.pressureMax, 1.0),
     );
-
-    if (widget.page.canvasController.activePointerId == null) {
+    if (widget.page.canvasController.activePointerId != event.pointer) {
       _activePointerId = null;
       _activePointerMode = null;
     }
   }
 
   void _handlePointerMove(PointerMoveEvent event, Size panelSize) {
-    if (_activePointerId != event.pointer) return;
+    if (_activePointerId != event.pointer || !event.localPosition.isFinite) {
+      return;
+    }
     final pageOffset = widget.controller.panelToPage(
       event.localPosition,
       panelSize,
     );
+    if (!pageOffset.isFinite) return;
     widget.page.canvasController.updatePointer(
       pointerId: event.pointer,
       pagePos: Vec2(pageOffset.dx, pageOffset.dy),
       pressure: InputRouter.normalizePressure(event),
-      tiltX: event.tilt,
-      tiltY: event.orientation,
+      tiltX: _finite(event.tilt),
+      tiltY: _finite(event.orientation),
       timestampMicros: event.timeStamp.inMicroseconds,
       kind: event.kind,
-      rawPressure: event.pressure,
-      pressureMin: event.pressureMin,
-      pressureMax: event.pressureMax,
+      rawPressure: event.pressure.isFinite ? event.pressure : null,
+      pressureMin: _finite(event.pressureMin),
+      pressureMax: _finite(event.pressureMax, 1.0),
     );
   }
 
   void _handlePointerUp(PointerUpEvent event, Size panelSize) {
     if (_activePointerId != event.pointer) return;
+    if (!event.localPosition.isFinite) {
+      _cancelActivePointer(widget.page);
+      return;
+    }
     final startedMode = _activePointerMode;
     _activePointerId = null;
     _activePointerMode = null;
-
     final pageOffset = widget.controller.panelToPage(
       event.localPosition,
       panelSize,
@@ -231,24 +239,22 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
       pointerId: event.pointer,
       pagePos: Vec2(pageOffset.dx, pageOffset.dy),
       pressure: InputRouter.normalizePressure(event),
-      tiltX: event.tilt,
-      tiltY: event.orientation,
+      tiltX: _finite(event.tilt),
+      tiltY: _finite(event.orientation),
       timestampMicros: event.timeStamp.inMicroseconds,
     );
-
     final style = widget.toolState;
     if (style.eraserAutoDeselect &&
         (startedMode == EditorActiveMode.strokeEraser ||
             style.activeMode == EditorActiveMode.strokeEraser)) {
       widget.onEraseAutoDeselect?.call();
     }
-
     final effectiveMode = startedMode ?? style.activeMode;
-    final isWritingTool =
+    final isWriting =
         effectiveMode.isPenTool ||
         effectiveMode == EditorActiveMode.highlighter;
     if (widget.controller.autoAdvanceEnabled &&
-        isWritingTool &&
+        isWriting &&
         widget.controller.isPointInAutoAdvanceZone(
           event.localPosition,
           panelSize,
@@ -382,18 +388,12 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
                                     ),
                                   ),
                                 ),
-                                child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(right: 8),
-                                    child: Icon(
-                                      Icons.keyboard_double_arrow_right_rounded,
-                                      size: 20,
-                                      color: _accentColor.withValues(
-                                        alpha: 0.45,
-                                      ),
-                                    ),
-                                  ),
+                                alignment: Alignment.centerRight,
+                                padding: const EdgeInsets.only(right: 8),
+                                child: Icon(
+                                  Icons.keyboard_double_arrow_right_rounded,
+                                  size: 20,
+                                  color: _accentColor.withValues(alpha: 0.45),
                                 ),
                               ),
                             ),

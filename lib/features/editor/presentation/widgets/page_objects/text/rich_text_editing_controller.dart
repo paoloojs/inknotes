@@ -26,8 +26,42 @@ final class RichTextEditingController extends TextEditingController {
   TextPageObject _model;
   bool isDarkBackground;
   TextStyleSpan? pendingTypingStyle;
+  bool _isDisposed = false;
+  bool _pendingModelSync = false;
 
   TextPageObject get model => _model;
+  bool get isDisposed => _isDisposed;
+
+  /// Clamps [offset] into `[0, text.length]` and steps back by 1 if it would
+  /// split a UTF-16 surrogate pair.
+  static int clampUtf16Offset(String text, int offset) {
+    var clamped = offset.clamp(0, text.length);
+    if (clamped > 0 &&
+        clamped < text.length &&
+        (text.codeUnitAt(clamped - 1) & 0xFC00) == 0xD800 &&
+        (text.codeUnitAt(clamped) & 0xFC00) == 0xDC00) {
+      clamped--;
+    }
+    return clamped;
+  }
+
+  /// Updates [pendingTypingStyle] and notifies toolbar listeners without
+  /// pushing an Undo command.
+  void setPendingTypingStyle(TextStyleSpan? style) {
+    if (_isDisposed) return;
+    pendingTypingStyle = style;
+    notifyListeners();
+  }
+
+  @override
+  set value(TextEditingValue newValue) {
+    if (pendingTypingStyle != null &&
+        newValue.text == super.value.text &&
+        newValue.selection != super.value.selection) {
+      pendingTypingStyle = null;
+    }
+    super.value = newValue;
+  }
 
   /// Resolved BiDi text direction for the live text currently in this
   /// controller.
@@ -44,30 +78,25 @@ final class RichTextEditingController extends TextEditingController {
     _model = nextModel;
     this.isDarkBackground = isDarkBackground;
 
-    if (textChanged) {
-      final clampedBase = selection.baseOffset.clamp(0, nextModel.text.length);
-      final clampedExtent = selection.extentOffset.clamp(
-        0,
-        nextModel.text.length,
-      );
-      final nextValue = TextEditingValue(
-        text: nextModel.text,
-        selection: selection.isValid
-            ? TextSelection(
-                baseOffset: clampedBase,
-                extentOffset: clampedExtent,
-              )
-            : TextSelection.collapsed(offset: nextModel.text.length),
-      );
+    if (textChanged && !_pendingModelSync) {
+      _pendingModelSync = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_isDisposed && text != _model.text) {
-          value = nextValue;
-        }
+        _pendingModelSync = false;
+        if (_isDisposed || text == _model.text) return;
+        final targetText = _model.text;
+        final nextSelection = selection.isValid
+            ? TextSelection(
+                baseOffset: clampUtf16Offset(targetText, selection.baseOffset),
+                extentOffset: clampUtf16Offset(
+                  targetText,
+                  selection.extentOffset,
+                ),
+              )
+            : TextSelection.collapsed(offset: targetText.length);
+        value = TextEditingValue(text: targetText, selection: nextSelection);
       });
     }
   }
-
-  bool _isDisposed = false;
 
   @override
   void dispose() {
@@ -89,9 +118,9 @@ final class RichTextEditingController extends TextEditingController {
       spans: currentModel.spans,
     );
     if (smartList != null) {
-      final updated = currentModel.copyWith(
-        text: smartList.text,
-        spans: TextSpanOperations.pruneRedundant(smartList.spans, currentModel),
+      final withText = currentModel.copyWith(text: smartList.text);
+      final updated = withText.copyWith(
+        spans: TextSpanOperations.pruneRedundant(smartList.spans, withText),
       );
       _model = updated;
       pendingTypingStyle = null;
@@ -108,9 +137,9 @@ final class RichTextEditingController extends TextEditingController {
       newText: newText,
       typingStyle: pendingTypingStyle,
     );
-    final updated = currentModel.copyWith(
-      text: newText,
-      spans: TextSpanOperations.pruneRedundant(adjustedSpans, currentModel),
+    final withText = currentModel.copyWith(text: newText);
+    final updated = withText.copyWith(
+      spans: TextSpanOperations.pruneRedundant(adjustedSpans, withText),
     );
     _model = updated;
     pendingTypingStyle = null;
@@ -123,9 +152,20 @@ final class RichTextEditingController extends TextEditingController {
     required TextPageObject updatedModel,
     required TextSelection nextSelection,
   }) {
+    if (_isDisposed) return;
     _model = updatedModel;
     pendingTypingStyle = null;
-    value = TextEditingValue(text: updatedModel.text, selection: nextSelection);
+    final targetText = updatedModel.text;
+    final safeSelection = nextSelection.isValid
+        ? TextSelection(
+            baseOffset: clampUtf16Offset(targetText, nextSelection.baseOffset),
+            extentOffset: clampUtf16Offset(
+              targetText,
+              nextSelection.extentOffset,
+            ),
+          )
+        : TextSelection.collapsed(offset: targetText.length);
+    value = TextEditingValue(text: targetText, selection: safeSelection);
   }
 
   @override
@@ -145,11 +185,68 @@ final class RichTextEditingController extends TextEditingController {
               typingStyle: pendingTypingStyle,
             ),
           );
-    return TextBoxRichStyleHelper.buildRichTextSpan(
+    final richSpan = TextBoxRichStyleHelper.buildRichTextSpan(
       effectiveModel,
       isDarkBackground: isDarkBackground,
       baseStyleOverride: style,
     );
+    final composing = value.composing;
+    if (!withComposing ||
+        !composing.isValid ||
+        composing.isCollapsed ||
+        composing.start < 0 ||
+        composing.end > text.length) {
+      return richSpan;
+    }
+    return _applyComposingUnderline(richSpan, composing);
+  }
+
+  static TextSpan _applyComposingUnderline(
+    TextSpan richSpan,
+    TextRange composing,
+  ) {
+    final children = richSpan.children;
+    if (children == null || children.isEmpty) return richSpan;
+    final out = <InlineSpan>[];
+    var cursor = 0;
+    for (final child in children) {
+      if (child is! TextSpan || child.text == null) {
+        out.add(child);
+        continue;
+      }
+      final t = child.text!;
+      final segStart = cursor;
+      final segEnd = cursor + t.length;
+      cursor = segEnd;
+      if (segEnd <= composing.start || segStart >= composing.end) {
+        out.add(child);
+        continue;
+      }
+      final ovStart = math.max(segStart, composing.start) - segStart;
+      final ovEnd = math.min(segEnd, composing.end) - segStart;
+      if (ovStart > 0) {
+        out.add(TextSpan(text: t.substring(0, ovStart), style: child.style));
+      }
+      final baseDeco = child.style?.decoration;
+      final underlined = baseDeco == null || baseDeco == TextDecoration.none
+          ? TextDecoration.underline
+          : TextDecoration.combine(<TextDecoration>[
+              baseDeco,
+              TextDecoration.underline,
+            ]);
+      out.add(
+        TextSpan(
+          text: t.substring(ovStart, ovEnd),
+          style: (child.style ?? const TextStyle()).copyWith(
+            decoration: underlined,
+          ),
+        ),
+      );
+      if (ovEnd < t.length) {
+        out.add(TextSpan(text: t.substring(ovEnd), style: child.style));
+      }
+    }
+    return TextSpan(style: richSpan.style, children: out);
   }
 }
 

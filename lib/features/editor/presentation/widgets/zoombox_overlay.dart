@@ -54,19 +54,43 @@ class _ZoomboxOverlayState extends State<ZoomboxOverlay> {
     return box.globalToLocal(globalPosition);
   }
 
+  void _clearDragState() {
+    _activePointerId = null;
+    _dragKind = null;
+    _lastPagePos = null;
+  }
+
+  @override
+  void didUpdateWidget(covariant ZoomboxOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      _clearDragState();
+    }
+  }
+
+  @override
+  void dispose() {
+    _clearDragState();
+    super.dispose();
+  }
+
   void _onHandlePointerDown(
     PointerDownEvent event,
     _ZoomboxOverlayDragKind kind,
   ) {
-    if (!_isAllowedPointer(event)) return;
-    widget.onClaimPointer?.call(event.pointer);
+    if (!widget.controller.isEnabled || !_isAllowedPointer(event)) return;
     if (_activePointerId != null && _activePointerId != event.pointer) return;
+    widget.onClaimPointer?.call(event.pointer);
     _activePointerId = event.pointer;
     _dragKind = kind;
     _lastPagePos = _globalToPage(event.position);
   }
 
   void _onHandlePointerMove(PointerMoveEvent event) {
+    if (!widget.controller.isEnabled) {
+      _clearDragState();
+      return;
+    }
     if (_activePointerId != event.pointer || _dragKind == null) return;
     final current = _globalToPage(event.position);
     final prev = _lastPagePos;
@@ -84,9 +108,7 @@ class _ZoomboxOverlayState extends State<ZoomboxOverlay> {
 
   void _onHandlePointerEnd(int pointerId) {
     if (_activePointerId != pointerId) return;
-    _activePointerId = null;
-    _dragKind = null;
-    _lastPagePos = null;
+    _clearDragState();
   }
 
   Widget _buildEdgeDragStrip(Rect stripRect) {
@@ -280,6 +302,7 @@ class _ZoomboxOverlayState extends State<ZoomboxOverlay> {
       listenable: widget.controller,
       builder: (context, _) {
         if (!widget.controller.isEnabled) {
+          _clearDragState();
           return const SizedBox.shrink();
         }
         final zoomListenable = widget.zoomListenable;

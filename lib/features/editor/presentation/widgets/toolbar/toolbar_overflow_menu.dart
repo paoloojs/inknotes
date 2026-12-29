@@ -119,7 +119,22 @@ class ToolbarOverflowMenuButton extends StatelessWidget {
     child: ToolbarMenuRow(icon: icon, label: label, color: color),
   );
 
+  static bool _isMutativeAction(_OverflowMenuAction action) => switch (action) {
+    _OverflowMenuAction.editTemplate ||
+    _OverflowMenuAction.importPdf ||
+    _OverflowMenuAction.pageAddBefore ||
+    _OverflowMenuAction.pageAddAfter ||
+    _OverflowMenuAction.pageDuplicate ||
+    _OverflowMenuAction.pageRotate90 ||
+    _OverflowMenuAction.pageToggleBookmark ||
+    _OverflowMenuAction.pageEditOutlineTitle ||
+    _OverflowMenuAction.clearPage ||
+    _OverflowMenuAction.pageDelete => true,
+    _ => false,
+  };
+
   void _handleSelected(_OverflowMenuAction action) {
+    if (state.readOnlyMode && _isMutativeAction(action)) return;
     final idx = notebook.currentPageIndex;
     switch (action) {
       case _OverflowMenuAction.editTemplate:
@@ -187,6 +202,7 @@ class ToolbarOverflowMenuButton extends StatelessWidget {
         ? const Color(0xFFFBBF24)
         : const Color(0xFFB45309);
     final isSpread = effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread;
+    final canEdit = !state.readOnlyMode;
 
     final button = context.findRenderObject()! as RenderBox;
     final overlay =
@@ -217,6 +233,7 @@ class ToolbarOverflowMenuButton extends StatelessWidget {
           icon: paperTemplateIcon(activePage.template),
           label:
               '${l10n.pageMenuEditTemplate} (${localizedPaperTemplateLabel(l10n, activePage.template)})',
+          enabled: canEdit,
         ),
         if (!isWhiteboard) ...[
           _item(
@@ -225,7 +242,7 @@ class ToolbarOverflowMenuButton extends StatelessWidget {
             icon: Icons.picture_as_pdf_rounded,
             label: l10n.toolbarImportPdfBackground,
             color: const Color(0xFFEF4444),
-            enabled: !notebook.isImportingPdf,
+            enabled: canEdit && !notebook.isImportingPdf,
           ),
           if (onTogglePageLayoutMode != null)
             _item(
@@ -322,21 +339,25 @@ class ToolbarOverflowMenuButton extends StatelessWidget {
             _OverflowMenuAction.pageAddBefore,
             icon: Icons.first_page_rounded,
             label: l10n.pageMenuAddBefore,
+            enabled: canEdit,
           ),
           _item(
             _OverflowMenuAction.pageAddAfter,
             icon: Icons.last_page_rounded,
             label: l10n.pageMenuAddAfter,
+            enabled: canEdit,
           ),
           _item(
             _OverflowMenuAction.pageDuplicate,
             icon: Icons.copy_rounded,
             label: l10n.pageMenuDuplicate,
+            enabled: canEdit,
           ),
           _item(
             _OverflowMenuAction.pageRotate90,
             icon: Icons.rotate_right_rounded,
             label: l10n.pageMenuRotate90,
+            enabled: canEdit,
           ),
           _item(
             _OverflowMenuAction.pageToggleBookmark,
@@ -347,12 +368,14 @@ class ToolbarOverflowMenuButton extends StatelessWidget {
                 ? l10n.pageMenuRemoveBookmark
                 : l10n.pageMenuAddBookmark,
             color: activePage.isBookmarked ? const Color(0xFFF59E0B) : null,
+            enabled: canEdit,
           ),
           if (onEditCurrentPageOutlineTitle != null)
             _item(
               _OverflowMenuAction.pageEditOutlineTitle,
               icon: Icons.label_outline_rounded,
               label: l10n.pageMenuEditOutlineTitle,
+              enabled: canEdit,
             ),
           if (onGoToPage != null)
             _item(
@@ -381,6 +404,7 @@ class ToolbarOverflowMenuButton extends StatelessWidget {
           key: const Key('overflow_menu_clear_page'),
           icon: Icons.delete_sweep_outlined,
           label: formatPlatformTooltip(l10n.toolbarClearPageTooltip, platform),
+          enabled: canEdit,
         ),
         if (!isWhiteboard &&
             (notebook.pageCount > 1 || !activePage.isUntouchedStarter))
@@ -390,6 +414,7 @@ class ToolbarOverflowMenuButton extends StatelessWidget {
             icon: Icons.delete_outline_rounded,
             label: l10n.pageMenuDelete,
             color: const Color(0xFFEF4444),
+            enabled: canEdit,
           ),
       ],
     );

@@ -119,13 +119,17 @@ class _TextFloatingToolbarState extends State<TextFloatingToolbar> {
   ActiveTextEditingBinding? get _currentBinding {
     final b = widget.activeBindingListenable?.value;
     if (b == null || b.objectId != widget.textObject.id) return null;
-    return b;
+    return b.controller.isDisposed ? null : b;
   }
 
   TextPageObject get _latestObject {
     final fromPage = widget.page?.objectById(widget.textObject.id);
     return fromPage is TextPageObject ? fromPage : widget.textObject;
   }
+
+  bool get _objectStillExists =>
+      widget.page == null ||
+      widget.page!.objectById(widget.textObject.id) is TextPageObject;
 
   void _applyStyle({
     bool? isBold,
@@ -155,7 +159,7 @@ class _TextFloatingToolbarState extends State<TextFloatingToolbar> {
       fontSize: fontSize,
       fontFamily: fontFamily,
     );
-    widget.onUpdate(updated);
+    if (updated != latest) widget.onUpdate(updated);
   }
 
   Future<void> _openCustomColorPicker({
@@ -168,7 +172,7 @@ class _TextFloatingToolbarState extends State<TextFloatingToolbar> {
       initialArgb: initialArgb,
       emphasizeSave: false,
     );
-    if (result == null) return;
+    if (!mounted || result == null || !_objectStillExists) return;
     final opaque = 0xFF000000 | (result.argb & 0x00FFFFFF);
     if (allowSaveToPalette && result.saveToPalette) {
       widget.onAddCustomColor?.call(opaque);
@@ -199,9 +203,7 @@ class _TextFloatingToolbarState extends State<TextFloatingToolbar> {
             allowSaveToPalette: true,
             onPicked: (opaque) {
               _applyStyle(colorValue: opaque);
-              if (mounted) {
-                setState(() => _openSub = TextFloatingSubPopover.none);
-              }
+              setState(() => _openSub = TextFloatingSubPopover.none);
             },
           ),
         ),
@@ -299,7 +301,9 @@ class _TextFloatingToolbarState extends State<TextFloatingToolbar> {
   void _runAsyncEdit(Future<TextPageObject?> future) {
     unawaited(
       future.then((updated) {
-        if (updated != null) widget.onUpdate(updated);
+        if (mounted && updated != null && _objectStillExists) {
+          widget.onUpdate(updated);
+        }
       }),
     );
   }
@@ -384,11 +388,9 @@ class _TextFloatingToolbarState extends State<TextFloatingToolbar> {
   @override
   Widget build(BuildContext context) {
     final bindingListenable = widget.activeBindingListenable;
-
     Widget buildBody() {
       final obj = _latestObject;
       final binding = _currentBinding;
-
       Widget buildWithStyle() {
         final eff = TextFloatingToolbarActions.effectiveStyle(obj, binding);
         return TapRegion(
@@ -430,21 +432,19 @@ class _TextFloatingToolbarState extends State<TextFloatingToolbar> {
         );
       }
 
-      if (binding != null) {
-        return ListenableBuilder(
-          listenable: binding.controller,
-          builder: (context, _) => buildWithStyle(),
-        );
-      }
-      return buildWithStyle();
+      return binding == null
+          ? buildWithStyle()
+          : ListenableBuilder(
+              listenable: binding.controller,
+              builder: (context, _) => buildWithStyle(),
+            );
     }
 
-    if (bindingListenable != null) {
-      return ValueListenableBuilder<ActiveTextEditingBinding?>(
-        valueListenable: bindingListenable,
-        builder: (context, _, _) => buildBody(),
-      );
-    }
-    return buildBody();
+    return bindingListenable == null
+        ? buildBody()
+        : ValueListenableBuilder<ActiveTextEditingBinding?>(
+            valueListenable: bindingListenable,
+            builder: (context, _, _) => buildBody(),
+          );
   }
 }

@@ -334,15 +334,11 @@ abstract final class AdvancedLassoEngine {
     return angle;
   }
 
-  /// Normalizes an angle in radians into `(-pi, pi]`.
+  /// Normalizes an angle in radians into `(-pi, pi]` in O(1) time.
   static double normalizeRadians(double radians) {
-    var angle = radians;
-    while (angle <= -math.pi) {
-      angle += math.pi * 2.0;
-    }
-    while (angle > math.pi) {
-      angle -= math.pi * 2.0;
-    }
+    if (!radians.isFinite) return 0.0;
+    var angle = math.atan2(math.sin(radians), math.cos(radians));
+    if (angle <= -math.pi) angle += math.pi * 2.0;
     if (angle.abs() < 1e-6) return 0.0;
     return angle;
   }
@@ -412,14 +408,7 @@ abstract final class AdvancedLassoEngine {
       currentPos.y - pivot.y,
       currentPos.x - pivot.x,
     );
-    var delta = currAngle - startAngle;
-    // Normalize delta into (-pi, pi] to avoid sudden jumps across +/-180 deg.
-    while (delta > math.pi) {
-      delta -= math.pi * 2.0;
-    }
-    while (delta <= -math.pi) {
-      delta += math.pi * 2.0;
-    }
+    final delta = normalizeRadians(currAngle - startAngle);
     final snapped = magneticSnapAngleRadians(
       delta,
       snapDegrees: snapDegrees,

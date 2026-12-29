@@ -105,6 +105,9 @@ final class LassoGestureSession implements GestureSession {
 
   void clearVisualPreview() {
     CrossPageLassoRegistry.clearDragState(host);
+    if (isTransforming && _transformOriginalObjects.isNotEmpty) {
+      host.pageObjects.onUpdateObjectsForLasso?.call(_transformOriginalObjects);
+    }
     _trail.clear();
     _rectPreview = null;
     _drawStartPos = null;

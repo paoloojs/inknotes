@@ -160,11 +160,14 @@ class ToolbarRightZone extends StatelessWidget {
             key: const Key('toolbar_add_page_button'),
             icon: Icons.note_add_outlined,
             tooltip: l10n.toolbarNewPage,
+            enabled: !state.readOnlyMode,
             isDark: isDark,
             width: btnW,
             height: btnH,
             iconSize: iconSz,
-            onTap: () => notebook.addBlankPage(),
+            onTap: () {
+              if (!state.readOnlyMode) notebook.addBlankPage();
+            },
           ),
 
         // 3. Export / Share

@@ -44,12 +44,21 @@ final class PalmRejectionArbiter {
       kind == PointerDeviceKind.stylus ||
       kind == PointerDeviceKind.invertedStylus;
 
+  /// Returns [value] when finite, or [fallback] when `NaN` / `Infinity`.
+  static double sanitizeFinite(double value, [double fallback = 0.0]) =>
+      value.isFinite ? value : fallback;
+
   /// Normalizes pointer pressure into `[0.05, 1.0]`, defaulting to `0.5`.
   static double normalizePressure(PointerEvent event) {
     final minP = event.pressureMin;
     final maxP = event.pressureMax;
-    if (maxP > minP && event.pressure > 0.0) {
-      return ((event.pressure - minP) / (maxP - minP)).clamp(0.05, 1.0);
+    final p = event.pressure;
+    if (minP.isFinite &&
+        maxP.isFinite &&
+        p.isFinite &&
+        maxP > minP &&
+        p > 0.0) {
+      return ((p - minP) / (maxP - minP)).clamp(0.05, 1.0);
     }
     return 0.5;
   }
@@ -57,7 +66,9 @@ final class PalmRejectionArbiter {
   /// Returns `true` if [event] originates from a pressure-capable stylus.
   static bool hasHardwarePressure(PointerEvent event) {
     if (isStylusKind(event.kind)) {
-      return event.pressureMax > event.pressureMin;
+      return event.pressureMin.isFinite &&
+          event.pressureMax.isFinite &&
+          event.pressureMax > event.pressureMin;
     }
     return false;
   }

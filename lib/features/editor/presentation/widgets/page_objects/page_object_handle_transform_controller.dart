@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/advanced_lasso.dart';
@@ -40,28 +41,50 @@ final class PageObjectHandleTransformController {
   int? _activeHandlePointerId;
   Offset? _lastHandlePagePos;
   bool _handleTransformStarted = false;
+  bool _isDisposed = false;
+
+  bool get hasActiveHandlePointer => _activeHandlePointerId != null;
 
   static bool _isAllowedPrimaryPointer(PointerDownEvent event) =>
       event.kind != PointerDeviceKind.mouse ||
       (event.buttons & kPrimaryMouseButton) != 0;
 
-  void resetOnSelectionChange() {
-    if (_activeHandlePointerId == null) return;
+  void resetOnSelectionChange([String? nextSelectedObjectId]) {
+    if (_isDisposed) return;
+    if (_activeHandlePointerId == null &&
+        _beforeSnapshot != null &&
+        nextSelectedObjectId == _beforeSnapshot!.id) {
+      return;
+    }
+    final hadActive =
+        _activeHandlePointerId != null ||
+        _beforeSnapshot != null ||
+        isTransforming.value;
+    if (!hadActive) return;
     _activeHandlePointerId = null;
     _lastHandlePagePos = null;
-    if (_handleTransformStarted) {
-      _handleTransformStarted = false;
-      endTransform();
+    _handleTransformStarted = false;
+    final expectedBefore = _beforeSnapshot;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_isDisposed || !identical(_beforeSnapshot, expectedBefore)) return;
+        endTransform();
+      });
+      return;
     }
+    endTransform();
   }
 
   void beginTransform(PageObject obj) {
+    if (_isDisposed) return;
     final latest = readPage().objectById(obj.id) ?? obj;
     _beforeSnapshot = latest;
     if (!isTransforming.value) isTransforming.value = true;
   }
 
   void endTransform() {
+    if (_isDisposed) return;
     final before = _beforeSnapshot;
     _beforeSnapshot = null;
     _rotateCenterPagePos = null;
@@ -207,7 +230,7 @@ final class PageObjectHandleTransformController {
   }
 
   void handleHandlePointerEnd(int pointerId) {
-    if (pointerId != _activeHandlePointerId) return;
+    if (_isDisposed || pointerId != _activeHandlePointerId) return;
     _activeHandlePointerId = null;
     _lastHandlePagePos = null;
     if (_handleTransformStarted) {
@@ -217,6 +240,12 @@ final class PageObjectHandleTransformController {
   }
 
   void dispose() {
+    _isDisposed = true;
+    _activeHandlePointerId = null;
+    _lastHandlePagePos = null;
+    _beforeSnapshot = null;
+    _rotateCenterPagePos = null;
+    _handleTransformStarted = false;
     isTransforming.dispose();
     liveRotationDegrees.dispose();
   }

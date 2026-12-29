@@ -12,8 +12,6 @@ import '../../../../core/ink_engine/ink_engine.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../elements/domain/reusable_element.dart';
 import '../../../elements/state/elements_providers.dart';
-import '../../../library/data/pdf_export_service.dart';
-import '../../../library/presentation/widgets/export_pdf_dialog.dart';
 import '../../../library/state/library_providers.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
@@ -22,6 +20,7 @@ import '../../rendering/latex_painter.dart';
 import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
 import 'create_internal_link_dialog.dart';
+import 'editor_pdf_export_actions.dart';
 import 'elements_library_panel.dart';
 import 'equation_editor_dialog.dart';
 import 'page_objects/internal_link_color_picker.dart';
@@ -54,7 +53,13 @@ class EditorDocumentActions {
   final VoidCallback onResetViewport;
   final ValueChanged<String> showMessage;
 
-  bool _isExportingPdf = false;
+  late final EditorPdfExportCoordinator _pdfExport = EditorPdfExportCoordinator(
+    getContext: getContext,
+    isMounted: isMounted,
+    notebookController: notebookController,
+    ref: ref,
+    showMessage: showMessage,
+  );
 
   Future<void> handleLassoScreenshot(
     EditorPageSession page,
@@ -448,74 +453,8 @@ class EditorDocumentActions {
     }
   }
 
-  Future<ExportablePageData> _buildExportablePageData(
-    EditorPageSession session,
-  ) => ExportablePageData.fromSessionWithImages(
-    session,
-    resolveImageFile: notebookController.resolveImageFile,
-  );
-
-  Future<void> handleExportSinglePagePdf(int pageIndex) async {
-    if (_isExportingPdf ||
-        pageIndex < 0 ||
-        pageIndex >= notebookController.pageCount) {
-      return;
-    }
-
-    final l10n = AppLocalizations.of(getContext())!;
-    await notebookController.flushPendingSaves();
-    if (!isMounted()) return;
-
-    final pageTitle = l10n.editorSinglePageExportTitle(
-      notebookController.title,
-      pageIndex + 1,
-    );
-    final targetSession = notebookController.pages[pageIndex];
-    final options = await showDialog<PdfExportOptions>(
-      context: getContext(),
-      builder: (_) => ExportPdfDialog(
-        notebookTitle: pageTitle,
-        pageCount: 1,
-        isWhiteboard: targetSession.isWhiteboard,
-        hasStudyTape: targetSession.objects.any((o) => o is TapePageObject),
-      ),
-    );
-    if (!isMounted() || options == null) return;
-
-    final safeTitle = pageTitle.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_').trim();
-
-    _isExportingPdf = true;
-    try {
-      await notebookController.ensurePageLoaded(pageIndex);
-      final exportPage = await _buildExportablePageData(
-        notebookController.pages[pageIndex],
-      );
-      final pdfBytes = await ref
-          .read(pdfExportServiceProvider)
-          .buildPdfBytes(
-            title: pageTitle,
-            pages: <ExportablePageData>[exportPage],
-            options: options,
-          );
-
-      final savedUri = await FilePicker.saveFile(
-        dialogTitle: l10n.editorExportSinglePageDialogTitle(pageIndex + 1),
-        fileName: '${safeTitle.isEmpty ? 'page' : safeTitle}.pdf',
-        bytes: pdfBytes,
-        mimeType: 'application/pdf',
-      );
-      if (!isMounted() || savedUri == null) return;
-      final displayPath = savedUri.isScheme('file')
-          ? savedUri.toFilePath()
-          : savedUri.toString();
-      showMessage(l10n.editorPageExportedMessage(pageIndex + 1, displayPath));
-    } catch (e) {
-      if (!isMounted()) return;
-      showMessage(l10n.editorPageExportError('$e'));
-    } finally {
-      _isExportingPdf = false;
-    }
-  }
+  Future<void> handleExportSinglePagePdf(int pageIndex) =>
+      _pdfExport.handleExportSinglePagePdf(pageIndex);
 
   Future<void> handleImportPdf() async {
     final l10n = AppLocalizations.of(getContext())!;
@@ -550,82 +489,5 @@ class EditorDocumentActions {
     }
   }
 
-  Future<void> handleExportPdf() async {
-    if (_isExportingPdf || !notebookController.hasPages) return;
-
-    final l10n = AppLocalizations.of(getContext())!;
-    await notebookController.flushPendingSaves();
-    if (!isMounted()) return;
-
-    final bookmarkedIndices = <int>{
-      for (var i = 0; i < notebookController.pages.length; i++)
-        if (notebookController.pages[i].isBookmarked) i,
-    };
-    final hasStudyTape = notebookController.pages.any(
-      (p) => p.objects.any((o) => o is TapePageObject),
-    );
-    final options = await showDialog<PdfExportOptions>(
-      context: getContext(),
-      builder: (_) => ExportPdfDialog(
-        notebookTitle: notebookController.title,
-        pageCount: notebookController.pageCount,
-        currentPageIndex: notebookController.currentPageIndex,
-        bookmarkedPageIndices: bookmarkedIndices,
-        isWhiteboard: notebookController.isWhiteboard,
-        hasStudyTape: hasStudyTape,
-      ),
-    );
-    if (!isMounted() || options == null) return;
-
-    final selectedIndices = PdfPageRangeParser.resolvePageIndices(
-      options: options,
-      pageCount: notebookController.pageCount,
-      currentPageIndex: notebookController.currentPageIndex,
-      bookmarkedPageIndices: bookmarkedIndices,
-    );
-    if (selectedIndices.isEmpty) {
-      showMessage(l10n.libraryNoPagesToExport);
-      return;
-    }
-
-    final safeTitle = notebookController.title
-        .replaceAll(RegExp(r'[<>:"/\\|?*]'), '_')
-        .trim();
-
-    _isExportingPdf = true;
-    try {
-      final exportPages = <ExportablePageData>[];
-      for (final idx in selectedIndices) {
-        await notebookController.ensurePageLoaded(idx);
-        exportPages.add(
-          await _buildExportablePageData(notebookController.pages[idx]),
-        );
-      }
-
-      final pdfBytes = await ref
-          .read(pdfExportServiceProvider)
-          .buildPdfBytes(
-            title: notebookController.title,
-            pages: exportPages,
-            options: options,
-          );
-
-      final savedUri = await FilePicker.saveFile(
-        dialogTitle: l10n.libraryExportPdfDialogTitle,
-        fileName: '${safeTitle.isEmpty ? 'notebook' : safeTitle}.pdf',
-        bytes: pdfBytes,
-        mimeType: 'application/pdf',
-      );
-      if (!isMounted() || savedUri == null) return;
-      final displayPath = savedUri.isScheme('file')
-          ? savedUri.toFilePath()
-          : savedUri.toString();
-      showMessage(l10n.editorVectorPdfExportedMessage(displayPath));
-    } catch (e) {
-      if (!isMounted()) return;
-      showMessage(l10n.editorVectorPdfExportError('$e'));
-    } finally {
-      _isExportingPdf = false;
-    }
-  }
+  Future<void> handleExportPdf() => _pdfExport.handleExportPdf();
 }

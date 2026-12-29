@@ -146,7 +146,12 @@ class TwoPageSpreadCamera {
 
   /// Zooms around the viewport center by [factor].
   void zoomBy(double factor) {
-    if (isZoomLocked || viewportSize == Size.zero) return;
+    if (isZoomLocked ||
+        viewportSize == Size.zero ||
+        !factor.isFinite ||
+        factor <= 0) {
+      return;
+    }
     zoomAround(viewportSize.center(Offset.zero), factor);
   }
 
@@ -165,7 +170,7 @@ class TwoPageSpreadCamera {
   );
 
   void panBy(Offset delta) {
-    if (viewportSize == Size.zero) return;
+    if (viewportSize == Size.zero || !delta.isFinite) return;
     _panOffset = _clampPan(_panOffset + delta);
     _commitTransform(syncZoom: false);
   }
@@ -185,15 +190,22 @@ class TwoPageSpreadCamera {
   }
 
   void zoomAround(Offset focalViewportPos, double factor) {
-    if (isZoomLocked) return;
+    if (isZoomLocked ||
+        !focalViewportPos.isFinite ||
+        !factor.isFinite ||
+        factor <= 0) {
+      return;
+    }
     final nextScale = (_scale * factor)
         .clamp(ViewportController.minScale, ViewportController.maxScale)
         .toDouble();
-    if ((nextScale - _scale).abs() < 1e-4) return;
+    if (!nextScale.isFinite || (nextScale - _scale).abs() < 1e-4) return;
 
     final spreadPointBefore = (focalViewportPos - _panOffset) / _scale;
+    final nextPan = _clampPan(focalViewportPos - spreadPointBefore * nextScale);
+    if (!nextPan.isFinite) return;
     _scale = nextScale;
-    _panOffset = _clampPan(focalViewportPos - spreadPointBefore * _scale);
+    _panOffset = nextPan;
     _commitTransform();
     onScheduleZoomUpdate();
   }
@@ -203,6 +215,12 @@ class TwoPageSpreadCamera {
     required Offset nextCenter,
     required double scaleDelta,
   }) {
+    if (!prevCenter.isFinite ||
+        !nextCenter.isFinite ||
+        !scaleDelta.isFinite ||
+        scaleDelta <= 0) {
+      return;
+    }
     if (isZoomLocked) {
       panBy(nextCenter - prevCenter);
       return;

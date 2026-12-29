@@ -66,6 +66,7 @@ final class CanvasController implements CanvasHost {
   final ValueNotifier<bool> _spaceCutActive = ValueNotifier<bool>(false);
   final _SignalNotifier _activeLayerSignal = _SignalNotifier();
   final _SignalNotifier _toolbarStateSignal = _SignalNotifier();
+  bool _isDisposed = false;
   late final CanvasDiagnosticsTracker _diagnosticsTracker;
   final PageObjectsBridge _pageObjects = PageObjectsBridge();
 
@@ -108,6 +109,7 @@ final class CanvasController implements CanvasHost {
   PageObjectsBridge get pageObjects => _pageObjects;
 
   // --- Read-only getters for painters & UI ---
+  bool get isDisposed => _isDisposed;
   bool get isSessionActive => _gestureRouter.isSessionActive;
   int? get activePointerId => _gestureRouter.activePointerId;
   bool get canUndo => document.canUndo;
@@ -184,14 +186,11 @@ final class CanvasController implements CanvasHost {
   double get lassoZoomHint => _lassoSelection.zoomHint;
   bool get isLassoTransforming => _gestureRouter.lasso?.isTransforming ?? false;
   void setLassoZoomHint(double zoom) => _lassoSelection.setZoomHint(zoom);
-
   List<LaserSample> get laserSamples => _laserTrail.samples;
   void pruneExpiredLaserSamples([int? nowMs]) =>
       _laserTrail.pruneExpired(nowMs);
-
   ShapePageObject? get activeShapePreview =>
       _gestureRouter.shapeCreate?.preview;
-
   void recordRejectedTouch() => _diagnosticsTracker.recordRejectedTouch();
 
   // --- Pointer gesture router ---
@@ -283,6 +282,9 @@ final class CanvasController implements CanvasHost {
   );
 
   void clearLassoSelection() {
+    if (_gestureRouter.lasso?.isTransforming ?? false) {
+      _gestureRouter.cancelActiveAndNotify();
+    }
     final activeLasso = _gestureRouter.lasso;
     _lassoSelection.clear(
       hasActivePreview: activeLasso?.hasActivePreview ?? false,
@@ -320,18 +322,21 @@ final class CanvasController implements CanvasHost {
   // --- History, page operations & CanvasHost signals ---
 
   void undo() {
+    _gestureRouter.cancelActiveAndNotify();
     clearLassoSelection();
     if (!document.undo()) return;
     _commitDocumentMutation();
   }
 
   void redo() {
+    _gestureRouter.cancelActiveAndNotify();
     clearLassoSelection();
     if (!document.redo()) return;
     _commitDocumentMutation();
   }
 
   void clearPage() {
+    _gestureRouter.cancelActiveAndNotify();
     clearLassoSelection();
     if (document.isEmpty) return;
     document.clearPage();
@@ -359,17 +364,20 @@ final class CanvasController implements CanvasHost {
   }
 
   @override
-  void notifyActiveLayer() => _activeLayerSignal.notify();
+  void notifyActiveLayer() => _activeLayerSignal.notifyIf(!_isDisposed);
 
   @override
-  void notifyToolbar() => _toolbarStateSignal.notify();
+  void notifyToolbar() => _toolbarStateSignal.notifyIf(!_isDisposed);
 
   @override
-  void bumpCommittedLayer() => committedLayerVersion.value++;
+  void bumpCommittedLayer() {
+    if (!_isDisposed) committedLayerVersion.value++;
+  }
 
   void notifyHistoryChanged() => notifyToolbar();
 
   void dispose() {
+    _isDisposed = true;
     _gestureRouter.cancelActiveSilently();
     _spaceCutPreview.dispose();
     _spaceCutActive.dispose();
@@ -385,5 +393,7 @@ final class CanvasController implements CanvasHost {
 }
 
 final class _SignalNotifier extends ChangeNotifier {
-  void notify() => notifyListeners();
+  void notifyIf(bool active) {
+    if (active) notifyListeners();
+  }
 }
