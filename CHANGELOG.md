@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-29
+
+### Fixed
+- **Universal Lasso OBB (#48):** Extended `LassoOrientedBox` to **all** non-empty Lasso selections (single stroke, multi-stroke, single `PageObject`, multi-object selections such as `TextBox + Shape`, and mixed selections), preserving orientation, center, cumulative `15°` magnetic snap, and symmetric handles across consecutive rotations, rotated resize, horizontal/vertical flip, duplicate/copy/cut/paste, lock, and Cross-Page Lasso Transfer (`lasso_obb_fitter.dart`, `cross_page_lasso_geometry.dart`).
+- **Zero Involuntary Undo on Pinch-Zoom (#48):** Hardened `MultiFingerTapRecognizer` with inter-finger span (`6.0 px`), centroid displacement (`10.0 px`), and arrival window (`160 ms`) thresholds plus session-wide lockout until `activeTouchCount == 0` on viewport zoom/pan, promotion of held pointers after movement or hold timeout, multi-touch re-landing, `PointerCancel`, and stylus arrival.
+- **Smooth Pinch-Zoom without Spikes or Hover Stalls (#48):** Switched `ViewportNavigationHandler` to a fixed pointer-pair `(baselineSpan, baselineScale)` baseline with `minPinchSpanPx = 24.0` and a `[0.33, 3.0]` teleport guard, enabled `allowPinchAboveTwoPointers: true` symmetrically across `InputRouter` and `TwoPageSpreadInputRouter`, added auto-recovery of a stuck `isStylusDown` lock on incoming `PointerHoverEvent(kind: stylus)`, pruned stale held pointers (`1500 ms`), and stopped counting `PointerCancelEvent` in `rejectedTouchEvents`.
+
+### Changed
+- **Hardware Verification & Release Alignment (`v1.0.2`):** Updated the **Lenovo Idea Tab 11 (Android 16)** entry in `docs/DEVICE_MATRIX.md` for `v1.0.2` re-testing and aligned `README.md`, `ROADMAP.md`, `SECURITY.md`, `PRIVACY.md`, and Windows/F-Droid packaging metadata for the `v1.0.2` (`1.0.2+26`) patch release.
+
 ## [1.0.1] - 2026-12-29
 
 ### Fixed
@@ -446,7 +456,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/paoloojs/inknotes/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/paoloojs/inknotes/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/paoloojs/inknotes/compare/v0.9.9...v1.0.0
 [0.9.9]: https://github.com/paoloojs/inknotes/compare/v0.9.8...v0.9.9

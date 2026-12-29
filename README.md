@@ -1,7 +1,7 @@
 # InkNotes
 
 [![CI](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml/badge.svg)](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/Release-v1.0.1-2563EB)](https://github.com/paoloojs/inknotes/releases/tag/v1.0.1)
+[![Version](https://img.shields.io/badge/Release-v1.0.2-2563EB)](https://github.com/paoloojs/inknotes/releases/tag/v1.0.2)
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Platforms](https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Android%20arm64%20%7C%20Linux%20x64%20%7C%20macOS-475569)](#platform-support)
@@ -58,7 +58,7 @@ winget install paoloojs.InkNotes
 
 ## Features
 
-Implemented through **Milestone M20 (`v1.0.1`)** (see [ROADMAP.md](ROADMAP.md) for the full M1–M20 plan and `v1.0.1` → `v2.0` roadmap, and [CHANGELOG.md](CHANGELOG.md) for `v0.9.2`–`v1.0.1` hardening, `MPL-2.0` + `DCO 1.1` governance, direct object editing & Lasso parity, compact responsive toolbar, auto-grow rich text boxes, Zoombox object parity, zero-streak OKLCH highlighter, proportional hover cursor & `StylusProbe`, palm-first rollback, Elements sync parity, BiDi/RTL accessibility, desktop file associations, SBOM/SLSA/Winget release automation, and `v1.0.1` stylus/handoff/object-interaction polish):
+Implemented through **Milestone M20 (`v1.0.2`)** (see [ROADMAP.md](ROADMAP.md) for the full M1–M20 plan and `v1.0.2` → `v2.0` roadmap, and [CHANGELOG.md](CHANGELOG.md) for `v0.9.2`–`v1.0.2` hardening, `MPL-2.0` + `DCO 1.1` governance, direct object editing & Lasso parity, compact responsive toolbar, auto-grow rich text boxes, Zoombox object parity, zero-streak OKLCH highlighter, proportional hover cursor & `StylusProbe`, palm-first rollback, Elements sync parity, BiDi/RTL accessibility, desktop file associations, SBOM/SLSA/Winget release automation, and `v1.0.1`–`v1.0.2` stylus, cross-page handoff, universal Lasso OBB, and pinch-zoom/undo polish):
 
 - **Pure-Dart Ink Engine & Zoom Performance (`core/ink_engine` + `PageStrokeCache`)**
   - 4 calibrated writing instruments (**Fountain Pen**, **Ballpoint**, **Brush Pen**, **Pencil**) across **3 independent Quick Pen Slots (`1`/`2`/`3`)**, plus translucent **Highlighter** rendered beneath pen ink with zero lift-off jump.
@@ -233,7 +233,7 @@ flutter build apk --release --target-platform android-arm64
 - [**docs/RELEASING.md**](docs/RELEASING.md) — Release checklist, version-bump files, GitHub Actions secrets, packaging, and artifact verification guide.
 - [**docs/DEVICE_MATRIX.md**](docs/DEVICE_MATRIX.md) — Hardware & stylus compatibility matrix (Samsung S Pen, Lenovo, Surface, Xiaomi, Linux/Wacom, experimental macOS status) and `1.0.0-rc.1` tester checklist.
 - [**docs/LATENCY_BASELINE.md**](docs/LATENCY_BASELINE.md) — Reproducible pen-to-frame software latency harness (`StylusLatencyTracker`), Windows baseline metrics, and standardized 240 fps camera protocol.
-- [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M20 through `v1.0.1`) and upcoming `v1.1` → `v2.0` features and distribution polish.
+- [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M20 through `v1.0.2`) and upcoming `v1.1` → `v2.0` features and distribution polish.
 - [**CHANGELOG.md**](CHANGELOG.md) — Release history and notable changes in *Keep a Changelog* format.
 - [**PRIVACY.md**](PRIVACY.md) — Offline-first, zero-telemetry privacy policy and Google Drive opt-in OAuth scope disclosure.
 - [**CONTRIBUTING.md**](CONTRIBUTING.md) — Onboarding map, development workflow, benchmarks, code generation, and `.arb` translation guide.
