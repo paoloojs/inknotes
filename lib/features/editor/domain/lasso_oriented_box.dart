@@ -6,13 +6,14 @@ import '../../../core/ink_engine/ink_engine.dart';
 import 'advanced_lasso.dart';
 import 'page_objects.dart';
 
-/// Oriented bounding box (OBB) metadata attached to an [AdvancedLassoSelection]
-/// when the Lasso selects a single [PageObject] and zero strokes.
+/// Oriented bounding box (OBB) metadata attached to every non-empty
+/// [AdvancedLassoSelection] (single/multiple strokes, single/multiple
+/// [PageObject]s, and mixed selections).
 ///
 /// Keeping [unrotatedBounds] and [rotationRadians] alongside the world AABB
 /// (`AdvancedLassoSelection.bounds`) allows the Lasso dashed frame, corner
 /// handles, rotation stem, and hit-testing to stay 1:1 aligned and symmetric
-/// with the object's true orientation before, during, and after rotation.
+/// with the selection's true orientation before, during, and after transforms.
 final class LassoOrientedBox {
   const LassoOrientedBox({
     required this.unrotatedBounds,
@@ -24,10 +25,37 @@ final class LassoOrientedBox {
     rotationRadians: obj.rotationRadians,
   );
 
+  factory LassoOrientedBox.fromBounds(
+    Rect2D bounds, {
+    double rotationRadians = 0.0,
+  }) => LassoOrientedBox(
+    unrotatedBounds: bounds,
+    rotationRadians: AdvancedLassoEngine.normalizeRadians(rotationRadians),
+  );
+
   final Rect2D unrotatedBounds;
   final double rotationRadians;
 
   Vec2 get center => unrotatedBounds.center;
+
+  /// Returns a translated copy preserving size and [rotationRadians].
+  LassoOrientedBox translated(Vec2 delta) => LassoOrientedBox(
+    unrotatedBounds: Rect2D(
+      unrotatedBounds.left + delta.x,
+      unrotatedBounds.top + delta.y,
+      unrotatedBounds.right + delta.x,
+      unrotatedBounds.bottom + delta.y,
+    ),
+    rotationRadians: rotationRadians,
+  );
+
+  /// Returns a rotated copy preserving [unrotatedBounds] center and size.
+  LassoOrientedBox rotatedBy(double deltaRadians) => LassoOrientedBox(
+    unrotatedBounds: unrotatedBounds,
+    rotationRadians: AdvancedLassoEngine.normalizeRadians(
+      rotationRadians + deltaRadians,
+    ),
+  );
 
   Rect2D get frameRect =>
       AdvancedLassoEngine.selectionFrameRect(unrotatedBounds);
@@ -229,9 +257,8 @@ final class LassoOrientedBox {
   }
 }
 
-/// Unified OBB-aware geometry facade delegating to [LassoOrientedBox] for
-/// single-object selections and [AdvancedLassoEngine] for multi-item/stroke
-/// selections.
+/// Unified OBB-aware geometry facade delegating to [LassoOrientedBox] across
+/// all non-empty selections, with fallback to [AdvancedLassoEngine].
 abstract final class LassoSelectionGeometry {
   static LassoHandleKind? hitTestHandle({
     required AdvancedLassoSelection selection,

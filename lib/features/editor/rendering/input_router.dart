@@ -122,7 +122,10 @@ final class InputRouter {
   final PalmRejectionArbiter _palmRejection;
   final PalmFirstViewportRollbackController _palmRollback;
   final CanvasNavigationGestureHandler _navigation =
-      CanvasNavigationGestureHandler(trackFlingVelocity: true);
+      CanvasNavigationGestureHandler(
+        trackFlingVelocity: true,
+        allowPinchAboveTwoPointers: true,
+      );
   final DeferredTapSpawnController _tapSpawn = DeferredTapSpawnController();
   final CanvasHoverCursorController _hoverCursor =
       CanvasHoverCursorController();

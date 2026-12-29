@@ -3,9 +3,11 @@
 import 'dart:math' as math;
 
 import '../../../core/ink_engine/ink_engine.dart';
+import 'lasso_obb_fitter.dart';
 import 'lasso_oriented_box.dart';
 import 'page_objects.dart';
 
+export 'lasso_obb_fitter.dart';
 export 'lasso_oriented_box.dart';
 
 /// Geometric selection mode for the Lasso tool.
@@ -87,11 +89,16 @@ final class AdvancedLassoSelection {
     required List<String> strokeIds,
     required List<String> objectIds,
     required this.bounds,
-    this.orientedBox,
+    LassoOrientedBox? orientedBox,
     this.hasLockedObjects = false,
     this.allObjectsLocked = false,
   }) : strokeIds = List<String>.unmodifiable(strokeIds),
-       objectIds = List<String>.unmodifiable(objectIds);
+       objectIds = List<String>.unmodifiable(objectIds),
+       orientedBox =
+           orientedBox ??
+           ((strokeIds.isEmpty && objectIds.isEmpty) || bounds.isEmpty
+               ? null
+               : LassoOrientedBox.fromBounds(bounds));
 
   static final AdvancedLassoSelection empty = AdvancedLassoSelection(
     strokeIds: const <String>[],
@@ -128,12 +135,14 @@ final class LassoClipboardData {
     required List<Stroke> strokes,
     required List<PageObject> objects,
     required this.bounds,
+    this.rotationRadians = 0.0,
   }) : strokes = List<Stroke>.unmodifiable(strokes),
        objects = List<PageObject>.unmodifiable(objects);
 
   final List<Stroke> strokes;
   final List<PageObject> objects;
   final Rect2D bounds;
+  final double rotationRadians;
 
   bool get isEmpty => strokes.isEmpty && objects.isEmpty;
   bool get isNotEmpty => !isEmpty;
@@ -467,7 +476,7 @@ abstract final class AdvancedLassoEngine {
     if (filter.includeInk) {
       final candidates = index.queryRect(polyBounds);
       for (final stroke in candidates) {
-        if (_strokeMatchesPolygon(
+        if (LassoObbFitter.strokeMatchesPolygon(
           stroke,
           polygon,
           fullOnly: filter.fullSelectionOnly,
@@ -482,7 +491,7 @@ abstract final class AdvancedLassoEngine {
       if (obj.isLocked || !filter.matchesObject(obj)) continue;
       final b = obj.rotatedBounds;
       if (!b.overlaps(polyBounds)) continue;
-      if (_objectMatchesPolygon(
+      if (LassoObbFitter.objectMatchesPolygon(
         obj,
         polygon,
         fullOnly: filter.fullSelectionOnly,
@@ -502,7 +511,7 @@ abstract final class AdvancedLassoEngine {
       bounds: combined,
       orientedBox: strokeIds.isEmpty && singleObj != null
           ? LassoOrientedBox.fromObject(singleObj)
-          : null,
+          : LassoOrientedBox.fromBounds(combined),
     );
   }
 
@@ -525,7 +534,7 @@ abstract final class AdvancedLassoEngine {
     if (filter.includeInk) {
       final candidates = index.queryRect(rect);
       for (final stroke in candidates) {
-        if (_strokeMatchesRect(
+        if (LassoObbFitter.strokeMatchesRect(
           stroke,
           rect,
           fullOnly: filter.fullSelectionOnly,
@@ -561,7 +570,7 @@ abstract final class AdvancedLassoEngine {
       bounds: combined,
       orientedBox: strokeIds.isEmpty && singleObj != null
           ? LassoOrientedBox.fromObject(singleObj)
-          : null,
+          : LassoOrientedBox.fromBounds(combined),
     );
   }
 
@@ -596,10 +605,10 @@ abstract final class AdvancedLassoEngine {
       final hits = index.hitTestPoint(point, hitRadius);
       if (hits.isNotEmpty) {
         Stroke best = hits.first;
-        var bestDistSq = _minStrokeDistanceSq(best, point);
+        var bestDistSq = LassoObbFitter.minStrokeDistanceSq(best, point);
         for (var i = 1; i < hits.length; i++) {
           final candidate = hits[i];
-          final dSq = _minStrokeDistanceSq(candidate, point);
+          final dSq = LassoObbFitter.minStrokeDistanceSq(candidate, point);
           if (dSq < bestDistSq - 1e-4 ||
               ((dSq - bestDistSq).abs() <= 1e-4 &&
                   candidate.zIndex > best.zIndex)) {
@@ -611,6 +620,7 @@ abstract final class AdvancedLassoEngine {
           strokeIds: <String>[best.id],
           objectIds: const <String>[],
           bounds: best.bounds,
+          orientedBox: LassoOrientedBox.fromBounds(best.bounds),
         );
       }
     }
@@ -618,16 +628,18 @@ abstract final class AdvancedLassoEngine {
     return AdvancedLassoSelection.empty;
   }
 
-  /// Recomputes [AdvancedLassoSelection] bounds and lock flags from live state.
+  /// Recomputes [AdvancedLassoSelection] bounds, OBB, and lock flags.
   static AdvancedLassoSelection rebuildSelection({
     required Iterable<String> strokeIds,
     required Iterable<String> objectIds,
     required Stroke? Function(String id) lookupStroke,
     required PageObject? Function(String id) lookupObject,
+    double rotationRadians = 0.0,
   }) {
     final liveStrokes = <String>[];
+    final liveStrokeItems = <Stroke>[];
     final liveObjects = <String>[];
-    PageObject? singleObj;
+    final liveObjectItems = <PageObject>[];
     var bounds = Rect2D.empty;
     var lockedCount = 0;
 
@@ -635,6 +647,7 @@ abstract final class AdvancedLassoEngine {
       final s = lookupStroke(id);
       if (s != null) {
         liveStrokes.add(id);
+        liveStrokeItems.add(s);
         bounds = bounds.union(s.bounds);
       }
     }
@@ -642,7 +655,7 @@ abstract final class AdvancedLassoEngine {
       final o = lookupObject(id);
       if (o != null) {
         liveObjects.add(id);
-        singleObj = liveObjects.length == 1 ? o : null;
+        liveObjectItems.add(o);
         bounds = bounds.union(o.rotatedBounds);
         if (o.isLocked) lockedCount++;
       }
@@ -655,138 +668,15 @@ abstract final class AdvancedLassoEngine {
       strokeIds: liveStrokes,
       objectIds: liveObjects,
       bounds: bounds,
-      orientedBox: liveStrokes.isEmpty && singleObj != null
-          ? LassoOrientedBox.fromObject(singleObj)
-          : null,
+      orientedBox: LassoObbFitter.fitToSelection(
+        strokes: liveStrokeItems,
+        objects: liveObjectItems,
+        worldBounds: bounds,
+        rotationRadians: rotationRadians,
+      ),
       hasLockedObjects: lockedCount > 0,
       allObjectsLocked:
           liveObjects.isNotEmpty && lockedCount == liveObjects.length,
     );
-  }
-
-  static double _minStrokeDistanceSq(Stroke stroke, Vec2 point) {
-    final pts = stroke.points;
-    if (pts.isEmpty) return double.infinity;
-    if (pts.length == 1) return pts.first.position.distanceSquaredTo(point);
-    var best = double.infinity;
-    for (var i = 0; i < pts.length - 1; i++) {
-      final dSq = GeometryUtils.pointToSegmentDistanceSquared(
-        point,
-        pts[i].position,
-        pts[i + 1].position,
-      );
-      if (dSq < best) best = dSq;
-    }
-    return best;
-  }
-
-  static bool _strokeMatchesPolygon(
-    Stroke stroke,
-    List<Vec2> polygon, {
-    required bool fullOnly,
-  }) {
-    final pts = stroke.points;
-    if (pts.isEmpty) return false;
-
-    if (fullOnly) {
-      for (final p in pts) {
-        if (!GeometryUtils.pointInPolygon(p.position, polygon)) {
-          return false;
-        }
-      }
-      return true;
-    }
-
-    for (final p in pts) {
-      if (GeometryUtils.pointInPolygon(p.position, polygon)) {
-        return true;
-      }
-    }
-    // Also detect segment-edge crossings (e.g. straight line crossing loop).
-    for (var i = 0; i < pts.length - 1; i++) {
-      final a = pts[i].position;
-      final b = pts[i + 1].position;
-      for (var j = 0, k = polygon.length - 1; j < polygon.length; k = j++) {
-        if (GeometryUtils.segmentsIntersect(a, b, polygon[k], polygon[j])) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  static bool _objectMatchesPolygon(
-    PageObject obj,
-    List<Vec2> polygon, {
-    required bool fullOnly,
-  }) {
-    final corners = obj.rotatedCorners();
-
-    if (fullOnly) {
-      for (final c in corners) {
-        if (!GeometryUtils.pointInPolygon(c, polygon)) return false;
-      }
-      return true;
-    }
-
-    for (final c in corners) {
-      if (GeometryUtils.pointInPolygon(c, polygon)) return true;
-    }
-    if (GeometryUtils.pointInPolygon(obj.bounds.center, polygon)) return true;
-    for (final v in polygon) {
-      if (obj.containsPoint(v)) return true;
-    }
-    for (var i = 0; i < 4; i++) {
-      final a = corners[i];
-      final b = corners[(i + 1) % 4];
-      for (var j = 0, k = polygon.length - 1; j < polygon.length; k = j++) {
-        if (GeometryUtils.segmentsIntersect(a, b, polygon[k], polygon[j])) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  static bool _strokeMatchesRect(
-    Stroke stroke,
-    Rect2D rect, {
-    required bool fullOnly,
-  }) {
-    final pts = stroke.points;
-    if (pts.isEmpty) return false;
-
-    if (fullOnly) {
-      for (final p in pts) {
-        if (!rect.contains(p.position)) return false;
-      }
-      return true;
-    }
-
-    for (final p in pts) {
-      if (rect.contains(p.position)) return true;
-    }
-
-    final corners = <Vec2>[
-      Vec2(rect.left, rect.top),
-      Vec2(rect.right, rect.top),
-      Vec2(rect.right, rect.bottom),
-      Vec2(rect.left, rect.bottom),
-    ];
-    for (var i = 0; i < pts.length - 1; i++) {
-      final a = pts[i].position;
-      final b = pts[i + 1].position;
-      for (var j = 0; j < 4; j++) {
-        if (GeometryUtils.segmentsIntersect(
-          a,
-          b,
-          corners[j],
-          corners[(j + 1) % 4],
-        )) {
-          return true;
-        }
-      }
-    }
-    return false;
   }
 }
