@@ -94,6 +94,8 @@ final class ElementTombstone {
     );
   }
 
+  static final RegExp _windowsIllegalChars = RegExp(r'[*?"<>|:]');
+
   static bool isValidElementTombstoneId(String id) {
     if (id.isEmpty ||
         id.trim() != id ||
@@ -102,13 +104,16 @@ final class ElementTombstone {
         id.contains('..') ||
         id.contains('/') ||
         id.contains(r'\') ||
-        id.contains(':') ||
         id.contains('\u0000') ||
+        _windowsIllegalChars.hasMatch(id) ||
         id.toLowerCase().contains('.sqlite')) {
       return false;
     }
     try {
-      final normalized = AppDirectories.normalizeRelativePath(id);
+      final normalized = AppDirectories.validateSingleSegment(
+        id,
+        label: 'elementId',
+      );
       return normalized == id && !normalized.contains('/');
     } on FormatException {
       return false;

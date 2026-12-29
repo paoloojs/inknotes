@@ -11,6 +11,7 @@ import '../../../core/document_model/document_model.dart';
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
+import '../../../shared/platform/atomic_file_io.dart';
 import '../domain/reusable_element.dart';
 import 'elements_tombstone_store.dart';
 
@@ -25,6 +26,7 @@ final class ElementsRepository {
   ElementsRepository({
     required this._directories,
     ElementsTombstoneStore? tombstoneStore,
+    this.onAfterListElementsForTesting,
   }) : _tombstoneStore =
            tombstoneStore ?? ElementsTombstoneStore(directories: _directories);
 
@@ -35,6 +37,7 @@ final class ElementsRepository {
 
   final AppDirectories _directories;
   final ElementsTombstoneStore _tombstoneStore;
+  final Future<void> Function()? onAfterListElementsForTesting;
   Future<void>? _writeLock;
 
   /// Local deletion tombstone store synchronized with `deleteElement` /
@@ -42,16 +45,10 @@ final class ElementsRepository {
   ElementsTombstoneStore get tombstoneStore => _tombstoneStore;
 
   /// Returns `true` when [id] is a safe single-segment filename identifier
-  /// free of path traversal or separator characters.
-  static bool isValidElementId(String id) {
-    if (id.isEmpty || id.trim().isEmpty) return false;
-    if (id == '.' || id == '..' || id.contains('..')) return false;
-    if (id.contains('/') || id.contains(r'\') || id.contains('\x00')) {
-      return false;
-    }
-    if (id.contains(':')) return false;
-    return true;
-  }
+  /// free of path traversal, Windows-illegal characters, reserved device names,
+  /// trailing dots/spaces, or `.sqlite` substrings.
+  static bool isValidElementId(String id) =>
+      ElementTombstone.isValidElementTombstoneId(id);
 
   /// Ensures `<rootDir>/elements/` exists and returns it.
   Future<Directory> elementsDir() async {
@@ -69,36 +66,42 @@ final class ElementsRepository {
     String query = '',
     String? category,
   }) async {
-    final dir = await elementsDir();
-    final entries = await _readIndexEntries(dir);
-    if (entries.isEmpty) return const <ReusableElement>[];
+    final result = await _synchronized(() async {
+      final dir = await elementsDir();
+      final entries = await _readIndexEntries(dir);
+      if (entries.isEmpty) return const <ReusableElement>[];
 
-    final loaded = <ReusableElement>[];
-    for (final meta in entries) {
-      if (!isValidElementId(meta.id)) continue;
-      final element = await _loadElementFromMetadata(dir, meta);
-      if (element != null) {
-        loaded.add(element);
+      final loaded = <ReusableElement>[];
+      for (final meta in entries) {
+        if (!isValidElementId(meta.id)) continue;
+        final element = await _loadElementFromMetadata(dir, meta);
+        if (element != null) {
+          loaded.add(element);
+        }
       }
-    }
 
-    _sortElements(loaded);
-    return filterElements(loaded, query: query, category: category);
+      _sortElements(loaded);
+      return filterElements(loaded, query: query, category: category);
+    });
+    await onAfterListElementsForTesting?.call();
+    return result;
   }
 
   /// Loads a single element by [id], or `null` if not found or unreadable.
   ///
   /// Throws [FormatException] if [id] contains invalid path characters.
-  Future<ReusableElement?> getElement(String id) async {
+  Future<ReusableElement?> getElement(String id) {
     _validateElementId(id);
-    final dir = await elementsDir();
-    final entries = await _readIndexEntries(dir);
-    for (final meta in entries) {
-      if (meta.id == id) {
-        return _loadElementFromMetadata(dir, meta);
+    return _synchronized(() async {
+      final dir = await elementsDir();
+      final entries = await _readIndexEntries(dir);
+      for (final meta in entries) {
+        if (meta.id == id) {
+          return _loadElementFromMetadata(dir, meta);
+        }
       }
-    }
-    return null;
+      return null;
+    });
   }
 
   /// Atomically persists [element] (strokes, objects, and index metadata).
@@ -225,15 +228,15 @@ final class ElementsRepository {
       entries.removeWhere((m) => m.id == id);
       final removedFromIndex = entries.length != beforeCount;
 
-      final inkFile = _resolveElementFile(dir, id, '.ink');
-      final objectsFile = _resolveElementFile(dir, id, '.objects.json');
-      final deletedInk = await _deleteFileAndSidecars(inkFile);
-      final deletedObjects = await _deleteFileAndSidecars(objectsFile);
-
       if (removedFromIndex) {
         _sortMetadata(entries);
         await _writeIndexEntries(dir, entries);
       }
+
+      final inkFile = _resolveElementFile(dir, id, '.ink');
+      final objectsFile = _resolveElementFile(dir, id, '.objects.json');
+      final deletedInk = await _deleteFileAndSidecars(inkFile);
+      final deletedObjects = await _deleteFileAndSidecars(objectsFile);
 
       final deletedAny = removedFromIndex || deletedInk || deletedObjects;
       if (deletedAny && recordTombstone) {
@@ -368,10 +371,19 @@ final class ElementsRepository {
       final seenIds = <String>{};
       for (final item in rawElements) {
         if (item is! Map<String, Object?>) continue;
-        final meta = ReusableElement.fromIndexJson(item);
-        if (meta == null || !isValidElementId(meta.id)) continue;
-        if (seenIds.add(meta.id)) {
-          entries.add(meta);
+        try {
+          final meta = ReusableElement.fromIndexJson(item);
+          if (meta == null || !isValidElementId(meta.id)) continue;
+          if (seenIds.add(meta.id)) {
+            entries.add(meta);
+          }
+        } catch (e, st) {
+          LocalLogService.instance.recordError(
+            e,
+            st,
+            context:
+                'ElementsRepository._tryParseIndexFile.entry(${file.path})',
+          );
         }
       }
       return entries;
@@ -404,8 +416,6 @@ final class ElementsRepository {
   ) async {
     var strokes = const <Stroke>[];
     var objects = const <PageObject>[];
-    var strokesCorrupt = false;
-    var objectsCorrupt = false;
 
     final inkFile = _resolveElementFile(dir, meta.id, '.ink');
     if (await inkFile.exists()) {
@@ -413,7 +423,6 @@ final class ElementsRepository {
         final bytes = await inkFile.readAsBytes();
         strokes = _decodeInkBytes(bytes);
       } catch (e, st) {
-        strokesCorrupt = true;
         LocalLogService.instance.recordError(
           e,
           st,
@@ -434,7 +443,6 @@ final class ElementsRepository {
         }
         objects = ReusableElement.objectsFromJson(decoded);
       } catch (e, st) {
-        objectsCorrupt = true;
         LocalLogService.instance.recordError(
           e,
           st,
@@ -443,13 +451,10 @@ final class ElementsRepository {
       }
     }
 
-    // If corruption wiped out all expected vector content, skip the entry
-    // rather than surfacing a broken ghost element.
+    // If missing or corrupt payload files wiped out all expected vector content,
+    // skip the entry rather than surfacing an empty ghost element.
     final expectedContent = meta.strokeCount > 0 || meta.objectCount > 0;
-    if ((strokesCorrupt || objectsCorrupt) &&
-        expectedContent &&
-        strokes.isEmpty &&
-        objects.isEmpty) {
+    if (expectedContent && strokes.isEmpty && objects.isEmpty) {
       return null;
     }
 
@@ -511,10 +516,12 @@ final class ElementsRepository {
 
   Future<bool> _deleteFileAndSidecars(File targetFile) async {
     var deletedAny = false;
+    final orphanTemps = await AtomicFileIo.listOrphanTempFiles(targetFile);
     for (final candidate in <File>[
       targetFile,
       _tempFileFor(targetFile),
       _backupFileFor(targetFile),
+      ...orphanTemps,
     ]) {
       if (await candidate.exists()) {
         try {
@@ -535,78 +542,27 @@ final class ElementsRepository {
     return deletedAny;
   }
 
-  /// Atomically replaces [targetFile] with [bytes] by flushing to `.tmp`,
-  /// optionally creating a `.bak` snapshot, and renaming with a Windows-safe
-  /// fallback.
+  /// Atomically replaces [targetFile] with [bytes] via unique temp staging,
+  /// optional `.bak` snapshot, and Windows-safe rename/copy fallback.
   Future<void> _writeBytesAtomically(
     File targetFile,
     List<int> bytes, {
     bool createBackup = false,
-  }) async {
-    final parent = targetFile.parent;
-    if (!await parent.exists()) {
-      await parent.create(recursive: true);
-    }
-    final tmpFile = _tempFileFor(targetFile);
-    await tmpFile.writeAsBytes(bytes, flush: true);
-    if (createBackup) {
-      await _createBackupIfExists(targetFile);
-    }
-    await _replaceFile(tmpFile, targetFile);
-  }
+  }) => AtomicFileIo.writeBytesAtomicallyUnlocked(
+    targetFile,
+    bytes,
+    createBackup: createBackup,
+    logSource: 'ElementsRepository',
+  );
 
   Future<void> _writeStringAtomically(
     File targetFile,
     String content, {
     bool createBackup = false,
-  }) => _writeBytesAtomically(
+  }) => AtomicFileIo.writeStringAtomicallyUnlocked(
     targetFile,
-    utf8.encode(content),
+    content,
     createBackup: createBackup,
+    logSource: 'ElementsRepository',
   );
-
-  Future<void> _createBackupIfExists(File targetFile) async {
-    if (!await targetFile.exists()) return;
-    final bakFile = _backupFileFor(targetFile);
-    final bakTmp = File('${bakFile.path}.tmp');
-    try {
-      await targetFile.copy(bakTmp.path);
-      await _replaceFile(bakTmp, bakFile);
-    } catch (e, st) {
-      LocalLogService.instance.recordError(
-        e,
-        st,
-        context: 'ElementsRepository._createBackupIfExists(${targetFile.path})',
-      );
-      try {
-        if (await bakTmp.exists()) {
-          await bakTmp.delete();
-        }
-      } catch (cleanupErr) {
-        LocalLogService.instance.log(
-          'Failed to clean up elements backup temp file: $cleanupErr',
-          level: LogLevel.warn,
-          source: 'ElementsRepository',
-        );
-      }
-    }
-  }
-
-  Future<void> _replaceFile(File tmpFile, File targetFile) async {
-    try {
-      await tmpFile.rename(targetFile.path);
-    } on FileSystemException {
-      if (await targetFile.exists()) {
-        await targetFile.delete();
-      }
-      try {
-        await tmpFile.rename(targetFile.path);
-      } on FileSystemException {
-        await tmpFile.copy(targetFile.path);
-        if (await tmpFile.exists()) {
-          await tmpFile.delete();
-        }
-      }
-    }
-  }
 }

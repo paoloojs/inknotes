@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
+import '../../../shared/platform/atomic_file_io.dart';
 import '../domain/element_tombstone.dart';
 
 export '../domain/element_tombstone.dart'
@@ -37,16 +38,17 @@ final class ElementsTombstoneStore {
   final DateTime Function() _clock;
   Future<void>? _writeLock;
 
-  Future<ElementsTombstoneLoadResult> loadAllWithReport() async {
-    final loaded = await _readStateWithReport();
-    return ElementsTombstoneLoadResult(
-      tombstones: Map<String, ElementTombstone>.from(loaded.tombstones),
-      wasCorrupted: loaded.wasCorrupted,
-      quarantinedFilePath: loaded.quarantinedFilePath,
-      corruptionReason: loaded.corruptionReason,
-      skippedEntriesCount: loaded.skippedEntriesCount,
-    );
-  }
+  Future<ElementsTombstoneLoadResult> loadAllWithReport() =>
+      _synchronized(() async {
+        final loaded = await _readStateWithReport();
+        return ElementsTombstoneLoadResult(
+          tombstones: Map<String, ElementTombstone>.from(loaded.tombstones),
+          wasCorrupted: loaded.wasCorrupted,
+          quarantinedFilePath: loaded.quarantinedFilePath,
+          corruptionReason: loaded.corruptionReason,
+          skippedEntriesCount: loaded.skippedEntriesCount,
+        );
+      });
 
   Future<Map<String, ElementTombstone>> loadAll() async {
     final result = await loadAllWithReport();
@@ -165,6 +167,82 @@ final class ElementsTombstoneStore {
     }
   }
 
+  File _backupFileFor(File file) => File('${file.path}.bak');
+
+  Future<
+    ({
+      String? deviceId,
+      Map<String, ElementTombstone> tombstones,
+      List<String> skipped,
+    })
+  >
+  _parseStateFile(File file) async {
+    final raw = await file.readAsString();
+    if (raw.trim().isEmpty) {
+      throw const FormatException('sync_elements_tombstones.json is empty.');
+    }
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, Object?>) {
+      throw const FormatException(
+        'sync_elements_tombstones.json root must be a JSON object.',
+      );
+    }
+    final rawDeviceId = decoded['deviceId'];
+    final deviceId = (rawDeviceId is String && rawDeviceId.trim().isNotEmpty)
+        ? rawDeviceId.trim()
+        : null;
+    final rawMap = decoded['tombstones'];
+    if (rawMap is! Map<String, Object?>) {
+      throw const FormatException(
+        'sync_elements_tombstones.json missing valid "tombstones" map.',
+      );
+    }
+    final tombstones = <String, ElementTombstone>{};
+    final skipped = <String>[];
+    for (final entry in rawMap.entries) {
+      final value = entry.value;
+      if (value is! Map<String, Object?>) {
+        skipped.add(entry.key);
+        continue;
+      }
+      try {
+        final parsed = ElementTombstone.fromJson(value);
+        if (parsed.elementId != entry.key) {
+          skipped.add(entry.key);
+          continue;
+        }
+        tombstones[parsed.elementId] = parsed;
+      } on Object catch (e) {
+        skipped.add('${entry.key}: $e');
+      }
+    }
+    return (deviceId: deviceId, tombstones: tombstones, skipped: skipped);
+  }
+
+  Future<
+    ({
+      String? deviceId,
+      Map<String, ElementTombstone> tombstones,
+      List<String> skipped,
+    })?
+  >
+  _tryRestoreFromBackup(File file) async {
+    final bak = _backupFileFor(file);
+    if (!await bak.exists() || await bak.length() == 0) return null;
+    try {
+      final parsed = await _parseStateFile(bak);
+      await _writeState(
+        deviceId: parsed.deviceId ?? _uuid.v4(),
+        tombstones: parsed.tombstones,
+        createBackup: false,
+      );
+      return parsed;
+    } on Object catch (e, st) {
+      _logger.recordError(e, st, context: '$_logSource.restoreBackup');
+      return null;
+    }
+  }
+
   Future<
     ({
       String? deviceId,
@@ -178,6 +256,22 @@ final class ElementsTombstoneStore {
   _readStateWithReport() async {
     final file = await _directories.syncElementsTombstonesFile();
     if (!await file.exists()) {
+      final restored = await _tryRestoreFromBackup(file);
+      if (restored != null) {
+        _logger.log(
+          'Restored missing sync_elements_tombstones.json from .bak backup.',
+          level: LogLevel.warn,
+          source: _logSource,
+        );
+        return (
+          deviceId: restored.deviceId,
+          tombstones: restored.tombstones,
+          wasCorrupted: false,
+          quarantinedFilePath: null,
+          corruptionReason: null,
+          skippedEntriesCount: restored.skipped.length,
+        );
+      }
       return (
         deviceId: null,
         tombstones: <String, ElementTombstone>{},
@@ -189,55 +283,17 @@ final class ElementsTombstoneStore {
     }
 
     try {
-      final raw = await file.readAsString();
-      if (raw.trim().isEmpty) {
-        throw const FormatException('sync_elements_tombstones.json is empty.');
-      }
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, Object?>) {
-        throw const FormatException(
-          'sync_elements_tombstones.json root must be a JSON object.',
-        );
-      }
-      final rawDeviceId = decoded['deviceId'];
-      final deviceId = (rawDeviceId is String && rawDeviceId.trim().isNotEmpty)
-          ? rawDeviceId.trim()
-          : null;
-      final rawMap = decoded['tombstones'];
-      if (rawMap is! Map<String, Object?>) {
-        throw const FormatException(
-          'sync_elements_tombstones.json missing valid "tombstones" map.',
-        );
-      }
-      final tombstones = <String, ElementTombstone>{};
-      final skipped = <String>[];
-      for (final entry in rawMap.entries) {
-        final value = entry.value;
-        if (value is! Map<String, Object?>) {
-          skipped.add(entry.key);
-          continue;
-        }
-        try {
-          final parsed = ElementTombstone.fromJson(value);
-          if (parsed.elementId != entry.key) {
-            skipped.add(entry.key);
-            continue;
-          }
-          tombstones[parsed.elementId] = parsed;
-        } on Object catch (e) {
-          skipped.add('${entry.key}: $e');
-        }
-      }
-      if (skipped.isNotEmpty) {
+      final parsed = await _parseStateFile(file);
+      if (parsed.skipped.isNotEmpty) {
         final quarantinedPath = await _quarantineFile(file);
-        if (tombstones.isNotEmpty || deviceId != null) {
+        if (parsed.tombstones.isNotEmpty || parsed.deviceId != null) {
           await _writeState(
-            deviceId: deviceId ?? _uuid.v4(),
-            tombstones: tombstones,
+            deviceId: parsed.deviceId ?? _uuid.v4(),
+            tombstones: parsed.tombstones,
           );
         }
         final reason =
-            'Skipped ${skipped.length} corrupt element tombstone entr(ies).';
+            'Skipped ${parsed.skipped.length} corrupt element tombstone entr(ies).';
         _logger.log(
           '$reason Quarantined original as '
           '${quarantinedPath != null ? p.basename(quarantinedPath) : 'unavailable'}.',
@@ -245,17 +301,17 @@ final class ElementsTombstoneStore {
           source: _logSource,
         );
         return (
-          deviceId: deviceId,
-          tombstones: tombstones,
+          deviceId: parsed.deviceId,
+          tombstones: parsed.tombstones,
           wasCorrupted: true,
           quarantinedFilePath: quarantinedPath,
           corruptionReason: reason,
-          skippedEntriesCount: skipped.length,
+          skippedEntriesCount: parsed.skipped.length,
         );
       }
       return (
-        deviceId: deviceId,
-        tombstones: tombstones,
+        deviceId: parsed.deviceId,
+        tombstones: parsed.tombstones,
         wasCorrupted: false,
         quarantinedFilePath: null,
         corruptionReason: null,
@@ -264,19 +320,21 @@ final class ElementsTombstoneStore {
     } on Object catch (e, st) {
       _logger.recordError(e, st, context: _logSource);
       final quarantinedPath = await _quarantineFile(file);
+      final restored = await _tryRestoreFromBackup(file);
       _logger.log(
         'Corrupt sync_elements_tombstones.json quarantined as '
-        '${quarantinedPath != null ? p.basename(quarantinedPath) : 'unavailable'}.',
+        '${quarantinedPath != null ? p.basename(quarantinedPath) : 'unavailable'}'
+        '${restored != null ? ' and restored from .bak backup.' : '.'}',
         level: LogLevel.warn,
         source: _logSource,
       );
       return (
-        deviceId: null,
-        tombstones: <String, ElementTombstone>{},
+        deviceId: restored?.deviceId,
+        tombstones: restored?.tombstones ?? <String, ElementTombstone>{},
         wasCorrupted: true,
         quarantinedFilePath: quarantinedPath,
         corruptionReason: e.toString(),
-        skippedEntriesCount: 0,
+        skippedEntriesCount: restored?.skipped.length ?? 0,
       );
     }
   }
@@ -284,6 +342,7 @@ final class ElementsTombstoneStore {
   Future<void> _writeState({
     required String deviceId,
     required Map<String, ElementTombstone> tombstones,
+    bool createBackup = true,
   }) async {
     final file = await _directories.syncElementsTombstonesFile();
     final sortedIds = tombstones.keys.toList()..sort();
@@ -295,27 +354,12 @@ final class ElementsTombstoneStore {
             for (final id in sortedIds) id: tombstones[id]!.toJson(),
           },
         });
-    final parent = file.parent;
-    if (!await parent.exists()) {
-      await parent.create(recursive: true);
-    }
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(payload, flush: true);
-    try {
-      await tmp.rename(file.path);
-    } on FileSystemException {
-      if (await file.exists()) {
-        await file.delete();
-      }
-      try {
-        await tmp.rename(file.path);
-      } on FileSystemException {
-        await tmp.copy(file.path);
-        if (await tmp.exists()) {
-          await tmp.delete();
-        }
-      }
-    }
+    await AtomicFileIo.writeStringAtomicallyUnlocked(
+      file,
+      payload,
+      createBackup: createBackup,
+      logSource: _logSource,
+    );
   }
 
   Future<String?> _quarantineFile(File file) async {

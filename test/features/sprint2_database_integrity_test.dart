@@ -506,7 +506,20 @@ void main() {
     test('detects missing .ink and missing source.pdf without deleting DB records on repair', () async {
       final nb = await repo.createNotebook(title: 'Missing Ink NB');
       final page = (await repo.getActivePages(nb.id)).single;
-      // Never wrote `.ink` -> missing `.ink`.
+      // Save ink twice so `.ink.bak` exists, then delete primary `.ink` to
+      // simulate a genuinely lost `.ink` (as opposed to an unannotated blank page).
+      await repo.savePageInk(
+        notebookId: nb.id,
+        pageId: page.id,
+        strokes: [_makeStroke('lost-v1')],
+      );
+      await repo.savePageInk(
+        notebookId: nb.id,
+        pageId: page.id,
+        strokes: [_makeStroke('lost-v2', x0: 40)],
+      );
+      final inkFile = await storage.resolveFile(page.inkFileRelPath);
+      await inkFile.delete();
       // Also attach a sourcePdfRelPath pointing to a nonexistent PDF.
       final pdfRel = PageStorageService.relativeSourcePdfPath(nb.id);
       await (db.update(db.notebooks)..where((n) => n.id.equals(nb.id))).write(

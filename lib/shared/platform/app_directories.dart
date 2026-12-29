@@ -106,15 +106,67 @@ final class AppDirectories {
 
   static final RegExp _windowsDrivePrefix = RegExp(r'^[a-zA-Z]:');
   static final RegExp _separatorPattern = RegExp(r'[/\\]+');
+  static final RegExp _windowsReservedDeviceName = RegExp(
+    r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)',
+    caseSensitive: false,
+  );
+
+  static bool _containsControlChar(String value) {
+    for (var i = 0; i < value.length; i++) {
+      if (value.codeUnitAt(i) < 0x20) return true;
+    }
+    return false;
+  }
+
+  /// Validates a single non-empty path segment against cross-platform and
+  /// Windows NTFS hazards (`:`, ASCII control characters `< 0x20`, trailing
+  /// dots/spaces, and reserved Windows device names with or without extension).
+  static void validatePathSegment(
+    String segment, {
+    String label = 'path segment',
+  }) {
+    if (segment.isEmpty || segment == '.' || segment == '..') {
+      throw FormatException('Invalid $label: "$segment"');
+    }
+    if (segment.contains('/') || segment.contains(r'\')) {
+      throw FormatException('$label must not contain separators: "$segment"');
+    }
+    if (_containsControlChar(segment)) {
+      throw FormatException(
+        '$label must not contain control characters: "$segment"',
+      );
+    }
+    if (segment.contains(':')) {
+      throw FormatException('$label must not contain ":": "$segment"');
+    }
+    if (segment.endsWith('.') || segment.endsWith(' ')) {
+      throw FormatException(
+        '$label must not end with a dot or space: "$segment"',
+      );
+    }
+    if (_windowsReservedDeviceName.hasMatch(segment)) {
+      throw FormatException(
+        '$label must not use a reserved Windows device name: "$segment"',
+      );
+    }
+  }
+
+  /// Validates that [value] is a canonical, safe single-segment identifier
+  /// suitable for notebook IDs, page IDs, and asset filenames.
+  static String validateSingleSegment(
+    String value, {
+    String label = 'identifier',
+  }) {
+    validatePathSegment(value, label: label);
+    final normalized = normalizeRelativePath(value);
+    if (normalized != value || normalized.contains('/')) {
+      throw FormatException('Invalid $label: "$value"');
+    }
+    return normalized;
+  }
 
   Future<Directory> notebookDir(String notebookId) async {
-    final normalizedId = normalizeRelativePath(notebookId);
-    if (normalizedId.isEmpty ||
-        normalizedId.contains('/') ||
-        notebookId.contains('/') ||
-        notebookId.contains(r'\')) {
-      throw FormatException('Invalid notebookId: "$notebookId"');
-    }
+    final normalizedId = validateSingleSegment(notebookId, label: 'notebookId');
     final base = await notebooksDir();
     final candidatePath = p.join(base.path, normalizedId);
     if (!p.isWithin(p.canonicalize(base.path), p.canonicalize(candidatePath))) {
@@ -149,16 +201,18 @@ final class AppDirectories {
 
   /// Normalizes a persisted relative path to canonical POSIX `/` separators,
   /// ensuring cross-platform compatibility between Windows and Android/Unix
-  /// while rejecting path-traversal, absolute, drive-prefixed, or NUL paths.
+  /// while rejecting path-traversal, absolute, drive-prefixed, NTFS ADS (`:`),
+  /// control characters (`< 0x20`), trailing dots/spaces, and Windows reserved
+  /// device names.
   static String normalizeRelativePath(String relPath) {
-    if (relPath.contains('\u0000')) {
+    if (_containsControlChar(relPath)) {
       throw FormatException(
-        'Relative path must not contain NUL bytes: "$relPath"',
+        'Relative path must not contain control characters: "$relPath"',
       );
     }
-    if (_windowsDrivePrefix.hasMatch(relPath)) {
+    if (_windowsDrivePrefix.hasMatch(relPath) || relPath.contains(':')) {
       throw FormatException(
-        'Relative path must not start with a drive letter: "$relPath"',
+        'Relative path must not contain drive letters or ":": "$relPath"',
       );
     }
     if (relPath.startsWith('/') || relPath.startsWith(r'\')) {
@@ -174,6 +228,7 @@ final class AppDirectories {
       if (segment.isEmpty || segment == '.') {
         continue;
       }
+      validatePathSegment(segment, label: 'relative path segment');
       segments.add(segment);
     }
     if (segments.isEmpty) return '';
@@ -183,14 +238,17 @@ final class AppDirectories {
   /// Resolves a persisted relative path (accepting both canonical POSIX `/`
   /// and legacy Windows `\` separators) into an absolute [File] under [rootDir].
   ///
-  /// Throws [FormatException] if [relPath] is absolute, contains `..`
-  /// traversal, drive prefixes, NUL bytes, or resolves outside [rootDir].
+  /// Throws [FormatException] if [relPath] is empty/root-only, absolute,
+  /// contains `..` traversal, drive prefixes, NTFS ADS (`:`), control chars,
+  /// reserved Windows device names, or resolves outside [rootDir].
   Future<File> resolveRelativeFile(String relPath) async {
     final normalized = normalizeRelativePath(relPath);
-    final root = await rootDir();
     if (normalized.isEmpty) {
-      return File(root.path);
+      throw FormatException(
+        'Relative path must not be empty or refer to storage root: "$relPath"',
+      );
     }
+    final root = await rootDir();
     final candidatePath = p.joinAll(<String>[
       root.path,
       ...p.posix.split(normalized),

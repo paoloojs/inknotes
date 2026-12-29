@@ -260,11 +260,9 @@ final class EditorPreferencesStore {
         42.0,
       ),
       highlighterTip: HighlighterTip.fromStorageName(
-        json['highlighterTip'] is String
-            ? json['highlighterTip'] as String
-            : null,
+        _asString(json['highlighterTip']),
       ),
-      eraserMode: EraserMode.fromStorageName(json['eraserMode'] as String?),
+      eraserMode: EraserMode.fromStorageName(_asString(json['eraserMode'])),
       eraserRadius: _asDouble(
         json['eraserRadius'],
         defaults.eraserRadius,
@@ -279,7 +277,7 @@ final class EditorPreferencesStore {
         json['eraserAutoDeselect'],
         defaults.eraserAutoDeselect,
       ),
-      lassoMode: LassoMode.fromStorageName(json['lassoMode'] as String?),
+      lassoMode: LassoMode.fromStorageName(_asString(json['lassoMode'])),
       lassoFullSelectionOnly: _asBool(
         json['lassoFullSelectionOnly'],
         defaults.lassoFullSelectionOnly,
@@ -338,11 +336,7 @@ final class EditorPreferencesStore {
         json['shapeLineStyle'],
         defaults.shapeLineStyle,
       ),
-      shapeFillColorArgb: json['shapeFillColorArgb'] is int
-          ? json['shapeFillColorArgb'] as int
-          : (json['shapeFillColorArgb'] is num
-                ? (json['shapeFillColorArgb'] as num).toInt()
-                : null),
+      shapeFillColorArgb: _asOptInt(json['shapeFillColorArgb']),
       shapeCustomColors: _asIntList(json['shapeCustomColors']),
       selectedStickyColor: _enumByName(
         StickyNoteColor.values,
@@ -355,18 +349,14 @@ final class EditorPreferencesStore {
         defaults.scrollDirection,
       ),
       pageLayoutMode: EditorPageLayoutMode.fromStorageName(
-        json['pageLayoutMode'] is String
-            ? json['pageLayoutMode'] as String
-            : null,
+        _asString(json['pageLayoutMode']),
       ),
       rejectTouchForDrawing: _asBool(
         json['rejectTouchForDrawing'],
         defaults.rejectTouchForDrawing,
       ),
       stylusSideButtonAction: StylusSideButtonAction.fromStorageName(
-        json['stylusSideButtonAction'] is String
-            ? json['stylusSideButtonAction'] as String
-            : null,
+        _asString(json['stylusSideButtonAction']),
       ),
       stylusButtonBinding: StylusButtonBinding.fromJson(
         json['stylusButtonBinding'],
@@ -388,19 +378,19 @@ final class EditorPreferencesStore {
       ),
       keepScreenOn: _asBool(json['keepScreenOn'], defaults.keepScreenOn),
       paperTemplate: PaperTemplate.fromStorageName(
-        json['paperTemplate'] as String?,
+        _asString(json['paperTemplate']),
       ),
       pageBackground: PageBackground.fromStorageName(
-        json['pageBackground'] as String?,
+        _asString(json['pageBackground']),
       ),
       pdfReadingFilter: PdfReadingFilter.fromStorageName(
-        json['pdfReadingFilter'] as String?,
+        _asString(json['pdfReadingFilter']),
       ),
       showDiagnostics: _asBool(
         json['showDiagnostics'],
         defaults.showDiagnostics,
       ),
-      language: AppLanguage.fromStorageName(json['language'] as String?),
+      language: AppLanguage.fromStorageName(_asString(json['language'])),
       toolbarPreferences: ToolbarPreferences.fromJson(json['toolbar']),
       textBoxDefaults: TextBoxDefaults.fromJson(json['textBoxDefaults']),
     );
@@ -502,8 +492,12 @@ final class EditorPreferencesStore {
     return fallback;
   }
 
-  static int _asInt(Object? raw, int fallback) =>
-      raw is int ? raw : (raw is num ? raw.toInt() : fallback);
+  static String? _asString(Object? raw) => raw is String ? raw : null;
+
+  static int? _asOptInt(Object? raw) =>
+      raw is int ? raw : (raw is num && raw.isFinite ? raw.toInt() : null);
+
+  static int _asInt(Object? raw, int fallback) => _asOptInt(raw) ?? fallback;
 
   static int _asClampedInt(Object? raw, int fallback, int min, int max) {
     if (raw is! num || !raw.isFinite) return fallback;

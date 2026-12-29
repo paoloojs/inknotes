@@ -376,13 +376,15 @@ void main() {
       await store.writeGoogleDriveTokens(tokens);
       await store.writeGoogleDriveClientSecret(secretClient);
 
-      expect(resilient.isUsingFallback, isTrue);
+      // PlatformException is treated as transient and must NOT permanently
+      // disable the primary OS keystore backend.
+      expect(resilient.isUsingFallback, isFalse);
       expect(await store.readWebDavPassword(), secretPassword);
       expect((await store.readGoogleDriveTokens())?.accessToken, secretToken);
       expect(await store.readGoogleDriveClientSecret(), secretClient);
 
-      expect(warnings.length, 1);
-      expect(warnings.single, contains('PlatformException'));
+      expect(warnings, isNotEmpty);
+      expect(warnings.every((w) => w.contains('PlatformException')), isTrue);
 
       // Verify ZERO secret leakage in logged warnings AND all toString() outputs.
       final inspectionSurface = <String>[

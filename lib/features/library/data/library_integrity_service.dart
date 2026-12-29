@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
-import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
@@ -10,164 +9,14 @@ import '../../../core/document_model/document_model.dart';
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
+import '../../../shared/platform/atomic_file_io.dart';
+import 'library_integrity_helpers.dart';
+import 'library_integrity_models.dart';
 import 'library_repository.dart';
 import 'local_database.dart' as db;
 import 'page_storage_service.dart';
 
-/// Category of a missing file referenced by a SQLite library record.
-enum MissingFileKind { pageInk, sourcePdf }
-
-/// A SQLite record whose expected on-disk file is missing.
-final class MissingFileIssue {
-  const MissingFileIssue({
-    required this.kind,
-    required this.notebookId,
-    required this.relativePath,
-    this.pageId,
-  });
-
-  final MissingFileKind kind;
-  final String notebookId;
-  final String? pageId;
-  final String relativePath;
-}
-
-/// An unreferenced file discovered inside the local `notebooks/` directory.
-final class OrphanFileIssue {
-  const OrphanFileIssue({
-    required this.relativePath,
-    required this.absolutePath,
-    required this.sizeBytes,
-  });
-
-  /// Canonical POSIX relative path under the app storage root.
-  final String relativePath;
-
-  /// Current absolute path on disk.
-  final String absolutePath;
-
-  /// File size in bytes at scan time.
-  final int sizeBytes;
-}
-
-/// A page whose `.ink` binary payload failed `INK1` validation.
-final class CorruptPageIssue {
-  const CorruptPageIssue({
-    required this.notebookId,
-    required this.pageId,
-    required this.inkFileRelPath,
-    required this.hasValidBackup,
-    required this.reason,
-  });
-
-  final String notebookId;
-  final String pageId;
-  final String inkFileRelPath;
-  final bool hasValidBackup;
-  final String reason;
-}
-
-/// Structured result of [LibraryIntegrityService.scan].
-final class LibraryIntegrityReport {
-  const LibraryIntegrityReport({
-    required this.scannedAt,
-    required this.checkedFolders,
-    required this.checkedNotebooks,
-    required this.checkedPages,
-    this.missingFiles = const <MissingFileIssue>[],
-    this.orphanFiles = const <OrphanFileIssue>[],
-    this.recoverableCorruptPages = const <CorruptPageIssue>[],
-    this.unrecoverableCorruptPages = const <CorruptPageIssue>[],
-  });
-
-  final DateTime scannedAt;
-  final int checkedFolders;
-  final int checkedNotebooks;
-  final int checkedPages;
-  final List<MissingFileIssue> missingFiles;
-  final List<OrphanFileIssue> orphanFiles;
-  final List<CorruptPageIssue> recoverableCorruptPages;
-  final List<CorruptPageIssue> unrecoverableCorruptPages;
-
-  /// Total count of all detected integrity issues.
-  int get totalIssues =>
-      missingFiles.length +
-      orphanFiles.length +
-      recoverableCorruptPages.length +
-      unrecoverableCorruptPages.length;
-
-  /// Whether at least one issue was detected.
-  bool get hasIssues => totalIssues > 0;
-
-  /// Whether the library passed all integrity checks with zero issues.
-  bool get isHealthy => !hasIssues;
-
-  /// Number of issues that [LibraryIntegrityService.repair] can fix
-  /// non-destructively (recoverable corrupt pages + orphan files).
-  int get repairableIssues =>
-      orphanFiles.length + recoverableCorruptPages.length;
-
-  /// Whether [LibraryIntegrityService.repair] has actionable work to perform.
-  bool get hasRepairableIssues => repairableIssues > 0;
-
-  /// Number of issues that cannot be automatically repaired and need user
-  /// attention (missing files + corrupt pages with no valid `.bak`).
-  int get unresolvedIssues =>
-      missingFiles.length + unrecoverableCorruptPages.length;
-}
-
-/// Record of a corrupt `.ink` page restored from its validated `.bak` file.
-final class RestoredPageRecord {
-  const RestoredPageRecord({
-    required this.notebookId,
-    required this.pageId,
-    required this.inkFileRelPath,
-    this.quarantinedCorruptPath,
-  });
-
-  final String notebookId;
-  final String pageId;
-  final String inkFileRelPath;
-  final String? quarantinedCorruptPath;
-}
-
-/// Record of an orphan file archived non-destructively into quarantine.
-final class QuarantinedOrphanRecord {
-  const QuarantinedOrphanRecord({
-    required this.originalRelativePath,
-    required this.quarantinedPath,
-  });
-
-  final String originalRelativePath;
-  final String quarantinedPath;
-}
-
-/// Structured result of [LibraryIntegrityService.repair].
-final class LibraryIntegrityRepairResult {
-  const LibraryIntegrityRepairResult({
-    required this.repairedAt,
-    this.restoredPages = const <RestoredPageRecord>[],
-    this.quarantinedOrphans = const <QuarantinedOrphanRecord>[],
-    this.quarantineDirectoryPath,
-    this.unresolvedMissingFiles = const <MissingFileIssue>[],
-    this.unrecoverableCorruptPages = const <CorruptPageIssue>[],
-    this.errors = const <String>[],
-  });
-
-  final DateTime repairedAt;
-  final List<RestoredPageRecord> restoredPages;
-  final List<QuarantinedOrphanRecord> quarantinedOrphans;
-  final String? quarantineDirectoryPath;
-  final List<MissingFileIssue> unresolvedMissingFiles;
-  final List<CorruptPageIssue> unrecoverableCorruptPages;
-  final List<String> errors;
-
-  int get totalRepaired => restoredPages.length + quarantinedOrphans.length;
-  int get totalUnresolved =>
-      unresolvedMissingFiles.length + unrecoverableCorruptPages.length;
-  bool get hasUnresolvedIssues => totalUnresolved > 0;
-  bool get hasErrors => errors.isNotEmpty;
-}
+export 'library_integrity_models.dart';
 
 /// Pure-offline integrity scanner and non-destructive repair service verifying
 /// SQLite library metadata against on-disk `.ink`, `.json`, `source.pdf`, and
@@ -221,6 +70,7 @@ final class LibraryIntegrityService {
     final pages = await _database.select(_database.pages).get();
 
     final referencedPathKeys = <String>{};
+    final protectedAssetsDirs = <String>[];
     final missingFiles = <MissingFileIssue>[];
     final recoverableCorruptPages = <CorruptPageIssue>[];
     final unrecoverableCorruptPages = <CorruptPageIssue>[];
@@ -247,7 +97,10 @@ final class LibraryIntegrityService {
         } on FormatException {
           pdfFile = null;
         }
-        if (pdfFile == null || !await pdfFile.exists()) {
+        if (pdfFile == null ||
+            (!await pdfFile.exists() &&
+                !(await AtomicFileIo.listOrphanTempFiles(pdfFile))
+                    .any((f) => f.existsSync() && f.lengthSync() > 0))) {
           missingFiles.add(
             MissingFileIssue(
               kind: MissingFileKind.sourcePdf,
@@ -276,7 +129,7 @@ final class LibraryIntegrityService {
         inkFile = null;
       }
 
-      if (inkFile == null || !await inkFile.exists()) {
+      if (inkFile == null) {
         missingFiles.add(
           MissingFileIssue(
             kind: MissingFileKind.pageInk,
@@ -285,8 +138,28 @@ final class LibraryIntegrityService {
             relativePath: normalizedInkRel,
           ),
         );
+      } else if (!await inkFile.exists()) {
+        final hasRecoverableTemp =
+            await LibraryIntegrityHelpers.hasValidInkTemp(
+              inkFile,
+              maxInkDecompressedBytes: _maxInkDecompressedBytes,
+            );
+        if (!hasRecoverableTemp &&
+            await LibraryIntegrityHelpers.hasInkHistoryCompanion(inkFile)) {
+          missingFiles.add(
+            MissingFileIssue(
+              kind: MissingFileKind.pageInk,
+              notebookId: page.notebookId,
+              pageId: page.id,
+              relativePath: normalizedInkRel,
+            ),
+          );
+        }
       } else {
-        final validation = await _validateInkFile(inkFile);
+        final validation = await LibraryIntegrityHelpers.validateInkFile(
+          inkFile,
+          maxInkDecompressedBytes: _maxInkDecompressedBytes,
+        );
         if (validation.isUnsupportedFormatVersion) {
           _log(
             'Skipping future-version .ink file $normalizedInkRel '
@@ -298,7 +171,11 @@ final class LibraryIntegrityService {
           if (!validation.isPayloadTooLarge) {
             final bakFile = PageStorageService.backupFileFor(inkFile);
             if (await bakFile.exists() && await bakFile.length() > 0) {
-              final bakValidation = await _validateInkFile(bakFile);
+              final bakValidation =
+                  await LibraryIntegrityHelpers.validateInkFile(
+                    bakFile,
+                    maxInkDecompressedBytes: _maxInkDecompressedBytes,
+                  );
               hasValidBackup = bakValidation.isValid;
             }
           }
@@ -326,13 +203,28 @@ final class LibraryIntegrityService {
         sidecarRel,
         referencedPathKeys,
       );
-      if (sidecarFile != null && await sidecarFile.exists()) {
-        await _registerSidecarAssets(sidecarFile, referencedPathKeys);
+      if (sidecarFile != null) {
+        final sidecarReadable = await _registerSidecarAssets(
+          sidecarFile,
+          referencedPathKeys,
+        );
+        if (!sidecarReadable) {
+          final assetsDirPath = await _resolveNotebookAssetsDirKey(
+            page.notebookId,
+          );
+          if (assetsDirPath != null &&
+              !protectedAssetsDirs.contains(assetsDirPath)) {
+            protectedAssetsDirs.add(assetsDirPath);
+          }
+        }
       }
     }
 
     // 3. Scan `<rootDir>/notebooks/` for unreferenced orphan files.
-    final orphanFiles = await _findOrphanFiles(referencedPathKeys);
+    final orphanFiles = await _findOrphanFiles(
+      referencedPathKeys,
+      protectedAssetsDirs: protectedAssetsDirs,
+    );
 
     missingFiles.sort((a, b) => a.relativePath.compareTo(b.relativePath));
     orphanFiles.sort((a, b) => a.relativePath.compareTo(b.relativePath));
@@ -394,13 +286,23 @@ final class LibraryIntegrityService {
     ];
     final errors = <String>[];
 
+    // 0. Promote any valid orphan `.tmp` files for referenced pages/sidecars
+    //    before quarantining orphans so intact crash-interrupted writes are
+    //    recovered instead of moved to quarantine.
+    await _recoverReferencedTempFiles(errors);
+
     // 1. Restore recoverable corrupt `.ink` files from validated `.bak`.
     for (final issue in activeReport.recoverableCorruptPages) {
       try {
         final target = await _storage.resolveFile(issue.inkFileRelPath);
         final outcome = await _storage.quarantineCorruptFile(
           target,
-          backupValidator: _validateInkBytesBool,
+          backupValidator: (bytes) =>
+              LibraryIntegrityHelpers.validateInkBytesBool(
+                bytes,
+                maxInkDecompressedBytes: _maxInkDecompressedBytes,
+                onWarning: (msg) => _log(msg, level: LogLevel.warn),
+              ),
         );
         if (outcome.restoredFromBackup) {
           restoredPages.add(
@@ -433,7 +335,10 @@ final class LibraryIntegrityService {
     String? quarantineDirPath;
     if (activeReport.orphanFiles.isNotEmpty) {
       final root = await _directories.rootDir();
-      final batchDir = await _createQuarantineBatchDir(root, repairedAt);
+      final batchDir = await LibraryIntegrityHelpers.createQuarantineBatchDir(
+        root,
+        repairedAt,
+      );
       quarantineDirPath = batchDir.path;
       final canonicalBatchDir = p.canonicalize(batchDir.path);
 
@@ -459,7 +364,7 @@ final class LibraryIntegrityService {
 
           final destFile = File(destPath);
           await destFile.parent.create(recursive: true);
-          await _moveFileSafely(source, destFile);
+          await LibraryIntegrityHelpers.moveFileSafely(source, destFile);
           quarantinedOrphans.add(
             QuarantinedOrphanRecord(
               originalRelativePath: normalizedRel,
@@ -518,34 +423,103 @@ final class LibraryIntegrityService {
     }
   }
 
-  Future<void> _registerSidecarAssets(
-    File sidecarFile,
-    Set<String> referencedPathKeys,
-  ) async {
-    try {
-      final raw = await sidecarFile.readAsString();
-      if (raw.trim().isEmpty) return;
-      final sidecar = PageSidecarData.decodeJson(raw);
-      for (final obj in sidecar.objects) {
-        if (obj is ImagePageObject && obj.imageRelPath.trim().isNotEmpty) {
-          await _registerRelativePath(
-            obj.imageRelPath.trim(),
-            referencedPathKeys,
+  Future<void> _recoverReferencedTempFiles(List<String> errors) async {
+    final pages = await _database.select(_database.pages).get();
+    for (final page in pages) {
+      final rawInkRel = page.inkFileRelPath.trim().isNotEmpty
+          ? page.inkFileRelPath.trim()
+          : PageStorageService.relativeInkPath(page.notebookId, page.id);
+      try {
+        final inkFile = await _directories.resolveRelativeFile(rawInkRel);
+        if (!await inkFile.exists()) {
+          await _storage.recoverOrphanTempFile(
+            inkFile,
+            maxInkDecompressedBytes: _maxInkDecompressedBytes,
           );
         }
+      } catch (e) {
+        errors.add('Failed to recover temp ink for $rawInkRel: $e');
       }
-    } catch (e) {
-      // Malformed sidecar JSON is ignored here so scan never crashes.
-      _log(
-        'Ignored malformed sidecar JSON while collecting references: $e',
-        level: LogLevel.warn,
+      final sidecarRel = PageStorageService.relativeSidecarPath(
+        page.notebookId,
+        page.id,
       );
+      try {
+        final sidecarFile = await _directories.resolveRelativeFile(sidecarRel);
+        if (!await sidecarFile.exists()) {
+          await _storage.recoverOrphanTempFile(sidecarFile);
+        }
+      } catch (e) {
+        errors.add('Failed to recover temp sidecar for $sidecarRel: $e');
+      }
     }
   }
 
-  Future<List<OrphanFileIssue>> _findOrphanFiles(
+  Future<String?> _resolveNotebookAssetsDirKey(String notebookId) async {
+    try {
+      final safeId = AppDirectories.validateSingleSegment(
+        notebookId,
+        label: 'notebookId',
+      );
+      final rootDir = await _directories.rootDir();
+      return _pathKey(p.join(rootDir.path, 'notebooks', safeId, 'assets'));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<bool> _registerSidecarAssets(
+    File sidecarFile,
     Set<String> referencedPathKeys,
   ) async {
+    final bakFile = PageStorageService.backupFileFor(sidecarFile);
+    final tempFiles = await AtomicFileIo.listOrphanTempFiles(sidecarFile);
+    final primaryExists = await sidecarFile.exists();
+    final bakExists = await bakFile.exists();
+
+    if (!primaryExists && !bakExists && tempFiles.isEmpty) {
+      return true;
+    }
+
+    final candidates = <File>[
+      if (primaryExists) sidecarFile,
+      if (bakExists) bakFile,
+      ...tempFiles,
+    ];
+
+    for (final candidate in candidates) {
+      try {
+        final raw = await candidate.readAsString();
+        if (raw.trim().isEmpty) continue;
+        final decoded = jsonDecode(raw);
+        if (decoded is! Map<String, Object?>) continue;
+        final sidecar = PageSidecarData.decodeJson(raw);
+        for (final obj in sidecar.objects) {
+          if (obj is ImagePageObject && obj.imageRelPath.trim().isNotEmpty) {
+            await _registerRelativePath(
+              obj.imageRelPath.trim(),
+              referencedPathKeys,
+            );
+          }
+        }
+        return true;
+      } catch (e) {
+        _log(
+          'Sidecar JSON unreadable (${p.basename(candidate.path)}): $e',
+          level: LogLevel.warn,
+        );
+      }
+    }
+
+    // All existing sidecar candidates failed to parse: suspend orphan asset
+    // flagging for this notebook so referenced images are never quarantined.
+    return false;
+  }
+
+  Future<List<OrphanFileIssue>> _findOrphanFiles(
+    Set<String> referencedPathKeys, {
+    List<String> protectedAssetsDirs = const <String>[],
+  }) async {
     final rootDir = await _directories.rootDir();
     final notebooksDir = Directory(p.join(rootDir.path, 'notebooks'));
     if (!await notebooksDir.exists()) {
@@ -562,15 +536,22 @@ final class LibraryIntegrityService {
       final key = _pathKey(entity.path);
       if (referencedPathKeys.contains(key)) continue;
 
+      if (protectedAssetsDirs.any((dir) => p.isWithin(dir, key))) {
+        continue;
+      }
+
       final baseName = p.basename(entity.path);
       // Exclude sync metadata files if present.
       if (baseName.startsWith('sync_') && baseName.endsWith('.json')) {
         continue;
       }
 
-      // Exclude legitimate companion `.bak` and `.corrupt.*` files belonging
-      // to a referenced active/trashed record.
-      if (_isLegitimateCompanion(entity.path, referencedPathKeys)) {
+      // Exclude legitimate companion `.bak`, `.tmp`, and `.corrupt.*` files
+      // belonging to a referenced active/trashed record.
+      if (LibraryIntegrityHelpers.isLegitimateCompanion(
+        entity.path,
+        referencedPathKeys,
+      )) {
         continue;
       }
 
@@ -595,111 +576,7 @@ final class LibraryIntegrityService {
     return orphans;
   }
 
-  bool _isLegitimateCompanion(String filePath, Set<String> referencedPathKeys) {
-    final lower = filePath.toLowerCase();
-
-    // Companion `.bak` (e.g. `<page>.ink.bak`, `source.pdf.bak`).
-    if (lower.endsWith('.bak')) {
-      final base = filePath.substring(0, filePath.length - 4);
-      if (referencedPathKeys.contains(_pathKey(base))) {
-        return true;
-      }
-    }
-
-    // Companion `.corrupt.<timestamp>` quarantine file created by recovery.
-    final corruptIdx = lower.indexOf('.corrupt.');
-    if (corruptIdx > 0) {
-      final base = filePath.substring(0, corruptIdx);
-      if (referencedPathKeys.contains(_pathKey(base))) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  Future<_InkValidationResult> _validateInkFile(File file) async {
-    final Uint8List bytes;
-    try {
-      bytes = await file.readAsBytes();
-    } on FileSystemException catch (e) {
-      return _InkValidationResult.invalid('Read failed: ${e.message}');
-    }
-
-    if (bytes.isEmpty) {
-      return const _InkValidationResult.invalid('Empty .ink file (0 bytes)');
-    }
-
-    try {
-      await _runValidateInkBytes(bytes, maxBytes: _maxInkDecompressedBytes);
-      return const _InkValidationResult.valid();
-    } on InkPayloadTooLargeException catch (e) {
-      return _InkValidationResult.payloadTooLarge(
-        'Payload exceeds maximum size (${e.maxBytes} bytes)',
-      );
-    } on UnsupportedFormatVersionException catch (e) {
-      return _InkValidationResult.unsupportedFormatVersion(
-        'Newer ${e.formatName} format v${e.foundVersion} '
-        '(max supported v${e.maxSupportedVersion})',
-      );
-    } on FormatException catch (e) {
-      return _InkValidationResult.invalid(e.message);
-    } on RangeError catch (e) {
-      return _InkValidationResult.invalid('Truncated INK1 data: $e');
-    } on Object catch (e) {
-      return _InkValidationResult.invalid('Decode failed: $e');
-    }
-  }
-
-  Future<bool> _validateInkBytesBool(List<int> bytes) async {
-    if (bytes.isEmpty) return false;
-    try {
-      final data = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
-      await _runValidateInkBytes(data, maxBytes: _maxInkDecompressedBytes);
-      return true;
-    } catch (e) {
-      _log('Backup .ink validation failed: $e', level: LogLevel.warn);
-      return false;
-    }
-  }
-
-  Future<Directory> _createQuarantineBatchDir(
-    Directory root,
-    DateTime now,
-  ) async {
-    final utc = now.toUtc();
-    String two(int n) => n.toString().padLeft(2, '0');
-    final stamp =
-        '${utc.year}${two(utc.month)}${two(utc.day)}_'
-        '${two(utc.hour)}${two(utc.minute)}${two(utc.second)}_'
-        '${utc.millisecond.toString().padLeft(3, '0')}';
-    var dir = Directory(p.join(root.path, 'quarantine', 'orphans_$stamp'));
-    var suffix = 1;
-    while (await dir.exists()) {
-      dir = Directory(
-        p.join(root.path, 'quarantine', 'orphans_${stamp}_$suffix'),
-      );
-      suffix++;
-    }
-    await dir.create(recursive: true);
-    return dir;
-  }
-
-  Future<void> _moveFileSafely(File source, File destination) async {
-    try {
-      await source.rename(destination.path);
-    } on FileSystemException {
-      await source.copy(destination.path);
-      if (await destination.exists()) {
-        await source.delete();
-      }
-    }
-  }
-
-  String _pathKey(String filePath) {
-    final canonical = p.canonicalize(filePath);
-    return Platform.isWindows ? canonical.toLowerCase() : canonical;
-  }
+  String _pathKey(String filePath) => LibraryIntegrityHelpers.pathKey(filePath);
 
   void _log(String message, {LogLevel level = LogLevel.info}) {
     try {
@@ -712,41 +589,4 @@ final class LibraryIntegrityService {
       // Diagnostic logging must never throw.
     }
   }
-}
-
-final class _InkValidationResult {
-  const _InkValidationResult._({
-    required this.isValid,
-    this.isPayloadTooLarge = false,
-    this.isUnsupportedFormatVersion = false,
-    this.reason,
-  });
-
-  const _InkValidationResult.valid() : this._(isValid: true);
-
-  const _InkValidationResult.invalid(String reason)
-    : this._(isValid: false, reason: reason);
-
-  const _InkValidationResult.payloadTooLarge(String reason)
-    : this._(isValid: false, isPayloadTooLarge: true, reason: reason);
-
-  const _InkValidationResult.unsupportedFormatVersion(String reason)
-    : this._(isValid: false, isUnsupportedFormatVersion: true, reason: reason);
-
-  final bool isValid;
-  final bool isPayloadTooLarge;
-  final bool isUnsupportedFormatVersion;
-  final String? reason;
-}
-
-void _validateInkIsolate(({Uint8List compressed, int maxBytes}) args) {
-  InkBinaryCodec.decodeZlib(args.compressed, maxBytes: args.maxBytes);
-}
-
-Future<void> _runValidateInkBytes(
-  Uint8List compressed, {
-  required int maxBytes,
-}) {
-  final args = (compressed: compressed, maxBytes: maxBytes);
-  return Isolate.run(() => _validateInkIsolate(args));
 }

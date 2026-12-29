@@ -78,8 +78,14 @@ abstract final class InkpackPageValidator {
       );
     }
 
-    final widthPt = (rawPage['widthPt'] as num?)?.toDouble() ?? 595.0;
-    final heightPt = (rawPage['heightPt'] as num?)?.toDouble() ?? 842.0;
+    final rawWidthPt = rawPage['widthPt'];
+    final rawHeightPt = rawPage['heightPt'];
+    final widthPt = rawWidthPt == null
+        ? 595.0
+        : (rawWidthPt is num ? rawWidthPt.toDouble() : double.nan);
+    final heightPt = rawHeightPt == null
+        ? 842.0
+        : (rawHeightPt is num ? rawHeightPt.toDouble() : double.nan);
     if (!widthPt.isFinite ||
         widthPt <= 0 ||
         !heightPt.isFinite ||
@@ -89,13 +95,18 @@ abstract final class InkpackPageValidator {
       );
     }
 
+    final rawTemplate = rawPage['templateType'];
     final templateType = PaperTemplate.fromStorageName(
-      rawPage['templateType'] as String?,
+      rawTemplate is String ? rawTemplate : null,
     );
+    final rawBackground = rawPage['backgroundType'];
     final backgroundType = PageBackground.fromStorageName(
-      rawPage['backgroundType'] as String?,
+      rawBackground is String ? rawBackground : null,
     );
-    final pdfPageNumber = (rawPage['pdfPageNumber'] as num?)?.toInt();
+    final rawPdfPage = rawPage['pdfPageNumber'];
+    final pdfPageNumber = (rawPdfPage is num && rawPdfPage.isFinite)
+        ? rawPdfPage.toInt()
+        : null;
     final pageCreatedAt = InkpackSecurity.parseTimestamp(
       rawPage['createdAt'],
       'pages[$pageId].createdAt',

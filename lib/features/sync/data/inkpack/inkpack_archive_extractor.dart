@@ -27,11 +27,15 @@ abstract final class InkpackArchiveExtractor {
     required String archiveFilePath,
     required String stagingDirPath,
     required int maxDecompressedBytes,
+    int maxEntryCount = InkpackFormatConstants.defaultMaxEntryCount,
   }) {
     if (maxDecompressedBytes <= 0) {
       throw const InkpackException(
         'maxDecompressedBytes must be a positive integer.',
       );
+    }
+    if (maxEntryCount <= 0) {
+      throw const InkpackException('maxEntryCount must be a positive integer.');
     }
 
     final archiveFile = File(archiveFilePath);
@@ -57,6 +61,7 @@ abstract final class InkpackArchiveExtractor {
       final entriesToExtract = _readAndValidateZipEntries(
         input: input,
         maxDecompressedBytes: maxDecompressedBytes,
+        maxEntryCount: maxEntryCount,
       );
 
       var actualTotalBytes = 0;
@@ -129,16 +134,25 @@ abstract final class InkpackArchiveExtractor {
   _readAndValidateZipEntries({
     required InputFileStream input,
     required int maxDecompressedBytes,
+    int maxEntryCount = InkpackFormatConstants.defaultMaxEntryCount,
   }) {
     final entriesToExtract = <({String normalizedPath, ArchiveFile entry})>[];
     final seenNormalizedFilePaths = <String>{};
     var declaredTotalBytes = 0;
+    var totalEntryCount = 0;
 
     try {
       ZipDecoder().decodeStream(
         input,
         verify: true,
         callback: (ArchiveFile entry) {
+          totalEntryCount++;
+          if (totalEntryCount > maxEntryCount) {
+            throw InkpackException(
+              'Archive exceeds maximum allowed entry count ($maxEntryCount).',
+            );
+          }
+
           final String normalized;
           try {
             normalized = AppDirectories.normalizeRelativePath(entry.name);

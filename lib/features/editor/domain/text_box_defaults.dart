@@ -129,6 +129,10 @@ final class TextBoxDefaults {
         }
       }
     }
+    final rawColorArgb = raw['colorArgb'];
+    final rawHighlight = raw['highlightColorValue'];
+    final rawBackground = raw['backgroundColorValue'];
+    final rawBorder = raw['borderColorValue'];
     return TextBoxDefaults(
       fontSize: fontSize,
       isBold: raw['isBold'] is bool ? raw['isBold'] as bool : false,
@@ -139,23 +143,27 @@ final class TextBoxDefaults {
       isStrikethrough: raw['isStrikethrough'] is bool
           ? raw['isStrikethrough'] as bool
           : false,
-      align: TextObjectAlign.fromName(raw['align'] as String?),
-      colorArgb: raw['colorArgb'] is num
-          ? (raw['colorArgb'] as num).toInt()
+      align: TextObjectAlign.fromName(
+        raw['align'] is String ? raw['align'] as String : null,
+      ),
+      colorArgb: (rawColorArgb is num && rawColorArgb.isFinite)
+          ? rawColorArgb.toInt()
           : 0xFF1A1D24,
       colorFollowsTheme: raw['colorFollowsTheme'] is bool
           ? raw['colorFollowsTheme'] as bool
           : true,
-      highlightColorValue: raw['highlightColorValue'] is num
-          ? (raw['highlightColorValue'] as num).toInt()
+      highlightColorValue: (rawHighlight is num && rawHighlight.isFinite)
+          ? rawHighlight.toInt()
           : null,
-      backgroundColorValue: raw['backgroundColorValue'] is num
-          ? (raw['backgroundColorValue'] as num).toInt()
+      backgroundColorValue: (rawBackground is num && rawBackground.isFinite)
+          ? rawBackground.toInt()
           : null,
-      borderColorValue: raw['borderColorValue'] is num
-          ? (raw['borderColorValue'] as num).toInt()
+      borderColorValue: (rawBorder is num && rawBorder.isFinite)
+          ? rawBorder.toInt()
           : null,
-      fontFamily: TextObjectFontFamily.fromName(raw['fontFamily'] as String?),
+      fontFamily: TextObjectFontFamily.fromName(
+        raw['fontFamily'] is String ? raw['fontFamily'] as String : null,
+      ),
       customColors: List<int>.unmodifiable(customColors),
     );
   }
