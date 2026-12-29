@@ -55,6 +55,8 @@ final class InkpackService {
   static const int formatVersion = InkpackFormatConstants.formatVersion;
   static const int defaultMaxDecompressedBytes =
       InkpackFormatConstants.defaultMaxDecompressedBytes;
+  static const int defaultMaxEntryCount =
+      InkpackFormatConstants.defaultMaxEntryCount;
 
   final LibraryRepository _repository;
   final PageStorageService _storage;
@@ -125,10 +127,12 @@ final class InkpackService {
   Future<InkpackInspectionResult> inspectInkpack({
     required String archiveFilePath,
     int maxDecompressedBytes = defaultMaxDecompressedBytes,
+    int maxEntryCount = defaultMaxEntryCount,
   }) async {
     InkpackSecurity.validateImportArgs(
       archiveFilePath: archiveFilePath,
       maxDecompressedBytes: maxDecompressedBytes,
+      maxEntryCount: maxEntryCount,
     );
     await InkpackFileIo.ensureArchiveExistsAndNonEmpty(archiveFilePath);
 
@@ -141,6 +145,7 @@ final class InkpackService {
         archiveFilePath: archiveFilePath,
         stagingDirPath: stagingDir.path,
         maxDecompressedBytes: maxDecompressedBytes,
+        maxEntryCount: maxEntryCount,
       );
       final plan = await Isolate.run(
         () => runInkpackImportValidationIsolate(request),
@@ -183,6 +188,7 @@ final class InkpackService {
   Future<InkpackImportResult> importInkpack({
     required String archiveFilePath,
     int maxDecompressedBytes = defaultMaxDecompressedBytes,
+    int maxEntryCount = defaultMaxEntryCount,
     InkpackCollisionPolicy collisionPolicy =
         InkpackCollisionPolicy.importAsCopy,
     Map<String, InkpackCollisionPolicy>? collisionPoliciesByNotebookId,
@@ -192,6 +198,7 @@ final class InkpackService {
     InkpackSecurity.validateImportArgs(
       archiveFilePath: archiveFilePath,
       maxDecompressedBytes: maxDecompressedBytes,
+      maxEntryCount: maxEntryCount,
     );
     await InkpackFileIo.ensureArchiveExistsAndNonEmpty(archiveFilePath);
 
@@ -204,6 +211,7 @@ final class InkpackService {
         archiveFilePath: archiveFilePath,
         stagingDirPath: stagingDir.path,
         maxDecompressedBytes: maxDecompressedBytes,
+        maxEntryCount: maxEntryCount,
       );
       final plan = await Isolate.run(
         () => runInkpackImportValidationIsolate(request),
@@ -238,6 +246,7 @@ final class InkpackService {
   Future<InkpackImportResult> importInkpackBytes(
     Uint8List archiveBytes, {
     int maxDecompressedBytes = defaultMaxDecompressedBytes,
+    int maxEntryCount = defaultMaxEntryCount,
     InkpackCollisionPolicy collisionPolicy =
         InkpackCollisionPolicy.importAsCopy,
     Map<String, InkpackCollisionPolicy>? collisionPoliciesByNotebookId,
@@ -248,6 +257,9 @@ final class InkpackService {
       throw const InkpackException(
         'maxDecompressedBytes must be a positive integer.',
       );
+    }
+    if (maxEntryCount <= 0) {
+      throw const InkpackException('maxEntryCount must be a positive integer.');
     }
     if (archiveBytes.isEmpty) {
       throw const InkpackException('Archive payload is empty.');
@@ -269,6 +281,7 @@ final class InkpackService {
       return await importInkpack(
         archiveFilePath: tempArchive.path,
         maxDecompressedBytes: maxDecompressedBytes,
+        maxEntryCount: maxEntryCount,
         collisionPolicy: collisionPolicy,
         collisionPoliciesByNotebookId: collisionPoliciesByNotebookId,
         onCommitStageForTesting: onCommitStageForTesting,

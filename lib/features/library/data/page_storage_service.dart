@@ -13,34 +13,10 @@ import '../../../core/document_model/document_model.dart';
 import '../../../core/ink_engine/ink_engine.dart';
 import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
+import '../../../shared/platform/atomic_file_io.dart';
+import 'page_storage_recovery.dart';
 
-/// Result of loading a page's `.ink` payload with orphan-temp recovery and
-/// corrupt-file quarantine/backup restoration diagnostics.
-final class PageInkLoadResult {
-  const PageInkLoadResult({
-    required this.strokes,
-    this.recoveredFromTemp = false,
-    this.quarantinedCorruptPath,
-    this.restoredFromBackup = false,
-    this.payloadTooLarge = false,
-    this.maxAllowedBytes,
-    this.unsupportedFormatVersion = false,
-    this.unsupportedVersionFound,
-    this.maxSupportedVersion,
-  });
-
-  final List<Stroke> strokes;
-  final bool recoveredFromTemp;
-  final String? quarantinedCorruptPath;
-  final bool restoredFromBackup;
-  final bool payloadTooLarge;
-  final int? maxAllowedBytes;
-  final bool unsupportedFormatVersion;
-  final int? unsupportedVersionFound;
-  final int? maxSupportedVersion;
-
-  bool get wasCorrupted => quarantinedCorruptPath != null;
-}
+export 'page_storage_recovery.dart' show PageInkLoadResult;
 
 /// Atomic local storage for binary `.ink` stroke blobs (`Float32` + `ZLibCodec`),
 /// page sidecar `.json` objects/metadata, imported image assets, and immutable
@@ -49,6 +25,8 @@ final class PageStorageService {
   PageStorageService({required this._directories});
 
   static const Uuid _uuid = Uuid();
+  static const String _logSource = 'PageStorageService';
+  static final RegExp _safeAssetExtension = RegExp(r'^\.[a-z0-9]{1,10}$');
 
   final AppDirectories _directories;
 
@@ -85,21 +63,22 @@ final class PageStorageService {
   static String relativeSessionMetaPath(String notebookId) =>
       p.posix.join('notebooks', notebookId, 'session.json');
 
-  /// Atomically replaces [targetFile] with [bytes], writing and flushing to a
-  /// `.tmp` staging file first, preserving a best-effort `.bak` snapshot of the
-  /// previous version, and replacing via direct rename before falling back.
+  /// Atomically replaces [targetFile] with [bytes], serialized per canonical
+  /// path via [AtomicFileIo.runSynchronized] using a unique staging file,
+  /// preserving a best-effort `.bak` snapshot of the previous version.
   Future<void> writeBytesAtomically(
     File targetFile,
     List<int> bytes, {
     bool createBackup = true,
-  }) async {
-    final tmpFile = tempFileFor(targetFile);
-    await tmpFile.writeAsBytes(bytes, flush: true);
-    if (createBackup) {
-      await _createBackupIfExists(targetFile);
-    }
-    await _replaceFile(tmpFile, targetFile);
-  }
+  }) => AtomicFileIo.runSynchronized(
+    targetFile,
+    () => AtomicFileIo.writeBytesAtomicallyUnlocked(
+      targetFile,
+      bytes,
+      createBackup: createBackup,
+      logSource: _logSource,
+    ),
+  );
 
   /// Atomically replaces [targetFile] with UTF-8 encoded [content].
   Future<void> writeStringAtomically(
@@ -111,51 +90,6 @@ final class PageStorageService {
     utf8.encode(content),
     createBackup: createBackup,
   );
-
-  Future<void> _createBackupIfExists(File targetFile) async {
-    if (!await targetFile.exists()) return;
-    final bakFile = backupFileFor(targetFile);
-    final bakTmp = File('${bakFile.path}.tmp');
-    try {
-      await targetFile.copy(bakTmp.path);
-      await _replaceFile(bakTmp, bakFile);
-    } catch (e, st) {
-      LocalLogService.instance.recordError(
-        e,
-        st,
-        context: 'PageStorageService._createBackupIfExists(${targetFile.path})',
-      );
-      try {
-        if (await bakTmp.exists()) {
-          await bakTmp.delete();
-        }
-      } catch (cleanupErr) {
-        LocalLogService.instance.log(
-          'Failed to clean up page backup temp file: $cleanupErr',
-          level: LogLevel.warn,
-          source: 'PageStorageService',
-        );
-      }
-    }
-  }
-
-  Future<void> _replaceFile(File tmpFile, File targetFile) async {
-    try {
-      await tmpFile.rename(targetFile.path);
-    } on FileSystemException {
-      if (await targetFile.exists()) {
-        await targetFile.delete();
-      }
-      try {
-        await tmpFile.rename(targetFile.path);
-      } on FileSystemException {
-        await tmpFile.copy(targetFile.path);
-        if (await tmpFile.exists()) {
-          await tmpFile.delete();
-        }
-      }
-    }
-  }
 
   /// Recovers a valid orphan `.tmp` file if [target] is missing (e.g. after an
   /// interrupted write), validating its contents before promotion.
@@ -171,139 +105,14 @@ final class PageStorageService {
     File target, {
     bool Function(Uint8List bytes)? validator,
     int maxInkDecompressedBytes = InkBinaryCodec.maxDecompressedBytes,
-  }) async {
-    final result = await _recoverOrphanTempFileDetailed(
+  }) => AtomicFileIo.runSynchronized(target, () async {
+    final result = await PageStorageRecovery.recoverOrphanTempFileUnlocked(
       target,
       validator: validator,
       maxInkDecompressedBytes: maxInkDecompressedBytes,
     );
     return result.recovered;
-  }
-
-  Future<({bool recovered, String? quarantinedPath})>
-  _recoverOrphanTempFileDetailed(
-    File target, {
-    bool Function(Uint8List bytes)? validator,
-    int maxInkDecompressedBytes = InkBinaryCodec.maxDecompressedBytes,
-  }) async {
-    final tmp = tempFileFor(target);
-    if (!await tmp.exists()) {
-      return (recovered: false, quarantinedPath: null);
-    }
-
-    final validation = await _validateTempFile(
-      tmp,
-      target: target,
-      validator: validator,
-      maxInkDecompressedBytes: maxInkDecompressedBytes,
-    );
-
-    if (validation == _TempValidationResult.payloadTooLarge ||
-        validation == _TempValidationResult.unsupportedFormatVersion) {
-      // Never quarantine or promote oversized or newer-format payloads; leave untouched.
-      return (recovered: false, quarantinedPath: null);
-    }
-
-    if (validation == _TempValidationResult.invalid) {
-      final quarantinedPath = await _moveToQuarantine(tmp, target: target);
-      LocalLogService.instance.log(
-        'PageStorageService.recoverOrphanTempFile(${target.path}) '
-        'quarantined corrupt temp file to $quarantinedPath',
-        level: LogLevel.warn,
-        source: 'PageStorageService',
-      );
-      return (recovered: false, quarantinedPath: quarantinedPath);
-    }
-
-    // Valid .tmp file: promote only when the primary target is missing so an
-    // existing primary file is never silently overwritten.
-    if (await target.exists()) {
-      return (recovered: false, quarantinedPath: null);
-    }
-
-    await _replaceFile(tmp, target);
-    return (recovered: true, quarantinedPath: null);
-  }
-
-  Future<_TempValidationResult> _validateTempFile(
-    File tmp, {
-    required File target,
-    bool Function(Uint8List bytes)? validator,
-    int maxInkDecompressedBytes = InkBinaryCodec.maxDecompressedBytes,
-  }) async {
-    final Uint8List bytes;
-    try {
-      bytes = await tmp.readAsBytes();
-    } on FileSystemException {
-      return _TempValidationResult.invalid;
-    }
-
-    if (bytes.isEmpty) {
-      return _TempValidationResult.invalid;
-    }
-
-    if (validator != null) {
-      try {
-        return validator(bytes)
-            ? _TempValidationResult.valid
-            : _TempValidationResult.invalid;
-      } on InkPayloadTooLargeException {
-        return _TempValidationResult.payloadTooLarge;
-      } on UnsupportedFormatVersionException {
-        return _TempValidationResult.unsupportedFormatVersion;
-      } on FormatException {
-        return _TempValidationResult.invalid;
-      } on RangeError {
-        return _TempValidationResult.invalid;
-      }
-    }
-
-    final ext = p.extension(target.path).toLowerCase();
-    if (ext == '.ink') {
-      try {
-        await _runValidateInkZlib(bytes, maxBytes: maxInkDecompressedBytes);
-        return _TempValidationResult.valid;
-      } on InkPayloadTooLargeException {
-        return _TempValidationResult.payloadTooLarge;
-      } on UnsupportedFormatVersionException {
-        return _TempValidationResult.unsupportedFormatVersion;
-      } on FormatException {
-        return _TempValidationResult.invalid;
-      } on RangeError {
-        return _TempValidationResult.invalid;
-      }
-    }
-
-    if (ext == '.json') {
-      try {
-        final raw = utf8.decode(bytes);
-        if (raw.trim().isEmpty) {
-          return _TempValidationResult.invalid;
-        }
-        final decoded = jsonDecode(raw);
-        if (decoded is Map || decoded is List) {
-          return _TempValidationResult.valid;
-        }
-        return _TempValidationResult.invalid;
-      } on FormatException {
-        return _TempValidationResult.invalid;
-      }
-    }
-
-    return _TempValidationResult.valid;
-  }
-
-  Future<String> _moveToQuarantine(File source, {required File target}) async {
-    final ts = DateTime.now().millisecondsSinceEpoch;
-    var candidate = '${target.path}.corrupt.$ts';
-    var suffix = 1;
-    while (await File(candidate).exists()) {
-      candidate = '${target.path}.corrupt.$ts.$suffix';
-      suffix++;
-    }
-    await source.rename(candidate);
-    return candidate;
-  }
+  });
 
   /// Quarantines a corrupt [target] file to `<target>.corrupt.<timestamp>`
   /// and restores from `<target>.bak` when a valid non-empty backup exists.
@@ -311,36 +120,24 @@ final class PageStorageService {
   quarantineCorruptFile(
     File target, {
     FutureOr<bool> Function(List<int> bytes)? backupValidator,
-  }) async {
-    String? qPath;
-    if (await target.exists()) {
-      qPath = await _moveToQuarantine(target, target: target);
-    }
-
-    final bak = backupFileFor(target);
-    if (await bak.exists() && await bak.length() > 0) {
-      try {
-        final bakBytes = await bak.readAsBytes();
-        if (backupValidator == null || await backupValidator(bakBytes)) {
-          await bak.copy(target.path);
-          return (quarantinedPath: qPath, restoredFromBackup: true);
-        }
-      } catch (e, st) {
-        LocalLogService.instance.recordError(
-          e,
-          st,
-          context: 'PageStorageService.quarantineCorruptFile(${target.path})',
-        );
-      }
-    }
-
-    return (quarantinedPath: qPath, restoredFromBackup: false);
-  }
+  }) => AtomicFileIo.runSynchronized(
+    target,
+    () => PageStorageRecovery.quarantineCorruptFileUnlocked(
+      target,
+      backupValidator: backupValidator,
+    ),
+  );
 
   /// Persists the last opened page index for [notebookId] atomically.
   Future<void> saveLastOpenedPageIndex(String notebookId, int pageIndex) async {
-    final nbDir = await _directories.notebookDir(notebookId);
-    final targetFile = File(p.join(nbDir.path, 'session.json'));
+    final safeNotebookId = AppDirectories.validateSingleSegment(
+      notebookId,
+      label: 'notebookId',
+    );
+    await _directories.notebookDir(safeNotebookId);
+    final targetFile = await _directories.resolveRelativeFile(
+      relativeSessionMetaPath(safeNotebookId),
+    );
     final payload = jsonEncode(<String, Object?>{
       'lastOpenedPageIndex': pageIndex < 0 ? 0 : pageIndex,
     });
@@ -349,39 +146,57 @@ final class PageStorageService {
 
   /// Reads the persisted `lastOpenedPageIndex` for [notebookId], defaulting to 0.
   Future<int> loadLastOpenedPageIndex(String notebookId) async {
-    final file = await _directories.resolveRelativeFile(
-      relativeSessionMetaPath(notebookId),
+    final safeNotebookId = AppDirectories.validateSingleSegment(
+      notebookId,
+      label: 'notebookId',
     );
-    await recoverOrphanTempFile(file);
+    final file = await _directories.resolveRelativeFile(
+      relativeSessionMetaPath(safeNotebookId),
+    );
+    await AtomicFileIo.waitForPendingLock(file);
+    if ((await AtomicFileIo.listOrphanTempFiles(file)).isNotEmpty) {
+      await recoverOrphanTempFile(file);
+    }
     if (!await file.exists()) return 0;
     try {
       final decoded = jsonDecode(await file.readAsString());
       if (decoded is Map<String, Object?>) {
-        final idx = (decoded['lastOpenedPageIndex'] as num?)?.toInt();
-        if (idx != null && idx >= 0) return idx;
+        final rawIdx = decoded['lastOpenedPageIndex'];
+        if (rawIdx is num && rawIdx.isFinite) {
+          final idx = rawIdx.toInt();
+          if (idx >= 0) return idx;
+        }
       }
     } catch (e, st) {
       // Corrupt or unreadable session metadata safely falls back to page 0.
       LocalLogService.instance.recordError(
         e,
         st,
-        context: 'PageStorageService.loadLastOpenedPageIndex($notebookId)',
+        context: 'PageStorageService.loadLastOpenedPageIndex($safeNotebookId)',
       );
     }
     return 0;
   }
 
-  /// Encodes [strokes] into `INK1` v3 binary format, transfers the flat byte
+  /// Encodes [strokes] into `INK1` binary format, transfers the flat byte
   /// buffer in O(1) via [TransferableTypedData] for ZLib compression on a
-  /// background isolate, and writes atomically (`.tmp` + `.bak` + rename)
-  /// to disk.
+  /// background isolate, and writes atomically (unique `.tmp` + `.bak` +
+  /// rename) to disk.
   Future<String> savePageStrokes({
     required String notebookId,
     required String pageId,
     required List<Stroke> strokes,
   }) async {
-    // Encode strokes into a flat `INK1` v3 byte buffer synchronously before
-    // any `await` so concurrent edits on the main isolate never race with
+    final safeNotebookId = AppDirectories.validateSingleSegment(
+      notebookId,
+      label: 'notebookId',
+    );
+    final safePageId = AppDirectories.validateSingleSegment(
+      pageId,
+      label: 'pageId',
+    );
+    // Encode strokes into a flat `INK1` byte buffer synchronously before any
+    // `await` so concurrent edits on the main isolate never race with
     // background ZLib compression, and transfer via `TransferableTypedData`
     // in O(1) instead of copying a large Stroke/StrokePoint object graph
     // across the isolate boundary.
@@ -389,11 +204,13 @@ final class PageStorageService {
     final rawTransferable = TransferableTypedData.fromList(<Uint8List>[
       rawBytes,
     ]);
-    final pagesDir = await _directories.notebookPagesDir(notebookId);
-    final relPath = relativeInkPath(notebookId, pageId);
-    final targetFile = File(p.join(pagesDir.path, '$pageId.ink'));
+    await _directories.notebookPagesDir(safeNotebookId);
+    final relPath = relativeInkPath(safeNotebookId, safePageId);
+    final targetFile = await _directories.resolveRelativeFile(relPath);
 
-    final compressed = await _runCompressInkZlib(rawTransferable);
+    final compressed = await PageStorageRecovery.compressInkZlib(
+      rawTransferable,
+    );
 
     await writeBytesAtomically(targetFile, compressed);
     return relPath;
@@ -410,172 +227,233 @@ final class PageStorageService {
     int maxDecompressedBytes = InkBinaryCodec.maxDecompressedBytes,
   }) async {
     final file = await _directories.resolveRelativeFile(relPath);
-    final tempRecovery = await _recoverOrphanTempFileDetailed(
-      file,
-      maxInkDecompressedBytes: maxDecompressedBytes,
-    );
-    final recoveredFromTemp = tempRecovery.recovered;
-    if (!await file.exists()) {
-      final bak = backupFileFor(file);
-      if (await bak.exists() && await bak.length() > 0) {
+    await AtomicFileIo.waitForPendingLock(file);
+
+    // Fast path for clean concurrent reads: only escalate to the exclusive
+    // per-path mutex when orphan `.tmp` files, missing-primary `.bak` recovery,
+    // or corrupt-file quarantine is actually needed.
+    final hasTemps = (await AtomicFileIo.listOrphanTempFiles(file)).isNotEmpty;
+    if (!hasTemps) {
+      if (!await file.exists()) {
+        final bak = backupFileFor(file);
+        if (!await bak.exists() || await bak.length() == 0) {
+          return const PageInkLoadResult(strokes: <Stroke>[]);
+        }
+      } else {
         try {
-          final bakBytes = await bak.readAsBytes();
-          final restored = await _runDecodeStrokesZlib(
-            bakBytes,
-            maxBytes: maxDecompressedBytes,
-          );
-          await bak.copy(file.path);
-          return PageInkLoadResult(
-            strokes: restored,
-            recoveredFromTemp: false,
-            quarantinedCorruptPath: tempRecovery.quarantinedPath,
-            restoredFromBackup: true,
-          );
+          final compressed = await file.readAsBytes();
+          if (compressed.isNotEmpty) {
+            final strokes = await PageStorageRecovery.decodeStrokesZlib(
+              compressed,
+              maxBytes: maxDecompressedBytes,
+            );
+            return PageInkLoadResult(strokes: strokes);
+          }
         } on InkPayloadTooLargeException catch (e) {
           LocalLogService.instance.log(
             'PageStorageService.loadPageStrokesWithRecovery($relPath) '
-            'backup exceeded maxDecompressedBytes (${e.maxBytes}): leaving '
-            'backup untouched on disk.',
+            'exceeded maxDecompressedBytes (${e.maxBytes}): leaving file '
+            'untouched on disk.',
             level: LogLevel.warn,
-            source: 'PageStorageService',
+            source: _logSource,
           );
           return PageInkLoadResult(
             strokes: const <Stroke>[],
-            recoveredFromTemp: false,
-            quarantinedCorruptPath: tempRecovery.quarantinedPath,
             payloadTooLarge: true,
             maxAllowedBytes: e.maxBytes,
           );
         } on UnsupportedFormatVersionException catch (e) {
           LocalLogService.instance.log(
             'PageStorageService.loadPageStrokesWithRecovery($relPath) '
-            'backup uses newer format v${e.foundVersion} (max supported '
-            'v${e.maxSupportedVersion}): leaving backup untouched on disk.',
+            'uses newer format v${e.foundVersion} (max supported '
+            'v${e.maxSupportedVersion}): leaving file untouched on disk.',
             level: LogLevel.warn,
-            source: 'PageStorageService',
+            source: _logSource,
           );
           return PageInkLoadResult(
             strokes: const <Stroke>[],
-            recoveredFromTemp: false,
-            quarantinedCorruptPath: tempRecovery.quarantinedPath,
             unsupportedFormatVersion: true,
             unsupportedVersionFound: e.foundVersion,
             maxSupportedVersion: e.maxSupportedVersion,
           );
-        } catch (e, st) {
-          LocalLogService.instance.recordError(
-            e,
-            st,
-            context:
-                'PageStorageService.loadPageStrokesWithRecovery.backup($relPath)',
-          );
+        } on Object catch (e) {
+          if (e is! FormatException &&
+              e is! FileSystemException &&
+              e is! RangeError) {
+            rethrow;
+          }
+          // Fall through to exclusive recovery/quarantine path.
         }
       }
-      return PageInkLoadResult(
-        strokes: const <Stroke>[],
-        recoveredFromTemp: false,
-        quarantinedCorruptPath: tempRecovery.quarantinedPath,
-        restoredFromBackup: false,
-      );
     }
-    try {
-      final compressed = await file.readAsBytes();
-      if (compressed.isEmpty) {
-        return PageInkLoadResult(
-          strokes: const <Stroke>[],
-          recoveredFromTemp: recoveredFromTemp,
-        );
-      }
-      final strokes = await _runDecodeStrokesZlib(
-        compressed,
-        maxBytes: maxDecompressedBytes,
-      );
-      return PageInkLoadResult(
-        strokes: strokes,
-        recoveredFromTemp: recoveredFromTemp,
-      );
-    } on InkPayloadTooLargeException catch (e) {
-      LocalLogService.instance.log(
-        'PageStorageService.loadPageStrokesWithRecovery($relPath) '
-        'exceeded maxDecompressedBytes (${e.maxBytes}): leaving file '
-        'untouched on disk.',
-        level: LogLevel.warn,
-        source: 'PageStorageService',
-      );
-      return PageInkLoadResult(
-        strokes: const <Stroke>[],
-        recoveredFromTemp: recoveredFromTemp,
-        payloadTooLarge: true,
-        maxAllowedBytes: e.maxBytes,
-      );
-    } on UnsupportedFormatVersionException catch (e) {
-      LocalLogService.instance.log(
-        'PageStorageService.loadPageStrokesWithRecovery($relPath) '
-        'uses newer format v${e.foundVersion} (max supported '
-        'v${e.maxSupportedVersion}): leaving file untouched on disk.',
-        level: LogLevel.warn,
-        source: 'PageStorageService',
-      );
-      return PageInkLoadResult(
-        strokes: const <Stroke>[],
-        recoveredFromTemp: recoveredFromTemp,
-        unsupportedFormatVersion: true,
-        unsupportedVersionFound: e.foundVersion,
-        maxSupportedVersion: e.maxSupportedVersion,
-      );
-    } on Object catch (e, st) {
-      if (e is! FormatException &&
-          e is! FileSystemException &&
-          e is! RangeError) {
-        rethrow;
-      }
-      LocalLogService.instance.recordError(
-        e,
-        st,
-        context: 'PageStorageService.loadPageStrokesWithRecovery($relPath)',
-      );
-      List<Stroke>? restoredFromBackupStrokes;
-      final q = await quarantineCorruptFile(
-        file,
-        backupValidator: (b) async {
+
+    return AtomicFileIo.runSynchronized(file, () async {
+      final tempRecovery =
+          await PageStorageRecovery.recoverOrphanTempFileUnlocked(
+            file,
+            maxInkDecompressedBytes: maxDecompressedBytes,
+          );
+      final recoveredFromTemp = tempRecovery.recovered;
+      if (!await file.exists()) {
+        final bak = backupFileFor(file);
+        if (await bak.exists() && await bak.length() > 0) {
           try {
-            final bakBytes = b is Uint8List ? b : Uint8List.fromList(b);
-            restoredFromBackupStrokes = await _runDecodeStrokesZlib(
+            final bakBytes = await bak.readAsBytes();
+            final restored = await PageStorageRecovery.decodeStrokesZlib(
               bakBytes,
               maxBytes: maxDecompressedBytes,
             );
-            return true;
-          } catch (bakErr) {
+            await bak.copy(file.path);
+            return PageInkLoadResult(
+              strokes: restored,
+              recoveredFromTemp: false,
+              quarantinedCorruptPath: tempRecovery.quarantinedPath,
+              restoredFromBackup: true,
+            );
+          } on InkPayloadTooLargeException catch (e) {
             LocalLogService.instance.log(
-              'Backup validation failed for $relPath: $bakErr',
+              'PageStorageService.loadPageStrokesWithRecovery($relPath) '
+              'backup exceeded maxDecompressedBytes (${e.maxBytes}): leaving '
+              'backup untouched on disk.',
               level: LogLevel.warn,
-              source: 'PageStorageService',
+              source: _logSource,
             );
-            return false;
+            return PageInkLoadResult(
+              strokes: const <Stroke>[],
+              recoveredFromTemp: false,
+              quarantinedCorruptPath: tempRecovery.quarantinedPath,
+              payloadTooLarge: true,
+              maxAllowedBytes: e.maxBytes,
+            );
+          } on UnsupportedFormatVersionException catch (e) {
+            LocalLogService.instance.log(
+              'PageStorageService.loadPageStrokesWithRecovery($relPath) '
+              'backup uses newer format v${e.foundVersion} (max supported '
+              'v${e.maxSupportedVersion}): leaving backup untouched on disk.',
+              level: LogLevel.warn,
+              source: _logSource,
+            );
+            return PageInkLoadResult(
+              strokes: const <Stroke>[],
+              recoveredFromTemp: false,
+              quarantinedCorruptPath: tempRecovery.quarantinedPath,
+              unsupportedFormatVersion: true,
+              unsupportedVersionFound: e.foundVersion,
+              maxSupportedVersion: e.maxSupportedVersion,
+            );
+          } catch (e, st) {
+            LocalLogService.instance.recordError(
+              e,
+              st,
+              context:
+                  'PageStorageService.loadPageStrokesWithRecovery.backup($relPath)',
+            );
           }
-        },
-      );
-      if (q.restoredFromBackup) {
-        final restored =
-            restoredFromBackupStrokes ??
-            await _runDecodeStrokesZlib(
-              await file.readAsBytes(),
-              maxBytes: maxDecompressedBytes,
-            );
+        }
         return PageInkLoadResult(
-          strokes: restored,
-          recoveredFromTemp: recoveredFromTemp,
-          quarantinedCorruptPath: q.quarantinedPath,
-          restoredFromBackup: true,
+          strokes: const <Stroke>[],
+          recoveredFromTemp: false,
+          quarantinedCorruptPath: tempRecovery.quarantinedPath,
+          restoredFromBackup: false,
         );
       }
-      return PageInkLoadResult(
-        strokes: const <Stroke>[],
-        recoveredFromTemp: recoveredFromTemp,
-        quarantinedCorruptPath: q.quarantinedPath,
-        restoredFromBackup: false,
-      );
-    }
+      try {
+        final compressed = await file.readAsBytes();
+        if (compressed.isEmpty) {
+          throw const FormatException('Empty .ink file (0 bytes)');
+        }
+        final strokes = await PageStorageRecovery.decodeStrokesZlib(
+          compressed,
+          maxBytes: maxDecompressedBytes,
+        );
+        return PageInkLoadResult(
+          strokes: strokes,
+          recoveredFromTemp: recoveredFromTemp,
+        );
+      } on InkPayloadTooLargeException catch (e) {
+        LocalLogService.instance.log(
+          'PageStorageService.loadPageStrokesWithRecovery($relPath) '
+          'exceeded maxDecompressedBytes (${e.maxBytes}): leaving file '
+          'untouched on disk.',
+          level: LogLevel.warn,
+          source: _logSource,
+        );
+        return PageInkLoadResult(
+          strokes: const <Stroke>[],
+          recoveredFromTemp: recoveredFromTemp,
+          payloadTooLarge: true,
+          maxAllowedBytes: e.maxBytes,
+        );
+      } on UnsupportedFormatVersionException catch (e) {
+        LocalLogService.instance.log(
+          'PageStorageService.loadPageStrokesWithRecovery($relPath) '
+          'uses newer format v${e.foundVersion} (max supported '
+          'v${e.maxSupportedVersion}): leaving file untouched on disk.',
+          level: LogLevel.warn,
+          source: _logSource,
+        );
+        return PageInkLoadResult(
+          strokes: const <Stroke>[],
+          recoveredFromTemp: recoveredFromTemp,
+          unsupportedFormatVersion: true,
+          unsupportedVersionFound: e.foundVersion,
+          maxSupportedVersion: e.maxSupportedVersion,
+        );
+      } on Object catch (e, st) {
+        if (e is! FormatException &&
+            e is! FileSystemException &&
+            e is! RangeError) {
+          rethrow;
+        }
+        LocalLogService.instance.recordError(
+          e,
+          st,
+          context: 'PageStorageService.loadPageStrokesWithRecovery($relPath)',
+        );
+        List<Stroke>? restoredFromBackupStrokes;
+        final q = await PageStorageRecovery.quarantineCorruptFileUnlocked(
+          file,
+          backupValidator: (b) async {
+            try {
+              final bakBytes = b is Uint8List ? b : Uint8List.fromList(b);
+              restoredFromBackupStrokes =
+                  await PageStorageRecovery.decodeStrokesZlib(
+                    bakBytes,
+                    maxBytes: maxDecompressedBytes,
+                  );
+              return true;
+            } catch (bakErr) {
+              LocalLogService.instance.log(
+                'Backup validation failed for $relPath: $bakErr',
+                level: LogLevel.warn,
+                source: _logSource,
+              );
+              return false;
+            }
+          },
+        );
+        if (q.restoredFromBackup) {
+          final restored =
+              restoredFromBackupStrokes ??
+              await PageStorageRecovery.decodeStrokesZlib(
+                await file.readAsBytes(),
+                maxBytes: maxDecompressedBytes,
+              );
+          return PageInkLoadResult(
+            strokes: restored,
+            recoveredFromTemp: recoveredFromTemp,
+            quarantinedCorruptPath: q.quarantinedPath,
+            restoredFromBackup: true,
+          );
+        }
+        return PageInkLoadResult(
+          strokes: const <Stroke>[],
+          recoveredFromTemp: recoveredFromTemp,
+          quarantinedCorruptPath: q.quarantinedPath,
+          restoredFromBackup: false,
+        );
+      }
+    });
   }
 
   /// Reads and decodes a compressed `.ink` file. Returns an empty list if the
@@ -589,15 +467,29 @@ final class PageStorageService {
     required String notebookId,
     required String sourceFilePath,
   }) async {
-    final nbDir = await _directories.notebookDir(notebookId);
-    final targetFile = File(p.join(nbDir.path, 'source.pdf'));
-    final tmpFile = tempFileFor(targetFile);
+    final safeNotebookId = AppDirectories.validateSingleSegment(
+      notebookId,
+      label: 'notebookId',
+    );
+    await _directories.notebookDir(safeNotebookId);
+    final relPath = relativeSourcePdfPath(safeNotebookId);
+    final targetFile = await _directories.resolveRelativeFile(relPath);
     final source = File(sourceFilePath);
 
-    await source.copy(tmpFile.path);
-    await _createBackupIfExists(targetFile);
-    await _replaceFile(tmpFile, targetFile);
-    return relativeSourcePdfPath(notebookId);
+    await AtomicFileIo.runSynchronized(targetFile, () async {
+      final tmpFile = AtomicFileIo.createUniqueTempFile(targetFile);
+      try {
+        await source.copy(tmpFile.path);
+        await AtomicFileIo.createBackupIfExistsUnlocked(
+          targetFile,
+          logSource: _logSource,
+        );
+        await AtomicFileIo.replaceFile(tmpFile, targetFile);
+      } finally {
+        await AtomicFileIo.deleteBestEffort(tmpFile, logSource: _logSource);
+      }
+    });
+    return relPath;
   }
 
   /// Atomically saves a page's sidecar JSON (shapes, text boxes, images,
@@ -607,37 +499,134 @@ final class PageStorageService {
     required String pageId,
     required PageSidecarData data,
   }) async {
-    final pagesDir = await _directories.notebookPagesDir(notebookId);
-    final targetFile = File(p.join(pagesDir.path, '$pageId.json'));
-    if (data.isEmpty) {
-      await _deleteWithCompanions(targetFile);
-      return;
-    }
-    await writeStringAtomically(targetFile, data.encodeJson());
+    final safeNotebookId = AppDirectories.validateSingleSegment(
+      notebookId,
+      label: 'notebookId',
+    );
+    final safePageId = AppDirectories.validateSingleSegment(
+      pageId,
+      label: 'pageId',
+    );
+    await _directories.notebookPagesDir(safeNotebookId);
+    final relPath = relativeSidecarPath(safeNotebookId, safePageId);
+    final targetFile = await _directories.resolveRelativeFile(relPath);
+    await AtomicFileIo.runSynchronized(targetFile, () async {
+      if (data.isEmpty) {
+        await _deleteWithCompanionsUnlocked(targetFile);
+        return;
+      }
+      await AtomicFileIo.writeStringAtomicallyUnlocked(
+        targetFile,
+        data.encodeJson(),
+        createBackup: true,
+        logSource: _logSource,
+      );
+    });
   }
 
-  /// Loads a page's sidecar JSON if present; returns [PageSidecarData.empty]
-  /// otherwise.
+  static PageSidecarData _decodeStrictSidecarJson(String raw) {
+    if (raw.trim().isEmpty) {
+      throw const FormatException('Empty sidecar JSON file.');
+    }
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, Object?>) {
+      throw const FormatException('Sidecar JSON root must be a JSON object.');
+    }
+    return PageSidecarData.decodeJson(raw);
+  }
+
+  /// Loads a page's sidecar JSON with orphan-temp recovery, corrupt-file
+  /// quarantine, and automatic `.json.bak` restoration.
   Future<PageSidecarData> loadPageSidecar({
     required String notebookId,
     required String pageId,
   }) async {
-    final relPath = relativeSidecarPath(notebookId, pageId);
+    final safeNotebookId = AppDirectories.validateSingleSegment(
+      notebookId,
+      label: 'notebookId',
+    );
+    final safePageId = AppDirectories.validateSingleSegment(
+      pageId,
+      label: 'pageId',
+    );
+    final relPath = relativeSidecarPath(safeNotebookId, safePageId);
     final file = await _directories.resolveRelativeFile(relPath);
-    await recoverOrphanTempFile(file);
-    if (!await file.exists()) return PageSidecarData.empty;
-    try {
-      final raw = await file.readAsString();
-      if (raw.trim().isEmpty) return PageSidecarData.empty;
-      return PageSidecarData.decodeJson(raw);
-    } catch (e, st) {
-      LocalLogService.instance.recordError(
-        e,
-        st,
-        context: 'PageStorageService.loadPageSidecar($notebookId/$pageId)',
-      );
-      return PageSidecarData.empty;
+    await AtomicFileIo.waitForPendingLock(file);
+
+    // Fast path for clean concurrent reads: only escalate to the exclusive
+    // per-path mutex when orphan `.tmp` files, missing-primary `.bak` recovery,
+    // or corrupt-file quarantine is actually needed.
+    final hasTemps = (await AtomicFileIo.listOrphanTempFiles(file)).isNotEmpty;
+    if (!hasTemps) {
+      if (!await file.exists()) {
+        final bak = backupFileFor(file);
+        if (!await bak.exists() || await bak.length() == 0) {
+          return PageSidecarData.empty;
+        }
+      } else {
+        try {
+          final raw = await file.readAsString();
+          return _decodeStrictSidecarJson(raw);
+        } catch (_) {
+          // Intentional: fall through to exclusive quarantine/backup recovery.
+        }
+      }
     }
+
+    return AtomicFileIo.runSynchronized(file, () async {
+      await PageStorageRecovery.recoverOrphanTempFileUnlocked(file);
+      if (!await file.exists()) {
+        final bak = backupFileFor(file);
+        if (await bak.exists() && await bak.length() > 0) {
+          try {
+            final rawBak = await bak.readAsString();
+            final restored = _decodeStrictSidecarJson(rawBak);
+            await bak.copy(file.path);
+            return restored;
+          } catch (e, st) {
+            LocalLogService.instance.recordError(
+              e,
+              st,
+              context:
+                  'PageStorageService.loadPageSidecar.backup($safeNotebookId/$safePageId)',
+            );
+          }
+        }
+        return PageSidecarData.empty;
+      }
+      try {
+        final raw = await file.readAsString();
+        return _decodeStrictSidecarJson(raw);
+      } catch (e, st) {
+        LocalLogService.instance.recordError(
+          e,
+          st,
+          context:
+              'PageStorageService.loadPageSidecar($safeNotebookId/$safePageId)',
+        );
+        PageSidecarData? restoredSidecar;
+        final q = await PageStorageRecovery.quarantineCorruptFileUnlocked(
+          file,
+          backupValidator: (bytes) {
+            try {
+              restoredSidecar = _decodeStrictSidecarJson(utf8.decode(bytes));
+              return true;
+            } catch (bakErr) {
+              LocalLogService.instance.log(
+                'Sidecar backup validation failed for $relPath: $bakErr',
+                level: LogLevel.warn,
+                source: _logSource,
+              );
+              return false;
+            }
+          },
+        );
+        if (q.restoredFromBackup && restoredSidecar != null) {
+          return restoredSidecar!;
+        }
+        return PageSidecarData.empty;
+      }
+    });
   }
 
   /// Copies an external image into `<root>/notebooks/<notebookId>/assets/`
@@ -646,13 +635,21 @@ final class PageStorageService {
     required String notebookId,
     required String sourceFilePath,
   }) async {
-    final assetsDir = await _directories.notebookAssetsDir(notebookId);
+    final safeNotebookId = AppDirectories.validateSingleSegment(
+      notebookId,
+      label: 'notebookId',
+    );
+    await _directories.notebookAssetsDir(safeNotebookId);
     final ext = p.extension(sourceFilePath).toLowerCase();
-    final safeExt = ext.isEmpty ? '.png' : ext;
-    final fileName = '${_uuid.v4()}$safeExt';
-    final targetFile = File(p.join(assetsDir.path, fileName));
+    final safeExt = _safeAssetExtension.hasMatch(ext) ? ext : '.png';
+    final fileName = AppDirectories.validateSingleSegment(
+      '${_uuid.v4()}$safeExt',
+      label: 'asset fileName',
+    );
+    final relPath = relativeImageAssetPath(safeNotebookId, fileName);
+    final targetFile = await _directories.resolveRelativeFile(relPath);
     await File(sourceFilePath).copy(targetFile.path);
-    return relativeImageAssetPath(notebookId, fileName);
+    return relPath;
   }
 
   /// Resolves a stored relative path into an absolute [File].
@@ -696,7 +693,7 @@ final class PageStorageService {
     return null;
   }
 
-  Future<void> _deleteWithCompanions(File target) async {
+  Future<void> _deleteWithCompanionsUnlocked(File target) async {
     for (final candidate in <File>[
       target,
       backupFileFor(target),
@@ -708,9 +705,13 @@ final class PageStorageService {
     }
     final parent = target.parent;
     if (!await parent.exists()) return;
-    final corruptPrefix = '${p.basename(target.path)}.corrupt.';
+    final targetName = p.basename(target.path);
+    final corruptPrefix = '$targetName.corrupt.';
     await for (final entity in parent.list(followLinks: false)) {
-      if (entity is File && p.basename(entity.path).startsWith(corruptPrefix)) {
+      if (entity is! File) continue;
+      final name = p.basename(entity.path);
+      if (name.startsWith(corruptPrefix) ||
+          AtomicFileIo.isTempFileForTarget(name, targetName)) {
         try {
           await entity.delete();
         } catch (e) {
@@ -718,7 +719,7 @@ final class PageStorageService {
             'PageStorageService._deleteWithCompanions(${entity.path}) '
             'failed: $e',
             level: LogLevel.warn,
-            source: 'PageStorageService',
+            source: _logSource,
           );
         }
       }
@@ -730,23 +731,26 @@ final class PageStorageService {
   /// purged from Trash.
   Future<void> deletePageFile(String relPath) async {
     final file = await _directories.resolveRelativeFile(relPath);
-    await _deleteWithCompanions(file);
+    await AtomicFileIo.runSynchronized(
+      file,
+      () => _deleteWithCompanionsUnlocked(file),
+    );
     if (relPath.endsWith('.ink')) {
       final sidecarRel = '${relPath.substring(0, relPath.length - 4)}.json';
       final sidecar = await _directories.resolveRelativeFile(sidecarRel);
-      await _deleteWithCompanions(sidecar);
+      await AtomicFileIo.runSynchronized(
+        sidecar,
+        () => _deleteWithCompanionsUnlocked(sidecar),
+      );
     }
   }
 
   /// Permanently removes a notebook directory (`source.pdf` + `pages/*.ink`).
   Future<void> deleteNotebookFiles(String notebookId) async {
-    final normalizedId = AppDirectories.normalizeRelativePath(notebookId);
-    if (normalizedId.isEmpty ||
-        normalizedId.contains('/') ||
-        notebookId.contains('/') ||
-        notebookId.contains(r'\')) {
-      throw FormatException('Invalid notebookId: "$notebookId"');
-    }
+    final normalizedId = AppDirectories.validateSingleSegment(
+      notebookId,
+      label: 'notebookId',
+    );
     final base = await _directories.notebooksDir();
     final candidatePath = p.join(base.path, normalizedId);
     if (!p.isWithin(p.canonicalize(base.path), p.canonicalize(candidatePath))) {
@@ -759,55 +763,4 @@ final class PageStorageService {
       await dir.delete(recursive: true);
     }
   }
-}
-
-enum _TempValidationResult {
-  valid,
-  invalid,
-  payloadTooLarge,
-  unsupportedFormatVersion,
-}
-
-const int _inkZlibLevel = 6;
-
-/// Pure-Dart isolate entrypoint: compresses a pre-encoded `INK1` v3 binary
-/// buffer transferred via [TransferableTypedData] with ZLib level 6.
-Uint8List _compressInkZlibIsolate(TransferableTypedData rawTransferable) {
-  final raw = rawTransferable.materialize().asUint8List();
-  final encoded = ZLibCodec(level: _inkZlibLevel).encode(raw);
-  return encoded is Uint8List ? encoded : Uint8List.fromList(encoded);
-}
-
-/// Pure-Dart isolate entrypoint: decompresses with the bounded safety cap and
-/// decodes `INK1` strokes.
-List<Stroke> _decodeStrokesZlibIsolate(
-  ({Uint8List compressed, int maxBytes}) args,
-) {
-  return InkBinaryCodec.decodeZlib(args.compressed, maxBytes: args.maxBytes);
-}
-
-/// Pure-Dart isolate entrypoint: validates a compressed `INK1` payload without
-/// transferring decoded [Stroke] objects back across the isolate boundary.
-void _validateInkZlibIsolate(({Uint8List compressed, int maxBytes}) args) {
-  InkBinaryCodec.decodeZlib(args.compressed, maxBytes: args.maxBytes);
-}
-
-Future<Uint8List> _runCompressInkZlib(TransferableTypedData rawTransferable) {
-  return Isolate.run(() => _compressInkZlibIsolate(rawTransferable));
-}
-
-Future<List<Stroke>> _runDecodeStrokesZlib(
-  Uint8List compressed, {
-  int maxBytes = InkBinaryCodec.maxDecompressedBytes,
-}) {
-  final args = (compressed: compressed, maxBytes: maxBytes);
-  return Isolate.run(() => _decodeStrokesZlibIsolate(args));
-}
-
-Future<void> _runValidateInkZlib(
-  Uint8List compressed, {
-  int maxBytes = InkBinaryCodec.maxDecompressedBytes,
-}) {
-  final args = (compressed: compressed, maxBytes: maxBytes);
-  return Isolate.run(() => _validateInkZlibIsolate(args));
 }

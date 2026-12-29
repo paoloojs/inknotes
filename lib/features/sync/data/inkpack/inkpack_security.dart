@@ -15,11 +15,15 @@ abstract final class InkpackSecurity {
   static void validateImportArgs({
     required String archiveFilePath,
     required int maxDecompressedBytes,
+    int maxEntryCount = InkpackFormatConstants.defaultMaxEntryCount,
   }) {
     if (maxDecompressedBytes <= 0) {
       throw const InkpackException(
         'maxDecompressedBytes must be a positive integer.',
       );
+    }
+    if (maxEntryCount <= 0) {
+      throw const InkpackException('maxEntryCount must be a positive integer.');
     }
     if (archiveFilePath.trim().isEmpty) {
       throw const InkpackException('Archive path must not be empty.');
@@ -40,22 +44,12 @@ abstract final class InkpackSecurity {
         lower.contains('.corrupt.');
   }
 
-  /// Rejects empty values, traversal dots, path separators, NUL bytes, or
-  /// non-canonical segments.
+  /// Rejects empty values, traversal dots, path separators, colons (NTFS ADS),
+  /// control characters (`< 0x20`), trailing dots/spaces, reserved Windows
+  /// device names, or non-canonical segments.
   static void validateSingleSegment(String value, String label) {
-    if (value.isEmpty ||
-        value == '.' ||
-        value == '..' ||
-        value.contains('/') ||
-        value.contains(r'\') ||
-        value.contains('\u0000')) {
-      throw InkpackException('Invalid $label: "$value"');
-    }
     try {
-      final normalized = AppDirectories.normalizeRelativePath(value);
-      if (normalized != value || normalized.contains('/')) {
-        throw InkpackException('Invalid $label: "$value"');
-      }
+      AppDirectories.validateSingleSegment(value, label: label);
     } on FormatException catch (e) {
       throw InkpackException('Invalid $label "$value": ${e.message}');
     }
@@ -237,7 +231,10 @@ abstract final class InkpackSecurity {
           'Folder name in inkpack.json must not be empty.',
         );
       }
-      final colorArgb = (entry['colorArgb'] as num?)?.toInt() ?? 0xFF3B82F6;
+      final rawColor = entry['colorArgb'];
+      final colorArgb = (rawColor is num && rawColor.isFinite)
+          ? rawColor.toInt()
+          : 0xFF3B82F6;
       out.add(
         InkpackStagedFolder(
           id: id,

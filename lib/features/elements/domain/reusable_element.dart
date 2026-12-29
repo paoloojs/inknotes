@@ -58,8 +58,9 @@ final class ReusableElementMetadata {
         ? rawTitle.trim()
         : 'Untitled';
 
+    final rawCategory = json['category'];
     final category = ReusableElement.normalizeCategory(
-      json['category'] as String?,
+      rawCategory is String ? rawCategory : null,
     );
 
     final rawTags = json['tags'];
@@ -84,8 +85,10 @@ final class ReusableElementMetadata {
             ?.toUtc() ??
         createdAt;
 
-    final rawWidth = (json['width'] as num?)?.toDouble();
-    final rawHeight = (json['height'] as num?)?.toDouble();
+    final rawWidthField = json['width'];
+    final rawHeightField = json['height'];
+    final rawWidth = rawWidthField is num ? rawWidthField.toDouble() : null;
+    final rawHeight = rawHeightField is num ? rawHeightField.toDouble() : null;
     final width = (rawWidth != null && rawWidth.isFinite && rawWidth >= 1.0)
         ? rawWidth
         : ReusableElement.defaultEmptyWidth;
@@ -93,14 +96,14 @@ final class ReusableElementMetadata {
         ? rawHeight
         : ReusableElement.defaultEmptyHeight;
 
-    final strokeCount = math.max(
-      0,
-      (json['strokeCount'] as num?)?.toInt() ?? 0,
-    );
-    final objectCount = math.max(
-      0,
-      (json['objectCount'] as num?)?.toInt() ?? 0,
-    );
+    final rawStrokeCount = json['strokeCount'];
+    final strokeCount = (rawStrokeCount is num && rawStrokeCount.isFinite)
+        ? math.max(0, rawStrokeCount.toInt())
+        : 0;
+    final rawObjectCount = json['objectCount'];
+    final objectCount = (rawObjectCount is num && rawObjectCount.isFinite)
+        ? math.max(0, rawObjectCount.toInt())
+        : 0;
 
     return ReusableElementMetadata(
       id: id,
@@ -354,9 +357,13 @@ final class ReusableElement {
     if (rawObjects is! List<Object?>) return const <PageObject>[];
     final parsed = <PageObject>[];
     for (final entry in rawObjects) {
-      if (entry is Map<String, Object?>) {
+      if (entry is! Map<String, Object?>) continue;
+      try {
         final obj = PageObject.fromJson(entry);
         if (obj != null) parsed.add(obj);
+      } on Object {
+        // Intentional: isolate malformed object entries so valid objects inside
+        // a reusable element still load cleanly.
       }
     }
     return parsed;

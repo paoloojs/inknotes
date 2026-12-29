@@ -14,28 +14,37 @@ final elementsRepositoryProvider = Provider<ElementsRepository>((ref) {
 
 /// Reactive list of all persisted [ReusableElement]s sorted by `updatedAt` desc.
 final class ElementsListNotifier extends AsyncNotifier<List<ReusableElement>> {
+  int _revision = 0;
+
   @override
   Future<List<ReusableElement>> build() async {
+    final rev = ++_revision;
     final repo = ref.watch(elementsRepositoryProvider);
-    return repo.listElements();
+    final loaded = await repo.listElements();
+    if (_revision != rev && state.hasValue) {
+      return state.requireValue;
+    }
+    return loaded;
   }
 
   /// Reloads the full elements catalog from disk.
   Future<void> reload() async {
+    final rev = ++_revision;
     final repo = ref.read(elementsRepositoryProvider);
     final next = await AsyncValue.guard(() => repo.listElements());
-    if (ref.mounted) {
+    if (ref.mounted && _revision == rev) {
       state = next;
     }
   }
 
   /// Saves (creates or replaces) [element] and refreshes the in-memory list.
   Future<ReusableElement> saveElement(ReusableElement element) async {
+    final rev = ++_revision;
     final repo = ref.read(elementsRepositoryProvider);
     final saved = await repo.saveElement(element);
     if (!ref.mounted) return saved;
     final refreshed = await repo.listElements();
-    if (ref.mounted) {
+    if (ref.mounted && _revision == rev) {
       state = AsyncData<List<ReusableElement>>(refreshed);
     }
     return saved;
@@ -48,6 +57,7 @@ final class ElementsListNotifier extends AsyncNotifier<List<ReusableElement>> {
     String? category,
     List<String>? tags,
   }) async {
+    final rev = ++_revision;
     final repo = ref.read(elementsRepositoryProvider);
     final updated = await repo.renameElement(
       id,
@@ -58,7 +68,7 @@ final class ElementsListNotifier extends AsyncNotifier<List<ReusableElement>> {
     if (!ref.mounted) return updated;
     if (updated != null) {
       final refreshed = await repo.listElements();
-      if (ref.mounted) {
+      if (ref.mounted && _revision == rev) {
         state = AsyncData<List<ReusableElement>>(refreshed);
       }
     }
@@ -67,12 +77,13 @@ final class ElementsListNotifier extends AsyncNotifier<List<ReusableElement>> {
 
   /// Deletes an element by [id] and refreshes the list when removed.
   Future<bool> deleteElement(String id) async {
+    final rev = ++_revision;
     final repo = ref.read(elementsRepositoryProvider);
     final deleted = await repo.deleteElement(id);
     if (!ref.mounted) return deleted;
     if (deleted) {
       final refreshed = await repo.listElements();
-      if (ref.mounted) {
+      if (ref.mounted && _revision == rev) {
         state = AsyncData<List<ReusableElement>>(refreshed);
       }
     }

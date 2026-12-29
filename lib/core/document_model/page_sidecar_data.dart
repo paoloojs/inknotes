@@ -64,25 +64,34 @@ final class PageSidecarData {
   static PageSidecarData decodeJson(String raw) {
     final decoded = jsonDecode(raw);
     if (decoded is! Map<String, Object?>) return PageSidecarData.empty;
-    final rot = ((decoded['rotationQuarterTurns'] as num?)?.toInt() ?? 0) % 4;
-    final bookmarked = (decoded['isBookmarked'] as bool?) ?? false;
+    final rawRot = decoded['rotationQuarterTurns'];
+    final rot = (rawRot is num && rawRot.isFinite ? rawRot.toInt() : 0) % 4;
+    final rawBookmarked = decoded['isBookmarked'];
+    final bookmarked = rawBookmarked is bool ? rawBookmarked : false;
     final rawTitle = decoded['outlineTitle'];
     final parsedTitle = rawTitle is String && rawTitle.trim().isNotEmpty
         ? rawTitle.trim()
         : null;
-    final isConflict = (decoded['isConflictCopy'] as bool?) ?? false;
+    final rawConflict = decoded['isConflictCopy'];
+    final isConflict = rawConflict is bool ? rawConflict : false;
     final rawConflictIdx = decoded['conflictSourcePageIndex'];
     final parsedConflictIdx =
-        rawConflictIdx is num && rawConflictIdx.toInt() >= 0
+        rawConflictIdx is num &&
+            rawConflictIdx.isFinite &&
+            rawConflictIdx.toInt() >= 0
         ? rawConflictIdx.toInt()
         : null;
     final rawObjs = decoded['objects'];
     final parsedObjects = <PageObject>[];
     if (rawObjs is List<Object?>) {
       for (final entry in rawObjs) {
-        if (entry is Map<String, Object?>) {
+        if (entry is! Map<String, Object?>) continue;
+        try {
           final obj = PageObject.fromJson(entry);
           if (obj != null) parsedObjects.add(obj);
+        } on Object {
+          // Intentional: isolate malformed object entries so the rest of the
+          // page sidecar loads without data loss.
         }
       }
     }

@@ -15,6 +15,7 @@ final class InkpackException implements Exception {
 abstract final class InkpackFormatConstants {
   static const int formatVersion = 1;
   static const int defaultMaxDecompressedBytes = 256 * 1024 * 1024;
+  static const int defaultMaxEntryCount = 20000;
   static const int manifestSchemaVersion = 1;
   static const int ioBufferSize = 64 * 1024;
 }
@@ -205,11 +206,13 @@ final class InkpackImportJobRequest {
     required this.archiveFilePath,
     required this.stagingDirPath,
     required this.maxDecompressedBytes,
+    this.maxEntryCount = InkpackFormatConstants.defaultMaxEntryCount,
   });
 
   final String archiveFilePath;
   final String stagingDirPath;
   final int maxDecompressedBytes;
+  final int maxEntryCount;
 }
 
 /// Metadata for a single ZIP entry streamed to a flat staging file on disk.

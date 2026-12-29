@@ -106,28 +106,35 @@ final class ElementsManifestEntry {
       throw FormatException('Missing string "title" for element "$rawId".');
     }
     final title = ReusableElement.normalizeTitle(rawTitle);
+    final rawCategory = json['category'];
     final category = ReusableElement.normalizeCategory(
-      json['category'] as String?,
+      rawCategory is String ? rawCategory : null,
     );
     final tags = _parseTags(json['tags'], rawId);
     final createdAt = _parseTimestamp(json['createdAt'], 'createdAt', rawId);
     final updatedAt = _parseTimestamp(json['updatedAt'], 'updatedAt', rawId);
 
-    final width = (json['width'] as num?)?.toDouble() ?? 120.0;
-    final height = (json['height'] as num?)?.toDouble() ?? 80.0;
+    final rawWidth = json['width'];
+    final rawHeight = json['height'];
+    final width = rawWidth == null
+        ? 120.0
+        : (rawWidth is num ? rawWidth.toDouble() : double.nan);
+    final height = rawHeight == null
+        ? 80.0
+        : (rawHeight is num ? rawHeight.toDouble() : double.nan);
     if (!width.isFinite || width <= 0 || !height.isFinite || height <= 0) {
       throw FormatException(
         'Invalid dimensions ($width x $height) for element "$rawId".',
       );
     }
-    final strokeCount = math.max(
-      0,
-      (json['strokeCount'] as num?)?.toInt() ?? 0,
-    );
-    final objectCount = math.max(
-      0,
-      (json['objectCount'] as num?)?.toInt() ?? 0,
-    );
+    final rawStrokeCount = json['strokeCount'];
+    final strokeCount = (rawStrokeCount is num && rawStrokeCount.isFinite)
+        ? math.max(0, rawStrokeCount.toInt())
+        : 0;
+    final rawObjectCount = json['objectCount'];
+    final objectCount = (rawObjectCount is num && rawObjectCount.isFinite)
+        ? math.max(0, rawObjectCount.toInt())
+        : 0;
 
     final inkPair = _parsePayloadPair(
       json['inkPath'],

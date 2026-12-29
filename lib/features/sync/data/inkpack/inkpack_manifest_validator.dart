@@ -25,6 +25,7 @@ InkpackStagedPlan runInkpackImportValidationIsolate(
     archiveFilePath: request.archiveFilePath,
     stagingDirPath: request.stagingDirPath,
     maxDecompressedBytes: request.maxDecompressedBytes,
+    maxEntryCount: request.maxEntryCount,
   );
   return InkpackManifestValidator.validateStagedArchive(stagedByPath);
 }
@@ -146,19 +147,28 @@ abstract final class InkpackManifestValidator {
       manifestPath,
     );
 
+    final rawNotebookType = manifest['notebookType'];
     final notebookType = NotebookType.fromStorageName(
-      manifest['notebookType'] as String?,
+      rawNotebookType is String ? rawNotebookType : null,
     );
-    final coverColorArgb =
-        (manifest['coverColorArgb'] as num?)?.toInt() ?? 0xFF1E293B;
+    final rawCoverColor = manifest['coverColorArgb'];
+    final coverColorArgb = (rawCoverColor is num && rawCoverColor.isFinite)
+        ? rawCoverColor.toInt()
+        : 0xFF1E293B;
+    final rawDefaultTemplate = manifest['defaultTemplate'];
     final defaultTemplate = PaperTemplate.fromStorageName(
-      manifest['defaultTemplate'] as String?,
+      rawDefaultTemplate is String ? rawDefaultTemplate : null,
     );
+    final rawDefaultBackground = manifest['defaultBackground'];
     final defaultBackground = PageBackground.fromStorageName(
-      manifest['defaultBackground'] as String?,
+      rawDefaultBackground is String ? rawDefaultBackground : null,
     );
-    final isFavorite = (manifest['isFavorite'] as bool?) ?? false;
-    final isPinned = (manifest['isPinned'] as bool?) ?? false;
+    final isFavorite = manifest['isFavorite'] is bool
+        ? manifest['isFavorite']! as bool
+        : false;
+    final isPinned = manifest['isPinned'] is bool
+        ? manifest['isPinned']! as bool
+        : false;
     final createdAt = InkpackSecurity.parseTimestamp(
       manifest['createdAt'],
       'createdAt',

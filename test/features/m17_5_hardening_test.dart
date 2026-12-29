@@ -629,12 +629,10 @@ void main() {
       coordinator.attachPageListeners(session1);
       coordinator.attachPageListeners(session2);
 
-      // Block writes to page 1 by placing a directory at its `.ink.tmp` path.
+      // Block writes to page 1 by placing a directory at its `.ink` path.
       final page1File = await storage.resolveFile(page1Record.inkFileRelPath);
       await page1File.parent.create(recursive: true);
-      final page1Blocker = Directory(
-        PageStorageService.tempFileFor(page1File).path,
-      );
+      final page1Blocker = Directory(page1File.path);
       await page1Blocker.create(recursive: true);
 
       // Dirty both pages.

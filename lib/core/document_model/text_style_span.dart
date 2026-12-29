@@ -159,6 +159,8 @@ final class TextStyleSpan {
         ? TextObjectFontFamily.fromName(rawFontFamily)
         : null;
 
+    final rawColorValue = raw['colorValue'];
+    final rawHighlightColorValue = raw['highlightColorValue'];
     final span = TextStyleSpan(
       start: start,
       end: end,
@@ -170,11 +172,12 @@ final class TextStyleSpan {
       isStrikethrough: raw['isStrikethrough'] is bool
           ? raw['isStrikethrough'] as bool
           : null,
-      colorValue: raw['colorValue'] is num
-          ? (raw['colorValue'] as num).toInt()
+      colorValue: (rawColorValue is num && rawColorValue.isFinite)
+          ? rawColorValue.toInt()
           : null,
-      highlightColorValue: raw['highlightColorValue'] is num
-          ? (raw['highlightColorValue'] as num).toInt()
+      highlightColorValue:
+          (rawHighlightColorValue is num && rawHighlightColorValue.isFinite)
+          ? rawHighlightColorValue.toInt()
           : null,
       fontSize: parsedFontSize,
       fontFamily: parsedFontFamily,
