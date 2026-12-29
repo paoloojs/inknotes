@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-30
+
+### Fixed
+- **Security, Storage Integrity & Defensive JSON (#50):**
+  - Eliminated plaintext credential leaks in `sync_preferences.json.bak` during `SyncCredentialMigration` and prevented transient keystore `PlatformException` errors from permanently latching in-memory fallback or blocking OS keystore deletion.
+  - Enforced strict single-segment and confinement validation across `AppDirectories`, `PageStorageService`, and `InkpackSecurity` (blocking `""`, `"."`, `:`, NTFS ADS, control chars, trailing dots/spaces, and Windows reserved device names), confined cross-notebook `.inkpack` image paths, and added `maxEntryCount` (`20000`) against 0-byte multi-file ZIP bombs.
+  - Added canonical per-path reader/writer locking and unique temporary files (`AtomicFileIo`), automatic `.ink.bak` recovery for 0-byte `.ink` files, `.json.bak` recovery in `loadPageSidecar`, and hardened `LibraryIntegrityService` (zero false positives on blank/unannotated PDF pages, `.tmp` promotion before quarantine, asset protection when sidecars are unreadable).
+  - Replaced unprotected JSON casts and enforced finite/positive geometry validation across all 7 `PageObject` subtypes, `PageSidecarData`, `TextStyleSpan`, `ReusableElement`, `ElementsSyncManifest`, `EditorPreferencesStore`, and `TextBoxDefaults`, plus synchronized/atomic `ElementsRepository`, `ElementsTombstoneStore`, and monotonic `ElementsListNotifier`.
+- **Editor Lifecycle, Rich-Text, Input Safety & Read-Only Mode (#51):**
+  - Fixed permanent Draft TextBox data loss on `Undo → Redo`, captured synchronous snapshots on `dispose()` for unhydrated dirty pages and `lastOpenedPageIndex`, added post-`await` `isDisposed()`/`identical` guards and `PdfDocument` disposal, serialized `setPageStyleAt`/`importPdfFile` through `_saveChain`, stabilized `duplicatePageAsync`/`NotebookSearchService` by `pageId`, switched Cross-Page Lasso Transfer to fresh UUIDs + top `zIndex`, reallocated `zIndex` on `paste`/`duplicate`, and cleanly canceled active gesture sessions on `undo`/`redo`/`clearPage`/`clearLassoSelection`.
+  - Fixed systematic rich-text span truncation in `pruneRedundant` on typing/smart-list/paste, added UTF-16 surrogate pair safety for emojis (`adjustForTextEdit`), fixed pure inserts at `span.end`, hardened `RichTextEditingController` (`isDisposed`, `withComposing`, surrogate-safe clamping, coalesced `syncFromModel`), fixed middle-line smart-list Enter and collapsed-cursor `pendingTypingStyle`, and deferred `StickyNotePageObject` controller sync with full offset clamping.
+  - Replaced `normalizeRadians` loops with `O(1)` finite-safe reduction, added `NaN`/`<= 0` guards across viewport/spread cameras and input boundaries, fixed `CanvasHoverCursorController.dispose` use-after-dispose and overlapping non-stylus pointer freezes, restored 3-finger Redo during post-stylus cooldown without regressing pinch anti-undo, prevented palm contact from canceling stylus tap-spawn, and kept mid-drag handles/`PageObjectItem`/`ZoomboxOverlay` consistent.
+  - Added post-`await` `mounted` guards across color pickers and editor PDF export, fixed the `CreateInternalLinkDialog` async notebook-switch race, and enforced Read-Only Mode across overflow menu actions, `+ Page`, and insertion tools.
+
+### Changed
+- **Hardware Verification & Release Alignment (`v1.0.3`):** Updated the **Lenovo Idea Tab 11 (Android 16)** entry in `docs/DEVICE_MATRIX.md` for `v1.0.3` re-testing and aligned `README.md`, `ROADMAP.md`, `SECURITY.md`, `PRIVACY.md`, and Windows/F-Droid packaging metadata for the `v1.0.3` (`1.0.3+27`) patch release.
+
 ## [1.0.2] - 2026-12-29
 
 ### Fixed
@@ -456,7 +473,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/paoloojs/inknotes/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/paoloojs/inknotes/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/paoloojs/inknotes/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/paoloojs/inknotes/compare/v0.9.9...v1.0.0
