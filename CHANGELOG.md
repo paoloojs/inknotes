@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-29
+
+### Fixed
+- **Stylus, Palm Rejection & Overlays (#44):** Immediately unblocked (`0 ms`) 2-finger pinch-zoom and pan during post-stylus palm cooldown and stylus hover (`CooldownTouchHoldTracker`), protected active multi-touch gestures from `PalmFirstViewportRollback`, expanded the `← Back to page N` pill hit target to `>= 44×44 dp` with immediate first-tap response (including Android 16 stylus taps reporting `buttons == 0`), and gave `ZoomboxOverlay` exclusive drag/resize priority for both stylus and touch input (including in `TwoPageSpreadView`).
+- **Cross-Page Input Handoff (#45):** Added continuous cross-page handoff across page boundaries for Pen, Highlighter (Liang-Barsky boundary clipping with zero ghost points outside the page), Eraser (Whole-Stroke and Precision with independent per-page Undo/Redo), Laser Pointer, and the multi-page hover cursor across both continuous page strips and `TwoPageSpreadView`, plus clean boundary clamping for Shapes, `Study Tape`, and Lasso tracking.
+- **Page Objects, Lasso OBB & Internal Links (#46):** Separated *Selected* state (full-body drag without `TextMagnifier` interference) from *Text Editing* state on Sticky Notes and Text Boxes with a priority top drag strip, aligned Lasso rotation and symmetric oriented bounding boxes (OBB) for single rotated `PageObject` selections (eliminating double rotation and drift), enabled direct dragging of Internal Links with both the Link and Lasso tools, integrated the color-wheel picker (`CustomColorPickerDialog`), and anchored newly created links explicitly at the tapped canvas point.
+
+### Changed
+- **Hardware Verification & Release Alignment (`v1.0.1`):** Recorded initial real-hardware Android 16 tablet findings for **Lenovo Idea Tab 11** in `docs/DEVICE_MATRIX.md` and aligned `README.md`, `ROADMAP.md`, `SECURITY.md`, `PRIVACY.md`, and Windows/F-Droid packaging metadata for the `v1.0.1` (`1.0.1+25`) patch release.
+
 ## [1.0.0] - 2026-12-28
 
 ### Added
@@ -436,7 +446,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/paoloojs/inknotes/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/paoloojs/inknotes/compare/v0.9.9...v1.0.0
 [0.9.9]: https://github.com/paoloojs/inknotes/compare/v0.9.8...v0.9.9
 [0.9.8]: https://github.com/paoloojs/inknotes/compare/v0.9.7...v0.9.8
