@@ -29,18 +29,18 @@ final class Stroke {
     var minY = double.infinity;
     var maxX = double.negativeInfinity;
     var maxY = double.negativeInfinity;
+    var hasAny = false;
     for (final p in points) {
+      if (!p.x.isFinite || !p.y.isFinite) continue;
+      hasAny = true;
       if (p.x < minX) minX = p.x;
       if (p.y < minY) minY = p.y;
       if (p.x > maxX) maxX = p.x;
       if (p.y > maxY) maxY = p.y;
     }
-    return Rect2D(
-      minX - padding,
-      minY - padding,
-      maxX + padding,
-      maxY + padding,
-    );
+    if (!hasAny) return Rect2D.empty;
+    final pad = padding.isFinite ? padding : 0.0;
+    return Rect2D(minX - pad, minY - pad, maxX + pad, maxY + pad);
   }
 
   Stroke transformed(Transform2D matrix) {

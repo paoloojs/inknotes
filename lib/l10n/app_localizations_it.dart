@@ -3171,4 +3171,8 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get internalLinkTapPlaceTooltip =>
       'Strumento Collegamento (tocca per posizionare o trascina i link)';
+
+  @override
+  String get lassoScreenshotEmptyRegionError =>
+      'La regione selezionata è vuota.';
 }

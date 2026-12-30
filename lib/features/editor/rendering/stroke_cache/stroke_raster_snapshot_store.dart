@@ -54,6 +54,18 @@ final class StrokeRasterSnapshotStore {
   double get cachedScale => _cachedScale;
   int get bakedStrokeCount => _bakedStrokeCount;
 
+  /// Returns `true` when cached pixel dimensions are positive and every
+  /// materialized base texture matches `(_cachedPixelWidth, _cachedPixelHeight)`.
+  bool get hasConsistentBaseDimensions =>
+      _cachedPixelWidth > 0 &&
+      _cachedPixelHeight > 0 &&
+      (_highlightersImage == null ||
+          (_highlightersImage!.width == _cachedPixelWidth &&
+              _highlightersImage!.height == _cachedPixelHeight)) &&
+      (_pensImage == null ||
+          (_pensImage!.width == _cachedPixelWidth &&
+              _pensImage!.height == _cachedPixelHeight));
+
   /// Builds an immutable [CachedRasterImages] view of the current snapshot.
   CachedRasterImages? buildSnapshot({
     required bool isDisposed,

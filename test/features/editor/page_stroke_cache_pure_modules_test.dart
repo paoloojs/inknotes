@@ -355,13 +355,16 @@ void main() {
         final doc = PageInkDocument(pageWidth: 595, pageHeight: 842);
         final startedWidths = <int>[];
         final activeCompleters = <Completer<CachedRasterImages?>>[];
+        final startedTokens = <int>[];
 
         Future<CachedRasterImages?> fakeRunner(StrokeBakeRequest req) {
           startedWidths.add(req.pixelWidth);
+          final token = scheduler.acquireBakeSlot();
+          startedTokens.add(token);
           scheduler.beginBake(req, revision: doc.revision);
           final completer = Completer<CachedRasterImages?>();
           activeCompleters.add(completer);
-          return scheduler.trackActiveBake(completer.future);
+          return scheduler.trackActiveBake(completer.future, token: token);
         }
 
         final gen1 = scheduler.bumpGeneration();
@@ -389,7 +392,11 @@ void main() {
 
         // Finishing slot 1 starts only the coalesced 1200px request.
         activeCompleters.first.complete(null);
-        scheduler.finishBakeSlot(isDisposed: false, runRequest: fakeRunner);
+        scheduler.finishBakeSlot(
+          token: startedTokens.first,
+          isDisposed: false,
+          runRequest: fakeRunner,
+        );
         expect(startedWidths, <int>[600, 1200]);
 
         // Queue another gen1 request, then invalidate (bumps generation) -> dropped!
@@ -402,7 +409,11 @@ void main() {
         expect(scheduler.isCurrentGeneration(gen1), isFalse);
         expect(scheduler.hasPendingBakeRequest, isFalse);
         activeCompleters.last.complete(null);
-        scheduler.finishBakeSlot(isDisposed: false, runRequest: fakeRunner);
+        scheduler.finishBakeSlot(
+          token: startedTokens.last,
+          isDisposed: false,
+          runRequest: fakeRunner,
+        );
         expect(startedWidths, <int>[600, 1200]);
       },
     );

@@ -40,6 +40,7 @@ final class PageStrokeCache extends ChangeNotifier {
     this.maxWarmStrokes = defaultMaxWarmStrokes,
     this.pathCache,
     this.enableIncrementalAppend = false,
+    @visibleForTesting StrokeLayerRasterizer? rasterizer,
   }) : _policy = StrokeCachePolicy(
          maxTextureDimensionPx: maxTextureDimensionPx,
          maxEffectiveScale: maxEffectiveScale,
@@ -50,7 +51,7 @@ final class PageStrokeCache extends ChangeNotifier {
       policy: _policy,
       snapshots: _snapshots,
       scheduler: _scheduler,
-      rasterizer: const StrokeLayerRasterizer(),
+      rasterizer: rasterizer ?? const StrokeLayerRasterizer(),
       zoomDebounce: zoomDebounce,
       mutationDebounce: mutationDebounce,
       incrementalMergeDebounce: incrementalMergeDebounce,

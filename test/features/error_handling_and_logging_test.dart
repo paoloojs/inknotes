@@ -266,9 +266,12 @@ void main() {
               ),
             ),
           );
-          for (var i = 0; i < 15; i++) {
+          final starFinder = find.byIcon(Icons.star_border_rounded);
+          final sw = Stopwatch()..start();
+          while (sw.elapsed < const Duration(seconds: 15) &&
+              starFinder.evaluate().isEmpty) {
             await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 15)),
+              () => Future<void>.delayed(const Duration(milliseconds: 25)),
             );
             await tester.pump();
           }

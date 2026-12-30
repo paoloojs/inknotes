@@ -262,27 +262,46 @@ final class ZoomboxController extends ChangeNotifier {
     return carriageReturn();
   }
 
+  static int _normalizeQuarterTurns(int rotationQuarterTurns) =>
+      ((rotationQuarterTurns % 4) + 4) % 4;
+
   /// Returns `true` when [panelLocalPos] falls inside the rightmost
-  /// [autoAdvanceZoneFraction] strip of [panelSize].
-  bool isPointInAutoAdvanceZone(Offset panelLocalPos, Size panelSize) =>
-      panelSize.width > 0 &&
-      panelLocalPos.dx >= panelSize.width * (1.0 - _autoAdvanceZoneFraction);
+  /// [autoAdvanceZoneFraction] strip of the displayed content rectangle inside
+  /// [panelSize] (honoring letterboxing, pillarboxing, and page rotation).
+  bool isPointInAutoAdvanceZone(
+    Offset panelLocalPos,
+    Size panelSize, {
+    int rotationQuarterTurns = 0,
+  }) {
+    final contentRect = computePanelContentRect(
+      panelSize,
+      rotationQuarterTurns: rotationQuarterTurns,
+    );
+    if (contentRect.width <= 0 || contentRect.height <= 0) return false;
+    final zoneLeft =
+        contentRect.right - contentRect.width * _autoAdvanceZoneFraction;
+    return panelLocalPos.dx >= zoneLeft &&
+        panelLocalPos.dx <= contentRect.right &&
+        panelLocalPos.dy >= contentRect.top &&
+        panelLocalPos.dy <= contentRect.bottom;
+  }
 
   /// Computes the uniformly-scaled rectangle inside [panelSize] displaying
-  /// [targetRect] with aspect ratio preserved (centered letterbox/pillarbox).
-  Rect computePanelContentRect(Size panelSize) {
+  /// [targetRect] with aspect ratio preserved (centered letterbox/pillarbox),
+  /// honoring clockwise [rotationQuarterTurns].
+  Rect computePanelContentRect(Size panelSize, {int rotationQuarterTurns = 0}) {
     if (panelSize.width <= 0 ||
         panelSize.height <= 0 ||
         _targetRect.width <= 0 ||
         _targetRect.height <= 0) {
       return Rect.zero;
     }
-    final scale = math.min(
-      panelSize.width / _targetRect.width,
-      panelSize.height / _targetRect.height,
-    );
-    final contentW = _targetRect.width * scale;
-    final contentH = _targetRect.height * scale;
+    final turns = _normalizeQuarterTurns(rotationQuarterTurns);
+    final visW = turns.isOdd ? _targetRect.height : _targetRect.width;
+    final visH = turns.isOdd ? _targetRect.width : _targetRect.height;
+    final scale = math.min(panelSize.width / visW, panelSize.height / visH);
+    final contentW = visW * scale;
+    final contentH = visH * scale;
     return Rect.fromLTWH(
       (panelSize.width - contentW) * 0.5,
       (panelSize.height - contentH) * 0.5,
@@ -291,33 +310,115 @@ final class ZoomboxController extends ChangeNotifier {
     );
   }
 
-  /// Maps a local coordinate inside the Zoombox writing surface into logical
-  /// page coordinates.
-  Offset panelToPage(Offset panelLocalPos, Size panelSize) {
-    final contentRect = computePanelContentRect(panelSize);
+  /// Computes the effective visual scale (`panel px / page pt`) for [panelSize]
+  /// and [rotationQuarterTurns].
+  double computePanelScale(Size panelSize, {int rotationQuarterTurns = 0}) {
+    final turns = _normalizeQuarterTurns(rotationQuarterTurns);
+    final visW = turns.isOdd ? _targetRect.height : _targetRect.width;
+    final content = computePanelContentRect(
+      panelSize,
+      rotationQuarterTurns: turns,
+    );
+    if (visW > 0 && content.width > 0) {
+      return content.width / visW;
+    }
+    return _magnification;
+  }
+
+  /// Builds the exact 2D [Matrix4] transform mapping unrotated logical page
+  /// coordinates into [panelSize] so [targetRect] fills
+  /// [computePanelContentRect] rotated clockwise by [rotationQuarterTurns].
+  Matrix4 computePageTransformMatrix(
+    Size panelSize, {
+    int rotationQuarterTurns = 0,
+  }) {
+    final turns = _normalizeQuarterTurns(rotationQuarterTurns);
+    final contentRect = computePanelContentRect(
+      panelSize,
+      rotationQuarterTurns: turns,
+    );
+    final scale = computePanelScale(panelSize, rotationQuarterTurns: turns);
+    if (turns == 0) {
+      final tx = contentRect.left - _targetRect.left * scale;
+      final ty = contentRect.top - _targetRect.top * scale;
+      return Matrix4.identity()
+        ..translateByDouble(tx, ty, 0.0, 1.0)
+        ..scaleByDouble(scale, scale, 1.0, 1.0);
+    }
+    final matrix = Matrix4.identity()
+      ..translateByDouble(
+        contentRect.center.dx,
+        contentRect.center.dy,
+        0.0,
+        1.0,
+      )
+      ..scaleByDouble(scale, scale, 1.0, 1.0)
+      ..rotateZ(turns * (math.pi / 2.0))
+      ..translateByDouble(
+        -_targetRect.center.dx,
+        -_targetRect.center.dy,
+        0.0,
+        1.0,
+      );
+    return matrix;
+  }
+
+  /// Maps a local coordinate inside the Zoombox writing surface into unrotated
+  /// logical page coordinates, honoring clockwise [rotationQuarterTurns].
+  Offset panelToPage(
+    Offset panelLocalPos,
+    Size panelSize, {
+    int rotationQuarterTurns = 0,
+  }) {
+    final turns = _normalizeQuarterTurns(rotationQuarterTurns);
+    final contentRect = computePanelContentRect(
+      panelSize,
+      rotationQuarterTurns: turns,
+    );
     if (contentRect.width <= 0 || contentRect.height <= 0) {
       return _targetRect.topLeft;
     }
-    final nx = (panelLocalPos.dx - contentRect.left) / contentRect.width;
-    final ny = (panelLocalPos.dy - contentRect.top) / contentRect.height;
+    final nu = (panelLocalPos.dx - contentRect.left) / contentRect.width;
+    final nv = (panelLocalPos.dy - contentRect.top) / contentRect.height;
+    final (u, v) = switch (turns) {
+      1 => (nv, 1.0 - nu),
+      2 => (1.0 - nu, 1.0 - nv),
+      3 => (1.0 - nv, nu),
+      _ => (nu, nv),
+    };
     return Offset(
-      _targetRect.left + nx * _targetRect.width,
-      _targetRect.top + ny * _targetRect.height,
+      _targetRect.left + u * _targetRect.width,
+      _targetRect.top + v * _targetRect.height,
     );
   }
 
-  /// Inverse of [panelToPage]: maps a logical page coordinate into local
-  /// Zoombox writing surface coordinates.
-  Offset pageToPanel(Offset pagePos, Size panelSize) {
-    final contentRect = computePanelContentRect(panelSize);
+  /// Inverse of [panelToPage]: maps an unrotated logical page coordinate into
+  /// local Zoombox writing surface coordinates, honoring clockwise
+  /// [rotationQuarterTurns].
+  Offset pageToPanel(
+    Offset pagePos,
+    Size panelSize, {
+    int rotationQuarterTurns = 0,
+  }) {
+    final turns = _normalizeQuarterTurns(rotationQuarterTurns);
+    final contentRect = computePanelContentRect(
+      panelSize,
+      rotationQuarterTurns: turns,
+    );
     if (_targetRect.width <= 0 || _targetRect.height <= 0) {
       return Offset.zero;
     }
-    final nx = (pagePos.dx - _targetRect.left) / _targetRect.width;
-    final ny = (pagePos.dy - _targetRect.top) / _targetRect.height;
+    final u = (pagePos.dx - _targetRect.left) / _targetRect.width;
+    final v = (pagePos.dy - _targetRect.top) / _targetRect.height;
+    final (nu, nv) = switch (turns) {
+      1 => (1.0 - v, u),
+      2 => (1.0 - u, 1.0 - v),
+      3 => (v, 1.0 - u),
+      _ => (u, v),
+    };
     return Offset(
-      contentRect.left + nx * contentRect.width,
-      contentRect.top + ny * contentRect.height,
+      contentRect.left + nu * contentRect.width,
+      contentRect.top + nv * contentRect.height,
     );
   }
 }

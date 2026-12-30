@@ -3,34 +3,37 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
 import '../state/tools/geometry_tool_controller.dart';
+import 'geometry_tool_palette.dart';
 
 /// Pure-vector, zero-`setState` overlay painter for InkNotes' virtual drafting
-/// tools: [GeometryToolType.ruler], [GeometryToolType.setSquare45],
-/// [GeometryToolType.setSquare3060], and [GeometryToolType.protractor].
-///
-/// Repaints exclusively when [GeometryToolController.stateListenable] or
-/// [GeometryToolController.activeSnapReadoutListenable] changes.
+/// tools. Repaints on tool state, snap readout, or zoom changes.
 final class GeometryToolPainter extends CustomPainter {
   GeometryToolPainter({
     required this.controller,
     required this.isDarkBackground,
     required this.readZoom,
+    this.zoomListenable,
+    this.unbounded = false,
     required this.formatCm,
     required this.formatDeg,
   }) : super(
          repaint: Listenable.merge(<Listenable>[
            controller.stateListenable,
            controller.activeSnapReadoutListenable,
+           ?zoomListenable,
          ]),
        );
 
   final GeometryToolController controller;
   final bool isDarkBackground;
   final double Function() readZoom;
+  final ValueListenable<double>? zoomListenable;
+  final bool unbounded;
   final String Function(String value) formatCm;
   final String Function(String value) formatDeg;
 
@@ -39,9 +42,9 @@ final class GeometryToolPainter extends CustomPainter {
     final state = controller.state;
     if (!state.visible) return;
 
-    final zoom = readZoom().clamp(0.35, 5.0);
+    final zoom = (zoomListenable?.value ?? readZoom()).clamp(0.35, 5.0);
     final invZoom = 1.0 / zoom;
-    final palette = _GeometryPalette.forSurface(isDark: isDarkBackground);
+    final palette = GeometryToolPalette.forSurface(isDark: isDarkBackground);
 
     // 1. Tool body, cutouts, ticks, and scale numerals in tool-local space.
     canvas.save();
@@ -103,7 +106,7 @@ final class GeometryToolPainter extends CustomPainter {
   void _paintRuler(
     Canvas canvas,
     GeometryToolState state,
-    _GeometryPalette palette, {
+    GeometryToolPalette palette, {
     required double zoom,
     required double invZoom,
   }) {
@@ -180,7 +183,7 @@ final class GeometryToolPainter extends CustomPainter {
   void _paintSetSquare(
     Canvas canvas,
     GeometryToolState state,
-    _GeometryPalette palette, {
+    GeometryToolPalette palette, {
     required double zoom,
     required double invZoom,
     required bool is3060,
@@ -336,7 +339,7 @@ final class GeometryToolPainter extends CustomPainter {
   void _paintProtractor(
     Canvas canvas,
     GeometryToolState state,
-    _GeometryPalette palette, {
+    GeometryToolPalette palette, {
     required double zoom,
     required double invZoom,
   }) {
@@ -448,7 +451,7 @@ final class GeometryToolPainter extends CustomPainter {
     Canvas canvas, {
     required ui.Path bodyPath,
     required List<ui.Path> outlinePaths,
-    required _GeometryPalette palette,
+    required GeometryToolPalette palette,
     required double invZoom,
   }) {
     // Soft translucent drop shadow.
@@ -498,7 +501,7 @@ final class GeometryToolPainter extends CustomPainter {
     required Offset center,
     required double angleRad,
     required double angleDeg,
-    required _GeometryPalette palette,
+    required GeometryToolPalette palette,
     required double invZoom,
   }) {
     final isCardinal = RulerEngine.isAtCardinalAngle(angleRad);
@@ -558,7 +561,7 @@ final class GeometryToolPainter extends CustomPainter {
     required Size size,
     required GeometryToolState state,
     required GeometrySnapReadout readout,
-    required _GeometryPalette palette,
+    required GeometryToolPalette palette,
     required double invZoom,
   }) {
     final lock = readout.lock;
@@ -697,7 +700,7 @@ final class GeometryToolPainter extends CustomPainter {
     required Offset point,
     required Offset toolCenter,
     required String label,
-    required _GeometryPalette palette,
+    required GeometryToolPalette palette,
     required double invZoom,
   }) {
     final fontSize = (11.5 * invZoom).clamp(7.5, 18.0);
@@ -727,14 +730,22 @@ final class GeometryToolPainter extends CustomPainter {
     final margin = (6.0 * invZoom).clamp(3.0, 10.0);
 
     final rawCenter = point + dir * offsetDist;
-    final minX = pillW * 0.5 + margin;
-    final maxX = math.max(minX, pageSize.width - pillW * 0.5 - margin);
-    final minY = pillH * 0.5 + margin;
-    final maxY = math.max(minY, pageSize.height - pillH * 0.5 - margin);
-    final pillCenter = Offset(
-      rawCenter.dx.clamp(minX, maxX).toDouble(),
-      rawCenter.dy.clamp(minY, maxY).toDouble(),
-    );
+    final Offset pillCenter;
+    if (unbounded) {
+      pillCenter = Offset(
+        rawCenter.dx.isFinite ? rawCenter.dx : point.dx,
+        rawCenter.dy.isFinite ? rawCenter.dy : point.dy,
+      );
+    } else {
+      final minX = pillW * 0.5 + margin;
+      final maxX = math.max(minX, pageSize.width - pillW * 0.5 - margin);
+      final minY = pillH * 0.5 + margin;
+      final maxY = math.max(minY, pageSize.height - pillH * 0.5 - margin);
+      pillCenter = Offset(
+        rawCenter.dx.clamp(minX, maxX).toDouble(),
+        rawCenter.dy.clamp(minY, maxY).toDouble(),
+      );
+    }
 
     final pillRect = Rect.fromCenter(
       center: pillCenter,
@@ -804,78 +815,9 @@ final class GeometryToolPainter extends CustomPainter {
   bool shouldRepaint(covariant GeometryToolPainter oldDelegate) =>
       oldDelegate.controller != controller ||
       oldDelegate.isDarkBackground != isDarkBackground ||
+      oldDelegate.zoomListenable != zoomListenable ||
+      oldDelegate.unbounded != unbounded ||
       oldDelegate.readZoom != readZoom ||
       oldDelegate.formatCm != formatCm ||
       oldDelegate.formatDeg != formatDeg;
-}
-
-final class _GeometryPalette {
-  const _GeometryPalette({
-    required this.bodyFill,
-    required this.border,
-    required this.shadow,
-    required this.guideLine,
-    required this.majorTick,
-    required this.midTick,
-    required this.minorTick,
-    required this.label,
-    required this.subtleLabel,
-    required this.badgeBg,
-    required this.badgeText,
-    required this.accent,
-    required this.cardinalFill,
-    required this.cardinalBorder,
-  });
-
-  factory _GeometryPalette.forSurface({required bool isDark}) {
-    if (isDark) {
-      return _GeometryPalette(
-        bodyFill: const Color(0xFF1E293B).withValues(alpha: 0.80),
-        border: const Color(0xFF94A3B8).withValues(alpha: 0.72),
-        shadow: Colors.black.withValues(alpha: 0.42),
-        guideLine: const Color(0xFF64748B).withValues(alpha: 0.35),
-        majorTick: const Color(0xFFF8FAFC).withValues(alpha: 0.92),
-        midTick: const Color(0xFFCBD5E1).withValues(alpha: 0.74),
-        minorTick: const Color(0xFF94A3B8).withValues(alpha: 0.52),
-        label: const Color(0xFFE2E8F0),
-        subtleLabel: const Color(0xFF94A3B8),
-        badgeBg: const Color(0xFF0F172A).withValues(alpha: 0.90),
-        badgeText: const Color(0xFFF1F5F9),
-        accent: const Color(0xFF60A5FA),
-        cardinalFill: const Color(0xFF10B981),
-        cardinalBorder: const Color(0xFF6EE7B7),
-      );
-    }
-    return _GeometryPalette(
-      bodyFill: const Color(0xFFF1F5F9).withValues(alpha: 0.84),
-      border: const Color(0xFF475569).withValues(alpha: 0.72),
-      shadow: Colors.black.withValues(alpha: 0.14),
-      guideLine: const Color(0xFF94A3B8).withValues(alpha: 0.40),
-      majorTick: const Color(0xFF0F172A).withValues(alpha: 0.90),
-      midTick: const Color(0xFF334155).withValues(alpha: 0.72),
-      minorTick: const Color(0xFF64748B).withValues(alpha: 0.54),
-      label: const Color(0xFF1E293B),
-      subtleLabel: const Color(0xFF475569),
-      badgeBg: Colors.white.withValues(alpha: 0.92),
-      badgeText: const Color(0xFF0F172A),
-      accent: const Color(0xFF2563EB),
-      cardinalFill: const Color(0xFF059669),
-      cardinalBorder: const Color(0xFF34D399),
-    );
-  }
-
-  final Color bodyFill;
-  final Color border;
-  final Color shadow;
-  final Color guideLine;
-  final Color majorTick;
-  final Color midTick;
-  final Color minorTick;
-  final Color label;
-  final Color subtleLabel;
-  final Color badgeBg;
-  final Color badgeText;
-  final Color accent;
-  final Color cardinalFill;
-  final Color cardinalBorder;
 }

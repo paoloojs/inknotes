@@ -2095,5 +2095,9 @@
   "internalLinkTapPlaceTooltip": "Link tool (tap page to place or drag links)",
   "@internalLinkTapPlaceTooltip": {
     "description": "Tooltip for activating the interactive internal link placement and dragging tool."
+  },
+  "lassoScreenshotEmptyRegionError": "Selected region is empty.",
+  "@lassoScreenshotEmptyRegionError": {
+    "description": "Error detail shown when attempting to capture a Lasso screenshot of an empty or out-of-bounds region."
   }
 }

@@ -582,6 +582,36 @@ abstract final class PdfObjectsRenderer {
     return '${text.substring(0, lo).trimRight()}$ellipsis';
   }
 
+  /// Builds the positioned `package:pdf` widget for an [ImagePageObject] so it
+  /// can be layered beneath vector ink (matching the editor and raster export).
+  static pw.Widget? buildPositionedImageWidget(
+    ImagePageObject obj, {
+    required Map<String, pw.MemoryImage> pdfImages,
+  }) {
+    final image = pdfImages[obj.id];
+    if (image == null ||
+        !obj.x.isFinite ||
+        !obj.y.isFinite ||
+        !obj.width.isFinite ||
+        !obj.height.isFinite ||
+        obj.width <= 0.0 ||
+        obj.height <= 0.0) {
+      return null;
+    }
+    return pw.Positioned(
+      left: obj.x,
+      top: obj.y,
+      child: maybeRotateWidget(
+        obj.rotationRadians,
+        pw.SizedBox(
+          width: obj.width,
+          height: obj.height,
+          child: pw.Image(image, fit: pw.BoxFit.cover),
+        ),
+      ),
+    );
+  }
+
   /// Builds the positioned `package:pdf` widget for a non-shape [PageObject],
   /// honoring universal [PageObject.rotationRadians], or `null` if [obj] is
   /// drawn on the vector canvas pass or has no renderable content.
@@ -595,50 +625,16 @@ abstract final class PdfObjectsRenderer {
     PdfFont? linkLabelFont,
     PdfFont? linkSubtitleFont,
     required bool isDarkSurface,
+    bool includeImages = true,
   }) {
-    if (obj is ImagePageObject && pdfImages.containsKey(obj.id)) {
-      return pw.Positioned(
-        left: obj.x,
-        top: obj.y,
-        child: maybeRotateWidget(
-          obj.rotationRadians,
-          pw.SizedBox(
-            width: obj.width,
-            height: obj.height,
-            child: pw.Image(pdfImages[obj.id]!, fit: pw.BoxFit.cover),
-          ),
-        ),
-      );
+    if (obj is ImagePageObject) {
+      return includeImages
+          ? buildPositionedImageWidget(obj, pdfImages: pdfImages)
+          : null;
     }
 
     if (obj is StickyNotePageObject) {
-      return pw.Positioned(
-        left: obj.x,
-        top: obj.y,
-        child: maybeRotateWidget(
-          obj.rotationRadians,
-          pw.Container(
-            width: obj.width,
-            height: obj.height,
-            padding: const pw.EdgeInsets.all(8),
-            decoration: pw.BoxDecoration(
-              color: PdfColor.fromInt(obj.noteColor.fillArgb),
-              border: pw.Border.all(
-                color: PdfColor.fromInt(obj.noteColor.borderArgb),
-                width: 1.0,
-              ),
-              borderRadius: pw.BorderRadius.circular(6),
-            ),
-            child: pw.Text(
-              obj.text,
-              style: pw.TextStyle(
-                fontSize: obj.fontSize,
-                color: const PdfColor.fromInt(0xFF1E293B),
-              ),
-            ),
-          ),
-        ),
-      );
+      return PdfTextObjectRenderer.buildPositionedStickyNoteWidget(obj);
     }
 
     if (obj is TextPageObject) {

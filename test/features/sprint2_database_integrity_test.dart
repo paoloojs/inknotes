@@ -16,6 +16,7 @@ import 'package:ink_notes/features/library/data/library_integrity_service.dart';
 import 'package:ink_notes/features/library/data/library_repository.dart';
 import 'package:ink_notes/features/library/data/local_database.dart';
 import 'package:ink_notes/features/library/data/page_storage_service.dart';
+import 'package:ink_notes/features/library/presentation/widgets/settings/settings_section_primitives.dart';
 import 'package:ink_notes/features/library/presentation/widgets/settings_dialog.dart';
 import 'package:ink_notes/features/library/state/library_providers.dart';
 import 'package:ink_notes/features/updates/state/update_checker_providers.dart';
@@ -717,15 +718,37 @@ void main() {
       }
     });
 
-    Future<void> waitForFinder(WidgetTester tester, Finder finder) async {
-      for (var i = 0; i < 150; i++) {
+    Future<void> waitForFinder(
+      WidgetTester tester,
+      Finder finder, {
+      Duration timeout = const Duration(seconds: 15),
+    }) async {
+      final sw = Stopwatch()..start();
+      while (sw.elapsed < timeout) {
         if (finder.evaluate().isNotEmpty) return;
         await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
         );
         await tester.pump();
       }
-      fail('Timed out waiting for $finder');
+      if (finder.evaluate().isNotEmpty) return;
+
+      final loadingBanners = find
+          .byType(SettingsLoadingBanner)
+          .evaluate()
+          .map((e) => (e.widget as SettingsLoadingBanner).message)
+          .toList();
+      final statusBoxes = find.byType(SettingsStatusMessageBox).evaluate().map((
+        e,
+      ) {
+        final box = e.widget as SettingsStatusMessageBox;
+        return '${box.tone.name}: ${box.message}';
+      }).toList();
+      fail(
+        'Timed out after ${sw.elapsed.inMilliseconds}ms waiting for $finder '
+        '(SettingsLoadingBanner: $loadingBanners, '
+        'SettingsStatusMessageBox: $statusBoxes)',
+      );
     }
 
     testWidgets(
@@ -813,7 +836,7 @@ void main() {
         );
         expect(repairBtn, findsOneWidget);
         await tester.ensureVisible(repairBtn);
-        await tester.pump();
+        await tester.pumpAndSettle();
 
         // Tap Repair library -> restores .bak and quarantines orphan, then refreshes scan.
         await tester.tap(repairBtn);

@@ -27,6 +27,7 @@ final class ToolHoverCursorState {
     required this.colorArgb,
     required this.isDarkBackground,
     this.highlighterTip = HighlighterTip.round,
+    this.pageRotationQuarterTurns = 0,
     this.pageIndex,
   });
 
@@ -37,6 +38,7 @@ final class ToolHoverCursorState {
   final int colorArgb;
   final bool isDarkBackground;
   final HighlighterTip highlighterTip;
+  final int pageRotationQuarterTurns;
   final int? pageIndex;
 
   @override
@@ -50,6 +52,7 @@ final class ToolHoverCursorState {
           colorArgb == other.colorArgb &&
           isDarkBackground == other.isDarkBackground &&
           highlighterTip == other.highlighterTip &&
+          pageRotationQuarterTurns == other.pageRotationQuarterTurns &&
           pageIndex == other.pageIndex);
 
   @override
@@ -61,6 +64,7 @@ final class ToolHoverCursorState {
     colorArgb,
     isDarkBackground,
     highlighterTip,
+    pageRotationQuarterTurns,
     pageIndex,
   );
 }
@@ -109,14 +113,17 @@ abstract final class ToolHoverCursorGeometry {
   }
 
   /// Computes the viewport-space footprint dimensions and rotation angle for a
-  /// highlighter hover cursor matching [tip].
+  /// highlighter hover cursor matching [tip] and [pageRotationQuarterTurns].
   static ({double widthDp, double heightDp, double angleRadians})
   highlighterFootprintDp({
     required double baseWidth,
     required double zoom,
     required HighlighterTip tip,
+    int pageRotationQuarterTurns = 0,
   }) {
     final majorDp = scaledDiameterDp(baseWidth: baseWidth, zoom: zoom);
+    final quarterTurns = ((pageRotationQuarterTurns % 4) + 4) % 4;
+    final pageRotRad = quarterTurns * (math.pi / 2.0);
     return switch (tip) {
       HighlighterTip.round => (
         widthDp: majorDp,
@@ -126,12 +133,12 @@ abstract final class ToolHoverCursorGeometry {
       HighlighterTip.chisel => (
         widthDp: math.max(2.4, majorDp * _chiselThicknessRatio),
         heightDp: majorDp,
-        angleRadians: chiselAngleRadians,
+        angleRadians: chiselAngleRadians + pageRotRad,
       ),
       HighlighterTip.rectangle => (
         widthDp: math.max(3.2, majorDp * _rectangleAspectRatio),
         heightDp: majorDp,
-        angleRadians: 0.0,
+        angleRadians: pageRotRad,
       ),
     };
   }
@@ -165,10 +172,12 @@ abstract final class ToolHoverCursorGeometry {
     required EditorToolState toolState,
     required double zoom,
     required bool isDarkBackground,
+    int pageRotationQuarterTurns = 0,
     int? pageIndex,
   }) {
     if (!supportsToolHover(toolState)) return null;
     final safeZoom = zoom.isFinite && zoom > 0.0 ? zoom : 1.0;
+    final normalizedTurns = ((pageRotationQuarterTurns % 4) + 4) % 4;
 
     if (toolState.isPenActive) {
       final style = toolState.toStrokeStyle();
@@ -182,6 +191,7 @@ abstract final class ToolHoverCursorGeometry {
           isDarkBackground: isDarkBackground,
         ),
         isDarkBackground: isDarkBackground,
+        pageRotationQuarterTurns: normalizedTurns,
         pageIndex: pageIndex,
       );
     }
@@ -198,6 +208,7 @@ abstract final class ToolHoverCursorGeometry {
         ),
         isDarkBackground: isDarkBackground,
         highlighterTip: toolState.highlighterTip,
+        pageRotationQuarterTurns: normalizedTurns,
         pageIndex: pageIndex,
       );
     }
@@ -210,6 +221,7 @@ abstract final class ToolHoverCursorGeometry {
         zoom: safeZoom,
         colorArgb: _lassoAccentArgb,
         isDarkBackground: isDarkBackground,
+        pageRotationQuarterTurns: normalizedTurns,
         pageIndex: pageIndex,
       );
     }
@@ -222,6 +234,7 @@ abstract final class ToolHoverCursorGeometry {
         zoom: safeZoom,
         colorArgb: _laserAccentArgb,
         isDarkBackground: isDarkBackground,
+        pageRotationQuarterTurns: normalizedTurns,
         pageIndex: pageIndex,
       );
     }

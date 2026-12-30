@@ -11,11 +11,6 @@ import 'editor_tool_state.dart';
 import 'page_objects.dart';
 
 /// Represents a single page inside an open notebook.
-///
-/// Each page owns its own isolated [CanvasController] (and therefore its own
-/// [PageInkDocument], [QuadTreeSpatialIndex], [PageInkCache], and Undo/Redo
-/// [InkCommandStack]), its own list of interactive [PageObject]s, rotation,
-/// and bookmark state.
 final class EditorPageSession {
   EditorPageSession({
     required this.id,
@@ -41,6 +36,7 @@ final class EditorPageSession {
        canvasController = CanvasController(
          pageWidth: width,
          pageHeight: height,
+         isWhiteboard: isWhiteboard,
          initialStrokes: initialStrokes,
          cacheBudget: cacheBudget,
        ),

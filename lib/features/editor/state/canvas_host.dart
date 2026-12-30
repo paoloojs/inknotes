@@ -12,6 +12,7 @@ import 'page_objects_bridge.dart';
 abstract interface class CanvasHost {
   PageInkDocument get document;
   PageInkCache get inkCache;
+  bool get isWhiteboard;
   ValueNotifier<InputDiagnostics> get diagnostics;
   PageObjectsBridge get pageObjects;
   void notifyActiveLayer();

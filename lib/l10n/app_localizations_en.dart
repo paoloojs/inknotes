@@ -3144,4 +3144,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get internalLinkTapPlaceTooltip =>
       'Link tool (tap page to place or drag links)';
+
+  @override
+  String get lassoScreenshotEmptyRegionError => 'Selected region is empty.';
 }

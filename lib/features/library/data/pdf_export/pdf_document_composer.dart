@@ -174,6 +174,41 @@ void _addVectorPdfPage(
               pw.Positioned.fill(
                 child: pw.Image(pdfBackdrop, fit: pw.BoxFit.fill),
               ),
+
+            // 1-2. Optional background color fill & vector paper template.
+            pw.Positioned.fill(
+              child: pw.CustomPaint(
+                size: PdfPoint(page.widthPt, page.heightPt),
+                painter: (PdfGraphics canvas, PdfPoint size) {
+                  canvas.saveContext();
+                  canvas.drawRect(0, 0, size.x, size.y);
+                  canvas.clipPath();
+                  PdfBackgroundRenderer.paintPageBackgroundAndTemplate(
+                    canvas,
+                    width: size.x,
+                    height: size.y,
+                    style: page.style,
+                    hasPdf: page.hasPdf,
+                    includeBackgroundColor: payload.includeBackgroundColor,
+                    includeTemplate: payload.includeTemplate,
+                    isDarkSurface: isDarkSurface,
+                  );
+                  canvas.restoreContext();
+                },
+              ),
+            ),
+
+            // 3. Persisted ImagePageObjects layered above background/template
+            //    and strictly beneath ink and shapes (parity with editor &
+            //    raster export).
+            for (final obj in sortedObjects)
+              if (obj is ImagePageObject)
+                ?PdfObjectsRenderer.buildPositionedImageWidget(
+                  obj,
+                  pdfImages: pdfImages,
+                ),
+
+            // 4-6. Translucent highlighters, opaque pen ink, and vector shapes.
             pw.Positioned.fill(
               child: pw.CustomPaint(
                 size: PdfPoint(page.widthPt, page.heightPt),
@@ -183,19 +218,7 @@ void _addVectorPdfPage(
                   canvas.drawRect(0, 0, size.x, size.y);
                   canvas.clipPath();
 
-                  // 1-2. Optional background color fill & vector paper template.
-                  PdfBackgroundRenderer.paintPageBackgroundAndTemplate(
-                    canvas,
-                    width: size.x,
-                    height: h,
-                    style: page.style,
-                    hasPdf: page.hasPdf,
-                    includeBackgroundColor: payload.includeBackgroundColor,
-                    includeTemplate: payload.includeTemplate,
-                    isDarkSurface: isDarkSurface,
-                  );
-
-                  // 3. Pass 1: Translucent highlighters underneath pen ink.
+                  // Pass 1: Translucent highlighters underneath pen ink.
                   for (final stroke in page.strokes) {
                     if (!stroke.style.isHighlighter) continue;
                     PdfStrokeRenderer.paintVectorStroke(
@@ -206,7 +229,7 @@ void _addVectorPdfPage(
                     );
                   }
 
-                  // 4. Pass 2: Crisp vector pen strokes on top.
+                  // Pass 2: Crisp vector pen strokes on top.
                   for (final stroke in page.strokes) {
                     if (stroke.style.isHighlighter) continue;
                     PdfStrokeRenderer.paintVectorStroke(
@@ -217,7 +240,7 @@ void _addVectorPdfPage(
                     );
                   }
 
-                  // 5. Preset vector shapes.
+                  // Pass 3: Preset vector shapes.
                   for (final obj in sortedObjects) {
                     if (obj is ShapePageObject) {
                       PdfObjectsRenderer.paintShapeObject(
@@ -234,8 +257,8 @@ void _addVectorPdfPage(
               ),
             ),
 
-            // 6. Persisted images, sticky notes, text boxes, equations, study
-            //    tapes, and internal hyperlink pills (all honoring universal
+            // 7. Foreground sticky notes, text boxes, equations, study tapes,
+            //    and internal hyperlink pills (all honoring universal
             //    [PageObject.rotationRadians]).
             for (final obj in sortedObjects)
               ?PdfObjectsRenderer.buildPositionedObjectWidget(
@@ -248,6 +271,7 @@ void _addVectorPdfPage(
                 linkLabelFont: linkLabelFont,
                 linkSubtitleFont: linkSubtitleFont,
                 isDarkSurface: isDarkSurface,
+                includeImages: false,
               ),
           ],
         );

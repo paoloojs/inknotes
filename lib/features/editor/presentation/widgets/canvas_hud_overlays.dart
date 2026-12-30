@@ -20,7 +20,10 @@ class CanvasLassoToolbarOverlay extends StatelessWidget {
   const CanvasLassoToolbarOverlay({
     super.key,
     required this.notebook,
-    required this.viewport,
+    this.viewport,
+    this.transformListenable,
+    this.pageRectToViewport,
+    this.readScale,
     required this.activeSlot,
     required this.activePage,
     required this.viewportSize,
@@ -31,10 +34,19 @@ class CanvasLassoToolbarOverlay extends StatelessWidget {
     this.onEditEquation,
     this.onFollowInternalLink,
     this.onEditInternalLink,
-  });
+  }) : assert(
+         viewport != null ||
+             (transformListenable != null &&
+                 pageRectToViewport != null &&
+                 readScale != null),
+         'Provide either viewport or (transformListenable, pageRectToViewport, readScale)',
+       );
 
   final NotebookEditorController notebook;
-  final ViewportController viewport;
+  final ViewportController? viewport;
+  final Listenable? transformListenable;
+  final Rect Function(Rect2D pageRect)? pageRectToViewport;
+  final double Function()? readScale;
   final PageSlot activeSlot;
   final EditorPageSession activePage;
   final Size viewportSize;
@@ -50,6 +62,12 @@ class CanvasLassoToolbarOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cameraListenable = transformListenable ?? viewport!;
+    Rect mapPageRect(Rect2D rect) =>
+        pageRectToViewport?.call(rect) ??
+        viewport!.pageRectToViewport(rect, activeSlot);
+    double currentScale() => readScale?.call() ?? viewport!.scale;
+
     return ListenableBuilder(
       listenable: Listenable.merge(<Listenable>[
         activePage.canvasController.toolbarStateListenable,
@@ -65,23 +83,19 @@ class CanvasLassoToolbarOverlay extends StatelessWidget {
             ? activePage.objectById(sel.objectIds.single)
             : null;
         return ListenableBuilder(
-          listenable: viewport,
+          listenable: cameraListenable,
           builder: (context, _) {
             final framePageRect = AdvancedLassoEngine.selectionFrameRect(
               sel.bounds,
             );
-            final viewportRect = viewport.pageRectToViewport(
-              framePageRect,
-              activeSlot,
-            );
+            final viewportRect = mapPageRect(framePageRect);
             final Rect? rotateHandleViewportRect = sel.hasUnlockedContent
-                ? viewport.pageRectToViewport(
+                ? mapPageRect(
                     AdvancedLassoEngine.rotationHandlePageRect(
                       sel.bounds,
-                      zoom: viewport.scale,
+                      zoom: currentScale(),
                       orientedBox: sel.orientedBox,
                     ),
-                    activeSlot,
                   )
                 : null;
             final origin = LassoFloatingToolbar.computeClampedPosition(
@@ -281,64 +295,70 @@ class PolylineDraftPillOverlay extends StatelessWidget {
               side: const BorderSide(color: Color(0xFF2B3548), width: 1.2),
             ),
             clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.polyline_rounded,
-                    size: 16,
-                    color: Color(0xFF60A5FA),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    l10n.polylineHintStatus(vertexCount),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFFE2E8F0),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.polyline_rounded,
+                      size: 16,
+                      color: Color(0xFF60A5FA),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  _PolylinePillButton(
-                    key: const Key('polyline_undo_vertex_btn'),
-                    icon: Icons.undo_rounded,
-                    tooltip: l10n.polylineUndoVertexAction,
-                    enabled: true,
-                    onTap: onUndoVertex,
-                  ),
-                  const SizedBox(width: 4),
-                  _PolylinePillButton(
-                    key: const Key('polyline_close_loop_btn'),
-                    icon: Icons.pentagon_outlined,
-                    label: l10n.polylineCloseLoopAction,
-                    tooltip: l10n.polylineCloseLoopAction,
-                    enabled: canClose,
-                    accent: const Color(0xFF10B981),
-                    onTap: onCloseLoop,
-                  ),
-                  const SizedBox(width: 4),
-                  _PolylinePillButton(
-                    key: const Key('polyline_confirm_btn'),
-                    icon: Icons.check_rounded,
-                    label: l10n.polylineConfirmAction,
-                    tooltip: l10n.polylineConfirmAction,
-                    enabled: canConfirm,
-                    accent: const Color(0xFF2563EB),
-                    filled: canConfirm,
-                    onTap: onConfirm,
-                  ),
-                  const SizedBox(width: 4),
-                  _PolylinePillButton(
-                    key: const Key('polyline_cancel_btn'),
-                    icon: Icons.close_rounded,
-                    tooltip: l10n.commonCancel,
-                    enabled: true,
-                    accent: const Color(0xFFF87171),
-                    onTap: onCancel,
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Text(
+                      l10n.polylineHintStatus(vertexCount),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    _PolylinePillButton(
+                      key: const Key('polyline_undo_vertex_btn'),
+                      icon: Icons.undo_rounded,
+                      tooltip: l10n.polylineUndoVertexAction,
+                      enabled: true,
+                      onTap: onUndoVertex,
+                    ),
+                    const SizedBox(width: 4),
+                    _PolylinePillButton(
+                      key: const Key('polyline_close_loop_btn'),
+                      icon: Icons.pentagon_outlined,
+                      label: l10n.polylineCloseLoopAction,
+                      tooltip: l10n.polylineCloseLoopAction,
+                      enabled: canClose,
+                      accent: const Color(0xFF10B981),
+                      onTap: onCloseLoop,
+                    ),
+                    const SizedBox(width: 4),
+                    _PolylinePillButton(
+                      key: const Key('polyline_confirm_btn'),
+                      icon: Icons.check_rounded,
+                      label: l10n.polylineConfirmAction,
+                      tooltip: l10n.polylineConfirmAction,
+                      enabled: canConfirm,
+                      accent: const Color(0xFF2563EB),
+                      filled: canConfirm,
+                      onTap: onConfirm,
+                    ),
+                    const SizedBox(width: 4),
+                    _PolylinePillButton(
+                      key: const Key('polyline_cancel_btn'),
+                      icon: Icons.close_rounded,
+                      tooltip: l10n.commonCancel,
+                      enabled: true,
+                      accent: const Color(0xFFF87171),
+                      onTap: onCancel,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

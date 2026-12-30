@@ -155,6 +155,18 @@ class TwoPageSpreadInputRouter {
 
   void clearHoverCursor() => _hoverCursor.clear();
 
+  /// Ensures [page]'s shape-creation and erase-completion bridge callbacks are
+  /// wired (used before committing a polyline from floating UI controls).
+  void ensureShapeCallbackBound(EditorPageSession page) {
+    PageObjectRoutingHelper.bindPageCallbacks(
+      page: page,
+      readToolState: readToolState,
+      onSelectObject: onSelectObject,
+      onClearHoverCursor: clearHoverCursor,
+      onEraseAutoDeselect: onReturnToPreviousWritingTool,
+    );
+  }
+
   void dispose() => _engine.dispose();
 }
 
@@ -328,13 +340,6 @@ final class _SpreadCanvasRoutingSurface implements InputRoutingSurface {
   );
 
   @override
-  void bindPageCallbacks(EditorPageSession page) {
-    PageObjectRoutingHelper.bindPageCallbacks(
-      page: page,
-      readToolState: _router.readToolState,
-      onSelectObject: _router.onSelectObject,
-      onClearHoverCursor: _router.clearHoverCursor,
-      onEraseAutoDeselect: _router.onReturnToPreviousWritingTool,
-    );
-  }
+  void bindPageCallbacks(EditorPageSession page) =>
+      _router.ensureShapeCallbackBound(page);
 }

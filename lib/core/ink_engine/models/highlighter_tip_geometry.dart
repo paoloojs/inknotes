@@ -167,11 +167,10 @@ abstract final class HighlighterTipGeometry {
     List<Vec2> offsets,
     List<Vec2> edgeNormals,
   ) {
-    final forward = List<bool>.generate(
-      4,
-      (k) => edgeNormals[k].x * dx + edgeNormals[k].y * dy > 1e-10,
-      growable: false,
-    );
+    final f0 = edgeNormals[0].x * dx + edgeNormals[0].y * dy > 1e-10;
+    final f1 = edgeNormals[1].x * dx + edgeNormals[1].y * dy > 1e-10;
+    final f2 = edgeNormals[2].x * dx + edgeNormals[2].y * dy > 1e-10;
+    final f3 = edgeNormals[3].x * dx + edgeNormals[3].y * dy > 1e-10;
 
     final hull = <Vec2>[];
     void addUnique(Vec2 p) {
@@ -180,14 +179,16 @@ abstract final class HighlighterTipGeometry {
       }
     }
 
-    // Walk all 4 edges in cyclic order:
-    // - A vertex where forward flips false->true emits at A then B (swept side).
-    // - A vertex between two forward edges emits at B.
-    // - A vertex where forward flips true->false emits at B then A (swept side).
-    // - A vertex between two backward edges emits at A.
+    bool fwd(int k) => switch (k) {
+      0 => f0,
+      1 => f1,
+      2 => f2,
+      _ => f3,
+    };
+
     for (var k = 0; k < 4; k++) {
-      final prevFwd = forward[(k + 3) & 3];
-      final currFwd = forward[k];
+      final prevFwd = fwd((k + 3) & 3);
+      final currFwd = fwd(k);
       final off = offsets[k];
       final atA = Vec2(a.x + off.x, a.y + off.y);
       final atB = Vec2(b.x + off.x, b.y + off.y);
@@ -305,9 +306,25 @@ abstract final class HighlighterTipGeometry {
 
     final sampled = <Vec2>[pts.first];
     var cursor = pts.first;
+    const halfStepSq =
+        (_maxCurveSubdivisionStep * 0.5) * (_maxCurveSubdivisionStep * 0.5);
 
     void appendQuad(Vec2 p0, Vec2 ctrl, Vec2 p1) {
-      final chord = p0.distanceTo(ctrl) + ctrl.distanceTo(p1);
+      final d0Sq = p0.distanceSquaredTo(ctrl);
+      final d1Sq = ctrl.distanceSquaredTo(p1);
+      if (d0Sq <= halfStepSq && d1Sq <= halfStepSq) {
+        if (sampled.last.distanceSquaredTo(p1) > 1e-8) {
+          sampled.add(p1);
+        }
+        return;
+      }
+      final chord = math.sqrt(d0Sq) + math.sqrt(d1Sq);
+      if (chord <= _maxCurveSubdivisionStep) {
+        if (sampled.last.distanceSquaredTo(p1) > 1e-8) {
+          sampled.add(p1);
+        }
+        return;
+      }
       final steps = math.max(
         1,
         math.min(12, (chord / _maxCurveSubdivisionStep).ceil()),

@@ -59,7 +59,12 @@ final class Vec2 {
 final class Rect2D {
   const Rect2D(this.left, this.top, this.right, this.bottom);
 
-  static const Rect2D empty = Rect2D(0, 0, 0, 0);
+  static const Rect2D empty = Rect2D(
+    double.infinity,
+    double.infinity,
+    double.negativeInfinity,
+    double.negativeInfinity,
+  );
 
   factory Rect2D.fromPoints(Vec2 a, Vec2 b) => Rect2D(
     math.min(a.x, b.x),
@@ -84,6 +89,7 @@ final class Rect2D {
     var hasAny = false;
 
     for (final p in points) {
+      if (!p.x.isFinite || !p.y.isFinite) continue;
       hasAny = true;
       if (p.x < minX) minX = p.x;
       if (p.y < minY) minY = p.y;
@@ -92,12 +98,8 @@ final class Rect2D {
     }
 
     if (!hasAny) return Rect2D.empty;
-    return Rect2D(
-      minX - padding,
-      minY - padding,
-      maxX + padding,
-      maxY + padding,
-    );
+    final pad = padding.isFinite ? padding : 0.0;
+    return Rect2D(minX - pad, minY - pad, maxX + pad, maxY + pad);
   }
 
   final double left;
@@ -105,13 +107,15 @@ final class Rect2D {
   final double right;
   final double bottom;
 
-  double get width => math.max(0.0, right - left);
-  double get height => math.max(0.0, bottom - top);
-  bool get isEmpty => right <= left && bottom <= top;
-  Vec2 get center => Vec2((left + right) * 0.5, (top + bottom) * 0.5);
+  double get width => isEmpty ? 0.0 : math.max(0.0, right - left);
+  double get height => isEmpty ? 0.0 : math.max(0.0, bottom - top);
+  bool get isEmpty => left > right || top > bottom;
+  Vec2 get center =>
+      isEmpty ? Vec2.zero : Vec2((left + right) * 0.5, (top + bottom) * 0.5);
 
-  Rect2D inflate(double delta) =>
-      Rect2D(left - delta, top - delta, right + delta, bottom + delta);
+  Rect2D inflate(double delta) => isEmpty
+      ? Rect2D.empty
+      : Rect2D(left - delta, top - delta, right + delta, bottom + delta);
 
   Rect2D union(Rect2D other) {
     if (isEmpty) return other;
@@ -125,13 +129,15 @@ final class Rect2D {
   }
 
   bool contains(Vec2 p) =>
-      p.x >= left && p.x <= right && p.y >= top && p.y <= bottom;
+      !isEmpty && p.x >= left && p.x <= right && p.y >= top && p.y <= bottom;
 
-  bool overlaps(Rect2D other) =>
-      left <= other.right &&
-      right >= other.left &&
-      top <= other.bottom &&
-      bottom >= other.top;
+  bool overlaps(Rect2D other) {
+    if (isEmpty || other.isEmpty) return false;
+    return left <= other.right &&
+        right >= other.left &&
+        top <= other.bottom &&
+        bottom >= other.top;
+  }
 
   @override
   bool operator ==(Object other) =>

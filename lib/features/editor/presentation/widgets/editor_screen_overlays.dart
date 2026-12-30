@@ -22,7 +22,8 @@ import 'toolbar/toolbar_icon_buttons.dart';
 import 'toolbar/toolbar_layout_metrics.dart';
 import 'toolbar_action_buttons.dart';
 import 'whiteboard_minimap.dart';
-import 'zoombox_panel.dart';
+
+export 'editor_zoombox_dock.dart';
 
 /// Centered loading spinner shown while a persisted notebook hydrates.
 class EditorLoadingView extends StatelessWidget {
@@ -577,65 +578,6 @@ class EditorNarrowThumbnailsOverlay extends StatelessWidget {
               : const SizedBox.shrink(),
         ),
       ),
-    );
-  }
-}
-
-/// Docked bottom magnified writing window (`ZoomboxPanel`) for paginated notebooks.
-class EditorZoomboxDock extends StatelessWidget {
-  const EditorZoomboxDock({
-    super.key,
-    required this.zoomboxController,
-    required this.notebookController,
-    required this.zoomNotifier,
-    required this.height,
-  });
-
-  final ZoomboxController zoomboxController;
-  final NotebookEditorController notebookController;
-  final ValueNotifier<double> zoomNotifier;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: zoomboxController,
-      builder: (context, _) {
-        if (!zoomboxController.isEnabled || !notebookController.hasPages) {
-          return const SizedBox.shrink();
-        }
-        final l10n = AppLocalizations.of(context)!;
-        return SizedBox(
-          height: height,
-          child: Consumer(
-            builder: (context, ref, _) {
-              final toolState = ref.watch(editorToolProvider);
-              return ZoomboxPanel(
-                controller: zoomboxController,
-                page: notebookController.currentPage,
-                toolState: toolState,
-                zoomNotifier: zoomNotifier,
-                resolveImageFile: notebookController.resolveImageFile,
-                labels: ZoomboxPanelLabels(
-                  title: l10n.zoomboxTitle,
-                  moveLeftTooltip: l10n.zoomboxMoveLeftTooltip,
-                  moveRightTooltip: l10n.zoomboxMoveRightTooltip,
-                  carriageReturnTooltip: l10n.zoomboxCarriageReturnTooltip,
-                  autoAdvanceTooltip: l10n.zoomboxAutoAdvanceTooltip,
-                  autoAdvanceLabel: l10n.zoomboxAutoAdvanceLabel,
-                  zoomOutTooltip: l10n.zoomboxZoomOutTooltip,
-                  zoomInTooltip: l10n.zoomboxZoomInTooltip,
-                  closeTooltip: l10n.zoomboxCloseTooltip,
-                ),
-                onClose: () => zoomboxController.setEnabled(false),
-                onEraseAutoDeselect: () => ref
-                    .read(editorToolProvider.notifier)
-                    .returnToPreviousWritingTool(),
-              );
-            },
-          ),
-        );
-      },
     );
   }
 }

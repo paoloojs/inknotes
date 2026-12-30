@@ -15,7 +15,7 @@ import 'stroke_cache_policy.dart';
 /// Enforces deterministic cleanup of all transient [ui.Picture] objects,
 /// cloned base [ui.Image] handles, and partially materialized textures if
 /// `Picture.toImage` throws.
-final class StrokeLayerRasterizer {
+class StrokeLayerRasterizer {
   const StrokeLayerRasterizer();
 
   /// Rasterizes a full [strokesSnapshot] into optional highlighter (Layer 2a)
@@ -127,6 +127,16 @@ final class StrokeLayerRasterizer {
     required bool isDarkBackground,
     StrokePathCache? pathCache,
   }) async {
+    if (pixelWidth <= 0 || pixelHeight <= 0) return null;
+    if ((baseHighlightersImage != null &&
+            (baseHighlightersImage.width != pixelWidth ||
+                baseHighlightersImage.height != pixelHeight)) ||
+        (basePensImage != null &&
+            (basePensImage.width != pixelWidth ||
+                basePensImage.height != pixelHeight))) {
+      return null;
+    }
+
     ui.Image? baseHlClone;
     ui.Image? basePenClone;
     ui.Picture? hlPicture;

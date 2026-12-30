@@ -23,15 +23,17 @@ final class PaperTemplatePainter extends CustomPainter {
   PageBackground get _effectiveBackground =>
       drawPaperFill ? style.background : PageBackground.white;
 
-  Color get _lineColor => style.isDark
+  bool get _isEffectiveDark => _effectiveBackground == PageBackground.dark;
+
+  Color get _lineColor => _isEffectiveDark
       ? const Color(0xFF475569).withValues(alpha: 0.55)
       : const Color(0xFFCBD5E1).withValues(alpha: 0.85);
 
-  Color get _dotColor => style.isDark
+  Color get _dotColor => _isEffectiveDark
       ? const Color(0xFF64748B).withValues(alpha: 0.72)
       : const Color(0xFF94A3B8).withValues(alpha: 0.65);
 
-  Color get _marginLineColor => style.isDark
+  Color get _marginLineColor => _isEffectiveDark
       ? const Color(0xFFF87171).withValues(alpha: 0.30)
       : const Color(0xFFF87171).withValues(alpha: 0.42);
 

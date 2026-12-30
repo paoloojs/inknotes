@@ -137,7 +137,23 @@ abstract final class PageStorageRecovery {
       candidate = '${target.path}.corrupt.$ts.$suffix';
       suffix++;
     }
-    await source.rename(candidate);
+    try {
+      await source.rename(candidate);
+    } on FileSystemException {
+      await source.copy(candidate);
+      if (await source.exists()) {
+        try {
+          await source.delete();
+        } on FileSystemException catch (e) {
+          LocalLogService.instance.log(
+            'PageStorageRecovery.moveToQuarantine copied to $candidate but '
+            'could not delete source ${source.path}: $e',
+            level: LogLevel.warn,
+            source: _logSource,
+          );
+        }
+      }
+    }
     return candidate;
   }
 

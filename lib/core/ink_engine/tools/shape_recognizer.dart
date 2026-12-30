@@ -22,87 +22,72 @@ final class RecognizedShape {
     required this.vertices,
     required this.averagePressure,
     this.activeVertexIndex = -1,
+    this.baseHandle,
+    this.baseRadiusX,
+    this.baseRadiusY,
+    this.baseRotationRadians,
+    this.baseVertices,
   });
 
+  static const double _minRadius = 5.0;
+  static const double _maxRadius = 2000.0;
+  static const double _centerFreezeDistSq = 36.0;
+  static const int _maxSegmentSamples = 2048;
+
   final RecognizedShapeKind kind;
-
-  /// Fixed origin during post-hold drag (line start or shape center).
   final Vec2 anchor;
-
-  /// Movable handle position (line end, triangle active vertex, or outer drag point).
   final Vec2 handle;
-
   final Vec2 center;
   final double radiusX;
   final double radiusY;
   final double rotationRadians;
-
-  /// Normalized or world-space vertices for triangle/rectangle.
   final List<Vec2> vertices;
   final double averagePressure;
-
-  /// For [RecognizedShapeKind.triangle], index (`0..2`) of the vertex closest
-  /// to the stylus tip that tracks the cursor freely while the other 2 remain locked.
   final int activeVertexIndex;
+  final Vec2? baseHandle;
+  final double? baseRadiusX;
+  final double? baseRadiusY;
+  final double? baseRotationRadians;
+  final List<Vec2>? baseVertices;
 
-  /// Convenience alias for [anchor] (line/arrow start point).
   Vec2 get start => anchor;
-
-  /// Convenience alias for [handle] (line/arrow tip point).
   Vec2 get end => handle;
 
-  /// Computes symmetric arrowhead wing endpoints for a vector from [start] to [end].
   static ({Vec2 left, Vec2 right}) arrowHeadWings(Vec2 start, Vec2 end) {
     final dx = end.x - start.x;
     final dy = end.y - start.y;
     final shaftLen = math.sqrt(dx * dx + dy * dy);
-    if (shaftLen <= 1e-6) {
-      return (left: end, right: end);
-    }
+    if (shaftLen <= 1e-6) return (left: end, right: end);
     final headLen = math.min(math.max(12.0, shaftLen * 0.18), 28.0);
-    const wingHalfAngle = 28.0 * math.pi / 180.0; // ~0.49 rad
+    const wingHalfAngle = 28.0 * math.pi / 180.0;
     final backAngle = math.atan2(-dy, -dx);
-    final left = Vec2(
-      end.x + math.cos(backAngle + wingHalfAngle) * headLen,
-      end.y + math.sin(backAngle + wingHalfAngle) * headLen,
+    return (
+      left: Vec2(
+        end.x + math.cos(backAngle + wingHalfAngle) * headLen,
+        end.y + math.sin(backAngle + wingHalfAngle) * headLen,
+      ),
+      right: Vec2(
+        end.x + math.cos(backAngle - wingHalfAngle) * headLen,
+        end.y + math.sin(backAngle - wingHalfAngle) * headLen,
+      ),
     );
-    final right = Vec2(
-      end.x + math.cos(backAngle - wingHalfAngle) * headLen,
-      end.y + math.sin(backAngle - wingHalfAngle) * headLen,
-    );
-    return (left: left, right: right);
   }
 
-  /// Regenerates the shape adjusted to a new live pointer [newHandle] while
-  /// the user continues holding & dragging before lifting the pen.
   RecognizedShape adjustedTo(Vec2 newHandle) {
+    if (!newHandle.x.isFinite || !newHandle.y.isFinite) return this;
     switch (kind) {
       case RecognizedShapeKind.line:
-        final snapped = HoldToShapeRecognizer.snapLineEndpoint(
-          anchor,
-          newHandle,
-        );
-        return RecognizedShape(
-          kind: kind,
-          anchor: anchor,
-          handle: snapped,
-          center: Vec2.lerp(anchor, snapped, 0.5),
-          radiusX: (snapped.x - anchor.x).abs() * 0.5,
-          radiusY: (snapped.y - anchor.y).abs() * 0.5,
-          rotationRadians: math.atan2(
-            snapped.y - anchor.y,
-            snapped.x - anchor.x,
-          ),
-          vertices: <Vec2>[anchor, snapped],
-          averagePressure: averagePressure,
-        );
-
       case RecognizedShapeKind.arrow:
         final snapped = HoldToShapeRecognizer.snapLineEndpoint(
           anchor,
           newHandle,
         );
-        final wings = arrowHeadWings(anchor, snapped);
+        final verts = kind == RecognizedShapeKind.arrow
+            ? () {
+                final w = arrowHeadWings(anchor, snapped);
+                return <Vec2>[anchor, snapped, w.left, w.right];
+              }()
+            : <Vec2>[anchor, snapped];
         return RecognizedShape(
           kind: kind,
           anchor: anchor,
@@ -114,13 +99,18 @@ final class RecognizedShape {
             snapped.y - anchor.y,
             snapped.x - anchor.x,
           ),
-          vertices: <Vec2>[anchor, snapped, wings.left, wings.right],
+          vertices: verts,
           averagePressure: averagePressure,
         );
 
       case RecognizedShapeKind.circle:
-        final r = math.max(6.0, newHandle.distanceTo(center));
-        final rot = math.atan2(newHandle.y - center.y, newHandle.x - center.x);
+        final r = newHandle
+            .distanceTo(center)
+            .clamp(6.0, _maxRadius)
+            .toDouble();
+        final rot = newHandle.distanceSquaredTo(center) < _centerFreezeDistSq
+            ? rotationRadians
+            : math.atan2(newHandle.y - center.y, newHandle.x - center.x);
         return RecognizedShape(
           kind: kind,
           anchor: center,
@@ -134,24 +124,36 @@ final class RecognizedShape {
         );
 
       case RecognizedShapeKind.ellipse:
-        final oldDist = math.max(6.0, handle.distanceTo(center));
+        final refHandle = baseHandle ?? handle;
+        final refRx = baseRadiusX ?? radiusX;
+        final refRy = baseRadiusY ?? radiusY;
+        final refRot = baseRotationRadians ?? rotationRadians;
+        final refDist = math.max(6.0, refHandle.distanceTo(center));
         final newDist = math.max(6.0, newHandle.distanceTo(center));
-        final scale = (newDist / oldDist).clamp(0.2, 5.0);
-        final oldAngle = math.atan2(handle.y - center.y, handle.x - center.x);
-        final newAngle = math.atan2(
-          newHandle.y - center.y,
-          newHandle.x - center.x,
-        );
+        final scale = (newDist / refDist).clamp(0.2, 5.0).toDouble();
+        final nextRot =
+            newHandle.distanceSquaredTo(center) < _centerFreezeDistSq
+            ? rotationRadians
+            : refRot +
+                  (math.atan2(newHandle.y - center.y, newHandle.x - center.x) -
+                      math.atan2(
+                        refHandle.y - center.y,
+                        refHandle.x - center.x,
+                      ));
         return RecognizedShape(
           kind: kind,
           anchor: center,
           handle: newHandle,
           center: center,
-          radiusX: math.max(5.0, radiusX * scale),
-          radiusY: math.max(5.0, radiusY * scale),
-          rotationRadians: rotationRadians + (newAngle - oldAngle),
+          radiusX: (refRx * scale).clamp(_minRadius, _maxRadius).toDouble(),
+          radiusY: (refRy * scale).clamp(_minRadius, _maxRadius).toDouble(),
+          rotationRadians: nextRot,
           vertices: const <Vec2>[],
           averagePressure: averagePressure,
+          baseHandle: refHandle,
+          baseRadiusX: refRx,
+          baseRadiusY: refRy,
+          baseRotationRadians: refRot,
         );
 
       case RecognizedShapeKind.triangle:
@@ -159,16 +161,15 @@ final class RecognizedShape {
           final idx = activeVertexIndex >= 0 && activeVertexIndex < 3
               ? activeVertexIndex
               : 2;
-          final nextVerts = List<Vec2>.of(vertices);
-          nextVerts[idx] = newHandle;
+          final nextVerts = List<Vec2>.of(vertices)..[idx] = newHandle;
           final b = Rect2D.fromIterable(nextVerts);
           return RecognizedShape(
             kind: kind,
             anchor: b.center,
             handle: newHandle,
             center: b.center,
-            radiusX: math.max(5.0, b.width * 0.5),
-            radiusY: math.max(5.0, b.height * 0.5),
+            radiusX: math.max(_minRadius, b.width * 0.5),
+            radiusY: math.max(_minRadius, b.height * 0.5),
             rotationRadians: rotationRadians,
             vertices: nextVerts,
             averagePressure: averagePressure,
@@ -178,31 +179,46 @@ final class RecognizedShape {
         return this;
 
       case RecognizedShapeKind.rectangle:
-        final oldDist = math.max(6.0, handle.distanceTo(center));
+        final refHandle = baseHandle ?? handle;
+        final refVerts = baseVertices ?? vertices;
+        final refRx = baseRadiusX ?? radiusX;
+        final refRy = baseRadiusY ?? radiusY;
+        final refRot = baseRotationRadians ?? rotationRadians;
+        final refDist = math.max(6.0, refHandle.distanceTo(center));
         final newDist = math.max(6.0, newHandle.distanceTo(center));
-        final scale = (newDist / oldDist).clamp(0.2, 5.0);
-        final oldAngle = math.atan2(handle.y - center.y, handle.x - center.x);
-        final newAngle = math.atan2(
-          newHandle.y - center.y,
-          newHandle.x - center.x,
-        );
-        final dAngle = newAngle - oldAngle;
+        var scale = (newDist / refDist).clamp(0.2, 5.0).toDouble();
+        final minRefR = math.min(refRx, refRy);
+        final maxRefR = math.max(refRx, refRy);
+        if (minRefR > 1e-6 && minRefR * scale < _minRadius) {
+          scale = _minRadius / minRefR;
+        }
+        if (maxRefR > 1e-6 && maxRefR * scale > _maxRadius) {
+          scale = _maxRadius / maxRefR;
+        }
+        final dAngle = newHandle.distanceSquaredTo(center) < _centerFreezeDistSq
+            ? (rotationRadians - refRot)
+            : math.atan2(newHandle.y - center.y, newHandle.x - center.x) -
+                  math.atan2(refHandle.y - center.y, refHandle.x - center.x);
         final rotMatrix = Transform2D.scaleAround(
           scale,
           scale,
           center,
         ).compose(Transform2D.rotationAround(dAngle, center));
-        final nextVerts = [for (final v in vertices) rotMatrix.apply(v)];
         return RecognizedShape(
           kind: kind,
           anchor: center,
           handle: newHandle,
           center: center,
-          radiusX: radiusX * scale,
-          radiusY: radiusY * scale,
-          rotationRadians: rotationRadians + dAngle,
-          vertices: nextVerts,
+          radiusX: (refRx * scale).clamp(_minRadius, _maxRadius).toDouble(),
+          radiusY: (refRy * scale).clamp(_minRadius, _maxRadius).toDouble(),
+          rotationRadians: refRot + dAngle,
+          vertices: <Vec2>[for (final v in refVerts) rotMatrix.apply(v)],
           averagePressure: averagePressure,
+          baseHandle: refHandle,
+          baseRadiusX: refRx,
+          baseRadiusY: refRy,
+          baseRotationRadians: refRot,
+          baseVertices: refVerts,
         );
     }
   }
@@ -287,7 +303,20 @@ final class RecognizedShape {
     int startTs = 0,
   }) {
     final len = a.distanceTo(b);
-    final count = math.max(2, (len / step).ceil());
+    if (!len.isFinite || !step.isFinite || step <= 0.0) {
+      return <StrokePoint>[
+        StrokePoint(
+          x: a.x,
+          y: a.y,
+          pressure: pressure,
+          timestampMicros: startTs,
+        ),
+      ];
+    }
+    final count = math.min(
+      _maxSegmentSamples,
+      math.max(2, (len / step).ceil()),
+    );
     return <StrokePoint>[
       for (var i = 0; i <= count; i++)
         StrokePoint(
@@ -724,8 +753,6 @@ abstract final class HoldToShapeRecognizer {
     );
   }
 
-  /// Fits an exact 90-degree rectangle (or square when aspect ratio is close to
-  /// 1:1) to [positions]. Snaps orientation to 0° when within ±15° of the axes.
   static ({
     Vec2 center,
     double halfW,
@@ -734,58 +761,34 @@ abstract final class HoldToShapeRecognizer {
     List<Vec2> vertices,
   })
   _fitOrthogonalRect(List<Vec2> positions, List<Vec2> corners) {
-    // Candidate orientations: axis-aligned (0 rad) plus each edge angle of the
-    // simplified polygon (normalized into [-pi/4, +pi/4]).
     final candidateAngles = <double>[0.0];
     if (corners.length >= 3) {
       for (var i = 0; i < corners.length; i++) {
         final a = corners[i];
         final b = corners[(i + 1) % corners.length];
         if (a.distanceSquaredTo(b) < 25.0) continue;
-        final raw = math.atan2(b.y - a.y, b.x - a.x);
-        candidateAngles.add(_normalizeRectAngle(raw));
-      }
-    }
-
-    ({
-      Vec2 center,
-      double halfW,
-      double halfH,
-      double angleRad,
-      List<Vec2> vertices,
-      double err,
-    })?
-    best;
-
-    for (final rawAngle in candidateAngles) {
-      // Snap to exact horizontal/vertical axes if tilt is within +-15 degrees.
-      const axisSnapRad = 15.0 * math.pi / 180.0;
-      final angle = rawAngle.abs() <= axisSnapRad ? 0.0 : rawAngle;
-
-      final built = _buildOrthoRectAtAngle(positions, angle);
-      final err = _polygonFitError(positions, built.vertices);
-      if (best == null || err < best.err) {
-        best = (
-          center: built.center,
-          halfW: built.halfW,
-          halfH: built.halfH,
-          angleRad: angle,
-          vertices: built.vertices,
-          err: err,
+        candidateAngles.add(
+          _normalizeRectAngle(math.atan2(b.y - a.y, b.x - a.x)),
         );
       }
     }
 
-    if (best != null) {
-      return (
-        center: best.center,
-        halfW: best.halfW,
-        halfH: best.halfH,
-        angleRad: best.angleRad,
-        vertices: best.vertices,
-      );
+    const axisSnapRad = 15.0 * math.pi / 180.0;
+    var best = _buildOrthoRectAtAngle(positions, 0.0);
+    var bestErr = _polygonFitError(positions, best.vertices);
+
+    for (var i = 1; i < candidateAngles.length; i++) {
+      final rawAngle = candidateAngles[i];
+      final angle = rawAngle.abs() <= axisSnapRad ? 0.0 : rawAngle;
+      if (angle == 0.0) continue;
+      final built = _buildOrthoRectAtAngle(positions, angle);
+      final err = _polygonFitError(positions, built.vertices);
+      if (err < bestErr) {
+        best = built;
+        bestErr = err;
+      }
     }
-    return _buildOrthoRectAtAngle(positions, 0.0);
+    return best;
   }
 
   /// Normalizes any angle into `[-pi/4, +pi/4]` modulo `pi/2` (90°).
@@ -918,39 +921,34 @@ abstract final class HoldToShapeRecognizer {
 
   static List<Vec2> _rdpOpen(List<Vec2> pts, double eps) {
     if (pts.length <= 2) return pts;
-    final keep = List<bool>.filled(pts.length, false);
-    keep[0] = true;
-    keep[pts.length - 1] = true;
-    _rdpRecurse(pts, 0, pts.length - 1, eps * eps, keep);
+    final keep = List<bool>.filled(pts.length, false)
+      ..[0] = true
+      ..[pts.length - 1] = true;
+    final epsSq = eps * eps;
+    final stack = <(int, int)>[(0, pts.length - 1)];
+    while (stack.isNotEmpty) {
+      final (start, end) = stack.removeLast();
+      if (end <= start + 1) continue;
+      var maxDistSq = 0.0;
+      var split = -1;
+      final a = pts[start];
+      final b = pts[end];
+      for (var i = start + 1; i < end; i++) {
+        final dSq = GeometryUtils.pointToSegmentDistanceSquared(pts[i], a, b);
+        if (dSq > maxDistSq) {
+          maxDistSq = dSq;
+          split = i;
+        }
+      }
+      if (maxDistSq > epsSq && split != -1) {
+        keep[split] = true;
+        stack.add((split, end));
+        stack.add((start, split));
+      }
+    }
     return <Vec2>[
       for (var i = 0; i < pts.length; i++)
         if (keep[i]) pts[i],
     ];
-  }
-
-  static void _rdpRecurse(
-    List<Vec2> pts,
-    int start,
-    int end,
-    double epsSq,
-    List<bool> keep,
-  ) {
-    if (end <= start + 1) return;
-    var maxDistSq = 0.0;
-    var split = -1;
-    final a = pts[start];
-    final b = pts[end];
-    for (var i = start + 1; i < end; i++) {
-      final dSq = GeometryUtils.pointToSegmentDistanceSquared(pts[i], a, b);
-      if (dSq > maxDistSq) {
-        maxDistSq = dSq;
-        split = i;
-      }
-    }
-    if (maxDistSq > epsSq && split != -1) {
-      keep[split] = true;
-      _rdpRecurse(pts, start, split, epsSq, keep);
-      _rdpRecurse(pts, split, end, epsSq, keep);
-    }
   }
 }

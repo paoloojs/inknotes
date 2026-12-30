@@ -12,6 +12,19 @@ import 'pdf_export_models.dart';
 /// Margin in PostScript points added around whiteboard content bounds on export.
 const double kWhiteboardExportMarginPt = 36.0;
 
+/// Computes uniform-aspect-ratio PNG pixel dimensions for a PDF backdrop of
+/// `[widthPt] × [heightPt]` points, capped at `<= 2400 × 3400` px and `<= 2.0x`
+/// scale so wide landscape PDFs never deform.
+(int, int) computePdfBackdropPngDimensions(double widthPt, double heightPt) {
+  final safeW = math.max(1.0, widthPt.isFinite ? widthPt : 1.0);
+  final safeH = math.max(1.0, heightPt.isFinite ? heightPt : 1.0);
+  final scale = math.min(2.0, math.min(2400.0 / safeW, 3400.0 / safeH));
+  return (
+    math.max(1, (safeW * scale).round()),
+    math.max(1, (safeH * scale).round()),
+  );
+}
+
 /// Pure-Dart immutable payload transferred to the background PDF isolate.
 /// Contains strictly primitives, `Uint8List`, pure-Dart enums, and pure-Dart
 /// ink/page-object models — zero `dart:ui`, Flutter widgets, or `pdfrx` handles.

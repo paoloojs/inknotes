@@ -28,6 +28,8 @@ final class SpaceCutOverlayPainter extends CustomPainter {
     required this.isDarkBackground,
     this.zoomListenable,
     this.readZoom,
+    this.visibleWorldRect,
+    this.readVisibleWorldRect,
     required this.formatDeltaLabel,
   }) : assert(
          zoomListenable != null || readZoom != null,
@@ -39,6 +41,8 @@ final class SpaceCutOverlayPainter extends CustomPainter {
   final bool isDarkBackground;
   final ValueListenable<double>? zoomListenable;
   final double Function()? readZoom;
+  final Rect? visibleWorldRect;
+  final Rect Function()? readVisibleWorldRect;
   final String Function(String delta) formatDeltaLabel;
 
   @override
@@ -75,13 +79,26 @@ final class SpaceCutOverlayPainter extends CustomPainter {
 
     final currentY = preview.currentY;
     final hasDelta = preview.deltaY.abs() > 0.5;
+    final rawBounds =
+        visibleWorldRect ??
+        readVisibleWorldRect?.call() ??
+        Rect.fromLTWH(0.0, 0.0, size.width, size.height);
+    final worldRect =
+        (rawBounds.width > 0.0 &&
+            rawBounds.height > 0.0 &&
+            rawBounds.left.isFinite &&
+            rawBounds.top.isFinite &&
+            rawBounds.right.isFinite &&
+            rawBounds.bottom.isFinite)
+        ? rawBounds
+        : Rect.fromLTWH(0.0, 0.0, size.width, size.height);
 
     // 3. Translucent vertical band between cutY and currentY.
     if (hasDelta) {
       final topY = math.min(preview.cutY, currentY);
       final bottomY = math.max(preview.cutY, currentY);
       canvas.drawRect(
-        Rect.fromLTRB(0.0, topY, size.width, bottomY),
+        Rect.fromLTRB(worldRect.left, topY, worldRect.right, bottomY),
         Paint()
           ..color = accent.withValues(alpha: isDarkBackground ? 0.18 : 0.12)
           ..style = PaintingStyle.fill,
@@ -99,7 +116,8 @@ final class SpaceCutOverlayPainter extends CustomPainter {
     _drawHorizontalDashedLine(
       canvas,
       y: preview.cutY,
-      width: size.width,
+      startX: worldRect.left,
+      endX: worldRect.right,
       dashLen: dashLen,
       gapLen: gapLen,
       paint: Paint()
@@ -113,7 +131,8 @@ final class SpaceCutOverlayPainter extends CustomPainter {
       _drawHorizontalDashedLine(
         canvas,
         y: currentY,
-        width: size.width,
+        startX: worldRect.left,
+        endX: worldRect.right,
         dashLen: dashLen,
         gapLen: gapLen,
         paint: Paint()
@@ -155,13 +174,13 @@ final class SpaceCutOverlayPainter extends CustomPainter {
 
     final halfBadgeExtent = math.max(pillHeight * 0.5, gripRadius);
     final margin = (6.0 * invZoom).clamp(3.0, 12.0);
-    final minCenterY = halfBadgeExtent + margin;
+    final minCenterY = worldRect.top + halfBadgeExtent + margin;
     final maxCenterY = math.max(
       minCenterY,
-      size.height - halfBadgeExtent - margin,
+      worldRect.bottom - halfBadgeExtent - margin,
     );
     final centerY = currentY.clamp(minCenterY, maxCenterY).toDouble();
-    final centerX = size.width * 0.5;
+    final centerX = worldRect.center.dx;
 
     final pillRect = Rect.fromCenter(
       center: Offset(centerX, centerY),
@@ -193,7 +212,7 @@ final class SpaceCutOverlayPainter extends CustomPainter {
     );
 
     // Circular directional grip badge to the left of the pill on the cut line.
-    final minGripX = gripRadius + margin;
+    final minGripX = worldRect.left + gripRadius + margin;
     final gripCenterX = math.max(
       minGripX,
       pillRect.left - gripGap - gripRadius,
@@ -212,18 +231,19 @@ final class SpaceCutOverlayPainter extends CustomPainter {
   static void _drawHorizontalDashedLine(
     Canvas canvas, {
     required double y,
-    required double width,
+    required double startX,
+    required double endX,
     required double dashLen,
     required double gapLen,
     required Paint paint,
   }) {
-    if (width <= 0.0) return;
+    if (endX <= startX) return;
     final path = ui.Path();
     final step = dashLen + gapLen;
-    for (var x = 0.0; x < width; x += step) {
-      final endX = math.min(x + dashLen, width);
+    for (var x = startX; x < endX; x += step) {
+      final segEndX = math.min(x + dashLen, endX);
       path.moveTo(x, y);
-      path.lineTo(endX, y);
+      path.lineTo(segEndX, y);
     }
     canvas.drawPath(path, paint);
   }
@@ -299,7 +319,9 @@ final class SpaceCutOverlayPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant SpaceCutOverlayPainter oldDelegate) {
     if (oldDelegate.controller != controller ||
-        oldDelegate.isDarkBackground != isDarkBackground) {
+        oldDelegate.isDarkBackground != isDarkBackground ||
+        oldDelegate.visibleWorldRect != visibleWorldRect ||
+        oldDelegate.readVisibleWorldRect != readVisibleWorldRect) {
       return true;
     }
     if (zoomListenable != null || oldDelegate.zoomListenable != null) {

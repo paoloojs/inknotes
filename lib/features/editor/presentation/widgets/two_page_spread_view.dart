@@ -15,15 +15,14 @@ import '../../state/editor_providers.dart';
 import '../../state/notebook_editor_controller.dart';
 import '../../state/page_layout_mode.dart';
 import '../../state/tools/stylus_side_button_controller.dart';
-import '../../state/viewport/viewport_geometry.dart';
 import '../../state/viewport_controller.dart';
 import '../../state/zoombox_controller.dart';
 import 'page_card_layers.dart';
 import 'page_objects/page_object_handle_geometry.dart';
-import 'page_objects/text/canvas_text_toolbar_overlay.dart';
 import 'page_objects/text/rich_text_editing_controller.dart';
 import 'two_page_spread_camera.dart';
 import 'two_page_spread_input_router.dart';
+import 'two_page_spread_overlays.dart';
 import 'two_page_spread_surface.dart';
 
 /// Interactive side-by-side two-page spread view for multi-page notebooks
@@ -37,6 +36,10 @@ class TwoPageSpreadView extends ConsumerStatefulWidget {
     required this.resolveImageFile,
     this.selectedObjectId,
     this.onSelectObject,
+    this.onLassoScreenshot,
+    this.onLassoCopied,
+    this.onLassoCut,
+    this.onLassoSaveToElements,
     this.onEditEquation,
     this.onFollowInternalLink,
     this.onEditInternalLink,
@@ -56,6 +59,10 @@ class TwoPageSpreadView extends ConsumerStatefulWidget {
   final Future<File?> Function(ImagePageObject img) resolveImageFile;
   final String? selectedObjectId;
   final ValueChanged<String?>? onSelectObject;
+  final void Function(EditorPageSession page, Rect2D bounds)? onLassoScreenshot;
+  final VoidCallback? onLassoCopied;
+  final VoidCallback? onLassoCut;
+  final ValueChanged<EditorPageSession>? onLassoSaveToElements;
   final void Function(EditorPageSession page, EquationPageObject eq)?
   onEditEquation;
   final ValueChanged<InternalLinkPageObject>? onFollowInternalLink;
@@ -495,46 +502,33 @@ class TwoPageSpreadViewState extends ConsumerState<TwoPageSpreadView> {
               ),
             );
 
-            PageSlot? textSlot;
-            final selId = widget.selectedObjectId;
-            if (selId != null) {
-              if (leftSlot.page.objectById(selId) is TextPageObject) {
-                textSlot = leftSlot;
-              } else if (rightSlot != null &&
-                  rightSlot.page.objectById(selId) is TextPageObject) {
-                textSlot = rightSlot;
-              }
-            }
-
             return Stack(
               fit: StackFit.expand,
               children: [
                 spreadSurface,
-                if (textSlot != null && selId != null)
-                  CanvasTextToolbarOverlay(
-                    page: textSlot.page,
-                    selectedObjectId: selId,
-                    readOnlyMode: toolState.readOnlyMode,
-                    viewportSize: size,
-                    transformListenable: _camera.transformNotifier,
-                    pageRectToViewport: (r) =>
-                        ViewportGeometry.pageRectToViewport(
-                          Rect2D(r.left, r.top, r.right, r.bottom),
-                          textSlot!,
-                          panOffset: _camera.panOffset,
-                          scale: _camera.scale,
-                        ),
-                    activeBindingListenable: _activeTextBinding,
-                    onSelectObject: (id) => widget.onSelectObject?.call(id),
-                    onClaimPointer: (pointerId) =>
-                        _inputRouter.claimObjectPointer(
-                          pointerId,
-                          pageIndex: textSlot!.index,
-                        ),
-                    onInsertInternalLink: widget.onInsertInternalLink,
-                    onSaveObjectAsElement: widget.onSaveObjectAsElement,
-                    onShowMessage: widget.onShowMessage,
-                  ),
+                TwoPageSpreadHudOverlays(
+                  notebook: _notebook,
+                  camera: _camera,
+                  inputRouter: _inputRouter,
+                  leftSlot: leftSlot,
+                  rightSlot: rightSlot,
+                  activePageIndex: activeIndex,
+                  viewportSize: size,
+                  readOnlyMode: toolState.readOnlyMode,
+                  selectedObjectId: widget.selectedObjectId,
+                  activeTextBinding: _activeTextBinding,
+                  onSelectObject: widget.onSelectObject,
+                  onLassoScreenshot: widget.onLassoScreenshot,
+                  onLassoCopied: widget.onLassoCopied,
+                  onLassoCut: widget.onLassoCut,
+                  onLassoSaveToElements: widget.onLassoSaveToElements,
+                  onEditEquation: widget.onEditEquation,
+                  onFollowInternalLink: widget.onFollowInternalLink,
+                  onEditInternalLink: widget.onEditInternalLink,
+                  onSaveObjectAsElement: widget.onSaveObjectAsElement,
+                  onInsertInternalLink: widget.onInsertInternalLink,
+                  onShowMessage: widget.onShowMessage,
+                ),
               ],
             );
           },

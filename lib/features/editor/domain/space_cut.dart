@@ -166,9 +166,14 @@ final class SpaceCutEngine {
     required Iterable<PageObject> allObjects,
     required Iterable<Stroke> affectedStrokes,
     required Iterable<PageObject> affectedObjects,
+    bool unbounded = false,
   }) {
-    final safeCutY = cutY.isFinite ? math.max(0.0, cutY) : 0.0;
-    final negSafeCutY = safeCutY == 0.0 ? 0.0 : -safeCutY;
+    final safeCutY = cutY.isFinite
+        ? (unbounded ? cutY : math.max(0.0, cutY))
+        : 0.0;
+    final negSafeCutY = unbounded
+        ? double.negativeInfinity
+        : (safeCutY == 0.0 ? 0.0 : -safeCutY);
 
     var minAffectedTop = double.infinity;
     for (final s in affectedStrokes) {
@@ -187,7 +192,7 @@ final class SpaceCutEngine {
       return negSafeCutY;
     }
 
-    var ceilingY = 0.0;
+    var ceilingY = unbounded ? double.negativeInfinity : 0.0;
     for (final s in allStrokes) {
       if (!s.isEmpty &&
           s.bounds.top < safeCutY &&
@@ -204,6 +209,15 @@ final class SpaceCutEngine {
         ceilingY = o.rotatedBounds.bottom;
       }
     }
+    if (unbounded) {
+      if (!ceilingY.isFinite) return double.negativeInfinity;
+      final limit = math.min(
+        0.0,
+        math.min(safeCutY, ceilingY) - minAffectedTop,
+      );
+      return limit == 0.0 ? 0.0 : limit;
+    }
+
     ceilingY = ceilingY.clamp(0.0, safeCutY);
 
     final limit = math.min(
@@ -240,6 +254,7 @@ final class SpaceCutEngine {
     required double rawDeltaY,
     required Iterable<Stroke> strokes,
     required Iterable<PageObject> objects,
+    bool unbounded = false,
   }) {
     final strokeList = strokes is List<Stroke>
         ? strokes
@@ -263,6 +278,7 @@ final class SpaceCutEngine {
       allObjects: objectList,
       affectedStrokes: beforeStrokes,
       affectedObjects: beforeObjects,
+      unbounded: unbounded,
     );
     final clamped = clampDeltaY(rawDeltaY, minAllowedDeltaY: minAllowedDeltaY);
 

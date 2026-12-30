@@ -61,9 +61,9 @@ final class PdfImportService {
       await _storage.deleteNotebookFiles(notebookId);
       rethrow;
     }
+    var committed = false;
     try {
       if (pdfDoc.pages.isEmpty) {
-        await _storage.deleteNotebookFiles(notebookId);
         throw const FormatException(
           'Il file PDF selezionato non contiene pagine.',
         );
@@ -112,6 +112,7 @@ final class PdfImportService {
         }
       });
 
+      committed = true;
       return Notebook(
         id: notebookId,
         title: title,
@@ -124,7 +125,13 @@ final class PdfImportService {
         updatedAt: now,
       );
     } finally {
-      await pdfDoc.dispose();
+      try {
+        await pdfDoc.dispose();
+      } finally {
+        if (!committed) {
+          await _storage.deleteNotebookFiles(notebookId);
+        }
+      }
     }
   }
 

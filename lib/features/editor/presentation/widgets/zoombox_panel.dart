@@ -1,32 +1,30 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
-import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/ink_engine/ink_engine.dart';
 import '../../domain/editor_tool_state.dart';
 import '../../domain/page_model.dart';
 import '../../domain/page_objects.dart';
-import '../../rendering/input_router.dart';
+import '../../rendering/input_routing/palm_rejection_arbiter.dart';
 import '../../rendering/tool_hover_cursor.dart';
+import '../../state/tools/stylus_side_button_controller.dart';
 import '../../state/zoombox_controller.dart';
 import 'zoombox_page_objects_layer.dart';
 import 'zoombox_panel_header.dart';
+import 'zoombox_pointer_handler.dart';
 
 export 'zoombox_panel_header.dart' show ZoomboxPanelLabels;
 
 /// Docked magnified writing panel synchronized with [ZoomboxController].
 ///
 /// Renders a live magnified view of [page] cropped to
-/// [ZoomboxController.targetRect] using the page's exact rendering layers
-/// (PDF, template, image rasters beneath ink, highlighters, active highlighter,
-/// pens, strict read-through non-image page objects above committed ink, active
-/// overlay, and laser), and routes writing/erasing pointer events straight into
-/// [EditorPageSession.canvasController] with zero `setState()` rebuilds on
-/// high-frequency pointer moves.
+/// [ZoomboxController.targetRect] (honoring [EditorPageSession.rotationQuarterTurns],
+/// crisp vector ink with `useRasterCache: false`, and Zoombox-scaled PDF
+/// backdrops) and routes writing/erasing/shape pointer events straight into
+/// [EditorPageSession.canvasController] via [ZoomboxPointerHandler] with zero
+/// `setState()` rebuilds on high-frequency pointer moves.
 class ZoomboxPanel extends StatefulWidget {
   const ZoomboxPanel({
     super.key,
@@ -37,7 +35,10 @@ class ZoomboxPanel extends StatefulWidget {
     required this.resolveImageFile,
     required this.labels,
     required this.onClose,
+    this.onSelectObject,
     this.onEraseAutoDeselect,
+    this.stylusSideButtonController,
+    this.palmRejectionArbiter,
     this.autoAdvanceDebounce = ZoomboxController.defaultAutoAdvanceDebounce,
     this.hiddenObjectIds = const <String>{},
   });
@@ -49,7 +50,10 @@ class ZoomboxPanel extends StatefulWidget {
   final Future<File?> Function(ImagePageObject img) resolveImageFile;
   final ZoomboxPanelLabels labels;
   final VoidCallback onClose;
+  final ValueChanged<String?>? onSelectObject;
   final VoidCallback? onEraseAutoDeselect;
+  final StylusSideButtonController? stylusSideButtonController;
+  final PalmRejectionArbiter? palmRejectionArbiter;
   final Duration autoAdvanceDebounce;
   final Set<String> hiddenObjectIds;
 
@@ -60,241 +64,55 @@ class ZoomboxPanel extends StatefulWidget {
 class _ZoomboxPanelState extends State<ZoomboxPanel> {
   static const Color _accentColor = Color(0xFF2563EB);
 
-  int? _activePointerId;
-  EditorActiveMode? _activePointerMode;
-  Timer? _autoAdvanceTimer;
-  final ValueNotifier<ToolHoverCursorState?> _toolHover =
-      ValueNotifier<ToolHoverCursorState?>(null);
-  bool _hasEraserHover = false;
+  late final ZoomboxPointerHandler _pointerHandler;
+  late final ValueNotifier<double> _pdfScaleNotifier;
 
-  static bool _isStylusKind(PointerDeviceKind kind) =>
-      kind == PointerDeviceKind.stylus ||
-      kind == PointerDeviceKind.invertedStylus;
-
-  void _cancelAutoAdvanceTimer() {
-    _autoAdvanceTimer?.cancel();
-    _autoAdvanceTimer = null;
+  @override
+  void initState() {
+    super.initState();
+    _pdfScaleNotifier = ValueNotifier<double>(widget.controller.magnification);
+    _pointerHandler = ZoomboxPointerHandler(
+      readController: () => widget.controller,
+      readPage: () => widget.page,
+      readToolState: () => widget.toolState,
+      readAutoAdvanceDebounce: () => widget.autoAdvanceDebounce,
+      isMounted: () => mounted,
+      readOnSelectObject: () => widget.onSelectObject,
+      readOnEraseAutoDeselect: () => widget.onEraseAutoDeselect,
+      stylusSideButtonController: widget.stylusSideButtonController,
+      palmRejectionArbiter: widget.palmRejectionArbiter,
+    );
   }
 
-  void _scheduleAutoAdvance() {
-    _cancelAutoAdvanceTimer();
-    _autoAdvanceTimer = Timer(widget.autoAdvanceDebounce, () {
-      _autoAdvanceTimer = null;
+  void _syncPdfScale(double scale) {
+    if (!scale.isFinite || scale <= 0.0) return;
+    if ((_pdfScaleNotifier.value - scale).abs() <= 0.05) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (widget.controller.isEnabled && widget.controller.autoAdvanceEnabled) {
-        widget.controller.advanceOrCarriageReturn();
+      if ((_pdfScaleNotifier.value - scale).abs() > 0.05) {
+        _pdfScaleNotifier.value = scale;
       }
     });
-  }
-
-  double _computeScale(Size panelSize) {
-    final target = widget.controller.targetRect;
-    final content = widget.controller.computePanelContentRect(panelSize);
-    if (target.width > 0 && content.width > 0) {
-      return content.width / target.width;
-    }
-    return widget.controller.magnification;
-  }
-
-  void _clearHover({EditorPageSession? targetPage}) {
-    if (_toolHover.value != null) _toolHover.value = null;
-    if (_hasEraserHover) {
-      _hasEraserHover = false;
-      (targetPage ?? widget.page).canvasController.clearEraserHover();
-    }
-  }
-
-  static double _finite(double v, [double fallback = 0.0]) =>
-      v.isFinite ? v : fallback;
-
-  void _handlePointerHover(PointerHoverEvent event, Size panelSize) {
-    if (!event.localPosition.isFinite) return;
-    final ts = widget.toolState;
-    if (ts.readOnlyMode || _activePointerId != null) {
-      _clearHover();
-      return;
-    }
-    if (ts.activeMode == EditorActiveMode.strokeEraser ||
-        event.kind == PointerDeviceKind.invertedStylus) {
-      if (_toolHover.value != null) _toolHover.value = null;
-      final pt = widget.controller.panelToPage(event.localPosition, panelSize);
-      _hasEraserHover = true;
-      widget.page.canvasController.updateEraserHover(
-        Vec2(pt.dx, pt.dy),
-        radius: ts.eraserRadius,
-        mode: ts.eraserMode,
-      );
-      return;
-    }
-    if (_hasEraserHover) {
-      _hasEraserHover = false;
-      widget.page.canvasController.clearEraserHover();
-    }
-    final nextHover = ToolHoverCursorGeometry.fromToolState(
-      viewportPosition: event.localPosition,
-      toolState: ts,
-      zoom: _computeScale(panelSize),
-      isDarkBackground:
-          widget.page.isDarkBackground ||
-          (widget.page.hasPdf && ts.pdfReadingFilter == PdfReadingFilter.night),
-    );
-    if (_toolHover.value != nextHover) _toolHover.value = nextHover;
-  }
-
-  void _handlePointerDown(PointerDownEvent event, Size panelSize) {
-    if (!event.localPosition.isFinite) return;
-    _clearHover();
-    _cancelAutoAdvanceTimer();
-    final toolState = widget.toolState;
-    if (toolState.readOnlyMode) return;
-
-    final kind = event.kind;
-    if (kind == PointerDeviceKind.touch && toolState.rejectTouchForDrawing) {
-      widget.page.canvasController.recordRejectedTouch();
-      return;
-    }
-    if (kind == PointerDeviceKind.mouse &&
-        (event.buttons & kPrimaryMouseButton) == 0) {
-      return;
-    }
-
-    final isStylus = _isStylusKind(kind);
-    if (_activePointerId != null && _activePointerId != event.pointer) {
-      if (isStylus) {
-        widget.page.canvasController.cancelPointer(_activePointerId!);
-        _activePointerId = null;
-        _activePointerMode = null;
-      } else {
-        return;
-      }
-    }
-
-    final pageOffset = widget.controller.panelToPage(
-      event.localPosition,
-      panelSize,
-    );
-    if (!pageOffset.isFinite) return;
-    final rawScale = _computeScale(panelSize);
-    _activePointerId = event.pointer;
-    _activePointerMode = toolState.activeMode;
-    widget.page.canvasController.startPointer(
-      pointerId: event.pointer,
-      pagePos: Vec2(pageOffset.dx, pageOffset.dy),
-      pressure: InputRouter.normalizePressure(event),
-      hasHardwarePressure: InputRouter.hasHardwarePressure(event),
-      tiltX: _finite(event.tilt),
-      tiltY: _finite(event.orientation),
-      timestampMicros: event.timeStamp.inMicroseconds,
-      kind: kind,
-      toolState: toolState,
-      forceEraser: kind == PointerDeviceKind.invertedStylus,
-      zoom: (rawScale.isFinite && rawScale > 0) ? rawScale : 1.0,
-      rawPressure: event.pressure.isFinite ? event.pressure : null,
-      pressureMin: _finite(event.pressureMin),
-      pressureMax: _finite(event.pressureMax, 1.0),
-    );
-    if (widget.page.canvasController.activePointerId != event.pointer) {
-      _activePointerId = null;
-      _activePointerMode = null;
-    }
-  }
-
-  void _handlePointerMove(PointerMoveEvent event, Size panelSize) {
-    if (_activePointerId != event.pointer || !event.localPosition.isFinite) {
-      return;
-    }
-    final pageOffset = widget.controller.panelToPage(
-      event.localPosition,
-      panelSize,
-    );
-    if (!pageOffset.isFinite) return;
-    widget.page.canvasController.updatePointer(
-      pointerId: event.pointer,
-      pagePos: Vec2(pageOffset.dx, pageOffset.dy),
-      pressure: InputRouter.normalizePressure(event),
-      tiltX: _finite(event.tilt),
-      tiltY: _finite(event.orientation),
-      timestampMicros: event.timeStamp.inMicroseconds,
-      kind: event.kind,
-      rawPressure: event.pressure.isFinite ? event.pressure : null,
-      pressureMin: _finite(event.pressureMin),
-      pressureMax: _finite(event.pressureMax, 1.0),
-    );
-  }
-
-  void _handlePointerUp(PointerUpEvent event, Size panelSize) {
-    if (_activePointerId != event.pointer) return;
-    if (!event.localPosition.isFinite) {
-      _cancelActivePointer(widget.page);
-      return;
-    }
-    final startedMode = _activePointerMode;
-    _activePointerId = null;
-    _activePointerMode = null;
-    final pageOffset = widget.controller.panelToPage(
-      event.localPosition,
-      panelSize,
-    );
-    widget.page.canvasController.endPointer(
-      pointerId: event.pointer,
-      pagePos: Vec2(pageOffset.dx, pageOffset.dy),
-      pressure: InputRouter.normalizePressure(event),
-      tiltX: _finite(event.tilt),
-      tiltY: _finite(event.orientation),
-      timestampMicros: event.timeStamp.inMicroseconds,
-    );
-    final style = widget.toolState;
-    if (style.eraserAutoDeselect &&
-        (startedMode == EditorActiveMode.strokeEraser ||
-            style.activeMode == EditorActiveMode.strokeEraser)) {
-      widget.onEraseAutoDeselect?.call();
-    }
-    final effectiveMode = startedMode ?? style.activeMode;
-    final isWriting =
-        effectiveMode.isPenTool ||
-        effectiveMode == EditorActiveMode.highlighter;
-    if (widget.controller.autoAdvanceEnabled &&
-        isWriting &&
-        widget.controller.isPointInAutoAdvanceZone(
-          event.localPosition,
-          panelSize,
-        )) {
-      _scheduleAutoAdvance();
-    }
-  }
-
-  void _handlePointerCancel(PointerCancelEvent event) {
-    if (_activePointerId == event.pointer) _cancelActivePointer(widget.page);
-  }
-
-  void _cancelActivePointer(EditorPageSession page) {
-    final activeId = _activePointerId;
-    if (activeId == null) return;
-    page.canvasController.cancelPointer(activeId);
-    _activePointerId = null;
-    _activePointerMode = null;
   }
 
   @override
   void didUpdateWidget(covariant ZoomboxPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.page != widget.page) {
-      _clearHover(targetPage: oldWidget.page);
-      _cancelAutoAdvanceTimer();
-      _cancelActivePointer(oldWidget.page);
+      _pointerHandler.clearHover(targetPage: oldWidget.page);
+      _pointerHandler.cancelAutoAdvanceTimer();
+      _pointerHandler.cancelActivePointer(oldWidget.page);
     } else if (oldWidget.toolState.readOnlyMode !=
             widget.toolState.readOnlyMode ||
         oldWidget.toolState.activeMode != widget.toolState.activeMode) {
-      _clearHover();
+      _pointerHandler.clearHover();
     }
   }
 
   @override
   void dispose() {
-    _clearHover();
-    _toolHover.dispose();
-    _cancelAutoAdvanceTimer();
-    _cancelActivePointer(widget.page);
+    _pointerHandler.dispose();
+    _pdfScaleNotifier.dispose();
     super.dispose();
   }
 
@@ -307,6 +125,7 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
       page: page,
       pdfReadingFilter: widget.toolState.pdfReadingFilter,
       zoomNotifier: widget.zoomNotifier,
+      pdfZoomNotifier: _pdfScaleNotifier,
       devicePixelRatio: dpr,
       resolveImageFile: widget.resolveImageFile,
       hiddenObjectIds: widget.hiddenObjectIds,
@@ -318,16 +137,17 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
         return Listener(
           key: const Key('zoombox_writing_surface'),
           behavior: HitTestBehavior.opaque,
-          onPointerHover: (e) => _handlePointerHover(e, panelSize),
-          onPointerDown: (e) => _handlePointerDown(e, panelSize),
-          onPointerMove: (e) => _handlePointerMove(e, panelSize),
-          onPointerUp: (e) => _handlePointerUp(e, panelSize),
-          onPointerCancel: _handlePointerCancel,
+          onPointerHover: (e) =>
+              _pointerHandler.handlePointerHover(e, panelSize),
+          onPointerDown: (e) => _pointerHandler.handlePointerDown(e, panelSize),
+          onPointerMove: (e) => _pointerHandler.handlePointerMove(e, panelSize),
+          onPointerUp: (e) => _pointerHandler.handlePointerUp(e, panelSize),
+          onPointerCancel: _pointerHandler.handlePointerCancel,
           child: MouseRegion(
             cursor: widget.toolState.readOnlyMode
                 ? SystemMouseCursors.basic
                 : SystemMouseCursors.precise,
-            onExit: (_) => _clearHover(),
+            onExit: (_) => _pointerHandler.clearHover(),
             child: ClipRect(
               child: RepaintBoundary(
                 child: ListenableBuilder(
@@ -335,16 +155,22 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
                   child: pageContentStack,
                   builder: (context, cachedPageStack) {
                     final ctrl = widget.controller;
-                    final target = ctrl.targetRect;
-                    final contentRect = ctrl.computePanelContentRect(panelSize);
-                    final scale = target.width > 0 && contentRect.width > 0
-                        ? contentRect.width / target.width
-                        : 1.0;
-                    final tx = contentRect.left - target.left * scale;
-                    final ty = contentRect.top - target.top * scale;
-                    final transform = Matrix4.identity()
-                      ..translateByDouble(tx, ty, 0.0, 1.0)
-                      ..scaleByDouble(scale, scale, 1.0, 1.0);
+                    final quarterTurns = page.rotationQuarterTurns;
+                    final contentRect = ctrl.computePanelContentRect(
+                      panelSize,
+                      rotationQuarterTurns: quarterTurns,
+                    );
+                    final scale = ctrl.computePanelScale(
+                      panelSize,
+                      rotationQuarterTurns: quarterTurns,
+                    );
+                    _syncPdfScale(scale);
+                    final transform = ctrl.computePageTransformMatrix(
+                      panelSize,
+                      rotationQuarterTurns: quarterTurns,
+                    );
+                    final autoAdvanceWidth =
+                        contentRect.width * ctrl.autoAdvanceZoneFraction;
 
                     return Stack(
                       fit: StackFit.expand,
@@ -367,13 +193,14 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
                             child: cachedPageStack,
                           ),
                         ),
-                        if (ctrl.autoAdvanceEnabled && panelSize.width > 0)
+                        if (ctrl.autoAdvanceEnabled &&
+                            contentRect.width > 0 &&
+                            contentRect.height > 0)
                           Positioned(
-                            top: 0,
-                            bottom: 0,
-                            right: 0,
-                            width:
-                                panelSize.width * ctrl.autoAdvanceZoneFraction,
+                            left: contentRect.right - autoAdvanceWidth,
+                            top: contentRect.top,
+                            width: autoAdvanceWidth,
+                            height: contentRect.height,
                             child: IgnorePointer(
                               child: Container(
                                 key: const Key('zoombox_auto_advance_zone'),
@@ -400,7 +227,7 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
                           ),
                         ToolHoverCursorOverlay(
                           key: const Key('zoombox_tool_hover_cursor'),
-                          cursorListenable: _toolHover,
+                          cursorListenable: _pointerHandler.toolHoverListenable,
                         ),
                       ],
                     );
@@ -436,7 +263,7 @@ class _ZoomboxPanelState extends State<ZoomboxPanel> {
               controller: widget.controller,
               labels: widget.labels,
               accentColor: _accentColor,
-              onCancelAutoAdvance: _cancelAutoAdvanceTimer,
+              onCancelAutoAdvance: _pointerHandler.cancelAutoAdvanceTimer,
               onClose: widget.onClose,
             ),
             Expanded(child: _buildWritingSurface(context)),

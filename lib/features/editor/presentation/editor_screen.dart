@@ -780,6 +780,56 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                         child: ValueListenableBuilder<String?>(
                           valueListenable: _selectedObjectId,
                           builder: (context, selectedObjectId, _) {
+                            void onSelectCanvasObject(String? id) {
+                              if (id != null && _notebookController.hasPages) {
+                                _notebookController.currentPage.canvasController
+                                    .clearLassoSelection();
+                              }
+                              _setSelectedObjectId(id);
+                            }
+
+                            void onLassoCopied() {
+                              final l10n = AppLocalizations.of(context);
+                              if (l10n != null) {
+                                _showMessage(l10n.lassoCopiedMessage);
+                              }
+                            }
+
+                            void onLassoCut() {
+                              final l10n = AppLocalizations.of(context);
+                              if (l10n != null) {
+                                _showMessage(l10n.lassoCutMessage);
+                              }
+                            }
+
+                            void onLassoSave(EditorPageSession p) => unawaited(
+                              _documentActions.handleSaveLassoAsElement(p),
+                            );
+                            void onInsertLink() => unawaited(
+                              _documentActions.handleInsertInternalLink(),
+                            );
+                            void onEditEq(
+                              EditorPageSession p,
+                              EquationPageObject eq,
+                            ) => unawaited(
+                              _documentActions.handleEditEquation(p, eq),
+                            );
+                            void onFollowLink(InternalLinkPageObject link) =>
+                                unawaited(_handleFollowInternalLink(link));
+                            void onEditLink(
+                              EditorPageSession p,
+                              InternalLinkPageObject link,
+                            ) => unawaited(
+                              _documentActions.handleEditInternalLink(p, link),
+                            );
+                            void onSaveObj(PageObject obj) => unawaited(
+                              _documentActions.handleSaveObjectAsElement(obj),
+                            );
+                            final activeZoombox =
+                                _notebookController.isWhiteboard
+                                ? null
+                                : _zoomboxController;
+
                             if (effectiveLayoutMode ==
                                 EditorPageLayoutMode.twoPageSpread) {
                               return TwoPageSpreadView(
@@ -791,45 +841,24 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                                 resolveImageFile:
                                     _notebookController.resolveImageFile,
                                 selectedObjectId: selectedObjectId,
-                                onSelectObject: (id) {
-                                  if (id != null &&
-                                      _notebookController.hasPages) {
-                                    _notebookController
-                                        .currentPage
-                                        .canvasController
-                                        .clearLassoSelection();
-                                  }
-                                  _setSelectedObjectId(id);
-                                },
-                                onInsertInternalLink: () => unawaited(
-                                  _documentActions.handleInsertInternalLink(),
-                                ),
+                                onSelectObject: onSelectCanvasObject,
+                                onLassoScreenshot:
+                                    _documentActions.handleLassoScreenshot,
+                                onLassoCopied: onLassoCopied,
+                                onLassoCut: onLassoCut,
+                                onLassoSaveToElements: onLassoSave,
+                                onInsertInternalLink: onInsertLink,
                                 onInsertInternalLinkAt: _insertLinkAt,
                                 onShowMessage: _showMessage,
-                                onEditEquation: (page, eq) => unawaited(
-                                  _documentActions.handleEditEquation(page, eq),
-                                ),
-                                onFollowInternalLink: (link) =>
-                                    unawaited(_handleFollowInternalLink(link)),
-                                onEditInternalLink: (page, link) => unawaited(
-                                  _documentActions.handleEditInternalLink(
-                                    page,
-                                    link,
-                                  ),
-                                ),
-                                onSaveObjectAsElement: (obj) => unawaited(
-                                  _documentActions.handleSaveObjectAsElement(
-                                    obj,
-                                  ),
-                                ),
+                                onEditEquation: onEditEq,
+                                onFollowInternalLink: onFollowLink,
+                                onEditInternalLink: onEditLink,
+                                onSaveObjectAsElement: onSaveObj,
                                 stylusSideButtonController:
                                     _stylusSideButtonController,
                                 onMultiFingerUndo: _handleMultiFingerUndo,
                                 onMultiFingerRedo: _handleMultiFingerRedo,
-                                zoomboxController:
-                                    _notebookController.isWhiteboard
-                                    ? null
-                                    : _zoomboxController,
+                                zoomboxController: activeZoombox,
                               );
                             }
                             return PageCanvasView(
@@ -841,60 +870,24 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                               resolveImageFile:
                                   _notebookController.resolveImageFile,
                               selectedObjectId: selectedObjectId,
-                              onSelectObject: (id) {
-                                if (id != null &&
-                                    _notebookController.hasPages) {
-                                  _notebookController
-                                      .currentPage
-                                      .canvasController
-                                      .clearLassoSelection();
-                                }
-                                _setSelectedObjectId(id);
-                              },
-                              onInsertInternalLink: () => unawaited(
-                                _documentActions.handleInsertInternalLink(),
-                              ),
+                              onSelectObject: onSelectCanvasObject,
+                              onInsertInternalLink: onInsertLink,
                               onInsertInternalLinkAt: _insertLinkAt,
                               onShowMessage: _showMessage,
                               onLassoScreenshot:
                                   _documentActions.handleLassoScreenshot,
-                              onLassoCopied: () {
-                                final l10n = AppLocalizations.of(context);
-                                if (l10n != null) {
-                                  _showMessage(l10n.lassoCopiedMessage);
-                                }
-                              },
-                              onLassoCut: () {
-                                final l10n = AppLocalizations.of(context);
-                                if (l10n != null) {
-                                  _showMessage(l10n.lassoCutMessage);
-                                }
-                              },
-                              onLassoSaveToElements: (page) => unawaited(
-                                _documentActions.handleSaveLassoAsElement(page),
-                              ),
-                              onEditEquation: (page, eq) => unawaited(
-                                _documentActions.handleEditEquation(page, eq),
-                              ),
-                              onFollowInternalLink: (link) =>
-                                  unawaited(_handleFollowInternalLink(link)),
-                              onEditInternalLink: (page, link) => unawaited(
-                                _documentActions.handleEditInternalLink(
-                                  page,
-                                  link,
-                                ),
-                              ),
-                              onSaveObjectAsElement: (obj) => unawaited(
-                                _documentActions.handleSaveObjectAsElement(obj),
-                              ),
+                              onLassoCopied: onLassoCopied,
+                              onLassoCut: onLassoCut,
+                              onLassoSaveToElements: onLassoSave,
+                              onEditEquation: onEditEq,
+                              onFollowInternalLink: onFollowLink,
+                              onEditInternalLink: onEditLink,
+                              onSaveObjectAsElement: onSaveObj,
                               stylusSideButtonController:
                                   _stylusSideButtonController,
                               onMultiFingerUndo: _handleMultiFingerUndo,
                               onMultiFingerRedo: _handleMultiFingerRedo,
-                              zoomboxController:
-                                  _notebookController.isWhiteboard
-                                  ? null
-                                  : _zoomboxController,
+                              zoomboxController: activeZoombox,
                             );
                           },
                         ),
@@ -1049,6 +1042,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                       notebookController: _notebookController,
                       zoomNotifier: _zoomNotifier,
                       height: zoomboxHeight,
+                      stylusSideButtonController: _stylusSideButtonController,
+                      onSelectObject: _setSelectedObjectId,
                     ),
                 ],
               );

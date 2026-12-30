@@ -266,147 +266,173 @@ final class StrokeBakeExecutor {
       );
 
   Future<CachedRasterImages?> _runBakeRequest(StrokeBakeRequest request) {
+    final token = scheduler.acquireBakeSlot();
     final future = request.kind == StrokeBakeKind.incrementalMerge
-        ? _executeIncrementalMerge(request)
-        : _executeFullBake(request);
-    return scheduler.trackActiveBake(future);
+        ? _executeIncrementalMerge(request, bakeToken: token)
+        : _executeFullBake(request, bakeToken: token);
+    return scheduler.trackActiveBake(future, token: token);
   }
 
   Future<CachedRasterImages?> _executeFullBake(
-    StrokeBakeRequest request,
-  ) async {
-    final document = request.document;
-    final revision = document.revision;
-    final strokesSnapshot = List<Stroke>.of(document.strokes);
+    StrokeBakeRequest request, {
+    required int bakeToken,
+  }) async {
+    try {
+      final document = request.document;
+      final revision = document.revision;
+      final strokesSnapshot = List<Stroke>.of(document.strokes);
 
-    scheduler.beginBake(request, revision: revision);
+      scheduler.beginBake(request, revision: revision);
 
-    final result = await rasterizer.bakeFull(
-      strokesSnapshot: strokesSnapshot,
-      logicalBounds: request.logicalBounds,
-      pixelWidth: request.pixelWidth,
-      pixelHeight: request.pixelHeight,
-      hiddenStrokeIds: request.hiddenStrokeIds,
-      isDarkBackground: request.isDarkBackground,
-      pathCache: pathCache,
-    );
-    if (result == null) {
-      _finishBakeSlot();
-      return null;
+      final result = await rasterizer.bakeFull(
+        strokesSnapshot: strokesSnapshot,
+        logicalBounds: request.logicalBounds,
+        pixelWidth: request.pixelWidth,
+        pixelHeight: request.pixelHeight,
+        hiddenStrokeIds: request.hiddenStrokeIds,
+        isDarkBackground: request.isDarkBackground,
+        pathCache: pathCache,
+      );
+      if (result == null) return null;
+
+      if (isDisposed() || !scheduler.isCurrentGeneration(request.generation)) {
+        result.dispose();
+        return null;
+      }
+
+      snapshots.commitFullBake(
+        request: request,
+        revision: revision,
+        strokesSnapshot: strokesSnapshot,
+        result: result,
+      );
+      _fullBakeCount++;
+      _rebuildCount++;
+
+      final snapshot = snapshots.buildSnapshot(isDisposed: isDisposed());
+      _finishBakeSlot(bakeToken);
+      if (!isDisposed()) onCacheUpdated();
+      return snapshot;
+    } finally {
+      _finishBakeSlot(bakeToken);
     }
-
-    if (isDisposed() || !scheduler.isCurrentGeneration(request.generation)) {
-      result.dispose();
-      _finishBakeSlot();
-      return null;
-    }
-
-    snapshots.commitFullBake(
-      request: request,
-      revision: revision,
-      strokesSnapshot: strokesSnapshot,
-      result: result,
-    );
-    _fullBakeCount++;
-    _rebuildCount++;
-
-    final snapshot = snapshots.buildSnapshot(isDisposed: isDisposed());
-    _finishBakeSlot();
-    if (!isDisposed()) onCacheUpdated();
-    return snapshot;
   }
 
   Future<CachedRasterImages?> _executeIncrementalMerge(
-    StrokeBakeRequest request,
-  ) async {
-    final document = request.document;
-    if (isDisposed() ||
-        !scheduler.isCurrentGeneration(request.generation) ||
-        !snapshots.canIncrementalAppend(
-          document: document,
-          logicalBounds: request.logicalBounds,
-          hiddenStrokeIds: request.hiddenStrokeIds,
-          isDarkBackground: request.isDarkBackground,
-        )) {
-      _finishBakeSlot();
-      return null;
-    }
-
-    final strokes = document.strokes;
-    if (strokes.length <= snapshots.bakedStrokeCount) {
-      snapshots.syncRevisionToBakedPrefix(document.revision);
-      final snapshot = snapshots.buildSnapshot(isDisposed: isDisposed());
-      _finishBakeSlot();
-      return snapshot;
-    }
-
-    final revision = document.revision;
-    final newBakedRefs = List<Stroke>.of(strokes);
-    final partition = StrokeCachePolicy.partitionTailStrokes(
-      newBakedRefs,
-      startIndex: snapshots.bakedStrokeCount,
-      hiddenStrokeIds: request.hiddenStrokeIds,
-    );
-
-    if (partition.isEmpty) {
-      snapshots.advanceBakedRefsWithoutImageChange(
-        bakedRefs: newBakedRefs,
-        revision: revision,
-      );
-      final snapshot = snapshots.buildSnapshot(isDisposed: isDisposed());
-      _finishBakeSlot();
-      return snapshot;
-    }
-
-    scheduler.beginBake(request, revision: revision);
-
-    final result = await rasterizer.bakeIncrementalMerge(
-      baseHighlightersImage: snapshots.highlightersImage,
-      basePensImage: snapshots.pensImage,
-      mergeHighlighters: partition.highlighters,
-      mergePens: partition.pens,
-      logicalBounds: request.logicalBounds,
-      pixelWidth: request.pixelWidth,
-      pixelHeight: request.pixelHeight,
-      isDarkBackground: request.isDarkBackground,
-      pathCache: pathCache,
-    );
-    if (result == null) {
-      _finishBakeSlot();
-      return null;
-    }
-
-    if (isDisposed() ||
-        !scheduler.isCurrentGeneration(request.generation) ||
-        !snapshots.hasSnapshot) {
-      result.dispose();
-      _finishBakeSlot();
-      return null;
-    }
-
-    snapshots.commitIncrementalMerge(
-      revision: revision,
-      newBakedRefs: newBakedRefs,
-      result: result,
-    );
-    _incrementalMergeCount++;
-    _rebuildCount++;
-
-    final snapshot = snapshots.buildSnapshot(isDisposed: isDisposed());
-    final hasMoreWarmStrokes =
-        document.strokes.length > snapshots.bakedStrokeCount;
-    _finishBakeSlot();
-
-    if (!isDisposed()) {
-      if (hasMoreWarmStrokes && !scheduler.hasPendingBakeRequest) {
-        scheduleDebouncedIncrementalMerge(document: document);
+    StrokeBakeRequest request, {
+    required int bakeToken,
+  }) async {
+    try {
+      final document = request.document;
+      if (isDisposed() ||
+          !scheduler.isCurrentGeneration(request.generation) ||
+          !snapshots.canIncrementalAppend(
+            document: document,
+            logicalBounds: request.logicalBounds,
+            hiddenStrokeIds: request.hiddenStrokeIds,
+            isDarkBackground: request.isDarkBackground,
+          )) {
+        return null;
       }
-      onCacheUpdated();
+
+      // Re-read live post-full-bake snapshot dimensions (never reuse stale
+      // pre-zoom dimensions captured when the merge was originally enqueued).
+      if (!snapshots.hasConsistentBaseDimensions) {
+        final fallbackQuery = StrokeRenderQuery(
+          document: document,
+          logicalBounds: snapshots.cachedLogicalBounds,
+          zoomScale: _lastZoomScale,
+          devicePixelRatio: _lastDevicePixelRatio,
+          hiddenStrokeIds: snapshots.cachedHiddenStrokeIds,
+          isDarkBackground: snapshots.cachedDarkBackground,
+        );
+        final fallbackGen = scheduler.bumpGeneration();
+        _finishBakeSlot(bakeToken);
+        enqueueFullBake(fallbackQuery, generation: fallbackGen);
+        return null;
+      }
+
+      final strokes = document.strokes;
+      if (strokes.length <= snapshots.bakedStrokeCount) {
+        snapshots.syncRevisionToBakedPrefix(document.revision);
+        return snapshots.buildSnapshot(isDisposed: isDisposed());
+      }
+
+      final revision = document.revision;
+      final newBakedRefs = List<Stroke>.of(strokes);
+      final partition = StrokeCachePolicy.partitionTailStrokes(
+        newBakedRefs,
+        startIndex: snapshots.bakedStrokeCount,
+        hiddenStrokeIds: request.hiddenStrokeIds,
+      );
+
+      if (partition.isEmpty) {
+        snapshots.advanceBakedRefsWithoutImageChange(
+          bakedRefs: newBakedRefs,
+          revision: revision,
+        );
+        return snapshots.buildSnapshot(isDisposed: isDisposed());
+      }
+
+      final liveRequest = _buildIncrementalMergeRequest(
+        document: document,
+        generation: request.generation,
+      );
+      scheduler.beginBake(liveRequest, revision: revision);
+
+      final result = await rasterizer.bakeIncrementalMerge(
+        baseHighlightersImage: snapshots.highlightersImage,
+        basePensImage: snapshots.pensImage,
+        mergeHighlighters: partition.highlighters,
+        mergePens: partition.pens,
+        logicalBounds: liveRequest.logicalBounds,
+        pixelWidth: liveRequest.pixelWidth,
+        pixelHeight: liveRequest.pixelHeight,
+        isDarkBackground: liveRequest.isDarkBackground,
+        pathCache: pathCache,
+      );
+      if (result == null) return null;
+
+      if (isDisposed() ||
+          !scheduler.isCurrentGeneration(request.generation) ||
+          !snapshots.hasSnapshot ||
+          !StrokeCachePolicy.hasMatchingBakedPrefix(
+            documentStrokes: document.strokes,
+            bakedStrokeRefs: newBakedRefs,
+            bakedStrokeCount: newBakedRefs.length,
+          )) {
+        result.dispose();
+        snapshots.scheduledMergeRevision = -1;
+        return null;
+      }
+
+      snapshots.commitIncrementalMerge(
+        revision: revision,
+        newBakedRefs: newBakedRefs,
+        result: result,
+      );
+      _incrementalMergeCount++;
+      _rebuildCount++;
+
+      final snapshot = snapshots.buildSnapshot(isDisposed: isDisposed());
+      final hasMoreWarmStrokes =
+          document.strokes.length > snapshots.bakedStrokeCount;
+      _finishBakeSlot(bakeToken);
+
+      if (!isDisposed()) {
+        if (hasMoreWarmStrokes && !scheduler.hasPendingBakeRequest) {
+          scheduleDebouncedIncrementalMerge(document: document);
+        }
+        onCacheUpdated();
+      }
+      return snapshot;
+    } finally {
+      _finishBakeSlot(bakeToken);
     }
-    return snapshot;
   }
 
-  void _finishBakeSlot() => scheduler.finishBakeSlot(
+  void _finishBakeSlot(int token) => scheduler.finishBakeSlot(
+    token: token,
     isDisposed: isDisposed(),
     runRequest: _runBakeRequest,
   );

@@ -133,8 +133,9 @@ final class EraserSession implements GestureSession {
 
   void _applyTransientErase(EraserStepResult result) {
     if (!result.hasChanges) return;
-    final removed = host.document.removeStrokesTransient(
-      result.removedStrokeIds,
+    final removed = host.document.applyTransientErase(
+      removedIds: result.removedStrokeIds,
+      addedStrokes: result.addedStrokes,
     );
     if (removed.isEmpty && result.addedStrokes.isEmpty) return;
 
@@ -144,11 +145,8 @@ final class EraserSession implements GestureSession {
       }
     }
 
-    if (result.addedStrokes.isNotEmpty) {
-      host.document.insertStrokesInternal(result.addedStrokes);
-      for (final s in result.addedStrokes) {
-        _erasedCreated[s.id] = s;
-      }
+    for (final s in result.addedStrokes) {
+      _erasedCreated[s.id] = s;
     }
 
     host.diagnostics.value = host.diagnostics.value.copyWith(

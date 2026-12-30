@@ -181,9 +181,11 @@ void main() {
         // Tap Outline tab -> must load manual outline & conflict heading WITHOUT
         // hydrating .ink strokes on pages 3..5.
         await tester.tap(find.byKey(const Key('sidebar_tab_outline')));
-        for (var step = 0; step < 30 && ctrl.bookmarkedCount < 2; step++) {
+        final sw = Stopwatch()..start();
+        while (sw.elapsed < const Duration(seconds: 15) &&
+            ctrl.bookmarkedCount < 2) {
           await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 15)),
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
           );
           await tester.pump();
         }

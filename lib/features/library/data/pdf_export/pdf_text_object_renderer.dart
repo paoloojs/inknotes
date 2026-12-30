@@ -97,7 +97,7 @@ abstract final class PdfTextObjectRenderer {
       final subRanges = _splitByCheckedRanges(run, checkedRanges);
       for (final seg in subRanges) {
         final rawText = obj.text.substring(seg.start, seg.end);
-        final safeText = _sanitizeForPdfType1(rawText);
+        final safeText = sanitizeForPdfType1(rawText);
         if (safeText.isEmpty) continue;
 
         final argb = run.resolvedColorArgb(isDarkBackground: isDarkSurface);
@@ -175,9 +175,57 @@ abstract final class PdfTextObjectRenderer {
     return PdfColor(r, g, b, a);
   }
 
+  /// Builds a positioned, optionally rotated `package:pdf` widget for a
+  /// [StickyNotePageObject] with full WinAnsi sanitization (preserving line
+  /// breaks) and finite positive dimension validation.
+  static pw.Widget? buildPositionedStickyNoteWidget(StickyNotePageObject obj) {
+    if (!obj.x.isFinite ||
+        !obj.y.isFinite ||
+        !obj.width.isFinite ||
+        !obj.height.isFinite ||
+        obj.width <= 0.0 ||
+        obj.height <= 0.0) {
+      return null;
+    }
+    final safeFontSize = obj.fontSize.isFinite && obj.fontSize > 0.0
+        ? obj.fontSize
+        : 12.0;
+    final safeText = sanitizeForPdfType1(obj.text);
+
+    return pw.Positioned(
+      left: obj.x,
+      top: obj.y,
+      child: PdfObjectsRenderer.maybeRotateWidget(
+        obj.rotationRadians,
+        pw.Container(
+          width: obj.width,
+          height: obj.height,
+          padding: const pw.EdgeInsets.all(8),
+          decoration: pw.BoxDecoration(
+            color: PdfColor.fromInt(obj.noteColor.fillArgb),
+            border: pw.Border.all(
+              color: PdfColor.fromInt(obj.noteColor.borderArgb),
+              width: 1.0,
+            ),
+            borderRadius: pw.BorderRadius.circular(6),
+          ),
+          child: safeText.isEmpty
+              ? pw.SizedBox.shrink()
+              : pw.Text(
+                  safeText,
+                  style: pw.TextStyle(
+                    fontSize: safeFontSize,
+                    color: const PdfColor.fromInt(0xFF1E293B),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+
   /// Sanitizes text for PDF Type-1 Latin-1 encoding while preserving line
   /// breaks, crisp bullets (`-`), and readable checklist glyphs (`[ ]` / `[x]`).
-  static String _sanitizeForPdfType1(String input) {
+  static String sanitizeForPdfType1(String input) {
     final replaced = input
         .replaceAll('☐', '[ ]')
         .replaceAll('☑', '[x]')

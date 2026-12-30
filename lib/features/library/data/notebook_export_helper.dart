@@ -171,6 +171,18 @@ abstract final class NotebookExportHelper {
       }
     }
 
+    String resolveUniqueFailureKey(Notebook nb) {
+      final base = nb.title.trim().isEmpty ? nb.id : nb.title;
+      if (!failedNotebooks.containsKey(base)) return base;
+      final withId = '$base (${nb.id})';
+      if (!failedNotebooks.containsKey(withId)) return withId;
+      var suffix = 2;
+      while (failedNotebooks.containsKey('$base ($suffix)')) {
+        suffix++;
+      }
+      return '$base ($suffix)';
+    }
+
     for (var i = 0; i < total; i++) {
       final nb = notebooks[i];
       onProgress?.call(
@@ -183,7 +195,7 @@ abstract final class NotebookExportHelper {
       try {
         final pages = await repository.getActivePages(nb.id);
         if (pages.isEmpty) {
-          failedNotebooks[nb.title] = StateError(
+          failedNotebooks[resolveUniqueFailureKey(nb)] = StateError(
             'Notebook has no active pages',
           );
           continue;
@@ -204,7 +216,7 @@ abstract final class NotebookExportHelper {
         final written = await tmpFile.rename(destFile.path);
         exportedFiles.add(written);
       } catch (e) {
-        failedNotebooks[nb.title] = e;
+        failedNotebooks[resolveUniqueFailureKey(nb)] = e;
       }
     }
 
