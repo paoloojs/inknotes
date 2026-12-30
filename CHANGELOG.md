@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-30
+
+### Fixed
+- **Stroke Cache, PDF Export/Import, View Parity & Ink Engine Auxiliaries (#53):**
+  - Eliminated stale pre-zoom dimensions, broken 1-slot serialization across `invalidate()`, and undo-during-merge corruption in the stroke raster cache (`StrokeBakeExecutor`, `StrokeBakeScheduler`, `StrokeLayerRasterizer`), and enforced the `3072 px` GPU texture cap in `PdfPageLayer` on large CAD/poster PDFs.
+  - Fixed vector PDF export crashes on non-Latin-1 `StickyNotePageObject` text (`€`, curly quotes, Greek letters, emojis), moved `ImagePageObject` below the ink layer in vector PDF export, fixed uniform aspect-ratio scaling on wide PDF backdrops, disambiguated duplicate-title failure keys in bulk export, moved `PdfImportService` cleanup strictly after `pdfDoc.dispose()` (fixing Windows file-lock errors), shipped Android SAF multi-PDF ZIP export via `FilePicker.saveFile` with `ConcurrentModificationError`/trash guards, hardened `PdfPasswordDialog` IME privacy flags, and handled `launchUrl == false` in `SettingsUpdatesSection`.
+  - Delivered cross-view parity across unbounded Whiteboard coordinates (`GeometryTool`, `SpaceCut`), `LassoScreenshotService` (PDF backdrop, Whiteboard world-space, page rotation, StickyNote clipping, localized empty-region error), rotated directional highlighter hover cursors, `PaperTemplatePainter` dark-surface checks, `TwoPageSpreadView` Lasso/Polyline overlays, and `ZoomboxPanel` (non-drawing tool filtering, shape callbacks, page rotation, stylus side button & palm arbiter, `contentRect`-anchored auto-advance, sharp ink/PDF scaling).
+  - Applied surgical hardening fixes to auxiliary modules in `lib/core/ink_engine/` (encode sanitization in `InkBinaryCodec`, baseline-anchored `RecognizedShape.adjustedTo` + `_sampleSegment` cap, accurate `ScribbleDetector` segment/polygon hit-testing, sentinel `Rect2D.empty`, `OklchHighlighterColor` finiteness guards, parent-held spanning items in `QuadTreeSpatialIndex`, lazy-sorted `PageInkDocument` with atomic `applyTransientErase`, reduced allocations in `HighlighterTipGeometry`, iterative `_rdp` in `PointDecimator`), keeping the 4 frozen pipeline files (`input_filter.dart`, `pressure_mapper.dart`, `stroke_smoother.dart`, `outline_builder.dart`) strictly untouched and preserving `INK1` v1–v4 compatibility.
+  - Added defensive `copy + delete` quarantine fallback in `PageStorageRecovery.moveToQuarantine` and stabilized Windows CI widget test polling loops with `Stopwatch(15s)`.
+- **Concurrent Sync Integrity, Library Folders, Backups, Updates & Theme Persistence (#54):**
+  - Eliminated concurrent sync remote payload corruption (`SHA-256 mismatch`) across Notebooks and Elements via optional, backwards-compatible content-addressed remote blob paths (`inkBlobPath`/`sidecarBlobPath`, `elements/<id>.<sha16>.*`), deferred obsolete remote deletes until conditional manifest commit (`If-Match`), and deterministic deferred conflict copies.
+  - Reconciled `remote.folderPath` in Case C notebook merges, enforced connection/receive/idle timeouts and byte caps across Google Drive HTTP/OAuth and chunked WebDAV uploads, moved local token clearance before remote revocation in `SyncSettingsDialog`, defended `sync.lock.json` against future/inverted clock skew, surfaced `SyncWarningKind.corruptSyncState` for corrupt `sync_tombstones.json`, wrapped `downloadWholeNotebook` in an atomic Drift transaction, completed `.inkpack` rollback for pre-existing directories and `<root>/elements`, and aligned `GoogleDriveFolderIndex.listFiles` with `DriveMatchingFile.compareWinner`.
+  - Made `softDeleteFolder`/`restoreFolder` recursive and cycle-safe with orphaned-parent reset to root, moved `LibraryTrashStore.watchTrashItems` to per-subscriber `Stream.multi`, made `folderBreadcrumbProvider` reactive to live folder renames, escaped SQL `LIKE` wildcards (`\`, `%`, `_`), and serialized `DatabaseBackupService` with safe abort on busy `wal_checkpoint` and single `PRAGMA quick_check`.
+  - Enforced strict SemVer validation and rejected `draft`/`prerelease` payloads in `UpdateCheckerService` (preserving manual-only policy), and added `_hasUserMutated`/`ref.mounted` guards plus serialized `AtomicFileIo` persistence in `ThemeModeNotifier`.
+
+### Changed
+- **Hardware Verification & Release Alignment (`v1.0.4`):** Updated the **Lenovo Idea Tab 11 (Android 16)** entry in `docs/DEVICE_MATRIX.md` for `v1.0.4` re-testing and aligned `README.md`, `ROADMAP.md`, `SECURITY.md`, `PRIVACY.md`, and Windows/F-Droid packaging metadata for the `v1.0.4` (`1.0.4+28`) patch release.
+
 ## [1.0.3] - 2026-12-30
 
 ### Fixed
@@ -473,7 +491,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v1.0.4...HEAD
+[1.0.4]: https://github.com/paoloojs/inknotes/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/paoloojs/inknotes/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/paoloojs/inknotes/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/paoloojs/inknotes/compare/v1.0.0...v1.0.1
