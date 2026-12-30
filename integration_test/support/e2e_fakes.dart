@@ -113,10 +113,59 @@ final class _FakePlatformFile extends PlatformFile {
 /// Deterministic [BinaryMessenger] driving [AndroidIntentService] over the real
 /// `StandardMethodCodec` for cold-launch (`getInitialIntent`) and warm-launch
 /// (`onNewIntent`) E2E tests on both Android emulators and desktop hosts.
+///
+/// Payload schema contract (aligned with `IncomingIntentParser.kt`):
+/// - `action`: short action name `"VIEW"`, `"SEND"`, or `"SEND_MULTIPLE"`
+/// - `files`: `List<Map<String, String>>` where each entry carries
+///   `path`, `mimeType`, and `displayName`
+/// - optional `errorCode`, `maxSizeMb`, and `oversizedFiles` when a size limit
+///   is exceeded
 final class FakeAndroidIntentBinaryMessenger extends BinaryMessenger {
-  FakeAndroidIntentBinaryMessenger({this.initialIntentPayload});
+  FakeAndroidIntentBinaryMessenger({this.initialIntentPayload}) {
+    if (initialIntentPayload != null) {
+      assertValidKotlinBridgePayload(initialIntentPayload!);
+    }
+  }
 
   static const StandardMethodCodec _codec = StandardMethodCodec();
+  static const Set<String> validBridgeActions = <String>{
+    'VIEW',
+    'SEND',
+    'SEND_MULTIPLE',
+  };
+
+  /// Verifies that [payload] matches the exact map schema emitted by
+  /// `IncomingIntentParser.kt` so E2E fakes cannot drift from the Kotlin bridge.
+  static void assertValidKotlinBridgePayload(Map<String, Object?> payload) {
+    final action = payload['action'];
+    if (action is! String || !validBridgeActions.contains(action)) {
+      throw ArgumentError.value(
+        action,
+        'payload.action',
+        'Expected short Kotlin bridge action in $validBridgeActions',
+      );
+    }
+    final files = payload['files'];
+    if (files is! List) {
+      throw ArgumentError.value(
+        files,
+        'payload.files',
+        'Expected a List of file maps matching IncomingIntentParser.kt',
+      );
+    }
+    for (final entry in files) {
+      if (entry is! Map ||
+          entry['path'] is! String ||
+          entry['mimeType'] is! String ||
+          entry['displayName'] is! String) {
+        throw ArgumentError.value(
+          entry,
+          'payload.files[]',
+          'Each file entry must contain string path, mimeType, and displayName',
+        );
+      }
+    }
+  }
 
   Map<String, Object?>? initialIntentPayload;
   MessageHandler? _handler;
@@ -158,6 +207,7 @@ final class FakeAndroidIntentBinaryMessenger extends BinaryMessenger {
 
   /// Delivers a warm-launch `onNewIntent` payload into [AndroidIntentService].
   Future<void> emitWarmIntent(Map<String, Object?> payload) async {
+    assertValidKotlinBridgePayload(payload);
     final handler = _handler;
     if (handler == null) {
       throw StateError(

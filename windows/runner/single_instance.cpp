@@ -13,8 +13,9 @@ namespace {
 
 constexpr wchar_t kFlutterWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 constexpr UINT kSendMessageTimeoutMs = 3000;
-constexpr int kFindWindowMaxAttempts = 10;
-constexpr DWORD kFindWindowRetryDelayMs = 50;
+constexpr ULONGLONG kFindWindowMaxWaitMs = 5000;
+constexpr DWORD kFindWindowInitialDelayMs = 25;
+constexpr DWORD kFindWindowMaxDelayMs = 200;
 
 BOOL CALLBACK EnumPrimaryWindowProc(HWND hwnd, LPARAM lparam) {
   if (::GetPropW(hwnd, kSingleInstanceWindowProp) == nullptr) {
@@ -34,14 +35,26 @@ BOOL CALLBACK EnumPrimaryWindowProc(HWND hwnd, LPARAM lparam) {
 }
 
 HWND FindPrimaryInstanceWindow() {
-  for (int attempt = 0; attempt < kFindWindowMaxAttempts; ++attempt) {
+  const ULONGLONG start = ::GetTickCount64();
+  DWORD delay_ms = kFindWindowInitialDelayMs;
+  while (true) {
     HWND target = nullptr;
     ::EnumWindows(EnumPrimaryWindowProc, reinterpret_cast<LPARAM>(&target));
     if (target != nullptr) {
       return target;
     }
-    if (attempt + 1 < kFindWindowMaxAttempts) {
-      ::Sleep(kFindWindowRetryDelayMs);
+    const ULONGLONG elapsed = ::GetTickCount64() - start;
+    if (elapsed >= kFindWindowMaxWaitMs) {
+      break;
+    }
+    const ULONGLONG remaining = kFindWindowMaxWaitMs - elapsed;
+    const DWORD sleep_ms =
+        remaining < delay_ms ? static_cast<DWORD>(remaining) : delay_ms;
+    ::Sleep(sleep_ms);
+    if (delay_ms < kFindWindowMaxDelayMs) {
+      const DWORD next_delay = delay_ms * 2;
+      delay_ms =
+          next_delay < kFindWindowMaxDelayMs ? next_delay : kFindWindowMaxDelayMs;
     }
   }
   return nullptr;
@@ -71,7 +84,6 @@ void RegisterPrimaryInstanceWindow(HWND hwnd) {
   if (hwnd == nullptr) return;
   ::SetPropW(hwnd, kSingleInstanceWindowProp,
              reinterpret_cast<HANDLE>(static_cast<uintptr_t>(1)));
-  ::ChangeWindowMessageFilterEx(hwnd, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
 }
 
 void UnregisterPrimaryInstanceWindow(HWND hwnd) {

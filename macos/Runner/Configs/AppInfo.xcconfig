@@ -8,7 +8,7 @@
 PRODUCT_NAME = InkNotes
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.personal.inknotes.inkNotes
+PRODUCT_BUNDLE_IDENTIFIER = io.github.paoloojs.inknotes
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 InkNotes Contributors. Licensed under MPL-2.0.

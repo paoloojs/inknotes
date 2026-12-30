@@ -74,9 +74,9 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Registry]
 ; Dedicated file association for portable InkNotes archives (.inkpack)
-Root: HKA; Subkey: "Software\Classes\.inkpack"; ValueType: string; ValueName: ""; ValueData: "InkNotes.InkPack"; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\.inkpack"; ValueType: string; ValueName: "Content Type"; ValueData: "application/x-inknotes-inkpack"; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\.inkpack\OpenWithProgids"; ValueType: string; ValueName: "InkNotes.InkPack"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.inkpack"; ValueType: string; ValueName: ""; ValueData: "InkNotes.InkPack"; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\.inkpack"; ValueType: string; ValueName: "Content Type"; ValueData: "application/x-inknotes-inkpack"; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\.inkpack\OpenWithProgids"; ValueType: string; ValueName: "InkNotes.InkPack"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Classes\InkNotes.InkPack"; ValueType: string; ValueName: ""; ValueData: "InkNotes Archive"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\InkNotes.InkPack\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\InkNotes.InkPack\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Flags: uninsdeletekey

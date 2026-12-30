@@ -179,13 +179,22 @@ Win32Window::MessageHandler(HWND hwnd,
                             WPARAM const wparam,
                             LPARAM const lparam) noexcept {
   switch (message) {
-    case WM_DESTROY:
-      window_handle_ = nullptr;
-      Destroy();
+    case WM_DESTROY: {
+      // Preserve window_handle_ during OnDestroy() so subclasses (e.g.,
+      // FlutterWindow) pass a valid HWND to UnregisterPrimaryInstanceWindow.
+      const HWND handle = window_handle_;
+      if (handle != nullptr) {
+        OnDestroy();
+        window_handle_ = nullptr;
+      }
+      if (g_active_window_count == 0) {
+        WindowClassRegistrar::GetInstance()->UnregisterWindowClass();
+      }
       if (quit_on_close_) {
         PostQuitMessage(0);
       }
       return 0;
+    }
 
     case WM_DPICHANGED: {
       auto newRectSize = reinterpret_cast<RECT*>(lparam);
@@ -222,11 +231,11 @@ Win32Window::MessageHandler(HWND hwnd,
 }
 
 void Win32Window::Destroy() {
-  OnDestroy();
-
-  if (window_handle_) {
-    DestroyWindow(window_handle_);
+  const HWND handle = window_handle_;
+  if (handle != nullptr) {
+    OnDestroy();
     window_handle_ = nullptr;
+    DestroyWindow(handle);
   }
   if (g_active_window_count == 0) {
     WindowClassRegistrar::GetInstance()->UnregisterWindowClass();

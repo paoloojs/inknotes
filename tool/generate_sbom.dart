@@ -210,6 +210,107 @@ List<LockPackage> parsePubspecLock(String content) {
   return packages;
 }
 
+/// Parsed dependency graph from `dart pub deps --json`.
+class PubDepsGraph {
+  const PubDepsGraph({
+    required this.rootDirectDependencies,
+    required this.packageDependencies,
+  });
+
+  final Set<String> rootDirectDependencies;
+  final Map<String, List<String>> packageDependencies;
+}
+
+/// Parses `dart pub deps --json` output into a deterministic [PubDepsGraph].
+PubDepsGraph parsePubDepsJson(String content) {
+  final decoded = jsonDecode(content);
+  if (decoded is! Map<String, Object?>) {
+    throw const FormatException(
+      'pub deps JSON: top-level value must be an object.',
+    );
+  }
+  final rootName = decoded['root'];
+  final rawPackages = decoded['packages'];
+  if (rawPackages is! List<Object?>) {
+    throw const FormatException('pub deps JSON: missing `packages` array.');
+  }
+
+  final directDeps = <String>{};
+  final packageDependencies = <String, List<String>>{};
+
+  for (final entry in rawPackages) {
+    if (entry is! Map<String, Object?>) continue;
+    final name = entry['name'];
+    if (name is! String || name.isEmpty) continue;
+    final deps = <String>[
+      if (entry['dependencies'] is List<Object?>)
+        for (final d in entry['dependencies']! as List<Object?>)
+          if (d is String && d.isNotEmpty) d,
+    ];
+    packageDependencies[name] = deps;
+
+    final isRoot = entry['kind'] == 'root' || name == rootName;
+    if (isRoot && entry['directDependencies'] is List<Object?>) {
+      for (final d in entry['directDependencies']! as List<Object?>) {
+        if (d is String && d.isNotEmpty) directDeps.add(d);
+      }
+    }
+  }
+
+  return PubDepsGraph(
+    rootDirectDependencies: Set<String>.unmodifiable(directDeps),
+    packageDependencies: packageDependencies,
+  );
+}
+
+/// Computes the set of packages reachable **only** from `dev_dependencies`
+/// (both direct dev packages and dev-only transitive dependencies).
+///
+/// When [graph] is provided (from `dart pub deps --json`), performs a
+/// deterministic BFS starting from runtime direct dependencies; any locked
+/// package not reachable from runtime roots is classified as dev-only.
+/// When [graph] is null, falls back deterministically to direct dev detection
+/// from `pubspec.yaml` / `pubspec.lock`.
+Set<String> resolveDevOnlyPackages({
+  required PubspecInfo pubspec,
+  required List<LockPackage> packages,
+  PubDepsGraph? graph,
+}) {
+  if (graph == null) {
+    return <String>{
+      for (final pkg in packages)
+        if (pkg.dependency == 'direct dev' ||
+            (pubspec.devDependencies.contains(pkg.name) &&
+                pkg.dependency != 'direct main'))
+          pkg.name,
+    };
+  }
+
+  final runtimeRoots = <String>{
+    ...graph.rootDirectDependencies,
+    for (final pkg in packages)
+      if (pkg.dependency == 'direct main') pkg.name,
+  };
+  final reachable = <String>{};
+  final queue = <String>[...runtimeRoots];
+  while (queue.isNotEmpty) {
+    final current = queue.removeLast();
+    if (!reachable.add(current)) continue;
+    final children = graph.packageDependencies[current];
+    if (children == null) continue;
+    for (final child in children) {
+      if (!reachable.contains(child)) {
+        queue.add(child);
+      }
+    }
+  }
+
+  return <String>{
+    for (final pkg in packages)
+      if (!reachable.contains(pkg.name)) pkg.name,
+  };
+}
+
 /// Builds a deterministic CycloneDX 1.5 SBOM object graph.
 Map<String, Object?> buildCycloneDxSbom({
   required PubspecInfo pubspec,
@@ -217,21 +318,27 @@ Map<String, Object?> buildCycloneDxSbom({
   String? versionOverride,
   String? timestamp,
   bool includeDev = true,
+  PubDepsGraph? pubDepsGraph,
+  Set<String>? devOnlyPackages,
 }) {
   final version = validateSbomVersion(versionOverride ?? pubspec.version);
   final validTs = timestamp != null ? validateUtcTimestamp(timestamp) : null;
   final rootRef = 'pkg:github/paoloojs/inknotes@$version';
   final sorted = List<LockPackage>.of(packages)
     ..sort((a, b) => a.name.compareTo(b.name));
+  final effectiveDevOnly =
+      devOnlyPackages ??
+      resolveDevOnlyPackages(
+        pubspec: pubspec,
+        packages: sorted,
+        graph: pubDepsGraph,
+      );
 
   final components = <Map<String, Object?>>[];
   final directRefs = <String>[];
 
   for (final pkg in sorted) {
-    final isDev =
-        pkg.dependency == 'direct dev' ||
-        (pubspec.devDependencies.contains(pkg.name) &&
-            pkg.dependency != 'direct main');
+    final isDev = effectiveDevOnly.contains(pkg.name);
     if (isDev && !includeDev) continue;
 
     final purl = _buildPurl(pkg);
@@ -319,6 +426,7 @@ int runGenerateSbom(List<String> args, {StringSink? out, StringSink? err}) {
   final errSink = err ?? stderr;
   final opts = <String, String>{};
   var includeDev = true;
+  var allowAutoPubDeps = true;
 
   for (var i = 0; i < args.length; i++) {
     final arg = args[i];
@@ -327,6 +435,8 @@ int runGenerateSbom(List<String> args, {StringSink? out, StringSink? err}) {
       return 0;
     } else if (arg == '--exclude-dev') {
       includeDev = false;
+    } else if (arg == '--no-pub-deps') {
+      allowAutoPubDeps = false;
     } else if (_valueOptions.contains(arg) && i + 1 < args.length) {
       opts[arg] = args[++i];
     } else {
@@ -347,6 +457,21 @@ int runGenerateSbom(List<String> args, {StringSink? out, StringSink? err}) {
       return 1;
     }
 
+    PubDepsGraph? pubDepsGraph;
+    final explicitDepsPath = opts['--pub-deps-json'];
+    if (explicitDepsPath != null) {
+      final depsFile = File(explicitDepsPath);
+      if (!depsFile.existsSync()) {
+        errSink.writeln(
+          'generate_sbom: pub deps JSON file not found at "$explicitDepsPath".',
+        );
+        return 1;
+      }
+      pubDepsGraph = parsePubDepsJson(depsFile.readAsStringSync());
+    } else if (allowAutoPubDeps) {
+      pubDepsGraph = _tryLoadPubDepsGraph(pubspecFile.parent);
+    }
+
     final pubspec = parsePubspecYaml(pubspecFile.readAsStringSync());
     final packages = parsePubspecLock(lockFile.readAsStringSync());
     final sbom = buildCycloneDxSbom(
@@ -355,6 +480,7 @@ int runGenerateSbom(List<String> args, {StringSink? out, StringSink? err}) {
       versionOverride: opts['--version'],
       timestamp: opts['--timestamp'],
       includeDev: includeDev,
+      pubDepsGraph: pubDepsGraph,
     );
     final resolvedVersion = validateSbomVersion(
       opts['--version'] ?? pubspec.version,
@@ -377,9 +503,32 @@ int runGenerateSbom(List<String> args, {StringSink? out, StringSink? err}) {
   }
 }
 
+PubDepsGraph? _tryLoadPubDepsGraph(Directory projectDir) {
+  final packageConfig = File(
+    '${projectDir.path}${Platform.pathSeparator}.dart_tool${Platform.pathSeparator}package_config.json',
+  );
+  if (!packageConfig.existsSync()) return null;
+  try {
+    final result = Process.runSync(
+      'dart',
+      const <String>['pub', 'deps', '--json'],
+      workingDirectory: projectDir.path,
+      runInShell: Platform.isWindows,
+    );
+    if (result.exitCode != 0) return null;
+    final rawOut = result.stdout;
+    if (rawOut is! String || rawOut.trim().isEmpty) return null;
+    return parsePubDepsJson(rawOut);
+  } on Object {
+    // Deterministic fallback to pubspec.yaml / pubspec.lock direct-dev detection.
+    return null;
+  }
+}
+
 const Set<String> _valueOptions = <String>{
   '--pubspec',
   '--lockfile',
+  '--pub-deps-json',
   '--output',
   '--version',
   '--timestamp',
@@ -424,23 +573,61 @@ int _leadingSpaces(String line) {
       : (trimmed.substring(0, idx).trim(), trimmed.substring(idx + 1).trim());
 }
 
+String _stripUnquotedInlineComment(String raw) {
+  var inSingle = false;
+  var inDouble = false;
+  for (var i = 0; i < raw.length; i++) {
+    final ch = raw.codeUnitAt(i);
+    if (inDouble) {
+      if (ch == 0x5C /* \ */ && i + 1 < raw.length) {
+        i++;
+        continue;
+      }
+      if (ch == 0x22 /* " */ ) inDouble = false;
+      continue;
+    }
+    if (inSingle) {
+      if (ch == 0x27 /* ' */ ) {
+        if (i + 1 < raw.length && raw.codeUnitAt(i + 1) == 0x27) {
+          i++;
+          continue;
+        }
+        inSingle = false;
+      }
+      continue;
+    }
+    if (ch == 0x22 /* " */ ) {
+      inDouble = true;
+    } else if (ch == 0x27 /* ' */ ) {
+      inSingle = true;
+    } else if (ch == 0x23 /* # */ &&
+        (i == 0 ||
+            raw.codeUnitAt(i - 1) == 0x20 ||
+            raw.codeUnitAt(i - 1) == 0x09)) {
+      return raw.substring(0, i);
+    }
+  }
+  return raw;
+}
+
 String _unquote(String raw) {
-  final t = raw.trim();
+  final t = _stripUnquotedInlineComment(raw).trim();
   if (t.length >= 2 &&
       ((t.startsWith('"') && t.endsWith('"')) ||
           (t.startsWith("'") && t.endsWith("'")))) {
     return t.substring(1, t.length - 1);
   }
-  final commentIdx = t.indexOf(' #');
-  return (commentIdx >= 0 ? t.substring(0, commentIdx) : t).trim();
+  return t;
 }
 
 const String _usage = '''
 Usage: dart run tool/generate_sbom.dart [options]
-  --pubspec <path>      Path to pubspec.yaml (default: pubspec.yaml)
-  --lockfile <path>     Path to pubspec.lock (default: pubspec.lock)
-  --output <path>       Output CycloneDX 1.5 JSON path
-  --version <semver>    Override application version (X.Y.Z[-pre])
-  --timestamp <iso-utc> Optional ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ)
-  --exclude-dev         Omit dev dependencies instead of marking scope=optional
-  -h, --help            Show this help message''';
+  --pubspec <path>        Path to pubspec.yaml (default: pubspec.yaml)
+  --lockfile <path>       Path to pubspec.lock (default: pubspec.lock)
+  --pub-deps-json <path>  Optional `dart pub deps --json` file for dev-only graph
+  --no-pub-deps           Skip automatic `dart pub deps --json` invocation
+  --output <path>         Output CycloneDX 1.5 JSON path
+  --version <semver>      Override application version (X.Y.Z[-pre])
+  --timestamp <iso-utc>   Optional ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ)
+  --exclude-dev           Omit dev-only dependencies instead of scope=optional
+  -h, --help              Show this help message''';

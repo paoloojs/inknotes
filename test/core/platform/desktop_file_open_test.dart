@@ -151,6 +151,54 @@ void main() {
         expect(results.single.path, p.normalize(pdfFile.path));
       },
     );
+
+    test('supports RFC 8089 file://localhost/... URIs on Windows, Linux, and macOS', () {
+      final existingFiles = <String>{
+        r'C:\Users\alice\lecture notes.pdf',
+        '/home/alice/lecture notes.pdf',
+        '/Users/alice/archive.inkpack',
+      };
+
+      final winParser = IncomingFilePathParser(
+        entityTypeResolver: (path) => existingFiles.contains(path)
+            ? FileSystemEntityType.file
+            : FileSystemEntityType.notFound,
+        isWindowsOverride: true,
+        logger: logger,
+      );
+      final winLocalhost = winParser.parseSingle(
+        'file://localhost/C:/Users/alice/lecture%20notes.pdf',
+      );
+      expect(winLocalhost, isNotNull);
+      expect(winLocalhost!.kind, IncomingDesktopFileKind.pdf);
+      expect(winLocalhost.path, r'C:\Users\alice\lecture notes.pdf');
+
+      final winUpperLocalhost = winParser.parseSingle(
+        'file://LOCALHOST/C:/Users/alice/lecture%20notes.pdf',
+      );
+      expect(winUpperLocalhost, isNotNull);
+      expect(winUpperLocalhost!.path, r'C:\Users\alice\lecture notes.pdf');
+
+      final posixParser = IncomingFilePathParser(
+        entityTypeResolver: (path) => existingFiles.contains(path)
+            ? FileSystemEntityType.file
+            : FileSystemEntityType.notFound,
+        isWindowsOverride: false,
+        logger: logger,
+      );
+      final linuxLocalhost = posixParser.parseSingle(
+        'file://localhost/home/alice/lecture%20notes.pdf',
+      );
+      expect(linuxLocalhost, isNotNull);
+      expect(linuxLocalhost!.path, '/home/alice/lecture notes.pdf');
+
+      final macLocalhost = posixParser.parseSingle(
+        'file://LOCALHOST/Users/alice/archive.inkpack',
+      );
+      expect(macLocalhost, isNotNull);
+      expect(macLocalhost!.kind, IncomingDesktopFileKind.inkpack);
+      expect(macLocalhost.path, '/Users/alice/archive.inkpack');
+    });
   });
 
   group('Group 2: DesktopFileOpenService (Cold-Start & Warm-Start)', () {
@@ -299,6 +347,49 @@ void main() {
       expect(service.isSupported, isFalse);
       expect(service.pendingFiles, isEmpty);
       expect(received, isEmpty);
+    });
+
+    test('startListening drains native cold-start buffered files via getPendingFiles and deduplicates', () async {
+      const channelName = 'inknotes/test_native_cold_buffer';
+      const channel = MethodChannel(channelName);
+      final pdf1 = File(p.join(tempDir.path, 'cold_1.pdf'))
+        ..writeAsBytesSync(<int>[0x25, 0x50, 0x44, 0x46]);
+      final pdf2 = File(p.join(tempDir.path, 'cold_2.pdf'))
+        ..writeAsBytesSync(<int>[0x25, 0x50, 0x44, 0x46]);
+
+      var getPendingCalls = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (MethodCall call) async {
+            if (call.method == kDesktopFileOpenGetPendingMethodName) {
+              getPendingCalls++;
+              return <String>[pdf1.path, pdf2.path];
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      final service = DesktopFileOpenService(
+        channel: channel,
+        isSupportedOverride: true,
+      );
+      addTearDown(service.dispose);
+
+      // Pre-seed pdf1 via CLI args; native getPendingFiles returns [pdf1, pdf2].
+      service.seedInitialArgs(<String>[pdf1.path]);
+      service.startListening();
+
+      final received = <IncomingDesktopFile>[];
+      service.attachHandler(received.add);
+      await service.flush();
+
+      expect(getPendingCalls, 1);
+      expect(received.map((f) => f.path).toList(), <String>[
+        p.normalize(pdf1.path),
+        p.normalize(pdf2.path),
+      ]);
     });
   });
 

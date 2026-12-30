@@ -17,7 +17,14 @@ internal class IncomingIntentParser(
     private val maxFileMb: Int,
     private val errorFileTooLarge: String,
     private val sdkInt: Int = Build.VERSION.SDK_INT,
+    private val maxFilesPerIntent: Int = MAX_FILES_PER_INTENT,
+    private val maxTotalIntentBytes: Long = MAX_TOTAL_INTENT_BYTES,
 ) {
+    companion object {
+        const val MAX_FILES_PER_INTENT = 50
+        const val MAX_TOTAL_INTENT_BYTES = 250L * 1024L * 1024L
+    }
+
     fun isSupportedAction(action: String?): Boolean {
         return action == Intent.ACTION_VIEW ||
             action == Intent.ACTION_SEND ||
@@ -40,14 +47,31 @@ internal class IncomingIntentParser(
                 else -> return null
             }
 
-        val uris = extractUris(intent)
-        if (uris.isEmpty()) return null
+        val rawUris = extractUris(intent)
+        if (rawUris.isEmpty()) return null
+
+        val uris =
+            if (intent.action == Intent.ACTION_SEND_MULTIPLE && rawUris.size > maxFilesPerIntent) {
+                rawUris.take(maxFilesPerIntent)
+            } else {
+                rawUris
+            }
 
         val resolvedFiles = mutableListOf<Map<String, String>>()
         val oversizedFiles = mutableListOf<String>()
+        var remainingBatchBytes = maxTotalIntentBytes
         for (uri in uris) {
-            when (val outcome = contentCopier.copyUriToCache(uri, intent.type)) {
-                is IncomingContentCopier.CopyOutcome.Copied -> resolvedFiles.add(outcome.file)
+            val outcome =
+                if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+                    contentCopier.copyUriToCache(uri, intent.type, remainingBatchBytes)
+                } else {
+                    contentCopier.copyUriToCache(uri, intent.type)
+                }
+            when (outcome) {
+                is IncomingContentCopier.CopyOutcome.Copied -> {
+                    resolvedFiles.add(outcome.file)
+                    remainingBatchBytes = (remainingBatchBytes - outcome.bytesCopied).coerceAtLeast(0L)
+                }
                 is IncomingContentCopier.CopyOutcome.TooLarge -> oversizedFiles.add(outcome.displayName)
                 IncomingContentCopier.CopyOutcome.Ignored -> Unit
             }

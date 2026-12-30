@@ -119,7 +119,10 @@ internal open class IncomingContentCopier(
     }
 
     sealed class CopyOutcome {
-        data class Copied(val file: Map<String, String>) : CopyOutcome()
+        data class Copied(
+            val file: Map<String, String>,
+            val bytesCopied: Long = 0L,
+        ) : CopyOutcome()
 
         data class TooLarge(val displayName: String) : CopyOutcome()
 
@@ -140,7 +143,14 @@ internal open class IncomingContentCopier(
         }
     }
 
-    open fun copyUriToCache(uri: Uri, intentMimeType: String?): CopyOutcome {
+    open fun copyUriToCache(uri: Uri, intentMimeType: String?): CopyOutcome =
+        copyUriToCache(uri, intentMimeType, maxFileBytes)
+
+    open fun copyUriToCache(
+        uri: Uri,
+        intentMimeType: String?,
+        maxBytesLimit: Long,
+    ): CopyOutcome {
         if (!isAllowedSourceUri(uri)) {
             return CopyOutcome.Ignored
         }
@@ -152,8 +162,12 @@ internal open class IncomingContentCopier(
         }
 
         val safeName = sanitizeFilename(rawDisplayName, mimeType)
+        val effectiveLimit = minOf(maxFileBytes, maxBytesLimit.coerceAtLeast(0L))
+        if (effectiveLimit <= 0L) {
+            return CopyOutcome.TooLarge(safeName)
+        }
         val declaredSize = queryDeclaredSize(uri)
-        if (declaredSize != null && declaredSize > maxFileBytes) {
+        if (declaredSize != null && declaredSize > effectiveLimit) {
             return CopyOutcome.TooLarge(safeName)
         }
 
@@ -183,6 +197,7 @@ internal open class IncomingContentCopier(
 
         var aborted = false
         var exceededLimit = false
+        var copiedBytes = 0L
         return try {
             val inputStream =
                 context.contentResolver.openInputStream(uri) ?: return CopyOutcome.Ignored
@@ -198,7 +213,7 @@ internal open class IncomingContentCopier(
                         val bytesRead = input.read(buffer)
                         if (bytesRead == -1) break
                         totalBytes += bytesRead
-                        if (totalBytes > maxFileBytes) {
+                        if (totalBytes > effectiveLimit) {
                             aborted = true
                             exceededLimit = true
                             break
@@ -207,6 +222,7 @@ internal open class IncomingContentCopier(
                     }
                     if (!aborted) {
                         output.flush()
+                        copiedBytes = totalBytes
                     }
                 }
             }
@@ -219,11 +235,13 @@ internal open class IncomingContentCopier(
                 }
             }
             CopyOutcome.Copied(
-                mapOf(
-                    "path" to outFile.absolutePath,
-                    "mimeType" to mimeType,
-                    "displayName" to safeName,
-                ),
+                file =
+                    mapOf(
+                        "path" to outFile.absolutePath,
+                        "mimeType" to mimeType,
+                        "displayName" to safeName,
+                    ),
+                bytesCopied = copiedBytes,
             )
         } catch (_: Exception) {
             runCatching { outFile.delete() }

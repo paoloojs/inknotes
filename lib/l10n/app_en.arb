@@ -1,634 +1,1622 @@
 {
   "@@locale": "en",
-
   "appTitle": "InkNotes",
-
+  "@appTitle": {
+    "description": "Title for app (app)."
+  },
   "commonCancel": "Cancel",
+  "@commonCancel": {
+    "description": "Localized common text for cancel."
+  },
   "commonCreate": "Create",
+  "@commonCreate": {
+    "description": "Localized common text for create."
+  },
   "commonSave": "Save",
+  "@commonSave": {
+    "description": "Localized common text for save."
+  },
   "commonClose": "Close",
+  "@commonClose": {
+    "description": "Localized common text for close."
+  },
   "commonDone": "Done",
+  "@commonDone": {
+    "description": "Localized common text for done."
+  },
   "commonApply": "Apply",
+  "@commonApply": {
+    "description": "Localized common text for apply."
+  },
   "commonDelete": "Delete",
+  "@commonDelete": {
+    "description": "Localized common text for delete."
+  },
   "commonRename": "Rename",
+  "@commonRename": {
+    "description": "Localized common text for rename."
+  },
   "commonMoveToTrash": "Move to Trash",
+  "@commonMoveToTrash": {
+    "description": "Localized common text for move to trash."
+  },
   "commonPdf": "PDF",
+  "@commonPdf": {
+    "description": "Localized common text for pdf."
+  },
   "commonWhiteboardBadge": "WHITEBOARD",
-
+  "@commonWhiteboardBadge": {
+    "description": "Localized common text for whiteboard badge."
+  },
   "templateBlank": "Blank",
+  "@templateBlank": {
+    "description": "Localized template text for blank."
+  },
   "templateLined": "Lined",
+  "@templateLined": {
+    "description": "Localized template text for lined."
+  },
   "templateLinedWide": "Wide Ruled",
+  "@templateLinedWide": {
+    "description": "Localized template text for lined wide."
+  },
   "templateGrid": "Grid",
+  "@templateGrid": {
+    "description": "Localized template text for grid."
+  },
   "templateGridSmall": "Fine Grid",
+  "@templateGridSmall": {
+    "description": "Localized template text for grid small."
+  },
   "templateDotted": "Dotted",
+  "@templateDotted": {
+    "description": "Localized template text for dotted."
+  },
   "templateHexagonal": "Hexagonal",
-
+  "@templateHexagonal": {
+    "description": "Localized template text for hexagonal."
+  },
   "backgroundWhite": "White",
+  "@backgroundWhite": {
+    "description": "Localized background text for white."
+  },
   "backgroundCream": "Cream",
+  "@backgroundCream": {
+    "description": "Localized background text for cream."
+  },
   "backgroundDark": "Dark",
-
+  "@backgroundDark": {
+    "description": "Localized background text for dark."
+  },
   "scrollVertical": "Vertical",
+  "@scrollVertical": {
+    "description": "Localized scroll text for vertical."
+  },
   "scrollHorizontal": "Horizontal",
-
+  "@scrollHorizontal": {
+    "description": "Localized scroll text for horizontal."
+  },
   "penBallpoint": "Ballpoint",
+  "@penBallpoint": {
+    "description": "Localized pen text for ballpoint."
+  },
   "penBallpointHint": "Uniform",
+  "@penBallpointHint": {
+    "description": "Hint text for ballpoint (pen)."
+  },
   "penFountain": "Fountain Pen",
+  "@penFountain": {
+    "description": "Localized pen text for fountain."
+  },
   "penFountainHint": "Elegant",
+  "@penFountainHint": {
+    "description": "Hint text for fountain (pen)."
+  },
   "penBrush": "Brush Pen",
+  "@penBrush": {
+    "description": "Localized pen text for brush."
+  },
   "penBrushHint": "Calligraphic",
+  "@penBrushHint": {
+    "description": "Hint text for brush (pen)."
+  },
   "penPencil": "Pencil",
+  "@penPencil": {
+    "description": "Localized pen text for pencil."
+  },
   "penPencilHint": "Graphite",
+  "@penPencilHint": {
+    "description": "Hint text for pencil (pen)."
+  },
   "penGeneric": "Pen",
-
+  "@penGeneric": {
+    "description": "Localized pen text for generic."
+  },
   "lineSolid": "Solid",
+  "@lineSolid": {
+    "description": "Localized line text for solid."
+  },
   "lineDashed": "Dashed",
+  "@lineDashed": {
+    "description": "Localized line text for dashed."
+  },
   "lineDotted": "Dotted",
-
+  "@lineDotted": {
+    "description": "Localized line text for dotted."
+  },
   "shapeSquare": "Square",
+  "@shapeSquare": {
+    "description": "Localized shape text for square."
+  },
   "shapeCircle": "Circle",
+  "@shapeCircle": {
+    "description": "Localized shape text for circle."
+  },
   "shapeTriangle": "Triangle",
+  "@shapeTriangle": {
+    "description": "Localized shape text for triangle."
+  },
   "shapeDiamond": "Diamond",
+  "@shapeDiamond": {
+    "description": "Localized shape text for diamond."
+  },
   "shapeArrow": "Arrow",
-
+  "@shapeArrow": {
+    "description": "Localized shape text for arrow."
+  },
   "sortModifiedDesc": "Date modified",
+  "@sortModifiedDesc": {
+    "description": "Localized sort text for modified desc."
+  },
   "sortNameAsc": "Name (A-Z)",
+  "@sortNameAsc": {
+    "description": "Localized sort text for name asc."
+  },
   "sortTypeAsc": "File type",
-
+  "@sortTypeAsc": {
+    "description": "Localized sort text for type asc."
+  },
   "librarySearchHint": "Search notebooks...",
+  "@librarySearchHint": {
+    "description": "Hint text for search (library)."
+  },
   "librarySettingsTooltip": "Settings",
+  "@librarySettingsTooltip": {
+    "description": "Tooltip for settings (library)."
+  },
   "libraryBackupsTooltip": "Local SQLite database backups",
+  "@libraryBackupsTooltip": {
+    "description": "Tooltip for backups (library)."
+  },
   "libraryLabel": "Library",
+  "@libraryLabel": {
+    "description": "Label for label (library)."
+  },
   "libraryTrash": "Trash",
+  "@libraryTrash": {
+    "description": "Localized library text for trash."
+  },
   "libraryTrashCount": "Trash ({count})",
   "@libraryTrashCount": {
+    "description": "Localized library text for trash count.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "libraryNewNotebook": "New notebook",
+  "@libraryNewNotebook": {
+    "description": "Localized library text for new notebook."
+  },
   "libraryNewFolder": "New folder",
+  "@libraryNewFolder": {
+    "description": "Localized library text for new folder."
+  },
   "libraryImportPdf": "Import PDF",
+  "@libraryImportPdf": {
+    "description": "Localized library text for import pdf."
+  },
   "libraryFilterAll": "All",
+  "@libraryFilterAll": {
+    "description": "Localized library text for filter all."
+  },
   "libraryFilterFavorites": "Favorites",
+  "@libraryFilterFavorites": {
+    "description": "Localized library text for filter favorites."
+  },
   "libraryFilterFavoritesCount": "Favorites ({count})",
   "@libraryFilterFavoritesCount": {
+    "description": "Localized library text for filter favorites count.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "librarySortTooltip": "Sort notebooks",
+  "@librarySortTooltip": {
+    "description": "Tooltip for sort (library)."
+  },
   "librarySortPrefix": "Sort: {label}",
   "@librarySortPrefix": {
+    "description": "Localized library text for sort prefix.",
     "placeholders": {
-      "label": {"type": "String"}
+      "label": {
+        "type": "String"
+      }
     }
   },
   "libraryFavoritesSearchResults": "Favorites · Search results",
+  "@libraryFavoritesSearchResults": {
+    "description": "Localized library text for favorites search results."
+  },
   "libraryFavoriteNotebooks": "Favorite notebooks",
+  "@libraryFavoriteNotebooks": {
+    "description": "Localized library text for favorite notebooks."
+  },
   "librarySearchResults": "Search results",
+  "@librarySearchResults": {
+    "description": "Localized library text for search results."
+  },
   "libraryAllNotebooks": "All notebooks",
+  "@libraryAllNotebooks": {
+    "description": "Localized library text for all notebooks."
+  },
   "libraryFoldersSection": "Folders",
+  "@libraryFoldersSection": {
+    "description": "Localized library text for folders section."
+  },
   "libraryFoldersLoadError": "Error loading folders: {error}",
   "@libraryFoldersLoadError": {
+    "description": "Status or feedback message for folders load error (library).",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "libraryNotebooksLoadError": "Error loading notebooks: {error}",
   "@libraryNotebooksLoadError": {
+    "description": "Status or feedback message for notebooks load error (library).",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "libraryEmptySearch": "No notebooks found for \"{query}\"",
   "@libraryEmptySearch": {
+    "description": "Localized library text for empty search.",
     "placeholders": {
-      "query": {"type": "String"}
+      "query": {
+        "type": "String"
+      }
     }
   },
   "libraryEmptyFavorites": "No favorite notebooks yet",
+  "@libraryEmptyFavorites": {
+    "description": "Localized library text for empty favorites."
+  },
   "libraryEmptyFolder": "No notebooks in this folder",
+  "@libraryEmptyFolder": {
+    "description": "Localized library text for empty folder."
+  },
   "libraryEmptyFavoritesHint": "Tap the star on any notebook to add it to Favorites.",
+  "@libraryEmptyFavoritesHint": {
+    "description": "Hint text for empty favorites (library)."
+  },
   "libraryEmptyFolderHint": "Create a new freehand notebook or import a PDF to annotate.",
+  "@libraryEmptyFolderHint": {
+    "description": "Hint text for empty folder (library)."
+  },
   "libraryShowAllNotebooks": "Show all notebooks",
+  "@libraryShowAllNotebooks": {
+    "description": "Localized library text for show all notebooks."
+  },
   "libraryCreateNotebookBtn": "Create notebook",
-
+  "@libraryCreateNotebookBtn": {
+    "description": "Localized library text for create notebook btn."
+  },
   "libraryNewFolderTitle": "New folder",
+  "@libraryNewFolderTitle": {
+    "description": "Title for new folder (library)."
+  },
   "libraryNewFolderLabel": "Folder name",
+  "@libraryNewFolderLabel": {
+    "description": "Label for new folder label (library)."
+  },
   "libraryNewFolderHint": "e.g. University, Projects...",
+  "@libraryNewFolderHint": {
+    "description": "Hint text for new folder (library)."
+  },
   "libraryRenameFolderTitle": "Rename folder",
+  "@libraryRenameFolderTitle": {
+    "description": "Title for rename folder (library)."
+  },
   "libraryRenameFolderLabel": "Name",
+  "@libraryRenameFolderLabel": {
+    "description": "Label for rename folder label (library)."
+  },
   "libraryRenameNotebookTitle": "Rename notebook",
+  "@libraryRenameNotebookTitle": {
+    "description": "Title for rename notebook (library)."
+  },
   "libraryRenameNotebookLabel": "Title",
+  "@libraryRenameNotebookLabel": {
+    "description": "Label for rename notebook label (library)."
+  },
   "libraryImportPdfDialogTitle": "Import PDF as new notebook",
+  "@libraryImportPdfDialogTitle": {
+    "description": "Title for import pdf dialog (library)."
+  },
   "libraryPdfPathReadError": "Unable to read the selected PDF path.",
+  "@libraryPdfPathReadError": {
+    "description": "Status or feedback message for pdf path read error (library)."
+  },
   "libraryPdfImportedMessage": "PDF imported into notebook \"{title}\".",
   "@libraryPdfImportedMessage": {
+    "description": "Status or feedback message for pdf imported message (library).",
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "libraryPdfImportError": "PDF import error: {error}",
   "@libraryPdfImportError": {
+    "description": "Status or feedback message for pdf import error (library).",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "libraryNotebookMovedMessage": "\"{title}\" moved to {destination}.",
   "@libraryNotebookMovedMessage": {
+    "description": "Status or feedback message for notebook moved message (library).",
     "placeholders": {
-      "title": {"type": "String"},
-      "destination": {"type": "String"}
+      "title": {
+        "type": "String"
+      },
+      "destination": {
+        "type": "String"
+      }
     }
   },
   "libraryFolderTrashedMessage": "Folder \"{name}\" moved to Trash.",
   "@libraryFolderTrashedMessage": {
+    "description": "Status or feedback message for folder trashed message (library).",
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "libraryNotebookTrashedMessage": "\"{title}\" moved to Trash.",
   "@libraryNotebookTrashedMessage": {
+    "description": "Status or feedback message for notebook trashed message (library).",
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "libraryNoPagesToExport": "This notebook has no pages to export.",
+  "@libraryNoPagesToExport": {
+    "description": "Localized library text for no pages to export."
+  },
   "libraryExportPdfDialogTitle": "Export vector PDF",
+  "@libraryExportPdfDialogTitle": {
+    "description": "Title for export pdf dialog (library)."
+  },
   "libraryPdfExportedMessage": "PDF exported to: {path}",
   "@libraryPdfExportedMessage": {
+    "description": "Status or feedback message for pdf exported message (library).",
     "placeholders": {
-      "path": {"type": "String"}
+      "path": {
+        "type": "String"
+      }
     }
   },
   "libraryPdfExportError": "PDF export error: {error}",
   "@libraryPdfExportError": {
+    "description": "Status or feedback message for pdf export error (library).",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "libraryBackupCreatedMessage": "Local backup created successfully.",
-
+  "@libraryBackupCreatedMessage": {
+    "description": "Status or feedback message for backup created message (library)."
+  },
   "notebookCardMoveTo": "Move to...",
+  "@notebookCardMoveTo": {
+    "description": "Localized notebook text for card move to."
+  },
   "notebookCardExportPdf": "Export PDF",
+  "@notebookCardExportPdf": {
+    "description": "Localized notebook text for card export pdf."
+  },
   "notebookCardAddFavorite": "Add to Favorites",
+  "@notebookCardAddFavorite": {
+    "description": "Localized notebook text for card add favorite."
+  },
   "notebookCardRemoveFavorite": "Remove from Favorites",
+  "@notebookCardRemoveFavorite": {
+    "description": "Localized notebook text for card remove favorite."
+  },
   "notebookCardOptionsTooltip": "Notebook options",
-
+  "@notebookCardOptionsTooltip": {
+    "description": "Tooltip for card options (notebook)."
+  },
   "createNotebookTitle": "New notebook",
+  "@createNotebookTitle": {
+    "description": "Title for notebook (create)."
+  },
   "createNotebookDefaultTitle": "New notebook",
+  "@createNotebookDefaultTitle": {
+    "description": "Title for notebook default (create)."
+  },
   "createNotebookTitleLabel": "Notebook title",
+  "@createNotebookTitleLabel": {
+    "description": "Label for notebook title label (create)."
+  },
   "createNotebookTitleHint": "e.g. Calculus, Meeting Notes...",
+  "@createNotebookTitleHint": {
+    "description": "Hint text for notebook title (create)."
+  },
   "createNotebookCoverColor": "Cover color",
+  "@createNotebookCoverColor": {
+    "description": "Localized create text for notebook cover color."
+  },
   "createNotebookDefaultBackground": "Default paper background",
+  "@createNotebookDefaultBackground": {
+    "description": "Localized create text for notebook default background."
+  },
   "createNotebookDefaultTemplate": "Default paper template",
-
+  "@createNotebookDefaultTemplate": {
+    "description": "Localized create text for notebook default template."
+  },
   "moveNotebookTitle": "Move notebook",
+  "@moveNotebookTitle": {
+    "description": "Title for notebook (move)."
+  },
   "moveNotebookSubtitle": "Choose destination for \"{title}\":",
   "@moveNotebookSubtitle": {
+    "description": "Title for notebook sub (move).",
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "moveNotebookRootTitle": "Main Library (No folder)",
+  "@moveNotebookRootTitle": {
+    "description": "Title for notebook root (move)."
+  },
   "moveNotebookRootLabel": "Main Library",
+  "@moveNotebookRootLabel": {
+    "description": "Label for notebook root label (move)."
+  },
   "moveNotebookNoFoldersHint": "No active folders. Create a folder from the Library to organize your notebooks.",
+  "@moveNotebookNoFoldersHint": {
+    "description": "Hint text for notebook no folders (move)."
+  },
   "moveNotebookCurrentBadge": "Current",
-
+  "@moveNotebookCurrentBadge": {
+    "description": "Localized move text for notebook current badge."
+  },
   "exportPdfTitle": "Export vector PDF",
+  "@exportPdfTitle": {
+    "description": "Title for pdf (export)."
+  },
   "exportPdfNotebookSummary": "{count, plural, =1{Notebook: \"{title}\" (1 page)} other{Notebook: \"{title}\" ({count} pages)}}",
   "@exportPdfNotebookSummary": {
+    "description": "Localized export text for pdf notebook summary.",
     "placeholders": {
-      "title": {"type": "String"},
-      "count": {"type": "int"}
+      "title": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
     }
   },
   "exportPdfIncludeTemplate": "Include paper template",
+  "@exportPdfIncludeTemplate": {
+    "description": "Localized export text for pdf include template."
+  },
   "exportPdfIncludeTemplateSub": "Exports lines, grid, dots, or hexagonal pattern as vector graphics",
+  "@exportPdfIncludeTemplateSub": {
+    "description": "Localized export text for pdf include template sub."
+  },
   "exportPdfIncludeBackground": "Include paper background color",
+  "@exportPdfIncludeBackground": {
+    "description": "Localized export text for pdf include background."
+  },
   "exportPdfIncludeBackgroundSub": "Preserves cream or dark background (disable for white paper printing)",
+  "@exportPdfIncludeBackgroundSub": {
+    "description": "Localized export text for pdf include background sub."
+  },
   "exportPdfChooseDestination": "Choose destination...",
-
+  "@exportPdfChooseDestination": {
+    "description": "Localized export text for pdf choose destination."
+  },
   "trashEmptyTitle": "Trash is empty",
+  "@trashEmptyTitle": {
+    "description": "Title for empty (trash)."
+  },
   "trashEmptySubtitle": "Deleted folders, notebooks, and pages will appear here for recovery.",
+  "@trashEmptySubtitle": {
+    "description": "Title for empty sub (trash)."
+  },
   "trashItemCount": "{count, plural, =1{(1 item)} other{({count} items)}}",
   "@trashItemCount": {
+    "description": "Localized trash text for item count.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "trashEmptyButton": "Empty Trash",
+  "@trashEmptyButton": {
+    "description": "Label for empty button (trash)."
+  },
   "trashEmptyConfirmTitle": "Empty Trash",
+  "@trashEmptyConfirmTitle": {
+    "description": "Title for empty confirm (trash)."
+  },
   "trashEmptyConfirmBody": "All items in Trash and their .ink/PDF files will be permanently deleted.",
+  "@trashEmptyConfirmBody": {
+    "description": "Localized trash text for empty confirm body."
+  },
   "trashEmptyConfirmAction": "Empty",
+  "@trashEmptyConfirmAction": {
+    "description": "Localized trash text for empty confirm action."
+  },
   "trashEmptiedMessage": "Trash emptied.",
+  "@trashEmptiedMessage": {
+    "description": "Status or feedback message for emptied message (trash)."
+  },
   "trashDeletedOn": "{subtitle} · Deleted on {date}",
   "@trashDeletedOn": {
+    "description": "Localized trash text for deleted on.",
     "placeholders": {
-      "subtitle": {"type": "String"},
-      "date": {"type": "String"}
+      "subtitle": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
     }
   },
   "trashRestore": "Restore",
+  "@trashRestore": {
+    "description": "Localized trash text for restore."
+  },
   "trashRestoredMessage": "\"{title}\" restored.",
   "@trashRestoredMessage": {
+    "description": "Status or feedback message for restored message (trash).",
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "trashDeleteForeverTooltip": "Delete permanently",
+  "@trashDeleteForeverTooltip": {
+    "description": "Tooltip for delete forever (trash)."
+  },
   "trashDeletedForeverMessage": "\"{title}\" permanently deleted.",
   "@trashDeletedForeverMessage": {
+    "description": "Status or feedback message for deleted forever message (trash).",
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "trashLoadError": "Trash error: {error}",
   "@trashLoadError": {
+    "description": "Status or feedback message for load error (trash).",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "trashKindFolder": "Folder",
+  "@trashKindFolder": {
+    "description": "Localized trash text for kind folder."
+  },
   "trashKindNotebook": "Notebook",
+  "@trashKindNotebook": {
+    "description": "Localized trash text for kind notebook."
+  },
   "trashKindPdfNotebook": "PDF Notebook",
+  "@trashKindPdfNotebook": {
+    "description": "Localized trash text for kind pdf notebook."
+  },
   "trashPageTitle": "Page {pageNumber}",
   "@trashPageTitle": {
+    "description": "Title for page (trash).",
     "placeholders": {
-      "pageNumber": {"type": "int"}
+      "pageNumber": {
+        "type": "int"
+      }
     }
   },
   "trashPageFromNotebook": "From \"{notebookTitle}\"",
   "@trashPageFromNotebook": {
+    "description": "Localized trash text for page from notebook.",
     "placeholders": {
-      "notebookTitle": {"type": "String"}
+      "notebookTitle": {
+        "type": "String"
+      }
     }
   },
-
   "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Title for settings (settings)."
+  },
   "settingsThemeSection": "App theme",
+  "@settingsThemeSection": {
+    "description": "Localized settings text for theme section."
+  },
   "settingsThemeHint": "Paper surface remains configurable independently for each page.",
+  "@settingsThemeHint": {
+    "description": "Hint text for theme (settings)."
+  },
   "settingsThemeDark": "Dark (Default)",
+  "@settingsThemeDark": {
+    "description": "Localized settings text for theme dark."
+  },
   "settingsThemeDarkSub": "Comfortable dark interface for long sessions",
+  "@settingsThemeDarkSub": {
+    "description": "Localized settings text for theme dark sub."
+  },
   "settingsThemeLight": "Light",
+  "@settingsThemeLight": {
+    "description": "Localized settings text for theme light."
+  },
   "settingsThemeLightSub": "High-contrast light interface",
+  "@settingsThemeLightSub": {
+    "description": "Localized settings text for theme light sub."
+  },
   "settingsThemeSystem": "System",
+  "@settingsThemeSystem": {
+    "description": "Localized settings text for theme system."
+  },
   "settingsThemeSystemSub": "Automatically follows device theme",
+  "@settingsThemeSystemSub": {
+    "description": "Localized settings text for theme system sub."
+  },
   "settingsLanguageSection": "Language",
+  "@settingsLanguageSection": {
+    "description": "Localized settings text for language section."
+  },
   "settingsLanguageHint": "Choose the interface language (saved automatically).",
+  "@settingsLanguageHint": {
+    "description": "Hint text for language (settings)."
+  },
   "settingsLanguageSystem": "System",
+  "@settingsLanguageSystem": {
+    "description": "Localized settings text for language system."
+  },
   "settingsLanguageEnglish": "English",
+  "@settingsLanguageEnglish": {
+    "description": "Localized settings text for language english."
+  },
   "settingsLanguageItalian": "Italiano",
+  "@settingsLanguageItalian": {
+    "description": "Localized settings text for language italian."
+  },
   "settingsBackupsTitle": "Local SQLite backups",
+  "@settingsBackupsTitle": {
+    "description": "Title for backups (settings)."
+  },
   "settingsBackupsSub": "View automatic snapshots or create a manual backup",
-
+  "@settingsBackupsSub": {
+    "description": "Localized settings text for backups sub."
+  },
   "backupsDialogTitle": "Local SQLite backups",
+  "@backupsDialogTitle": {
+    "description": "Title for dialog (backups)."
+  },
   "backupsAutoInfo": "Automatic backups active every {hours}h (keeping last {maxBackups} snapshots).",
   "@backupsAutoInfo": {
+    "description": "Localized backups text for auto info.",
     "placeholders": {
-      "hours": {"type": "int"},
-      "maxBackups": {"type": "int"}
+      "hours": {
+        "type": "int"
+      },
+      "maxBackups": {
+        "type": "int"
+      }
     }
   },
   "backupsEmpty": "No backups available yet.",
+  "@backupsEmpty": {
+    "description": "Localized backups text for empty."
+  },
   "backupsNowButton": "Backup now",
-
+  "@backupsNowButton": {
+    "description": "Label for now button (backups)."
+  },
   "editorLoadingNotebook": "Loading notebook...",
+  "@editorLoadingNotebook": {
+    "description": "Localized editor text for loading notebook."
+  },
   "editorInsertImageDialogTitle": "Insert image onto page",
+  "@editorInsertImageDialogTitle": {
+    "description": "Title for insert image dialog (editor)."
+  },
   "editorImagePathReadError": "Unable to read the selected image path.",
+  "@editorImagePathReadError": {
+    "description": "Status or feedback message for image path read error (editor)."
+  },
   "editorImageInsertedMessage": "Image inserted onto page.",
+  "@editorImageInsertedMessage": {
+    "description": "Status or feedback message for image inserted message (editor)."
+  },
   "editorImageInsertError": "Error inserting image: {error}",
   "@editorImageInsertError": {
+    "description": "Status or feedback message for image insert error (editor).",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "editorEditPageTemplateTitle": "Paper template — Page {pageNumber}",
   "@editorEditPageTemplateTitle": {
+    "description": "Title for edit page template (editor).",
     "placeholders": {
-      "pageNumber": {"type": "int"}
+      "pageNumber": {
+        "type": "int"
+      }
     }
   },
   "editorPageBackgroundLabel": "Paper background",
+  "@editorPageBackgroundLabel": {
+    "description": "Label for page background label (editor)."
+  },
   "editorPaperRulingLabel": "Paper ruling template",
+  "@editorPaperRulingLabel": {
+    "description": "Label for paper ruling label (editor)."
+  },
   "editorSinglePageExportTitle": "{title} - Page {pageNumber}",
   "@editorSinglePageExportTitle": {
+    "description": "Title for single page export (editor).",
     "placeholders": {
-      "title": {"type": "String"},
-      "pageNumber": {"type": "int"}
+      "title": {
+        "type": "String"
+      },
+      "pageNumber": {
+        "type": "int"
+      }
     }
   },
   "editorExportSinglePageDialogTitle": "Export page {pageNumber} as PDF",
   "@editorExportSinglePageDialogTitle": {
+    "description": "Title for export single page dialog (editor).",
     "placeholders": {
-      "pageNumber": {"type": "int"}
+      "pageNumber": {
+        "type": "int"
+      }
     }
   },
   "editorPageExportedMessage": "Page {pageNumber} exported to: {path}",
   "@editorPageExportedMessage": {
+    "description": "Status or feedback message for page exported message (editor).",
     "placeholders": {
-      "pageNumber": {"type": "int"},
-      "path": {"type": "String"}
+      "pageNumber": {
+        "type": "int"
+      },
+      "path": {
+        "type": "String"
+      }
     }
   },
   "editorPageExportError": "Error exporting PDF page: {error}",
   "@editorPageExportError": {
+    "description": "Status or feedback message for page export error (editor).",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "editorImportPdfDialogTitle": "Import PDF into notebook",
+  "@editorImportPdfDialogTitle": {
+    "description": "Title for import pdf dialog (editor)."
+  },
   "editorPdfPagesImportedMessage": "{count, plural, =1{Imported 1 PDF page into notebook.} other{Imported {count} PDF pages into notebook.}}",
   "@editorPdfPagesImportedMessage": {
+    "description": "Status or feedback message for pdf pages imported message (editor).",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "editorPdfNoPagesMessage": "The selected PDF contains no pages.",
+  "@editorPdfNoPagesMessage": {
+    "description": "Status or feedback message for pdf no pages message (editor)."
+  },
   "editorPdfImportError": "Error importing PDF: {error}",
   "@editorPdfImportError": {
+    "description": "Status or feedback message for pdf import error (editor).",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "editorVectorPdfExportedMessage": "Vector PDF exported to: {path}",
   "@editorVectorPdfExportedMessage": {
+    "description": "Status or feedback message for vector pdf exported message (editor).",
     "placeholders": {
-      "path": {"type": "String"}
+      "path": {
+        "type": "String"
+      }
     }
   },
   "editorVectorPdfExportError": "Error exporting PDF: {error}",
   "@editorVectorPdfExportError": {
+    "description": "Status or feedback message for vector pdf export error (editor).",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
-
   "toolbarBackToLibrary": "Back to Library",
+  "@toolbarBackToLibrary": {
+    "description": "Localized toolbar text for back to library."
+  },
   "toolbarPageThumbnails": "Page thumbnails",
+  "@toolbarPageThumbnails": {
+    "description": "Localized toolbar text for page thumbnails."
+  },
   "toolbarPreviousPage": "Previous page (PageUp)",
+  "@toolbarPreviousPage": {
+    "description": "Localized toolbar text for previous page."
+  },
   "toolbarNextPage": "Next page (PageDown)",
+  "@toolbarNextPage": {
+    "description": "Localized toolbar text for next page."
+  },
   "toolbarNewPage": "New page",
+  "@toolbarNewPage": {
+    "description": "Localized toolbar text for new page."
+  },
   "toolbarImportPdfBackground": "Import PDF as page backgrounds",
+  "@toolbarImportPdfBackground": {
+    "description": "Localized toolbar text for import pdf background."
+  },
   "toolbarExportVectorPdf": "Export vector PDF",
+  "@toolbarExportVectorPdf": {
+    "description": "Localized toolbar text for export vector pdf."
+  },
   "toolbarUndo": "Undo current page (Ctrl+Z)",
+  "@toolbarUndo": {
+    "description": "Localized toolbar text for undo."
+  },
   "toolbarRedo": "Redo current page (Ctrl+Y)",
+  "@toolbarRedo": {
+    "description": "Localized toolbar text for redo."
+  },
   "toolbarPenTooltip": "Pen ({penName}) — click to configure type, pressure & stabilization",
   "@toolbarPenTooltip": {
+    "description": "Tooltip for pen (toolbar).",
     "placeholders": {
-      "penName": {"type": "String"}
+      "penName": {
+        "type": "String"
+      }
     }
   },
   "toolbarHighlighter": "Highlighter",
+  "@toolbarHighlighter": {
+    "description": "Localized toolbar text for highlighter."
+  },
   "toolbarEraser": "Eraser",
+  "@toolbarEraser": {
+    "description": "Localized toolbar text for eraser."
+  },
   "toolbarEraserTooltip": "Eraser ({modeName}) — tap again to configure mode, size & options",
   "@toolbarEraserTooltip": {
+    "description": "Tooltip for eraser (toolbar).",
     "placeholders": {
-      "modeName": {"type": "String"}
+      "modeName": {
+        "type": "String"
+      }
     }
   },
   "toolbarLasso": "Lasso",
+  "@toolbarLasso": {
+    "description": "Localized toolbar text for lasso."
+  },
   "toolbarLassoTooltip": "Lasso ({modeName}) — tap again to configure mode & filters",
   "@toolbarLassoTooltip": {
+    "description": "Tooltip for lasso (toolbar).",
     "placeholders": {
-      "modeName": {"type": "String"}
+      "modeName": {
+        "type": "String"
+      }
     }
   },
   "toolbarShapes": "Shapes",
+  "@toolbarShapes": {
+    "description": "Localized toolbar text for shapes."
+  },
   "toolbarShapesTooltip": "Preset shapes ({shapeName})",
   "@toolbarShapesTooltip": {
+    "description": "Tooltip for shapes (toolbar).",
     "placeholders": {
-      "shapeName": {"type": "String"}
+      "shapeName": {
+        "type": "String"
+      }
     }
   },
   "toolbarLaser": "Laser",
+  "@toolbarLaser": {
+    "description": "Localized toolbar text for laser."
+  },
   "toolbarText": "Text",
+  "@toolbarText": {
+    "description": "Localized toolbar text for text."
+  },
   "toolbarPhoto": "Photo",
+  "@toolbarPhoto": {
+    "description": "Localized toolbar text for photo."
+  },
   "toolbarStickyNote": "Sticky",
+  "@toolbarStickyNote": {
+    "description": "Localized toolbar text for sticky note."
+  },
   "toolbarDeleteSelection": "Delete ({count})",
   "@toolbarDeleteSelection": {
+    "description": "Localized toolbar text for delete selection.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "toolbarAdaptiveInkTooltip": "Adaptive ink (black on light paper, white on dark paper)",
+  "@toolbarAdaptiveInkTooltip": {
+    "description": "Tooltip for adaptive ink (toolbar)."
+  },
   "toolbarPalmRejectOnTooltip": "Palm Rejection ON: touch pans/zooms, only stylus/mouse draws",
+  "@toolbarPalmRejectOnTooltip": {
+    "description": "Tooltip for palm reject on (toolbar)."
+  },
   "toolbarPalmRejectOffTooltip": "Palm Rejection OFF: touch also draws (2 fingers to pan/zoom)",
+  "@toolbarPalmRejectOffTooltip": {
+    "description": "Tooltip for palm reject off (toolbar)."
+  },
   "toolbarPalmRejectOnLabel": "Palm Reject ON",
+  "@toolbarPalmRejectOnLabel": {
+    "description": "Label for palm reject on label (toolbar)."
+  },
   "toolbarPalmRejectOffLabel": "Touch Draws",
+  "@toolbarPalmRejectOffLabel": {
+    "description": "Label for palm reject off label (toolbar)."
+  },
   "toolbarTuningTooltip": "Page, eraser & highlighter settings",
+  "@toolbarTuningTooltip": {
+    "description": "Tooltip for tuning (toolbar)."
+  },
   "toolbarFitPageTooltip": "Fit page to screen",
+  "@toolbarFitPageTooltip": {
+    "description": "Tooltip for fit page (toolbar)."
+  },
   "toolbarDiagnosticsTooltip": "Show/hide input diagnostics",
+  "@toolbarDiagnosticsTooltip": {
+    "description": "Tooltip for diagnostics (toolbar)."
+  },
   "toolbarClearPageTooltip": "Clear strokes on current page (Ctrl+Z)",
-
+  "@toolbarClearPageTooltip": {
+    "description": "Tooltip for clear page (toolbar)."
+  },
   "pageMenuTooltip": "Current page actions",
+  "@pageMenuTooltip": {
+    "description": "Tooltip for menu (page)."
+  },
   "pageMenuTileTooltip": "Page {pageNumber} actions",
   "@pageMenuTileTooltip": {
+    "description": "Tooltip for menu tile (page).",
     "placeholders": {
-      "pageNumber": {"type": "int"}
+      "pageNumber": {
+        "type": "int"
+      }
     }
   },
   "pageMenuAddBefore": "Add page before",
+  "@pageMenuAddBefore": {
+    "description": "Localized page text for menu add before."
+  },
   "pageMenuAddAfter": "Add page after",
+  "@pageMenuAddAfter": {
+    "description": "Localized page text for menu add after."
+  },
   "pageMenuDuplicate": "Duplicate page",
+  "@pageMenuDuplicate": {
+    "description": "Localized page text for menu duplicate."
+  },
   "pageMenuRotate90": "Rotate page (90°)",
+  "@pageMenuRotate90": {
+    "description": "Localized page text for menu rotate90."
+  },
   "pageMenuAddBookmark": "Add bookmark",
+  "@pageMenuAddBookmark": {
+    "description": "Localized page text for menu add bookmark."
+  },
   "pageMenuRemoveBookmark": "Remove bookmark",
+  "@pageMenuRemoveBookmark": {
+    "description": "Localized page text for menu remove bookmark."
+  },
   "pageMenuEditTemplate": "Edit paper template",
+  "@pageMenuEditTemplate": {
+    "description": "Localized page text for menu edit template."
+  },
   "pageMenuExportSinglePdf": "Export page as PDF",
+  "@pageMenuExportSinglePdf": {
+    "description": "Localized page text for menu export single pdf."
+  },
   "pageMenuScrollDirection": "Scroll: {direction}",
   "@pageMenuScrollDirection": {
+    "description": "Localized page text for menu scroll direction.",
     "placeholders": {
-      "direction": {"type": "String"}
+      "direction": {
+        "type": "String"
+      }
     }
   },
   "pageMenuDelete": "Delete page",
+  "@pageMenuDelete": {
+    "description": "Localized page text for menu delete."
+  },
   "pageTemplateQuickTooltip": "Current page background template",
-
+  "@pageTemplateQuickTooltip": {
+    "description": "Tooltip for template quick (page)."
+  },
   "penPopoverThickness": "Thickness",
+  "@penPopoverThickness": {
+    "description": "Localized pen text for popover thickness."
+  },
   "penPopoverPressureSensitivity": "Pressure sensitivity",
+  "@penPopoverPressureSensitivity": {
+    "description": "Localized pen text for popover pressure sensitivity."
+  },
   "penPopoverStabilization": "Stroke stabilization",
+  "@penPopoverStabilization": {
+    "description": "Localized pen text for popover stabilization."
+  },
   "penPopoverLineType": "Line:",
+  "@penPopoverLineType": {
+    "description": "Localized pen text for popover line type."
+  },
   "penPopoverScribbleTitle": "Scribble to erase",
+  "@penPopoverScribbleTitle": {
+    "description": "Title for popover scribble (pen)."
+  },
   "penPopoverScribbleSub": "Scribble back and forth over strokes to erase them",
+  "@penPopoverScribbleSub": {
+    "description": "Localized pen text for popover scribble sub."
+  },
   "penPopoverScribbleShapesTitle": "Erase shapes & highlighters",
+  "@penPopoverScribbleShapesTitle": {
+    "description": "Title for popover scribble shapes (pen)."
+  },
   "penPopoverScribbleShapesSub": "Also erases preset shapes and highlighter strokes",
+  "@penPopoverScribbleShapesSub": {
+    "description": "Localized pen text for popover scribble shapes sub."
+  },
   "penPopoverHoldToShapeTitle": "Draw and hold",
+  "@penPopoverHoldToShapeTitle": {
+    "description": "Title for popover hold to shape (pen)."
+  },
   "penPopoverHoldToShapeSub": "Hold tip still ~450ms to snap lines, circles & polygons",
-
+  "@penPopoverHoldToShapeSub": {
+    "description": "Localized pen text for popover hold to shape sub."
+  },
   "shapePopoverHeader": "Preset shapes — drag on page to insert",
+  "@shapePopoverHeader": {
+    "description": "Localized shape text for popover header."
+  },
   "shapePopoverBorderColorAuto": "Border color (Auto):",
+  "@shapePopoverBorderColorAuto": {
+    "description": "Localized shape text for popover border color auto."
+  },
   "shapePopoverBorderColor": "Border color:",
+  "@shapePopoverBorderColor": {
+    "description": "Localized shape text for popover border color."
+  },
   "shapePopoverAutoTooltip": "Auto (black on light paper, white on dark paper)",
+  "@shapePopoverAutoTooltip": {
+    "description": "Tooltip for popover auto (shape)."
+  },
   "shapePopoverWhiteTooltip": "White",
+  "@shapePopoverWhiteTooltip": {
+    "description": "Tooltip for popover white (shape)."
+  },
   "shapePopoverBorderWidth": "Border width",
-
+  "@shapePopoverBorderWidth": {
+    "description": "Localized shape text for popover border width."
+  },
   "eraserModePrecision": "Precision",
+  "@eraserModePrecision": {
+    "description": "Localized eraser text for mode precision."
+  },
   "eraserModePrecisionHint": "Partial stroke",
+  "@eraserModePrecisionHint": {
+    "description": "Hint text for mode precision (eraser)."
+  },
   "eraserModeWholeStroke": "Standard",
+  "@eraserModeWholeStroke": {
+    "description": "Localized eraser text for mode whole stroke."
+  },
   "eraserModeWholeStrokeHint": "Whole stroke",
+  "@eraserModeWholeStrokeHint": {
+    "description": "Hint text for mode whole stroke (eraser)."
+  },
   "eraserPopoverSize": "Eraser size",
+  "@eraserPopoverSize": {
+    "description": "Localized eraser text for popover size."
+  },
   "eraserSizeSmall": "S",
+  "@eraserSizeSmall": {
+    "description": "Localized eraser text for size small."
+  },
   "eraserSizeMedium": "M",
+  "@eraserSizeMedium": {
+    "description": "Localized eraser text for size medium."
+  },
   "eraserSizeLarge": "L",
+  "@eraserSizeLarge": {
+    "description": "Localized eraser text for size large."
+  },
   "eraserPopoverHighlightersTitle": "Erase highlighters only",
+  "@eraserPopoverHighlightersTitle": {
+    "description": "Title for popover highlighters (eraser)."
+  },
   "eraserPopoverHighlightersSub": "Keep pen ink untouched while erasing highlights",
+  "@eraserPopoverHighlightersSub": {
+    "description": "Localized eraser text for popover highlighters sub."
+  },
   "eraserPopoverAutoDeselectTitle": "Auto-deselect",
+  "@eraserPopoverAutoDeselectTitle": {
+    "description": "Title for popover auto deselect (eraser)."
+  },
   "eraserPopoverAutoDeselectSub": "Return to previous writing tool after erasing",
+  "@eraserPopoverAutoDeselectSub": {
+    "description": "Localized eraser text for popover auto deselect sub."
+  },
   "eraserPopoverClearPage": "Clear page",
+  "@eraserPopoverClearPage": {
+    "description": "Localized eraser text for popover clear page."
+  },
   "eraserPopoverClearPageHint": "Undoable (Ctrl+Z)",
-
+  "@eraserPopoverClearPageHint": {
+    "description": "Hint text for popover clear page (eraser)."
+  },
   "lassoModeFreehand": "Freehand",
+  "@lassoModeFreehand": {
+    "description": "Localized lasso text for mode freehand."
+  },
   "lassoModeFreehandHint": "Draw loop",
+  "@lassoModeFreehandHint": {
+    "description": "Hint text for mode freehand (lasso)."
+  },
   "lassoModeRectangular": "Rectangle",
+  "@lassoModeRectangular": {
+    "description": "Localized lasso text for mode rectangular."
+  },
   "lassoModeRectangularHint": "Drag box",
+  "@lassoModeRectangularHint": {
+    "description": "Hint text for mode rectangular (lasso)."
+  },
   "lassoPopoverFiltersTitle": "Include in selection",
+  "@lassoPopoverFiltersTitle": {
+    "description": "Title for popover filters (lasso)."
+  },
   "lassoFilterInk": "Ink",
+  "@lassoFilterInk": {
+    "description": "Localized lasso text for filter ink."
+  },
   "lassoFilterShapes": "Shapes",
+  "@lassoFilterShapes": {
+    "description": "Localized lasso text for filter shapes."
+  },
   "lassoFilterText": "Text",
+  "@lassoFilterText": {
+    "description": "Localized lasso text for filter text."
+  },
   "lassoFilterImages": "Images",
+  "@lassoFilterImages": {
+    "description": "Localized lasso text for filter images."
+  },
   "lassoFilterStickyNotes": "Sticky Notes",
+  "@lassoFilterStickyNotes": {
+    "description": "Localized lasso text for filter sticky notes."
+  },
   "lassoFullSelectionTitle": "Full selection only",
+  "@lassoFullSelectionTitle": {
+    "description": "Title for full selection (lasso)."
+  },
   "lassoFullSelectionSub": "Select only items completely enclosed inside the lasso",
+  "@lassoFullSelectionSub": {
+    "description": "Localized lasso text for full selection sub."
+  },
   "lassoTapHint": "Tip: tap directly on any stroke or object to select it.",
+  "@lassoTapHint": {
+    "description": "Hint text for tap (lasso)."
+  },
   "lassoActionDuplicate": "Duplicate",
+  "@lassoActionDuplicate": {
+    "description": "Localized lasso text for action duplicate."
+  },
   "lassoActionRecolor": "Recolor",
+  "@lassoActionRecolor": {
+    "description": "Localized lasso text for action recolor."
+  },
   "lassoActionLock": "Lock",
+  "@lassoActionLock": {
+    "description": "Localized lasso text for action lock."
+  },
   "lassoActionUnlock": "Unlock",
+  "@lassoActionUnlock": {
+    "description": "Localized lasso text for action unlock."
+  },
   "lassoActionScreenshot": "Screenshot",
+  "@lassoActionScreenshot": {
+    "description": "Localized lasso text for action screenshot."
+  },
   "lassoActionCut": "Cut",
+  "@lassoActionCut": {
+    "description": "Localized lasso text for action cut."
+  },
   "lassoActionCopy": "Copy",
+  "@lassoActionCopy": {
+    "description": "Localized lasso text for action copy."
+  },
   "lassoActionPaste": "Paste",
+  "@lassoActionPaste": {
+    "description": "Localized lasso text for action paste."
+  },
   "lassoActionDelete": "Delete",
+  "@lassoActionDelete": {
+    "description": "Localized lasso text for action delete."
+  },
   "lassoScreenshotDialogTitle": "Save Lasso screenshot (PNG)",
+  "@lassoScreenshotDialogTitle": {
+    "description": "Title for screenshot dialog (lasso)."
+  },
   "lassoScreenshotSavedMessage": "Screenshot saved to: {path}",
   "@lassoScreenshotSavedMessage": {
+    "description": "Status or feedback message for screenshot saved message (lasso).",
     "placeholders": {
-      "path": {"type": "String"}
+      "path": {
+        "type": "String"
+      }
     }
   },
   "lassoScreenshotErrorMessage": "Screenshot error: {error}",
   "@lassoScreenshotErrorMessage": {
+    "description": "Status or feedback message for screenshot error message (lasso).",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "lassoCopiedMessage": "Selection copied to clipboard.",
+  "@lassoCopiedMessage": {
+    "description": "Status or feedback message for copied message (lasso)."
+  },
   "lassoCutMessage": "Selection cut to clipboard.",
+  "@lassoCutMessage": {
+    "description": "Status or feedback message for cut message (lasso)."
+  },
   "lassoLockedBadgeTooltip": "Locked object (unlock to edit)",
-
+  "@lassoLockedBadgeTooltip": {
+    "description": "Tooltip for locked badge (lasso)."
+  },
   "tuningEraserRadius": "Eraser radius",
+  "@tuningEraserRadius": {
+    "description": "Localized tuning text for eraser radius."
+  },
   "tuningEraseHighlightersOnly": "Erase highlighters only",
+  "@tuningEraseHighlightersOnly": {
+    "description": "Localized tuning text for erase highlighters only."
+  },
   "tuningHighlighterWidth": "Highlighter thickness",
+  "@tuningHighlighterWidth": {
+    "description": "Localized tuning text for highlighter width."
+  },
   "tuningCurveSmoothing": "Curve smoothing (Catmull-Rom)",
+  "@tuningCurveSmoothing": {
+    "description": "Localized tuning text for curve smoothing."
+  },
   "tuningSimulatePressure": "Simulate pressure from speed (mouse/tablet fallback)",
+  "@tuningSimulatePressure": {
+    "description": "Localized tuning text for simulate pressure."
+  },
   "tuningPaperBackground": "Paper background:",
+  "@tuningPaperBackground": {
+    "description": "Localized tuning text for paper background."
+  },
   "tuningTemplate": "Template:",
-
+  "@tuningTemplate": {
+    "description": "Localized tuning text for template."
+  },
   "thumbnailsPageCount": "{count, plural, =1{1 page} other{{count} pages}}",
   "@thumbnailsPageCount": {
+    "description": "Localized thumbnails text for page count.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "thumbnailsCloseTooltip": "Close pages panel",
+  "@thumbnailsCloseTooltip": {
+    "description": "Tooltip for close (thumbnails)."
+  },
   "thumbnailsFilterAll": "All",
+  "@thumbnailsFilterAll": {
+    "description": "Localized thumbnails text for filter all."
+  },
   "thumbnailsFilterBookmarks": "Bookmarks ({count})",
   "@thumbnailsFilterBookmarks": {
+    "description": "Localized thumbnails text for filter bookmarks.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "thumbnailsAddPageBtn": "Page",
+  "@thumbnailsAddPageBtn": {
+    "description": "Localized thumbnails text for add page btn."
+  },
   "thumbnailsNoBookmarks": "No bookmarked pages.\nUse the \"...\" menu on a page to add one.",
-
+  "@thumbnailsNoBookmarks": {
+    "description": "Localized thumbnails text for no bookmarks."
+  },
   "zoomOutTooltip": "Zoom out",
+  "@zoomOutTooltip": {
+    "description": "Tooltip for out (zoom)."
+  },
   "zoomResetInPlaceTooltip": "Reset zoom to 100% in place",
+  "@zoomResetInPlaceTooltip": {
+    "description": "Tooltip for reset in place (zoom)."
+  },
   "zoomInTooltip": "Zoom in",
+  "@zoomInTooltip": {
+    "description": "Tooltip for in (zoom)."
+  },
   "zoomFitPageTooltip": "Fit and center page",
+  "@zoomFitPageTooltip": {
+    "description": "Tooltip for fit page (zoom)."
+  },
   "zoomLockTooltip": "Lock zoom scale (2-finger drag pans without zooming)",
+  "@zoomLockTooltip": {
+    "description": "Tooltip for lock (zoom)."
+  },
   "zoomUnlockTooltip": "Zoom locked — tap to unlock",
-
+  "@zoomUnlockTooltip": {
+    "description": "Tooltip for unlock (zoom)."
+  },
   "toolbarPenSlotTooltip": "Pen slot {slot}: {pen} (key {slot})",
   "@toolbarPenSlotTooltip": {
+    "description": "Tooltip for pen slot (toolbar).",
     "placeholders": {
-      "slot": {"type": "int"},
-      "pen": {"type": "String"}
+      "slot": {
+        "type": "int"
+      },
+      "pen": {
+        "type": "String"
+      }
     }
   },
   "toolbarReadOnlyLabel": "Read-Only",
+  "@toolbarReadOnlyLabel": {
+    "description": "Label for read only label (toolbar)."
+  },
   "toolbarReadOnlyOnTooltip": "Read-Only mode active — tap to resume editing",
+  "@toolbarReadOnlyOnTooltip": {
+    "description": "Tooltip for read only on (toolbar)."
+  },
   "toolbarReadOnlyOffTooltip": "Read-Only mode (safe scroll & zoom without accidental marks)",
+  "@toolbarReadOnlyOffTooltip": {
+    "description": "Tooltip for read only off (toolbar)."
+  },
   "toolbarKeepScreenOnTitle": "Keep screen on",
+  "@toolbarKeepScreenOnTitle": {
+    "description": "Title for keep screen on (toolbar)."
+  },
   "toolbarKeepScreenOnTooltip": "Prevent screen sleep while studying",
+  "@toolbarKeepScreenOnTooltip": {
+    "description": "Tooltip for keep screen on (toolbar)."
+  },
   "saveStatusSaving": "Saving…",
+  "@saveStatusSaving": {
+    "description": "Localized save text for status saving."
+  },
   "saveStatusSaved": "Saved",
+  "@saveStatusSaved": {
+    "description": "Localized save text for status saved."
+  },
   "backToPageLabel": "Back to page",
+  "@backToPageLabel": {
+    "description": "Label for to page label (back)."
+  },
   "backToPageTooltip": "Re-center the active page",
-
+  "@backToPageTooltip": {
+    "description": "Tooltip for to page (back)."
+  },
   "diagPage": "Page {current}/{total}",
   "@diagPage": {
+    "description": "Localized diag text for page.",
     "placeholders": {
-      "current": {"type": "int"},
-      "total": {"type": "int"}
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "diagInput": "Input: {kind}",
   "@diagInput": {
+    "description": "Localized diag text for input.",
     "placeholders": {
-      "kind": {"type": "String"}
+      "kind": {
+        "type": "String"
+      }
     }
   },
   "diagInputStylus": "Stylus",
+  "@diagInputStylus": {
+    "description": "Localized diag text for input stylus."
+  },
   "diagInputStylusEraser": "Stylus (Eraser)",
+  "@diagInputStylusEraser": {
+    "description": "Localized diag text for input stylus eraser."
+  },
   "diagInputTouch": "Touch",
+  "@diagInputTouch": {
+    "description": "Localized diag text for input touch."
+  },
   "diagInputMouse": "Mouse",
+  "@diagInputMouse": {
+    "description": "Localized diag text for input mouse."
+  },
   "diagInputTrackpad": "Trackpad",
+  "@diagInputTrackpad": {
+    "description": "Localized diag text for input trackpad."
+  },
   "diagPressure": "Pressure ({tag}): {value}",
   "@diagPressure": {
+    "description": "Localized diag text for pressure.",
     "placeholders": {
-      "tag": {"type": "String"},
-      "value": {"type": "String"}
+      "tag": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
     }
   },
   "diagStrokes": "Strokes: {count}",
   "@diagStrokes": {
+    "description": "Localized diag text for strokes.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "diagPoints": "Pts: {raw}→{committed}",
   "@diagPoints": {
+    "description": "Localized diag text for points.",
     "placeholders": {
-      "raw": {"type": "int"},
-      "committed": {"type": "int"}
+      "raw": {
+        "type": "int"
+      },
+      "committed": {
+        "type": "int"
+      }
     }
   },
   "diagRejectedTouches": "Ignored touch: {count}",
   "@diagRejectedTouches": {
+    "description": "Localized diag text for rejected touches.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
-
   "objectTextPlaceholder": "Text...",
+  "@objectTextPlaceholder": {
+    "description": "Localized object text for text placeholder."
+  },
   "objectTextHint": "Type text...",
+  "@objectTextHint": {
+    "description": "Hint text for text (object)."
+  },
   "objectStickyHint": "Quick note...",
+  "@objectStickyHint": {
+    "description": "Hint text for sticky (object)."
+  },
   "objectFontDecrease": "Decrease font size",
+  "@objectFontDecrease": {
+    "description": "Localized object text for font decrease."
+  },
   "objectFontIncrease": "Increase font size",
+  "@objectFontIncrease": {
+    "description": "Localized object text for font increase."
+  },
   "objectBold": "Bold",
+  "@objectBold": {
+    "description": "Localized object text for bold."
+  },
   "objectItalic": "Italic",
+  "@objectItalic": {
+    "description": "Localized object text for italic."
+  },
   "objectAlignLeft": "Align left",
+  "@objectAlignLeft": {
+    "description": "Localized object text for align left."
+  },
   "objectAlignCenter": "Align center",
+  "@objectAlignCenter": {
+    "description": "Localized object text for align center."
+  },
   "objectAlignRight": "Align right",
+  "@objectAlignRight": {
+    "description": "Localized object text for align right."
+  },
   "objectFontMinus": "Font -",
+  "@objectFontMinus": {
+    "description": "Localized object text for font minus."
+  },
   "objectFontPlus": "Font +",
+  "@objectFontPlus": {
+    "description": "Localized object text for font plus."
+  },
   "objectAutoAdaptive": "Auto (adaptive to paper)",
+  "@objectAutoAdaptive": {
+    "description": "Localized object text for auto adaptive."
+  },
   "objectBorderThinner": "Thinner border",
+  "@objectBorderThinner": {
+    "description": "Localized object text for border thinner."
+  },
   "objectBorderThicker": "Thicker border",
+  "@objectBorderThicker": {
+    "description": "Localized object text for border thicker."
+  },
   "objectLock": "Lock object",
+  "@objectLock": {
+    "description": "Localized object text for lock."
+  },
   "objectUnlock": "Unlock object",
+  "@objectUnlock": {
+    "description": "Localized object text for unlock."
+  },
   "objectDelete": "Delete object",
+  "@objectDelete": {
+    "description": "Localized object text for delete."
+  },
   "objectBringToFront": "Bring to front",
   "@objectBringToFront": {
     "description": "Tooltip for bringing a selected page object in front of overlapping objects"
@@ -641,487 +1629,1316 @@
   "@objectTextColor": {
     "description": "Tooltip for opening the text color picker on a selected text box"
   },
-
   "sidebarTabThumbnails": "Pages",
+  "@sidebarTabThumbnails": {
+    "description": "Localized sidebar text for tab thumbnails."
+  },
   "sidebarTabOutline": "Outline",
+  "@sidebarTabOutline": {
+    "description": "Localized sidebar text for tab outline."
+  },
   "sidebarTabBookmarks": "Bookmarks",
+  "@sidebarTabBookmarks": {
+    "description": "Localized sidebar text for tab bookmarks."
+  },
   "sidebarReorderTooltip": "Drag to reorder page",
+  "@sidebarReorderTooltip": {
+    "description": "Tooltip for reorder (sidebar)."
+  },
   "outlineSectionManual": "Manual outline",
+  "@outlineSectionManual": {
+    "description": "Localized outline text for section manual."
+  },
   "outlineSectionPdf": "PDF table of contents",
+  "@outlineSectionPdf": {
+    "description": "Localized outline text for section pdf."
+  },
   "outlineSetCurrentHeadingBtn": "Edit page {page} heading",
   "@outlineSetCurrentHeadingBtn": {
+    "description": "Localized outline text for set current heading btn.",
     "placeholders": {
-      "page": {"type": "int"}
+      "page": {
+        "type": "int"
+      }
     }
   },
   "outlineAddCurrentHeadingBtn": "Add heading for page {page}",
   "@outlineAddCurrentHeadingBtn": {
+    "description": "Localized outline text for add current heading btn.",
     "placeholders": {
-      "page": {"type": "int"}
+      "page": {
+        "type": "int"
+      }
     }
   },
   "outlineEmptyState": "No outline headings or PDF bookmarks yet.\nAdd a heading to any page to build a quick table of contents.",
+  "@outlineEmptyState": {
+    "description": "Localized outline text for empty state."
+  },
   "outlineDialogTitle": "Page {page} outline heading",
   "@outlineDialogTitle": {
+    "description": "Title for dialog (outline).",
     "placeholders": {
-      "page": {"type": "int"}
+      "page": {
+        "type": "int"
+      }
     }
   },
   "outlineDialogHint": "e.g. Chapter 2 — Thermodynamics",
+  "@outlineDialogHint": {
+    "description": "Hint text for dialog (outline)."
+  },
   "outlineRemoveBtn": "Remove",
+  "@outlineRemoveBtn": {
+    "description": "Localized outline text for remove btn."
+  },
   "pageMenuEditOutlineTitle": "Set outline heading…",
+  "@pageMenuEditOutlineTitle": {
+    "description": "Title for menu edit outline (page)."
+  },
   "pageMenuGoToPage": "Go to page… (Ctrl+G)",
-
+  "@pageMenuGoToPage": {
+    "description": "Localized page text for menu go to page."
+  },
   "jumpToPageTitle": "Go to page",
+  "@jumpToPageTitle": {
+    "description": "Title for to page (jump)."
+  },
   "jumpToPageLabel": "Page number (1–{total})",
   "@jumpToPageLabel": {
+    "description": "Label for to page label (jump).",
     "placeholders": {
-      "total": {"type": "int"}
+      "total": {
+        "type": "int"
+      }
     }
   },
   "jumpToPageInvalidError": "Enter a page number between 1 and {total}",
   "@jumpToPageInvalidError": {
+    "description": "Status or feedback message for to page invalid error (jump).",
     "placeholders": {
-      "total": {"type": "int"}
+      "total": {
+        "type": "int"
+      }
     }
   },
   "jumpToPageConfirm": "Go",
+  "@jumpToPageConfirm": {
+    "description": "Localized jump text for to page confirm."
+  },
   "toolbarGoToPageTooltip": "Go to page… (Ctrl+G)",
-
+  "@toolbarGoToPageTooltip": {
+    "description": "Tooltip for go to page (toolbar)."
+  },
   "toolbarSearchTooltip": "Search in notebook (Ctrl+F)",
+  "@toolbarSearchTooltip": {
+    "description": "Tooltip for search (toolbar)."
+  },
   "searchNotebookHint": "Search titles, text, notes, PDF…",
+  "@searchNotebookHint": {
+    "description": "Hint text for notebook (search)."
+  },
   "searchResultsCount": "{current} / {total}",
   "@searchResultsCount": {
+    "description": "Localized search text for results count.",
     "placeholders": {
-      "current": {"type": "int"},
-      "total": {"type": "int"}
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "searchNoResults": "No matches found",
+  "@searchNoResults": {
+    "description": "Localized search text for no results."
+  },
   "searchPreviousTooltip": "Previous match",
+  "@searchPreviousTooltip": {
+    "description": "Tooltip for previous (search)."
+  },
   "searchNextTooltip": "Next match",
+  "@searchNextTooltip": {
+    "description": "Tooltip for next (search)."
+  },
   "searchCloseTooltip": "Close search (Esc)",
+  "@searchCloseTooltip": {
+    "description": "Tooltip for close (search)."
+  },
   "searchMatchKindOutline": "Outline",
+  "@searchMatchKindOutline": {
+    "description": "Localized search text for match kind outline."
+  },
   "searchMatchKindText": "Text",
+  "@searchMatchKindText": {
+    "description": "Localized search text for match kind text."
+  },
   "searchMatchKindSticky": "Note",
+  "@searchMatchKindSticky": {
+    "description": "Localized search text for match kind sticky."
+  },
   "searchMatchKindPdf": "PDF",
+  "@searchMatchKindPdf": {
+    "description": "Localized search text for match kind pdf."
+  },
   "searchPageBadge": "p. {page}",
   "@searchPageBadge": {
+    "description": "Localized search text for page badge.",
     "placeholders": {
-      "page": {"type": "int"}
+      "page": {
+        "type": "int"
+      }
     }
   },
-
   "pdfReadingFilterLabel": "PDF reading filter",
+  "@pdfReadingFilterLabel": {
+    "description": "Label for reading filter label (pdf)."
+  },
   "pdfReadingFilterHint": "Screen-only — PDF exports remain original",
+  "@pdfReadingFilterHint": {
+    "description": "Hint text for reading filter (pdf)."
+  },
   "pdfFilterOriginal": "Original",
+  "@pdfFilterOriginal": {
+    "description": "Localized pdf text for filter original."
+  },
   "pdfFilterNight": "Night",
+  "@pdfFilterNight": {
+    "description": "Localized pdf text for filter night."
+  },
   "pdfFilterSepia": "Sepia",
-
+  "@pdfFilterSepia": {
+    "description": "Localized pdf text for filter sepia."
+  },
   "stickyColorYellow": "Yellow",
+  "@stickyColorYellow": {
+    "description": "Localized sticky text for color yellow."
+  },
   "stickyColorBlue": "Sky blue",
+  "@stickyColorBlue": {
+    "description": "Localized sticky text for color blue."
+  },
   "stickyColorPink": "Pink",
-
+  "@stickyColorPink": {
+    "description": "Localized sticky text for color pink."
+  },
   "penSlotTitle": "Pen {slot}",
   "@penSlotTitle": {
+    "description": "Title for slot (pen).",
     "placeholders": {
-      "slot": {"type": "int"}
+      "slot": {
+        "type": "int"
+      }
     }
   },
   "penPopoverHoldStraightLine": "Hold for straight line",
+  "@penPopoverHoldStraightLine": {
+    "description": "Localized pen text for popover hold straight line."
+  },
   "penPopoverHoldStraightLineTooltip": "Hold the stylus still at the end of a stroke to snap into a straight line or geometric shape",
+  "@penPopoverHoldStraightLineTooltip": {
+    "description": "Tooltip for popover hold straight line (pen)."
+  },
   "penPopoverStabilizationTooltip": "Smooths hand tremor while drawing (0% = zero-lag raw response)",
+  "@penPopoverStabilizationTooltip": {
+    "description": "Tooltip for popover stabilization (pen)."
+  },
   "penPopoverColorLabel": "Color",
+  "@penPopoverColorLabel": {
+    "description": "Label for popover color label (pen)."
+  },
   "penPopoverAddCustomColorTooltip": "Add custom color",
+  "@penPopoverAddCustomColorTooltip": {
+    "description": "Tooltip for popover add custom color (pen)."
+  },
   "penPopoverColorWheelTooltip": "Custom color picker",
+  "@penPopoverColorWheelTooltip": {
+    "description": "Tooltip for popover color wheel (pen)."
+  },
   "penPopoverRemoveCustomColorHint": "Long-press to remove",
+  "@penPopoverRemoveCustomColorHint": {
+    "description": "Hint text for popover remove custom color (pen)."
+  },
   "penPopoverDecreaseTooltip": "Decrease",
+  "@penPopoverDecreaseTooltip": {
+    "description": "Tooltip for popover decrease (pen)."
+  },
   "penPopoverIncreaseTooltip": "Increase",
-
+  "@penPopoverIncreaseTooltip": {
+    "description": "Tooltip for popover increase (pen)."
+  },
   "highlighterPopoverTitle": "Highlighter",
+  "@highlighterPopoverTitle": {
+    "description": "Title for popover (highlighter)."
+  },
   "highlighterPreviewSample": "Highlight your notes",
+  "@highlighterPreviewSample": {
+    "description": "Localized highlighter text for preview sample."
+  },
   "toolbarHighlighterTooltip": "Highlighter — tap again for options",
-
+  "@toolbarHighlighterTooltip": {
+    "description": "Tooltip for highlighter (toolbar)."
+  },
   "colorPickerTitle": "Custom Color",
+  "@colorPickerTitle": {
+    "description": "Title for picker (color)."
+  },
   "colorPickerHexLabel": "Hex",
+  "@colorPickerHexLabel": {
+    "description": "Label for picker hex label (color)."
+  },
   "colorPickerSaveToPalette": "Save & Apply",
+  "@colorPickerSaveToPalette": {
+    "description": "Localized color text for picker save to palette."
+  },
   "colorPickerApply": "Apply",
-
+  "@colorPickerApply": {
+    "description": "Localized color text for picker apply."
+  },
   "shapeLine": "Line",
+  "@shapeLine": {
+    "description": "Localized shape text for line."
+  },
   "shapeParabola": "Parabola",
+  "@shapeParabola": {
+    "description": "Localized shape text for parabola."
+  },
   "shapeRoundedRect": "Rounded Rect",
+  "@shapeRoundedRect": {
+    "description": "Localized shape text for rounded rect."
+  },
   "shapeRightTriangle": "Right Triangle",
+  "@shapeRightTriangle": {
+    "description": "Localized shape text for right triangle."
+  },
   "shapePentagon": "Pentagon",
+  "@shapePentagon": {
+    "description": "Localized shape text for pentagon."
+  },
   "shapeHexagon": "Hexagon",
+  "@shapeHexagon": {
+    "description": "Localized shape text for hexagon."
+  },
   "shapeCartesianAxes": "Axes (L)",
+  "@shapeCartesianAxes": {
+    "description": "Localized shape text for cartesian axes."
+  },
   "shapeCuboid": "Cuboid",
+  "@shapeCuboid": {
+    "description": "Localized shape text for cuboid."
+  },
   "shapeSquarePyramid": "Square Pyramid",
+  "@shapeSquarePyramid": {
+    "description": "Localized shape text for square pyramid."
+  },
   "shapeTriangularPrism": "Triangular Prism",
+  "@shapeTriangularPrism": {
+    "description": "Localized shape text for triangular prism."
+  },
   "shapeSphere": "Sphere",
+  "@shapeSphere": {
+    "description": "Localized shape text for sphere."
+  },
   "shapeCone": "Cone",
+  "@shapeCone": {
+    "description": "Localized shape text for cone."
+  },
   "shapeCylinder": "Cylinder",
+  "@shapeCylinder": {
+    "description": "Localized shape text for cylinder."
+  },
   "shapeHollowCylinder": "Hollow Cylinder",
+  "@shapeHollowCylinder": {
+    "description": "Localized shape text for hollow cylinder."
+  },
   "shapeParaboloid": "Paraboloid",
+  "@shapeParaboloid": {
+    "description": "Localized shape text for paraboloid."
+  },
   "shapeFrustum": "Frustum",
-
+  "@shapeFrustum": {
+    "description": "Localized shape text for frustum."
+  },
   "shapePage2D": "2D Shapes",
+  "@shapePage2D": {
+    "description": "Localized shape text for page2 d."
+  },
   "shapePage3D": "3D STEM",
+  "@shapePage3D": {
+    "description": "Localized shape text for page3 d."
+  },
   "shapePopoverBorderStyle": "Border style",
+  "@shapePopoverBorderStyle": {
+    "description": "Localized shape text for popover border style."
+  },
   "shapePopoverFillColor": "Fill color",
+  "@shapePopoverFillColor": {
+    "description": "Localized shape text for popover fill color."
+  },
   "shapePopoverNoFill": "No fill",
-
+  "@shapePopoverNoFill": {
+    "description": "Localized shape text for popover no fill."
+  },
   "shapeBarBorderColor": "Border color",
+  "@shapeBarBorderColor": {
+    "description": "Localized shape text for bar border color."
+  },
   "shapeBarDuplicate": "Duplicate",
+  "@shapeBarDuplicate": {
+    "description": "Localized shape text for bar duplicate."
+  },
   "shapeBarBorderStyle": "Border style: {style}",
   "@shapeBarBorderStyle": {
+    "description": "Localized shape text for bar border style.",
     "placeholders": {
-      "style": {"type": "String"}
+      "style": {
+        "type": "String"
+      }
     }
   },
   "shapeBarBorderWidth": "Border width",
+  "@shapeBarBorderWidth": {
+    "description": "Localized shape text for bar border width."
+  },
   "shapeBarFillColor": "Fill color",
+  "@shapeBarFillColor": {
+    "description": "Localized shape text for bar fill color."
+  },
   "shapeBarRotateTooltip": "Drag to rotate (snaps at 15°)",
-
+  "@shapeBarRotateTooltip": {
+    "description": "Tooltip for bar rotate (shape)."
+  },
   "templateEngineeringGrid": "Engineering 5×5",
+  "@templateEngineeringGrid": {
+    "description": "Localized template text for engineering grid."
+  },
   "templateIsometric": "Isometric",
+  "@templateIsometric": {
+    "description": "Localized template text for isometric."
+  },
   "templateCornell": "Cornell Notes",
-
+  "@templateCornell": {
+    "description": "Localized template text for cornell."
+  },
   "createNotebookPageSize": "Page size",
+  "@createNotebookPageSize": {
+    "description": "Localized create text for notebook page size."
+  },
   "createNotebookOrientation": "Orientation",
+  "@createNotebookOrientation": {
+    "description": "Localized create text for notebook orientation."
+  },
   "pageSizeA4": "A4",
+  "@pageSizeA4": {
+    "description": "Localized page text for size a4."
+  },
   "pageSizeA5": "A5",
+  "@pageSizeA5": {
+    "description": "Localized page text for size a5."
+  },
   "pageSizeUsLetter": "US Letter",
+  "@pageSizeUsLetter": {
+    "description": "Localized page text for size us letter."
+  },
   "pageSizeWidescreen": "16:9",
+  "@pageSizeWidescreen": {
+    "description": "Localized page text for size widescreen."
+  },
   "pageOrientationPortrait": "Portrait",
+  "@pageOrientationPortrait": {
+    "description": "Localized page text for orientation portrait."
+  },
   "pageOrientationLandscape": "Landscape",
-
+  "@pageOrientationLandscape": {
+    "description": "Localized page text for orientation landscape."
+  },
   "libraryViewGridTooltip": "Grid view",
+  "@libraryViewGridTooltip": {
+    "description": "Tooltip for view grid (library)."
+  },
   "libraryViewListTooltip": "List view",
+  "@libraryViewListTooltip": {
+    "description": "Tooltip for view list (library)."
+  },
   "libraryKeepFoldersOnTop": "Keep folders on top",
+  "@libraryKeepFoldersOnTop": {
+    "description": "Localized library text for keep folders on top."
+  },
   "librarySectionPinned": "Pinned",
+  "@librarySectionPinned": {
+    "description": "Localized library text for section pinned."
+  },
   "librarySectionNotebooks": "Notebooks",
+  "@librarySectionNotebooks": {
+    "description": "Localized library text for section notebooks."
+  },
   "notebookCardPin": "Pin to top",
+  "@notebookCardPin": {
+    "description": "Localized notebook text for card pin."
+  },
   "notebookCardUnpin": "Unpin",
+  "@notebookCardUnpin": {
+    "description": "Localized notebook text for card unpin."
+  },
   "notebookCardPinnedTooltip": "Pinned notebook",
-
+  "@notebookCardPinnedTooltip": {
+    "description": "Tooltip for card pinned (notebook)."
+  },
   "toolbarShortcutsTooltip": "Keyboard shortcuts (?)",
+  "@toolbarShortcutsTooltip": {
+    "description": "Tooltip for shortcuts (toolbar)."
+  },
   "shortcutsDialogTitle": "Keyboard Shortcuts",
+  "@shortcutsDialogTitle": {
+    "description": "Title for dialog (shortcuts)."
+  },
   "shortcutsDialogSubtitle": "Single-key shortcuts pause automatically while typing in text boxes or search.",
+  "@shortcutsDialogSubtitle": {
+    "description": "Title for dialog sub (shortcuts)."
+  },
   "shortcutsSectionTools": "Tools",
+  "@shortcutsSectionTools": {
+    "description": "Localized shortcuts text for section tools."
+  },
   "shortcutsSectionNavigationZoom": "Navigation & Zoom",
+  "@shortcutsSectionNavigationZoom": {
+    "description": "Localized shortcuts text for section navigation zoom."
+  },
   "shortcutsSectionEditingView": "Editing & View",
+  "@shortcutsSectionEditingView": {
+    "description": "Localized shortcuts text for section editing view."
+  },
   "shortcutPenSlots": "Select Pen Slot 1 / 2 / 3",
+  "@shortcutPenSlots": {
+    "description": "Localized shortcut text for pen slots."
+  },
   "shortcutHighlighter": "Highlighter",
+  "@shortcutHighlighter": {
+    "description": "Localized shortcut text for highlighter."
+  },
   "shortcutEraser": "Eraser",
+  "@shortcutEraser": {
+    "description": "Localized shortcut text for eraser."
+  },
   "shortcutLasso": "Lasso selection",
+  "@shortcutLasso": {
+    "description": "Localized shortcut text for lasso."
+  },
   "shortcutShapes": "Shapes tool",
+  "@shortcutShapes": {
+    "description": "Localized shortcut text for shapes."
+  },
   "shortcutTextBox": "Text Box",
+  "@shortcutTextBox": {
+    "description": "Localized shortcut text for text box."
+  },
   "shortcutSearch": "Search in notebook",
+  "@shortcutSearch": {
+    "description": "Localized shortcut text for search."
+  },
   "shortcutGoToPage": "Jump to page",
+  "@shortcutGoToPage": {
+    "description": "Localized shortcut text for go to page."
+  },
   "shortcutZoomIn": "Zoom in",
+  "@shortcutZoomIn": {
+    "description": "Localized shortcut text for zoom in."
+  },
   "shortcutZoomOut": "Zoom out",
+  "@shortcutZoomOut": {
+    "description": "Localized shortcut text for zoom out."
+  },
   "shortcutZoomReset": "Reset zoom (100% / fit)",
+  "@shortcutZoomReset": {
+    "description": "Localized shortcut text for zoom reset."
+  },
   "shortcutUndo": "Undo",
+  "@shortcutUndo": {
+    "description": "Localized shortcut text for undo."
+  },
   "shortcutRedo": "Redo",
+  "@shortcutRedo": {
+    "description": "Localized shortcut text for redo."
+  },
   "shortcutCopyCutPaste": "Copy / Cut / Paste selection",
+  "@shortcutCopyCutPaste": {
+    "description": "Localized shortcut text for copy cut paste."
+  },
   "shortcutDeleteSelection": "Delete selection",
+  "@shortcutDeleteSelection": {
+    "description": "Localized shortcut text for delete selection."
+  },
   "shortcutFullscreenZen": "Toggle fullscreen / Zen toolbar",
+  "@shortcutFullscreenZen": {
+    "description": "Localized shortcut text for fullscreen zen."
+  },
   "shortcutHelpDialog": "Show keyboard shortcuts",
+  "@shortcutHelpDialog": {
+    "description": "Localized shortcut text for help dialog."
+  },
   "editorExitZenTooltip": "Exit Zen mode (F11)",
-
+  "@editorExitZenTooltip": {
+    "description": "Tooltip for exit zen (editor)."
+  },
   "toolbarInsertSpace": "Space",
+  "@toolbarInsertSpace": {
+    "description": "Localized toolbar text for insert space."
+  },
   "toolbarInsertSpaceTooltip": "Insert or compact vertical space (I)",
+  "@toolbarInsertSpaceTooltip": {
+    "description": "Tooltip for insert space (toolbar)."
+  },
   "shortcutInsertSpace": "Insert vertical space",
+  "@shortcutInsertSpace": {
+    "description": "Localized shortcut text for insert space."
+  },
   "spaceCutDeltaLabel": "{delta} pt",
   "@spaceCutDeltaLabel": {
+    "description": "Label for cut delta label (space).",
     "placeholders": {
-      "delta": {"type": "String"}
+      "delta": {
+        "type": "String"
+      }
     }
   },
-
   "toolbarGeometryTools": "Ruler",
+  "@toolbarGeometryTools": {
+    "description": "Localized toolbar text for geometry tools."
+  },
   "toolbarGeometryToolsTooltip": "Virtual ruler, set squares & protractor (R)",
+  "@toolbarGeometryToolsTooltip": {
+    "description": "Tooltip for geometry tools (toolbar)."
+  },
   "geometryToolRuler": "Ruler",
+  "@geometryToolRuler": {
+    "description": "Localized geometry text for tool ruler."
+  },
   "geometryToolSetSquare45": "45° Square",
+  "@geometryToolSetSquare45": {
+    "description": "Localized geometry text for tool set square45."
+  },
   "geometryToolSetSquare3060": "30°/60° Square",
+  "@geometryToolSetSquare3060": {
+    "description": "Localized geometry text for tool set square3060."
+  },
   "geometryToolProtractor": "Protractor",
+  "@geometryToolProtractor": {
+    "description": "Localized geometry text for tool protractor."
+  },
   "geometryToolRotate45": "+45°",
+  "@geometryToolRotate45": {
+    "description": "Localized geometry text for tool rotate45."
+  },
   "geometryToolRotate90": "+90°",
+  "@geometryToolRotate90": {
+    "description": "Localized geometry text for tool rotate90."
+  },
   "geometryToolRotate45Tooltip": "Rotate +45°",
+  "@geometryToolRotate45Tooltip": {
+    "description": "Tooltip for tool rotate45 (geometry)."
+  },
   "geometryToolRotate90Tooltip": "Rotate +90°",
+  "@geometryToolRotate90Tooltip": {
+    "description": "Tooltip for tool rotate90 (geometry)."
+  },
   "geometryToolRotateHandleTooltip": "Drag to rotate (snaps to 0°/45°/90°)",
+  "@geometryToolRotateHandleTooltip": {
+    "description": "Tooltip for tool rotate handle (geometry)."
+  },
   "geometryToolHideTooltip": "Hide geometry tool (R)",
+  "@geometryToolHideTooltip": {
+    "description": "Tooltip for tool hide (geometry)."
+  },
   "shortcutGeometryTool": "Toggle virtual ruler & geometry tools",
+  "@shortcutGeometryTool": {
+    "description": "Localized shortcut text for geometry tool."
+  },
   "geometryReadoutCm": "{value} cm",
   "@geometryReadoutCm": {
+    "description": "Localized geometry text for readout cm.",
     "placeholders": {
-      "value": {"type": "String"}
+      "value": {
+        "type": "String"
+      }
     }
   },
   "geometryReadoutDeg": "{value}°",
   "@geometryReadoutDeg": {
+    "description": "Localized geometry text for readout deg.",
     "placeholders": {
-      "value": {"type": "String"}
+      "value": {
+        "type": "String"
+      }
     }
   },
-
   "createNotebookTypeLabel": "Document type",
+  "@createNotebookTypeLabel": {
+    "description": "Label for notebook type label (create)."
+  },
   "notebookTypeStandard": "Notebook",
+  "@notebookTypeStandard": {
+    "description": "Localized notebook text for type standard."
+  },
   "notebookTypeWhiteboard": "Infinite Whiteboard",
+  "@notebookTypeWhiteboard": {
+    "description": "Localized notebook text for type whiteboard."
+  },
   "whiteboardBadge": "Whiteboard",
+  "@whiteboardBadge": {
+    "description": "Localized whiteboard text for badge."
+  },
   "whiteboardCanvasHint": "Unbounded 2D canvas — pan & zoom freely (15%–500%)",
+  "@whiteboardCanvasHint": {
+    "description": "Hint text for canvas (whiteboard)."
+  },
   "whiteboardFitToContent": "Fit to content",
+  "@whiteboardFitToContent": {
+    "description": "Localized whiteboard text for fit to content."
+  },
   "whiteboardFitToContentTooltip": "Fit all content in view (F)",
+  "@whiteboardFitToContentTooltip": {
+    "description": "Tooltip for fit to content (whiteboard)."
+  },
   "whiteboardToggleMinimap": "Minimap",
+  "@whiteboardToggleMinimap": {
+    "description": "Localized whiteboard text for toggle minimap."
+  },
   "whiteboardToggleMinimapTooltip": "Show/hide minimap (M)",
+  "@whiteboardToggleMinimapTooltip": {
+    "description": "Tooltip for toggle minimap (whiteboard)."
+  },
   "whiteboardMinimapTitle": "Overview",
+  "@whiteboardMinimapTitle": {
+    "description": "Title for minimap (whiteboard)."
+  },
   "shortcutFitToContent": "Fit whiteboard to content",
+  "@shortcutFitToContent": {
+    "description": "Localized shortcut text for fit to content."
+  },
   "shortcutToggleMinimap": "Toggle whiteboard minimap",
-
+  "@shortcutToggleMinimap": {
+    "description": "Localized shortcut text for toggle minimap."
+  },
   "toolbarEquation": "Equation",
+  "@toolbarEquation": {
+    "description": "Localized toolbar text for equation."
+  },
   "toolbarEquationTooltip": "Insert LaTeX equation (Q)",
+  "@toolbarEquationTooltip": {
+    "description": "Tooltip for equation (toolbar)."
+  },
   "toolbarStudyTape": "Tape",
+  "@toolbarStudyTape": {
+    "description": "Localized toolbar text for study tape."
+  },
   "toolbarStudyTapeTooltip": "Study Tape — tap to cover and reveal notes (K)",
+  "@toolbarStudyTapeTooltip": {
+    "description": "Tooltip for study tape (toolbar)."
+  },
   "equationDialogTitle": "LaTeX Equation",
+  "@equationDialogTitle": {
+    "description": "Title for dialog (equation)."
+  },
   "equationDialogEditTitle": "Edit LaTeX Equation",
+  "@equationDialogEditTitle": {
+    "description": "Title for dialog edit (equation)."
+  },
   "equationDialogInputLabel": "LaTeX expression",
+  "@equationDialogInputLabel": {
+    "description": "Label for dialog input label (equation)."
+  },
   "equationDialogInputHint": "e.g. \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
+  "@equationDialogInputHint": {
+    "description": "Hint text for dialog input (equation)."
+  },
   "equationDialogPreviewLabel": "Live preview",
+  "@equationDialogPreviewLabel": {
+    "description": "Label for dialog preview label (equation)."
+  },
   "equationDialogPreviewEmpty": "Type a LaTeX formula or tap a symbol chip below",
+  "@equationDialogPreviewEmpty": {
+    "description": "Localized equation text for dialog preview empty."
+  },
   "equationDialogQuickSymbols": "STEM symbols",
+  "@equationDialogQuickSymbols": {
+    "description": "Localized equation text for dialog quick symbols."
+  },
   "equationDialogFontSize": "Size",
+  "@equationDialogFontSize": {
+    "description": "Localized equation text for dialog font size."
+  },
   "equationDialogColor": "Color",
+  "@equationDialogColor": {
+    "description": "Localized equation text for dialog color."
+  },
   "equationDialogInsert": "Insert",
+  "@equationDialogInsert": {
+    "description": "Localized equation text for dialog insert."
+  },
   "objectEditEquation": "Edit LaTeX",
+  "@objectEditEquation": {
+    "description": "Localized object text for edit equation."
+  },
   "studyTapeShowAll": "Show all tape",
+  "@studyTapeShowAll": {
+    "description": "Localized study text for tape show all."
+  },
   "studyTapeHideAll": "Hide all tape",
+  "@studyTapeHideAll": {
+    "description": "Localized study text for tape hide all."
+  },
   "studyTapeRevealTooltip": "Tap to reveal",
+  "@studyTapeRevealTooltip": {
+    "description": "Tooltip for tape reveal (study)."
+  },
   "studyTapeHideTooltip": "Tap to hide",
+  "@studyTapeHideTooltip": {
+    "description": "Tooltip for tape hide (study)."
+  },
   "shortcutEquation": "Insert LaTeX equation",
+  "@shortcutEquation": {
+    "description": "Localized shortcut text for equation."
+  },
   "shortcutStudyTape": "Study Tape tool",
-
+  "@shortcutStudyTape": {
+    "description": "Localized shortcut text for study tape."
+  },
   "shapeSectionStem": "STEM Shapes",
+  "@shapeSectionStem": {
+    "description": "Localized shape text for section stem."
+  },
   "shapeVector": "Vector",
+  "@shapeVector": {
+    "description": "Localized shape text for vector."
+  },
   "shapeCurlyBracket": "Curly Bracket",
+  "@shapeCurlyBracket": {
+    "description": "Localized shape text for curly bracket."
+  },
   "shapePolyline": "Polyline",
+  "@shapePolyline": {
+    "description": "Localized shape text for polyline."
+  },
   "shapeAxesFourQuadrant": "4 Quadrants",
+  "@shapeAxesFourQuadrant": {
+    "description": "Localized shape text for axes four quadrant."
+  },
   "shapeAxesFirstQuadrant": "1st Quadrant",
+  "@shapeAxesFirstQuadrant": {
+    "description": "Localized shape text for axes first quadrant."
+  },
   "shapeBracketLeft": "Left",
+  "@shapeBracketLeft": {
+    "description": "Localized shape text for bracket left."
+  },
   "shapeBracketRight": "Right",
+  "@shapeBracketRight": {
+    "description": "Localized shape text for bracket right."
+  },
   "shapeBracketTop": "Top",
+  "@shapeBracketTop": {
+    "description": "Localized shape text for bracket top."
+  },
   "shapeBracketBottom": "Bottom",
+  "@shapeBracketBottom": {
+    "description": "Localized shape text for bracket bottom."
+  },
   "shapePolylineOpen": "Open",
+  "@shapePolylineOpen": {
+    "description": "Localized shape text for polyline open."
+  },
   "shapePolylineClosed": "Closed",
+  "@shapePolylineClosed": {
+    "description": "Localized shape text for polyline closed."
+  },
   "polylineHintStatus": "Tap to add vertices ({count}) • Double-tap or Enter to finish",
   "@polylineHintStatus": {
+    "description": "Localized polyline text for hint status.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "polylineConfirmAction": "Finish",
+  "@polylineConfirmAction": {
+    "description": "Localized polyline text for confirm action."
+  },
   "polylineCloseLoopAction": "Close shape",
+  "@polylineCloseLoopAction": {
+    "description": "Localized polyline text for close loop action."
+  },
   "polylineUndoVertexAction": "Undo point",
-
+  "@polylineUndoVertexAction": {
+    "description": "Localized polyline text for undo vertex action."
+  },
   "exportPdfPageRangeLabel": "Page range",
+  "@exportPdfPageRangeLabel": {
+    "description": "Label for pdf page range label (export)."
+  },
   "exportPdfRangeAll": "All",
+  "@exportPdfRangeAll": {
+    "description": "Localized export text for pdf range all."
+  },
   "exportPdfRangeCurrent": "Current ({page})",
   "@exportPdfRangeCurrent": {
+    "description": "Localized export text for pdf range current.",
     "placeholders": {
-      "page": {"type": "int"}
+      "page": {
+        "type": "int"
+      }
     }
   },
   "exportPdfRangeBookmarked": "Bookmarked ({count})",
   "@exportPdfRangeBookmarked": {
+    "description": "Localized export text for pdf range bookmarked.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "exportPdfRangeCustom": "Custom",
+  "@exportPdfRangeCustom": {
+    "description": "Localized export text for pdf range custom."
+  },
   "exportPdfRangeCustomHint": "e.g. 1-3, 5, 8",
+  "@exportPdfRangeCustomHint": {
+    "description": "Hint text for pdf range custom (export)."
+  },
   "exportPdfRangeCustomInvalid": "Enter valid pages between 1 and {maxPage}",
   "@exportPdfRangeCustomInvalid": {
+    "description": "Localized export text for pdf range custom invalid.",
     "placeholders": {
-      "maxPage": {"type": "int"}
+      "maxPage": {
+        "type": "int"
+      }
     }
   },
   "exportPdfStudyTapeLabel": "Study Tape",
+  "@exportPdfStudyTapeLabel": {
+    "description": "Label for pdf study tape label (export)."
+  },
   "exportPdfStudyTapeCurrent": "Current state",
+  "@exportPdfStudyTapeCurrent": {
+    "description": "Localized export text for pdf study tape current."
+  },
   "exportPdfStudyTapeHidden": "All hidden (worksheet)",
+  "@exportPdfStudyTapeHidden": {
+    "description": "Localized export text for pdf study tape hidden."
+  },
   "exportPdfStudyTapeRevealed": "All revealed",
+  "@exportPdfStudyTapeRevealed": {
+    "description": "Localized export text for pdf study tape revealed."
+  },
   "exportPdfStudyTapeExclude": "Exclude tape",
+  "@exportPdfStudyTapeExclude": {
+    "description": "Localized export text for pdf study tape exclude."
+  },
   "exportPdfWhiteboardTiling": "Multi-page A4 tiling",
+  "@exportPdfWhiteboardTiling": {
+    "description": "Localized export text for pdf whiteboard tiling."
+  },
   "exportPdfWhiteboardTilingSub": "Split large whiteboards across printable A4 tiles, skipping empty areas",
+  "@exportPdfWhiteboardTilingSub": {
+    "description": "Localized export text for pdf whiteboard tiling sub."
+  },
   "exportPdfRasterize": "Rasterized PDF (compatibility)",
+  "@exportPdfRasterize": {
+    "description": "Localized export text for pdf rasterize."
+  },
   "exportPdfRasterizeSub": "Render pages as high-DPI images for legacy printers and PDF viewers",
-
+  "@exportPdfRasterizeSub": {
+    "description": "Localized export text for pdf rasterize sub."
+  },
   "librarySelectModeTooltip": "Select notebooks",
+  "@librarySelectModeTooltip": {
+    "description": "Tooltip for select mode (library)."
+  },
   "librarySelectModeLabel": "Select",
+  "@librarySelectModeLabel": {
+    "description": "Label for select mode label (library)."
+  },
   "librarySelectedCount": "{count} selected",
   "@librarySelectedCount": {
+    "description": "Localized library text for selected count.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "librarySelectAll": "Select all",
+  "@librarySelectAll": {
+    "description": "Localized library text for select all."
+  },
   "libraryClearSelection": "Clear",
+  "@libraryClearSelection": {
+    "description": "Localized library text for clear selection."
+  },
   "libraryBulkExportPdf": "Bulk Export PDF",
+  "@libraryBulkExportPdf": {
+    "description": "Localized library text for bulk export pdf."
+  },
   "libraryBulkExportSummary": "Export {count} selected notebooks to a folder",
   "@libraryBulkExportSummary": {
+    "description": "Localized library text for bulk export summary.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "libraryBulkExportPickFolder": "Choose folder",
+  "@libraryBulkExportPickFolder": {
+    "description": "Localized library text for bulk export pick folder."
+  },
   "libraryBulkExportProgressTitle": "Exporting notebooks…",
+  "@libraryBulkExportProgressTitle": {
+    "description": "Title for bulk export progress (library)."
+  },
   "libraryBulkExportProgressDetail": "{completed} of {total}: {title}",
   "@libraryBulkExportProgressDetail": {
+    "description": "Localized library text for bulk export progress detail.",
     "placeholders": {
-      "completed": {"type": "int"},
-      "total": {"type": "int"},
-      "title": {"type": "String"}
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
     }
   },
   "libraryBulkExportDoneMessage": "Exported {count} PDF files to {folder}",
   "@libraryBulkExportDoneMessage": {
+    "description": "Status or feedback message for bulk export done message (library).",
     "placeholders": {
-      "count": {"type": "int"},
-      "folder": {"type": "String"}
+      "count": {
+        "type": "int"
+      },
+      "folder": {
+        "type": "String"
+      }
     }
   },
   "libraryBulkExportPartialMessage": "Exported {succeeded} PDFs ({failed} failed)",
   "@libraryBulkExportPartialMessage": {
+    "description": "Status or feedback message for bulk export partial message (library).",
     "placeholders": {
-      "succeeded": {"type": "int"},
-      "failed": {"type": "int"}
+      "succeeded": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
     }
   },
-
   "settingsStylusGesturesSection": "Stylus & Touch Gestures",
+  "@settingsStylusGesturesSection": {
+    "description": "Localized settings text for stylus gestures section."
+  },
   "settingsStylusGesturesHint": "Optimize stylus barrel buttons, palm rejection, and quick touch gestures",
+  "@settingsStylusGesturesHint": {
+    "description": "Hint text for stylus gestures (settings)."
+  },
   "settingsStylusSideButtonLabel": "Stylus side button",
+  "@settingsStylusSideButtonLabel": {
+    "description": "Label for stylus side button label (settings)."
+  },
   "settingsStylusSideButtonNone": "Disabled",
+  "@settingsStylusSideButtonNone": {
+    "description": "Localized settings text for stylus side button none."
+  },
   "settingsStylusSideButtonEraser": "Hold to Erase",
+  "@settingsStylusSideButtonEraser": {
+    "description": "Localized settings text for stylus side button eraser."
+  },
   "settingsStylusSideButtonLasso": "Hold to Lasso",
+  "@settingsStylusSideButtonLasso": {
+    "description": "Localized settings text for stylus side button lasso."
+  },
   "settingsPalmCooldownLabel": "Palm rejection cooldown",
+  "@settingsPalmCooldownLabel": {
+    "description": "Label for palm cooldown label (settings)."
+  },
   "settingsPalmCooldownHint": "Ignore accidental touch input briefly after lifting or hovering the stylus",
+  "@settingsPalmCooldownHint": {
+    "description": "Hint text for palm cooldown (settings)."
+  },
   "settingsPalmCooldownOff": "Off",
+  "@settingsPalmCooldownOff": {
+    "description": "Localized settings text for palm cooldown off."
+  },
   "settingsPalmCooldownMsValue": "{ms} ms",
   "@settingsPalmCooldownMsValue": {
+    "description": "Localized settings text for palm cooldown ms value.",
     "placeholders": {
-      "ms": {"type": "int"}
+      "ms": {
+        "type": "int"
+      }
     }
   },
   "settingsMultiFingerUndoRedoTitle": "2-finger tap Undo / 3-finger tap Redo",
+  "@settingsMultiFingerUndoRedoTitle": {
+    "description": "Title for multi finger undo redo (settings)."
+  },
   "settingsMultiFingerUndoRedoSub": "Tap with 2 or 3 fingers to undo or redo without affecting pinch-zoom (paused in Read-Only)",
+  "@settingsMultiFingerUndoRedoSub": {
+    "description": "Localized settings text for multi finger undo redo sub."
+  },
   "stylusLatchEraserBadge": "Eraser (side button)",
+  "@stylusLatchEraserBadge": {
+    "description": "Localized stylus text for latch eraser badge."
+  },
   "stylusLatchLassoBadge": "Lasso (side button)",
-
+  "@stylusLatchLassoBadge": {
+    "description": "Localized stylus text for latch lasso badge."
+  },
   "pdfPasswordDialogTitle": "Password-Protected PDF",
+  "@pdfPasswordDialogTitle": {
+    "description": "Title for password dialog (pdf)."
+  },
   "pdfPasswordDialogMessage": "Enter the password to unlock \"{title}\". Passwords are kept in memory only for this session.",
   "@pdfPasswordDialogMessage": {
+    "description": "Status or feedback message for password dialog message (pdf).",
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "pdfPasswordFieldLabel": "Password",
+  "@pdfPasswordFieldLabel": {
+    "description": "Label for password field label (pdf)."
+  },
   "pdfPasswordFieldHint": "Enter PDF password",
+  "@pdfPasswordFieldHint": {
+    "description": "Hint text for password field (pdf)."
+  },
   "pdfPasswordShowTooltip": "Show password",
+  "@pdfPasswordShowTooltip": {
+    "description": "Tooltip for password show (pdf)."
+  },
   "pdfPasswordHideTooltip": "Hide password",
+  "@pdfPasswordHideTooltip": {
+    "description": "Tooltip for password hide (pdf)."
+  },
   "pdfPasswordIncorrectError": "Incorrect password. Please try again.",
+  "@pdfPasswordIncorrectError": {
+    "description": "Status or feedback message for password incorrect error (pdf)."
+  },
   "pdfPasswordUnlockAction": "Unlock",
+  "@pdfPasswordUnlockAction": {
+    "description": "Localized pdf text for password unlock action."
+  },
   "pdfPasswordCancelledMessage": "PDF unlock cancelled.",
+  "@pdfPasswordCancelledMessage": {
+    "description": "Status or feedback message for password cancelled message (pdf)."
+  },
   "intentImportedPdfMessage": "Imported PDF \"{title}\"",
   "@intentImportedPdfMessage": {
+    "description": "Status or feedback message for imported pdf message (intent).",
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "intentImportedImagesMessage": "Imported {count} shared image(s) into a new notebook",
   "@intentImportedImagesMessage": {
+    "description": "Status or feedback message for imported images message (intent).",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "intentImportedImagesDefaultTitle": "Shared Images",
+  "@intentImportedImagesDefaultTitle": {
+    "description": "Title for imported images default (intent)."
+  },
   "intentImportErrorMessage": "Could not import shared file: {error}",
   "@intentImportErrorMessage": {
+    "description": "Status or feedback message for import error message (intent).",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "intentFileTooLargeMessage": "Shared file exceeds the {maxMb} MB import limit and could not be imported.",
   "@intentFileTooLargeMessage": {
+    "description": "Status or feedback message for file too large message (intent).",
     "placeholders": {
-      "maxMb": {"type": "int"}
+      "maxMb": {
+        "type": "int"
+      }
     }
   },
-
   "saveStatusFailed": "Save failed",
+  "@saveStatusFailed": {
+    "description": "Localized save text for status failed."
+  },
   "saveStatusRetry": "Retry",
+  "@saveStatusRetry": {
+    "description": "Localized save text for status retry."
+  },
   "pageCorruptRestoredMessage": "Page {page} ink file was corrupted and automatically restored from backup.",
   "@pageCorruptRestoredMessage": {
+    "description": "Status or feedback message for corrupt restored message (page).",
     "placeholders": {
-      "page": {"type": "int"}
+      "page": {
+        "type": "int"
+      }
     }
   },
   "pageCorruptQuarantinedMessage": "Page {page} ink file was corrupted and moved to quarantine.",
   "@pageCorruptQuarantinedMessage": {
+    "description": "Status or feedback message for corrupt quarantined message (page).",
     "placeholders": {
-      "page": {"type": "int"}
+      "page": {
+        "type": "int"
+      }
     }
   },
   "pagePayloadTooLargeMessage": "Page {page} ink file exceeds the {maxMb} MB safety limit and was left untouched on disk.",
   "@pagePayloadTooLargeMessage": {
+    "description": "Status or feedback message for payload too large message (page).",
     "placeholders": {
-      "page": {"type": "int"},
-      "maxMb": {"type": "int"}
+      "page": {
+        "type": "int"
+      },
+      "maxMb": {
+        "type": "int"
+      }
     }
   },
   "pageUnsupportedFormatVersionMessage": "Page {page} was saved with a newer InkNotes format (v{foundVersion}, supported up to v{maxVersion}). Update InkNotes to view or edit it; the original file was left untouched.",
   "@pageUnsupportedFormatVersionMessage": {
     "description": "Notice shown when a page .ink file was created by a newer InkNotes version and left untouched on disk.",
     "placeholders": {
-      "page": {"type": "int"},
-      "foundVersion": {"type": "int"},
-      "maxVersion": {"type": "int"}
+      "page": {
+        "type": "int"
+      },
+      "foundVersion": {
+        "type": "int"
+      },
+      "maxVersion": {
+        "type": "int"
+      }
     }
   },
-
   "settingsSyncTitle": "Sync & Portable Backup",
+  "@settingsSyncTitle": {
+    "description": "Title for sync (settings)."
+  },
   "settingsSyncSub": "Export/import .inkpack archives, Syncthing folder, or manual WebDAV sync",
+  "@settingsSyncSub": {
+    "description": "Localized settings text for sync sub."
+  },
   "syncDialogTitle": "Sync & Portable Backup",
+  "@syncDialogTitle": {
+    "description": "Title for dialog (sync)."
+  },
   "syncOfflineFirstNotice": "Offline-first: InkNotes never sends background network traffic. Sync runs only when you tap Sync Now.",
+  "@syncOfflineFirstNotice": {
+    "description": "Localized sync text for offline first notice."
+  },
   "syncInkpackSectionTitle": "Portable Archive (.inkpack)",
+  "@syncInkpackSectionTitle": {
+    "description": "Title for inkpack section (sync)."
+  },
   "syncInkpackSectionHint": "Lossless ZIP backup of notebooks, strokes, PDFs, and images with SHA-256 integrity checks.",
+  "@syncInkpackSectionHint": {
+    "description": "Hint text for inkpack section (sync)."
+  },
   "syncExportLibraryButton": "Export Library (.inkpack)",
+  "@syncExportLibraryButton": {
+    "description": "Label for export library button (sync)."
+  },
   "syncImportArchiveButton": "Import .inkpack",
+  "@syncImportArchiveButton": {
+    "description": "Label for import archive button (sync)."
+  },
   "syncExportSuccess": "Exported {notebooks} notebook(s) and {pages} page(s) to {path}",
   "@syncExportSuccess": {
+    "description": "Localized sync text for export success.",
     "placeholders": {
-      "notebooks": {"type": "int"},
-      "pages": {"type": "int"},
-      "path": {"type": "String"}
+      "notebooks": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      },
+      "path": {
+        "type": "String"
+      }
     }
   },
   "syncImportSuccess": "Imported {notebooks} notebook(s) ({pages} page(s))",
   "@syncImportSuccess": {
+    "description": "Localized sync text for import success.",
     "placeholders": {
-      "notebooks": {"type": "int"},
-      "pages": {"type": "int"}
+      "notebooks": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
     }
   },
   "syncModeSectionTitle": "Cross-Device Sync Provider",
+  "@syncModeSectionTitle": {
+    "description": "Title for mode section (sync)."
+  },
   "syncModeDisabled": "Off (Local Only)",
+  "@syncModeDisabled": {
+    "description": "Localized sync text for mode disabled."
+  },
   "syncModeSyncthing": "Syncthing Folder",
+  "@syncModeSyncthing": {
+    "description": "Localized sync text for mode syncthing."
+  },
   "syncModeWebDav": "WebDAV (Manual)",
+  "@syncModeWebDav": {
+    "description": "Localized sync text for mode web dav."
+  },
   "syncSyncthingFolderLabel": "External sync folder path",
+  "@syncSyncthingFolderLabel": {
+    "description": "Label for syncthing folder label (sync)."
+  },
   "syncSyncthingPickFolder": "Choose folder",
+  "@syncSyncthingPickFolder": {
+    "description": "Localized sync text for syncthing pick folder."
+  },
   "syncSyncthingHint": "Syncs notebook manifests and pages safely while keeping library.sqlite strictly local.",
+  "@syncSyncthingHint": {
+    "description": "Hint text for syncthing (sync)."
+  },
   "syncWebDavUrlLabel": "WebDAV Server URL (HTTPS)",
+  "@syncWebDavUrlLabel": {
+    "description": "Label for web dav url label (sync)."
+  },
   "syncWebDavUrlHint": "https://cloud.example.com/remote.php/dav/files/user/",
+  "@syncWebDavUrlHint": {
+    "description": "Hint text for web dav url (sync)."
+  },
   "syncWebDavUsernameLabel": "Username",
+  "@syncWebDavUsernameLabel": {
+    "description": "Label for web dav username label (sync)."
+  },
   "syncWebDavPasswordLabel": "Password (session memory only)",
+  "@syncWebDavPasswordLabel": {
+    "description": "Label for web dav password label (sync)."
+  },
   "syncWebDavPasswordHint": "Never saved in plaintext on disk",
+  "@syncWebDavPasswordHint": {
+    "description": "Hint text for web dav password (sync)."
+  },
   "syncWebDavCustomCaTitle": "Custom CA Certificate (optional)",
   "@syncWebDavCustomCaTitle": {
     "description": "Section title for importing an optional self-hosted CA certificate (PEM/CRT) for WebDAV TLS verification."
@@ -1138,7 +2955,9 @@
   "@syncWebDavCustomCaConfigured": {
     "description": "Status text showing the filename of the currently active custom CA certificate for WebDAV.",
     "placeholders": {
-      "fileName": {"type": "String"}
+      "fileName": {
+        "type": "String"
+      }
     }
   },
   "syncWebDavCustomCaImportButton": "Import CA (.pem / .crt)",
@@ -1153,7 +2972,9 @@
   "@syncWebDavCustomCaImportedStatus": {
     "description": "Success status banner shown after importing a valid custom CA certificate for WebDAV.",
     "placeholders": {
-      "fileName": {"type": "String"}
+      "fileName": {
+        "type": "String"
+      }
     }
   },
   "syncWebDavCustomCaRemovedStatus": "Custom CA certificate removed.",
@@ -1173,237 +2994,529 @@
     "description": "Error shown when the selected CA certificate file is empty or cannot be parsed as a valid PEM X.509 certificate."
   },
   "syncTestConnectionButton": "Test Connection",
+  "@syncTestConnectionButton": {
+    "description": "Label for test connection button (sync)."
+  },
   "syncNowButton": "Sync Now",
+  "@syncNowButton": {
+    "description": "Label for now button (sync)."
+  },
   "syncConnectionOk": "Connection succeeded",
+  "@syncConnectionOk": {
+    "description": "Localized sync text for connection ok."
+  },
   "syncConnectionFailed": "Connection failed: {error}",
   "@syncConnectionFailed": {
+    "description": "Localized sync text for connection failed.",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "syncCompletedSummary": "Sync complete: {uploaded} uploaded, {downloaded} downloaded, {conflicts} conflict copy(ies)",
   "@syncCompletedSummary": {
+    "description": "Localized sync text for completed summary.",
     "placeholders": {
-      "uploaded": {"type": "int"},
-      "downloaded": {"type": "int"},
-      "conflicts": {"type": "int"}
+      "uploaded": {
+        "type": "int"
+      },
+      "downloaded": {
+        "type": "int"
+      },
+      "conflicts": {
+        "type": "int"
+      }
     }
   },
   "syncCompletedSummaryWithDeletes": "Sync complete: {uploaded} uploaded, {downloaded} downloaded, {deleted} deleted, {conflicts} conflict copy(ies)",
   "@syncCompletedSummaryWithDeletes": {
+    "description": "Localized sync text for completed summary with deletes.",
     "placeholders": {
-      "uploaded": {"type": "int"},
-      "downloaded": {"type": "int"},
-      "deleted": {"type": "int"},
-      "conflicts": {"type": "int"}
+      "uploaded": {
+        "type": "int"
+      },
+      "downloaded": {
+        "type": "int"
+      },
+      "deleted": {
+        "type": "int"
+      },
+      "conflicts": {
+        "type": "int"
+      }
     }
   },
   "syncErrorMessage": "Sync error: {error}",
   "@syncErrorMessage": {
+    "description": "Status or feedback message for error message (sync).",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "syncLastSyncedLabel": "Last synced: {time}",
   "@syncLastSyncedLabel": {
+    "description": "Label for last synced label (sync).",
     "placeholders": {
-      "time": {"type": "String"}
+      "time": {
+        "type": "String"
+      }
     }
   },
   "syncNeverSyncedLabel": "Not synced yet",
+  "@syncNeverSyncedLabel": {
+    "description": "Label for never synced label (sync)."
+  },
   "syncMissingConfigError": "Configure a valid folder or server URL first",
-
+  "@syncMissingConfigError": {
+    "description": "Status or feedback message for missing config error (sync)."
+  },
   "syncModeGoogleDrive": "Google Drive (Opt-in)",
+  "@syncModeGoogleDrive": {
+    "description": "Localized sync text for mode google drive."
+  },
   "syncGDriveScopeLabel": "Storage scope",
+  "@syncGDriveScopeLabel": {
+    "description": "Label for g drive scope label (sync)."
+  },
   "syncGDriveScopeAppData": "App Data (Hidden)",
+  "@syncGDriveScopeAppData": {
+    "description": "Localized sync text for g drive scope app data."
+  },
   "syncGDriveScopeDriveFile": "InkNotes Folder (drive.file)",
+  "@syncGDriveScopeDriveFile": {
+    "description": "Localized sync text for g drive scope drive file."
+  },
   "syncGDriveClientIdLabel": "OAuth Client ID (optional override)",
+  "@syncGDriveClientIdLabel": {
+    "description": "Label for g drive client id label (sync)."
+  },
   "syncGDriveClientIdHint": "Leave empty to use build-time INKNOTES_GDRIVE_CLIENT_ID",
+  "@syncGDriveClientIdHint": {
+    "description": "Hint text for g drive client id (sync)."
+  },
   "syncGDriveClientSecretLabel": "OAuth Client Secret (optional override)",
+  "@syncGDriveClientSecretLabel": {
+    "description": "Label for g drive client secret label (sync)."
+  },
   "syncGDriveClientSecretHint": "Leave empty to use build-time INKNOTES_GDRIVE_CLIENT_SECRET",
+  "@syncGDriveClientSecretHint": {
+    "description": "Hint text for g drive client secret (sync)."
+  },
   "syncGDriveMissingClientId": "Google Drive OAuth Client ID is not configured. Provide a Client ID above or build with --dart-define=INKNOTES_GDRIVE_CLIENT_ID=...",
+  "@syncGDriveMissingClientId": {
+    "description": "Localized sync text for g drive missing client id."
+  },
   "syncGDriveConnectButton": "Connect Google Drive",
+  "@syncGDriveConnectButton": {
+    "description": "Label for g drive connect button (sync)."
+  },
   "syncGDriveDisconnectButton": "Disconnect",
+  "@syncGDriveDisconnectButton": {
+    "description": "Label for g drive disconnect button (sync)."
+  },
   "syncGDriveConnectedStatus": "Connected to Google Drive (session token in memory)",
+  "@syncGDriveConnectedStatus": {
+    "description": "Localized sync text for g drive connected status."
+  },
   "syncGDriveDisconnectedStatus": "Disconnected from Google Drive",
+  "@syncGDriveDisconnectedStatus": {
+    "description": "Localized sync text for g drive disconnected status."
+  },
   "syncGDriveScopeChangedReconnect": "Storage scope changed: reconnect to Google Drive to authorize the new location.",
+  "@syncGDriveScopeChangedReconnect": {
+    "description": "Localized sync text for g drive scope changed reconnect."
+  },
   "syncGDriveNotConnectedError": "Connect to Google Drive first",
-
+  "@syncGDriveNotConnectedError": {
+    "description": "Status or feedback message for g drive not connected error (sync)."
+  },
   "settingsAboutUpdatesSection": "About & Updates",
+  "@settingsAboutUpdatesSection": {
+    "description": "Localized settings text for about updates section."
+  },
   "settingsCurrentVersionLabel": "Current version: v{version}",
   "@settingsCurrentVersionLabel": {
+    "description": "Label for current version label (settings).",
     "placeholders": {
-      "version": {"type": "String"}
+      "version": {
+        "type": "String"
+      }
     }
   },
   "settingsUpdatesManualHint": "Manual check only — InkNotes never checks for updates automatically in the background.",
+  "@settingsUpdatesManualHint": {
+    "description": "Hint text for updates manual (settings)."
+  },
   "settingsCheckUpdatesButton": "Check for updates",
+  "@settingsCheckUpdatesButton": {
+    "description": "Label for check updates button (settings)."
+  },
   "settingsUpdateChecking": "Checking GitHub Releases…",
+  "@settingsUpdateChecking": {
+    "description": "Localized settings text for update checking."
+  },
   "settingsUpdateUpToDate": "You are up to date.",
+  "@settingsUpdateUpToDate": {
+    "description": "Localized settings text for update up to date."
+  },
   "settingsUpdateAvailable": "New version available: v{version}",
   "@settingsUpdateAvailable": {
+    "description": "Localized settings text for update available.",
     "placeholders": {
-      "version": {"type": "String"}
+      "version": {
+        "type": "String"
+      }
     }
   },
   "settingsUpdateOpenReleaseButton": "Open GitHub Release",
+  "@settingsUpdateOpenReleaseButton": {
+    "description": "Label for update open release button (settings)."
+  },
   "settingsUpdateError": "Update check failed: {error}",
   "@settingsUpdateError": {
+    "description": "Status or feedback message for update error (settings).",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
-
   "speedDialCreateTooltip": "Create or import",
+  "@speedDialCreateTooltip": {
+    "description": "Tooltip for dial create (speed)."
+  },
   "speedDialCloseTooltip": "Close menu",
+  "@speedDialCloseTooltip": {
+    "description": "Tooltip for dial close (speed)."
+  },
   "speedDialNewNotebook": "New notebook",
+  "@speedDialNewNotebook": {
+    "description": "Localized speed text for dial new notebook."
+  },
   "speedDialNewWhiteboard": "New infinite whiteboard",
+  "@speedDialNewWhiteboard": {
+    "description": "Localized speed text for dial new whiteboard."
+  },
   "speedDialImportPdf": "Import PDF",
+  "@speedDialImportPdf": {
+    "description": "Localized speed text for dial import pdf."
+  },
   "speedDialImportInkpack": "Import backup (.inkpack)",
+  "@speedDialImportInkpack": {
+    "description": "Localized speed text for dial import inkpack."
+  },
   "createWhiteboardTitle": "New infinite whiteboard",
+  "@createWhiteboardTitle": {
+    "description": "Title for whiteboard (create)."
+  },
   "createWhiteboardDefaultTitle": "Untitled whiteboard",
+  "@createWhiteboardDefaultTitle": {
+    "description": "Title for whiteboard default (create)."
+  },
   "createNotebookCustomCoverColorTooltip": "Custom cover color",
+  "@createNotebookCustomCoverColorTooltip": {
+    "description": "Tooltip for notebook custom cover color (create)."
+  },
   "notebookTypeBadgeNotebook": "Notebook",
-
+  "@notebookTypeBadgeNotebook": {
+    "description": "Localized notebook text for type badge notebook."
+  },
   "toolbarZoomboxTooltip": "Zoombox (writing magnifier)",
+  "@toolbarZoomboxTooltip": {
+    "description": "Tooltip for zoombox (toolbar)."
+  },
   "zoomboxTitle": "Zoombox",
+  "@zoomboxTitle": {
+    "description": "Title for zoombox (zoombox)."
+  },
   "zoomboxMoveLeftTooltip": "Move left",
+  "@zoomboxMoveLeftTooltip": {
+    "description": "Tooltip for move left (zoombox)."
+  },
   "zoomboxMoveRightTooltip": "Move right",
+  "@zoomboxMoveRightTooltip": {
+    "description": "Tooltip for move right (zoombox)."
+  },
   "zoomboxCarriageReturnTooltip": "New line (carriage return)",
+  "@zoomboxCarriageReturnTooltip": {
+    "description": "Tooltip for carriage return (zoombox)."
+  },
   "zoomboxAutoAdvanceTooltip": "Auto-advance when writing near right edge",
+  "@zoomboxAutoAdvanceTooltip": {
+    "description": "Tooltip for auto advance (zoombox)."
+  },
   "zoomboxAutoAdvanceLabel": "Auto",
+  "@zoomboxAutoAdvanceLabel": {
+    "description": "Label for auto advance label (zoombox)."
+  },
   "zoomboxZoomOutTooltip": "Decrease magnification",
+  "@zoomboxZoomOutTooltip": {
+    "description": "Tooltip for zoom out (zoombox)."
+  },
   "zoomboxZoomInTooltip": "Increase magnification",
+  "@zoomboxZoomInTooltip": {
+    "description": "Tooltip for zoom in (zoombox)."
+  },
   "zoomboxCloseTooltip": "Close Zoombox",
+  "@zoomboxCloseTooltip": {
+    "description": "Tooltip for close (zoombox)."
+  },
   "toolbarTwoPageSpreadTooltip": "Two-page spread view",
+  "@toolbarTwoPageSpreadTooltip": {
+    "description": "Tooltip for two page spread (toolbar)."
+  },
   "toolbarSinglePageViewTooltip": "Single-page view",
+  "@toolbarSinglePageViewTooltip": {
+    "description": "Tooltip for single page view (toolbar)."
+  },
   "spreadPreviousTooltip": "Previous spread",
+  "@spreadPreviousTooltip": {
+    "description": "Tooltip for previous (spread)."
+  },
   "spreadNextTooltip": "Next spread",
-
+  "@spreadNextTooltip": {
+    "description": "Tooltip for next (spread)."
+  },
   "settingsDiagnosticsSection": "Diagnostics",
+  "@settingsDiagnosticsSection": {
+    "description": "Localized settings text for diagnostics section."
+  },
   "settingsDiagnosticsHint": "Logs stay 100% local on this device (max 2 rotated files, 1 MB each) with zero telemetry.",
+  "@settingsDiagnosticsHint": {
+    "description": "Hint text for diagnostics (settings)."
+  },
   "settingsExportLogsButton": "Export diagnostic logs",
+  "@settingsExportLogsButton": {
+    "description": "Label for export logs button (settings)."
+  },
   "settingsExportLogsDialogTitle": "Export diagnostic logs",
+  "@settingsExportLogsDialogTitle": {
+    "description": "Title for export logs dialog (settings)."
+  },
   "settingsLogsEmptyMessage": "No diagnostic logs recorded yet.",
+  "@settingsLogsEmptyMessage": {
+    "description": "Status or feedback message for logs empty message (settings)."
+  },
   "settingsLogsExportedMessage": "Diagnostic logs exported to: {path}",
   "@settingsLogsExportedMessage": {
+    "description": "Status or feedback message for logs exported message (settings).",
     "placeholders": {
-      "path": {"type": "String"}
+      "path": {
+        "type": "String"
+      }
     }
   },
   "settingsLogsExportError": "Could not export diagnostic logs: {error}",
   "@settingsLogsExportError": {
+    "description": "Status or feedback message for logs export error (settings).",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
-
   "settingsVerifyLibraryButton": "Verify library",
+  "@settingsVerifyLibraryButton": {
+    "description": "Label for verify library button (settings)."
+  },
   "settingsRepairLibraryButton": "Repair library",
+  "@settingsRepairLibraryButton": {
+    "description": "Label for repair library button (settings)."
+  },
   "settingsIntegrityScanning": "Verifying library integrity...",
+  "@settingsIntegrityScanning": {
+    "description": "Localized settings text for integrity scanning."
+  },
   "settingsIntegrityRepairing": "Repairing library non-destructively...",
+  "@settingsIntegrityRepairing": {
+    "description": "Localized settings text for integrity repairing."
+  },
   "settingsIntegrityHealthy": "Library healthy: checked {notebooks} notebooks and {pages} pages with 0 issues.",
   "@settingsIntegrityHealthy": {
+    "description": "Localized settings text for integrity healthy.",
     "placeholders": {
-      "notebooks": {"type": "int"},
-      "pages": {"type": "int"}
+      "notebooks": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
     }
   },
   "settingsIntegrityIssuesFound": "Found {count} library integrity issue(s):",
   "@settingsIntegrityIssuesFound": {
+    "description": "Localized settings text for integrity issues found.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "settingsIntegrityMissingFiles": "Missing files: {count}",
   "@settingsIntegrityMissingFiles": {
+    "description": "Localized settings text for integrity missing files.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "settingsIntegrityOrphanFiles": "Orphan files: {count}",
   "@settingsIntegrityOrphanFiles": {
+    "description": "Localized settings text for integrity orphan files.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "settingsIntegrityRecoverableCorrupt": "Recoverable corrupt pages (valid .bak): {count}",
   "@settingsIntegrityRecoverableCorrupt": {
+    "description": "Localized settings text for integrity recoverable corrupt.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "settingsIntegrityUnrecoverableCorrupt": "Unrecoverable corrupt pages: {count}",
   "@settingsIntegrityUnrecoverableCorrupt": {
+    "description": "Localized settings text for integrity unrecoverable corrupt.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "settingsIntegrityRepairHint": "Repair is non-destructive: restores pages from .bak and archives orphan files to local quarantine.",
+  "@settingsIntegrityRepairHint": {
+    "description": "Hint text for integrity repair (settings)."
+  },
   "settingsIntegrityRepairSummary": "Repair complete: {restored} page(s) restored, {quarantined} orphan file(s) archived to quarantine.",
   "@settingsIntegrityRepairSummary": {
+    "description": "Localized settings text for integrity repair summary.",
     "placeholders": {
-      "restored": {"type": "int"},
-      "quarantined": {"type": "int"}
+      "restored": {
+        "type": "int"
+      },
+      "quarantined": {
+        "type": "int"
+      }
     }
   },
   "settingsIntegrityUnresolvedNotice": "{count} item(s) still require attention (missing or corrupt without backup).",
   "@settingsIntegrityUnresolvedNotice": {
+    "description": "Localized settings text for integrity unresolved notice.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "settingsIntegrityError": "Library integrity check failed: {error}",
   "@settingsIntegrityError": {
+    "description": "Status or feedback message for integrity error (settings).",
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
-
   "syncCancelButton": "Cancel",
+  "@syncCancelButton": {
+    "description": "Label for cancel button (sync)."
+  },
   "syncCancellingLabel": "Cancelling sync...",
+  "@syncCancellingLabel": {
+    "description": "Label for cancelling label (sync)."
+  },
   "syncPhasePreparing": "Preparing sync...",
+  "@syncPhasePreparing": {
+    "description": "Localized sync text for phase preparing."
+  },
   "syncPhaseScanningLocal": "Scanning local notebooks...",
+  "@syncPhaseScanningLocal": {
+    "description": "Localized sync text for phase scanning local."
+  },
   "syncPhaseFetchingRemote": "Fetching remote changes...",
+  "@syncPhaseFetchingRemote": {
+    "description": "Localized sync text for phase fetching remote."
+  },
   "syncPhaseSyncingNotebooks": "Syncing notebooks...",
+  "@syncPhaseSyncingNotebooks": {
+    "description": "Localized sync text for phase syncing notebooks."
+  },
   "syncPhaseFinalizing": "Finalizing sync...",
+  "@syncPhaseFinalizing": {
+    "description": "Localized sync text for phase finalizing."
+  },
   "syncPhaseCancelled": "Sync cancelled.",
+  "@syncPhaseCancelled": {
+    "description": "Localized sync text for phase cancelled."
+  },
   "syncPhaseCompleted": "Sync completed.",
+  "@syncPhaseCompleted": {
+    "description": "Localized sync text for phase completed."
+  },
   "syncNotebookProgressCounter": "{processed} / {total} notebooks",
   "@syncNotebookProgressCounter": {
+    "description": "Localized sync text for notebook progress counter.",
     "placeholders": {
-      "processed": {"type": "int"},
-      "total": {"type": "int"}
+      "processed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "syncCancelledIntact": "Sync cancelled. Local data is intact.",
+  "@syncCancelledIntact": {
+    "description": "Localized sync text for cancelled intact."
+  },
   "syncCancelledPartialSummary": "Sync cancelled ({uploaded} uploaded, {downloaded} downloaded before stopping).",
   "@syncCancelledPartialSummary": {
+    "description": "Localized sync text for cancelled partial summary.",
     "placeholders": {
-      "uploaded": {"type": "int"},
-      "downloaded": {"type": "int"}
+      "uploaded": {
+        "type": "int"
+      },
+      "downloaded": {
+        "type": "int"
+      }
     }
   },
   "syncClockSkewWarning": "{count, plural, =1{Warning: 1 remote item had a clock far in the future. Local edits were protected.} other{Warning: {count} remote items had clocks far in the future. Local edits were protected.}}",
   "@syncClockSkewWarning": {
     "description": "Warning shown when one or more remote sync items carry timestamps far ahead of the local clock.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "syncCorruptStateWarning": "Warning: sync_state.json was corrupted and moved to quarantine ({fileName}). Sync restarted safely with no data loss.",
   "@syncCorruptStateWarning": {
     "description": "Warning shown when the local sync_state.json file was corrupted, quarantined, and safely reset.",
     "placeholders": {
-      "fileName": {"type": "String"}
+      "fileName": {
+        "type": "String"
+      }
     }
   },
   "syncCorruptStatePartialWarning": "Warning: {count, plural, =1{1 corrupted entry in sync_state.json was skipped} other{{count} corrupted entries in sync_state.json were skipped}}. The original file was moved to quarantine ({fileName}) with no data loss.",
   "@syncCorruptStatePartialWarning": {
     "description": "Warning shown when some entries in sync_state.json were corrupted and skipped while preserving valid entries and quarantining the original file.",
     "placeholders": {
-      "fileName": {"type": "String"},
-      "count": {"type": "int"}
+      "fileName": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
     }
   },
   "syncRemoteLockActiveWarning": "Sync skipped: another device is currently syncing. Please try again in a few minutes.",
@@ -1414,130 +3527,284 @@
   "@syncPreservedLocalPagesWarning": {
     "description": "Warning shown when local pages are preserved by the anti-trash guard because remote page files still exist.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "syncManifestPreconditionWarning": "{count, plural, =1{Warning: 1 notebook changed remotely during sync and was skipped safely. Run Sync again to merge.} other{Warning: {count} notebooks changed remotely during sync and were skipped safely. Run Sync again to merge.}}",
   "@syncManifestPreconditionWarning": {
     "description": "Warning shown when a conditional ETag manifest upload failed (HTTP 412) due to a concurrent update on another device.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "syncUnsupportedFormatVersionWarning": "{count, plural, =1{Warning: 1 notebook requires a newer version of InkNotes and was skipped safely. Update InkNotes to sync it.} other{Warning: {count} notebooks require a newer version of InkNotes and were skipped safely. Update InkNotes to sync them.}}",
   "@syncUnsupportedFormatVersionWarning": {
     "description": "Warning shown when one or more remote notebooks use a newer manifest reader or INK1 format version than this InkNotes build supports.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "inkpackUnsupportedFormatVersionMessage": "This archive requires a newer version of InkNotes (format v{foundVersion}, supported up to v{maxVersion}). Please update InkNotes before importing.",
   "@inkpackUnsupportedFormatVersionMessage": {
     "description": "Error shown when importing an .inkpack archive containing a manifest or .ink page saved by a newer InkNotes format version.",
     "placeholders": {
-      "foundVersion": {"type": "int"},
-      "maxVersion": {"type": "int"}
+      "foundVersion": {
+        "type": "int"
+      },
+      "maxVersion": {
+        "type": "int"
+      }
     }
   },
-
   "toolbarElementsTooltip": "Elements Library",
+  "@toolbarElementsTooltip": {
+    "description": "Tooltip for elements (toolbar)."
+  },
   "elementsLibraryTitle": "Elements Library",
+  "@elementsLibraryTitle": {
+    "description": "Title for library (elements)."
+  },
   "elementsSearchHint": "Search elements or tags...",
+  "@elementsSearchHint": {
+    "description": "Hint text for search (elements)."
+  },
   "elementsCategoryAll": "All",
+  "@elementsCategoryAll": {
+    "description": "Localized elements text for category all."
+  },
   "elementsCategoryGeneral": "General",
+  "@elementsCategoryGeneral": {
+    "description": "Localized elements text for category general."
+  },
   "elementsEmptyTitle": "No saved elements yet",
+  "@elementsEmptyTitle": {
+    "description": "Title for empty (elements)."
+  },
   "elementsEmptyHint": "Select strokes or objects with the Lasso or object menu and tap Save to Elements.",
+  "@elementsEmptyHint": {
+    "description": "Hint text for empty (elements)."
+  },
   "elementsNoSearchResults": "No elements match your search",
+  "@elementsNoSearchResults": {
+    "description": "Localized elements text for no search results."
+  },
   "elementsSaveAction": "Save to Elements",
+  "@elementsSaveAction": {
+    "description": "Localized elements text for save action."
+  },
   "elementsSaveDialogTitle": "Save to Elements",
+  "@elementsSaveDialogTitle": {
+    "description": "Title for save dialog (elements)."
+  },
   "elementsTitleFieldLabel": "Title",
+  "@elementsTitleFieldLabel": {
+    "description": "Label for title field label (elements)."
+  },
   "elementsTitleFieldHint": "e.g. Op-Amp, Cartesian Axes...",
+  "@elementsTitleFieldHint": {
+    "description": "Hint text for title field (elements)."
+  },
   "elementsCategoryFieldLabel": "Category",
+  "@elementsCategoryFieldLabel": {
+    "description": "Label for category field label (elements)."
+  },
   "elementsCategoryFieldHint": "e.g. Circuits, Math, Diagrams",
+  "@elementsCategoryFieldHint": {
+    "description": "Hint text for category field (elements)."
+  },
   "elementsTagsFieldLabel": "Tags (comma-separated)",
+  "@elementsTagsFieldLabel": {
+    "description": "Label for tags field label (elements)."
+  },
   "elementsTagsFieldHint": "e.g. stem, physics, vector",
+  "@elementsTagsFieldHint": {
+    "description": "Hint text for tags field (elements)."
+  },
   "elementsSavedMessage": "Saved \"{title}\" to Elements Library",
   "@elementsSavedMessage": {
+    "description": "Status or feedback message for saved message (elements).",
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "elementsInsertedMessage": "Inserted \"{title}\"",
   "@elementsInsertedMessage": {
+    "description": "Status or feedback message for inserted message (elements).",
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "elementsRenameAction": "Rename",
+  "@elementsRenameAction": {
+    "description": "Localized elements text for rename action."
+  },
   "elementsRenameDialogTitle": "Rename element",
+  "@elementsRenameDialogTitle": {
+    "description": "Title for rename dialog (elements)."
+  },
   "elementsDeleteAction": "Delete",
+  "@elementsDeleteAction": {
+    "description": "Localized elements text for delete action."
+  },
   "elementsDeleteConfirmTitle": "Delete element?",
+  "@elementsDeleteConfirmTitle": {
+    "description": "Title for delete confirm (elements)."
+  },
   "elementsDeleteConfirmBody": "Remove \"{title}\" from your local Elements Library?",
   "@elementsDeleteConfirmBody": {
+    "description": "Localized elements text for delete confirm body.",
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "elementsCountSummary": "{strokes} strokes · {objects} objects",
   "@elementsCountSummary": {
+    "description": "Localized elements text for count summary.",
     "placeholders": {
-      "strokes": {"type": "int"},
-      "objects": {"type": "int"}
+      "strokes": {
+        "type": "int"
+      },
+      "objects": {
+        "type": "int"
+      }
     }
   },
-
   "toolbarInternalLinkTooltip": "Insert internal link",
+  "@toolbarInternalLinkTooltip": {
+    "description": "Tooltip for internal link (toolbar)."
+  },
   "internalLinkCreateTitle": "Insert internal link",
+  "@internalLinkCreateTitle": {
+    "description": "Title for link create (internal)."
+  },
   "internalLinkEditTitle": "Edit internal link",
+  "@internalLinkEditTitle": {
+    "description": "Title for link edit (internal)."
+  },
   "internalLinkLabelField": "Link label",
+  "@internalLinkLabelField": {
+    "description": "Localized internal text for link label field."
+  },
   "internalLinkLabelHint": "e.g. See Theorem 2",
+  "@internalLinkLabelHint": {
+    "description": "Hint text for link label (internal)."
+  },
   "internalLinkTargetNotebookField": "Target notebook",
+  "@internalLinkTargetNotebookField": {
+    "description": "Localized internal text for link target notebook field."
+  },
   "internalLinkCurrentNotebookOption": "Current notebook",
+  "@internalLinkCurrentNotebookOption": {
+    "description": "Localized internal text for link current notebook option."
+  },
   "internalLinkTargetPageField": "Target page",
+  "@internalLinkTargetPageField": {
+    "description": "Localized internal text for link target page field."
+  },
   "internalLinkPageOption": "Page {number}",
   "@internalLinkPageOption": {
+    "description": "Localized internal text for link page option.",
     "placeholders": {
-      "number": {"type": "int"}
+      "number": {
+        "type": "int"
+      }
     }
   },
   "internalLinkPageOptionWithTitle": "Page {number} — {title}",
   "@internalLinkPageOptionWithTitle": {
+    "description": "Title for link page option with (internal).",
     "placeholders": {
-      "number": {"type": "int"},
-      "title": {"type": "String"}
+      "number": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
     }
   },
   "internalLinkColorLabel": "Badge color",
+  "@internalLinkColorLabel": {
+    "description": "Label for link color label (internal)."
+  },
   "internalLinkInsertAction": "Insert link",
+  "@internalLinkInsertAction": {
+    "description": "Localized internal text for link insert action."
+  },
   "internalLinkSaveAction": "Save link",
+  "@internalLinkSaveAction": {
+    "description": "Localized internal text for link save action."
+  },
   "internalLinkDefaultLabel": "Page {number}",
   "@internalLinkDefaultLabel": {
+    "description": "Label for link default label (internal).",
     "placeholders": {
-      "number": {"type": "int"}
+      "number": {
+        "type": "int"
+      }
     }
   },
   "internalLinkFollowTooltip": "Open link: {label}",
   "@internalLinkFollowTooltip": {
+    "description": "Tooltip for link follow (internal).",
     "placeholders": {
-      "label": {"type": "String"}
+      "label": {
+        "type": "String"
+      }
     }
   },
   "internalLinkBackPillLabel": "Back to p. {page}",
   "@internalLinkBackPillLabel": {
+    "description": "Label for link back pill label (internal).",
     "placeholders": {
-      "page": {"type": "int"}
+      "page": {
+        "type": "int"
+      }
     }
   },
   "internalLinkBackPillTooltip": "Return to previous page",
+  "@internalLinkBackPillTooltip": {
+    "description": "Tooltip for link back pill (internal)."
+  },
   "internalLinkBrokenNotebookNotFound": "Linked notebook no longer exists.",
+  "@internalLinkBrokenNotebookNotFound": {
+    "description": "Localized internal text for link broken notebook not found."
+  },
   "internalLinkBrokenNotebookInTrash": "Linked notebook is in the Trash.",
+  "@internalLinkBrokenNotebookInTrash": {
+    "description": "Localized internal text for link broken notebook in trash."
+  },
   "internalLinkBrokenPageNotFound": "Linked page no longer exists.",
+  "@internalLinkBrokenPageNotFound": {
+    "description": "Localized internal text for link broken page not found."
+  },
   "internalLinkBrokenPageInTrash": "Linked page is in the Trash.",
+  "@internalLinkBrokenPageInTrash": {
+    "description": "Localized internal text for link broken page in trash."
+  },
   "internalLinkBrokenInvalidTarget": "This internal link has no valid target.",
-
+  "@internalLinkBrokenInvalidTarget": {
+    "description": "Localized internal text for link broken invalid target."
+  },
   "settingsLockScrollAxisTitle": "Cardinal scroll lock at fit zoom",
+  "@settingsLockScrollAxisTitle": {
+    "description": "Title for lock scroll axis (settings)."
+  },
   "settingsLockScrollAxisSub": "Lock panning to horizontal or vertical directions when fitted to screen; free 360° pan resumes when zoomed in.",
-
+  "@settingsLockScrollAxisSub": {
+    "description": "Localized settings text for lock scroll axis sub."
+  },
   "notebookImportedBadge": "Imported",
   "@notebookImportedBadge": {
     "description": "Badge shown on library notebooks imported as a duplicate copy from an .inkpack archive."
@@ -1550,14 +3817,18 @@
   "@pageConflictLabelWithTitle": {
     "description": "Formatted outline or page heading for a sync conflict copy that has an original outline title.",
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "pageConflictLabelPage": "Conflict — Page {pageNumber}",
   "@pageConflictLabelPage": {
     "description": "Formatted outline or page heading for an untitled sync conflict copy referencing its 1-based page number.",
     "placeholders": {
-      "pageNumber": {"type": "int"}
+      "pageNumber": {
+        "type": "int"
+      }
     }
   },
   "inkpackCollisionDialogTitle": "Existing notebooks found",
@@ -1568,7 +3839,9 @@
   "@inkpackCollisionDialogSubtitle": {
     "description": "Subtitle describing how many notebooks in the .inkpack archive collide with local notebooks.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "inkpackCollisionApplyAllLabel": "Apply to all",
@@ -1591,15 +3864,21 @@
   "@inkpackCollisionIncomingMeta": {
     "description": "Page count metadata for the incoming notebook inside an .inkpack archive.",
     "placeholders": {
-      "pages": {"type": "int"}
+      "pages": {
+        "type": "int"
+      }
     }
   },
   "inkpackCollisionExistingMeta": "Local: \"{title}\" ({pages, plural, =1{1 page} other{{pages} pages}})",
   "@inkpackCollisionExistingMeta": {
     "description": "Existing local notebook title and page count shown next to an incoming colliding notebook.",
     "placeholders": {
-      "title": {"type": "String"},
-      "pages": {"type": "int"}
+      "title": {
+        "type": "String"
+      },
+      "pages": {
+        "type": "int"
+      }
     }
   },
   "inkpackCollisionConfirmButton": "Continue import",
@@ -1610,9 +3889,15 @@
   "@syncImportSuccessWithSkipped": {
     "description": "Feedback shown after importing an .inkpack archive when one or more colliding notebooks were skipped.",
     "placeholders": {
-      "notebooks": {"type": "int"},
-      "pages": {"type": "int"},
-      "skipped": {"type": "int"}
+      "notebooks": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
     }
   },
   "toolbarPenQuickSwitchTooltip": "Switch pen slot (1 / 2 / 3)",
@@ -1635,7 +3920,9 @@
   "@toolbarStudyHubTooltip": {
     "description": "Tooltip for the sticky Sheet & Study hub primary icon button.",
     "placeholders": {
-      "toolName": {"type": "String"}
+      "toolName": {
+        "type": "String"
+      }
     }
   },
   "toolbarStudyHubChooserTooltip": "Switch Sheet & Study tool",

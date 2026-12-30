@@ -15,7 +15,27 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$RepoRoot = (git rev-parse --show-toplevel).Trim()
+
+function Invoke-CheckedCommand {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$FilePath,
+
+        [Parameter(Mandatory = $true)]
+        [string[]]$Arguments
+    )
+
+    & $FilePath @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "Command failed with exit code ${LASTEXITCODE}: $FilePath $($Arguments -join ' ')"
+    }
+}
+
+$RepoRootOutput = (& git rev-parse --show-toplevel)
+if ($LASTEXITCODE -ne 0 -or -not $RepoRootOutput) {
+    throw "Failed to resolve Git repository root (exit code $LASTEXITCODE)."
+}
+$RepoRoot = ($RepoRootOutput | Out-String).Trim()
 $WtRoot = Join-Path (Split-Path $RepoRoot -Parent) "inknotes-wt"
 
 function Get-Slug([string]$Name) {
@@ -30,11 +50,14 @@ switch ($Action) {
 
         if (-not (Test-Path $WtRoot)) { New-Item -ItemType Directory -Path $WtRoot | Out-Null }
 
-        $BranchExists = git show-ref --verify --quiet "refs/heads/$Branch"; $ExistsCode = $LASTEXITCODE
+        & git show-ref --verify --quiet "refs/heads/$Branch"
+        $ExistsCode = $LASTEXITCODE
         if ($ExistsCode -eq 0) {
-            git worktree add $TargetDir $Branch
+            Invoke-CheckedCommand -FilePath "git" -Arguments @("worktree", "add", $TargetDir, $Branch)
+        } elseif ($ExistsCode -eq 1) {
+            Invoke-CheckedCommand -FilePath "git" -Arguments @("worktree", "add", "-b", $Branch, $TargetDir, $Base)
         } else {
-            git worktree add -b $Branch $TargetDir $Base
+            throw "git show-ref failed with unexpected exit code $ExistsCode."
         }
 
         # Copia opzionale di file locali non tracciati (es. firma debug/locale)
@@ -46,7 +69,7 @@ switch ($Action) {
         Push-Location $TargetDir
         try {
             Write-Host "Running flutter pub get in $TargetDir..." -ForegroundColor Cyan
-            flutter pub get
+            Invoke-CheckedCommand -FilePath "flutter" -Arguments @("pub", "get")
         } finally {
             Pop-Location
         }
@@ -56,18 +79,18 @@ switch ($Action) {
     }
 
     "list" {
-        git worktree list
+        Invoke-CheckedCommand -FilePath "git" -Arguments @("worktree", "list")
     }
 
     "remove" {
         if (-not $Branch) { throw "Specifica il branch da rimuovere: .\tool\wt.ps1 remove f0/docs-ci" }
         $Slug = Get-Slug $Branch
         $TargetDir = Join-Path $WtRoot $Slug
-        git worktree remove $TargetDir
+        Invoke-CheckedCommand -FilePath "git" -Arguments @("worktree", "remove", $TargetDir)
         Write-Host "Worktree rimosso: $TargetDir (il branch '$Branch' esiste ancora in locale; usa 'git branch -d $Branch' dopo il merge)." -ForegroundColor Green
     }
 
     "prune" {
-        git worktree prune -v
+        Invoke-CheckedCommand -FilePath "git" -Arguments @("worktree", "prune", "-v")
     }
 }

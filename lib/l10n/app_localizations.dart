@@ -98,1999 +98,1999 @@ abstract class AppLocalizations {
     Locale('it'),
   ];
 
-  /// No description provided for @appTitle.
+  /// Title for app (app).
   ///
   /// In en, this message translates to:
   /// **'InkNotes'**
   String get appTitle;
 
-  /// No description provided for @commonCancel.
+  /// Localized common text for cancel.
   ///
   /// In en, this message translates to:
   /// **'Cancel'**
   String get commonCancel;
 
-  /// No description provided for @commonCreate.
+  /// Localized common text for create.
   ///
   /// In en, this message translates to:
   /// **'Create'**
   String get commonCreate;
 
-  /// No description provided for @commonSave.
+  /// Localized common text for save.
   ///
   /// In en, this message translates to:
   /// **'Save'**
   String get commonSave;
 
-  /// No description provided for @commonClose.
+  /// Localized common text for close.
   ///
   /// In en, this message translates to:
   /// **'Close'**
   String get commonClose;
 
-  /// No description provided for @commonDone.
+  /// Localized common text for done.
   ///
   /// In en, this message translates to:
   /// **'Done'**
   String get commonDone;
 
-  /// No description provided for @commonApply.
+  /// Localized common text for apply.
   ///
   /// In en, this message translates to:
   /// **'Apply'**
   String get commonApply;
 
-  /// No description provided for @commonDelete.
+  /// Localized common text for delete.
   ///
   /// In en, this message translates to:
   /// **'Delete'**
   String get commonDelete;
 
-  /// No description provided for @commonRename.
+  /// Localized common text for rename.
   ///
   /// In en, this message translates to:
   /// **'Rename'**
   String get commonRename;
 
-  /// No description provided for @commonMoveToTrash.
+  /// Localized common text for move to trash.
   ///
   /// In en, this message translates to:
   /// **'Move to Trash'**
   String get commonMoveToTrash;
 
-  /// No description provided for @commonPdf.
+  /// Localized common text for pdf.
   ///
   /// In en, this message translates to:
   /// **'PDF'**
   String get commonPdf;
 
-  /// No description provided for @commonWhiteboardBadge.
+  /// Localized common text for whiteboard badge.
   ///
   /// In en, this message translates to:
   /// **'WHITEBOARD'**
   String get commonWhiteboardBadge;
 
-  /// No description provided for @templateBlank.
+  /// Localized template text for blank.
   ///
   /// In en, this message translates to:
   /// **'Blank'**
   String get templateBlank;
 
-  /// No description provided for @templateLined.
+  /// Localized template text for lined.
   ///
   /// In en, this message translates to:
   /// **'Lined'**
   String get templateLined;
 
-  /// No description provided for @templateLinedWide.
+  /// Localized template text for lined wide.
   ///
   /// In en, this message translates to:
   /// **'Wide Ruled'**
   String get templateLinedWide;
 
-  /// No description provided for @templateGrid.
+  /// Localized template text for grid.
   ///
   /// In en, this message translates to:
   /// **'Grid'**
   String get templateGrid;
 
-  /// No description provided for @templateGridSmall.
+  /// Localized template text for grid small.
   ///
   /// In en, this message translates to:
   /// **'Fine Grid'**
   String get templateGridSmall;
 
-  /// No description provided for @templateDotted.
+  /// Localized template text for dotted.
   ///
   /// In en, this message translates to:
   /// **'Dotted'**
   String get templateDotted;
 
-  /// No description provided for @templateHexagonal.
+  /// Localized template text for hexagonal.
   ///
   /// In en, this message translates to:
   /// **'Hexagonal'**
   String get templateHexagonal;
 
-  /// No description provided for @backgroundWhite.
+  /// Localized background text for white.
   ///
   /// In en, this message translates to:
   /// **'White'**
   String get backgroundWhite;
 
-  /// No description provided for @backgroundCream.
+  /// Localized background text for cream.
   ///
   /// In en, this message translates to:
   /// **'Cream'**
   String get backgroundCream;
 
-  /// No description provided for @backgroundDark.
+  /// Localized background text for dark.
   ///
   /// In en, this message translates to:
   /// **'Dark'**
   String get backgroundDark;
 
-  /// No description provided for @scrollVertical.
+  /// Localized scroll text for vertical.
   ///
   /// In en, this message translates to:
   /// **'Vertical'**
   String get scrollVertical;
 
-  /// No description provided for @scrollHorizontal.
+  /// Localized scroll text for horizontal.
   ///
   /// In en, this message translates to:
   /// **'Horizontal'**
   String get scrollHorizontal;
 
-  /// No description provided for @penBallpoint.
+  /// Localized pen text for ballpoint.
   ///
   /// In en, this message translates to:
   /// **'Ballpoint'**
   String get penBallpoint;
 
-  /// No description provided for @penBallpointHint.
+  /// Hint text for ballpoint (pen).
   ///
   /// In en, this message translates to:
   /// **'Uniform'**
   String get penBallpointHint;
 
-  /// No description provided for @penFountain.
+  /// Localized pen text for fountain.
   ///
   /// In en, this message translates to:
   /// **'Fountain Pen'**
   String get penFountain;
 
-  /// No description provided for @penFountainHint.
+  /// Hint text for fountain (pen).
   ///
   /// In en, this message translates to:
   /// **'Elegant'**
   String get penFountainHint;
 
-  /// No description provided for @penBrush.
+  /// Localized pen text for brush.
   ///
   /// In en, this message translates to:
   /// **'Brush Pen'**
   String get penBrush;
 
-  /// No description provided for @penBrushHint.
+  /// Hint text for brush (pen).
   ///
   /// In en, this message translates to:
   /// **'Calligraphic'**
   String get penBrushHint;
 
-  /// No description provided for @penPencil.
+  /// Localized pen text for pencil.
   ///
   /// In en, this message translates to:
   /// **'Pencil'**
   String get penPencil;
 
-  /// No description provided for @penPencilHint.
+  /// Hint text for pencil (pen).
   ///
   /// In en, this message translates to:
   /// **'Graphite'**
   String get penPencilHint;
 
-  /// No description provided for @penGeneric.
+  /// Localized pen text for generic.
   ///
   /// In en, this message translates to:
   /// **'Pen'**
   String get penGeneric;
 
-  /// No description provided for @lineSolid.
+  /// Localized line text for solid.
   ///
   /// In en, this message translates to:
   /// **'Solid'**
   String get lineSolid;
 
-  /// No description provided for @lineDashed.
+  /// Localized line text for dashed.
   ///
   /// In en, this message translates to:
   /// **'Dashed'**
   String get lineDashed;
 
-  /// No description provided for @lineDotted.
+  /// Localized line text for dotted.
   ///
   /// In en, this message translates to:
   /// **'Dotted'**
   String get lineDotted;
 
-  /// No description provided for @shapeSquare.
+  /// Localized shape text for square.
   ///
   /// In en, this message translates to:
   /// **'Square'**
   String get shapeSquare;
 
-  /// No description provided for @shapeCircle.
+  /// Localized shape text for circle.
   ///
   /// In en, this message translates to:
   /// **'Circle'**
   String get shapeCircle;
 
-  /// No description provided for @shapeTriangle.
+  /// Localized shape text for triangle.
   ///
   /// In en, this message translates to:
   /// **'Triangle'**
   String get shapeTriangle;
 
-  /// No description provided for @shapeDiamond.
+  /// Localized shape text for diamond.
   ///
   /// In en, this message translates to:
   /// **'Diamond'**
   String get shapeDiamond;
 
-  /// No description provided for @shapeArrow.
+  /// Localized shape text for arrow.
   ///
   /// In en, this message translates to:
   /// **'Arrow'**
   String get shapeArrow;
 
-  /// No description provided for @sortModifiedDesc.
+  /// Localized sort text for modified desc.
   ///
   /// In en, this message translates to:
   /// **'Date modified'**
   String get sortModifiedDesc;
 
-  /// No description provided for @sortNameAsc.
+  /// Localized sort text for name asc.
   ///
   /// In en, this message translates to:
   /// **'Name (A-Z)'**
   String get sortNameAsc;
 
-  /// No description provided for @sortTypeAsc.
+  /// Localized sort text for type asc.
   ///
   /// In en, this message translates to:
   /// **'File type'**
   String get sortTypeAsc;
 
-  /// No description provided for @librarySearchHint.
+  /// Hint text for search (library).
   ///
   /// In en, this message translates to:
   /// **'Search notebooks...'**
   String get librarySearchHint;
 
-  /// No description provided for @librarySettingsTooltip.
+  /// Tooltip for settings (library).
   ///
   /// In en, this message translates to:
   /// **'Settings'**
   String get librarySettingsTooltip;
 
-  /// No description provided for @libraryBackupsTooltip.
+  /// Tooltip for backups (library).
   ///
   /// In en, this message translates to:
   /// **'Local SQLite database backups'**
   String get libraryBackupsTooltip;
 
-  /// No description provided for @libraryLabel.
+  /// Label for label (library).
   ///
   /// In en, this message translates to:
   /// **'Library'**
   String get libraryLabel;
 
-  /// No description provided for @libraryTrash.
+  /// Localized library text for trash.
   ///
   /// In en, this message translates to:
   /// **'Trash'**
   String get libraryTrash;
 
-  /// No description provided for @libraryTrashCount.
+  /// Localized library text for trash count.
   ///
   /// In en, this message translates to:
   /// **'Trash ({count})'**
   String libraryTrashCount(int count);
 
-  /// No description provided for @libraryNewNotebook.
+  /// Localized library text for new notebook.
   ///
   /// In en, this message translates to:
   /// **'New notebook'**
   String get libraryNewNotebook;
 
-  /// No description provided for @libraryNewFolder.
+  /// Localized library text for new folder.
   ///
   /// In en, this message translates to:
   /// **'New folder'**
   String get libraryNewFolder;
 
-  /// No description provided for @libraryImportPdf.
+  /// Localized library text for import pdf.
   ///
   /// In en, this message translates to:
   /// **'Import PDF'**
   String get libraryImportPdf;
 
-  /// No description provided for @libraryFilterAll.
+  /// Localized library text for filter all.
   ///
   /// In en, this message translates to:
   /// **'All'**
   String get libraryFilterAll;
 
-  /// No description provided for @libraryFilterFavorites.
+  /// Localized library text for filter favorites.
   ///
   /// In en, this message translates to:
   /// **'Favorites'**
   String get libraryFilterFavorites;
 
-  /// No description provided for @libraryFilterFavoritesCount.
+  /// Localized library text for filter favorites count.
   ///
   /// In en, this message translates to:
   /// **'Favorites ({count})'**
   String libraryFilterFavoritesCount(int count);
 
-  /// No description provided for @librarySortTooltip.
+  /// Tooltip for sort (library).
   ///
   /// In en, this message translates to:
   /// **'Sort notebooks'**
   String get librarySortTooltip;
 
-  /// No description provided for @librarySortPrefix.
+  /// Localized library text for sort prefix.
   ///
   /// In en, this message translates to:
   /// **'Sort: {label}'**
   String librarySortPrefix(String label);
 
-  /// No description provided for @libraryFavoritesSearchResults.
+  /// Localized library text for favorites search results.
   ///
   /// In en, this message translates to:
   /// **'Favorites · Search results'**
   String get libraryFavoritesSearchResults;
 
-  /// No description provided for @libraryFavoriteNotebooks.
+  /// Localized library text for favorite notebooks.
   ///
   /// In en, this message translates to:
   /// **'Favorite notebooks'**
   String get libraryFavoriteNotebooks;
 
-  /// No description provided for @librarySearchResults.
+  /// Localized library text for search results.
   ///
   /// In en, this message translates to:
   /// **'Search results'**
   String get librarySearchResults;
 
-  /// No description provided for @libraryAllNotebooks.
+  /// Localized library text for all notebooks.
   ///
   /// In en, this message translates to:
   /// **'All notebooks'**
   String get libraryAllNotebooks;
 
-  /// No description provided for @libraryFoldersSection.
+  /// Localized library text for folders section.
   ///
   /// In en, this message translates to:
   /// **'Folders'**
   String get libraryFoldersSection;
 
-  /// No description provided for @libraryFoldersLoadError.
+  /// Status or feedback message for folders load error (library).
   ///
   /// In en, this message translates to:
   /// **'Error loading folders: {error}'**
   String libraryFoldersLoadError(String error);
 
-  /// No description provided for @libraryNotebooksLoadError.
+  /// Status or feedback message for notebooks load error (library).
   ///
   /// In en, this message translates to:
   /// **'Error loading notebooks: {error}'**
   String libraryNotebooksLoadError(String error);
 
-  /// No description provided for @libraryEmptySearch.
+  /// Localized library text for empty search.
   ///
   /// In en, this message translates to:
   /// **'No notebooks found for \"{query}\"'**
   String libraryEmptySearch(String query);
 
-  /// No description provided for @libraryEmptyFavorites.
+  /// Localized library text for empty favorites.
   ///
   /// In en, this message translates to:
   /// **'No favorite notebooks yet'**
   String get libraryEmptyFavorites;
 
-  /// No description provided for @libraryEmptyFolder.
+  /// Localized library text for empty folder.
   ///
   /// In en, this message translates to:
   /// **'No notebooks in this folder'**
   String get libraryEmptyFolder;
 
-  /// No description provided for @libraryEmptyFavoritesHint.
+  /// Hint text for empty favorites (library).
   ///
   /// In en, this message translates to:
   /// **'Tap the star on any notebook to add it to Favorites.'**
   String get libraryEmptyFavoritesHint;
 
-  /// No description provided for @libraryEmptyFolderHint.
+  /// Hint text for empty folder (library).
   ///
   /// In en, this message translates to:
   /// **'Create a new freehand notebook or import a PDF to annotate.'**
   String get libraryEmptyFolderHint;
 
-  /// No description provided for @libraryShowAllNotebooks.
+  /// Localized library text for show all notebooks.
   ///
   /// In en, this message translates to:
   /// **'Show all notebooks'**
   String get libraryShowAllNotebooks;
 
-  /// No description provided for @libraryCreateNotebookBtn.
+  /// Localized library text for create notebook btn.
   ///
   /// In en, this message translates to:
   /// **'Create notebook'**
   String get libraryCreateNotebookBtn;
 
-  /// No description provided for @libraryNewFolderTitle.
+  /// Title for new folder (library).
   ///
   /// In en, this message translates to:
   /// **'New folder'**
   String get libraryNewFolderTitle;
 
-  /// No description provided for @libraryNewFolderLabel.
+  /// Label for new folder label (library).
   ///
   /// In en, this message translates to:
   /// **'Folder name'**
   String get libraryNewFolderLabel;
 
-  /// No description provided for @libraryNewFolderHint.
+  /// Hint text for new folder (library).
   ///
   /// In en, this message translates to:
   /// **'e.g. University, Projects...'**
   String get libraryNewFolderHint;
 
-  /// No description provided for @libraryRenameFolderTitle.
+  /// Title for rename folder (library).
   ///
   /// In en, this message translates to:
   /// **'Rename folder'**
   String get libraryRenameFolderTitle;
 
-  /// No description provided for @libraryRenameFolderLabel.
+  /// Label for rename folder label (library).
   ///
   /// In en, this message translates to:
   /// **'Name'**
   String get libraryRenameFolderLabel;
 
-  /// No description provided for @libraryRenameNotebookTitle.
+  /// Title for rename notebook (library).
   ///
   /// In en, this message translates to:
   /// **'Rename notebook'**
   String get libraryRenameNotebookTitle;
 
-  /// No description provided for @libraryRenameNotebookLabel.
+  /// Label for rename notebook label (library).
   ///
   /// In en, this message translates to:
   /// **'Title'**
   String get libraryRenameNotebookLabel;
 
-  /// No description provided for @libraryImportPdfDialogTitle.
+  /// Title for import pdf dialog (library).
   ///
   /// In en, this message translates to:
   /// **'Import PDF as new notebook'**
   String get libraryImportPdfDialogTitle;
 
-  /// No description provided for @libraryPdfPathReadError.
+  /// Status or feedback message for pdf path read error (library).
   ///
   /// In en, this message translates to:
   /// **'Unable to read the selected PDF path.'**
   String get libraryPdfPathReadError;
 
-  /// No description provided for @libraryPdfImportedMessage.
+  /// Status or feedback message for pdf imported message (library).
   ///
   /// In en, this message translates to:
   /// **'PDF imported into notebook \"{title}\".'**
   String libraryPdfImportedMessage(String title);
 
-  /// No description provided for @libraryPdfImportError.
+  /// Status or feedback message for pdf import error (library).
   ///
   /// In en, this message translates to:
   /// **'PDF import error: {error}'**
   String libraryPdfImportError(String error);
 
-  /// No description provided for @libraryNotebookMovedMessage.
+  /// Status or feedback message for notebook moved message (library).
   ///
   /// In en, this message translates to:
   /// **'\"{title}\" moved to {destination}.'**
   String libraryNotebookMovedMessage(String title, String destination);
 
-  /// No description provided for @libraryFolderTrashedMessage.
+  /// Status or feedback message for folder trashed message (library).
   ///
   /// In en, this message translates to:
   /// **'Folder \"{name}\" moved to Trash.'**
   String libraryFolderTrashedMessage(String name);
 
-  /// No description provided for @libraryNotebookTrashedMessage.
+  /// Status or feedback message for notebook trashed message (library).
   ///
   /// In en, this message translates to:
   /// **'\"{title}\" moved to Trash.'**
   String libraryNotebookTrashedMessage(String title);
 
-  /// No description provided for @libraryNoPagesToExport.
+  /// Localized library text for no pages to export.
   ///
   /// In en, this message translates to:
   /// **'This notebook has no pages to export.'**
   String get libraryNoPagesToExport;
 
-  /// No description provided for @libraryExportPdfDialogTitle.
+  /// Title for export pdf dialog (library).
   ///
   /// In en, this message translates to:
   /// **'Export vector PDF'**
   String get libraryExportPdfDialogTitle;
 
-  /// No description provided for @libraryPdfExportedMessage.
+  /// Status or feedback message for pdf exported message (library).
   ///
   /// In en, this message translates to:
   /// **'PDF exported to: {path}'**
   String libraryPdfExportedMessage(String path);
 
-  /// No description provided for @libraryPdfExportError.
+  /// Status or feedback message for pdf export error (library).
   ///
   /// In en, this message translates to:
   /// **'PDF export error: {error}'**
   String libraryPdfExportError(String error);
 
-  /// No description provided for @libraryBackupCreatedMessage.
+  /// Status or feedback message for backup created message (library).
   ///
   /// In en, this message translates to:
   /// **'Local backup created successfully.'**
   String get libraryBackupCreatedMessage;
 
-  /// No description provided for @notebookCardMoveTo.
+  /// Localized notebook text for card move to.
   ///
   /// In en, this message translates to:
   /// **'Move to...'**
   String get notebookCardMoveTo;
 
-  /// No description provided for @notebookCardExportPdf.
+  /// Localized notebook text for card export pdf.
   ///
   /// In en, this message translates to:
   /// **'Export PDF'**
   String get notebookCardExportPdf;
 
-  /// No description provided for @notebookCardAddFavorite.
+  /// Localized notebook text for card add favorite.
   ///
   /// In en, this message translates to:
   /// **'Add to Favorites'**
   String get notebookCardAddFavorite;
 
-  /// No description provided for @notebookCardRemoveFavorite.
+  /// Localized notebook text for card remove favorite.
   ///
   /// In en, this message translates to:
   /// **'Remove from Favorites'**
   String get notebookCardRemoveFavorite;
 
-  /// No description provided for @notebookCardOptionsTooltip.
+  /// Tooltip for card options (notebook).
   ///
   /// In en, this message translates to:
   /// **'Notebook options'**
   String get notebookCardOptionsTooltip;
 
-  /// No description provided for @createNotebookTitle.
+  /// Title for notebook (create).
   ///
   /// In en, this message translates to:
   /// **'New notebook'**
   String get createNotebookTitle;
 
-  /// No description provided for @createNotebookDefaultTitle.
+  /// Title for notebook default (create).
   ///
   /// In en, this message translates to:
   /// **'New notebook'**
   String get createNotebookDefaultTitle;
 
-  /// No description provided for @createNotebookTitleLabel.
+  /// Label for notebook title label (create).
   ///
   /// In en, this message translates to:
   /// **'Notebook title'**
   String get createNotebookTitleLabel;
 
-  /// No description provided for @createNotebookTitleHint.
+  /// Hint text for notebook title (create).
   ///
   /// In en, this message translates to:
   /// **'e.g. Calculus, Meeting Notes...'**
   String get createNotebookTitleHint;
 
-  /// No description provided for @createNotebookCoverColor.
+  /// Localized create text for notebook cover color.
   ///
   /// In en, this message translates to:
   /// **'Cover color'**
   String get createNotebookCoverColor;
 
-  /// No description provided for @createNotebookDefaultBackground.
+  /// Localized create text for notebook default background.
   ///
   /// In en, this message translates to:
   /// **'Default paper background'**
   String get createNotebookDefaultBackground;
 
-  /// No description provided for @createNotebookDefaultTemplate.
+  /// Localized create text for notebook default template.
   ///
   /// In en, this message translates to:
   /// **'Default paper template'**
   String get createNotebookDefaultTemplate;
 
-  /// No description provided for @moveNotebookTitle.
+  /// Title for notebook (move).
   ///
   /// In en, this message translates to:
   /// **'Move notebook'**
   String get moveNotebookTitle;
 
-  /// No description provided for @moveNotebookSubtitle.
+  /// Title for notebook sub (move).
   ///
   /// In en, this message translates to:
   /// **'Choose destination for \"{title}\":'**
   String moveNotebookSubtitle(String title);
 
-  /// No description provided for @moveNotebookRootTitle.
+  /// Title for notebook root (move).
   ///
   /// In en, this message translates to:
   /// **'Main Library (No folder)'**
   String get moveNotebookRootTitle;
 
-  /// No description provided for @moveNotebookRootLabel.
+  /// Label for notebook root label (move).
   ///
   /// In en, this message translates to:
   /// **'Main Library'**
   String get moveNotebookRootLabel;
 
-  /// No description provided for @moveNotebookNoFoldersHint.
+  /// Hint text for notebook no folders (move).
   ///
   /// In en, this message translates to:
   /// **'No active folders. Create a folder from the Library to organize your notebooks.'**
   String get moveNotebookNoFoldersHint;
 
-  /// No description provided for @moveNotebookCurrentBadge.
+  /// Localized move text for notebook current badge.
   ///
   /// In en, this message translates to:
   /// **'Current'**
   String get moveNotebookCurrentBadge;
 
-  /// No description provided for @exportPdfTitle.
+  /// Title for pdf (export).
   ///
   /// In en, this message translates to:
   /// **'Export vector PDF'**
   String get exportPdfTitle;
 
-  /// No description provided for @exportPdfNotebookSummary.
+  /// Localized export text for pdf notebook summary.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{Notebook: \"{title}\" (1 page)} other{Notebook: \"{title}\" ({count} pages)}}'**
   String exportPdfNotebookSummary(String title, int count);
 
-  /// No description provided for @exportPdfIncludeTemplate.
+  /// Localized export text for pdf include template.
   ///
   /// In en, this message translates to:
   /// **'Include paper template'**
   String get exportPdfIncludeTemplate;
 
-  /// No description provided for @exportPdfIncludeTemplateSub.
+  /// Localized export text for pdf include template sub.
   ///
   /// In en, this message translates to:
   /// **'Exports lines, grid, dots, or hexagonal pattern as vector graphics'**
   String get exportPdfIncludeTemplateSub;
 
-  /// No description provided for @exportPdfIncludeBackground.
+  /// Localized export text for pdf include background.
   ///
   /// In en, this message translates to:
   /// **'Include paper background color'**
   String get exportPdfIncludeBackground;
 
-  /// No description provided for @exportPdfIncludeBackgroundSub.
+  /// Localized export text for pdf include background sub.
   ///
   /// In en, this message translates to:
   /// **'Preserves cream or dark background (disable for white paper printing)'**
   String get exportPdfIncludeBackgroundSub;
 
-  /// No description provided for @exportPdfChooseDestination.
+  /// Localized export text for pdf choose destination.
   ///
   /// In en, this message translates to:
   /// **'Choose destination...'**
   String get exportPdfChooseDestination;
 
-  /// No description provided for @trashEmptyTitle.
+  /// Title for empty (trash).
   ///
   /// In en, this message translates to:
   /// **'Trash is empty'**
   String get trashEmptyTitle;
 
-  /// No description provided for @trashEmptySubtitle.
+  /// Title for empty sub (trash).
   ///
   /// In en, this message translates to:
   /// **'Deleted folders, notebooks, and pages will appear here for recovery.'**
   String get trashEmptySubtitle;
 
-  /// No description provided for @trashItemCount.
+  /// Localized trash text for item count.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{(1 item)} other{({count} items)}}'**
   String trashItemCount(int count);
 
-  /// No description provided for @trashEmptyButton.
+  /// Label for empty button (trash).
   ///
   /// In en, this message translates to:
   /// **'Empty Trash'**
   String get trashEmptyButton;
 
-  /// No description provided for @trashEmptyConfirmTitle.
+  /// Title for empty confirm (trash).
   ///
   /// In en, this message translates to:
   /// **'Empty Trash'**
   String get trashEmptyConfirmTitle;
 
-  /// No description provided for @trashEmptyConfirmBody.
+  /// Localized trash text for empty confirm body.
   ///
   /// In en, this message translates to:
   /// **'All items in Trash and their .ink/PDF files will be permanently deleted.'**
   String get trashEmptyConfirmBody;
 
-  /// No description provided for @trashEmptyConfirmAction.
+  /// Localized trash text for empty confirm action.
   ///
   /// In en, this message translates to:
   /// **'Empty'**
   String get trashEmptyConfirmAction;
 
-  /// No description provided for @trashEmptiedMessage.
+  /// Status or feedback message for emptied message (trash).
   ///
   /// In en, this message translates to:
   /// **'Trash emptied.'**
   String get trashEmptiedMessage;
 
-  /// No description provided for @trashDeletedOn.
+  /// Localized trash text for deleted on.
   ///
   /// In en, this message translates to:
   /// **'{subtitle} · Deleted on {date}'**
   String trashDeletedOn(String subtitle, String date);
 
-  /// No description provided for @trashRestore.
+  /// Localized trash text for restore.
   ///
   /// In en, this message translates to:
   /// **'Restore'**
   String get trashRestore;
 
-  /// No description provided for @trashRestoredMessage.
+  /// Status or feedback message for restored message (trash).
   ///
   /// In en, this message translates to:
   /// **'\"{title}\" restored.'**
   String trashRestoredMessage(String title);
 
-  /// No description provided for @trashDeleteForeverTooltip.
+  /// Tooltip for delete forever (trash).
   ///
   /// In en, this message translates to:
   /// **'Delete permanently'**
   String get trashDeleteForeverTooltip;
 
-  /// No description provided for @trashDeletedForeverMessage.
+  /// Status or feedback message for deleted forever message (trash).
   ///
   /// In en, this message translates to:
   /// **'\"{title}\" permanently deleted.'**
   String trashDeletedForeverMessage(String title);
 
-  /// No description provided for @trashLoadError.
+  /// Status or feedback message for load error (trash).
   ///
   /// In en, this message translates to:
   /// **'Trash error: {error}'**
   String trashLoadError(String error);
 
-  /// No description provided for @trashKindFolder.
+  /// Localized trash text for kind folder.
   ///
   /// In en, this message translates to:
   /// **'Folder'**
   String get trashKindFolder;
 
-  /// No description provided for @trashKindNotebook.
+  /// Localized trash text for kind notebook.
   ///
   /// In en, this message translates to:
   /// **'Notebook'**
   String get trashKindNotebook;
 
-  /// No description provided for @trashKindPdfNotebook.
+  /// Localized trash text for kind pdf notebook.
   ///
   /// In en, this message translates to:
   /// **'PDF Notebook'**
   String get trashKindPdfNotebook;
 
-  /// No description provided for @trashPageTitle.
+  /// Title for page (trash).
   ///
   /// In en, this message translates to:
   /// **'Page {pageNumber}'**
   String trashPageTitle(int pageNumber);
 
-  /// No description provided for @trashPageFromNotebook.
+  /// Localized trash text for page from notebook.
   ///
   /// In en, this message translates to:
   /// **'From \"{notebookTitle}\"'**
   String trashPageFromNotebook(String notebookTitle);
 
-  /// No description provided for @settingsTitle.
+  /// Title for settings (settings).
   ///
   /// In en, this message translates to:
   /// **'Settings'**
   String get settingsTitle;
 
-  /// No description provided for @settingsThemeSection.
+  /// Localized settings text for theme section.
   ///
   /// In en, this message translates to:
   /// **'App theme'**
   String get settingsThemeSection;
 
-  /// No description provided for @settingsThemeHint.
+  /// Hint text for theme (settings).
   ///
   /// In en, this message translates to:
   /// **'Paper surface remains configurable independently for each page.'**
   String get settingsThemeHint;
 
-  /// No description provided for @settingsThemeDark.
+  /// Localized settings text for theme dark.
   ///
   /// In en, this message translates to:
   /// **'Dark (Default)'**
   String get settingsThemeDark;
 
-  /// No description provided for @settingsThemeDarkSub.
+  /// Localized settings text for theme dark sub.
   ///
   /// In en, this message translates to:
   /// **'Comfortable dark interface for long sessions'**
   String get settingsThemeDarkSub;
 
-  /// No description provided for @settingsThemeLight.
+  /// Localized settings text for theme light.
   ///
   /// In en, this message translates to:
   /// **'Light'**
   String get settingsThemeLight;
 
-  /// No description provided for @settingsThemeLightSub.
+  /// Localized settings text for theme light sub.
   ///
   /// In en, this message translates to:
   /// **'High-contrast light interface'**
   String get settingsThemeLightSub;
 
-  /// No description provided for @settingsThemeSystem.
+  /// Localized settings text for theme system.
   ///
   /// In en, this message translates to:
   /// **'System'**
   String get settingsThemeSystem;
 
-  /// No description provided for @settingsThemeSystemSub.
+  /// Localized settings text for theme system sub.
   ///
   /// In en, this message translates to:
   /// **'Automatically follows device theme'**
   String get settingsThemeSystemSub;
 
-  /// No description provided for @settingsLanguageSection.
+  /// Localized settings text for language section.
   ///
   /// In en, this message translates to:
   /// **'Language'**
   String get settingsLanguageSection;
 
-  /// No description provided for @settingsLanguageHint.
+  /// Hint text for language (settings).
   ///
   /// In en, this message translates to:
   /// **'Choose the interface language (saved automatically).'**
   String get settingsLanguageHint;
 
-  /// No description provided for @settingsLanguageSystem.
+  /// Localized settings text for language system.
   ///
   /// In en, this message translates to:
   /// **'System'**
   String get settingsLanguageSystem;
 
-  /// No description provided for @settingsLanguageEnglish.
+  /// Localized settings text for language english.
   ///
   /// In en, this message translates to:
   /// **'English'**
   String get settingsLanguageEnglish;
 
-  /// No description provided for @settingsLanguageItalian.
+  /// Localized settings text for language italian.
   ///
   /// In en, this message translates to:
   /// **'Italiano'**
   String get settingsLanguageItalian;
 
-  /// No description provided for @settingsBackupsTitle.
+  /// Title for backups (settings).
   ///
   /// In en, this message translates to:
   /// **'Local SQLite backups'**
   String get settingsBackupsTitle;
 
-  /// No description provided for @settingsBackupsSub.
+  /// Localized settings text for backups sub.
   ///
   /// In en, this message translates to:
   /// **'View automatic snapshots or create a manual backup'**
   String get settingsBackupsSub;
 
-  /// No description provided for @backupsDialogTitle.
+  /// Title for dialog (backups).
   ///
   /// In en, this message translates to:
   /// **'Local SQLite backups'**
   String get backupsDialogTitle;
 
-  /// No description provided for @backupsAutoInfo.
+  /// Localized backups text for auto info.
   ///
   /// In en, this message translates to:
   /// **'Automatic backups active every {hours}h (keeping last {maxBackups} snapshots).'**
   String backupsAutoInfo(int hours, int maxBackups);
 
-  /// No description provided for @backupsEmpty.
+  /// Localized backups text for empty.
   ///
   /// In en, this message translates to:
   /// **'No backups available yet.'**
   String get backupsEmpty;
 
-  /// No description provided for @backupsNowButton.
+  /// Label for now button (backups).
   ///
   /// In en, this message translates to:
   /// **'Backup now'**
   String get backupsNowButton;
 
-  /// No description provided for @editorLoadingNotebook.
+  /// Localized editor text for loading notebook.
   ///
   /// In en, this message translates to:
   /// **'Loading notebook...'**
   String get editorLoadingNotebook;
 
-  /// No description provided for @editorInsertImageDialogTitle.
+  /// Title for insert image dialog (editor).
   ///
   /// In en, this message translates to:
   /// **'Insert image onto page'**
   String get editorInsertImageDialogTitle;
 
-  /// No description provided for @editorImagePathReadError.
+  /// Status or feedback message for image path read error (editor).
   ///
   /// In en, this message translates to:
   /// **'Unable to read the selected image path.'**
   String get editorImagePathReadError;
 
-  /// No description provided for @editorImageInsertedMessage.
+  /// Status or feedback message for image inserted message (editor).
   ///
   /// In en, this message translates to:
   /// **'Image inserted onto page.'**
   String get editorImageInsertedMessage;
 
-  /// No description provided for @editorImageInsertError.
+  /// Status or feedback message for image insert error (editor).
   ///
   /// In en, this message translates to:
   /// **'Error inserting image: {error}'**
   String editorImageInsertError(String error);
 
-  /// No description provided for @editorEditPageTemplateTitle.
+  /// Title for edit page template (editor).
   ///
   /// In en, this message translates to:
   /// **'Paper template — Page {pageNumber}'**
   String editorEditPageTemplateTitle(int pageNumber);
 
-  /// No description provided for @editorPageBackgroundLabel.
+  /// Label for page background label (editor).
   ///
   /// In en, this message translates to:
   /// **'Paper background'**
   String get editorPageBackgroundLabel;
 
-  /// No description provided for @editorPaperRulingLabel.
+  /// Label for paper ruling label (editor).
   ///
   /// In en, this message translates to:
   /// **'Paper ruling template'**
   String get editorPaperRulingLabel;
 
-  /// No description provided for @editorSinglePageExportTitle.
+  /// Title for single page export (editor).
   ///
   /// In en, this message translates to:
   /// **'{title} - Page {pageNumber}'**
   String editorSinglePageExportTitle(String title, int pageNumber);
 
-  /// No description provided for @editorExportSinglePageDialogTitle.
+  /// Title for export single page dialog (editor).
   ///
   /// In en, this message translates to:
   /// **'Export page {pageNumber} as PDF'**
   String editorExportSinglePageDialogTitle(int pageNumber);
 
-  /// No description provided for @editorPageExportedMessage.
+  /// Status or feedback message for page exported message (editor).
   ///
   /// In en, this message translates to:
   /// **'Page {pageNumber} exported to: {path}'**
   String editorPageExportedMessage(int pageNumber, String path);
 
-  /// No description provided for @editorPageExportError.
+  /// Status or feedback message for page export error (editor).
   ///
   /// In en, this message translates to:
   /// **'Error exporting PDF page: {error}'**
   String editorPageExportError(String error);
 
-  /// No description provided for @editorImportPdfDialogTitle.
+  /// Title for import pdf dialog (editor).
   ///
   /// In en, this message translates to:
   /// **'Import PDF into notebook'**
   String get editorImportPdfDialogTitle;
 
-  /// No description provided for @editorPdfPagesImportedMessage.
+  /// Status or feedback message for pdf pages imported message (editor).
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{Imported 1 PDF page into notebook.} other{Imported {count} PDF pages into notebook.}}'**
   String editorPdfPagesImportedMessage(int count);
 
-  /// No description provided for @editorPdfNoPagesMessage.
+  /// Status or feedback message for pdf no pages message (editor).
   ///
   /// In en, this message translates to:
   /// **'The selected PDF contains no pages.'**
   String get editorPdfNoPagesMessage;
 
-  /// No description provided for @editorPdfImportError.
+  /// Status or feedback message for pdf import error (editor).
   ///
   /// In en, this message translates to:
   /// **'Error importing PDF: {error}'**
   String editorPdfImportError(String error);
 
-  /// No description provided for @editorVectorPdfExportedMessage.
+  /// Status or feedback message for vector pdf exported message (editor).
   ///
   /// In en, this message translates to:
   /// **'Vector PDF exported to: {path}'**
   String editorVectorPdfExportedMessage(String path);
 
-  /// No description provided for @editorVectorPdfExportError.
+  /// Status or feedback message for vector pdf export error (editor).
   ///
   /// In en, this message translates to:
   /// **'Error exporting PDF: {error}'**
   String editorVectorPdfExportError(String error);
 
-  /// No description provided for @toolbarBackToLibrary.
+  /// Localized toolbar text for back to library.
   ///
   /// In en, this message translates to:
   /// **'Back to Library'**
   String get toolbarBackToLibrary;
 
-  /// No description provided for @toolbarPageThumbnails.
+  /// Localized toolbar text for page thumbnails.
   ///
   /// In en, this message translates to:
   /// **'Page thumbnails'**
   String get toolbarPageThumbnails;
 
-  /// No description provided for @toolbarPreviousPage.
+  /// Localized toolbar text for previous page.
   ///
   /// In en, this message translates to:
   /// **'Previous page (PageUp)'**
   String get toolbarPreviousPage;
 
-  /// No description provided for @toolbarNextPage.
+  /// Localized toolbar text for next page.
   ///
   /// In en, this message translates to:
   /// **'Next page (PageDown)'**
   String get toolbarNextPage;
 
-  /// No description provided for @toolbarNewPage.
+  /// Localized toolbar text for new page.
   ///
   /// In en, this message translates to:
   /// **'New page'**
   String get toolbarNewPage;
 
-  /// No description provided for @toolbarImportPdfBackground.
+  /// Localized toolbar text for import pdf background.
   ///
   /// In en, this message translates to:
   /// **'Import PDF as page backgrounds'**
   String get toolbarImportPdfBackground;
 
-  /// No description provided for @toolbarExportVectorPdf.
+  /// Localized toolbar text for export vector pdf.
   ///
   /// In en, this message translates to:
   /// **'Export vector PDF'**
   String get toolbarExportVectorPdf;
 
-  /// No description provided for @toolbarUndo.
+  /// Localized toolbar text for undo.
   ///
   /// In en, this message translates to:
   /// **'Undo current page (Ctrl+Z)'**
   String get toolbarUndo;
 
-  /// No description provided for @toolbarRedo.
+  /// Localized toolbar text for redo.
   ///
   /// In en, this message translates to:
   /// **'Redo current page (Ctrl+Y)'**
   String get toolbarRedo;
 
-  /// No description provided for @toolbarPenTooltip.
+  /// Tooltip for pen (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Pen ({penName}) — click to configure type, pressure & stabilization'**
   String toolbarPenTooltip(String penName);
 
-  /// No description provided for @toolbarHighlighter.
+  /// Localized toolbar text for highlighter.
   ///
   /// In en, this message translates to:
   /// **'Highlighter'**
   String get toolbarHighlighter;
 
-  /// No description provided for @toolbarEraser.
+  /// Localized toolbar text for eraser.
   ///
   /// In en, this message translates to:
   /// **'Eraser'**
   String get toolbarEraser;
 
-  /// No description provided for @toolbarEraserTooltip.
+  /// Tooltip for eraser (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Eraser ({modeName}) — tap again to configure mode, size & options'**
   String toolbarEraserTooltip(String modeName);
 
-  /// No description provided for @toolbarLasso.
+  /// Localized toolbar text for lasso.
   ///
   /// In en, this message translates to:
   /// **'Lasso'**
   String get toolbarLasso;
 
-  /// No description provided for @toolbarLassoTooltip.
+  /// Tooltip for lasso (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Lasso ({modeName}) — tap again to configure mode & filters'**
   String toolbarLassoTooltip(String modeName);
 
-  /// No description provided for @toolbarShapes.
+  /// Localized toolbar text for shapes.
   ///
   /// In en, this message translates to:
   /// **'Shapes'**
   String get toolbarShapes;
 
-  /// No description provided for @toolbarShapesTooltip.
+  /// Tooltip for shapes (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Preset shapes ({shapeName})'**
   String toolbarShapesTooltip(String shapeName);
 
-  /// No description provided for @toolbarLaser.
+  /// Localized toolbar text for laser.
   ///
   /// In en, this message translates to:
   /// **'Laser'**
   String get toolbarLaser;
 
-  /// No description provided for @toolbarText.
+  /// Localized toolbar text for text.
   ///
   /// In en, this message translates to:
   /// **'Text'**
   String get toolbarText;
 
-  /// No description provided for @toolbarPhoto.
+  /// Localized toolbar text for photo.
   ///
   /// In en, this message translates to:
   /// **'Photo'**
   String get toolbarPhoto;
 
-  /// No description provided for @toolbarStickyNote.
+  /// Localized toolbar text for sticky note.
   ///
   /// In en, this message translates to:
   /// **'Sticky'**
   String get toolbarStickyNote;
 
-  /// No description provided for @toolbarDeleteSelection.
+  /// Localized toolbar text for delete selection.
   ///
   /// In en, this message translates to:
   /// **'Delete ({count})'**
   String toolbarDeleteSelection(int count);
 
-  /// No description provided for @toolbarAdaptiveInkTooltip.
+  /// Tooltip for adaptive ink (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Adaptive ink (black on light paper, white on dark paper)'**
   String get toolbarAdaptiveInkTooltip;
 
-  /// No description provided for @toolbarPalmRejectOnTooltip.
+  /// Tooltip for palm reject on (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Palm Rejection ON: touch pans/zooms, only stylus/mouse draws'**
   String get toolbarPalmRejectOnTooltip;
 
-  /// No description provided for @toolbarPalmRejectOffTooltip.
+  /// Tooltip for palm reject off (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Palm Rejection OFF: touch also draws (2 fingers to pan/zoom)'**
   String get toolbarPalmRejectOffTooltip;
 
-  /// No description provided for @toolbarPalmRejectOnLabel.
+  /// Label for palm reject on label (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Palm Reject ON'**
   String get toolbarPalmRejectOnLabel;
 
-  /// No description provided for @toolbarPalmRejectOffLabel.
+  /// Label for palm reject off label (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Touch Draws'**
   String get toolbarPalmRejectOffLabel;
 
-  /// No description provided for @toolbarTuningTooltip.
+  /// Tooltip for tuning (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Page, eraser & highlighter settings'**
   String get toolbarTuningTooltip;
 
-  /// No description provided for @toolbarFitPageTooltip.
+  /// Tooltip for fit page (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Fit page to screen'**
   String get toolbarFitPageTooltip;
 
-  /// No description provided for @toolbarDiagnosticsTooltip.
+  /// Tooltip for diagnostics (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Show/hide input diagnostics'**
   String get toolbarDiagnosticsTooltip;
 
-  /// No description provided for @toolbarClearPageTooltip.
+  /// Tooltip for clear page (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Clear strokes on current page (Ctrl+Z)'**
   String get toolbarClearPageTooltip;
 
-  /// No description provided for @pageMenuTooltip.
+  /// Tooltip for menu (page).
   ///
   /// In en, this message translates to:
   /// **'Current page actions'**
   String get pageMenuTooltip;
 
-  /// No description provided for @pageMenuTileTooltip.
+  /// Tooltip for menu tile (page).
   ///
   /// In en, this message translates to:
   /// **'Page {pageNumber} actions'**
   String pageMenuTileTooltip(int pageNumber);
 
-  /// No description provided for @pageMenuAddBefore.
+  /// Localized page text for menu add before.
   ///
   /// In en, this message translates to:
   /// **'Add page before'**
   String get pageMenuAddBefore;
 
-  /// No description provided for @pageMenuAddAfter.
+  /// Localized page text for menu add after.
   ///
   /// In en, this message translates to:
   /// **'Add page after'**
   String get pageMenuAddAfter;
 
-  /// No description provided for @pageMenuDuplicate.
+  /// Localized page text for menu duplicate.
   ///
   /// In en, this message translates to:
   /// **'Duplicate page'**
   String get pageMenuDuplicate;
 
-  /// No description provided for @pageMenuRotate90.
+  /// Localized page text for menu rotate90.
   ///
   /// In en, this message translates to:
   /// **'Rotate page (90°)'**
   String get pageMenuRotate90;
 
-  /// No description provided for @pageMenuAddBookmark.
+  /// Localized page text for menu add bookmark.
   ///
   /// In en, this message translates to:
   /// **'Add bookmark'**
   String get pageMenuAddBookmark;
 
-  /// No description provided for @pageMenuRemoveBookmark.
+  /// Localized page text for menu remove bookmark.
   ///
   /// In en, this message translates to:
   /// **'Remove bookmark'**
   String get pageMenuRemoveBookmark;
 
-  /// No description provided for @pageMenuEditTemplate.
+  /// Localized page text for menu edit template.
   ///
   /// In en, this message translates to:
   /// **'Edit paper template'**
   String get pageMenuEditTemplate;
 
-  /// No description provided for @pageMenuExportSinglePdf.
+  /// Localized page text for menu export single pdf.
   ///
   /// In en, this message translates to:
   /// **'Export page as PDF'**
   String get pageMenuExportSinglePdf;
 
-  /// No description provided for @pageMenuScrollDirection.
+  /// Localized page text for menu scroll direction.
   ///
   /// In en, this message translates to:
   /// **'Scroll: {direction}'**
   String pageMenuScrollDirection(String direction);
 
-  /// No description provided for @pageMenuDelete.
+  /// Localized page text for menu delete.
   ///
   /// In en, this message translates to:
   /// **'Delete page'**
   String get pageMenuDelete;
 
-  /// No description provided for @pageTemplateQuickTooltip.
+  /// Tooltip for template quick (page).
   ///
   /// In en, this message translates to:
   /// **'Current page background template'**
   String get pageTemplateQuickTooltip;
 
-  /// No description provided for @penPopoverThickness.
+  /// Localized pen text for popover thickness.
   ///
   /// In en, this message translates to:
   /// **'Thickness'**
   String get penPopoverThickness;
 
-  /// No description provided for @penPopoverPressureSensitivity.
+  /// Localized pen text for popover pressure sensitivity.
   ///
   /// In en, this message translates to:
   /// **'Pressure sensitivity'**
   String get penPopoverPressureSensitivity;
 
-  /// No description provided for @penPopoverStabilization.
+  /// Localized pen text for popover stabilization.
   ///
   /// In en, this message translates to:
   /// **'Stroke stabilization'**
   String get penPopoverStabilization;
 
-  /// No description provided for @penPopoverLineType.
+  /// Localized pen text for popover line type.
   ///
   /// In en, this message translates to:
   /// **'Line:'**
   String get penPopoverLineType;
 
-  /// No description provided for @penPopoverScribbleTitle.
+  /// Title for popover scribble (pen).
   ///
   /// In en, this message translates to:
   /// **'Scribble to erase'**
   String get penPopoverScribbleTitle;
 
-  /// No description provided for @penPopoverScribbleSub.
+  /// Localized pen text for popover scribble sub.
   ///
   /// In en, this message translates to:
   /// **'Scribble back and forth over strokes to erase them'**
   String get penPopoverScribbleSub;
 
-  /// No description provided for @penPopoverScribbleShapesTitle.
+  /// Title for popover scribble shapes (pen).
   ///
   /// In en, this message translates to:
   /// **'Erase shapes & highlighters'**
   String get penPopoverScribbleShapesTitle;
 
-  /// No description provided for @penPopoverScribbleShapesSub.
+  /// Localized pen text for popover scribble shapes sub.
   ///
   /// In en, this message translates to:
   /// **'Also erases preset shapes and highlighter strokes'**
   String get penPopoverScribbleShapesSub;
 
-  /// No description provided for @penPopoverHoldToShapeTitle.
+  /// Title for popover hold to shape (pen).
   ///
   /// In en, this message translates to:
   /// **'Draw and hold'**
   String get penPopoverHoldToShapeTitle;
 
-  /// No description provided for @penPopoverHoldToShapeSub.
+  /// Localized pen text for popover hold to shape sub.
   ///
   /// In en, this message translates to:
   /// **'Hold tip still ~450ms to snap lines, circles & polygons'**
   String get penPopoverHoldToShapeSub;
 
-  /// No description provided for @shapePopoverHeader.
+  /// Localized shape text for popover header.
   ///
   /// In en, this message translates to:
   /// **'Preset shapes — drag on page to insert'**
   String get shapePopoverHeader;
 
-  /// No description provided for @shapePopoverBorderColorAuto.
+  /// Localized shape text for popover border color auto.
   ///
   /// In en, this message translates to:
   /// **'Border color (Auto):'**
   String get shapePopoverBorderColorAuto;
 
-  /// No description provided for @shapePopoverBorderColor.
+  /// Localized shape text for popover border color.
   ///
   /// In en, this message translates to:
   /// **'Border color:'**
   String get shapePopoverBorderColor;
 
-  /// No description provided for @shapePopoverAutoTooltip.
+  /// Tooltip for popover auto (shape).
   ///
   /// In en, this message translates to:
   /// **'Auto (black on light paper, white on dark paper)'**
   String get shapePopoverAutoTooltip;
 
-  /// No description provided for @shapePopoverWhiteTooltip.
+  /// Tooltip for popover white (shape).
   ///
   /// In en, this message translates to:
   /// **'White'**
   String get shapePopoverWhiteTooltip;
 
-  /// No description provided for @shapePopoverBorderWidth.
+  /// Localized shape text for popover border width.
   ///
   /// In en, this message translates to:
   /// **'Border width'**
   String get shapePopoverBorderWidth;
 
-  /// No description provided for @eraserModePrecision.
+  /// Localized eraser text for mode precision.
   ///
   /// In en, this message translates to:
   /// **'Precision'**
   String get eraserModePrecision;
 
-  /// No description provided for @eraserModePrecisionHint.
+  /// Hint text for mode precision (eraser).
   ///
   /// In en, this message translates to:
   /// **'Partial stroke'**
   String get eraserModePrecisionHint;
 
-  /// No description provided for @eraserModeWholeStroke.
+  /// Localized eraser text for mode whole stroke.
   ///
   /// In en, this message translates to:
   /// **'Standard'**
   String get eraserModeWholeStroke;
 
-  /// No description provided for @eraserModeWholeStrokeHint.
+  /// Hint text for mode whole stroke (eraser).
   ///
   /// In en, this message translates to:
   /// **'Whole stroke'**
   String get eraserModeWholeStrokeHint;
 
-  /// No description provided for @eraserPopoverSize.
+  /// Localized eraser text for popover size.
   ///
   /// In en, this message translates to:
   /// **'Eraser size'**
   String get eraserPopoverSize;
 
-  /// No description provided for @eraserSizeSmall.
+  /// Localized eraser text for size small.
   ///
   /// In en, this message translates to:
   /// **'S'**
   String get eraserSizeSmall;
 
-  /// No description provided for @eraserSizeMedium.
+  /// Localized eraser text for size medium.
   ///
   /// In en, this message translates to:
   /// **'M'**
   String get eraserSizeMedium;
 
-  /// No description provided for @eraserSizeLarge.
+  /// Localized eraser text for size large.
   ///
   /// In en, this message translates to:
   /// **'L'**
   String get eraserSizeLarge;
 
-  /// No description provided for @eraserPopoverHighlightersTitle.
+  /// Title for popover highlighters (eraser).
   ///
   /// In en, this message translates to:
   /// **'Erase highlighters only'**
   String get eraserPopoverHighlightersTitle;
 
-  /// No description provided for @eraserPopoverHighlightersSub.
+  /// Localized eraser text for popover highlighters sub.
   ///
   /// In en, this message translates to:
   /// **'Keep pen ink untouched while erasing highlights'**
   String get eraserPopoverHighlightersSub;
 
-  /// No description provided for @eraserPopoverAutoDeselectTitle.
+  /// Title for popover auto deselect (eraser).
   ///
   /// In en, this message translates to:
   /// **'Auto-deselect'**
   String get eraserPopoverAutoDeselectTitle;
 
-  /// No description provided for @eraserPopoverAutoDeselectSub.
+  /// Localized eraser text for popover auto deselect sub.
   ///
   /// In en, this message translates to:
   /// **'Return to previous writing tool after erasing'**
   String get eraserPopoverAutoDeselectSub;
 
-  /// No description provided for @eraserPopoverClearPage.
+  /// Localized eraser text for popover clear page.
   ///
   /// In en, this message translates to:
   /// **'Clear page'**
   String get eraserPopoverClearPage;
 
-  /// No description provided for @eraserPopoverClearPageHint.
+  /// Hint text for popover clear page (eraser).
   ///
   /// In en, this message translates to:
   /// **'Undoable (Ctrl+Z)'**
   String get eraserPopoverClearPageHint;
 
-  /// No description provided for @lassoModeFreehand.
+  /// Localized lasso text for mode freehand.
   ///
   /// In en, this message translates to:
   /// **'Freehand'**
   String get lassoModeFreehand;
 
-  /// No description provided for @lassoModeFreehandHint.
+  /// Hint text for mode freehand (lasso).
   ///
   /// In en, this message translates to:
   /// **'Draw loop'**
   String get lassoModeFreehandHint;
 
-  /// No description provided for @lassoModeRectangular.
+  /// Localized lasso text for mode rectangular.
   ///
   /// In en, this message translates to:
   /// **'Rectangle'**
   String get lassoModeRectangular;
 
-  /// No description provided for @lassoModeRectangularHint.
+  /// Hint text for mode rectangular (lasso).
   ///
   /// In en, this message translates to:
   /// **'Drag box'**
   String get lassoModeRectangularHint;
 
-  /// No description provided for @lassoPopoverFiltersTitle.
+  /// Title for popover filters (lasso).
   ///
   /// In en, this message translates to:
   /// **'Include in selection'**
   String get lassoPopoverFiltersTitle;
 
-  /// No description provided for @lassoFilterInk.
+  /// Localized lasso text for filter ink.
   ///
   /// In en, this message translates to:
   /// **'Ink'**
   String get lassoFilterInk;
 
-  /// No description provided for @lassoFilterShapes.
+  /// Localized lasso text for filter shapes.
   ///
   /// In en, this message translates to:
   /// **'Shapes'**
   String get lassoFilterShapes;
 
-  /// No description provided for @lassoFilterText.
+  /// Localized lasso text for filter text.
   ///
   /// In en, this message translates to:
   /// **'Text'**
   String get lassoFilterText;
 
-  /// No description provided for @lassoFilterImages.
+  /// Localized lasso text for filter images.
   ///
   /// In en, this message translates to:
   /// **'Images'**
   String get lassoFilterImages;
 
-  /// No description provided for @lassoFilterStickyNotes.
+  /// Localized lasso text for filter sticky notes.
   ///
   /// In en, this message translates to:
   /// **'Sticky Notes'**
   String get lassoFilterStickyNotes;
 
-  /// No description provided for @lassoFullSelectionTitle.
+  /// Title for full selection (lasso).
   ///
   /// In en, this message translates to:
   /// **'Full selection only'**
   String get lassoFullSelectionTitle;
 
-  /// No description provided for @lassoFullSelectionSub.
+  /// Localized lasso text for full selection sub.
   ///
   /// In en, this message translates to:
   /// **'Select only items completely enclosed inside the lasso'**
   String get lassoFullSelectionSub;
 
-  /// No description provided for @lassoTapHint.
+  /// Hint text for tap (lasso).
   ///
   /// In en, this message translates to:
   /// **'Tip: tap directly on any stroke or object to select it.'**
   String get lassoTapHint;
 
-  /// No description provided for @lassoActionDuplicate.
+  /// Localized lasso text for action duplicate.
   ///
   /// In en, this message translates to:
   /// **'Duplicate'**
   String get lassoActionDuplicate;
 
-  /// No description provided for @lassoActionRecolor.
+  /// Localized lasso text for action recolor.
   ///
   /// In en, this message translates to:
   /// **'Recolor'**
   String get lassoActionRecolor;
 
-  /// No description provided for @lassoActionLock.
+  /// Localized lasso text for action lock.
   ///
   /// In en, this message translates to:
   /// **'Lock'**
   String get lassoActionLock;
 
-  /// No description provided for @lassoActionUnlock.
+  /// Localized lasso text for action unlock.
   ///
   /// In en, this message translates to:
   /// **'Unlock'**
   String get lassoActionUnlock;
 
-  /// No description provided for @lassoActionScreenshot.
+  /// Localized lasso text for action screenshot.
   ///
   /// In en, this message translates to:
   /// **'Screenshot'**
   String get lassoActionScreenshot;
 
-  /// No description provided for @lassoActionCut.
+  /// Localized lasso text for action cut.
   ///
   /// In en, this message translates to:
   /// **'Cut'**
   String get lassoActionCut;
 
-  /// No description provided for @lassoActionCopy.
+  /// Localized lasso text for action copy.
   ///
   /// In en, this message translates to:
   /// **'Copy'**
   String get lassoActionCopy;
 
-  /// No description provided for @lassoActionPaste.
+  /// Localized lasso text for action paste.
   ///
   /// In en, this message translates to:
   /// **'Paste'**
   String get lassoActionPaste;
 
-  /// No description provided for @lassoActionDelete.
+  /// Localized lasso text for action delete.
   ///
   /// In en, this message translates to:
   /// **'Delete'**
   String get lassoActionDelete;
 
-  /// No description provided for @lassoScreenshotDialogTitle.
+  /// Title for screenshot dialog (lasso).
   ///
   /// In en, this message translates to:
   /// **'Save Lasso screenshot (PNG)'**
   String get lassoScreenshotDialogTitle;
 
-  /// No description provided for @lassoScreenshotSavedMessage.
+  /// Status or feedback message for screenshot saved message (lasso).
   ///
   /// In en, this message translates to:
   /// **'Screenshot saved to: {path}'**
   String lassoScreenshotSavedMessage(String path);
 
-  /// No description provided for @lassoScreenshotErrorMessage.
+  /// Status or feedback message for screenshot error message (lasso).
   ///
   /// In en, this message translates to:
   /// **'Screenshot error: {error}'**
   String lassoScreenshotErrorMessage(String error);
 
-  /// No description provided for @lassoCopiedMessage.
+  /// Status or feedback message for copied message (lasso).
   ///
   /// In en, this message translates to:
   /// **'Selection copied to clipboard.'**
   String get lassoCopiedMessage;
 
-  /// No description provided for @lassoCutMessage.
+  /// Status or feedback message for cut message (lasso).
   ///
   /// In en, this message translates to:
   /// **'Selection cut to clipboard.'**
   String get lassoCutMessage;
 
-  /// No description provided for @lassoLockedBadgeTooltip.
+  /// Tooltip for locked badge (lasso).
   ///
   /// In en, this message translates to:
   /// **'Locked object (unlock to edit)'**
   String get lassoLockedBadgeTooltip;
 
-  /// No description provided for @tuningEraserRadius.
+  /// Localized tuning text for eraser radius.
   ///
   /// In en, this message translates to:
   /// **'Eraser radius'**
   String get tuningEraserRadius;
 
-  /// No description provided for @tuningEraseHighlightersOnly.
+  /// Localized tuning text for erase highlighters only.
   ///
   /// In en, this message translates to:
   /// **'Erase highlighters only'**
   String get tuningEraseHighlightersOnly;
 
-  /// No description provided for @tuningHighlighterWidth.
+  /// Localized tuning text for highlighter width.
   ///
   /// In en, this message translates to:
   /// **'Highlighter thickness'**
   String get tuningHighlighterWidth;
 
-  /// No description provided for @tuningCurveSmoothing.
+  /// Localized tuning text for curve smoothing.
   ///
   /// In en, this message translates to:
   /// **'Curve smoothing (Catmull-Rom)'**
   String get tuningCurveSmoothing;
 
-  /// No description provided for @tuningSimulatePressure.
+  /// Localized tuning text for simulate pressure.
   ///
   /// In en, this message translates to:
   /// **'Simulate pressure from speed (mouse/tablet fallback)'**
   String get tuningSimulatePressure;
 
-  /// No description provided for @tuningPaperBackground.
+  /// Localized tuning text for paper background.
   ///
   /// In en, this message translates to:
   /// **'Paper background:'**
   String get tuningPaperBackground;
 
-  /// No description provided for @tuningTemplate.
+  /// Localized tuning text for template.
   ///
   /// In en, this message translates to:
   /// **'Template:'**
   String get tuningTemplate;
 
-  /// No description provided for @thumbnailsPageCount.
+  /// Localized thumbnails text for page count.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 page} other{{count} pages}}'**
   String thumbnailsPageCount(int count);
 
-  /// No description provided for @thumbnailsCloseTooltip.
+  /// Tooltip for close (thumbnails).
   ///
   /// In en, this message translates to:
   /// **'Close pages panel'**
   String get thumbnailsCloseTooltip;
 
-  /// No description provided for @thumbnailsFilterAll.
+  /// Localized thumbnails text for filter all.
   ///
   /// In en, this message translates to:
   /// **'All'**
   String get thumbnailsFilterAll;
 
-  /// No description provided for @thumbnailsFilterBookmarks.
+  /// Localized thumbnails text for filter bookmarks.
   ///
   /// In en, this message translates to:
   /// **'Bookmarks ({count})'**
   String thumbnailsFilterBookmarks(int count);
 
-  /// No description provided for @thumbnailsAddPageBtn.
+  /// Localized thumbnails text for add page btn.
   ///
   /// In en, this message translates to:
   /// **'Page'**
   String get thumbnailsAddPageBtn;
 
-  /// No description provided for @thumbnailsNoBookmarks.
+  /// Localized thumbnails text for no bookmarks.
   ///
   /// In en, this message translates to:
   /// **'No bookmarked pages.\nUse the \"...\" menu on a page to add one.'**
   String get thumbnailsNoBookmarks;
 
-  /// No description provided for @zoomOutTooltip.
+  /// Tooltip for out (zoom).
   ///
   /// In en, this message translates to:
   /// **'Zoom out'**
   String get zoomOutTooltip;
 
-  /// No description provided for @zoomResetInPlaceTooltip.
+  /// Tooltip for reset in place (zoom).
   ///
   /// In en, this message translates to:
   /// **'Reset zoom to 100% in place'**
   String get zoomResetInPlaceTooltip;
 
-  /// No description provided for @zoomInTooltip.
+  /// Tooltip for in (zoom).
   ///
   /// In en, this message translates to:
   /// **'Zoom in'**
   String get zoomInTooltip;
 
-  /// No description provided for @zoomFitPageTooltip.
+  /// Tooltip for fit page (zoom).
   ///
   /// In en, this message translates to:
   /// **'Fit and center page'**
   String get zoomFitPageTooltip;
 
-  /// No description provided for @zoomLockTooltip.
+  /// Tooltip for lock (zoom).
   ///
   /// In en, this message translates to:
   /// **'Lock zoom scale (2-finger drag pans without zooming)'**
   String get zoomLockTooltip;
 
-  /// No description provided for @zoomUnlockTooltip.
+  /// Tooltip for unlock (zoom).
   ///
   /// In en, this message translates to:
   /// **'Zoom locked — tap to unlock'**
   String get zoomUnlockTooltip;
 
-  /// No description provided for @toolbarPenSlotTooltip.
+  /// Tooltip for pen slot (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Pen slot {slot}: {pen} (key {slot})'**
   String toolbarPenSlotTooltip(int slot, String pen);
 
-  /// No description provided for @toolbarReadOnlyLabel.
+  /// Label for read only label (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Read-Only'**
   String get toolbarReadOnlyLabel;
 
-  /// No description provided for @toolbarReadOnlyOnTooltip.
+  /// Tooltip for read only on (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Read-Only mode active — tap to resume editing'**
   String get toolbarReadOnlyOnTooltip;
 
-  /// No description provided for @toolbarReadOnlyOffTooltip.
+  /// Tooltip for read only off (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Read-Only mode (safe scroll & zoom without accidental marks)'**
   String get toolbarReadOnlyOffTooltip;
 
-  /// No description provided for @toolbarKeepScreenOnTitle.
+  /// Title for keep screen on (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Keep screen on'**
   String get toolbarKeepScreenOnTitle;
 
-  /// No description provided for @toolbarKeepScreenOnTooltip.
+  /// Tooltip for keep screen on (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Prevent screen sleep while studying'**
   String get toolbarKeepScreenOnTooltip;
 
-  /// No description provided for @saveStatusSaving.
+  /// Localized save text for status saving.
   ///
   /// In en, this message translates to:
   /// **'Saving…'**
   String get saveStatusSaving;
 
-  /// No description provided for @saveStatusSaved.
+  /// Localized save text for status saved.
   ///
   /// In en, this message translates to:
   /// **'Saved'**
   String get saveStatusSaved;
 
-  /// No description provided for @backToPageLabel.
+  /// Label for to page label (back).
   ///
   /// In en, this message translates to:
   /// **'Back to page'**
   String get backToPageLabel;
 
-  /// No description provided for @backToPageTooltip.
+  /// Tooltip for to page (back).
   ///
   /// In en, this message translates to:
   /// **'Re-center the active page'**
   String get backToPageTooltip;
 
-  /// No description provided for @diagPage.
+  /// Localized diag text for page.
   ///
   /// In en, this message translates to:
   /// **'Page {current}/{total}'**
   String diagPage(int current, int total);
 
-  /// No description provided for @diagInput.
+  /// Localized diag text for input.
   ///
   /// In en, this message translates to:
   /// **'Input: {kind}'**
   String diagInput(String kind);
 
-  /// No description provided for @diagInputStylus.
+  /// Localized diag text for input stylus.
   ///
   /// In en, this message translates to:
   /// **'Stylus'**
   String get diagInputStylus;
 
-  /// No description provided for @diagInputStylusEraser.
+  /// Localized diag text for input stylus eraser.
   ///
   /// In en, this message translates to:
   /// **'Stylus (Eraser)'**
   String get diagInputStylusEraser;
 
-  /// No description provided for @diagInputTouch.
+  /// Localized diag text for input touch.
   ///
   /// In en, this message translates to:
   /// **'Touch'**
   String get diagInputTouch;
 
-  /// No description provided for @diagInputMouse.
+  /// Localized diag text for input mouse.
   ///
   /// In en, this message translates to:
   /// **'Mouse'**
   String get diagInputMouse;
 
-  /// No description provided for @diagInputTrackpad.
+  /// Localized diag text for input trackpad.
   ///
   /// In en, this message translates to:
   /// **'Trackpad'**
   String get diagInputTrackpad;
 
-  /// No description provided for @diagPressure.
+  /// Localized diag text for pressure.
   ///
   /// In en, this message translates to:
   /// **'Pressure ({tag}): {value}'**
   String diagPressure(String tag, String value);
 
-  /// No description provided for @diagStrokes.
+  /// Localized diag text for strokes.
   ///
   /// In en, this message translates to:
   /// **'Strokes: {count}'**
   String diagStrokes(int count);
 
-  /// No description provided for @diagPoints.
+  /// Localized diag text for points.
   ///
   /// In en, this message translates to:
   /// **'Pts: {raw}→{committed}'**
   String diagPoints(int raw, int committed);
 
-  /// No description provided for @diagRejectedTouches.
+  /// Localized diag text for rejected touches.
   ///
   /// In en, this message translates to:
   /// **'Ignored touch: {count}'**
   String diagRejectedTouches(int count);
 
-  /// No description provided for @objectTextPlaceholder.
+  /// Localized object text for text placeholder.
   ///
   /// In en, this message translates to:
   /// **'Text...'**
   String get objectTextPlaceholder;
 
-  /// No description provided for @objectTextHint.
+  /// Hint text for text (object).
   ///
   /// In en, this message translates to:
   /// **'Type text...'**
   String get objectTextHint;
 
-  /// No description provided for @objectStickyHint.
+  /// Hint text for sticky (object).
   ///
   /// In en, this message translates to:
   /// **'Quick note...'**
   String get objectStickyHint;
 
-  /// No description provided for @objectFontDecrease.
+  /// Localized object text for font decrease.
   ///
   /// In en, this message translates to:
   /// **'Decrease font size'**
   String get objectFontDecrease;
 
-  /// No description provided for @objectFontIncrease.
+  /// Localized object text for font increase.
   ///
   /// In en, this message translates to:
   /// **'Increase font size'**
   String get objectFontIncrease;
 
-  /// No description provided for @objectBold.
+  /// Localized object text for bold.
   ///
   /// In en, this message translates to:
   /// **'Bold'**
   String get objectBold;
 
-  /// No description provided for @objectItalic.
+  /// Localized object text for italic.
   ///
   /// In en, this message translates to:
   /// **'Italic'**
   String get objectItalic;
 
-  /// No description provided for @objectAlignLeft.
+  /// Localized object text for align left.
   ///
   /// In en, this message translates to:
   /// **'Align left'**
   String get objectAlignLeft;
 
-  /// No description provided for @objectAlignCenter.
+  /// Localized object text for align center.
   ///
   /// In en, this message translates to:
   /// **'Align center'**
   String get objectAlignCenter;
 
-  /// No description provided for @objectAlignRight.
+  /// Localized object text for align right.
   ///
   /// In en, this message translates to:
   /// **'Align right'**
   String get objectAlignRight;
 
-  /// No description provided for @objectFontMinus.
+  /// Localized object text for font minus.
   ///
   /// In en, this message translates to:
   /// **'Font -'**
   String get objectFontMinus;
 
-  /// No description provided for @objectFontPlus.
+  /// Localized object text for font plus.
   ///
   /// In en, this message translates to:
   /// **'Font +'**
   String get objectFontPlus;
 
-  /// No description provided for @objectAutoAdaptive.
+  /// Localized object text for auto adaptive.
   ///
   /// In en, this message translates to:
   /// **'Auto (adaptive to paper)'**
   String get objectAutoAdaptive;
 
-  /// No description provided for @objectBorderThinner.
+  /// Localized object text for border thinner.
   ///
   /// In en, this message translates to:
   /// **'Thinner border'**
   String get objectBorderThinner;
 
-  /// No description provided for @objectBorderThicker.
+  /// Localized object text for border thicker.
   ///
   /// In en, this message translates to:
   /// **'Thicker border'**
   String get objectBorderThicker;
 
-  /// No description provided for @objectLock.
+  /// Localized object text for lock.
   ///
   /// In en, this message translates to:
   /// **'Lock object'**
   String get objectLock;
 
-  /// No description provided for @objectUnlock.
+  /// Localized object text for unlock.
   ///
   /// In en, this message translates to:
   /// **'Unlock object'**
   String get objectUnlock;
 
-  /// No description provided for @objectDelete.
+  /// Localized object text for delete.
   ///
   /// In en, this message translates to:
   /// **'Delete object'**
@@ -2114,1321 +2114,1321 @@ abstract class AppLocalizations {
   /// **'Text color'**
   String get objectTextColor;
 
-  /// No description provided for @sidebarTabThumbnails.
+  /// Localized sidebar text for tab thumbnails.
   ///
   /// In en, this message translates to:
   /// **'Pages'**
   String get sidebarTabThumbnails;
 
-  /// No description provided for @sidebarTabOutline.
+  /// Localized sidebar text for tab outline.
   ///
   /// In en, this message translates to:
   /// **'Outline'**
   String get sidebarTabOutline;
 
-  /// No description provided for @sidebarTabBookmarks.
+  /// Localized sidebar text for tab bookmarks.
   ///
   /// In en, this message translates to:
   /// **'Bookmarks'**
   String get sidebarTabBookmarks;
 
-  /// No description provided for @sidebarReorderTooltip.
+  /// Tooltip for reorder (sidebar).
   ///
   /// In en, this message translates to:
   /// **'Drag to reorder page'**
   String get sidebarReorderTooltip;
 
-  /// No description provided for @outlineSectionManual.
+  /// Localized outline text for section manual.
   ///
   /// In en, this message translates to:
   /// **'Manual outline'**
   String get outlineSectionManual;
 
-  /// No description provided for @outlineSectionPdf.
+  /// Localized outline text for section pdf.
   ///
   /// In en, this message translates to:
   /// **'PDF table of contents'**
   String get outlineSectionPdf;
 
-  /// No description provided for @outlineSetCurrentHeadingBtn.
+  /// Localized outline text for set current heading btn.
   ///
   /// In en, this message translates to:
   /// **'Edit page {page} heading'**
   String outlineSetCurrentHeadingBtn(int page);
 
-  /// No description provided for @outlineAddCurrentHeadingBtn.
+  /// Localized outline text for add current heading btn.
   ///
   /// In en, this message translates to:
   /// **'Add heading for page {page}'**
   String outlineAddCurrentHeadingBtn(int page);
 
-  /// No description provided for @outlineEmptyState.
+  /// Localized outline text for empty state.
   ///
   /// In en, this message translates to:
   /// **'No outline headings or PDF bookmarks yet.\nAdd a heading to any page to build a quick table of contents.'**
   String get outlineEmptyState;
 
-  /// No description provided for @outlineDialogTitle.
+  /// Title for dialog (outline).
   ///
   /// In en, this message translates to:
   /// **'Page {page} outline heading'**
   String outlineDialogTitle(int page);
 
-  /// No description provided for @outlineDialogHint.
+  /// Hint text for dialog (outline).
   ///
   /// In en, this message translates to:
   /// **'e.g. Chapter 2 — Thermodynamics'**
   String get outlineDialogHint;
 
-  /// No description provided for @outlineRemoveBtn.
+  /// Localized outline text for remove btn.
   ///
   /// In en, this message translates to:
   /// **'Remove'**
   String get outlineRemoveBtn;
 
-  /// No description provided for @pageMenuEditOutlineTitle.
+  /// Title for menu edit outline (page).
   ///
   /// In en, this message translates to:
   /// **'Set outline heading…'**
   String get pageMenuEditOutlineTitle;
 
-  /// No description provided for @pageMenuGoToPage.
+  /// Localized page text for menu go to page.
   ///
   /// In en, this message translates to:
   /// **'Go to page… (Ctrl+G)'**
   String get pageMenuGoToPage;
 
-  /// No description provided for @jumpToPageTitle.
+  /// Title for to page (jump).
   ///
   /// In en, this message translates to:
   /// **'Go to page'**
   String get jumpToPageTitle;
 
-  /// No description provided for @jumpToPageLabel.
+  /// Label for to page label (jump).
   ///
   /// In en, this message translates to:
   /// **'Page number (1–{total})'**
   String jumpToPageLabel(int total);
 
-  /// No description provided for @jumpToPageInvalidError.
+  /// Status or feedback message for to page invalid error (jump).
   ///
   /// In en, this message translates to:
   /// **'Enter a page number between 1 and {total}'**
   String jumpToPageInvalidError(int total);
 
-  /// No description provided for @jumpToPageConfirm.
+  /// Localized jump text for to page confirm.
   ///
   /// In en, this message translates to:
   /// **'Go'**
   String get jumpToPageConfirm;
 
-  /// No description provided for @toolbarGoToPageTooltip.
+  /// Tooltip for go to page (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Go to page… (Ctrl+G)'**
   String get toolbarGoToPageTooltip;
 
-  /// No description provided for @toolbarSearchTooltip.
+  /// Tooltip for search (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Search in notebook (Ctrl+F)'**
   String get toolbarSearchTooltip;
 
-  /// No description provided for @searchNotebookHint.
+  /// Hint text for notebook (search).
   ///
   /// In en, this message translates to:
   /// **'Search titles, text, notes, PDF…'**
   String get searchNotebookHint;
 
-  /// No description provided for @searchResultsCount.
+  /// Localized search text for results count.
   ///
   /// In en, this message translates to:
   /// **'{current} / {total}'**
   String searchResultsCount(int current, int total);
 
-  /// No description provided for @searchNoResults.
+  /// Localized search text for no results.
   ///
   /// In en, this message translates to:
   /// **'No matches found'**
   String get searchNoResults;
 
-  /// No description provided for @searchPreviousTooltip.
+  /// Tooltip for previous (search).
   ///
   /// In en, this message translates to:
   /// **'Previous match'**
   String get searchPreviousTooltip;
 
-  /// No description provided for @searchNextTooltip.
+  /// Tooltip for next (search).
   ///
   /// In en, this message translates to:
   /// **'Next match'**
   String get searchNextTooltip;
 
-  /// No description provided for @searchCloseTooltip.
+  /// Tooltip for close (search).
   ///
   /// In en, this message translates to:
   /// **'Close search (Esc)'**
   String get searchCloseTooltip;
 
-  /// No description provided for @searchMatchKindOutline.
+  /// Localized search text for match kind outline.
   ///
   /// In en, this message translates to:
   /// **'Outline'**
   String get searchMatchKindOutline;
 
-  /// No description provided for @searchMatchKindText.
+  /// Localized search text for match kind text.
   ///
   /// In en, this message translates to:
   /// **'Text'**
   String get searchMatchKindText;
 
-  /// No description provided for @searchMatchKindSticky.
+  /// Localized search text for match kind sticky.
   ///
   /// In en, this message translates to:
   /// **'Note'**
   String get searchMatchKindSticky;
 
-  /// No description provided for @searchMatchKindPdf.
+  /// Localized search text for match kind pdf.
   ///
   /// In en, this message translates to:
   /// **'PDF'**
   String get searchMatchKindPdf;
 
-  /// No description provided for @searchPageBadge.
+  /// Localized search text for page badge.
   ///
   /// In en, this message translates to:
   /// **'p. {page}'**
   String searchPageBadge(int page);
 
-  /// No description provided for @pdfReadingFilterLabel.
+  /// Label for reading filter label (pdf).
   ///
   /// In en, this message translates to:
   /// **'PDF reading filter'**
   String get pdfReadingFilterLabel;
 
-  /// No description provided for @pdfReadingFilterHint.
+  /// Hint text for reading filter (pdf).
   ///
   /// In en, this message translates to:
   /// **'Screen-only — PDF exports remain original'**
   String get pdfReadingFilterHint;
 
-  /// No description provided for @pdfFilterOriginal.
+  /// Localized pdf text for filter original.
   ///
   /// In en, this message translates to:
   /// **'Original'**
   String get pdfFilterOriginal;
 
-  /// No description provided for @pdfFilterNight.
+  /// Localized pdf text for filter night.
   ///
   /// In en, this message translates to:
   /// **'Night'**
   String get pdfFilterNight;
 
-  /// No description provided for @pdfFilterSepia.
+  /// Localized pdf text for filter sepia.
   ///
   /// In en, this message translates to:
   /// **'Sepia'**
   String get pdfFilterSepia;
 
-  /// No description provided for @stickyColorYellow.
+  /// Localized sticky text for color yellow.
   ///
   /// In en, this message translates to:
   /// **'Yellow'**
   String get stickyColorYellow;
 
-  /// No description provided for @stickyColorBlue.
+  /// Localized sticky text for color blue.
   ///
   /// In en, this message translates to:
   /// **'Sky blue'**
   String get stickyColorBlue;
 
-  /// No description provided for @stickyColorPink.
+  /// Localized sticky text for color pink.
   ///
   /// In en, this message translates to:
   /// **'Pink'**
   String get stickyColorPink;
 
-  /// No description provided for @penSlotTitle.
+  /// Title for slot (pen).
   ///
   /// In en, this message translates to:
   /// **'Pen {slot}'**
   String penSlotTitle(int slot);
 
-  /// No description provided for @penPopoverHoldStraightLine.
+  /// Localized pen text for popover hold straight line.
   ///
   /// In en, this message translates to:
   /// **'Hold for straight line'**
   String get penPopoverHoldStraightLine;
 
-  /// No description provided for @penPopoverHoldStraightLineTooltip.
+  /// Tooltip for popover hold straight line (pen).
   ///
   /// In en, this message translates to:
   /// **'Hold the stylus still at the end of a stroke to snap into a straight line or geometric shape'**
   String get penPopoverHoldStraightLineTooltip;
 
-  /// No description provided for @penPopoverStabilizationTooltip.
+  /// Tooltip for popover stabilization (pen).
   ///
   /// In en, this message translates to:
   /// **'Smooths hand tremor while drawing (0% = zero-lag raw response)'**
   String get penPopoverStabilizationTooltip;
 
-  /// No description provided for @penPopoverColorLabel.
+  /// Label for popover color label (pen).
   ///
   /// In en, this message translates to:
   /// **'Color'**
   String get penPopoverColorLabel;
 
-  /// No description provided for @penPopoverAddCustomColorTooltip.
+  /// Tooltip for popover add custom color (pen).
   ///
   /// In en, this message translates to:
   /// **'Add custom color'**
   String get penPopoverAddCustomColorTooltip;
 
-  /// No description provided for @penPopoverColorWheelTooltip.
+  /// Tooltip for popover color wheel (pen).
   ///
   /// In en, this message translates to:
   /// **'Custom color picker'**
   String get penPopoverColorWheelTooltip;
 
-  /// No description provided for @penPopoverRemoveCustomColorHint.
+  /// Hint text for popover remove custom color (pen).
   ///
   /// In en, this message translates to:
   /// **'Long-press to remove'**
   String get penPopoverRemoveCustomColorHint;
 
-  /// No description provided for @penPopoverDecreaseTooltip.
+  /// Tooltip for popover decrease (pen).
   ///
   /// In en, this message translates to:
   /// **'Decrease'**
   String get penPopoverDecreaseTooltip;
 
-  /// No description provided for @penPopoverIncreaseTooltip.
+  /// Tooltip for popover increase (pen).
   ///
   /// In en, this message translates to:
   /// **'Increase'**
   String get penPopoverIncreaseTooltip;
 
-  /// No description provided for @highlighterPopoverTitle.
+  /// Title for popover (highlighter).
   ///
   /// In en, this message translates to:
   /// **'Highlighter'**
   String get highlighterPopoverTitle;
 
-  /// No description provided for @highlighterPreviewSample.
+  /// Localized highlighter text for preview sample.
   ///
   /// In en, this message translates to:
   /// **'Highlight your notes'**
   String get highlighterPreviewSample;
 
-  /// No description provided for @toolbarHighlighterTooltip.
+  /// Tooltip for highlighter (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Highlighter — tap again for options'**
   String get toolbarHighlighterTooltip;
 
-  /// No description provided for @colorPickerTitle.
+  /// Title for picker (color).
   ///
   /// In en, this message translates to:
   /// **'Custom Color'**
   String get colorPickerTitle;
 
-  /// No description provided for @colorPickerHexLabel.
+  /// Label for picker hex label (color).
   ///
   /// In en, this message translates to:
   /// **'Hex'**
   String get colorPickerHexLabel;
 
-  /// No description provided for @colorPickerSaveToPalette.
+  /// Localized color text for picker save to palette.
   ///
   /// In en, this message translates to:
   /// **'Save & Apply'**
   String get colorPickerSaveToPalette;
 
-  /// No description provided for @colorPickerApply.
+  /// Localized color text for picker apply.
   ///
   /// In en, this message translates to:
   /// **'Apply'**
   String get colorPickerApply;
 
-  /// No description provided for @shapeLine.
+  /// Localized shape text for line.
   ///
   /// In en, this message translates to:
   /// **'Line'**
   String get shapeLine;
 
-  /// No description provided for @shapeParabola.
+  /// Localized shape text for parabola.
   ///
   /// In en, this message translates to:
   /// **'Parabola'**
   String get shapeParabola;
 
-  /// No description provided for @shapeRoundedRect.
+  /// Localized shape text for rounded rect.
   ///
   /// In en, this message translates to:
   /// **'Rounded Rect'**
   String get shapeRoundedRect;
 
-  /// No description provided for @shapeRightTriangle.
+  /// Localized shape text for right triangle.
   ///
   /// In en, this message translates to:
   /// **'Right Triangle'**
   String get shapeRightTriangle;
 
-  /// No description provided for @shapePentagon.
+  /// Localized shape text for pentagon.
   ///
   /// In en, this message translates to:
   /// **'Pentagon'**
   String get shapePentagon;
 
-  /// No description provided for @shapeHexagon.
+  /// Localized shape text for hexagon.
   ///
   /// In en, this message translates to:
   /// **'Hexagon'**
   String get shapeHexagon;
 
-  /// No description provided for @shapeCartesianAxes.
+  /// Localized shape text for cartesian axes.
   ///
   /// In en, this message translates to:
   /// **'Axes (L)'**
   String get shapeCartesianAxes;
 
-  /// No description provided for @shapeCuboid.
+  /// Localized shape text for cuboid.
   ///
   /// In en, this message translates to:
   /// **'Cuboid'**
   String get shapeCuboid;
 
-  /// No description provided for @shapeSquarePyramid.
+  /// Localized shape text for square pyramid.
   ///
   /// In en, this message translates to:
   /// **'Square Pyramid'**
   String get shapeSquarePyramid;
 
-  /// No description provided for @shapeTriangularPrism.
+  /// Localized shape text for triangular prism.
   ///
   /// In en, this message translates to:
   /// **'Triangular Prism'**
   String get shapeTriangularPrism;
 
-  /// No description provided for @shapeSphere.
+  /// Localized shape text for sphere.
   ///
   /// In en, this message translates to:
   /// **'Sphere'**
   String get shapeSphere;
 
-  /// No description provided for @shapeCone.
+  /// Localized shape text for cone.
   ///
   /// In en, this message translates to:
   /// **'Cone'**
   String get shapeCone;
 
-  /// No description provided for @shapeCylinder.
+  /// Localized shape text for cylinder.
   ///
   /// In en, this message translates to:
   /// **'Cylinder'**
   String get shapeCylinder;
 
-  /// No description provided for @shapeHollowCylinder.
+  /// Localized shape text for hollow cylinder.
   ///
   /// In en, this message translates to:
   /// **'Hollow Cylinder'**
   String get shapeHollowCylinder;
 
-  /// No description provided for @shapeParaboloid.
+  /// Localized shape text for paraboloid.
   ///
   /// In en, this message translates to:
   /// **'Paraboloid'**
   String get shapeParaboloid;
 
-  /// No description provided for @shapeFrustum.
+  /// Localized shape text for frustum.
   ///
   /// In en, this message translates to:
   /// **'Frustum'**
   String get shapeFrustum;
 
-  /// No description provided for @shapePage2D.
+  /// Localized shape text for page2 d.
   ///
   /// In en, this message translates to:
   /// **'2D Shapes'**
   String get shapePage2D;
 
-  /// No description provided for @shapePage3D.
+  /// Localized shape text for page3 d.
   ///
   /// In en, this message translates to:
   /// **'3D STEM'**
   String get shapePage3D;
 
-  /// No description provided for @shapePopoverBorderStyle.
+  /// Localized shape text for popover border style.
   ///
   /// In en, this message translates to:
   /// **'Border style'**
   String get shapePopoverBorderStyle;
 
-  /// No description provided for @shapePopoverFillColor.
+  /// Localized shape text for popover fill color.
   ///
   /// In en, this message translates to:
   /// **'Fill color'**
   String get shapePopoverFillColor;
 
-  /// No description provided for @shapePopoverNoFill.
+  /// Localized shape text for popover no fill.
   ///
   /// In en, this message translates to:
   /// **'No fill'**
   String get shapePopoverNoFill;
 
-  /// No description provided for @shapeBarBorderColor.
+  /// Localized shape text for bar border color.
   ///
   /// In en, this message translates to:
   /// **'Border color'**
   String get shapeBarBorderColor;
 
-  /// No description provided for @shapeBarDuplicate.
+  /// Localized shape text for bar duplicate.
   ///
   /// In en, this message translates to:
   /// **'Duplicate'**
   String get shapeBarDuplicate;
 
-  /// No description provided for @shapeBarBorderStyle.
+  /// Localized shape text for bar border style.
   ///
   /// In en, this message translates to:
   /// **'Border style: {style}'**
   String shapeBarBorderStyle(String style);
 
-  /// No description provided for @shapeBarBorderWidth.
+  /// Localized shape text for bar border width.
   ///
   /// In en, this message translates to:
   /// **'Border width'**
   String get shapeBarBorderWidth;
 
-  /// No description provided for @shapeBarFillColor.
+  /// Localized shape text for bar fill color.
   ///
   /// In en, this message translates to:
   /// **'Fill color'**
   String get shapeBarFillColor;
 
-  /// No description provided for @shapeBarRotateTooltip.
+  /// Tooltip for bar rotate (shape).
   ///
   /// In en, this message translates to:
   /// **'Drag to rotate (snaps at 15°)'**
   String get shapeBarRotateTooltip;
 
-  /// No description provided for @templateEngineeringGrid.
+  /// Localized template text for engineering grid.
   ///
   /// In en, this message translates to:
   /// **'Engineering 5×5'**
   String get templateEngineeringGrid;
 
-  /// No description provided for @templateIsometric.
+  /// Localized template text for isometric.
   ///
   /// In en, this message translates to:
   /// **'Isometric'**
   String get templateIsometric;
 
-  /// No description provided for @templateCornell.
+  /// Localized template text for cornell.
   ///
   /// In en, this message translates to:
   /// **'Cornell Notes'**
   String get templateCornell;
 
-  /// No description provided for @createNotebookPageSize.
+  /// Localized create text for notebook page size.
   ///
   /// In en, this message translates to:
   /// **'Page size'**
   String get createNotebookPageSize;
 
-  /// No description provided for @createNotebookOrientation.
+  /// Localized create text for notebook orientation.
   ///
   /// In en, this message translates to:
   /// **'Orientation'**
   String get createNotebookOrientation;
 
-  /// No description provided for @pageSizeA4.
+  /// Localized page text for size a4.
   ///
   /// In en, this message translates to:
   /// **'A4'**
   String get pageSizeA4;
 
-  /// No description provided for @pageSizeA5.
+  /// Localized page text for size a5.
   ///
   /// In en, this message translates to:
   /// **'A5'**
   String get pageSizeA5;
 
-  /// No description provided for @pageSizeUsLetter.
+  /// Localized page text for size us letter.
   ///
   /// In en, this message translates to:
   /// **'US Letter'**
   String get pageSizeUsLetter;
 
-  /// No description provided for @pageSizeWidescreen.
+  /// Localized page text for size widescreen.
   ///
   /// In en, this message translates to:
   /// **'16:9'**
   String get pageSizeWidescreen;
 
-  /// No description provided for @pageOrientationPortrait.
+  /// Localized page text for orientation portrait.
   ///
   /// In en, this message translates to:
   /// **'Portrait'**
   String get pageOrientationPortrait;
 
-  /// No description provided for @pageOrientationLandscape.
+  /// Localized page text for orientation landscape.
   ///
   /// In en, this message translates to:
   /// **'Landscape'**
   String get pageOrientationLandscape;
 
-  /// No description provided for @libraryViewGridTooltip.
+  /// Tooltip for view grid (library).
   ///
   /// In en, this message translates to:
   /// **'Grid view'**
   String get libraryViewGridTooltip;
 
-  /// No description provided for @libraryViewListTooltip.
+  /// Tooltip for view list (library).
   ///
   /// In en, this message translates to:
   /// **'List view'**
   String get libraryViewListTooltip;
 
-  /// No description provided for @libraryKeepFoldersOnTop.
+  /// Localized library text for keep folders on top.
   ///
   /// In en, this message translates to:
   /// **'Keep folders on top'**
   String get libraryKeepFoldersOnTop;
 
-  /// No description provided for @librarySectionPinned.
+  /// Localized library text for section pinned.
   ///
   /// In en, this message translates to:
   /// **'Pinned'**
   String get librarySectionPinned;
 
-  /// No description provided for @librarySectionNotebooks.
+  /// Localized library text for section notebooks.
   ///
   /// In en, this message translates to:
   /// **'Notebooks'**
   String get librarySectionNotebooks;
 
-  /// No description provided for @notebookCardPin.
+  /// Localized notebook text for card pin.
   ///
   /// In en, this message translates to:
   /// **'Pin to top'**
   String get notebookCardPin;
 
-  /// No description provided for @notebookCardUnpin.
+  /// Localized notebook text for card unpin.
   ///
   /// In en, this message translates to:
   /// **'Unpin'**
   String get notebookCardUnpin;
 
-  /// No description provided for @notebookCardPinnedTooltip.
+  /// Tooltip for card pinned (notebook).
   ///
   /// In en, this message translates to:
   /// **'Pinned notebook'**
   String get notebookCardPinnedTooltip;
 
-  /// No description provided for @toolbarShortcutsTooltip.
+  /// Tooltip for shortcuts (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Keyboard shortcuts (?)'**
   String get toolbarShortcutsTooltip;
 
-  /// No description provided for @shortcutsDialogTitle.
+  /// Title for dialog (shortcuts).
   ///
   /// In en, this message translates to:
   /// **'Keyboard Shortcuts'**
   String get shortcutsDialogTitle;
 
-  /// No description provided for @shortcutsDialogSubtitle.
+  /// Title for dialog sub (shortcuts).
   ///
   /// In en, this message translates to:
   /// **'Single-key shortcuts pause automatically while typing in text boxes or search.'**
   String get shortcutsDialogSubtitle;
 
-  /// No description provided for @shortcutsSectionTools.
+  /// Localized shortcuts text for section tools.
   ///
   /// In en, this message translates to:
   /// **'Tools'**
   String get shortcutsSectionTools;
 
-  /// No description provided for @shortcutsSectionNavigationZoom.
+  /// Localized shortcuts text for section navigation zoom.
   ///
   /// In en, this message translates to:
   /// **'Navigation & Zoom'**
   String get shortcutsSectionNavigationZoom;
 
-  /// No description provided for @shortcutsSectionEditingView.
+  /// Localized shortcuts text for section editing view.
   ///
   /// In en, this message translates to:
   /// **'Editing & View'**
   String get shortcutsSectionEditingView;
 
-  /// No description provided for @shortcutPenSlots.
+  /// Localized shortcut text for pen slots.
   ///
   /// In en, this message translates to:
   /// **'Select Pen Slot 1 / 2 / 3'**
   String get shortcutPenSlots;
 
-  /// No description provided for @shortcutHighlighter.
+  /// Localized shortcut text for highlighter.
   ///
   /// In en, this message translates to:
   /// **'Highlighter'**
   String get shortcutHighlighter;
 
-  /// No description provided for @shortcutEraser.
+  /// Localized shortcut text for eraser.
   ///
   /// In en, this message translates to:
   /// **'Eraser'**
   String get shortcutEraser;
 
-  /// No description provided for @shortcutLasso.
+  /// Localized shortcut text for lasso.
   ///
   /// In en, this message translates to:
   /// **'Lasso selection'**
   String get shortcutLasso;
 
-  /// No description provided for @shortcutShapes.
+  /// Localized shortcut text for shapes.
   ///
   /// In en, this message translates to:
   /// **'Shapes tool'**
   String get shortcutShapes;
 
-  /// No description provided for @shortcutTextBox.
+  /// Localized shortcut text for text box.
   ///
   /// In en, this message translates to:
   /// **'Text Box'**
   String get shortcutTextBox;
 
-  /// No description provided for @shortcutSearch.
+  /// Localized shortcut text for search.
   ///
   /// In en, this message translates to:
   /// **'Search in notebook'**
   String get shortcutSearch;
 
-  /// No description provided for @shortcutGoToPage.
+  /// Localized shortcut text for go to page.
   ///
   /// In en, this message translates to:
   /// **'Jump to page'**
   String get shortcutGoToPage;
 
-  /// No description provided for @shortcutZoomIn.
+  /// Localized shortcut text for zoom in.
   ///
   /// In en, this message translates to:
   /// **'Zoom in'**
   String get shortcutZoomIn;
 
-  /// No description provided for @shortcutZoomOut.
+  /// Localized shortcut text for zoom out.
   ///
   /// In en, this message translates to:
   /// **'Zoom out'**
   String get shortcutZoomOut;
 
-  /// No description provided for @shortcutZoomReset.
+  /// Localized shortcut text for zoom reset.
   ///
   /// In en, this message translates to:
   /// **'Reset zoom (100% / fit)'**
   String get shortcutZoomReset;
 
-  /// No description provided for @shortcutUndo.
+  /// Localized shortcut text for undo.
   ///
   /// In en, this message translates to:
   /// **'Undo'**
   String get shortcutUndo;
 
-  /// No description provided for @shortcutRedo.
+  /// Localized shortcut text for redo.
   ///
   /// In en, this message translates to:
   /// **'Redo'**
   String get shortcutRedo;
 
-  /// No description provided for @shortcutCopyCutPaste.
+  /// Localized shortcut text for copy cut paste.
   ///
   /// In en, this message translates to:
   /// **'Copy / Cut / Paste selection'**
   String get shortcutCopyCutPaste;
 
-  /// No description provided for @shortcutDeleteSelection.
+  /// Localized shortcut text for delete selection.
   ///
   /// In en, this message translates to:
   /// **'Delete selection'**
   String get shortcutDeleteSelection;
 
-  /// No description provided for @shortcutFullscreenZen.
+  /// Localized shortcut text for fullscreen zen.
   ///
   /// In en, this message translates to:
   /// **'Toggle fullscreen / Zen toolbar'**
   String get shortcutFullscreenZen;
 
-  /// No description provided for @shortcutHelpDialog.
+  /// Localized shortcut text for help dialog.
   ///
   /// In en, this message translates to:
   /// **'Show keyboard shortcuts'**
   String get shortcutHelpDialog;
 
-  /// No description provided for @editorExitZenTooltip.
+  /// Tooltip for exit zen (editor).
   ///
   /// In en, this message translates to:
   /// **'Exit Zen mode (F11)'**
   String get editorExitZenTooltip;
 
-  /// No description provided for @toolbarInsertSpace.
+  /// Localized toolbar text for insert space.
   ///
   /// In en, this message translates to:
   /// **'Space'**
   String get toolbarInsertSpace;
 
-  /// No description provided for @toolbarInsertSpaceTooltip.
+  /// Tooltip for insert space (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Insert or compact vertical space (I)'**
   String get toolbarInsertSpaceTooltip;
 
-  /// No description provided for @shortcutInsertSpace.
+  /// Localized shortcut text for insert space.
   ///
   /// In en, this message translates to:
   /// **'Insert vertical space'**
   String get shortcutInsertSpace;
 
-  /// No description provided for @spaceCutDeltaLabel.
+  /// Label for cut delta label (space).
   ///
   /// In en, this message translates to:
   /// **'{delta} pt'**
   String spaceCutDeltaLabel(String delta);
 
-  /// No description provided for @toolbarGeometryTools.
+  /// Localized toolbar text for geometry tools.
   ///
   /// In en, this message translates to:
   /// **'Ruler'**
   String get toolbarGeometryTools;
 
-  /// No description provided for @toolbarGeometryToolsTooltip.
+  /// Tooltip for geometry tools (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Virtual ruler, set squares & protractor (R)'**
   String get toolbarGeometryToolsTooltip;
 
-  /// No description provided for @geometryToolRuler.
+  /// Localized geometry text for tool ruler.
   ///
   /// In en, this message translates to:
   /// **'Ruler'**
   String get geometryToolRuler;
 
-  /// No description provided for @geometryToolSetSquare45.
+  /// Localized geometry text for tool set square45.
   ///
   /// In en, this message translates to:
   /// **'45° Square'**
   String get geometryToolSetSquare45;
 
-  /// No description provided for @geometryToolSetSquare3060.
+  /// Localized geometry text for tool set square3060.
   ///
   /// In en, this message translates to:
   /// **'30°/60° Square'**
   String get geometryToolSetSquare3060;
 
-  /// No description provided for @geometryToolProtractor.
+  /// Localized geometry text for tool protractor.
   ///
   /// In en, this message translates to:
   /// **'Protractor'**
   String get geometryToolProtractor;
 
-  /// No description provided for @geometryToolRotate45.
+  /// Localized geometry text for tool rotate45.
   ///
   /// In en, this message translates to:
   /// **'+45°'**
   String get geometryToolRotate45;
 
-  /// No description provided for @geometryToolRotate90.
+  /// Localized geometry text for tool rotate90.
   ///
   /// In en, this message translates to:
   /// **'+90°'**
   String get geometryToolRotate90;
 
-  /// No description provided for @geometryToolRotate45Tooltip.
+  /// Tooltip for tool rotate45 (geometry).
   ///
   /// In en, this message translates to:
   /// **'Rotate +45°'**
   String get geometryToolRotate45Tooltip;
 
-  /// No description provided for @geometryToolRotate90Tooltip.
+  /// Tooltip for tool rotate90 (geometry).
   ///
   /// In en, this message translates to:
   /// **'Rotate +90°'**
   String get geometryToolRotate90Tooltip;
 
-  /// No description provided for @geometryToolRotateHandleTooltip.
+  /// Tooltip for tool rotate handle (geometry).
   ///
   /// In en, this message translates to:
   /// **'Drag to rotate (snaps to 0°/45°/90°)'**
   String get geometryToolRotateHandleTooltip;
 
-  /// No description provided for @geometryToolHideTooltip.
+  /// Tooltip for tool hide (geometry).
   ///
   /// In en, this message translates to:
   /// **'Hide geometry tool (R)'**
   String get geometryToolHideTooltip;
 
-  /// No description provided for @shortcutGeometryTool.
+  /// Localized shortcut text for geometry tool.
   ///
   /// In en, this message translates to:
   /// **'Toggle virtual ruler & geometry tools'**
   String get shortcutGeometryTool;
 
-  /// No description provided for @geometryReadoutCm.
+  /// Localized geometry text for readout cm.
   ///
   /// In en, this message translates to:
   /// **'{value} cm'**
   String geometryReadoutCm(String value);
 
-  /// No description provided for @geometryReadoutDeg.
+  /// Localized geometry text for readout deg.
   ///
   /// In en, this message translates to:
   /// **'{value}°'**
   String geometryReadoutDeg(String value);
 
-  /// No description provided for @createNotebookTypeLabel.
+  /// Label for notebook type label (create).
   ///
   /// In en, this message translates to:
   /// **'Document type'**
   String get createNotebookTypeLabel;
 
-  /// No description provided for @notebookTypeStandard.
+  /// Localized notebook text for type standard.
   ///
   /// In en, this message translates to:
   /// **'Notebook'**
   String get notebookTypeStandard;
 
-  /// No description provided for @notebookTypeWhiteboard.
+  /// Localized notebook text for type whiteboard.
   ///
   /// In en, this message translates to:
   /// **'Infinite Whiteboard'**
   String get notebookTypeWhiteboard;
 
-  /// No description provided for @whiteboardBadge.
+  /// Localized whiteboard text for badge.
   ///
   /// In en, this message translates to:
   /// **'Whiteboard'**
   String get whiteboardBadge;
 
-  /// No description provided for @whiteboardCanvasHint.
+  /// Hint text for canvas (whiteboard).
   ///
   /// In en, this message translates to:
   /// **'Unbounded 2D canvas — pan & zoom freely (15%–500%)'**
   String get whiteboardCanvasHint;
 
-  /// No description provided for @whiteboardFitToContent.
+  /// Localized whiteboard text for fit to content.
   ///
   /// In en, this message translates to:
   /// **'Fit to content'**
   String get whiteboardFitToContent;
 
-  /// No description provided for @whiteboardFitToContentTooltip.
+  /// Tooltip for fit to content (whiteboard).
   ///
   /// In en, this message translates to:
   /// **'Fit all content in view (F)'**
   String get whiteboardFitToContentTooltip;
 
-  /// No description provided for @whiteboardToggleMinimap.
+  /// Localized whiteboard text for toggle minimap.
   ///
   /// In en, this message translates to:
   /// **'Minimap'**
   String get whiteboardToggleMinimap;
 
-  /// No description provided for @whiteboardToggleMinimapTooltip.
+  /// Tooltip for toggle minimap (whiteboard).
   ///
   /// In en, this message translates to:
   /// **'Show/hide minimap (M)'**
   String get whiteboardToggleMinimapTooltip;
 
-  /// No description provided for @whiteboardMinimapTitle.
+  /// Title for minimap (whiteboard).
   ///
   /// In en, this message translates to:
   /// **'Overview'**
   String get whiteboardMinimapTitle;
 
-  /// No description provided for @shortcutFitToContent.
+  /// Localized shortcut text for fit to content.
   ///
   /// In en, this message translates to:
   /// **'Fit whiteboard to content'**
   String get shortcutFitToContent;
 
-  /// No description provided for @shortcutToggleMinimap.
+  /// Localized shortcut text for toggle minimap.
   ///
   /// In en, this message translates to:
   /// **'Toggle whiteboard minimap'**
   String get shortcutToggleMinimap;
 
-  /// No description provided for @toolbarEquation.
+  /// Localized toolbar text for equation.
   ///
   /// In en, this message translates to:
   /// **'Equation'**
   String get toolbarEquation;
 
-  /// No description provided for @toolbarEquationTooltip.
+  /// Tooltip for equation (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Insert LaTeX equation (Q)'**
   String get toolbarEquationTooltip;
 
-  /// No description provided for @toolbarStudyTape.
+  /// Localized toolbar text for study tape.
   ///
   /// In en, this message translates to:
   /// **'Tape'**
   String get toolbarStudyTape;
 
-  /// No description provided for @toolbarStudyTapeTooltip.
+  /// Tooltip for study tape (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Study Tape — tap to cover and reveal notes (K)'**
   String get toolbarStudyTapeTooltip;
 
-  /// No description provided for @equationDialogTitle.
+  /// Title for dialog (equation).
   ///
   /// In en, this message translates to:
   /// **'LaTeX Equation'**
   String get equationDialogTitle;
 
-  /// No description provided for @equationDialogEditTitle.
+  /// Title for dialog edit (equation).
   ///
   /// In en, this message translates to:
   /// **'Edit LaTeX Equation'**
   String get equationDialogEditTitle;
 
-  /// No description provided for @equationDialogInputLabel.
+  /// Label for dialog input label (equation).
   ///
   /// In en, this message translates to:
   /// **'LaTeX expression'**
   String get equationDialogInputLabel;
 
-  /// No description provided for @equationDialogInputHint.
+  /// Hint text for dialog input (equation).
   ///
   /// In en, this message translates to:
   /// **'e.g. \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}'**
   String get equationDialogInputHint;
 
-  /// No description provided for @equationDialogPreviewLabel.
+  /// Label for dialog preview label (equation).
   ///
   /// In en, this message translates to:
   /// **'Live preview'**
   String get equationDialogPreviewLabel;
 
-  /// No description provided for @equationDialogPreviewEmpty.
+  /// Localized equation text for dialog preview empty.
   ///
   /// In en, this message translates to:
   /// **'Type a LaTeX formula or tap a symbol chip below'**
   String get equationDialogPreviewEmpty;
 
-  /// No description provided for @equationDialogQuickSymbols.
+  /// Localized equation text for dialog quick symbols.
   ///
   /// In en, this message translates to:
   /// **'STEM symbols'**
   String get equationDialogQuickSymbols;
 
-  /// No description provided for @equationDialogFontSize.
+  /// Localized equation text for dialog font size.
   ///
   /// In en, this message translates to:
   /// **'Size'**
   String get equationDialogFontSize;
 
-  /// No description provided for @equationDialogColor.
+  /// Localized equation text for dialog color.
   ///
   /// In en, this message translates to:
   /// **'Color'**
   String get equationDialogColor;
 
-  /// No description provided for @equationDialogInsert.
+  /// Localized equation text for dialog insert.
   ///
   /// In en, this message translates to:
   /// **'Insert'**
   String get equationDialogInsert;
 
-  /// No description provided for @objectEditEquation.
+  /// Localized object text for edit equation.
   ///
   /// In en, this message translates to:
   /// **'Edit LaTeX'**
   String get objectEditEquation;
 
-  /// No description provided for @studyTapeShowAll.
+  /// Localized study text for tape show all.
   ///
   /// In en, this message translates to:
   /// **'Show all tape'**
   String get studyTapeShowAll;
 
-  /// No description provided for @studyTapeHideAll.
+  /// Localized study text for tape hide all.
   ///
   /// In en, this message translates to:
   /// **'Hide all tape'**
   String get studyTapeHideAll;
 
-  /// No description provided for @studyTapeRevealTooltip.
+  /// Tooltip for tape reveal (study).
   ///
   /// In en, this message translates to:
   /// **'Tap to reveal'**
   String get studyTapeRevealTooltip;
 
-  /// No description provided for @studyTapeHideTooltip.
+  /// Tooltip for tape hide (study).
   ///
   /// In en, this message translates to:
   /// **'Tap to hide'**
   String get studyTapeHideTooltip;
 
-  /// No description provided for @shortcutEquation.
+  /// Localized shortcut text for equation.
   ///
   /// In en, this message translates to:
   /// **'Insert LaTeX equation'**
   String get shortcutEquation;
 
-  /// No description provided for @shortcutStudyTape.
+  /// Localized shortcut text for study tape.
   ///
   /// In en, this message translates to:
   /// **'Study Tape tool'**
   String get shortcutStudyTape;
 
-  /// No description provided for @shapeSectionStem.
+  /// Localized shape text for section stem.
   ///
   /// In en, this message translates to:
   /// **'STEM Shapes'**
   String get shapeSectionStem;
 
-  /// No description provided for @shapeVector.
+  /// Localized shape text for vector.
   ///
   /// In en, this message translates to:
   /// **'Vector'**
   String get shapeVector;
 
-  /// No description provided for @shapeCurlyBracket.
+  /// Localized shape text for curly bracket.
   ///
   /// In en, this message translates to:
   /// **'Curly Bracket'**
   String get shapeCurlyBracket;
 
-  /// No description provided for @shapePolyline.
+  /// Localized shape text for polyline.
   ///
   /// In en, this message translates to:
   /// **'Polyline'**
   String get shapePolyline;
 
-  /// No description provided for @shapeAxesFourQuadrant.
+  /// Localized shape text for axes four quadrant.
   ///
   /// In en, this message translates to:
   /// **'4 Quadrants'**
   String get shapeAxesFourQuadrant;
 
-  /// No description provided for @shapeAxesFirstQuadrant.
+  /// Localized shape text for axes first quadrant.
   ///
   /// In en, this message translates to:
   /// **'1st Quadrant'**
   String get shapeAxesFirstQuadrant;
 
-  /// No description provided for @shapeBracketLeft.
+  /// Localized shape text for bracket left.
   ///
   /// In en, this message translates to:
   /// **'Left'**
   String get shapeBracketLeft;
 
-  /// No description provided for @shapeBracketRight.
+  /// Localized shape text for bracket right.
   ///
   /// In en, this message translates to:
   /// **'Right'**
   String get shapeBracketRight;
 
-  /// No description provided for @shapeBracketTop.
+  /// Localized shape text for bracket top.
   ///
   /// In en, this message translates to:
   /// **'Top'**
   String get shapeBracketTop;
 
-  /// No description provided for @shapeBracketBottom.
+  /// Localized shape text for bracket bottom.
   ///
   /// In en, this message translates to:
   /// **'Bottom'**
   String get shapeBracketBottom;
 
-  /// No description provided for @shapePolylineOpen.
+  /// Localized shape text for polyline open.
   ///
   /// In en, this message translates to:
   /// **'Open'**
   String get shapePolylineOpen;
 
-  /// No description provided for @shapePolylineClosed.
+  /// Localized shape text for polyline closed.
   ///
   /// In en, this message translates to:
   /// **'Closed'**
   String get shapePolylineClosed;
 
-  /// No description provided for @polylineHintStatus.
+  /// Localized polyline text for hint status.
   ///
   /// In en, this message translates to:
   /// **'Tap to add vertices ({count}) • Double-tap or Enter to finish'**
   String polylineHintStatus(int count);
 
-  /// No description provided for @polylineConfirmAction.
+  /// Localized polyline text for confirm action.
   ///
   /// In en, this message translates to:
   /// **'Finish'**
   String get polylineConfirmAction;
 
-  /// No description provided for @polylineCloseLoopAction.
+  /// Localized polyline text for close loop action.
   ///
   /// In en, this message translates to:
   /// **'Close shape'**
   String get polylineCloseLoopAction;
 
-  /// No description provided for @polylineUndoVertexAction.
+  /// Localized polyline text for undo vertex action.
   ///
   /// In en, this message translates to:
   /// **'Undo point'**
   String get polylineUndoVertexAction;
 
-  /// No description provided for @exportPdfPageRangeLabel.
+  /// Label for pdf page range label (export).
   ///
   /// In en, this message translates to:
   /// **'Page range'**
   String get exportPdfPageRangeLabel;
 
-  /// No description provided for @exportPdfRangeAll.
+  /// Localized export text for pdf range all.
   ///
   /// In en, this message translates to:
   /// **'All'**
   String get exportPdfRangeAll;
 
-  /// No description provided for @exportPdfRangeCurrent.
+  /// Localized export text for pdf range current.
   ///
   /// In en, this message translates to:
   /// **'Current ({page})'**
   String exportPdfRangeCurrent(int page);
 
-  /// No description provided for @exportPdfRangeBookmarked.
+  /// Localized export text for pdf range bookmarked.
   ///
   /// In en, this message translates to:
   /// **'Bookmarked ({count})'**
   String exportPdfRangeBookmarked(int count);
 
-  /// No description provided for @exportPdfRangeCustom.
+  /// Localized export text for pdf range custom.
   ///
   /// In en, this message translates to:
   /// **'Custom'**
   String get exportPdfRangeCustom;
 
-  /// No description provided for @exportPdfRangeCustomHint.
+  /// Hint text for pdf range custom (export).
   ///
   /// In en, this message translates to:
   /// **'e.g. 1-3, 5, 8'**
   String get exportPdfRangeCustomHint;
 
-  /// No description provided for @exportPdfRangeCustomInvalid.
+  /// Localized export text for pdf range custom invalid.
   ///
   /// In en, this message translates to:
   /// **'Enter valid pages between 1 and {maxPage}'**
   String exportPdfRangeCustomInvalid(int maxPage);
 
-  /// No description provided for @exportPdfStudyTapeLabel.
+  /// Label for pdf study tape label (export).
   ///
   /// In en, this message translates to:
   /// **'Study Tape'**
   String get exportPdfStudyTapeLabel;
 
-  /// No description provided for @exportPdfStudyTapeCurrent.
+  /// Localized export text for pdf study tape current.
   ///
   /// In en, this message translates to:
   /// **'Current state'**
   String get exportPdfStudyTapeCurrent;
 
-  /// No description provided for @exportPdfStudyTapeHidden.
+  /// Localized export text for pdf study tape hidden.
   ///
   /// In en, this message translates to:
   /// **'All hidden (worksheet)'**
   String get exportPdfStudyTapeHidden;
 
-  /// No description provided for @exportPdfStudyTapeRevealed.
+  /// Localized export text for pdf study tape revealed.
   ///
   /// In en, this message translates to:
   /// **'All revealed'**
   String get exportPdfStudyTapeRevealed;
 
-  /// No description provided for @exportPdfStudyTapeExclude.
+  /// Localized export text for pdf study tape exclude.
   ///
   /// In en, this message translates to:
   /// **'Exclude tape'**
   String get exportPdfStudyTapeExclude;
 
-  /// No description provided for @exportPdfWhiteboardTiling.
+  /// Localized export text for pdf whiteboard tiling.
   ///
   /// In en, this message translates to:
   /// **'Multi-page A4 tiling'**
   String get exportPdfWhiteboardTiling;
 
-  /// No description provided for @exportPdfWhiteboardTilingSub.
+  /// Localized export text for pdf whiteboard tiling sub.
   ///
   /// In en, this message translates to:
   /// **'Split large whiteboards across printable A4 tiles, skipping empty areas'**
   String get exportPdfWhiteboardTilingSub;
 
-  /// No description provided for @exportPdfRasterize.
+  /// Localized export text for pdf rasterize.
   ///
   /// In en, this message translates to:
   /// **'Rasterized PDF (compatibility)'**
   String get exportPdfRasterize;
 
-  /// No description provided for @exportPdfRasterizeSub.
+  /// Localized export text for pdf rasterize sub.
   ///
   /// In en, this message translates to:
   /// **'Render pages as high-DPI images for legacy printers and PDF viewers'**
   String get exportPdfRasterizeSub;
 
-  /// No description provided for @librarySelectModeTooltip.
+  /// Tooltip for select mode (library).
   ///
   /// In en, this message translates to:
   /// **'Select notebooks'**
   String get librarySelectModeTooltip;
 
-  /// No description provided for @librarySelectModeLabel.
+  /// Label for select mode label (library).
   ///
   /// In en, this message translates to:
   /// **'Select'**
   String get librarySelectModeLabel;
 
-  /// No description provided for @librarySelectedCount.
+  /// Localized library text for selected count.
   ///
   /// In en, this message translates to:
   /// **'{count} selected'**
   String librarySelectedCount(int count);
 
-  /// No description provided for @librarySelectAll.
+  /// Localized library text for select all.
   ///
   /// In en, this message translates to:
   /// **'Select all'**
   String get librarySelectAll;
 
-  /// No description provided for @libraryClearSelection.
+  /// Localized library text for clear selection.
   ///
   /// In en, this message translates to:
   /// **'Clear'**
   String get libraryClearSelection;
 
-  /// No description provided for @libraryBulkExportPdf.
+  /// Localized library text for bulk export pdf.
   ///
   /// In en, this message translates to:
   /// **'Bulk Export PDF'**
   String get libraryBulkExportPdf;
 
-  /// No description provided for @libraryBulkExportSummary.
+  /// Localized library text for bulk export summary.
   ///
   /// In en, this message translates to:
   /// **'Export {count} selected notebooks to a folder'**
   String libraryBulkExportSummary(int count);
 
-  /// No description provided for @libraryBulkExportPickFolder.
+  /// Localized library text for bulk export pick folder.
   ///
   /// In en, this message translates to:
   /// **'Choose folder'**
   String get libraryBulkExportPickFolder;
 
-  /// No description provided for @libraryBulkExportProgressTitle.
+  /// Title for bulk export progress (library).
   ///
   /// In en, this message translates to:
   /// **'Exporting notebooks…'**
   String get libraryBulkExportProgressTitle;
 
-  /// No description provided for @libraryBulkExportProgressDetail.
+  /// Localized library text for bulk export progress detail.
   ///
   /// In en, this message translates to:
   /// **'{completed} of {total}: {title}'**
@@ -3438,211 +3438,211 @@ abstract class AppLocalizations {
     String title,
   );
 
-  /// No description provided for @libraryBulkExportDoneMessage.
+  /// Status or feedback message for bulk export done message (library).
   ///
   /// In en, this message translates to:
   /// **'Exported {count} PDF files to {folder}'**
   String libraryBulkExportDoneMessage(int count, String folder);
 
-  /// No description provided for @libraryBulkExportPartialMessage.
+  /// Status or feedback message for bulk export partial message (library).
   ///
   /// In en, this message translates to:
   /// **'Exported {succeeded} PDFs ({failed} failed)'**
   String libraryBulkExportPartialMessage(int succeeded, int failed);
 
-  /// No description provided for @settingsStylusGesturesSection.
+  /// Localized settings text for stylus gestures section.
   ///
   /// In en, this message translates to:
   /// **'Stylus & Touch Gestures'**
   String get settingsStylusGesturesSection;
 
-  /// No description provided for @settingsStylusGesturesHint.
+  /// Hint text for stylus gestures (settings).
   ///
   /// In en, this message translates to:
   /// **'Optimize stylus barrel buttons, palm rejection, and quick touch gestures'**
   String get settingsStylusGesturesHint;
 
-  /// No description provided for @settingsStylusSideButtonLabel.
+  /// Label for stylus side button label (settings).
   ///
   /// In en, this message translates to:
   /// **'Stylus side button'**
   String get settingsStylusSideButtonLabel;
 
-  /// No description provided for @settingsStylusSideButtonNone.
+  /// Localized settings text for stylus side button none.
   ///
   /// In en, this message translates to:
   /// **'Disabled'**
   String get settingsStylusSideButtonNone;
 
-  /// No description provided for @settingsStylusSideButtonEraser.
+  /// Localized settings text for stylus side button eraser.
   ///
   /// In en, this message translates to:
   /// **'Hold to Erase'**
   String get settingsStylusSideButtonEraser;
 
-  /// No description provided for @settingsStylusSideButtonLasso.
+  /// Localized settings text for stylus side button lasso.
   ///
   /// In en, this message translates to:
   /// **'Hold to Lasso'**
   String get settingsStylusSideButtonLasso;
 
-  /// No description provided for @settingsPalmCooldownLabel.
+  /// Label for palm cooldown label (settings).
   ///
   /// In en, this message translates to:
   /// **'Palm rejection cooldown'**
   String get settingsPalmCooldownLabel;
 
-  /// No description provided for @settingsPalmCooldownHint.
+  /// Hint text for palm cooldown (settings).
   ///
   /// In en, this message translates to:
   /// **'Ignore accidental touch input briefly after lifting or hovering the stylus'**
   String get settingsPalmCooldownHint;
 
-  /// No description provided for @settingsPalmCooldownOff.
+  /// Localized settings text for palm cooldown off.
   ///
   /// In en, this message translates to:
   /// **'Off'**
   String get settingsPalmCooldownOff;
 
-  /// No description provided for @settingsPalmCooldownMsValue.
+  /// Localized settings text for palm cooldown ms value.
   ///
   /// In en, this message translates to:
   /// **'{ms} ms'**
   String settingsPalmCooldownMsValue(int ms);
 
-  /// No description provided for @settingsMultiFingerUndoRedoTitle.
+  /// Title for multi finger undo redo (settings).
   ///
   /// In en, this message translates to:
   /// **'2-finger tap Undo / 3-finger tap Redo'**
   String get settingsMultiFingerUndoRedoTitle;
 
-  /// No description provided for @settingsMultiFingerUndoRedoSub.
+  /// Localized settings text for multi finger undo redo sub.
   ///
   /// In en, this message translates to:
   /// **'Tap with 2 or 3 fingers to undo or redo without affecting pinch-zoom (paused in Read-Only)'**
   String get settingsMultiFingerUndoRedoSub;
 
-  /// No description provided for @stylusLatchEraserBadge.
+  /// Localized stylus text for latch eraser badge.
   ///
   /// In en, this message translates to:
   /// **'Eraser (side button)'**
   String get stylusLatchEraserBadge;
 
-  /// No description provided for @stylusLatchLassoBadge.
+  /// Localized stylus text for latch lasso badge.
   ///
   /// In en, this message translates to:
   /// **'Lasso (side button)'**
   String get stylusLatchLassoBadge;
 
-  /// No description provided for @pdfPasswordDialogTitle.
+  /// Title for password dialog (pdf).
   ///
   /// In en, this message translates to:
   /// **'Password-Protected PDF'**
   String get pdfPasswordDialogTitle;
 
-  /// No description provided for @pdfPasswordDialogMessage.
+  /// Status or feedback message for password dialog message (pdf).
   ///
   /// In en, this message translates to:
   /// **'Enter the password to unlock \"{title}\". Passwords are kept in memory only for this session.'**
   String pdfPasswordDialogMessage(String title);
 
-  /// No description provided for @pdfPasswordFieldLabel.
+  /// Label for password field label (pdf).
   ///
   /// In en, this message translates to:
   /// **'Password'**
   String get pdfPasswordFieldLabel;
 
-  /// No description provided for @pdfPasswordFieldHint.
+  /// Hint text for password field (pdf).
   ///
   /// In en, this message translates to:
   /// **'Enter PDF password'**
   String get pdfPasswordFieldHint;
 
-  /// No description provided for @pdfPasswordShowTooltip.
+  /// Tooltip for password show (pdf).
   ///
   /// In en, this message translates to:
   /// **'Show password'**
   String get pdfPasswordShowTooltip;
 
-  /// No description provided for @pdfPasswordHideTooltip.
+  /// Tooltip for password hide (pdf).
   ///
   /// In en, this message translates to:
   /// **'Hide password'**
   String get pdfPasswordHideTooltip;
 
-  /// No description provided for @pdfPasswordIncorrectError.
+  /// Status or feedback message for password incorrect error (pdf).
   ///
   /// In en, this message translates to:
   /// **'Incorrect password. Please try again.'**
   String get pdfPasswordIncorrectError;
 
-  /// No description provided for @pdfPasswordUnlockAction.
+  /// Localized pdf text for password unlock action.
   ///
   /// In en, this message translates to:
   /// **'Unlock'**
   String get pdfPasswordUnlockAction;
 
-  /// No description provided for @pdfPasswordCancelledMessage.
+  /// Status or feedback message for password cancelled message (pdf).
   ///
   /// In en, this message translates to:
   /// **'PDF unlock cancelled.'**
   String get pdfPasswordCancelledMessage;
 
-  /// No description provided for @intentImportedPdfMessage.
+  /// Status or feedback message for imported pdf message (intent).
   ///
   /// In en, this message translates to:
   /// **'Imported PDF \"{title}\"'**
   String intentImportedPdfMessage(String title);
 
-  /// No description provided for @intentImportedImagesMessage.
+  /// Status or feedback message for imported images message (intent).
   ///
   /// In en, this message translates to:
   /// **'Imported {count} shared image(s) into a new notebook'**
   String intentImportedImagesMessage(int count);
 
-  /// No description provided for @intentImportedImagesDefaultTitle.
+  /// Title for imported images default (intent).
   ///
   /// In en, this message translates to:
   /// **'Shared Images'**
   String get intentImportedImagesDefaultTitle;
 
-  /// No description provided for @intentImportErrorMessage.
+  /// Status or feedback message for import error message (intent).
   ///
   /// In en, this message translates to:
   /// **'Could not import shared file: {error}'**
   String intentImportErrorMessage(String error);
 
-  /// No description provided for @intentFileTooLargeMessage.
+  /// Status or feedback message for file too large message (intent).
   ///
   /// In en, this message translates to:
   /// **'Shared file exceeds the {maxMb} MB import limit and could not be imported.'**
   String intentFileTooLargeMessage(int maxMb);
 
-  /// No description provided for @saveStatusFailed.
+  /// Localized save text for status failed.
   ///
   /// In en, this message translates to:
   /// **'Save failed'**
   String get saveStatusFailed;
 
-  /// No description provided for @saveStatusRetry.
+  /// Localized save text for status retry.
   ///
   /// In en, this message translates to:
   /// **'Retry'**
   String get saveStatusRetry;
 
-  /// No description provided for @pageCorruptRestoredMessage.
+  /// Status or feedback message for corrupt restored message (page).
   ///
   /// In en, this message translates to:
   /// **'Page {page} ink file was corrupted and automatically restored from backup.'**
   String pageCorruptRestoredMessage(int page);
 
-  /// No description provided for @pageCorruptQuarantinedMessage.
+  /// Status or feedback message for corrupt quarantined message (page).
   ///
   /// In en, this message translates to:
   /// **'Page {page} ink file was corrupted and moved to quarantine.'**
   String pageCorruptQuarantinedMessage(int page);
 
-  /// No description provided for @pagePayloadTooLargeMessage.
+  /// Status or feedback message for payload too large message (page).
   ///
   /// In en, this message translates to:
   /// **'Page {page} ink file exceeds the {maxMb} MB safety limit and was left untouched on disk.'**
@@ -3658,133 +3658,133 @@ abstract class AppLocalizations {
     int maxVersion,
   );
 
-  /// No description provided for @settingsSyncTitle.
+  /// Title for sync (settings).
   ///
   /// In en, this message translates to:
   /// **'Sync & Portable Backup'**
   String get settingsSyncTitle;
 
-  /// No description provided for @settingsSyncSub.
+  /// Localized settings text for sync sub.
   ///
   /// In en, this message translates to:
   /// **'Export/import .inkpack archives, Syncthing folder, or manual WebDAV sync'**
   String get settingsSyncSub;
 
-  /// No description provided for @syncDialogTitle.
+  /// Title for dialog (sync).
   ///
   /// In en, this message translates to:
   /// **'Sync & Portable Backup'**
   String get syncDialogTitle;
 
-  /// No description provided for @syncOfflineFirstNotice.
+  /// Localized sync text for offline first notice.
   ///
   /// In en, this message translates to:
   /// **'Offline-first: InkNotes never sends background network traffic. Sync runs only when you tap Sync Now.'**
   String get syncOfflineFirstNotice;
 
-  /// No description provided for @syncInkpackSectionTitle.
+  /// Title for inkpack section (sync).
   ///
   /// In en, this message translates to:
   /// **'Portable Archive (.inkpack)'**
   String get syncInkpackSectionTitle;
 
-  /// No description provided for @syncInkpackSectionHint.
+  /// Hint text for inkpack section (sync).
   ///
   /// In en, this message translates to:
   /// **'Lossless ZIP backup of notebooks, strokes, PDFs, and images with SHA-256 integrity checks.'**
   String get syncInkpackSectionHint;
 
-  /// No description provided for @syncExportLibraryButton.
+  /// Label for export library button (sync).
   ///
   /// In en, this message translates to:
   /// **'Export Library (.inkpack)'**
   String get syncExportLibraryButton;
 
-  /// No description provided for @syncImportArchiveButton.
+  /// Label for import archive button (sync).
   ///
   /// In en, this message translates to:
   /// **'Import .inkpack'**
   String get syncImportArchiveButton;
 
-  /// No description provided for @syncExportSuccess.
+  /// Localized sync text for export success.
   ///
   /// In en, this message translates to:
   /// **'Exported {notebooks} notebook(s) and {pages} page(s) to {path}'**
   String syncExportSuccess(int notebooks, int pages, String path);
 
-  /// No description provided for @syncImportSuccess.
+  /// Localized sync text for import success.
   ///
   /// In en, this message translates to:
   /// **'Imported {notebooks} notebook(s) ({pages} page(s))'**
   String syncImportSuccess(int notebooks, int pages);
 
-  /// No description provided for @syncModeSectionTitle.
+  /// Title for mode section (sync).
   ///
   /// In en, this message translates to:
   /// **'Cross-Device Sync Provider'**
   String get syncModeSectionTitle;
 
-  /// No description provided for @syncModeDisabled.
+  /// Localized sync text for mode disabled.
   ///
   /// In en, this message translates to:
   /// **'Off (Local Only)'**
   String get syncModeDisabled;
 
-  /// No description provided for @syncModeSyncthing.
+  /// Localized sync text for mode syncthing.
   ///
   /// In en, this message translates to:
   /// **'Syncthing Folder'**
   String get syncModeSyncthing;
 
-  /// No description provided for @syncModeWebDav.
+  /// Localized sync text for mode web dav.
   ///
   /// In en, this message translates to:
   /// **'WebDAV (Manual)'**
   String get syncModeWebDav;
 
-  /// No description provided for @syncSyncthingFolderLabel.
+  /// Label for syncthing folder label (sync).
   ///
   /// In en, this message translates to:
   /// **'External sync folder path'**
   String get syncSyncthingFolderLabel;
 
-  /// No description provided for @syncSyncthingPickFolder.
+  /// Localized sync text for syncthing pick folder.
   ///
   /// In en, this message translates to:
   /// **'Choose folder'**
   String get syncSyncthingPickFolder;
 
-  /// No description provided for @syncSyncthingHint.
+  /// Hint text for syncthing (sync).
   ///
   /// In en, this message translates to:
   /// **'Syncs notebook manifests and pages safely while keeping library.sqlite strictly local.'**
   String get syncSyncthingHint;
 
-  /// No description provided for @syncWebDavUrlLabel.
+  /// Label for web dav url label (sync).
   ///
   /// In en, this message translates to:
   /// **'WebDAV Server URL (HTTPS)'**
   String get syncWebDavUrlLabel;
 
-  /// No description provided for @syncWebDavUrlHint.
+  /// Hint text for web dav url (sync).
   ///
   /// In en, this message translates to:
   /// **'https://cloud.example.com/remote.php/dav/files/user/'**
   String get syncWebDavUrlHint;
 
-  /// No description provided for @syncWebDavUsernameLabel.
+  /// Label for web dav username label (sync).
   ///
   /// In en, this message translates to:
   /// **'Username'**
   String get syncWebDavUsernameLabel;
 
-  /// No description provided for @syncWebDavPasswordLabel.
+  /// Label for web dav password label (sync).
   ///
   /// In en, this message translates to:
   /// **'Password (session memory only)'**
   String get syncWebDavPasswordLabel;
 
-  /// No description provided for @syncWebDavPasswordHint.
+  /// Hint text for web dav password (sync).
   ///
   /// In en, this message translates to:
   /// **'Never saved in plaintext on disk'**
@@ -3856,37 +3856,37 @@ abstract class AppLocalizations {
   /// **'Invalid CA certificate file. Choose a valid PEM-encoded X.509 certificate (.pem or .crt).'**
   String get syncWebDavCustomCaErrorInvalid;
 
-  /// No description provided for @syncTestConnectionButton.
+  /// Label for test connection button (sync).
   ///
   /// In en, this message translates to:
   /// **'Test Connection'**
   String get syncTestConnectionButton;
 
-  /// No description provided for @syncNowButton.
+  /// Label for now button (sync).
   ///
   /// In en, this message translates to:
   /// **'Sync Now'**
   String get syncNowButton;
 
-  /// No description provided for @syncConnectionOk.
+  /// Localized sync text for connection ok.
   ///
   /// In en, this message translates to:
   /// **'Connection succeeded'**
   String get syncConnectionOk;
 
-  /// No description provided for @syncConnectionFailed.
+  /// Localized sync text for connection failed.
   ///
   /// In en, this message translates to:
   /// **'Connection failed: {error}'**
   String syncConnectionFailed(String error);
 
-  /// No description provided for @syncCompletedSummary.
+  /// Localized sync text for completed summary.
   ///
   /// In en, this message translates to:
   /// **'Sync complete: {uploaded} uploaded, {downloaded} downloaded, {conflicts} conflict copy(ies)'**
   String syncCompletedSummary(int uploaded, int downloaded, int conflicts);
 
-  /// No description provided for @syncCompletedSummaryWithDeletes.
+  /// Localized sync text for completed summary with deletes.
   ///
   /// In en, this message translates to:
   /// **'Sync complete: {uploaded} uploaded, {downloaded} downloaded, {deleted} deleted, {conflicts} conflict copy(ies)'**
@@ -3897,511 +3897,511 @@ abstract class AppLocalizations {
     int conflicts,
   );
 
-  /// No description provided for @syncErrorMessage.
+  /// Status or feedback message for error message (sync).
   ///
   /// In en, this message translates to:
   /// **'Sync error: {error}'**
   String syncErrorMessage(String error);
 
-  /// No description provided for @syncLastSyncedLabel.
+  /// Label for last synced label (sync).
   ///
   /// In en, this message translates to:
   /// **'Last synced: {time}'**
   String syncLastSyncedLabel(String time);
 
-  /// No description provided for @syncNeverSyncedLabel.
+  /// Label for never synced label (sync).
   ///
   /// In en, this message translates to:
   /// **'Not synced yet'**
   String get syncNeverSyncedLabel;
 
-  /// No description provided for @syncMissingConfigError.
+  /// Status or feedback message for missing config error (sync).
   ///
   /// In en, this message translates to:
   /// **'Configure a valid folder or server URL first'**
   String get syncMissingConfigError;
 
-  /// No description provided for @syncModeGoogleDrive.
+  /// Localized sync text for mode google drive.
   ///
   /// In en, this message translates to:
   /// **'Google Drive (Opt-in)'**
   String get syncModeGoogleDrive;
 
-  /// No description provided for @syncGDriveScopeLabel.
+  /// Label for g drive scope label (sync).
   ///
   /// In en, this message translates to:
   /// **'Storage scope'**
   String get syncGDriveScopeLabel;
 
-  /// No description provided for @syncGDriveScopeAppData.
+  /// Localized sync text for g drive scope app data.
   ///
   /// In en, this message translates to:
   /// **'App Data (Hidden)'**
   String get syncGDriveScopeAppData;
 
-  /// No description provided for @syncGDriveScopeDriveFile.
+  /// Localized sync text for g drive scope drive file.
   ///
   /// In en, this message translates to:
   /// **'InkNotes Folder (drive.file)'**
   String get syncGDriveScopeDriveFile;
 
-  /// No description provided for @syncGDriveClientIdLabel.
+  /// Label for g drive client id label (sync).
   ///
   /// In en, this message translates to:
   /// **'OAuth Client ID (optional override)'**
   String get syncGDriveClientIdLabel;
 
-  /// No description provided for @syncGDriveClientIdHint.
+  /// Hint text for g drive client id (sync).
   ///
   /// In en, this message translates to:
   /// **'Leave empty to use build-time INKNOTES_GDRIVE_CLIENT_ID'**
   String get syncGDriveClientIdHint;
 
-  /// No description provided for @syncGDriveClientSecretLabel.
+  /// Label for g drive client secret label (sync).
   ///
   /// In en, this message translates to:
   /// **'OAuth Client Secret (optional override)'**
   String get syncGDriveClientSecretLabel;
 
-  /// No description provided for @syncGDriveClientSecretHint.
+  /// Hint text for g drive client secret (sync).
   ///
   /// In en, this message translates to:
   /// **'Leave empty to use build-time INKNOTES_GDRIVE_CLIENT_SECRET'**
   String get syncGDriveClientSecretHint;
 
-  /// No description provided for @syncGDriveMissingClientId.
+  /// Localized sync text for g drive missing client id.
   ///
   /// In en, this message translates to:
   /// **'Google Drive OAuth Client ID is not configured. Provide a Client ID above or build with --dart-define=INKNOTES_GDRIVE_CLIENT_ID=...'**
   String get syncGDriveMissingClientId;
 
-  /// No description provided for @syncGDriveConnectButton.
+  /// Label for g drive connect button (sync).
   ///
   /// In en, this message translates to:
   /// **'Connect Google Drive'**
   String get syncGDriveConnectButton;
 
-  /// No description provided for @syncGDriveDisconnectButton.
+  /// Label for g drive disconnect button (sync).
   ///
   /// In en, this message translates to:
   /// **'Disconnect'**
   String get syncGDriveDisconnectButton;
 
-  /// No description provided for @syncGDriveConnectedStatus.
+  /// Localized sync text for g drive connected status.
   ///
   /// In en, this message translates to:
   /// **'Connected to Google Drive (session token in memory)'**
   String get syncGDriveConnectedStatus;
 
-  /// No description provided for @syncGDriveDisconnectedStatus.
+  /// Localized sync text for g drive disconnected status.
   ///
   /// In en, this message translates to:
   /// **'Disconnected from Google Drive'**
   String get syncGDriveDisconnectedStatus;
 
-  /// No description provided for @syncGDriveScopeChangedReconnect.
+  /// Localized sync text for g drive scope changed reconnect.
   ///
   /// In en, this message translates to:
   /// **'Storage scope changed: reconnect to Google Drive to authorize the new location.'**
   String get syncGDriveScopeChangedReconnect;
 
-  /// No description provided for @syncGDriveNotConnectedError.
+  /// Status or feedback message for g drive not connected error (sync).
   ///
   /// In en, this message translates to:
   /// **'Connect to Google Drive first'**
   String get syncGDriveNotConnectedError;
 
-  /// No description provided for @settingsAboutUpdatesSection.
+  /// Localized settings text for about updates section.
   ///
   /// In en, this message translates to:
   /// **'About & Updates'**
   String get settingsAboutUpdatesSection;
 
-  /// No description provided for @settingsCurrentVersionLabel.
+  /// Label for current version label (settings).
   ///
   /// In en, this message translates to:
   /// **'Current version: v{version}'**
   String settingsCurrentVersionLabel(String version);
 
-  /// No description provided for @settingsUpdatesManualHint.
+  /// Hint text for updates manual (settings).
   ///
   /// In en, this message translates to:
   /// **'Manual check only — InkNotes never checks for updates automatically in the background.'**
   String get settingsUpdatesManualHint;
 
-  /// No description provided for @settingsCheckUpdatesButton.
+  /// Label for check updates button (settings).
   ///
   /// In en, this message translates to:
   /// **'Check for updates'**
   String get settingsCheckUpdatesButton;
 
-  /// No description provided for @settingsUpdateChecking.
+  /// Localized settings text for update checking.
   ///
   /// In en, this message translates to:
   /// **'Checking GitHub Releases…'**
   String get settingsUpdateChecking;
 
-  /// No description provided for @settingsUpdateUpToDate.
+  /// Localized settings text for update up to date.
   ///
   /// In en, this message translates to:
   /// **'You are up to date.'**
   String get settingsUpdateUpToDate;
 
-  /// No description provided for @settingsUpdateAvailable.
+  /// Localized settings text for update available.
   ///
   /// In en, this message translates to:
   /// **'New version available: v{version}'**
   String settingsUpdateAvailable(String version);
 
-  /// No description provided for @settingsUpdateOpenReleaseButton.
+  /// Label for update open release button (settings).
   ///
   /// In en, this message translates to:
   /// **'Open GitHub Release'**
   String get settingsUpdateOpenReleaseButton;
 
-  /// No description provided for @settingsUpdateError.
+  /// Status or feedback message for update error (settings).
   ///
   /// In en, this message translates to:
   /// **'Update check failed: {error}'**
   String settingsUpdateError(String error);
 
-  /// No description provided for @speedDialCreateTooltip.
+  /// Tooltip for dial create (speed).
   ///
   /// In en, this message translates to:
   /// **'Create or import'**
   String get speedDialCreateTooltip;
 
-  /// No description provided for @speedDialCloseTooltip.
+  /// Tooltip for dial close (speed).
   ///
   /// In en, this message translates to:
   /// **'Close menu'**
   String get speedDialCloseTooltip;
 
-  /// No description provided for @speedDialNewNotebook.
+  /// Localized speed text for dial new notebook.
   ///
   /// In en, this message translates to:
   /// **'New notebook'**
   String get speedDialNewNotebook;
 
-  /// No description provided for @speedDialNewWhiteboard.
+  /// Localized speed text for dial new whiteboard.
   ///
   /// In en, this message translates to:
   /// **'New infinite whiteboard'**
   String get speedDialNewWhiteboard;
 
-  /// No description provided for @speedDialImportPdf.
+  /// Localized speed text for dial import pdf.
   ///
   /// In en, this message translates to:
   /// **'Import PDF'**
   String get speedDialImportPdf;
 
-  /// No description provided for @speedDialImportInkpack.
+  /// Localized speed text for dial import inkpack.
   ///
   /// In en, this message translates to:
   /// **'Import backup (.inkpack)'**
   String get speedDialImportInkpack;
 
-  /// No description provided for @createWhiteboardTitle.
+  /// Title for whiteboard (create).
   ///
   /// In en, this message translates to:
   /// **'New infinite whiteboard'**
   String get createWhiteboardTitle;
 
-  /// No description provided for @createWhiteboardDefaultTitle.
+  /// Title for whiteboard default (create).
   ///
   /// In en, this message translates to:
   /// **'Untitled whiteboard'**
   String get createWhiteboardDefaultTitle;
 
-  /// No description provided for @createNotebookCustomCoverColorTooltip.
+  /// Tooltip for notebook custom cover color (create).
   ///
   /// In en, this message translates to:
   /// **'Custom cover color'**
   String get createNotebookCustomCoverColorTooltip;
 
-  /// No description provided for @notebookTypeBadgeNotebook.
+  /// Localized notebook text for type badge notebook.
   ///
   /// In en, this message translates to:
   /// **'Notebook'**
   String get notebookTypeBadgeNotebook;
 
-  /// No description provided for @toolbarZoomboxTooltip.
+  /// Tooltip for zoombox (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Zoombox (writing magnifier)'**
   String get toolbarZoomboxTooltip;
 
-  /// No description provided for @zoomboxTitle.
+  /// Title for zoombox (zoombox).
   ///
   /// In en, this message translates to:
   /// **'Zoombox'**
   String get zoomboxTitle;
 
-  /// No description provided for @zoomboxMoveLeftTooltip.
+  /// Tooltip for move left (zoombox).
   ///
   /// In en, this message translates to:
   /// **'Move left'**
   String get zoomboxMoveLeftTooltip;
 
-  /// No description provided for @zoomboxMoveRightTooltip.
+  /// Tooltip for move right (zoombox).
   ///
   /// In en, this message translates to:
   /// **'Move right'**
   String get zoomboxMoveRightTooltip;
 
-  /// No description provided for @zoomboxCarriageReturnTooltip.
+  /// Tooltip for carriage return (zoombox).
   ///
   /// In en, this message translates to:
   /// **'New line (carriage return)'**
   String get zoomboxCarriageReturnTooltip;
 
-  /// No description provided for @zoomboxAutoAdvanceTooltip.
+  /// Tooltip for auto advance (zoombox).
   ///
   /// In en, this message translates to:
   /// **'Auto-advance when writing near right edge'**
   String get zoomboxAutoAdvanceTooltip;
 
-  /// No description provided for @zoomboxAutoAdvanceLabel.
+  /// Label for auto advance label (zoombox).
   ///
   /// In en, this message translates to:
   /// **'Auto'**
   String get zoomboxAutoAdvanceLabel;
 
-  /// No description provided for @zoomboxZoomOutTooltip.
+  /// Tooltip for zoom out (zoombox).
   ///
   /// In en, this message translates to:
   /// **'Decrease magnification'**
   String get zoomboxZoomOutTooltip;
 
-  /// No description provided for @zoomboxZoomInTooltip.
+  /// Tooltip for zoom in (zoombox).
   ///
   /// In en, this message translates to:
   /// **'Increase magnification'**
   String get zoomboxZoomInTooltip;
 
-  /// No description provided for @zoomboxCloseTooltip.
+  /// Tooltip for close (zoombox).
   ///
   /// In en, this message translates to:
   /// **'Close Zoombox'**
   String get zoomboxCloseTooltip;
 
-  /// No description provided for @toolbarTwoPageSpreadTooltip.
+  /// Tooltip for two page spread (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Two-page spread view'**
   String get toolbarTwoPageSpreadTooltip;
 
-  /// No description provided for @toolbarSinglePageViewTooltip.
+  /// Tooltip for single page view (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Single-page view'**
   String get toolbarSinglePageViewTooltip;
 
-  /// No description provided for @spreadPreviousTooltip.
+  /// Tooltip for previous (spread).
   ///
   /// In en, this message translates to:
   /// **'Previous spread'**
   String get spreadPreviousTooltip;
 
-  /// No description provided for @spreadNextTooltip.
+  /// Tooltip for next (spread).
   ///
   /// In en, this message translates to:
   /// **'Next spread'**
   String get spreadNextTooltip;
 
-  /// No description provided for @settingsDiagnosticsSection.
+  /// Localized settings text for diagnostics section.
   ///
   /// In en, this message translates to:
   /// **'Diagnostics'**
   String get settingsDiagnosticsSection;
 
-  /// No description provided for @settingsDiagnosticsHint.
+  /// Hint text for diagnostics (settings).
   ///
   /// In en, this message translates to:
   /// **'Logs stay 100% local on this device (max 2 rotated files, 1 MB each) with zero telemetry.'**
   String get settingsDiagnosticsHint;
 
-  /// No description provided for @settingsExportLogsButton.
+  /// Label for export logs button (settings).
   ///
   /// In en, this message translates to:
   /// **'Export diagnostic logs'**
   String get settingsExportLogsButton;
 
-  /// No description provided for @settingsExportLogsDialogTitle.
+  /// Title for export logs dialog (settings).
   ///
   /// In en, this message translates to:
   /// **'Export diagnostic logs'**
   String get settingsExportLogsDialogTitle;
 
-  /// No description provided for @settingsLogsEmptyMessage.
+  /// Status or feedback message for logs empty message (settings).
   ///
   /// In en, this message translates to:
   /// **'No diagnostic logs recorded yet.'**
   String get settingsLogsEmptyMessage;
 
-  /// No description provided for @settingsLogsExportedMessage.
+  /// Status or feedback message for logs exported message (settings).
   ///
   /// In en, this message translates to:
   /// **'Diagnostic logs exported to: {path}'**
   String settingsLogsExportedMessage(String path);
 
-  /// No description provided for @settingsLogsExportError.
+  /// Status or feedback message for logs export error (settings).
   ///
   /// In en, this message translates to:
   /// **'Could not export diagnostic logs: {error}'**
   String settingsLogsExportError(String error);
 
-  /// No description provided for @settingsVerifyLibraryButton.
+  /// Label for verify library button (settings).
   ///
   /// In en, this message translates to:
   /// **'Verify library'**
   String get settingsVerifyLibraryButton;
 
-  /// No description provided for @settingsRepairLibraryButton.
+  /// Label for repair library button (settings).
   ///
   /// In en, this message translates to:
   /// **'Repair library'**
   String get settingsRepairLibraryButton;
 
-  /// No description provided for @settingsIntegrityScanning.
+  /// Localized settings text for integrity scanning.
   ///
   /// In en, this message translates to:
   /// **'Verifying library integrity...'**
   String get settingsIntegrityScanning;
 
-  /// No description provided for @settingsIntegrityRepairing.
+  /// Localized settings text for integrity repairing.
   ///
   /// In en, this message translates to:
   /// **'Repairing library non-destructively...'**
   String get settingsIntegrityRepairing;
 
-  /// No description provided for @settingsIntegrityHealthy.
+  /// Localized settings text for integrity healthy.
   ///
   /// In en, this message translates to:
   /// **'Library healthy: checked {notebooks} notebooks and {pages} pages with 0 issues.'**
   String settingsIntegrityHealthy(int notebooks, int pages);
 
-  /// No description provided for @settingsIntegrityIssuesFound.
+  /// Localized settings text for integrity issues found.
   ///
   /// In en, this message translates to:
   /// **'Found {count} library integrity issue(s):'**
   String settingsIntegrityIssuesFound(int count);
 
-  /// No description provided for @settingsIntegrityMissingFiles.
+  /// Localized settings text for integrity missing files.
   ///
   /// In en, this message translates to:
   /// **'Missing files: {count}'**
   String settingsIntegrityMissingFiles(int count);
 
-  /// No description provided for @settingsIntegrityOrphanFiles.
+  /// Localized settings text for integrity orphan files.
   ///
   /// In en, this message translates to:
   /// **'Orphan files: {count}'**
   String settingsIntegrityOrphanFiles(int count);
 
-  /// No description provided for @settingsIntegrityRecoverableCorrupt.
+  /// Localized settings text for integrity recoverable corrupt.
   ///
   /// In en, this message translates to:
   /// **'Recoverable corrupt pages (valid .bak): {count}'**
   String settingsIntegrityRecoverableCorrupt(int count);
 
-  /// No description provided for @settingsIntegrityUnrecoverableCorrupt.
+  /// Localized settings text for integrity unrecoverable corrupt.
   ///
   /// In en, this message translates to:
   /// **'Unrecoverable corrupt pages: {count}'**
   String settingsIntegrityUnrecoverableCorrupt(int count);
 
-  /// No description provided for @settingsIntegrityRepairHint.
+  /// Hint text for integrity repair (settings).
   ///
   /// In en, this message translates to:
   /// **'Repair is non-destructive: restores pages from .bak and archives orphan files to local quarantine.'**
   String get settingsIntegrityRepairHint;
 
-  /// No description provided for @settingsIntegrityRepairSummary.
+  /// Localized settings text for integrity repair summary.
   ///
   /// In en, this message translates to:
   /// **'Repair complete: {restored} page(s) restored, {quarantined} orphan file(s) archived to quarantine.'**
   String settingsIntegrityRepairSummary(int restored, int quarantined);
 
-  /// No description provided for @settingsIntegrityUnresolvedNotice.
+  /// Localized settings text for integrity unresolved notice.
   ///
   /// In en, this message translates to:
   /// **'{count} item(s) still require attention (missing or corrupt without backup).'**
   String settingsIntegrityUnresolvedNotice(int count);
 
-  /// No description provided for @settingsIntegrityError.
+  /// Status or feedback message for integrity error (settings).
   ///
   /// In en, this message translates to:
   /// **'Library integrity check failed: {error}'**
   String settingsIntegrityError(String error);
 
-  /// No description provided for @syncCancelButton.
+  /// Label for cancel button (sync).
   ///
   /// In en, this message translates to:
   /// **'Cancel'**
   String get syncCancelButton;
 
-  /// No description provided for @syncCancellingLabel.
+  /// Label for cancelling label (sync).
   ///
   /// In en, this message translates to:
   /// **'Cancelling sync...'**
   String get syncCancellingLabel;
 
-  /// No description provided for @syncPhasePreparing.
+  /// Localized sync text for phase preparing.
   ///
   /// In en, this message translates to:
   /// **'Preparing sync...'**
   String get syncPhasePreparing;
 
-  /// No description provided for @syncPhaseScanningLocal.
+  /// Localized sync text for phase scanning local.
   ///
   /// In en, this message translates to:
   /// **'Scanning local notebooks...'**
   String get syncPhaseScanningLocal;
 
-  /// No description provided for @syncPhaseFetchingRemote.
+  /// Localized sync text for phase fetching remote.
   ///
   /// In en, this message translates to:
   /// **'Fetching remote changes...'**
   String get syncPhaseFetchingRemote;
 
-  /// No description provided for @syncPhaseSyncingNotebooks.
+  /// Localized sync text for phase syncing notebooks.
   ///
   /// In en, this message translates to:
   /// **'Syncing notebooks...'**
   String get syncPhaseSyncingNotebooks;
 
-  /// No description provided for @syncPhaseFinalizing.
+  /// Localized sync text for phase finalizing.
   ///
   /// In en, this message translates to:
   /// **'Finalizing sync...'**
   String get syncPhaseFinalizing;
 
-  /// No description provided for @syncPhaseCancelled.
+  /// Localized sync text for phase cancelled.
   ///
   /// In en, this message translates to:
   /// **'Sync cancelled.'**
   String get syncPhaseCancelled;
 
-  /// No description provided for @syncPhaseCompleted.
+  /// Localized sync text for phase completed.
   ///
   /// In en, this message translates to:
   /// **'Sync completed.'**
   String get syncPhaseCompleted;
 
-  /// No description provided for @syncNotebookProgressCounter.
+  /// Localized sync text for notebook progress counter.
   ///
   /// In en, this message translates to:
   /// **'{processed} / {total} notebooks'**
   String syncNotebookProgressCounter(int processed, int total);
 
-  /// No description provided for @syncCancelledIntact.
+  /// Localized sync text for cancelled intact.
   ///
   /// In en, this message translates to:
   /// **'Sync cancelled. Local data is intact.'**
   String get syncCancelledIntact;
 
-  /// No description provided for @syncCancelledPartialSummary.
+  /// Localized sync text for cancelled partial summary.
   ///
   /// In en, this message translates to:
   /// **'Sync cancelled ({uploaded} uploaded, {downloaded} downloaded before stopping).'**
@@ -4458,289 +4458,289 @@ abstract class AppLocalizations {
     int maxVersion,
   );
 
-  /// No description provided for @toolbarElementsTooltip.
+  /// Tooltip for elements (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Elements Library'**
   String get toolbarElementsTooltip;
 
-  /// No description provided for @elementsLibraryTitle.
+  /// Title for library (elements).
   ///
   /// In en, this message translates to:
   /// **'Elements Library'**
   String get elementsLibraryTitle;
 
-  /// No description provided for @elementsSearchHint.
+  /// Hint text for search (elements).
   ///
   /// In en, this message translates to:
   /// **'Search elements or tags...'**
   String get elementsSearchHint;
 
-  /// No description provided for @elementsCategoryAll.
+  /// Localized elements text for category all.
   ///
   /// In en, this message translates to:
   /// **'All'**
   String get elementsCategoryAll;
 
-  /// No description provided for @elementsCategoryGeneral.
+  /// Localized elements text for category general.
   ///
   /// In en, this message translates to:
   /// **'General'**
   String get elementsCategoryGeneral;
 
-  /// No description provided for @elementsEmptyTitle.
+  /// Title for empty (elements).
   ///
   /// In en, this message translates to:
   /// **'No saved elements yet'**
   String get elementsEmptyTitle;
 
-  /// No description provided for @elementsEmptyHint.
+  /// Hint text for empty (elements).
   ///
   /// In en, this message translates to:
   /// **'Select strokes or objects with the Lasso or object menu and tap Save to Elements.'**
   String get elementsEmptyHint;
 
-  /// No description provided for @elementsNoSearchResults.
+  /// Localized elements text for no search results.
   ///
   /// In en, this message translates to:
   /// **'No elements match your search'**
   String get elementsNoSearchResults;
 
-  /// No description provided for @elementsSaveAction.
+  /// Localized elements text for save action.
   ///
   /// In en, this message translates to:
   /// **'Save to Elements'**
   String get elementsSaveAction;
 
-  /// No description provided for @elementsSaveDialogTitle.
+  /// Title for save dialog (elements).
   ///
   /// In en, this message translates to:
   /// **'Save to Elements'**
   String get elementsSaveDialogTitle;
 
-  /// No description provided for @elementsTitleFieldLabel.
+  /// Label for title field label (elements).
   ///
   /// In en, this message translates to:
   /// **'Title'**
   String get elementsTitleFieldLabel;
 
-  /// No description provided for @elementsTitleFieldHint.
+  /// Hint text for title field (elements).
   ///
   /// In en, this message translates to:
   /// **'e.g. Op-Amp, Cartesian Axes...'**
   String get elementsTitleFieldHint;
 
-  /// No description provided for @elementsCategoryFieldLabel.
+  /// Label for category field label (elements).
   ///
   /// In en, this message translates to:
   /// **'Category'**
   String get elementsCategoryFieldLabel;
 
-  /// No description provided for @elementsCategoryFieldHint.
+  /// Hint text for category field (elements).
   ///
   /// In en, this message translates to:
   /// **'e.g. Circuits, Math, Diagrams'**
   String get elementsCategoryFieldHint;
 
-  /// No description provided for @elementsTagsFieldLabel.
+  /// Label for tags field label (elements).
   ///
   /// In en, this message translates to:
   /// **'Tags (comma-separated)'**
   String get elementsTagsFieldLabel;
 
-  /// No description provided for @elementsTagsFieldHint.
+  /// Hint text for tags field (elements).
   ///
   /// In en, this message translates to:
   /// **'e.g. stem, physics, vector'**
   String get elementsTagsFieldHint;
 
-  /// No description provided for @elementsSavedMessage.
+  /// Status or feedback message for saved message (elements).
   ///
   /// In en, this message translates to:
   /// **'Saved \"{title}\" to Elements Library'**
   String elementsSavedMessage(String title);
 
-  /// No description provided for @elementsInsertedMessage.
+  /// Status or feedback message for inserted message (elements).
   ///
   /// In en, this message translates to:
   /// **'Inserted \"{title}\"'**
   String elementsInsertedMessage(String title);
 
-  /// No description provided for @elementsRenameAction.
+  /// Localized elements text for rename action.
   ///
   /// In en, this message translates to:
   /// **'Rename'**
   String get elementsRenameAction;
 
-  /// No description provided for @elementsRenameDialogTitle.
+  /// Title for rename dialog (elements).
   ///
   /// In en, this message translates to:
   /// **'Rename element'**
   String get elementsRenameDialogTitle;
 
-  /// No description provided for @elementsDeleteAction.
+  /// Localized elements text for delete action.
   ///
   /// In en, this message translates to:
   /// **'Delete'**
   String get elementsDeleteAction;
 
-  /// No description provided for @elementsDeleteConfirmTitle.
+  /// Title for delete confirm (elements).
   ///
   /// In en, this message translates to:
   /// **'Delete element?'**
   String get elementsDeleteConfirmTitle;
 
-  /// No description provided for @elementsDeleteConfirmBody.
+  /// Localized elements text for delete confirm body.
   ///
   /// In en, this message translates to:
   /// **'Remove \"{title}\" from your local Elements Library?'**
   String elementsDeleteConfirmBody(String title);
 
-  /// No description provided for @elementsCountSummary.
+  /// Localized elements text for count summary.
   ///
   /// In en, this message translates to:
   /// **'{strokes} strokes · {objects} objects'**
   String elementsCountSummary(int strokes, int objects);
 
-  /// No description provided for @toolbarInternalLinkTooltip.
+  /// Tooltip for internal link (toolbar).
   ///
   /// In en, this message translates to:
   /// **'Insert internal link'**
   String get toolbarInternalLinkTooltip;
 
-  /// No description provided for @internalLinkCreateTitle.
+  /// Title for link create (internal).
   ///
   /// In en, this message translates to:
   /// **'Insert internal link'**
   String get internalLinkCreateTitle;
 
-  /// No description provided for @internalLinkEditTitle.
+  /// Title for link edit (internal).
   ///
   /// In en, this message translates to:
   /// **'Edit internal link'**
   String get internalLinkEditTitle;
 
-  /// No description provided for @internalLinkLabelField.
+  /// Localized internal text for link label field.
   ///
   /// In en, this message translates to:
   /// **'Link label'**
   String get internalLinkLabelField;
 
-  /// No description provided for @internalLinkLabelHint.
+  /// Hint text for link label (internal).
   ///
   /// In en, this message translates to:
   /// **'e.g. See Theorem 2'**
   String get internalLinkLabelHint;
 
-  /// No description provided for @internalLinkTargetNotebookField.
+  /// Localized internal text for link target notebook field.
   ///
   /// In en, this message translates to:
   /// **'Target notebook'**
   String get internalLinkTargetNotebookField;
 
-  /// No description provided for @internalLinkCurrentNotebookOption.
+  /// Localized internal text for link current notebook option.
   ///
   /// In en, this message translates to:
   /// **'Current notebook'**
   String get internalLinkCurrentNotebookOption;
 
-  /// No description provided for @internalLinkTargetPageField.
+  /// Localized internal text for link target page field.
   ///
   /// In en, this message translates to:
   /// **'Target page'**
   String get internalLinkTargetPageField;
 
-  /// No description provided for @internalLinkPageOption.
+  /// Localized internal text for link page option.
   ///
   /// In en, this message translates to:
   /// **'Page {number}'**
   String internalLinkPageOption(int number);
 
-  /// No description provided for @internalLinkPageOptionWithTitle.
+  /// Title for link page option with (internal).
   ///
   /// In en, this message translates to:
   /// **'Page {number} — {title}'**
   String internalLinkPageOptionWithTitle(int number, String title);
 
-  /// No description provided for @internalLinkColorLabel.
+  /// Label for link color label (internal).
   ///
   /// In en, this message translates to:
   /// **'Badge color'**
   String get internalLinkColorLabel;
 
-  /// No description provided for @internalLinkInsertAction.
+  /// Localized internal text for link insert action.
   ///
   /// In en, this message translates to:
   /// **'Insert link'**
   String get internalLinkInsertAction;
 
-  /// No description provided for @internalLinkSaveAction.
+  /// Localized internal text for link save action.
   ///
   /// In en, this message translates to:
   /// **'Save link'**
   String get internalLinkSaveAction;
 
-  /// No description provided for @internalLinkDefaultLabel.
+  /// Label for link default label (internal).
   ///
   /// In en, this message translates to:
   /// **'Page {number}'**
   String internalLinkDefaultLabel(int number);
 
-  /// No description provided for @internalLinkFollowTooltip.
+  /// Tooltip for link follow (internal).
   ///
   /// In en, this message translates to:
   /// **'Open link: {label}'**
   String internalLinkFollowTooltip(String label);
 
-  /// No description provided for @internalLinkBackPillLabel.
+  /// Label for link back pill label (internal).
   ///
   /// In en, this message translates to:
   /// **'Back to p. {page}'**
   String internalLinkBackPillLabel(int page);
 
-  /// No description provided for @internalLinkBackPillTooltip.
+  /// Tooltip for link back pill (internal).
   ///
   /// In en, this message translates to:
   /// **'Return to previous page'**
   String get internalLinkBackPillTooltip;
 
-  /// No description provided for @internalLinkBrokenNotebookNotFound.
+  /// Localized internal text for link broken notebook not found.
   ///
   /// In en, this message translates to:
   /// **'Linked notebook no longer exists.'**
   String get internalLinkBrokenNotebookNotFound;
 
-  /// No description provided for @internalLinkBrokenNotebookInTrash.
+  /// Localized internal text for link broken notebook in trash.
   ///
   /// In en, this message translates to:
   /// **'Linked notebook is in the Trash.'**
   String get internalLinkBrokenNotebookInTrash;
 
-  /// No description provided for @internalLinkBrokenPageNotFound.
+  /// Localized internal text for link broken page not found.
   ///
   /// In en, this message translates to:
   /// **'Linked page no longer exists.'**
   String get internalLinkBrokenPageNotFound;
 
-  /// No description provided for @internalLinkBrokenPageInTrash.
+  /// Localized internal text for link broken page in trash.
   ///
   /// In en, this message translates to:
   /// **'Linked page is in the Trash.'**
   String get internalLinkBrokenPageInTrash;
 
-  /// No description provided for @internalLinkBrokenInvalidTarget.
+  /// Localized internal text for link broken invalid target.
   ///
   /// In en, this message translates to:
   /// **'This internal link has no valid target.'**
   String get internalLinkBrokenInvalidTarget;
 
-  /// No description provided for @settingsLockScrollAxisTitle.
+  /// Title for lock scroll axis (settings).
   ///
   /// In en, this message translates to:
   /// **'Cardinal scroll lock at fit zoom'**
   String get settingsLockScrollAxisTitle;
 
-  /// No description provided for @settingsLockScrollAxisSub.
+  /// Localized settings text for lock scroll axis sub.
   ///
   /// In en, this message translates to:
   /// **'Lock panning to horizontal or vertical directions when fitted to screen; free 360° pan resumes when zoomed in.'**

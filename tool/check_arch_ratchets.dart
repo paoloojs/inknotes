@@ -297,7 +297,12 @@ bool _isForbiddenInkEngineUri(String uri, String? resolved) {
       uri.startsWith('package:cupertino_ui/')) {
     return true;
   }
-  return resolved != null && resolved.startsWith('lib/features/');
+  if (resolved == null) return false;
+  return resolved.startsWith('lib/features/') ||
+      resolved.startsWith('lib/core/widgets/') ||
+      resolved.startsWith('lib/shared/') ||
+      resolved.startsWith('lib/app/') ||
+      resolved.startsWith('lib/l10n/');
 }
 
 void _checkStaleImportBaseline({

@@ -7,13 +7,14 @@
         android:allowBackup="false"
         android:hasFragileUserData="true"
         android:largeHeap="true">
+        <!-- Multi-instance disabled until SQLite/engine sharing is supported across windows. -->
         <property
             android:name="android.window.PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI"
-            android:value="true" />
+            android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"

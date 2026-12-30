@@ -11,6 +11,8 @@ namespace {
 constexpr const char* kDesktopFileOpenChannelName =
     "inknotes/desktop_file_open";
 constexpr const char* kDesktopFileOpenMethodName = "openFiles";
+constexpr const char* kDesktopFileOpenGetPendingMethodName = "getPendingFiles";
+constexpr guint kMaxPendingOpenFiles = 256;
 
 gchar* extract_file_path_or_uri(GFile* file) {
   if (file == nullptr) return nullptr;
@@ -28,6 +30,8 @@ struct _MyApplication {
   char** dart_entrypoint_arguments;
   GtkWindow* window;
   FlMethodChannel* file_open_channel;
+  gboolean file_open_channel_ready;
+  GPtrArray* pending_open_files;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -41,6 +45,14 @@ static void window_destroy_cb(GtkWidget* widget, gpointer user_data) {
   (void)widget;
   MyApplication* self = MY_APPLICATION(user_data);
   self->window = nullptr;
+  self->file_open_channel_ready = FALSE;
+  if (self->pending_open_files != nullptr) {
+    g_ptr_array_set_size(self->pending_open_files, 0);
+  }
+  if (self->file_open_channel != nullptr) {
+    fl_method_channel_set_method_call_handler(self->file_open_channel, nullptr,
+                                              nullptr, nullptr);
+  }
   g_clear_object(&self->file_open_channel);
 }
 
@@ -64,25 +76,76 @@ static void apply_window_icon(GtkWindow* window) {
   gtk_window_set_icon_name(window, "inknotes");
 }
 
+static void file_open_method_call_cb(FlMethodChannel* channel,
+                                     FlMethodCall* method_call,
+                                     gpointer user_data) {
+  (void)channel;
+  MyApplication* self = MY_APPLICATION(user_data);
+  const gchar* method = fl_method_call_get_name(method_call);
+
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(method, kDesktopFileOpenGetPendingMethodName) == 0) {
+    self->file_open_channel_ready = TRUE;
+    g_autoptr(FlValue) result = fl_value_new_list();
+    if (self->pending_open_files != nullptr) {
+      for (guint i = 0; i < self->pending_open_files->len; ++i) {
+        const gchar* path =
+            static_cast<const gchar*>(g_ptr_array_index(self->pending_open_files, i));
+        if (path != nullptr && path[0] != '\0') {
+          fl_value_append_take(result, fl_value_new_string(path));
+        }
+      }
+      g_ptr_array_set_size(self->pending_open_files, 0);
+    }
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond(method_call, response, &error)) {
+    g_warning("Failed to respond to %s: %s", method,
+              error != nullptr ? error->message : "unknown error");
+  }
+}
+
 static void dispatch_open_files_to_dart(MyApplication* self,
                                         GFile** files,
                                         gint n_files) {
-  if (self->file_open_channel == nullptr || files == nullptr || n_files <= 0) {
+  if (files == nullptr || n_files <= 0) {
     return;
   }
 
-  g_autoptr(FlValue) args = fl_value_new_list();
-  for (gint i = 0; i < n_files; ++i) {
-    g_autofree gchar* path = extract_file_path_or_uri(files[i]);
-    if (path != nullptr && path[0] != '\0') {
-      fl_value_append_take(args, fl_value_new_string(path));
+  if (self->file_open_channel != nullptr && self->file_open_channel_ready) {
+    g_autoptr(FlValue) args = fl_value_new_list();
+    for (gint i = 0; i < n_files; ++i) {
+      g_autofree gchar* path = extract_file_path_or_uri(files[i]);
+      if (path != nullptr && path[0] != '\0') {
+        fl_value_append_take(args, fl_value_new_string(path));
+      }
     }
+
+    if (fl_value_get_length(args) > 0) {
+      fl_method_channel_invoke_method(self->file_open_channel,
+                                      kDesktopFileOpenMethodName, args, nullptr,
+                                      nullptr, nullptr);
+    }
+    return;
   }
 
-  if (fl_value_get_length(args) > 0) {
-    fl_method_channel_invoke_method(self->file_open_channel,
-                                    kDesktopFileOpenMethodName, args, nullptr,
-                                    nullptr, nullptr);
+  if (self->pending_open_files == nullptr) {
+    self->pending_open_files = g_ptr_array_new_with_free_func(g_free);
+  }
+  for (gint i = 0; i < n_files; ++i) {
+    if (self->pending_open_files->len >= kMaxPendingOpenFiles) {
+      break;
+    }
+    gchar* path = extract_file_path_or_uri(files[i]);
+    if (path != nullptr && path[0] != '\0') {
+      g_ptr_array_add(self->pending_open_files, path);
+    } else {
+      g_free(path);
+    }
   }
 }
 
@@ -129,8 +192,11 @@ static void my_application_activate(GApplication* application) {
   FlBinaryMessenger* messenger =
       fl_engine_get_binary_messenger(fl_view_get_engine(view));
   g_clear_object(&self->file_open_channel);
+  self->file_open_channel_ready = FALSE;
   self->file_open_channel = fl_method_channel_new(
       messenger, kDesktopFileOpenChannelName, FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->file_open_channel, file_open_method_call_cb, self, nullptr);
   self->window = window;
   g_signal_connect(window, "destroy", G_CALLBACK(window_destroy_cb), self);
 
@@ -232,6 +298,12 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_pointer(&self->pending_open_files, g_ptr_array_unref);
+  self->file_open_channel_ready = FALSE;
+  if (self->file_open_channel != nullptr) {
+    fl_method_channel_set_method_call_handler(self->file_open_channel, nullptr,
+                                              nullptr, nullptr);
+  }
   g_clear_object(&self->file_open_channel);
   self->window = nullptr;
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
@@ -251,6 +323,8 @@ static void my_application_init(MyApplication* self) {
   self->dart_entrypoint_arguments = nullptr;
   self->window = nullptr;
   self->file_open_channel = nullptr;
+  self->file_open_channel_ready = FALSE;
+  self->pending_open_files = g_ptr_array_new_with_free_func(g_free);
 }
 
 MyApplication* my_application_new() {

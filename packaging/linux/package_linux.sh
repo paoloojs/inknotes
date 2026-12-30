@@ -28,6 +28,7 @@ DESKTOP_SRC="packaging/linux/io.github.paoloojs.inknotes.desktop"
 MIME_SRC="packaging/linux/io.github.paoloojs.inknotes.xml"
 ICON_SRC="assets/branding/inknotes_icon_512.png"
 APPIMAGETOOL_VERSION="${APPIMAGETOOL_VERSION:-1.9.1}"
+APPIMAGETOOL_SHA256="${APPIMAGETOOL_SHA256:-ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0}"
 APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-x86_64.AppImage"
 
 for required_file in \
@@ -126,6 +127,11 @@ if [[ -z "${APPIMAGETOOL_CMD}" ]]; then
   else
     APPIMAGETOOL_CMD="${STAGE_DIR}/appimagetool-x86_64.AppImage"
     curl -fsSL -o "${APPIMAGETOOL_CMD}" "${APPIMAGETOOL_URL}"
+    if ! printf '%s  %s\n' "${APPIMAGETOOL_SHA256}" "${APPIMAGETOOL_CMD}" | sha256sum -c -; then
+      rm -f "${APPIMAGETOOL_CMD}"
+      echo "SHA-256 verification failed for appimagetool (${APPIMAGETOOL_URL})." >&2
+      exit 1
+    fi
     chmod +x "${APPIMAGETOOL_CMD}"
   fi
 fi

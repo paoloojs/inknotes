@@ -16,6 +16,10 @@ const String kDesktopFileOpenChannelName = 'inknotes/desktop_file_open';
 /// Method invoked by native desktop runners on [kDesktopFileOpenChannelName].
 const String kDesktopFileOpenMethodName = 'openFiles';
 
+/// Method invoked by Dart on [kDesktopFileOpenChannelName] once listening to
+/// signal readiness and drain buffered cold-start file-open paths.
+const String kDesktopFileOpenGetPendingMethodName = 'getPendingFiles';
+
 /// Callback invoked sequentially for each validated incoming desktop file.
 typedef DesktopFileOpenHandler = FutureOr<void> Function(
   IncomingDesktopFile file,
@@ -67,6 +71,7 @@ final class DesktopFileOpenService {
 
   DesktopFileOpenHandler? _handler;
   Future<void>? _activeDrain;
+  Future<void>? _nativePendingFetch;
   bool _isListening = false;
   bool _isDisposed = false;
 
@@ -87,11 +92,42 @@ final class DesktopFileOpenService {
   }
 
   /// Registers the [MethodChannel] listener for warm-start single-instance
-  /// file deliveries. Safe to call multiple times (idempotent).
+  /// file deliveries and drains any cold-start paths buffered natively before
+  /// Dart signaled readiness. Safe to call multiple times (idempotent).
   void startListening() {
     if (!_isSupported || _isListening || _isDisposed) return;
     _isListening = true;
     _channel.setMethodCallHandler(_handleMethodCall);
+    final fetchFuture = _drainNativePendingFiles();
+    _nativePendingFetch = fetchFuture;
+    unawaited(
+      fetchFuture.whenComplete(() {
+        if (identical(_nativePendingFetch, fetchFuture)) {
+          _nativePendingFetch = null;
+        }
+      }),
+    );
+  }
+
+  Future<void> _drainNativePendingFiles() async {
+    try {
+      final raw = await _channel.invokeMethod<Object?>(
+        kDesktopFileOpenGetPendingMethodName,
+      );
+      if (_isDisposed || raw == null) return;
+      final rawArgs = _extractRawArgs(raw);
+      if (rawArgs != null && rawArgs.isNotEmpty) {
+        _enqueueRawArgs(rawArgs);
+      }
+    } on MissingPluginException {
+      // Expected on platforms or tests without a native getPendingFiles handler.
+    } on PlatformException catch (e, st) {
+      _logger.recordError(
+        e,
+        st,
+        context: 'DesktopFileOpenService._drainNativePendingFiles',
+      );
+    }
   }
 
   /// Attaches the UI handler and immediately begins draining any buffered
@@ -109,10 +145,18 @@ final class DesktopFileOpenService {
     }
   }
 
-  /// Waits for any in-flight sequential drain to complete (useful in tests).
+  /// Waits for any in-flight native pending fetch and sequential drain to
+  /// complete (useful in tests).
   Future<void> flush() async {
-    while (_activeDrain != null) {
-      await _activeDrain;
+    while (_nativePendingFetch != null || _activeDrain != null) {
+      final pendingFetch = _nativePendingFetch;
+      if (pendingFetch != null) {
+        await pendingFetch;
+      }
+      final activeDrain = _activeDrain;
+      if (activeDrain != null) {
+        await activeDrain;
+      }
     }
   }
 

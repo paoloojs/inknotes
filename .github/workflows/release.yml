@@ -76,6 +76,17 @@ jobs:
           }
           $unzipVersion | Select-Object -First 2
 
+      - name: Set up Java 17 (Ubuntu, for Android Kotlin unit tests)
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle (Ubuntu, for Android Kotlin unit tests)
+        if: matrix.os == 'ubuntu-latest'
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
       - name: Set up Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
@@ -95,8 +106,14 @@ jobs:
       - name: Verify docs, schema, and l10n sync
         run: dart run tool/check_docs_sync.dart
 
+      - name: Verify SPDX license headers
+        run: dart run tool/check_spdx_headers.dart
+
+      - name: Verify architectural ratchets (LOC & module boundaries)
+        run: dart run tool/check_arch_ratchets.dart
+
       - name: Check Dart formatting
-        run: dart format --output=none --set-exit-if-changed lib test tool
+        run: dart format --output=none --set-exit-if-changed lib test tool integration_test
 
       - name: Static analysis
         run: flutter analyze --no-pub --fatal-infos --fatal-warnings
@@ -105,9 +122,14 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: flutter test --exclude-tags golden
 
+      - name: Run Android Kotlin unit tests (Ubuntu)
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: android
+        run: chmod +x ./gradlew && ./gradlew :app:testDebugUnitTest
+
       - name: Run full test suite (Windows)
         if: matrix.os == 'windows-latest'
-        run: flutter test
+        run: flutter test -j 2
 
       - name: Run golden visual regression tests (Windows canonical baselines)
         if: matrix.os == 'windows-latest'
@@ -162,7 +184,12 @@ jobs:
             throw "Invalid SemVer release version '$version' (expected X.Y.Z or X.Y.Z-prerelease)."
           }
 
-          if ($pubspecVersion -and $pubspecVersion -ne $version) {
+          if ($env:REF_TYPE -eq "tag") {
+            if (-not $pubspecVersion -or $pubspecVersion -ne $version) {
+              Write-Host "::error::Tagged release version '$version' does not match pubspec.yaml version '$pubspecVersion'."
+              throw "Tagged release version '$version' does not match pubspec.yaml version '$pubspecVersion'."
+            }
+          } elseif ($pubspecVersion -and $pubspecVersion -ne $version) {
             Write-Host "::warning::Release version '$version' differs from pubspec.yaml version '$pubspecVersion'."
           }
 
@@ -388,6 +415,8 @@ jobs:
     needs: test-gate
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      android_release_signed: ${{ steps.signing.outputs.release_signed }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -424,7 +453,12 @@ jobs:
             exit 1
           fi
 
-          if [[ -n "${pubspec_version}" && "${pubspec_version}" != "${version}" ]]; then
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            if [[ -z "${pubspec_version}" || "${pubspec_version}" != "${version}" ]]; then
+              echo "::error::Tagged release version '${version}' does not match pubspec.yaml version '${pubspec_version}'." >&2
+              exit 1
+            fi
+          elif [[ -n "${pubspec_version}" && "${pubspec_version}" != "${version}" ]]; then
             echo "::warning::Release version '${version}' differs from pubspec.yaml version '${pubspec_version}'."
           fi
 
@@ -467,6 +501,7 @@ jobs:
         run: flutter analyze --no-pub
 
       - name: Configure Android release signing
+        id: signing
         shell: bash
         env:
           GITHUB_REF: ${{ github.ref }}
@@ -478,18 +513,57 @@ jobs:
           set -euo pipefail
           if [[ -n "${ANDROID_KEYSTORE_BASE64}" && -n "${ANDROID_KEYSTORE_PASSWORD}" && -n "${ANDROID_KEY_ALIAS}" && -n "${ANDROID_KEY_PASSWORD}" ]]; then
             printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > android/app/upload-keystore.jks
-            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=%s\n' \
-              "${ANDROID_KEYSTORE_PASSWORD}" \
-              "${ANDROID_KEY_PASSWORD}" \
-              "${ANDROID_KEY_ALIAS}" \
-              "${GITHUB_WORKSPACE}/android/app/upload-keystore.jks" \
-              > android/key.properties
+            python3 - <<'PY'
+          import os
+
+          def escape_prop(val: str) -> str:
+              out = []
+              leading_ws = True
+              for ch in val:
+                  if ch == " " and leading_ws:
+                      out.append("\\ ")
+                      continue
+                  leading_ws = False
+                  if ch == "\\":
+                      out.append("\\\\")
+                  elif ch == "\n":
+                      out.append("\\n")
+                  elif ch == "\r":
+                      out.append("\\r")
+                  elif ch == "\t":
+                      out.append("\\t")
+                  elif ch == "\f":
+                      out.append("\\f")
+                  elif ch in ("=", ":", "#", "!"):
+                      out.append("\\" + ch)
+                  else:
+                      out.append(ch)
+              return "".join(out)
+
+          store_file = os.path.join(
+              os.environ["GITHUB_WORKSPACE"],
+              "android",
+              "app",
+              "upload-keystore.jks",
+          )
+          props = [
+              ("storePassword", os.environ["ANDROID_KEYSTORE_PASSWORD"]),
+              ("keyPassword", os.environ["ANDROID_KEY_PASSWORD"]),
+              ("keyAlias", os.environ["ANDROID_KEY_ALIAS"]),
+              ("storeFile", store_file),
+          ]
+          with open("android/key.properties", "w", encoding="utf-8", newline="\n") as fh:
+              for key, val in props:
+                  fh.write(f"{key}={escape_prop(val)}\n")
+          PY
+            echo "release_signed=true" >> "${GITHUB_OUTPUT}"
             echo "Configured Android release signing from repository secrets."
           elif [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
             echo "::error::Tagged release builds (${GITHUB_REF}) require all 4 Android signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD). Refusing to attach a debug-signed APK to a release."
             exit 1
           else
             echo "ORG_GRADLE_PROJECT_allowDebugSigning=true" >> "${GITHUB_ENV}"
+            echo "release_signed=false" >> "${GITHUB_OUTPUT}"
             echo "::notice::Android release signing secrets are not all configured; explicitly enabling debug signing fallback for non-tag dry-run via ORG_GRADLE_PROJECT_allowDebugSigning=true."
           fi
 
@@ -608,7 +682,12 @@ jobs:
             exit 1
           fi
 
-          if [[ -n "${pubspec_version}" && "${pubspec_version}" != "${version}" ]]; then
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            if [[ -z "${pubspec_version}" || "${pubspec_version}" != "${version}" ]]; then
+              echo "::error::Tagged release version '${version}' does not match pubspec.yaml version '${pubspec_version}'." >&2
+              exit 1
+            fi
+          elif [[ -n "${pubspec_version}" && "${pubspec_version}" != "${version}" ]]; then
             echo "::warning::Release version '${version}' differs from pubspec.yaml version '${pubspec_version}'."
           fi
 
@@ -722,7 +801,12 @@ jobs:
             exit 1
           fi
 
-          if [[ -n "${pubspec_version}" && "${pubspec_version}" != "${version}" ]]; then
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            if [[ -z "${pubspec_version}" || "${pubspec_version}" != "${version}" ]]; then
+              echo "::error::Tagged release version '${version}' does not match pubspec.yaml version '${pubspec_version}'." >&2
+              exit 1
+            fi
+          elif [[ -n "${pubspec_version}" && "${pubspec_version}" != "${version}" ]]; then
             echo "::warning::Release version '${version}' differs from pubspec.yaml version '${pubspec_version}'."
           fi
 
@@ -829,6 +913,13 @@ jobs:
           if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "Invalid SemVer release version '${version}' (expected X.Y.Z or X.Y.Z-prerelease)." >&2
             exit 1
+          fi
+
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            if [[ -z "${pubspec_version}" || "${pubspec_version}" != "${version}" ]]; then
+              echo "::error::Tagged release version '${version}' does not match pubspec.yaml version '${pubspec_version}'." >&2
+              exit 1
+            fi
           fi
 
           if [[ "${version}" == *-* ]]; then
@@ -1002,6 +1093,7 @@ jobs:
           cat release-assets/SHA256SUMS.txt
 
       - name: Attest SLSA Build Provenance for release artifacts
+        if: github.ref_type == 'tag' && needs.build-android.outputs.android_release_signed == 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
@@ -1118,6 +1210,7 @@ jobs:
           PY
 
       - name: Create Draft GitHub Release
+        if: github.ref_type == 'tag' && needs.build-android.outputs.android_release_signed == 'true'
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           draft: true

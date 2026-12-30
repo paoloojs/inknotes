@@ -12,4 +12,4 @@ Keywords=notes;handwriting;stylus;pdf;annotation;stem;ink;
 Terminal=false
 StartupNotify=true
 SingleMainWindow=true
-StartupWMClass=com.personal.inknotes.ink_notes
+StartupWMClass=io.github.paoloojs.inknotes

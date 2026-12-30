@@ -170,7 +170,7 @@ final class IncomingFilePathParser {
       return candidate;
     }
 
-    final uri =
+    var uri =
         Uri.tryParse(candidate) ??
         Uri.tryParse(candidate.replaceAll(' ', '%20'));
     if (uri == null || !uri.isScheme('file')) {
@@ -181,6 +181,11 @@ final class IncomingFilePathParser {
         source: 'IncomingFilePathParser',
       );
       return null;
+    }
+
+    // RFC 8089: `file://localhost/...` refers to the local filesystem.
+    if (uri.host.toLowerCase() == 'localhost') {
+      uri = uri.replace(host: '');
     }
 
     final useWindowsStyle =
