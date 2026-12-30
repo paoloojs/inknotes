@@ -436,6 +436,7 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
 
     setState(() => _isBusy = true);
     try {
+      notifier.clearSessionGoogleDriveTokens();
       if (tokens != null) {
         final oauthClient = _createGoogleDriveOAuthClient(
           _effectiveGoogleDriveClientId(),
@@ -445,12 +446,11 @@ class _SyncSettingsDialogState extends ConsumerState<SyncSettingsDialog> {
           try {
             await oauthClient.revokeToken(tokenToRevoke);
           } catch (_) {
-            // Best-effort revocation; always clear local session tokens.
+            // Best-effort revocation; local tokens are already cleared above.
           }
         }
       }
       if (!mounted) return;
-      notifier.clearSessionGoogleDriveTokens();
       _setStatus(l10n.syncGDriveDisconnectedStatus, SyncStatusTone.info);
     } finally {
       if (mounted) setState(() => _isBusy = false);

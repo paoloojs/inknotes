@@ -111,11 +111,28 @@ abstract final class WebDavStreamingHelper {
     );
     request.contentLength = fileLength;
 
+    final iterator = StreamIterator<List<int>>(sourceFile.openRead());
     try {
-      await request.addStream(sourceFile.openRead());
+      while (await iterator.moveNext().timeout(receiveTimeout)) {
+        request.add(iterator.current);
+        await request.flush().timeout(receiveTimeout);
+      }
+    } on TimeoutException {
+      request.abort();
+      throw TimeoutException(
+        'WebDAV upload stream timed out after '
+        '${receiveTimeout.inMilliseconds}ms (PUT $fileUri)',
+        receiveTimeout,
+      );
     } on Object {
       request.abort();
       rethrow;
+    } finally {
+      try {
+        await iterator.cancel();
+      } on Object {
+        // Best-effort cleanup of file read iterator.
+      }
     }
 
     final HttpClientResponse response;

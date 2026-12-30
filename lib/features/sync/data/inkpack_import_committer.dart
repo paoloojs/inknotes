@@ -312,7 +312,7 @@ final class InkpackImportCommitter {
     );
     final existedBefore = await targetDir.exists();
 
-    if (item.isOverwrite && existedBefore) {
+    if (existedBefore) {
       final backupDir = Directory(
         p.join(
           notebooksRootDir.path,
@@ -324,7 +324,7 @@ final class InkpackImportCommitter {
       fsActions.add(
         _FsRollbackAction(targetDir: targetDir, restoreFromDir: backupDir),
       );
-    } else if (!existedBefore) {
+    } else {
       fsActions.add(_FsRollbackAction(targetDir: targetDir));
     }
 

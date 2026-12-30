@@ -11,6 +11,11 @@ import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/logging/local_log_service.dart';
+import 'google_drive/google_drive_oauth_http_helper.dart';
+import 'google_drive/google_drive_oauth_models.dart';
+
+export 'google_drive/google_drive_oauth_models.dart'
+    show GoogleDriveOAuthException, GoogleDriveScope, GoogleDriveTokens;
 
 /// Optional build-time Google Drive OAuth 2.0 desktop client ID injected via
 /// `--dart-define=INKNOTES_GDRIVE_CLIENT_ID=...`.
@@ -24,83 +29,6 @@ const String kCompiledGoogleDriveClientId = String.fromEnvironment(
 const String kGoogleDriveClientSecret = String.fromEnvironment(
   'INKNOTES_GDRIVE_CLIENT_SECRET',
 );
-
-/// Google Drive OAuth 2.0 scope choices supported by InkNotes.
-enum GoogleDriveScope {
-  /// Hidden application-private folder (`appDataFolder`).
-  appDataFolder('https://www.googleapis.com/auth/drive.appdata'),
-
-  /// Per-file access limited to folders and files created or opened by InkNotes.
-  driveFile('https://www.googleapis.com/auth/drive.file');
-
-  const GoogleDriveScope(this.scopeUri);
-
-  final String scopeUri;
-
-  /// Resolves a stored scope identifier back to a [GoogleDriveScope], defaulting
-  /// to [GoogleDriveScope.appDataFolder] for unknown or missing values.
-  static GoogleDriveScope fromStorageName(String? value) {
-    if (value == null) return GoogleDriveScope.appDataFolder;
-    for (final scope in GoogleDriveScope.values) {
-      if (scope.name == value || scope.scopeUri == value) {
-        return scope;
-      }
-    }
-    return GoogleDriveScope.appDataFolder;
-  }
-}
-
-/// OAuth 2.0 credentials returned by [GoogleDriveOAuthClient].
-///
-/// Secrets ([accessToken], [refreshToken]) are intentionally omitted from
-/// [toString] so credentials are never leaked into logs or crash reports.
-final class GoogleDriveTokens {
-  const GoogleDriveTokens({
-    required this.accessToken,
-    this.refreshToken,
-    required this.expiresAtUtc,
-    required this.scope,
-  });
-
-  final String accessToken;
-  final String? refreshToken;
-  final DateTime expiresAtUtc;
-  final GoogleDriveScope scope;
-
-  /// Returns `true` when [accessToken] is expired or within [skew] of expiry.
-  bool isExpired({Duration skew = const Duration(minutes: 2)}) =>
-      DateTime.now().toUtc().add(skew).isAfter(expiresAtUtc);
-
-  GoogleDriveTokens copyWith({
-    String? accessToken,
-    String? refreshToken,
-    DateTime? expiresAtUtc,
-    GoogleDriveScope? scope,
-  }) {
-    return GoogleDriveTokens(
-      accessToken: accessToken ?? this.accessToken,
-      refreshToken: refreshToken ?? this.refreshToken,
-      expiresAtUtc: expiresAtUtc ?? this.expiresAtUtc,
-      scope: scope ?? this.scope,
-    );
-  }
-
-  @override
-  String toString() =>
-      'GoogleDriveTokens(scope: ${scope.name}, '
-      'expiresAtUtc: ${expiresAtUtc.toUtc().toIso8601String()}, '
-      'hasRefreshToken: ${refreshToken != null && refreshToken!.isNotEmpty})';
-}
-
-/// Exception thrown when an OAuth 2.0 PKCE authorization or token operation fails.
-final class GoogleDriveOAuthException implements Exception {
-  const GoogleDriveOAuthException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => 'GoogleDriveOAuthException: $message';
-}
 
 /// Pure-Dart OAuth 2.0 PKCE (RFC 7636) client for Google Drive using an
 /// ephemeral loopback redirect (`http://127.0.0.1:<port>/oauth2redirect`).
@@ -120,6 +48,8 @@ final class GoogleDriveOAuthClient {
     Future<void> Function()? waitForForeground,
     this._tokenRetryDelay = const Duration(milliseconds: 1500),
     int maxTokenExchangeAttempts = 4,
+    this._receiveTimeout = _defaultReceiveTimeout,
+    this._maxResponseBytes = GoogleDriveOAuthHttpHelper.maxOAuthResponseBytes,
   }) : _effectiveClientId = (clientId != null && clientId.trim().isNotEmpty)
            ? clientId.trim()
            : kCompiledGoogleDriveClientId.trim(),
@@ -153,6 +83,7 @@ final class GoogleDriveOAuthClient {
   );
 
   static const Duration _connectionTimeout = Duration(seconds: 20);
+  static const Duration _defaultReceiveTimeout = Duration(seconds: 20);
   static const Duration _foregroundResumeTimeout = Duration(seconds: 30);
   static const int _maxSafeDescriptionLength = 200;
   static const String _pkceCharset =
@@ -185,6 +116,8 @@ final class GoogleDriveOAuthClient {
   final Future<void> Function() _waitForForeground;
   final Duration _tokenRetryDelay;
   final int _maxTokenExchangeAttempts;
+  final Duration _receiveTimeout;
+  final int _maxResponseBytes;
 
   String get effectiveClientId => _effectiveClientId;
 
@@ -552,15 +485,24 @@ final class GoogleDriveOAuthClient {
         final bodyBytes = utf8.encode(
           Uri(queryParameters: <String, String>{'token': token}).query,
         );
-        final request = await client.postUrl(_revokeEndpoint);
+        final request = await client
+            .postUrl(_revokeEndpoint)
+            .timeout(_connectionTimeout);
         request.headers.set(
           HttpHeaders.contentTypeHeader,
           'application/x-www-form-urlencoded; charset=utf-8',
         );
         request.contentLength = bodyBytes.length;
         request.add(bodyBytes);
-        final response = await request.close();
-        await response.drain<void>();
+        final response = await GoogleDriveOAuthHttpHelper.closeWithTimeout(
+          request,
+          _receiveTimeout,
+        );
+        await GoogleDriveOAuthHttpHelper.drainBounded(
+          response,
+          receiveTimeout: _receiveTimeout,
+          maxBytes: _maxResponseBytes,
+        );
       });
     } catch (_) {
       // Best-effort revocation; intentionally swallow errors without logging secrets.
@@ -589,7 +531,9 @@ final class GoogleDriveOAuthClient {
     for (var attempt = 1; attempt <= _maxTokenExchangeAttempts; attempt++) {
       try {
         return await _withClient((client) async {
-          final request = await client.postUrl(endpoint);
+          final request = await client
+              .postUrl(endpoint)
+              .timeout(_connectionTimeout);
           request.headers.set(
             HttpHeaders.contentTypeHeader,
             'application/x-www-form-urlencoded; charset=utf-8',
@@ -597,9 +541,16 @@ final class GoogleDriveOAuthClient {
           request.headers.set(HttpHeaders.acceptHeader, 'application/json');
           request.contentLength = bodyBytes.length;
           request.add(bodyBytes);
-          final response = await request.close();
-
-          final responseBytes = await _readResponseBytes(response);
+          final response = await GoogleDriveOAuthHttpHelper.closeWithTimeout(
+            request,
+            _receiveTimeout,
+          );
+          final responseBytes =
+              await GoogleDriveOAuthHttpHelper.readBoundedResponseBytes(
+                response,
+                receiveTimeout: _receiveTimeout,
+                maxBytes: _maxResponseBytes,
+              );
           final responseText = utf8.decode(responseBytes, allowMalformed: true);
 
           Object? decoded;
@@ -690,16 +641,6 @@ final class GoogleDriveOAuthClient {
       expiresAtUtc: expiresAtUtc,
       scope: scope,
     );
-  }
-
-  static Future<Uint8List> _readResponseBytes(
-    HttpClientResponse response,
-  ) async {
-    final builder = BytesBuilder(copy: false);
-    await for (final chunk in response) {
-      builder.add(chunk);
-    }
-    return builder.takeBytes();
   }
 
   String? _extractSafeOAuthError(Object? decoded) {

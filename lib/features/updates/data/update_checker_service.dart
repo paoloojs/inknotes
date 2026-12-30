@@ -273,6 +273,13 @@ final class UpdateCheckerService {
         );
       }
 
+      if (decoded['draft'] == true || decoded['prerelease'] == true) {
+        return UpdateCheckResult.error(
+          currentVersion: currentVersion,
+          errorMessage: 'Release is a draft or prerelease',
+        );
+      }
+
       final rawTag = decoded['tag_name'];
       if (rawTag is! String || normalizeSemVerDisplay(rawTag).isEmpty) {
         return UpdateCheckResult.error(
@@ -412,6 +419,8 @@ final class _ParsedSemVer {
   final int patch;
   final List<String>? prerelease;
 
+  static final RegExp _semVerCorePattern = RegExp(r'^\d+\.\d+(?:\.\d+)?$');
+
   factory _ParsedSemVer.parse(String raw) {
     final normalized = normalizeSemVerDisplay(raw);
     final dashIndex = normalized.indexOf('-');
@@ -421,16 +430,19 @@ final class _ParsedSemVer {
     final rawPre = dashIndex == -1
         ? ''
         : normalized.substring(dashIndex + 1).trim();
-
+    if (!_semVerCorePattern.hasMatch(core)) {
+      throw FormatException('Invalid SemVer version: "$raw"');
+    }
     final parts = core.split('.');
-    int segment(int index) =>
-        index < parts.length ? (int.tryParse(parts[index].trim()) ?? 0) : 0;
-
+    final preSegments = rawPre.isEmpty ? null : rawPre.split('.');
+    if (preSegments != null && preSegments.any((s) => s.trim().isEmpty)) {
+      throw FormatException('Invalid SemVer prerelease: "$raw"');
+    }
     return _ParsedSemVer(
-      major: segment(0),
-      minor: segment(1),
-      patch: segment(2),
-      prerelease: rawPre.isEmpty ? null : rawPre.split('.'),
+      major: int.parse(parts[0]),
+      minor: int.parse(parts[1]),
+      patch: parts.length > 2 ? int.parse(parts[2]) : 0,
+      prerelease: preSegments,
     );
   }
 }

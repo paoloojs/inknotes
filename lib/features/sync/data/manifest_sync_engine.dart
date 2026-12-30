@@ -219,7 +219,14 @@ final class ManifestSyncEngine {
       }
       final baseManifests = stateLoad.manifests;
       nextBaseState = Map<String, NotebookManifest>.from(baseManifests);
-      final localTombstones = await _repository.tombstoneStore.loadAll();
+      final tombstoneLoad = await _repository.tombstoneStore
+          .loadAllWithReport();
+      if (tombstoneLoad.wasCorrupted) {
+        warnings.add(
+          ManifestSyncPlanner.buildCorruptTombstonesWarning(tombstoneLoad),
+        );
+      }
+      final localTombstones = tombstoneLoad.tombstones;
       final explicitNodeId = _explicitNodeId;
       final localNodeId =
           (explicitNodeId != null && explicitNodeId.trim().isNotEmpty)

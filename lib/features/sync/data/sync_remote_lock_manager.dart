@@ -7,6 +7,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/logging/local_log_service.dart';
 import '../../library/data/page_storage_service.dart';
+import '../domain/notebook_manifest.dart';
+import '../domain/sync_blob_paths.dart';
 import '../domain/sync_remote_provider.dart';
 
 /// Lightweight JSON lease stored at [remotePath] to serialize concurrent sync
@@ -105,15 +107,19 @@ final class SyncLockAcquireResult {
 /// uploads, and the anti-trash guard checking both `.ink` and `.json` remote
 /// page artifacts.
 final class SyncRemoteLockManager {
+  static const Duration defaultMaxClockSkew = Duration(minutes: 15);
+
   const SyncRemoteLockManager({
     required this._uuid,
     required this._logger,
     required this._lockTtl,
+    this.maxClockSkew = defaultMaxClockSkew,
   });
 
   final Uuid _uuid;
   final LocalLogService _logger;
   final Duration _lockTtl;
+  final Duration maxClockSkew;
 
   /// Acquires `sync.lock.json` using optimistic concurrency
   /// ([ConditionalSyncRemoteProvider]) when supported, falling back to
@@ -143,7 +149,24 @@ final class SyncRemoteLockManager {
     if (existingBytes != null) {
       final existingLock = SyncRemoteLock.tryDecodeBytes(existingBytes);
       if (existingLock != null) {
-        if (!existingLock.isExpiredAt(nowUtc)) {
+        final nowMs = nowUtc.millisecondsSinceEpoch;
+        final isInverted =
+            existingLock.expiresAtUtcMs < existingLock.acquiredAtUtcMs;
+        final remainingMs = existingLock.expiresAtUtcMs - nowMs;
+        final maxAllowedMs =
+            _lockTtl.inMilliseconds + maxClockSkew.inMilliseconds;
+        final isFutureSkewed = remainingMs > maxAllowedMs;
+        if (isInverted || isFutureSkewed) {
+          replacingExisting = true;
+          _logger.log(
+            'Treating remote sync lock held by "${existingLock.ownerDeviceId}" '
+            'as corrupt/skewed (inverted=$isInverted, '
+            'remainingMs=$remainingMs > maxAllowedMs=$maxAllowedMs); '
+            'taking over lease safely.',
+            level: LogLevel.warn,
+            source: 'SyncRemoteLockManager',
+          );
+        } else if (!existingLock.isExpiredAt(nowUtc)) {
           _logger.log(
             'Remote sync lock is currently held by device '
             '"${existingLock.ownerDeviceId}" until '
@@ -157,15 +180,16 @@ final class SyncRemoteLockManager {
             conflictOwnerDeviceId: existingLock.ownerDeviceId,
             conflictExpiresAtUtc: existingLock.expiresAtUtc,
           );
+        } else {
+          replacingExisting = true;
+          _logger.log(
+            'Taking over expired remote sync lock held by '
+            '"${existingLock.ownerDeviceId}" (expired at '
+            '${existingLock.expiresAtUtc.toIso8601String()}).',
+            level: LogLevel.warn,
+            source: 'SyncRemoteLockManager',
+          );
         }
-        replacingExisting = true;
-        _logger.log(
-          'Taking over expired remote sync lock held by '
-          '"${existingLock.ownerDeviceId}" (expired at '
-          '${existingLock.expiresAtUtc.toIso8601String()}).',
-          level: LogLevel.warn,
-          source: 'SyncRemoteLockManager',
-        );
       } else {
         replacingExisting = true;
         _logger.log(
@@ -310,7 +334,7 @@ final class SyncRemoteLockManager {
   }
 
   /// Never-lose-data anti-trash guard: returns the remote relative path of any
-  /// surviving page payload (`pages/<pageId>.ink` OR `pages/<pageId>.json`)
+  /// surviving page payload (legacy or content-addressed `.ink` OR `.json`)
   /// still present on [provider], or `null` if genuinely absent remotely.
   ///
   /// Short-circuits against [remoteFilePaths] before issuing network probes so
@@ -320,7 +344,17 @@ final class SyncRemoteLockManager {
     required String notebookId,
     required String pageId,
     required Set<String> remoteFilePaths,
+    ManifestPageEntry? baseEntry,
   }) async {
+    final baseInkPath = baseEntry?.inkBlobPath;
+    if (baseInkPath != null && remoteFilePaths.contains(baseInkPath)) {
+      return baseInkPath;
+    }
+    final baseSidecarPath = baseEntry?.sidecarBlobPath;
+    if (baseSidecarPath != null && remoteFilePaths.contains(baseSidecarPath)) {
+      return baseSidecarPath;
+    }
+
     final remoteInkPath = PageStorageService.relativeInkPath(
       notebookId,
       pageId,
@@ -337,11 +371,26 @@ final class SyncRemoteLockManager {
       return remoteSidecarPath;
     }
 
-    if (await provider.downloadFile(remoteInkPath) != null) {
-      return remoteInkPath;
+    for (final listed in remoteFilePaths) {
+      if (SyncBlobPaths.isRemotePageArtifactPath(
+        listed,
+        notebookId: notebookId,
+        pageId: pageId,
+      )) {
+        return listed;
+      }
     }
-    if (await provider.downloadFile(remoteSidecarPath) != null) {
-      return remoteSidecarPath;
+
+    final probePaths = <String>{
+      ?baseInkPath,
+      ?baseSidecarPath,
+      remoteInkPath,
+      remoteSidecarPath,
+    };
+    for (final probe in probePaths) {
+      if (await provider.downloadFile(probe) != null) {
+        return probe;
+      }
     }
     return null;
   }

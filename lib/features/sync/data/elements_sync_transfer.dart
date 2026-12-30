@@ -122,16 +122,32 @@ final class ElementsSyncTransfer {
     ReusableElement element,
     Directory dir,
   ) async {
+    Uint8List? existingInkBytes;
+    if (element.strokes.isNotEmpty) {
+      final inkFile = File(p.join(dir.path, '${element.id}.ink'));
+      if (await inkFile.exists()) {
+        existingInkBytes = await inkFile.readAsBytes();
+      }
+    }
+    return buildInMemorySnapshot(element, existingInkBytes: existingInkBytes);
+  }
+
+  /// Builds a [LocalElementSnapshot] purely in memory (without writing to
+  /// local disk) using immutable content-addressed remote payload paths.
+  LocalElementSnapshot buildInMemorySnapshot(
+    ReusableElement element, {
+    Uint8List? existingInkBytes,
+  }) {
     Uint8List? inkBytes;
     String? inkPath;
     String? inkSha256;
     if (element.strokes.isNotEmpty) {
-      final inkFile = File(p.join(dir.path, '${element.id}.ink'));
-      inkBytes = await inkFile.exists()
-          ? await inkFile.readAsBytes()
-          : InkBinaryCodec.encode(element.strokes);
-      inkPath = ElementsManifestSecurity.canonicalInkRelPath(element.id);
+      inkBytes = existingInkBytes ?? InkBinaryCodec.encode(element.strokes);
       inkSha256 = ElementsManifestSecurity.sha256Hex(inkBytes);
+      inkPath = ElementsManifestSecurity.contentAddressedInkRelPath(
+        element.id,
+        inkSha256,
+      );
     }
 
     Uint8List? objectsBytes;
@@ -141,10 +157,11 @@ final class ElementsSyncTransfer {
       objectsBytes = ElementsManifestSecurity.encodeSanitizedObjectsBytes(
         element.objects,
       );
-      objectsPath = ElementsManifestSecurity.canonicalObjectsRelPath(
-        element.id,
-      );
       objectsSha256 = ElementsManifestSecurity.sha256Hex(objectsBytes);
+      objectsPath = ElementsManifestSecurity.contentAddressedObjectsRelPath(
+        element.id,
+        objectsSha256,
+      );
     }
 
     final entry = ElementsManifestEntry(
@@ -235,19 +252,60 @@ final class ElementsSyncTransfer {
     }
   }
 
-  Future<void> uploadLocalPayloads(
+  /// Uploads local element payloads to immutable content-addressed keys,
+  /// reusing any unchanged remote payload path from [previousRemote] without
+  /// overwriting or deleting existing remote blobs.
+  Future<ElementsManifestEntry> uploadLocalPayloads(
     SyncRemoteProvider provider,
-    LocalElementSnapshot snapshot,
-  ) async {
+    LocalElementSnapshot snapshot, {
+    ElementsManifestEntry? previousRemote,
+  }) async {
+    var effectiveInkPath = snapshot.entry.inkPath;
     if (snapshot.entry.inkPath != null && snapshot.inkBytes != null) {
-      await provider.uploadFile(snapshot.entry.inkPath!, snapshot.inkBytes!);
+      if (previousRemote != null &&
+          previousRemote.inkPath != null &&
+          previousRemote.inkSha256 == snapshot.entry.inkSha256) {
+        effectiveInkPath = previousRemote.inkPath;
+      } else {
+        await provider.uploadFile(snapshot.entry.inkPath!, snapshot.inkBytes!);
+      }
     }
+
+    var effectiveObjectsPath = snapshot.entry.objectsPath;
     if (snapshot.entry.objectsPath != null && snapshot.objectsBytes != null) {
-      await provider.uploadFile(
-        snapshot.entry.objectsPath!,
-        snapshot.objectsBytes!,
-      );
+      if (previousRemote != null &&
+          previousRemote.objectsPath != null &&
+          previousRemote.objectsSha256 == snapshot.entry.objectsSha256) {
+        effectiveObjectsPath = previousRemote.objectsPath;
+      } else {
+        await provider.uploadFile(
+          snapshot.entry.objectsPath!,
+          snapshot.objectsBytes!,
+        );
+      }
     }
+
+    if (effectiveInkPath == snapshot.entry.inkPath &&
+        effectiveObjectsPath == snapshot.entry.objectsPath) {
+      return snapshot.entry;
+    }
+    return ElementsManifestEntry(
+      id: snapshot.entry.id,
+      title: snapshot.entry.title,
+      category: snapshot.entry.category,
+      tags: snapshot.entry.tags,
+      createdAt: snapshot.entry.createdAt,
+      updatedAt: snapshot.entry.updatedAt,
+      width: snapshot.entry.width,
+      height: snapshot.entry.height,
+      strokeCount: snapshot.entry.strokeCount,
+      objectCount: snapshot.entry.objectCount,
+      inkPath: effectiveInkPath,
+      inkSha256: snapshot.entry.inkSha256,
+      objectsPath: effectiveObjectsPath,
+      objectsSha256: snapshot.entry.objectsSha256,
+      contentSha256: snapshot.entry.contentSha256,
+    );
   }
 
   Future<bool> uploadRemoteManifest({

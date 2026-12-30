@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -8,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
+import '../../../shared/platform/atomic_file_io.dart';
 import 'local_database.dart';
 
 /// Metadata for a verified local SQLite backup snapshot.
@@ -36,8 +38,12 @@ final class DatabaseBackupService {
     required this._directories,
     this.backupInterval = const Duration(hours: 6),
     this.maxBackups = 5,
+    this.maxCheckpointAttempts = 4,
+    this.checkpointRetryDelay = const Duration(milliseconds: 25),
     DateTime Function()? clock,
     LocalLogService? logService,
+    this._vacuumIntoRunner,
+    this._walCheckpointRunner,
   }) : _clock = clock ?? DateTime.now,
        _logService = logService ?? LocalLogService.instance;
 
@@ -52,13 +58,34 @@ final class DatabaseBackupService {
   final AppDirectories _directories;
   final Duration backupInterval;
   final int maxBackups;
+  final int maxCheckpointAttempts;
+  final Duration checkpointRetryDelay;
   final DateTime Function() _clock;
   final LocalLogService _logService;
+  final Future<void> Function(String escapedTempPath)? _vacuumIntoRunner;
+  final Future<({int busy, int log, int checkpointed})?> Function()?
+  _walCheckpointRunner;
+  Future<void> _backupQueue = Future<void>.value();
 
   /// Creates a new backup if [force] is true or if no valid backup has been
-  /// created within [backupInterval]. Automatically rotates backups older than
-  /// [maxBackups].
-  Future<DatabaseBackupInfo?> createBackupIfDue({bool force = false}) async {
+  /// created within [backupInterval]. Serialized via an in-memory queue so
+  /// concurrent calls never collide on temporary files. Automatically rotates
+  /// backups older than [maxBackups] without repeating `PRAGMA quick_check`.
+  Future<DatabaseBackupInfo?> createBackupIfDue({bool force = false}) {
+    final completer = Completer<DatabaseBackupInfo?>();
+    _backupQueue = _backupQueue.then((_) async {
+      try {
+        completer.complete(await _createBackupIfDueLocked(force: force));
+      } catch (e, st) {
+        completer.completeError(e, st);
+      }
+    });
+    return completer.future;
+  }
+
+  Future<DatabaseBackupInfo?> _createBackupIfDueLocked({
+    required bool force,
+  }) async {
     final existing = await listValidBackups();
     final now = _clock();
 
@@ -72,14 +99,19 @@ final class DatabaseBackupService {
     final backupsDir = await _directories.backupsDir();
     final stamp = now.toUtc().millisecondsSinceEpoch;
     final finalName = '$_filePrefix$stamp$_fileSuffix';
-    final tmpFile = File(p.join(backupsDir.path, '$finalName.tmp'));
     final finalFile = File(p.join(backupsDir.path, finalName));
+    final tmpFile = AtomicFileIo.createUniqueTempFile(finalFile);
 
     await _deleteFileAndSidecars(tmpFile);
 
     try {
       final escapedPath = tmpFile.path.replaceAll("'", "''");
-      await _database.customStatement("VACUUM INTO '$escapedPath';");
+      final customVacuum = _vacuumIntoRunner;
+      if (customVacuum != null) {
+        await customVacuum(escapedPath);
+      } else {
+        await _database.customStatement("VACUUM INTO '$escapedPath';");
+      }
     } catch (vacuumError) {
       _logService.log(
         'VACUUM INTO failed ($vacuumError); falling back to WAL-checkpointed '
@@ -88,36 +120,19 @@ final class DatabaseBackupService {
         source: 'DatabaseBackupService',
       );
 
-      // Flush WAL frames into the main SQLite file before copying so the
-      // fallback snapshot does not miss committed WAL transactions.
-      try {
-        final checkpointRows = await _database
-            .customSelect('PRAGMA wal_checkpoint(TRUNCATE);')
-            .get();
-        if (checkpointRows.isNotEmpty) {
-          final rowData = checkpointRows.first.data;
-          final busy =
-              rowData['busy'] ??
-              (rowData.isNotEmpty ? rowData.values.first : null);
-          if (busy is int && busy != 0) {
-            _logService.log(
-              'PRAGMA wal_checkpoint(TRUNCATE) reported busy=$busy before '
-              'fallback backup copy.',
-              level: LogLevel.warn,
-              source: 'DatabaseBackupService',
-            );
-          }
-        }
-      } catch (checkpointError, checkpointStack) {
-        _logService.recordError(
-          checkpointError,
-          checkpointStack,
-          context: 'DatabaseBackupService.walCheckpoint',
-        );
-      }
-
       // Discard any partial temp file left behind by a failed VACUUM INTO.
       await _deleteFileAndSidecars(tmpFile);
+
+      final checkpointComplete = await _runTruncateCheckpointWithRetry();
+      if (!checkpointComplete) {
+        _logService.log(
+          'Aborting fallback SQLite backup copy because WAL checkpoint did '
+          'not complete cleanly (busy or uncheckpointed frames remaining).',
+          level: LogLevel.warn,
+          source: 'DatabaseBackupService',
+        );
+        return null;
+      }
 
       final dbFile = await _directories.databaseFile();
       if (!await dbFile.exists()) return null;
@@ -131,19 +146,84 @@ final class DatabaseBackupService {
 
     await _deleteSidecars(tmpFile);
 
-    if (await finalFile.exists()) {
-      await finalFile.delete();
+    try {
+      await AtomicFileIo.replaceFile(tmpFile, finalFile);
+    } finally {
+      await _deleteFileAndSidecars(tmpFile);
     }
-    await tmpFile.rename(finalFile.path);
-
-    await _rotateOldBackups();
 
     final stat = await finalFile.stat();
-    return DatabaseBackupInfo(
+    final createdInfo = DatabaseBackupInfo(
       file: finalFile,
       createdAt: now,
       sizeBytes: stat.size,
     );
+
+    final combinedValid = <DatabaseBackupInfo>[
+      createdInfo,
+      for (final backup in existing)
+        if (backup.file.path != finalFile.path) backup,
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    await _rotateOldBackups(combinedValid);
+
+    return createdInfo;
+  }
+
+  Future<bool> _runTruncateCheckpointWithRetry() async {
+    final attempts = maxCheckpointAttempts < 1 ? 1 : maxCheckpointAttempts;
+    for (var attempt = 0; attempt < attempts; attempt++) {
+      try {
+        final result = await _executeWalCheckpointTruncate();
+        if (result != null &&
+            result.busy == 0 &&
+            result.log == result.checkpointed) {
+          return true;
+        }
+        _logService.log(
+          'PRAGMA wal_checkpoint(TRUNCATE) incomplete '
+          '(attempt ${attempt + 1}/$attempts: '
+          'busy=${result?.busy}, log=${result?.log}, '
+          'checkpointed=${result?.checkpointed}).',
+          level: LogLevel.warn,
+          source: 'DatabaseBackupService',
+        );
+      } catch (checkpointError, checkpointStack) {
+        _logService.recordError(
+          checkpointError,
+          checkpointStack,
+          context: 'DatabaseBackupService.walCheckpoint',
+        );
+      }
+      if (attempt + 1 < attempts && checkpointRetryDelay > Duration.zero) {
+        await Future<void>.delayed(checkpointRetryDelay * (1 << attempt));
+      }
+    }
+    return false;
+  }
+
+  Future<({int busy, int log, int checkpointed})?>
+  _executeWalCheckpointTruncate() async {
+    final customRunner = _walCheckpointRunner;
+    if (customRunner != null) {
+      return customRunner();
+    }
+    final rows = await _database
+        .customSelect('PRAGMA wal_checkpoint(TRUNCATE);')
+        .get();
+    if (rows.isEmpty) return null;
+    final rowData = rows.first.data;
+    final values = rowData.values.toList();
+    int? asInt(Object? raw) =>
+        raw is int ? raw : (raw is num ? raw.toInt() : null);
+    final busy = asInt(
+      rowData['busy'] ?? (values.isNotEmpty ? values[0] : null),
+    );
+    final log = asInt(rowData['log'] ?? (values.length > 1 ? values[1] : null));
+    final checkpointed = asInt(
+      rowData['checkpointed'] ?? (values.length > 2 ? values[2] : null),
+    );
+    if (busy == null || log == null || checkpointed == null) return null;
+    return (busy: busy, log: log, checkpointed: checkpointed);
   }
 
   /// Lists all valid local backup snapshots ordered newest-first.
@@ -199,10 +279,9 @@ final class DatabaseBackupService {
     return _passesQuickCheck(file);
   }
 
-  Future<void> _rotateOldBackups() async {
-    final backups = await listValidBackups();
-    if (backups.length <= maxBackups) return;
-    for (final stale in backups.skip(maxBackups)) {
+  Future<void> _rotateOldBackups(List<DatabaseBackupInfo> validBackups) async {
+    if (validBackups.length <= maxBackups) return;
+    for (final stale in validBackups.skip(maxBackups)) {
       if (await stale.file.exists()) {
         await stale.file.delete();
       }

@@ -149,6 +149,8 @@ final class GoogleDriveSyncProvider
     httpClient: _httpClient,
     logger: _logger,
     delayFn: _delayFn,
+    receiveTimeout: receiveTimeout,
+    maxResponseBytes: maxBinaryResponseBytes,
   );
 
   late final GoogleDriveFolderIndex _folderIndex = GoogleDriveFolderIndex(

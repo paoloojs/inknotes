@@ -7,38 +7,18 @@ import '../../../library/data/page_storage_service.dart';
 import '../../../library/domain/notebook.dart';
 import '../../../library/domain/page_record.dart';
 import '../../domain/notebook_manifest.dart';
+import '../../domain/sync_blob_paths.dart';
 import '../../domain/sync_remote_provider.dart';
 import '../sync_remote_lock_manager.dart';
 import 'manifest_sync_models.dart';
 import 'manifest_sync_planner.dart';
 import 'manifest_sync_security.dart';
+import 'notebook_merge_helpers.dart';
 import 'page_conflict_copy_writer.dart';
 import 'sync_payload_transfer.dart';
 
-/// Aggregated result of a per-page 3-way reconciliation pass inside a notebook.
-final class PageMergeOutcome {
-  const PageMergeOutcome({
-    required this.uploadedPages,
-    required this.downloadedPages,
-    required this.conflicts,
-    required this.survivingLocalIds,
-    required this.survivingRemoteIds,
-    required this.newConflictCopiesByOriginal,
-    required this.conflictPageIds,
-    required this.deferredRemotePageDeletes,
-    required this.localPagesMutated,
-  });
-
-  final int uploadedPages;
-  final int downloadedPages;
-  final List<SyncConflictRecord> conflicts;
-  final Set<String> survivingLocalIds;
-  final Set<String> survivingRemoteIds;
-  final Map<String, List<String>> newConflictCopiesByOriginal;
-  final Set<String> conflictPageIds;
-  final List<String> deferredRemotePageDeletes;
-  final bool localPagesMutated;
-}
+export 'notebook_merge_helpers.dart'
+    show PageMergeOutcome, ResolvedPageBlobPaths;
 
 /// Performs deterministic per-page 3-way content reconciliation for a notebook
 /// present on both local and remote sides.
@@ -128,6 +108,8 @@ final class PageMergeExecutor {
 
     final deferredRemotePageDeletes = <String>[];
     final conflicts = <SyncConflictRecord>[];
+    final stagedConflicts = <StagedConflictCopy>[];
+    final resolvedRemoteBlobPaths = <String, ResolvedPageBlobPaths>{};
     var uploadedPages = 0;
     var downloadedPages = 0;
     var localPagesMutated = false;
@@ -152,85 +134,111 @@ final class PageMergeExecutor {
             remoteClockSkewed: remoteClockSkewed,
           );
           if (outcome.uploaded) uploadedPages++;
+          if (outcome.blobs != null) {
+            resolvedRemoteBlobPaths[pageId] = outcome.blobs!;
+          }
           if (outcome.softDeletedLocally) {
             survivingLocalIds.remove(pageId);
             localPagesMutated = true;
           }
         } else if (l == null && r != null) {
           if (b == null || r.contentHash != b.contentHash) {
-            await _downloadNewRemotePage(
+            await _downloadAndUpsertRemotePage(
               provider: provider,
               notebookId: notebookId,
               pageId: pageId,
               remoteEntry: r,
-              remoteCreatedAt: remote.createdAt,
-              nowUtc: nowUtc,
-              remoteClockSkewed: remoteClockSkewed,
+              pageIndex: r.pageIndex,
+              createdAt: ManifestSyncPlanner.clampTimestamp(
+                remote.createdAt,
+                nowUtc,
+                clamp: remoteClockSkewed,
+              ),
+              updatedAt: ManifestSyncPlanner.clampTimestamp(
+                r.updatedAt,
+                nowUtc,
+                clamp: remoteClockSkewed,
+              ),
               cancellationToken: cancellationToken,
             );
             localPagesMutated = true;
             downloadedPages++;
           } else {
-            // Deleted locally and unchanged remotely -> exclude from surviving
-            // remote pages and defer remote file deletion until AFTER the
-            // updated canonical manifest is uploaded.
             survivingRemoteIds.remove(pageId);
-            deferredRemotePageDeletes.add(
-              PageStorageService.relativeInkPath(notebookId, pageId),
-            );
-            deferredRemotePageDeletes.add(
-              PageStorageService.relativeSidecarPath(notebookId, pageId),
-            );
+            if (r.inkSha256 != null) {
+              deferredRemotePageDeletes.add(
+                SyncBlobPaths.resolveRemoteInkPath(notebookId, r),
+              );
+            }
+            if (r.sidecarSha256 != null) {
+              deferredRemotePageDeletes.add(
+                SyncBlobPaths.resolveRemoteSidecarPath(notebookId, r),
+              );
+            }
           }
         } else if (l != null && r != null) {
           if (l.contentHash == r.contentHash) {
-            // Identical page content -> nothing to transfer (page order is
-            // reconciled via PageOrderMerger + dense re-indexing).
+            // Identical page content -> preserve remote blob paths in caller.
           } else if (b != null && r.contentHash == b.contentHash) {
-            // Local-only modification -> upload local page to remote.
-            await _payloadTransfer.uploadLocalPageFiles(
+            final uploadRes = await _payloadTransfer.uploadLocalPageFiles(
               provider: provider,
               notebookId: notebookId,
               localEntry: l,
               remoteEntry: r,
             );
+            resolvedRemoteBlobPaths[pageId] = (
+              inkBlobPath: uploadRes.inkBlobPath,
+              sidecarBlobPath: uploadRes.sidecarBlobPath,
+            );
+            deferredRemotePageDeletes.addAll(uploadRes.obsoleteRemotePaths);
             uploadedPages++;
           } else if (b != null &&
               l.contentHash == b.contentHash &&
               !remoteClockSkewed) {
-            // Remote-only modification (non-skewed) -> download & update SQLite.
-            await _downloadUpdatedRemotePage(
+            final existingRecord = localPageRecords[pageId];
+            await _downloadAndUpsertRemotePage(
               provider: provider,
               notebookId: notebookId,
               pageId: pageId,
               remoteEntry: r,
-              existingRecord: localPageRecords[pageId],
-              fallbackCreatedAt: updatedNotebook.createdAt,
+              pageIndex: existingRecord?.pageIndex ?? r.pageIndex,
+              createdAt: existingRecord?.createdAt ?? updatedNotebook.createdAt,
+              updatedAt: r.updatedAt,
               cancellationToken: cancellationToken,
             );
             downloadedPages++;
           } else {
-            // CONFLICT (both modified, no common base, or remote clock-skewed):
-            // Preserve local page untouched and create a non-destructive
-            // conflict page copy containing the remote version.
-            final conflictRecord = await _conflictWriter
-                .createAndUploadConflictCopy(
-                  provider: provider,
-                  updatedNotebook: updatedNotebook,
-                  pageId: pageId,
-                  localEntry: l,
-                  remoteEntry: r,
-                  conflictPageIndex: localSorted.length + conflicts.length,
-                  nowUtc: nowUtc,
-                  remoteClockSkewed: remoteClockSkewed,
-                  cancellationToken: cancellationToken,
-                );
-            newConflictCopiesByOriginal
-                .putIfAbsent(pageId, () => <String>[])
-                .add(conflictRecord.conflictPageId);
-            conflictPageIds.add(conflictRecord.conflictPageId);
-            localPagesMutated = true;
-            conflicts.add(conflictRecord);
+            final stageRes = await _conflictWriter.stageAndUploadConflictCopy(
+              provider: provider,
+              updatedNotebook: updatedNotebook,
+              pageId: pageId,
+              localEntry: l,
+              remoteEntry: r,
+              localPages: localPages,
+              remotePages: remotePages,
+              conflictPageIndex: localSorted.length + conflicts.length,
+              nowUtc: nowUtc,
+              remoteClockSkewed: remoteClockSkewed,
+              cancellationToken: cancellationToken,
+            );
+            resolvedRemoteBlobPaths[pageId] = (
+              inkBlobPath: stageRes.localUpload.inkBlobPath,
+              sidecarBlobPath: stageRes.localUpload.sidecarBlobPath,
+            );
+            deferredRemotePageDeletes.addAll(
+              stageRes.localUpload.obsoleteRemotePaths,
+            );
+            final staged = stageRes.stagedCopy;
+            if (staged != null) {
+              stagedConflicts.add(staged);
+              newConflictCopiesByOriginal
+                  .putIfAbsent(pageId, () => <String>[])
+                  .add(staged.record.conflictPageId);
+              conflictPageIds.add(staged.record.conflictPageId);
+              conflicts.add(staged.record);
+            } else if (stageRes.deduplicatedConflictPageId != null) {
+              conflictPageIds.add(stageRes.deduplicatedConflictPageId!);
+            }
           }
         }
 
@@ -241,7 +249,7 @@ final class PageMergeExecutor {
         await onCancelledWithLocalMutations(
           survivingLocalIds: survivingLocalIds,
           survivingRemoteIds: survivingRemoteIds,
-          newConflictCopiesByOriginal: newConflictCopiesByOriginal,
+          newConflictCopiesByOriginal: const <String, List<String>>{},
         );
       }
       rethrow;
@@ -251,6 +259,8 @@ final class PageMergeExecutor {
       uploadedPages: uploadedPages,
       downloadedPages: downloadedPages,
       conflicts: conflicts,
+      stagedConflicts: stagedConflicts,
+      resolvedRemoteBlobPaths: resolvedRemoteBlobPaths,
       survivingLocalIds: survivingLocalIds,
       survivingRemoteIds: survivingRemoteIds,
       newConflictCopiesByOriginal: newConflictCopiesByOriginal,
@@ -260,7 +270,10 @@ final class PageMergeExecutor {
     );
   }
 
-  Future<({bool uploaded, bool softDeletedLocally})> _reconcileLocalOnlyPage({
+  Future<
+    ({bool uploaded, bool softDeletedLocally, ResolvedPageBlobPaths? blobs})
+  >
+  _reconcileLocalOnlyPage({
     required SyncRemoteProvider provider,
     required String notebookId,
     required String pageId,
@@ -273,26 +286,29 @@ final class PageMergeExecutor {
     if (baseEntry == null ||
         localEntry.contentHash != baseEntry.contentHash ||
         remoteClockSkewed) {
-      // Newly created locally, modified locally, or protected against
-      // future-skewed remote deletion -> keep & upload.
-      await _payloadTransfer.uploadLocalPageFiles(
+      final uploadRes = await _payloadTransfer.uploadLocalPageFiles(
         provider: provider,
         notebookId: notebookId,
         localEntry: localEntry,
         remoteEntry: null,
       );
-      return (uploaded: true, softDeletedLocally: false);
+      return (
+        uploaded: true,
+        softDeletedLocally: false,
+        blobs: (
+          inkBlobPath: uploadRes.inkBlobPath,
+          sidecarBlobPath: uploadRes.sidecarBlobPath,
+        ),
+      );
     }
 
-    // Explicit anti-data-loss safety guard: NEVER move a local page to
-    // local Trash if ANY remote payload (`.ink` OR `.json` sidecar)
-    // still exists on the server.
     final existingArtifactPath = await _lockManager
         .findExistingRemotePageArtifact(
           provider: provider,
           notebookId: notebookId,
           pageId: pageId,
           remoteFilePaths: remoteFilePaths,
+          baseEntry: baseEntry,
         );
     if (existingArtifactPath != null) {
       warnings.add(
@@ -313,38 +329,56 @@ final class PageMergeExecutor {
         level: LogLevel.warn,
         source: logSource,
       );
-      // Ensure companion sidecar is present on remote if local has one
-      // so the preserved page remains readable from the healed manifest.
+      String? resolvedInkPath = baseEntry.inkBlobPath;
+      if (existingArtifactPath.endsWith('.ink') &&
+          existingArtifactPath !=
+              PageStorageService.relativeInkPath(notebookId, pageId)) {
+        resolvedInkPath = existingArtifactPath;
+      }
+      String? resolvedSidecarPath = baseEntry.sidecarBlobPath;
       if (localEntry.sidecarSha256 != null) {
-        final remoteSidecarPath = PageStorageService.relativeSidecarPath(
+        final legacySidecar = PageStorageService.relativeSidecarPath(
           notebookId,
           pageId,
         );
-        if (!remoteFilePaths.contains(remoteSidecarPath) &&
-            existingArtifactPath != remoteSidecarPath &&
-            await provider.downloadFile(remoteSidecarPath) == null) {
+        final expectedSidecar = baseEntry.sidecarBlobPath ?? legacySidecar;
+        if (!remoteFilePaths.contains(expectedSidecar) &&
+            existingArtifactPath != expectedSidecar &&
+            await provider.downloadFile(expectedSidecar) == null) {
+          resolvedSidecarPath = SyncBlobPaths.pageSidecarBlobPath(
+            notebookId,
+            pageId,
+            localEntry.sidecarSha256!,
+          );
           await _payloadTransfer.uploadLocalFileIfExists(
             provider: provider,
-            relativePath: remoteSidecarPath,
+            relativePath: legacySidecar,
+            remoteRelativePath: resolvedSidecarPath,
           );
         }
       }
-      return (uploaded: false, softDeletedLocally: false);
+      return (
+        uploaded: false,
+        softDeletedLocally: false,
+        blobs: (
+          inkBlobPath: resolvedInkPath,
+          sidecarBlobPath: resolvedSidecarPath,
+        ),
+      );
     }
 
-    // Unchanged locally and verified deleted remotely -> soft-delete locally.
     await _repository.softDeletePage(pageId, notebookId);
-    return (uploaded: false, softDeletedLocally: true);
+    return (uploaded: false, softDeletedLocally: true, blobs: null);
   }
 
-  Future<void> _downloadNewRemotePage({
+  Future<void> _downloadAndUpsertRemotePage({
     required SyncRemoteProvider provider,
     required String notebookId,
     required String pageId,
     required ManifestPageEntry remoteEntry,
-    required DateTime remoteCreatedAt,
-    required DateTime nowUtc,
-    required bool remoteClockSkewed,
+    required int pageIndex,
+    required DateTime createdAt,
+    required DateTime updatedAt,
     SyncCancellationToken? cancellationToken,
   }) async {
     final payload = await _payloadTransfer.downloadAndValidatePagePayload(
@@ -363,7 +397,7 @@ final class PageMergeExecutor {
       PageRecord(
         id: pageId,
         notebookId: notebookId,
-        pageIndex: remoteEntry.pageIndex,
+        pageIndex: pageIndex,
         widthPt: remoteEntry.widthPt,
         heightPt: remoteEntry.heightPt,
         style: PageStyle(
@@ -374,58 +408,8 @@ final class PageMergeExecutor {
         ),
         pdfPageNumber: remoteEntry.pdfPageNumber,
         inkFileRelPath: PageStorageService.relativeInkPath(notebookId, pageId),
-        createdAt: ManifestSyncPlanner.clampTimestamp(
-          remoteCreatedAt,
-          nowUtc,
-          clamp: remoteClockSkewed,
-        ),
-        updatedAt: ManifestSyncPlanner.clampTimestamp(
-          remoteEntry.updatedAt,
-          nowUtc,
-          clamp: remoteClockSkewed,
-        ),
-      ),
-    );
-  }
-
-  Future<void> _downloadUpdatedRemotePage({
-    required SyncRemoteProvider provider,
-    required String notebookId,
-    required String pageId,
-    required ManifestPageEntry remoteEntry,
-    required PageRecord? existingRecord,
-    required DateTime fallbackCreatedAt,
-    SyncCancellationToken? cancellationToken,
-  }) async {
-    final payload = await _payloadTransfer.downloadAndValidatePagePayload(
-      provider: provider,
-      notebookId: notebookId,
-      entry: remoteEntry,
-    );
-    throwIfSyncCancelled(cancellationToken);
-    await _storage.directories.notebookPagesDir(notebookId);
-    await _payloadTransfer.writePagePayloadAtomically(
-      notebookId: notebookId,
-      pageId: pageId,
-      payload: payload,
-    );
-    await _repository.upsertPageRecord(
-      PageRecord(
-        id: pageId,
-        notebookId: notebookId,
-        pageIndex: existingRecord?.pageIndex ?? remoteEntry.pageIndex,
-        widthPt: remoteEntry.widthPt,
-        heightPt: remoteEntry.heightPt,
-        style: PageStyle(
-          template: PaperTemplate.fromStorageName(remoteEntry.templateType),
-          background: PageBackground.fromStorageName(
-            remoteEntry.backgroundType,
-          ),
-        ),
-        pdfPageNumber: remoteEntry.pdfPageNumber,
-        inkFileRelPath: PageStorageService.relativeInkPath(notebookId, pageId),
-        createdAt: existingRecord?.createdAt ?? fallbackCreatedAt,
-        updatedAt: remoteEntry.updatedAt,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
       ),
     );
   }

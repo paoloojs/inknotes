@@ -26,6 +26,8 @@ final class GoogleDriveHttpClient {
     this._httpClient,
     LocalLogService? logger,
     Future<void> Function(Duration delay)? delayFn,
+    this.receiveTimeout = GoogleDriveConstants.defaultReceiveTimeout,
+    this.maxResponseBytes = GoogleDriveConstants.defaultMaxBinaryResponseBytes,
   }) : _logger = logger ?? LocalLogService.instance,
        _delayFn = delayFn ?? _defaultDelay;
 
@@ -33,6 +35,8 @@ final class GoogleDriveHttpClient {
       Future<void>.delayed(delay);
 
   final GoogleDriveRetryPolicy retryPolicy;
+  final Duration receiveTimeout;
+  final int maxResponseBytes;
   GoogleDriveTokens _tokens;
   final GoogleDriveOAuthClient? _oauthClient;
   final void Function(GoogleDriveTokens refreshed)? _onTokensRefreshed;
@@ -231,7 +235,9 @@ final class GoogleDriveHttpClient {
     Map<String, String>? headers,
     List<int>? body,
   }) async {
-    final request = await client.openUrl(method, uri);
+    final request = await client
+        .openUrl(method, uri)
+        .timeout(GoogleDriveConstants.connectionTimeout);
     // Never follow redirects automatically: prevents Authorization header
     // leakage to untrusted origins and lets 308 Resume Incomplete pass through.
     request.followRedirects = false;
@@ -250,8 +256,18 @@ final class GoogleDriveHttpClient {
     } else if (method == 'PUT' || method == 'POST' || method == 'PATCH') {
       request.contentLength = 0;
     }
-    final response = await request.close();
-    final bytes = await _readResponseBytes(response);
+    final HttpClientResponse response;
+    try {
+      response = await request.close().timeout(receiveTimeout);
+    } on TimeoutException {
+      request.abort();
+      throw TimeoutException(
+        'Google Drive response timed out after '
+        '${receiveTimeout.inMilliseconds}ms',
+        receiveTimeout,
+      );
+    }
+    final bytes = await _readResponseBytes(response, uri);
     return (
       statusCode: response.statusCode,
       body: bytes,
@@ -262,10 +278,43 @@ final class GoogleDriveHttpClient {
     );
   }
 
-  Future<Uint8List> _readResponseBytes(HttpClientResponse response) async {
+  Future<Uint8List> _readResponseBytes(
+    HttpClientResponse response,
+    Uri uri,
+  ) async {
+    final safeUri = GoogleDriveProtocol.sanitizedUriForDiagnostics(uri);
+    final declaredLength = int.tryParse(
+      response.headers.value(HttpHeaders.contentLengthHeader) ?? '',
+    );
+    if (declaredLength != null && declaredLength > maxResponseBytes) {
+      throw HttpException(
+        'Google Drive response exceeds max allowed size of '
+        '$maxResponseBytes bytes',
+        uri: safeUri,
+      );
+    }
     final builder = BytesBuilder(copy: false);
-    await for (final chunk in response) {
-      builder.add(chunk);
+    var totalBytes = 0;
+    final iterator = StreamIterator<List<int>>(response);
+    try {
+      while (await iterator.moveNext().timeout(receiveTimeout)) {
+        final chunk = iterator.current;
+        totalBytes += chunk.length;
+        if (totalBytes > maxResponseBytes) {
+          throw HttpException(
+            'Google Drive response exceeded max allowed size of '
+            '$maxResponseBytes bytes',
+            uri: safeUri,
+          );
+        }
+        builder.add(chunk);
+      }
+    } finally {
+      try {
+        await iterator.cancel();
+      } on Object {
+        // Best-effort stream cancellation after timeout or size cap breach.
+      }
     }
     return builder.takeBytes();
   }

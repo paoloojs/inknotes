@@ -445,8 +445,12 @@ void main() {
       expect(spyB.streamedDownloads, contains(pdfRel));
       expect(spyB.streamedDownloads, contains(assetRel));
       expect(
-        spyB.streamedDownloads,
-        contains(PageStorageService.relativeInkPath(nb.id, page.id)),
+        spyB.streamedDownloads.any(
+          (path) =>
+              path.startsWith('notebooks/${nb.id}/pages/${page.id}') &&
+              path.endsWith('.ink'),
+        ),
+        isTrue,
       );
 
       final bPdfFile = await deviceB.storage.resolveFile(pdfRel);

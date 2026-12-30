@@ -810,8 +810,14 @@ void main() {
       expect(reportA.hasErrors, isFalse);
       expect(reportA.uploadedElements, 1);
       expect(remote.files.keys, contains('elements/manifest.json'));
-      expect(remote.files.keys, contains('elements/elem-sync-1.ink'));
-      expect(remote.files.keys, contains('elements/elem-sync-1.objects.json'));
+      final uploadedManifest = ElementsManifest.decodeJson(
+        utf8.decode(remote.files['elements/manifest.json']!),
+      );
+      final uploadedEntry = uploadedManifest.elements.single;
+      expect(uploadedEntry.inkPath, isNotNull);
+      expect(uploadedEntry.objectsPath, isNotNull);
+      expect(remote.files.keys, contains(uploadedEntry.inkPath));
+      expect(remote.files.keys, contains(uploadedEntry.objectsPath));
 
       final reportB = await devB.syncEngine.syncWith(remote);
       expect(reportB.hasErrors, isFalse);

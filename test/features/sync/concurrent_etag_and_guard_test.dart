@@ -21,6 +21,7 @@ import 'package:ink_notes/features/sync/data/local_folder_sync_provider.dart';
 import 'package:ink_notes/features/sync/data/manifest_sync_engine.dart';
 import 'package:ink_notes/features/sync/data/webdav_sync_provider.dart';
 import 'package:ink_notes/features/sync/domain/notebook_manifest.dart';
+import 'package:ink_notes/features/sync/domain/sync_blob_paths.dart';
 import 'package:ink_notes/features/sync/domain/sync_remote_provider.dart';
 import 'package:ink_notes/shared/platform/app_directories.dart';
 
@@ -975,18 +976,19 @@ void main() {
         expect((await engineB.syncWith(baseProvider)).hasErrors, isFalse);
 
         final manifestPath = PageStorageService.relativeManifestPath(nb.id);
-        final p2InkPath = PageStorageService.relativeInkPath(nb.id, p2.id);
-        final p2SidecarPath = PageStorageService.relativeSidecarPath(
+        final remoteManifest = NotebookManifest.decodeJson(
+          utf8.decode((await baseProvider.downloadFile(manifestPath))!),
+        );
+        final p2Entry = remoteManifest.pages.singleWhere((e) => e.id == p2.id);
+        final p2InkPath = SyncBlobPaths.resolveRemoteInkPath(nb.id, p2Entry);
+        final p2SidecarPath = SyncBlobPaths.resolveRemoteSidecarPath(
           nb.id,
-          p2.id,
+          p2Entry,
         );
         expect(await baseProvider.downloadFile(p2InkPath), isNull);
         expect(await baseProvider.downloadFile(p2SidecarPath), isNotNull);
 
-        // 2. Tamper remote manifest to drop p2 while pages/<p2>.json STILL EXISTS.
-        final remoteManifest = NotebookManifest.decodeJson(
-          utf8.decode((await baseProvider.downloadFile(manifestPath))!),
-        );
+        // 2. Tamper remote manifest to drop p2 while p2's remote sidecar STILL EXISTS.
         final tampered = remoteManifest.copyWith(
           pages: remoteManifest.pages.where((e) => e.id != p2.id).toList(),
           pageOrder: <String>[p1.id],

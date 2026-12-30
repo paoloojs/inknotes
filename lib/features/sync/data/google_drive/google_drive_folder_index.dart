@@ -255,7 +255,9 @@ final class GoogleDriveFolderIndex {
   }
 
   /// Lists all non-folder, non-SQLite remote files under the sync root matching
-  /// [normalizedPrefix], populating [_sessionCache] along the way.
+  /// [normalizedPrefix], deterministically selecting the canonical
+  /// [DriveMatchingFile.compareWinner] entry per path before populating
+  /// [_sessionCache] and the returned listing.
   Future<List<SyncRemoteFile>> listFiles(
     HttpClient client,
     Uri apiBaseUri, {
@@ -264,14 +266,15 @@ final class GoogleDriveFolderIndex {
     final parentId = await ensureParentFolderId(client, apiBaseUri);
     final query = GoogleDriveProtocol.buildParentChildrenQuery(parentId);
 
-    final filesByPath = <String, SyncRemoteFile>{};
+    final winnersByPath =
+        <String, ({DriveMatchingFile match, SyncRemoteFile file})>{};
     final seenPageTokens = <String>{};
     String? pageToken;
 
     while (true) {
       final queryParams = <String, String>{
         'q': query,
-        'fields': 'nextPageToken,files(id,name,mimeType,size,modifiedTime,md5Checksum,appProperties)',
+        'fields': 'nextPageToken,files(id,name,mimeType,size,createdTime,modifiedTime,md5Checksum,appProperties)',
         'pageSize': '1000',
         if (config.scope == GoogleDriveScope.appDataFolder)
           'spaces': GoogleDriveConstants.appDataFolderParentId,
@@ -319,17 +322,19 @@ final class GoogleDriveFolderIndex {
             continue;
           }
 
-          final id = entry['id'];
-          if (id is String && id.trim().isNotEmpty) {
-            _sessionCache.put(normalizedPath, id.trim());
-          }
-
+          final rawId = entry['id'];
+          final trimmedId = rawId is String ? rawId.trim() : '';
           final md5 = entry['md5Checksum'];
           final etag = (md5 is String && md5.trim().isNotEmpty)
               ? md5.trim()
               : null;
 
-          filesByPath[normalizedPath] = SyncRemoteFile(
+          final candidateMatch = DriveMatchingFile(
+            id: trimmedId,
+            createdTime: entry['createdTime'] as String?,
+            md5Checksum: etag,
+          );
+          final candidateFile = SyncRemoteFile(
             relativePath: normalizedPath,
             sizeBytes: GoogleDriveProtocol.parseSizeBytes(entry['size']),
             modifiedAt: GoogleDriveProtocol.parseModifiedTime(
@@ -337,6 +342,16 @@ final class GoogleDriveFolderIndex {
             ),
             etag: etag,
           );
+
+          final existing = winnersByPath[normalizedPath];
+          if (existing == null ||
+              DriveMatchingFile.compareWinner(candidateMatch, existing.match) <
+                  0) {
+            winnersByPath[normalizedPath] = (
+              match: candidateMatch,
+              file: candidateFile,
+            );
+          }
         }
       }
 
@@ -349,8 +364,15 @@ final class GoogleDriveFolderIndex {
       pageToken = nextPageToken;
     }
 
-    final result = filesByPath.values.toList()
-      ..sort((a, b) => a.relativePath.compareTo(b.relativePath));
+    for (final entry in winnersByPath.entries) {
+      if (entry.value.match.id.isNotEmpty) {
+        _sessionCache.put(entry.key, entry.value.match.id);
+      }
+    }
+
+    final result = <SyncRemoteFile>[
+      for (final winner in winnersByPath.values) winner.file,
+    ]..sort((a, b) => a.relativePath.compareTo(b.relativePath));
     return result;
   }
 

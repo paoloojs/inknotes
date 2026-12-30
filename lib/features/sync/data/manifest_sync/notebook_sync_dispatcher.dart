@@ -75,7 +75,6 @@ final class NotebookSyncDispatcher {
       repository: repository,
       storage: storage,
       payloadTransfer: payloadTransfer,
-      uuid: uuid,
     );
     final pageMerger = PageMergeExecutor(
       repository: repository,
@@ -93,6 +92,7 @@ final class NotebookSyncDispatcher {
       manifestBuilder: manifestBuilder,
       payloadTransfer: payloadTransfer,
       pageMerger: pageMerger,
+      conflictWriter: conflictWriter,
       logger: logger,
       logSource: logSource,
     );
@@ -230,7 +230,7 @@ final class NotebookSyncDispatcher {
           }
           uploadedNotebooks++;
           uploadedPages += uploadResult.uploadedPages;
-          nextBaseState[notebookId] = local;
+          nextBaseState[notebookId] = uploadResult.uploadedManifest;
         }
       } else if (local == null && remote != null) {
         // Case B: Remote-only notebook -> download, verify, sanitize, upsert.

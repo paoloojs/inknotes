@@ -169,16 +169,75 @@ final class LibraryFolderStore {
   Future<void> softDeleteFolder(String folderId) async {
     final now = DateTime.now();
     await _db.transaction(() async {
+      final allFolders = await _db.select(_db.folders).get();
+      final childrenByParent = <String, List<String>>{};
+      final folderById = <String, db.Folder>{};
+      for (final f in allFolders) {
+        folderById[f.id] = f;
+        final pid = f.parentId;
+        if (pid != null) {
+          childrenByParent.putIfAbsent(pid, () => <String>[]).add(f.id);
+        }
+      }
+
+      // Cycle-safe BFS collecting folderId and all descendant folder IDs.
+      final subtreeIds = <String>{folderId};
+      final stack = <String>[folderId];
+      while (stack.isNotEmpty) {
+        final current = stack.removeLast();
+        for (final childId in childrenByParent[current] ?? const <String>[]) {
+          if (subtreeIds.add(childId)) {
+            stack.add(childId);
+          }
+        }
+      }
+
+      // Ensure our batch deletedAt timestamp is strictly newer (at SQLite's
+      // 1-second timestamp precision) than any item already trashed in this
+      // subtree so restoring this folder never resurrects individually trashed
+      // children.
+      var maxExistingDeletedSec = -1;
+      for (final id in subtreeIds) {
+        final deleted = folderById[id]?.deletedAt;
+        if (deleted != null) {
+          final sec = deleted.toUtc().millisecondsSinceEpoch ~/ 1000;
+          if (sec > maxExistingDeletedSec) maxExistingDeletedSec = sec;
+        }
+      }
+      final existingTrashedNotebooks =
+          await (_db.select(_db.notebooks)..where(
+                (n) => n.folderId.isIn(subtreeIds) & n.deletedAt.isNotNull(),
+              ))
+              .get();
+      for (final nb in existingTrashedNotebooks) {
+        final sec = nb.deletedAt!.toUtc().millisecondsSinceEpoch ~/ 1000;
+        if (sec > maxExistingDeletedSec) maxExistingDeletedSec = sec;
+      }
+
+      var effectiveNow = now;
+      final nowSec = now.toUtc().millisecondsSinceEpoch ~/ 1000;
+      if (maxExistingDeletedSec >= 0 && nowSec <= maxExistingDeletedSec) {
+        effectiveNow = DateTime.fromMillisecondsSinceEpoch(
+          (maxExistingDeletedSec + 1) * 1000,
+          isUtc: true,
+        ).toLocal();
+      }
+
       await (_db.update(
         _db.folders,
-      )..where((f) => f.id.equals(folderId))).write(
-        db.FoldersCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+      )..where((f) => f.id.isIn(subtreeIds) & f.deletedAt.isNull())).write(
+        db.FoldersCompanion(
+          deletedAt: Value(effectiveNow),
+          updatedAt: Value(effectiveNow),
+        ),
       );
-      // Soft-delete direct notebooks inside the folder so Trash stays coherent.
       await (_db.update(_db.notebooks)
-            ..where((n) => n.folderId.equals(folderId) & n.deletedAt.isNull()))
+            ..where((n) => n.folderId.isIn(subtreeIds) & n.deletedAt.isNull()))
           .write(
-            db.NotebooksCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+            db.NotebooksCompanion(
+              deletedAt: Value(effectiveNow),
+              updatedAt: Value(effectiveNow),
+            ),
           );
     });
   }
@@ -186,37 +245,107 @@ final class LibraryFolderStore {
   Future<void> restoreFolder(String folderId) async {
     final now = DateTime.now();
     final tombstones = await _tombstoneStore.loadAll();
-    final notebooksInFolder = await (_db.select(
-      _db.notebooks,
-    )..where((n) => n.folderId.equals(folderId))).get();
+    final restoredNotebookIds = <String>[];
 
     await _db.transaction(() async {
+      final target = await (_db.select(
+        _db.folders,
+      )..where((f) => f.id.equals(folderId))).getSingleOrNull();
+      if (target == null) return;
+
+      // Mirror restoreNotebook: if parent folder is missing or still in Trash,
+      // re-parent the restored folder to root so it does not become orphaned.
+      String? targetParentId = target.parentId;
+      if (targetParentId != null) {
+        final parent = await (_db.select(
+          _db.folders,
+        )..where((f) => f.id.equals(targetParentId!))).getSingleOrNull();
+        if (parent == null || parent.deletedAt != null) {
+          targetParentId = null;
+        }
+      }
+
+      final targetDeletedAt = target.deletedAt;
+      final restoredFolderIds = <String>{folderId};
+
+      if (targetDeletedAt != null) {
+        final allFolders = await _db.select(_db.folders).get();
+        final childrenByParent = <String, List<db.Folder>>{};
+        for (final f in allFolders) {
+          final pid = f.parentId;
+          if (pid != null) {
+            childrenByParent.putIfAbsent(pid, () => <db.Folder>[]).add(f);
+          }
+        }
+
+        // Cycle-safe traversal restoring ONLY descendant folders that were
+        // soft-deleted together with this folder (identical deletedAt).
+        final stack = <String>[folderId];
+        while (stack.isNotEmpty) {
+          final current = stack.removeLast();
+          for (final child
+              in childrenByParent[current] ?? const <db.Folder>[]) {
+            if (child.deletedAt == targetDeletedAt &&
+                restoredFolderIds.add(child.id)) {
+              stack.add(child.id);
+            }
+          }
+        }
+      }
+
       await (_db.update(
         _db.folders,
       )..where((f) => f.id.equals(folderId))).write(
         db.FoldersCompanion(
+          parentId: Value(targetParentId),
           deletedAt: const Value(null),
           updatedAt: Value(now),
         ),
       );
-      for (final nb in notebooksInFolder) {
-        final effectiveUpdatedAt =
-            LibraryRepositoryPolicies.effectiveRestoreTimestamp(
-              now,
-              tombstones[nb.id],
-            );
+
+      final descendantFolderIds = restoredFolderIds
+          .where((id) => id != folderId)
+          .toSet();
+      if (descendantFolderIds.isNotEmpty) {
         await (_db.update(
-          _db.notebooks,
-        )..where((n) => n.id.equals(nb.id))).write(
-          db.NotebooksCompanion(
+          _db.folders,
+        )..where((f) => f.id.isIn(descendantFolderIds))).write(
+          db.FoldersCompanion(
             deletedAt: const Value(null),
-            updatedAt: Value(effectiveUpdatedAt),
+            updatedAt: Value(now),
           ),
         );
       }
+
+      if (targetDeletedAt != null) {
+        final notebooksInSubtree =
+            await (_db.select(_db.notebooks)..where(
+                  (n) =>
+                      n.folderId.isIn(restoredFolderIds) &
+                      n.deletedAt.equals(targetDeletedAt),
+                ))
+                .get();
+        for (final nb in notebooksInSubtree) {
+          final effectiveUpdatedAt =
+              LibraryRepositoryPolicies.effectiveRestoreTimestamp(
+                now,
+                tombstones[nb.id],
+              );
+          await (_db.update(
+            _db.notebooks,
+          )..where((n) => n.id.equals(nb.id))).write(
+            db.NotebooksCompanion(
+              deletedAt: const Value(null),
+              updatedAt: Value(effectiveUpdatedAt),
+            ),
+          );
+          restoredNotebookIds.add(nb.id);
+        }
+      }
     });
-    for (final nb in notebooksInFolder) {
-      await _tombstoneStore.removeTombstone(nb.id);
+
+    for (final nbId in restoredNotebookIds) {
+      await _tombstoneStore.removeTombstone(nbId);
     }
   }
 
