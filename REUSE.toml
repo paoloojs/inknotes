@@ -69,6 +69,7 @@ path = [
   "packaging/**",
   "test/fixtures/**",
   "test/golden/goldens/**",
+  "tool/arch_ratchet_baseline.json",
   ".agents/**",
   ".github/**",
   ".vscode/**",

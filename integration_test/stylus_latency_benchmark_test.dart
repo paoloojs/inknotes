@@ -168,7 +168,10 @@ Future<void> _emitTimedStylusStroke(
     return Offset(x, y);
   }
 
-  final sw = Stopwatch()..start();
+  // Single monotonic timestamp origin across Added/Down/Move/Up/Removed so
+  // velocity/One-Euro timing deltas are strictly monotonic and consistent.
+  const stepMicros = 8333;
+  final baseMicros = DateTime.now().microsecondsSinceEpoch;
   final start = pointAt(0.0);
 
   await tester.sendEventToBinding(
@@ -177,7 +180,7 @@ Future<void> _emitTimedStylusStroke(
       device: pointerId,
       kind: PointerDeviceKind.stylus,
       position: start,
-      timeStamp: sw.elapsed,
+      timeStamp: Duration(microseconds: baseMicros),
     ),
   );
   await tester.sendEventToBinding(
@@ -190,7 +193,7 @@ Future<void> _emitTimedStylusStroke(
       pressure: 0.40,
       pressureMin: 0.0,
       pressureMax: 1.0,
-      timeStamp: sw.elapsed,
+      timeStamp: Duration(microseconds: baseMicros + 4000),
     ),
   );
   await tester.pump(const Duration(milliseconds: 8));
@@ -212,7 +215,7 @@ Future<void> _emitTimedStylusStroke(
         pressure: pressure,
         pressureMin: 0.0,
         pressureMax: 1.0,
-        timeStamp: Duration(microseconds: i * 8333),
+        timeStamp: Duration(microseconds: baseMicros + (i + 1) * stepMicros),
       ),
     );
     prev = next;
@@ -232,7 +235,9 @@ Future<void> _emitTimedStylusStroke(
       pressure: 0.0,
       pressureMin: 0.0,
       pressureMax: 1.0,
-      timeStamp: Duration(microseconds: pointsCount * 8333),
+      timeStamp: Duration(
+        microseconds: baseMicros + (pointsCount + 1) * stepMicros,
+      ),
     ),
   );
   await tester.sendEventToBinding(
@@ -241,7 +246,9 @@ Future<void> _emitTimedStylusStroke(
       device: pointerId,
       kind: PointerDeviceKind.stylus,
       position: prev,
-      timeStamp: Duration(microseconds: (pointsCount + 1) * 8333),
+      timeStamp: Duration(
+        microseconds: baseMicros + (pointsCount + 2) * stepMicros,
+      ),
     ),
   );
   await tester.pump(const Duration(milliseconds: 24));

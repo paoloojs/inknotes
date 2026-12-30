@@ -272,7 +272,7 @@ export '../../editor/domain/page_model.dart';
       );
     });
 
-    test('fails when core/ink_engine imports Flutter UI, dart:ui, or features (even if listed in baseline)', () {
+    test('fails when core/ink_engine imports Flutter UI, dart:ui, features, widgets, shared, app, or l10n (even if listed in baseline)', () {
       final root = _createTempRepo();
       const engineFile = 'lib/core/ink_engine/models/bad_engine.dart';
       _writeRepoFile(root, engineFile, '''
@@ -281,6 +281,10 @@ import 'package:flutter/material.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import '../../../features/editor/domain/page_model.dart';
+import '../../widgets/custom_color_picker_dialog.dart';
+import '../../../shared/theme/app_theme.dart';
+import '../../../app/app.dart';
+import '../../../l10n/app_localizations.dart';
 ''');
 
       final report = checkArchRatchets(
@@ -297,7 +301,7 @@ import '../../../features/editor/domain/page_model.dart';
       final boundaryViolations = report.violations
           .where((v) => v.category == RatchetViolationCategory.importBoundary)
           .toList();
-      expect(boundaryViolations, hasLength(5));
+      expect(boundaryViolations, hasLength(9));
       expect(
         report.violations.any(
           (v) => v.category == RatchetViolationCategory.importBaselineStale,

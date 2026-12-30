@@ -25,6 +25,10 @@ constexpr char kDesktopFileOpenChannelName[] = "inknotes/desktop_file_open";
 // Method invoked on the MethodChannel with an EncodableList of UTF-8 paths.
 constexpr char kDesktopFileOpenMethodName[] = "openFiles";
 
+// Method invoked by Dart once its MethodChannel handler is ready to drain
+// buffered cold-start file-open paths from the native runner.
+constexpr char kDesktopFileOpenGetPendingMethodName[] = "getPendingFiles";
+
 // Unique magic tag ('INKF') validated on incoming WM_COPYDATA payloads.
 constexpr ULONG_PTR kCopyDataMagic = 0x494E4B46UL;
 
@@ -49,7 +53,7 @@ class SingleInstanceGuard {
   bool already_exists_ = false;
 };
 
-// Marks |hwnd| as the active primary InkNotes window and allows WM_COPYDATA.
+// Marks |hwnd| as the active primary InkNotes window.
 void RegisterPrimaryInstanceWindow(HWND hwnd);
 
 // Removes the primary-window property marker from |hwnd|.

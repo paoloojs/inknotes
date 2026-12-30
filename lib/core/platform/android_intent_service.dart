@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
 import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -236,9 +237,14 @@ final class AndroidIntentService {
 
   final MethodChannel _channel;
   final bool _isAndroid;
-  final StreamController<IncomingIntentPayload> _controller =
-      StreamController<IncomingIntentPayload>.broadcast();
+  final Queue<IncomingIntentPayload> _pendingIntents =
+      Queue<IncomingIntentPayload>();
+  late final StreamController<IncomingIntentPayload> _controller =
+      StreamController<IncomingIntentPayload>.broadcast(
+        onListen: _scheduleDrainPendingIntents,
+      );
   bool _isListening = false;
+  bool _isDrainingPending = false;
   bool _isDisposed = false;
 
   bool get isSupported => _isAndroid;
@@ -257,11 +263,45 @@ final class AndroidIntentService {
   Future<void> _handleMethodCall(MethodCall call) async {
     if (call.method != 'onNewIntent') return;
     final payload = IncomingIntentPayload.fromMap(call.arguments);
-    if (payload != null &&
-        payload.hasActionableContent &&
-        !_controller.isClosed) {
-      _controller.add(payload);
+    if (payload == null ||
+        !payload.hasActionableContent ||
+        _controller.isClosed) {
+      return;
     }
+    if (_controller.hasListener && _pendingIntents.isEmpty) {
+      _controller.add(payload);
+      return;
+    }
+    _pendingIntents.addLast(payload);
+    if (_controller.hasListener) {
+      _scheduleDrainPendingIntents();
+    }
+  }
+
+  void _scheduleDrainPendingIntents() {
+    if (_isDrainingPending ||
+        _isDisposed ||
+        _controller.isClosed ||
+        _pendingIntents.isEmpty) {
+      return;
+    }
+    _isDrainingPending = true;
+    scheduleMicrotask(() {
+      _isDrainingPending = false;
+      if (_isDisposed ||
+          _controller.isClosed ||
+          !_controller.hasListener ||
+          _pendingIntents.isEmpty) {
+        return;
+      }
+      // Deliver one buffered intent per microtask turn so subscribers like
+      // `incomingIntents.first` can cancel cleanly without dropping the next
+      // queued intent.
+      _controller.add(_pendingIntents.removeFirst());
+      if (_pendingIntents.isNotEmpty && _controller.hasListener) {
+        _scheduleDrainPendingIntents();
+      }
+    });
   }
 
   /// Queries any cold-launch intent staged by Android when the activity
@@ -327,6 +367,7 @@ final class AndroidIntentService {
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
+    _pendingIntents.clear();
     if (_isListening) {
       _isListening = false;
       _channel.setMethodCallHandler(null);

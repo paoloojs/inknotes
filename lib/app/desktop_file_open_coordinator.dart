@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfPasswordException;
@@ -41,15 +43,14 @@ final class DesktopFileOpenCoordinator {
     required this._ref,
     required this._navigatorKey,
     this._onImportPdf,
-    DesktopOpenNotebookCallback? onOpenNotebook,
+    this._onOpenNotebook,
     LocalLogService? logger,
-  }) : _onOpenNotebook = onOpenNotebook ?? _defaultOpenNotebook,
-       _logger = logger ?? LocalLogService.instance;
+  }) : _logger = logger ?? LocalLogService.instance;
 
   final WidgetRef _ref;
   final GlobalKey<NavigatorState> _navigatorKey;
   final DesktopImportPdfCallback? _onImportPdf;
-  final DesktopOpenNotebookCallback _onOpenNotebook;
+  final DesktopOpenNotebookCallback? _onOpenNotebook;
   final LocalLogService _logger;
 
   /// Processes a single validated [IncomingDesktopFile].
@@ -86,7 +87,7 @@ final class DesktopFileOpenCoordinator {
         postContext,
         postL10n.libraryPdfImportedMessage(notebook.title),
       );
-      await _onOpenNotebook(postContext, notebook);
+      await _openNotebook(postContext, notebook);
     } on PdfPasswordException {
       final errContext = _navigatorKey.currentContext;
       if (errContext == null || !errContext.mounted) return;
@@ -204,13 +205,20 @@ final class DesktopFileOpenCoordinator {
     );
   }
 
-  static Future<void> _defaultOpenNotebook(
-    BuildContext navContext,
-    Notebook notebook,
-  ) async {
-    await Navigator.of(navContext).push(
-      MaterialPageRoute<void>(
-        builder: (_) => EditorScreen(notebookId: notebook.id),
+  Future<void> _openNotebook(BuildContext navContext, Notebook notebook) async {
+    final override = _onOpenNotebook;
+    if (override != null) {
+      await override(navContext, notebook);
+      return;
+    }
+    final navigator =
+        _navigatorKey.currentState ?? Navigator.maybeOf(navContext);
+    if (navigator == null) return;
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => EditorScreen(notebookId: notebook.id),
+        ),
       ),
     );
   }

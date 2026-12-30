@@ -274,6 +274,169 @@ void main() {
       expect(names, equals(sortedNames));
       expect(names, containsAll(<String>['archive', 'drift', 'flutter']));
     });
+
+    test('strips unquoted inline comments before unquoting and preserves # inside quotes', () {
+      const pubspecWithComments = '''
+name: "ink_notes" # package name comment
+description: "Offline #1 STEM note app" # trailing comment
+version: "2.3.4+56" # semver comment
+
+dev_dependencies:
+  lints_dev: ^6.0.0 # dev comment
+''';
+      const lockWithComments = '''
+packages:
+  zeta_pkg:
+    dependency: "direct main" # runtime
+    description:
+      name: "zeta_pkg" # name
+      sha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" # digest
+      url: "https://pub.dev" # host
+    source: hosted # hosted source
+    version: "2.1.0" # pinned
+''';
+
+      final pubspec = parsePubspecYaml(pubspecWithComments);
+      expect(pubspec.name, 'ink_notes');
+      expect(pubspec.description, 'Offline #1 STEM note app');
+      expect(pubspec.version, '2.3.4');
+      expect(pubspec.buildNumber, '56');
+      expect(pubspec.devDependencies, contains('lints_dev'));
+
+      final packages = parsePubspecLock(lockWithComments);
+      expect(packages, hasLength(1));
+      expect(packages.single.dependency, 'direct main');
+      expect(packages.single.version, '2.1.0');
+      expect(packages.single.hostedUrl, 'https://pub.dev');
+      expect(packages.single.sha256, 'a' * 64);
+    });
+
+    test('classifies transitive dev-only packages as optional and omits them with --exclude-dev via pub deps graph', () {
+      const lockWithDevTransitive = '''
+packages:
+  runtime_direct:
+    dependency: "direct main"
+    description:
+      name: runtime_direct
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.0"
+  shared_transitive:
+    dependency: transitive
+    description:
+      name: shared_transitive
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.1.0"
+  dev_direct:
+    dependency: "direct dev"
+    description:
+      name: dev_direct
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.0.0"
+  dev_only_transitive:
+    dependency: transitive
+    description:
+      name: dev_only_transitive
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.9.0"
+''';
+      const pubDepsJson = '''
+{
+  "root": "ink_notes",
+  "packages": [
+    {
+      "name": "ink_notes",
+      "kind": "root",
+      "dependencies": ["runtime_direct", "dev_direct"],
+      "directDependencies": ["runtime_direct"],
+      "devDependencies": ["dev_direct"]
+    },
+    {
+      "name": "runtime_direct",
+      "kind": "direct",
+      "dependencies": ["shared_transitive"]
+    },
+    {
+      "name": "shared_transitive",
+      "kind": "transitive",
+      "dependencies": []
+    },
+    {
+      "name": "dev_direct",
+      "kind": "dev",
+      "dependencies": ["shared_transitive", "dev_only_transitive"]
+    },
+    {
+      "name": "dev_only_transitive",
+      "kind": "transitive",
+      "dependencies": []
+    }
+  ]
+}
+''';
+
+      final pubspec = parsePubspecYaml(_syntheticPubspecYaml);
+      final packages = parsePubspecLock(lockWithDevTransitive);
+      final graph = parsePubDepsJson(pubDepsJson);
+
+      final withDev = buildCycloneDxSbom(
+        pubspec: pubspec,
+        packages: packages,
+        pubDepsGraph: graph,
+        includeDev: true,
+      );
+      final byName = <String, Map<String, Object?>>{
+        for (final c
+            in (withDev['components'] as List<Object?>)
+                .cast<Map<String, Object?>>())
+          c['name'] as String: c,
+      };
+      expect(byName['runtime_direct']!['scope'], 'required');
+      expect(byName['shared_transitive']!['scope'], 'required');
+      expect(byName['dev_direct']!['scope'], 'optional');
+      expect(byName['dev_only_transitive']!['scope'], 'optional');
+
+      // Verify CLI --pub-deps-json + --exclude-dev omits both direct and transitive dev-only packages.
+      final dir = _createTempDir('inknotes_sbom_dev_graph_');
+      final pubspecFile = File(p.join(dir.path, 'pubspec.yaml'))
+        ..writeAsStringSync(_syntheticPubspecYaml);
+      final lockFile = File(p.join(dir.path, 'pubspec.lock'))
+        ..writeAsStringSync(lockWithDevTransitive);
+      final depsFile = File(p.join(dir.path, 'pub_deps.json'))
+        ..writeAsStringSync(pubDepsJson);
+      final outFile = File(p.join(dir.path, 'runtime.cdx.json'));
+
+      final code = runGenerateSbom(
+        <String>[
+          '--pubspec',
+          pubspecFile.path,
+          '--lockfile',
+          lockFile.path,
+          '--pub-deps-json',
+          depsFile.path,
+          '--exclude-dev',
+          '--output',
+          outFile.path,
+        ],
+        out: StringBuffer(),
+        err: StringBuffer(),
+      );
+      expect(code, 0);
+
+      final decoded =
+          jsonDecode(outFile.readAsStringSync()) as Map<String, Object?>;
+      final runtimeNames = (decoded['components'] as List<Object?>)
+          .cast<Map<String, Object?>>()
+          .map((c) => c['name'] as String)
+          .toList();
+      expect(
+        runtimeNames,
+        equals(<String>['runtime_direct', 'shared_transitive']),
+      );
+    });
   });
 
   group(

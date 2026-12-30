@@ -356,7 +356,7 @@ jobs:
         run: flutter analyze --no-pub
 
       - name: Run full test suite
-        run: flutter test
+        run: flutter test -j 2
 
       - name: Run golden visual regression tests (Windows canonical baselines)
         run: flutter test --tags golden
@@ -541,7 +541,6 @@ jobs:
           - os: macos-latest
             platform: macos
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

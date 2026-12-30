@@ -50,7 +50,7 @@ void registerIntentAndSyncE2eTests() {
 
         final messenger = FakeAndroidIntentBinaryMessenger(
           initialIntentPayload: <String, Object?>{
-            'action': 'android.intent.action.VIEW',
+            'action': 'VIEW',
             'files': <Map<String, Object?>>[
               <String, Object?>{
                 'path': samplePdf.path,
@@ -102,7 +102,7 @@ void registerIntentAndSyncE2eTests() {
 
           // 2. Warm-launch SEND image/* intent creates and opens image notebook.
           await messenger.emitWarmIntent(<String, Object?>{
-            'action': 'android.intent.action.SEND',
+            'action': 'SEND',
             'files': <Map<String, Object?>>[
               <String, Object?>{
                 'path': samplePng.path,
@@ -177,6 +177,7 @@ void registerIntentAndSyncE2eTests() {
               containsAll(<String>['signals_exam', 'circuit_diagram']),
             );
           } finally {
+            await verifyContainer.read(localDatabaseProvider).close();
             verifyContainer.dispose();
           }
         } finally {
@@ -233,94 +234,97 @@ void registerIntentAndSyncE2eTests() {
             strokes: <Stroke>[stroke],
           );
         } finally {
+          await seedContainer.read(localDatabaseProvider).close();
           seedContainer.dispose();
         }
 
         // 2. Mount Client A UI, open Settings -> Sync & Portable Backup,
         // configure Local Folder / Syncthing, and run Sync Now.
         await pumpInkNotesApp(tester, sandbox: sandbox);
-        await pumpUntilFound(tester, find.text(notebookTitle));
+        try {
+          await pumpUntilFound(tester, find.text(notebookTitle));
 
-        await tester.tap(find.byIcon(Icons.settings_outlined));
-        await tester.pump(const Duration(milliseconds: 200));
+          await tester.tap(find.byIcon(Icons.settings_outlined));
+          await tester.pump(const Duration(milliseconds: 200));
 
-        final openSyncTile = find.byKey(const Key('settings_open_sync_tile'));
-        await pumpUntilFound(tester, openSyncTile);
-        await tester.ensureVisible(openSyncTile);
-        await tester.tap(openSyncTile);
-        await pumpUntilFound(tester, find.byType(SyncSettingsDialog));
+          final openSyncTile = find.byKey(const Key('settings_open_sync_tile'));
+          await pumpUntilFound(tester, openSyncTile);
+          await tester.ensureVisible(openSyncTile);
+          await tester.tap(openSyncTile);
+          await pumpUntilFound(tester, find.byType(SyncSettingsDialog));
 
-        final syncthingChip = find.byKey(const Key('sync_mode_syncthing'));
-        await pumpUntilFound(tester, syncthingChip);
-        await tester.ensureVisible(syncthingChip);
-        await tester.tap(syncthingChip);
-        await tester.pump(const Duration(milliseconds: 150));
+          final syncthingChip = find.byKey(const Key('sync_mode_syncthing'));
+          await pumpUntilFound(tester, syncthingChip);
+          await tester.ensureVisible(syncthingChip);
+          await tester.tap(syncthingChip);
+          await tester.pump(const Duration(milliseconds: 150));
 
-        final folderField = find.byKey(
-          const Key('sync_syncthing_folder_field'),
-        );
-        await pumpUntilFound(tester, folderField);
-        await tester.ensureVisible(folderField);
-        await tester.enterText(folderField, sandbox.remoteSyncDir.path);
-        await tester.pump(const Duration(milliseconds: 120));
+          final folderField = find.byKey(
+            const Key('sync_syncthing_folder_field'),
+          );
+          await pumpUntilFound(tester, folderField);
+          await tester.ensureVisible(folderField);
+          await tester.enterText(folderField, sandbox.remoteSyncDir.path);
+          await tester.pump(const Duration(milliseconds: 120));
 
-        final syncNowBtn = find.byKey(const Key('sync_syncthing_now_button'));
-        await pumpUntilFound(tester, syncNowBtn);
-        await tester.ensureVisible(syncNowBtn);
-        await tester.tap(syncNowBtn);
+          final syncNowBtn = find.byKey(const Key('sync_syncthing_now_button'));
+          await pumpUntilFound(tester, syncNowBtn);
+          await tester.ensureVisible(syncNowBtn);
+          await tester.tap(syncNowBtn);
 
-        // Wait for manifest.json to appear in remoteSyncDir and sync to finish.
-        final remoteManifestFile = File(
-          p.join(
-            sandbox.remoteSyncDir.path,
-            'notebooks',
-            createdNotebookId,
-            'manifest.json',
-          ),
-        );
-        await pumpUntilCondition(
-          tester,
-          () =>
-              remoteManifestFile.existsSync() &&
-              find
-                  .byKey(const Key('sync_progress_indicator'))
-                  .evaluate()
-                  .isEmpty,
-          timeout: const Duration(seconds: 25),
-          reason: 'Local folder sync did not produce remote manifest.json.',
-        );
+          // Wait for manifest.json to appear in remoteSyncDir and sync to finish.
+          final remoteManifestFile = File(
+            p.join(
+              sandbox.remoteSyncDir.path,
+              'notebooks',
+              createdNotebookId,
+              'manifest.json',
+            ),
+          );
+          await pumpUntilCondition(
+            tester,
+            () =>
+                remoteManifestFile.existsSync() &&
+                find
+                    .byKey(const Key('sync_progress_indicator'))
+                    .evaluate()
+                    .isEmpty,
+            timeout: const Duration(seconds: 25),
+            reason: 'Local folder sync did not produce remote manifest.json.',
+          );
 
-        // 3. Verify remote folder contents: valid manifest.json, .ink file,
-        // and strictly zero .sqlite* files exported.
-        final manifestJson = jsonDecode(
-          await remoteManifestFile.readAsString(),
-        ) as Map<String, Object?>;
-        expect(manifestJson['notebookId'], createdNotebookId);
-        expect(manifestJson['title'], notebookTitle);
+          // 3. Verify remote folder contents: valid manifest.json, .ink file,
+          // and strictly zero .sqlite* files exported.
+          final manifestJson = jsonDecode(
+            await remoteManifestFile.readAsString(),
+          ) as Map<String, Object?>;
+          expect(manifestJson['notebookId'], createdNotebookId);
+          expect(manifestJson['title'], notebookTitle);
 
-        final remoteFiles = <String>[];
-        await for (final entity in sandbox.remoteSyncDir.list(
-          recursive: true,
-          followLinks: false,
-        )) {
-          if (entity is File) {
-            remoteFiles.add(
-              p.relative(entity.path, from: sandbox.remoteSyncDir.path),
-            );
+          final remoteFiles = <String>[];
+          await for (final entity in sandbox.remoteSyncDir.list(
+            recursive: true,
+            followLinks: false,
+          )) {
+            if (entity is File) {
+              remoteFiles.add(
+                p.relative(entity.path, from: sandbox.remoteSyncDir.path),
+              );
+            }
           }
+          expect(
+            remoteFiles.any((f) => f.toLowerCase().endsWith('.ink')),
+            isTrue,
+            reason: 'Remote sync folder must contain synced .ink page data.',
+          );
+          expect(
+            remoteFiles.any((f) => f.toLowerCase().contains('.sqlite')),
+            isFalse,
+            reason: 'SQLite databases must never be synced to remote storage.',
+          );
+        } finally {
+          await unmountInkNotesApp(tester);
         }
-        expect(
-          remoteFiles.any((f) => f.toLowerCase().endsWith('.ink')),
-          isTrue,
-          reason: 'Remote sync folder must contain synced .ink page data.',
-        );
-        expect(
-          remoteFiles.any((f) => f.toLowerCase().contains('.sqlite')),
-          isFalse,
-          reason: 'SQLite databases must never be synced to remote storage.',
-        );
-
-        await unmountInkNotesApp(tester);
 
         // 4. Sync a second isolated client (Client B) against the same remote
         // folder and verify full convergence with 0 conflicts, 0 warnings, 0 errors.
@@ -362,6 +366,7 @@ void registerIntentAndSyncE2eTests() {
           expect(secondPass.uploadedNotebooks, 0);
           expect(secondPass.downloadedNotebooks, 0);
         } finally {
+          await clientB.read(localDatabaseProvider).close();
           clientB.dispose();
         }
       },

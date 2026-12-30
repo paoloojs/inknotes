@@ -348,4 +348,89 @@ class IncomingIntentParserTest {
 
         assertNull(parser.resolveIncomingIntent(intent))
     }
+
+    @Test
+    fun defaultSendMultipleResourceCapsMatchHardeningLimits() {
+        assertEquals(50, IncomingIntentParser.MAX_FILES_PER_INTENT)
+        assertEquals(250L * 1024L * 1024L, IncomingIntentParser.MAX_TOTAL_INTENT_BYTES)
+    }
+
+    @Test
+    fun actionSendMultipleCapsUriCountAtMaxFilesPerIntent() {
+        val uris = ArrayList<Uri>()
+        for (i in 1..60) {
+            val uri =
+                mockUri(
+                    scheme = "content",
+                    authority = "com.example.share",
+                    path = "/img/$i",
+                    lastPathSegment = "photo_$i.png",
+                )
+            `when`(contentResolver.getType(uri)).thenReturn("image/png")
+            `when`(contentResolver.openInputStream(uri))
+                .thenAnswer { ByteArrayInputStream(byteArrayOf(1, 2, 3, 4)) }
+            uris.add(uri)
+        }
+
+        val intent = mock(Intent::class.java)
+        `when`(intent.action).thenReturn(Intent.ACTION_SEND_MULTIPLE)
+        `when`(intent.type).thenReturn("image/png")
+        `when`(intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java))
+            .thenReturn(uris)
+
+        val payload = parser.resolveIncomingIntent(intent)
+        assertNotNull(payload)
+        assertEquals("SEND_MULTIPLE", payload!!["action"])
+        @Suppress("UNCHECKED_CAST")
+        val files = payload["files"] as List<Map<String, String>>
+        assertEquals(IncomingIntentParser.MAX_FILES_PER_INTENT, files.size)
+        assertEquals("photo_1.png", files.first()["displayName"])
+        assertEquals("photo_50.png", files.last()["displayName"])
+    }
+
+    @Test
+    fun actionSendMultipleEnforcesCumulativeTotalIntentByteCap() {
+        val batchParser =
+            IncomingIntentParser(
+                contentCopier = copier,
+                maxFileMb = 100,
+                errorFileTooLarge = "file_too_large",
+                sdkInt = Build.VERSION_CODES.TIRAMISU,
+                maxFilesPerIntent = 50,
+                maxTotalIntentBytes = 250L,
+            )
+
+        val uris = ArrayList<Uri>()
+        for (i in 1..4) {
+            val uri =
+                mockUri(
+                    scheme = "content",
+                    authority = "com.example.share",
+                    path = "/doc/$i",
+                    lastPathSegment = "chunk_$i.pdf",
+                )
+            `when`(contentResolver.getType(uri)).thenReturn("application/pdf")
+            `when`(contentResolver.openInputStream(uri))
+                .thenAnswer { ByteArrayInputStream(ByteArray(100) { i.toByte() }) }
+            uris.add(uri)
+        }
+
+        val intent = mock(Intent::class.java)
+        `when`(intent.action).thenReturn(Intent.ACTION_SEND_MULTIPLE)
+        `when`(intent.type).thenReturn("application/pdf")
+        `when`(intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java))
+            .thenReturn(uris)
+
+        val payload = batchParser.resolveIncomingIntent(intent)
+        assertNotNull(payload)
+        assertEquals("SEND_MULTIPLE", payload!!["action"])
+        @Suppress("UNCHECKED_CAST")
+        val files = payload["files"] as List<Map<String, String>>
+        // First two files (200 bytes) fit under 250 B; 3rd (100 B > 50 B remaining) and 4th fail.
+        assertEquals(2, files.size)
+        assertEquals("chunk_1.pdf", files[0]["displayName"])
+        assertEquals("chunk_2.pdf", files[1]["displayName"])
+        assertEquals("file_too_large", payload["errorCode"])
+        assertEquals(listOf("chunk_3.pdf", "chunk_4.pdf"), payload["oversizedFiles"])
+    }
 }

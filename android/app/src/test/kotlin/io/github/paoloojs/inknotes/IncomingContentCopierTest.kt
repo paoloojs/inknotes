@@ -341,4 +341,37 @@ class IncomingContentCopierTest {
         assertEquals(IncomingContentCopier.CopyOutcome.Ignored, outcome)
         verify(contentResolver, never()).openInputStream(contentUri)
     }
+
+    @Test
+    fun copyUriToCacheRespectsBatchByteLimitAndZeroRemainingBudget() {
+        val uri =
+            mockUri(
+                scheme = "content",
+                authority = "com.example.docs",
+                path = "/files/batch.pdf",
+                lastPathSegment = "batch.pdf",
+            )
+        `when`(contentResolver.getType(uri)).thenReturn("application/pdf")
+        `when`(contentResolver.openInputStream(uri))
+            .thenAnswer { ByteArrayInputStream(ByteArray(200) { 5 }) }
+
+        val fit = copier.copyUriToCache(uri, "application/pdf", maxBytesLimit = 250L)
+        assertTrue(fit is IncomingContentCopier.CopyOutcome.Copied)
+        assertEquals(200L, (fit as IncomingContentCopier.CopyOutcome.Copied).bytesCopied)
+
+        val exceeded = copier.copyUriToCache(uri, "application/pdf", maxBytesLimit = 100L)
+        assertEquals(IncomingContentCopier.CopyOutcome.TooLarge("batch.pdf"), exceeded)
+
+        val zeroBudgetUri =
+            mockUri(
+                scheme = "content",
+                authority = "com.example.docs",
+                path = "/files/exhausted.pdf",
+                lastPathSegment = "exhausted.pdf",
+            )
+        `when`(contentResolver.getType(zeroBudgetUri)).thenReturn("application/pdf")
+        val exhausted = copier.copyUriToCache(zeroBudgetUri, "application/pdf", maxBytesLimit = 0L)
+        assertEquals(IncomingContentCopier.CopyOutcome.TooLarge("exhausted.pdf"), exhausted)
+        verify(contentResolver, never()).openInputStream(zeroBudgetUri)
+    }
 }
