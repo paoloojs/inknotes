@@ -24,6 +24,7 @@ import 'package:ink_notes/features/sync/data/manifest_sync_engine.dart';
 import 'package:ink_notes/features/sync/data/sync_preferences_store.dart';
 import 'package:ink_notes/features/sync/data/webdav_sync_provider.dart';
 import 'package:ink_notes/features/sync/domain/notebook_manifest.dart';
+import 'package:ink_notes/features/sync/domain/sync_blob_paths.dart';
 import 'package:ink_notes/features/sync/domain/sync_remote_provider.dart';
 import 'package:ink_notes/features/sync/presentation/widgets/sync_settings_dialog.dart';
 import 'package:ink_notes/features/sync/state/sync_providers.dart';
@@ -2307,12 +2308,15 @@ void main() {
       // 2. Simulate an inconsistent/truncated remote manifest that drops p2
       //    while p2's remote `.ink` file STILL EXISTS on the server.
       final manifestRelPath = PageStorageService.relativeManifestPath(nb.id);
-      final p2InkRelPath = PageStorageService.relativeInkPath(nb.id, p2.id);
       final remoteManifestBytes = await baseProvider.downloadFile(
         manifestRelPath,
       );
       final remoteManifest = NotebookManifest.decodeJson(
         utf8.decode(remoteManifestBytes!),
+      );
+      final p2InkRelPath = SyncBlobPaths.resolveRemoteInkPath(
+        nb.id,
+        remoteManifest.pages.singleWhere((entry) => entry.id == p2.id),
       );
       final tamperedManifest = remoteManifest.copyWith(
         pages: remoteManifest.pages

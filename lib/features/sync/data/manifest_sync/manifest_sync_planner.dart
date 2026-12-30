@@ -48,6 +48,26 @@ abstract final class ManifestSyncPlanner {
     );
   }
 
+  /// Builds the structured [SyncWarning] for a quarantined corrupt
+  /// `sync_tombstones.json`.
+  static SyncWarning buildCorruptTombstonesWarning(
+    NotebookTombstoneLoadResult tombstoneLoad,
+  ) {
+    final quarantineLabel =
+        tombstoneLoad.quarantinedFileName ?? 'sync_tombstones.json';
+    final reasonCode = tombstoneLoad.skippedEntriesCount > 0
+        ? SyncStateCorruptionReason.partialEntryCorruption
+        : SyncStateCorruptionReason.invalidJson;
+    return SyncWarning(
+      kind: SyncWarningKind.corruptSyncState,
+      notebookId: '',
+      message: 'sync_tombstones_corrupt:${reasonCode.name}:$quarantineLabel',
+      detailPath: tombstoneLoad.quarantinedFilePath,
+      corruptionReason: reasonCode,
+      skippedEntriesCount: tombstoneLoad.skippedEntriesCount,
+    );
+  }
+
   /// Builds the structured [SyncWarning] emitted when the remote sync lease is
   /// currently held by another device or lost in a race.
   static SyncWarning buildRemoteLockWarning(SyncLockAcquireResult lockAttempt) {

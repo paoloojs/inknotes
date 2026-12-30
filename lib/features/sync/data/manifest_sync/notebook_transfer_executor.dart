@@ -11,6 +11,7 @@ import '../../../library/data/page_storage_service.dart';
 import '../../../library/domain/notebook.dart';
 import '../../../library/domain/page_record.dart';
 import '../../domain/notebook_manifest.dart';
+import '../../domain/sync_blob_paths.dart';
 import '../../domain/sync_remote_provider.dart';
 import '../sync_remote_lock_manager.dart';
 import '../sync_streaming_transfer.dart';
@@ -44,8 +45,12 @@ final class NotebookTransferExecutor {
   final String logSource;
 
   /// Uploads a local-only notebook (`source.pdf`, image assets, page `.ink` and
-  /// `.json` sidecars, and finally `manifest.json` with `If-None-Match: *`).
-  Future<({int uploadedPages, bool committed})> uploadWholeNotebook({
+  /// `.json` sidecars to immutable content-addressed keys, and finally
+  /// `manifest.json` with `If-None-Match: *`).
+  Future<
+    ({int uploadedPages, bool committed, NotebookManifest uploadedManifest})
+  >
+  uploadWholeNotebook({
     required SyncRemoteProvider provider,
     required NotebookManifest local,
     required List<SyncWarning> warnings,
@@ -78,33 +83,57 @@ final class NotebookTransferExecutor {
     }
 
     var pagesUploaded = 0;
+    final uploadedPages = <ManifestPageEntry>[];
     for (final page in local.pages) {
       throwIfSyncCancelled(cancellationToken);
+      String? inkBlobPath;
       if (page.inkSha256 != null) {
+        inkBlobPath = SyncBlobPaths.pageInkBlobPath(
+          notebookId,
+          page.id,
+          page.inkSha256!,
+        );
         await _payloadTransfer.uploadLocalFileIfExists(
           provider: provider,
           relativePath: PageStorageService.relativeInkPath(notebookId, page.id),
+          remoteRelativePath: inkBlobPath,
         );
       }
+      String? sidecarBlobPath;
       if (page.sidecarSha256 != null) {
+        sidecarBlobPath = SyncBlobPaths.pageSidecarBlobPath(
+          notebookId,
+          page.id,
+          page.sidecarSha256!,
+        );
         await _payloadTransfer.uploadLocalFileIfExists(
           provider: provider,
           relativePath: PageStorageService.relativeSidecarPath(
             notebookId,
             page.id,
           ),
+          remoteRelativePath: sidecarBlobPath,
         );
       }
+      uploadedPages.add(
+        page.copyWith(
+          inkBlobPath: inkBlobPath,
+          clearInkBlobPath: inkBlobPath == null,
+          sidecarBlobPath: sidecarBlobPath,
+          clearSidecarBlobPath: sidecarBlobPath == null,
+        ),
+      );
       pagesUploaded++;
       onPageProcessed?.call();
     }
 
+    final uploadedManifest = local.copyWith(pages: uploadedPages);
     throwIfSyncCancelled(cancellationToken);
     final manifestPath = PageStorageService.relativeManifestPath(notebookId);
     final committed = await _lockManager.uploadManifestConditionally(
       provider: provider,
       manifestPath: manifestPath,
-      bytes: Uint8List.fromList(utf8.encode(local.encodeJson())),
+      bytes: Uint8List.fromList(utf8.encode(uploadedManifest.encodeJson())),
       ifNoneMatch: true,
     );
     if (!committed) {
@@ -122,8 +151,14 @@ final class NotebookTransferExecutor {
         level: LogLevel.warn,
         source: logSource,
       );
+    } else {
+      await uploadedManifest.writeAtomicallyToLocal(_storage);
     }
-    return (uploadedPages: pagesUploaded, committed: committed);
+    return (
+      uploadedPages: pagesUploaded,
+      committed: committed,
+      uploadedManifest: uploadedManifest,
+    );
   }
 
   /// Downloads, verifies (SHA-256 + `INK1` + sidecar sanitization), and
@@ -250,18 +285,6 @@ final class NotebookTransferExecutor {
       );
     }
 
-    // Recreate folder hierarchy in local SQLite.
-    String? folderId;
-    for (final segment in remote.folderPath) {
-      final trimmed = segment.trim();
-      if (trimmed.isEmpty) continue;
-      final folder = await _repository.ensureFolderByName(
-        trimmed,
-        parentId: folderId,
-      );
-      folderId = folder.id;
-    }
-
     final safeCreatedAt = ManifestSyncPlanner.clampTimestamp(
       remote.createdAt,
       nowUtc,
@@ -273,55 +296,70 @@ final class NotebookTransferExecutor {
       clamp: remoteClockSkewed,
     );
 
-    final notebook = Notebook(
-      id: notebookId,
-      title: remote.title.trim().isEmpty ? 'Untitled' : remote.title.trim(),
-      folderId: folderId,
-      notebookType: NotebookType.fromStorageName(remote.notebookType),
-      coverColorArgb: remote.coverColorArgb,
-      defaultTemplate: PaperTemplate.fromStorageName(remote.defaultTemplate),
-      defaultBackground: PageBackground.fromStorageName(
-        remote.defaultBackground,
-      ),
-      sourcePdfRelPath: hasSourcePdf
-          ? PageStorageService.relativeSourcePdfPath(notebookId)
-          : null,
-      isFavorite: remote.isFavorite,
-      isPinned: remote.isPinned,
-      createdAt: safeCreatedAt,
-      updatedAt: safeUpdatedAt,
-    );
-    await _repository.upsertNotebookRecord(notebook);
-
     final conflictIds = <String>{};
-    for (var i = 0; i < sortedPages.length; i++) {
-      final entry = sortedPages[i];
-      if (entry.isConflictCopy) conflictIds.add(entry.id);
-      await _repository.upsertPageRecord(
-        PageRecord(
-          id: entry.id,
-          notebookId: notebookId,
-          pageIndex: i,
-          widthPt: entry.widthPt,
-          heightPt: entry.heightPt,
-          style: PageStyle(
-            template: PaperTemplate.fromStorageName(entry.templateType),
-            background: PageBackground.fromStorageName(entry.backgroundType),
-          ),
-          pdfPageNumber: entry.pdfPageNumber,
-          inkFileRelPath: PageStorageService.relativeInkPath(
-            notebookId,
-            entry.id,
-          ),
-          createdAt: safeCreatedAt,
-          updatedAt: ManifestSyncPlanner.clampTimestamp(
-            entry.updatedAt,
-            nowUtc,
-            clamp: remoteClockSkewed,
-          ),
+    late final Notebook notebook;
+    await _repository.runInTransaction(() async {
+      String? folderId;
+      for (final segment in remote.folderPath) {
+        final trimmed = segment.trim();
+        if (trimmed.isEmpty) continue;
+        final folder = await _repository.ensureFolderByName(
+          trimmed,
+          parentId: folderId,
+        );
+        folderId = folder.id;
+      }
+
+      notebook = Notebook(
+        id: notebookId,
+        title: remote.title.trim().isEmpty ? 'Untitled' : remote.title.trim(),
+        folderId: folderId,
+        notebookType: NotebookType.fromStorageName(remote.notebookType),
+        coverColorArgb: remote.coverColorArgb,
+        defaultTemplate: PaperTemplate.fromStorageName(remote.defaultTemplate),
+        defaultBackground: PageBackground.fromStorageName(
+          remote.defaultBackground,
         ),
+        sourcePdfRelPath: hasSourcePdf
+            ? PageStorageService.relativeSourcePdfPath(notebookId)
+            : null,
+        isFavorite: remote.isFavorite,
+        isPinned: remote.isPinned,
+        createdAt: safeCreatedAt,
+        updatedAt: safeUpdatedAt,
       );
-    }
+      await _repository.upsertNotebookRecord(notebook, removeTombstone: false);
+
+      for (var i = 0; i < sortedPages.length; i++) {
+        final entry = sortedPages[i];
+        if (entry.isConflictCopy) conflictIds.add(entry.id);
+        await _repository.upsertPageRecord(
+          PageRecord(
+            id: entry.id,
+            notebookId: notebookId,
+            pageIndex: i,
+            widthPt: entry.widthPt,
+            heightPt: entry.heightPt,
+            style: PageStyle(
+              template: PaperTemplate.fromStorageName(entry.templateType),
+              background: PageBackground.fromStorageName(entry.backgroundType),
+            ),
+            pdfPageNumber: entry.pdfPageNumber,
+            inkFileRelPath: PageStorageService.relativeInkPath(
+              notebookId,
+              entry.id,
+            ),
+            createdAt: safeCreatedAt,
+            updatedAt: ManifestSyncPlanner.clampTimestamp(
+              entry.updatedAt,
+              nowUtc,
+              clamp: remoteClockSkewed,
+            ),
+          ),
+        );
+      }
+    });
+    await _repository.tombstoneStore.removeTombstone(notebookId);
 
     final effectiveHlc = remoteClockSkewed
         ? HlcTimestamp(

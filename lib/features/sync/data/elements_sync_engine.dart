@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import '../../../core/logging/local_log_service.dart';
 import '../../elements/data/elements_repository.dart';
+import '../../elements/domain/reusable_element.dart';
 import '../../library/data/page_storage_service.dart';
 import '../domain/sync_remote_provider.dart';
 import 'elements_sync_manifest.dart';
@@ -116,6 +117,8 @@ final class ElementsSyncEngine {
       baseEntries,
     );
     final remoteFilesToDeleteAfterManifest = <String>[];
+    final pendingLocalSaves = <ReusableElement>[];
+    final pendingLocalDeletes = <String>[];
     final tombstonesToUpsertLocally = <ElementTombstone>[];
     final tombstonesToRemoveLocally = <String>{};
 
@@ -180,11 +183,8 @@ final class ElementsSyncEngine {
             deletedElements++;
           }
           if (local != null) {
-            final removed = await _elementsRepository.deleteElement(
-              id,
-              recordTombstone: false,
-            );
-            if (removed && remote == null) deletedElements++;
+            pendingLocalDeletes.add(id);
+            if (remote == null) deletedElements++;
           }
           nextBaseEntries.remove(id);
           continue;
@@ -202,9 +202,12 @@ final class ElementsSyncEngine {
       }
 
       if (effectiveLocal != null && effectiveRemote == null) {
-        await _transfer.uploadLocalPayloads(provider, effectiveLocal);
-        nextRemoteEntries[id] = effectiveLocal.entry;
-        nextBaseEntries[id] = effectiveLocal.entry;
+        final uploadedEntry = await _transfer.uploadLocalPayloads(
+          provider,
+          effectiveLocal,
+        );
+        nextRemoteEntries[id] = uploadedEntry;
+        nextBaseEntries[id] = uploadedEntry;
         remoteManifestDirty = true;
         uploadedElements++;
         continue;
@@ -240,14 +243,18 @@ final class ElementsSyncEngine {
           base == null || rem.contentSha256 != base.contentSha256;
 
       if (localChanged && !remoteChanged) {
-        await _transfer.uploadLocalPayloads(provider, loc);
+        final uploadedEntry = await _transfer.uploadLocalPayloads(
+          provider,
+          loc,
+          previousRemote: rem,
+        );
         _queueStalePayloadDeletes(
           rem,
-          loc.entry,
+          uploadedEntry,
           remoteFilesToDeleteAfterManifest,
         );
-        nextRemoteEntries[id] = loc.entry;
-        nextBaseEntries[id] = loc.entry;
+        nextRemoteEntries[id] = uploadedEntry;
+        nextBaseEntries[id] = uploadedEntry;
         remoteManifestDirty = true;
         uploadedElements++;
         continue;
@@ -271,7 +278,8 @@ final class ElementsSyncEngine {
 
       // True offline conflict: deterministic winner by updatedAt (tie-break by
       // contentSha256) while preserving the losing variant under a
-      // deterministic conflict-copy ID so zero data is ever lost.
+      // deterministic conflict-copy ID so zero data is ever lost. Local writes
+      // are deferred until AFTER conditional manifest upload succeeds.
       final downloadedRemote = await _transfer.downloadVerifiedRemoteElement(
         provider,
         rem,
@@ -289,29 +297,34 @@ final class ElementsSyncEngine {
         id,
         loserHash,
       );
-      final conflictSnap = await _transfer.saveAndBuildSnapshot(
-        loserElement.copyWith(id: conflictId),
+      final conflictElement = loserElement.copyWith(id: conflictId);
+      final conflictSnap = _transfer.buildInMemorySnapshot(conflictElement);
+      final uploadedConflictEntry = await _transfer.uploadLocalPayloads(
+        provider,
+        conflictSnap,
       );
-      await _transfer.uploadLocalPayloads(provider, conflictSnap);
-      nextRemoteEntries[conflictId] = conflictSnap.entry;
-      nextBaseEntries[conflictId] = conflictSnap.entry;
+      pendingLocalSaves.add(conflictElement);
+      nextRemoteEntries[conflictId] = uploadedConflictEntry;
+      nextBaseEntries[conflictId] = uploadedConflictEntry;
 
       if (localWins) {
-        await _transfer.uploadLocalPayloads(provider, loc);
+        final uploadedWinner = await _transfer.uploadLocalPayloads(
+          provider,
+          loc,
+          previousRemote: rem,
+        );
         _queueStalePayloadDeletes(
           rem,
-          loc.entry,
+          uploadedWinner,
           remoteFilesToDeleteAfterManifest,
         );
-        nextRemoteEntries[id] = loc.entry;
-        nextBaseEntries[id] = loc.entry;
+        nextRemoteEntries[id] = uploadedWinner;
+        nextBaseEntries[id] = uploadedWinner;
         uploadedElements++;
       } else {
-        final savedWinner = await _transfer.saveAndBuildSnapshot(
-          downloadedRemote,
-        );
+        pendingLocalSaves.add(downloadedRemote);
         nextRemoteEntries[id] = rem;
-        nextBaseEntries[id] = savedWinner.entry;
+        nextBaseEntries[id] = rem;
         downloadedElements++;
         uploadedElements++;
       }
@@ -340,16 +353,24 @@ final class ElementsSyncEngine {
             message: 'Remote elements/manifest.json changed concurrently; retry sync.',
           ),
         );
-        return ElementsSyncDelta(
-          uploadedElements: uploadedElements,
-          downloadedElements: downloadedElements,
-          deletedElements: deletedElements,
-          conflictsCreated: conflictsCreated,
-        );
+        return const ElementsSyncDelta();
       }
     }
 
+    for (final element in pendingLocalSaves) {
+      await _elementsRepository.saveElement(element, clearTombstone: false);
+    }
+    for (final id in pendingLocalDeletes) {
+      await _elementsRepository.deleteElement(id, recordTombstone: false);
+    }
+    final activeRemotePaths = <String>{
+      for (final entry in nextRemoteEntries.values) ...[
+        if (entry.inkPath != null) entry.inkPath!,
+        if (entry.objectsPath != null) entry.objectsPath!,
+      ],
+    };
     for (final path in remoteFilesToDeleteAfterManifest.toSet()) {
+      if (activeRemotePaths.contains(path)) continue;
       throwIfSyncCancelled(cancellationToken);
       await provider.deleteFile(path);
     }
@@ -400,10 +421,11 @@ final class ElementsSyncEngine {
     ElementsManifestEntry next,
     List<String> target,
   ) {
-    if (previous.inkPath != null && next.inkPath == null) {
+    if (previous.inkPath != null && previous.inkPath != next.inkPath) {
       target.add(previous.inkPath!);
     }
-    if (previous.objectsPath != null && next.objectsPath == null) {
+    if (previous.objectsPath != null &&
+        previous.objectsPath != next.objectsPath) {
       target.add(previous.objectsPath!);
     }
   }

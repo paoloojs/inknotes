@@ -15,6 +15,7 @@ import '../data/local_database.dart' show LocalDatabase;
 import '../data/page_storage_service.dart';
 import '../data/pdf_export_service.dart';
 import '../data/pdf_password_store.dart';
+import '../data/repository/library_repository_policies.dart';
 import '../domain/folder.dart';
 import '../domain/notebook.dart';
 import '../domain/page_record.dart';
@@ -272,10 +273,25 @@ final trashItemsProvider = StreamProvider<List<TrashItem>>((ref) {
   return repo.watchTrashItems();
 });
 
-/// Breadcrumb trail for the currently open folder.
-final folderBreadcrumbProvider = FutureProvider<List<Folder>>((ref) {
+/// Reactive list of all active folders across the Library.
+final allActiveFoldersProvider = StreamProvider<List<Folder>>((ref) {
   final repo = ref.watch(libraryRepositoryProvider);
+  return repo.watchAllActiveFolders();
+});
+
+/// Reactive breadcrumb trail for the currently open folder (automatically
+/// updates when the open folder or any ancestor is renamed, moved, or trashed).
+final folderBreadcrumbProvider = FutureProvider<List<Folder>>((ref) async {
   final folderId = ref.watch(currentFolderIdProvider);
+  if (folderId == null) return const <Folder>[];
+  final foldersAsync = ref.watch(allActiveFoldersProvider);
+  if (foldersAsync case AsyncData<List<Folder>>(:final value)) {
+    return LibraryRepositoryPolicies.buildFolderBreadcrumb(
+      folderId: folderId,
+      foldersById: <String, Folder>{for (final f in value) f.id: f},
+    );
+  }
+  final repo = ref.watch(libraryRepositoryProvider);
   return repo.getFolderBreadcrumb(folderId);
 });
 

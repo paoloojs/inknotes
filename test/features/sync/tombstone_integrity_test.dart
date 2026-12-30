@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -14,7 +15,9 @@ import 'package:ink_notes/features/library/data/local_database.dart'
 import 'package:ink_notes/features/library/data/page_storage_service.dart';
 import 'package:ink_notes/features/sync/data/local_folder_sync_provider.dart';
 import 'package:ink_notes/features/sync/data/manifest_sync_engine.dart';
+import 'package:ink_notes/features/sync/domain/notebook_manifest.dart';
 import 'package:ink_notes/features/sync/domain/notebook_tombstone.dart';
+import 'package:ink_notes/features/sync/domain/sync_blob_paths.dart';
 import 'package:ink_notes/features/sync/domain/sync_remote_provider.dart';
 import 'package:ink_notes/shared/platform/app_directories.dart';
 
@@ -196,8 +199,17 @@ void main() {
         expect(up.uploadedNotebooks, 1);
 
         final manifestPath = PageStorageService.relativeManifestPath(nb.id);
-        final p1Path = PageStorageService.relativeInkPath(nb.id, p1.id);
-        final p2Path = PageStorageService.relativeInkPath(nb.id, p2.id);
+        final uploadedManifest = NotebookManifest.decodeJson(
+          utf8.decode((await baseProvider.downloadFile(manifestPath))!),
+        );
+        final p1Path = SyncBlobPaths.resolveRemoteInkPath(
+          nb.id,
+          uploadedManifest.pages.singleWhere((e) => e.id == p1.id),
+        );
+        final p2Path = SyncBlobPaths.resolveRemoteInkPath(
+          nb.id,
+          uploadedManifest.pages.singleWhere((e) => e.id == p2.id),
+        );
         final tombstonePath = NotebookTombstone.remotePathFor(nb.id);
 
         // 2. Purge locally -> fail tombstone upload with HTTP 503.

@@ -51,7 +51,10 @@ final class LibraryNotebookStore {
           cond = cond & folderCond;
         }
         if (trimmed.isNotEmpty) {
-          cond = cond & n.title.lower().like('%$trimmed%');
+          final escaped = LibraryRepositoryPolicies.escapeSqlLikePattern(
+            trimmed,
+          );
+          cond = cond & n.title.lower().like('%$escaped%', escapeChar: r'\');
         }
         return cond;
       });

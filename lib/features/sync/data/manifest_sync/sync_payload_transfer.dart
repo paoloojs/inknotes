@@ -11,9 +11,25 @@ import '../../../../core/logging/local_log_service.dart';
 import '../../../../shared/platform/app_directories.dart';
 import '../../../library/data/page_storage_service.dart';
 import '../../domain/notebook_manifest.dart';
+import '../../domain/sync_blob_paths.dart';
 import '../../domain/sync_remote_provider.dart';
 import '../sync_streaming_transfer.dart';
 import 'manifest_sync_security.dart';
+
+/// Resolved immutable remote blob paths produced by
+/// [SyncPayloadTransfer.uploadLocalPageFiles], paired with any superseded
+/// remote paths whose deletion MUST be deferred until after manifest commit.
+final class PageBlobUploadResult {
+  const PageBlobUploadResult({
+    this.inkBlobPath,
+    this.sidecarBlobPath,
+    this.obsoleteRemotePaths = const <String>[],
+  });
+
+  final String? inkBlobPath;
+  final String? sidecarBlobPath;
+  final List<String> obsoleteRemotePaths;
+}
 
 /// Verified remote page binary (`.ink`) and sanitized sidecar (`.json`)
 /// payloads ready for atomic installation on local disk.
@@ -54,50 +70,102 @@ final class SyncPayloadTransfer {
   final LocalLogService _logger;
   final String logSource;
 
-  /// Uploads a local page's `.ink` and `.json` sidecar files when present in
-  /// [localEntry], or deletes stale remote counterparts that no longer exist
-  /// locally.
-  Future<void> uploadLocalPageFiles({
+  /// Uploads a local page's `.ink` and `.json` sidecar files to immutable,
+  /// content-addressed remote blob keys without overwriting or deleting any
+  /// existing remote blob before the canonical manifest commits conditionally.
+  ///
+  /// Returns the resolved remote blob paths and any superseded remote paths to
+  /// delete ONLY AFTER `uploadManifestConditionally` succeeds.
+  Future<PageBlobUploadResult> uploadLocalPageFiles({
     required SyncRemoteProvider provider,
     required String notebookId,
     required ManifestPageEntry localEntry,
     required ManifestPageEntry? remoteEntry,
   }) async {
-    final inkRelPath = PageStorageService.relativeInkPath(
+    final obsoletePaths = <String>[];
+
+    final localInkRelPath = PageStorageService.relativeInkPath(
       notebookId,
       localEntry.id,
     );
+    final oldRemoteInkPath = remoteEntry?.inkSha256 != null
+        ? SyncBlobPaths.resolveRemoteInkPath(notebookId, remoteEntry!)
+        : null;
+    String? resolvedInkBlobPath;
     if (localEntry.inkSha256 != null) {
-      await uploadLocalFileIfExists(
-        provider: provider,
-        relativePath: inkRelPath,
-      );
-    } else if (remoteEntry?.inkSha256 != null) {
-      await provider.deleteFile(inkRelPath);
+      if (remoteEntry != null &&
+          remoteEntry.inkSha256 == localEntry.inkSha256) {
+        resolvedInkBlobPath = remoteEntry.inkBlobPath;
+      } else {
+        resolvedInkBlobPath = SyncBlobPaths.pageInkBlobPath(
+          notebookId,
+          localEntry.id,
+          localEntry.inkSha256!,
+        );
+        await uploadLocalFileIfExists(
+          provider: provider,
+          relativePath: localInkRelPath,
+          remoteRelativePath: resolvedInkBlobPath,
+        );
+        if (oldRemoteInkPath != null &&
+            oldRemoteInkPath != resolvedInkBlobPath) {
+          obsoletePaths.add(oldRemoteInkPath);
+        }
+      }
+    } else if (oldRemoteInkPath != null) {
+      obsoletePaths.add(oldRemoteInkPath);
     }
 
-    final sidecarRelPath = PageStorageService.relativeSidecarPath(
+    final localSidecarRelPath = PageStorageService.relativeSidecarPath(
       notebookId,
       localEntry.id,
     );
+    final oldRemoteSidecarPath = remoteEntry?.sidecarSha256 != null
+        ? SyncBlobPaths.resolveRemoteSidecarPath(notebookId, remoteEntry!)
+        : null;
+    String? resolvedSidecarBlobPath;
     if (localEntry.sidecarSha256 != null) {
-      await uploadLocalFileIfExists(
-        provider: provider,
-        relativePath: sidecarRelPath,
-      );
-    } else if (remoteEntry?.sidecarSha256 != null) {
-      await provider.deleteFile(sidecarRelPath);
+      if (remoteEntry != null &&
+          remoteEntry.sidecarSha256 == localEntry.sidecarSha256) {
+        resolvedSidecarBlobPath = remoteEntry.sidecarBlobPath;
+      } else {
+        resolvedSidecarBlobPath = SyncBlobPaths.pageSidecarBlobPath(
+          notebookId,
+          localEntry.id,
+          localEntry.sidecarSha256!,
+        );
+        await uploadLocalFileIfExists(
+          provider: provider,
+          relativePath: localSidecarRelPath,
+          remoteRelativePath: resolvedSidecarBlobPath,
+        );
+        if (oldRemoteSidecarPath != null &&
+            oldRemoteSidecarPath != resolvedSidecarBlobPath) {
+          obsoletePaths.add(oldRemoteSidecarPath);
+        }
+      }
+    } else if (oldRemoteSidecarPath != null) {
+      obsoletePaths.add(oldRemoteSidecarPath);
     }
+
+    return PageBlobUploadResult(
+      inkBlobPath: resolvedInkBlobPath,
+      sidecarBlobPath: resolvedSidecarBlobPath,
+      obsoleteRemotePaths: obsoletePaths,
+    );
   }
 
-  /// Uploads [relativePath] from local storage via streaming when supported.
+  /// Uploads [relativePath] from local storage (optionally to a distinct
+  /// [remoteRelativePath]) via streaming when supported.
   Future<void> uploadLocalFileIfExists({
     required SyncRemoteProvider provider,
     required String relativePath,
+    String? remoteRelativePath,
   }) => SyncStreamingTransfer.uploadLocalFileIfExists(
     provider: provider,
     storage: _storage,
     relativePath: relativePath,
+    remoteRelativePath: remoteRelativePath,
   );
 
   /// Downloads [relativePath] to an isolated staging directory, verifies its
@@ -149,10 +217,7 @@ final class SyncPayloadTransfer {
     Uint8List? inkBytes;
     File? stagedInkFile;
     if (entry.inkSha256 != null) {
-      final inkRelPath = PageStorageService.relativeInkPath(
-        notebookId,
-        entry.id,
-      );
+      final inkRelPath = SyncBlobPaths.resolveRemoteInkPath(notebookId, entry);
       if (stagingDir != null) {
         stagedInkFile =
             await SyncStreamingTransfer.downloadAndValidateInkToStagedFile(
@@ -181,10 +246,7 @@ final class SyncPayloadTransfer {
     if (entry.sidecarSha256 != null) {
       final downloaded = await _downloadRawBytes(
         provider: provider,
-        relativePath: PageStorageService.relativeSidecarPath(
-          notebookId,
-          entry.id,
-        ),
+        relativePath: SyncBlobPaths.resolveRemoteSidecarPath(notebookId, entry),
       );
       final validated = await _verifyAndSanitizeSidecarInIsolate(
         rawBytes: downloaded.bytes,

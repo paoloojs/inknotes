@@ -21,6 +21,13 @@ abstract final class LibraryRepositoryPolicies {
   static String normalizeSearchQuery(String searchQuery) =>
       searchQuery.trim().toLowerCase();
 
+  /// Escapes SQL `LIKE` metacharacters (`\`, `%`, `_`) so user search input
+  /// matches literally when paired with `ESCAPE '\'`.
+  static String escapeSqlLikePattern(String input) => input
+      .replaceAll(r'\', r'\\')
+      .replaceAll('%', r'\%')
+      .replaceAll('_', r'\_');
+
   /// Resolves a non-empty title for batch image-to-notebook imports.
   static String resolveImportedImagesTitle(String rawTitle) {
     final trimmed = rawTitle.trim();

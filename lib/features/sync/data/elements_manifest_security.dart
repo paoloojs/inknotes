@@ -19,8 +19,10 @@ import '../../elements/domain/reusable_element.dart';
 abstract final class ElementsManifestSecurity {
   static const String elementsPrefix = 'elements';
   static const String manifestRelPath = 'elements/manifest.json';
+  static const int _blobHashPrefixLength = 16;
   static const List<int> _inkMagic = <int>[0x49, 0x4E, 0x4B, 0x31]; // "INK1"
   static final RegExp _sha256Pattern = RegExp(r'^[0-9a-fA-F]{64}$');
+  static final RegExp _blobHashSegmentPattern = RegExp(r'^[0-9a-f]{16,64}$');
   static final RegExp _windowsDrivePrefix = RegExp(r'^[a-zA-Z]:');
 
   static bool isValidElementId(String id) {
@@ -48,8 +50,32 @@ abstract final class ElementsManifestSecurity {
     return p.posix.join(elementsPrefix, '$elementId.objects.json');
   }
 
+  /// Immutable content-addressed remote `.ink` path for [elementId] keyed by
+  /// its [inkSha256] prefix: `elements/<elementId>.<sha16>.ink`.
+  static String contentAddressedInkRelPath(String elementId, String inkSha256) {
+    validateElementId(elementId);
+    final hash = validateSha256Hex(inkSha256, 'inkSha256');
+    final prefix = hash.substring(0, _blobHashPrefixLength);
+    return p.posix.join(elementsPrefix, '$elementId.$prefix.ink');
+  }
+
+  /// Immutable content-addressed remote `.objects.json` path for [elementId]
+  /// keyed by its [objectsSha256] prefix:
+  /// `elements/<elementId>.<sha16>.objects.json`.
+  static String contentAddressedObjectsRelPath(
+    String elementId,
+    String objectsSha256,
+  ) {
+    validateElementId(elementId);
+    final hash = validateSha256Hex(objectsSha256, 'objectsSha256');
+    final prefix = hash.substring(0, _blobHashPrefixLength);
+    return p.posix.join(elementsPrefix, '$elementId.$prefix.objects.json');
+  }
+
   /// Validates that [rawPath] is a canonical POSIX relative path strictly
-  /// confined to `elements/<elementId><expectedSuffix>`.
+  /// confined to `elements/<elementId><expectedSuffix>` (legacy v1) or
+  /// `elements/<elementId>.<16..64 lowercase hex><expectedSuffix>`
+  /// (content-addressed immutable blob).
   ///
   /// Rejects traversal (`..`), raw backslashes (`\`), absolute paths, drive
   /// prefixes, NUL bytes, SQLite names, and prefixes outside `elements/`.
@@ -67,16 +93,35 @@ abstract final class ElementsManifestSecurity {
         rawPath.toLowerCase().contains('.sqlite')) {
       throw FormatException('Unsafe element payload path: "$rawPath"');
     }
-    for (final segment in rawPath.split('/')) {
+    final segments = rawPath.split('/');
+    for (final segment in segments) {
       if (segment.isEmpty || segment == '.' || segment == '..') {
         throw FormatException('Unsafe element payload path: "$rawPath"');
       }
     }
     final normalized = AppDirectories.normalizeRelativePath(rawPath);
-    final expected = p.posix.join(elementsPrefix, '$elementId$expectedSuffix');
-    if (normalized != expected || rawPath != expected) {
+    if (normalized != rawPath ||
+        segments.length != 2 ||
+        segments[0] != elementsPrefix) {
       throw FormatException(
-        'Element payload path "$rawPath" escapes or does not match "$expected".',
+        'Element payload path "$rawPath" escapes "$elementsPrefix/".',
+      );
+    }
+    final fileName = segments[1];
+    final legacyFileName = '$elementId$expectedSuffix';
+    var validName = fileName == legacyFileName;
+    if (!validName &&
+        fileName.startsWith('$elementId.') &&
+        fileName.endsWith(expectedSuffix)) {
+      final hashSegment = fileName.substring(
+        elementId.length + 1,
+        fileName.length - expectedSuffix.length,
+      );
+      validName = _blobHashSegmentPattern.hasMatch(hashSegment);
+    }
+    if (!validName) {
+      throw FormatException(
+        'Element payload path "$rawPath" escapes or does not match "$legacyFileName".',
       );
     }
     return normalized;

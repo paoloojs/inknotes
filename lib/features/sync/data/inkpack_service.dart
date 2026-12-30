@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import '../../../core/logging/local_log_service.dart';
 import '../../elements/data/elements_repository.dart';
 import '../../library/data/library_repository.dart';
 import '../../library/data/page_storage_service.dart';
@@ -19,6 +20,7 @@ import 'inkpack/inkpack_models.dart';
 import 'inkpack/inkpack_security.dart';
 import 'inkpack/inkpack_streaming_io.dart';
 import 'inkpack_import_committer.dart';
+import 'inkpack_import_helpers.dart';
 
 export '../domain/inkpack_import_models.dart'
     show
@@ -216,26 +218,50 @@ final class InkpackService {
       final plan = await Isolate.run(
         () => runInkpackImportValidationIsolate(request),
       );
-      final notebookResult = await _committer.commit(
-        plan,
-        collisionPolicy: collisionPolicy,
-        collisionPoliciesByNotebookId: collisionPoliciesByNotebookId,
-        onStageForTesting: onCommitStageForTesting,
-      );
-      final elementsResult = await ElementsInkpackCodec.commitStagedElements(
-        elementsRepository: _elementsRepository,
-        stagedElements: plan.elements,
-      );
-      if (elementsResult.mutatedLocalLibrary) {
-        onElementsMutated?.call();
+      final elementsRollback = plan.elements.isNotEmpty
+          ? await InkpackImportHelpers.snapshotElementsDirForRollback(
+              rootDir: await _storage.directories.rootDir(),
+              backupNonce: _uuid.v4(),
+            )
+          : null;
+      try {
+        final elementsResult = await ElementsInkpackCodec.commitStagedElements(
+          elementsRepository: _elementsRepository,
+          stagedElements: plan.elements,
+        );
+        final notebookResult = await _committer.commit(
+          plan,
+          collisionPolicy: collisionPolicy,
+          collisionPoliciesByNotebookId: collisionPoliciesByNotebookId,
+          onStageForTesting: onCommitStageForTesting,
+        );
+        if (elementsRollback != null) {
+          await InkpackImportHelpers.deleteDirectoryBestEffort(
+            elementsRollback.backupDir,
+            logger: LocalLogService.instance,
+            logSource: 'InkpackService',
+          );
+        }
+        if (elementsResult.mutatedLocalLibrary) {
+          onElementsMutated?.call();
+        }
+        return notebookResult.withElementsSummary(
+          importedElementsCount:
+              elementsResult.importedCount +
+              elementsResult.updatedCount +
+              elementsResult.conflictCopiesCount,
+          skippedElementsCount: elementsResult.skippedCount,
+        );
+      } on Object {
+        if (elementsRollback != null) {
+          await InkpackImportHelpers.restoreElementsDirFromRollback(
+            elementsRollback,
+            logger: LocalLogService.instance,
+            logSource: 'InkpackService',
+          );
+        }
+        rethrow;
       }
-      return notebookResult.withElementsSummary(
-        importedElementsCount:
-            elementsResult.importedCount +
-            elementsResult.updatedCount +
-            elementsResult.conflictCopiesCount,
-        skippedElementsCount: elementsResult.skippedCount,
-      );
     } finally {
       await InkpackFileIo.deleteDirectorySafely(stagingDir);
     }

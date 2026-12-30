@@ -51,10 +51,10 @@
     "lib/features/library/presentation/widgets/library_grid_view.dart": 968,
     "lib/features/library/presentation/widgets/library_list_view.dart": 643,
     "lib/features/library/presentation/widgets/notebook_card.dart": 677,
-    "lib/features/sync/data/google_drive_oauth_client.dart": 756,
+    "lib/features/sync/data/google_drive_oauth_client.dart": 697,
     "lib/features/sync/data/webdav_sync_provider.dart": 830,
-    "lib/features/sync/domain/notebook_manifest.dart": 714,
-    "lib/features/sync/domain/notebook_tombstone.dart": 623,
+    "lib/features/sync/domain/notebook_manifest.dart": 596,
+    "lib/features/sync/domain/notebook_tombstone.dart": 536,
     "lib/features/sync/presentation/widgets/sync_settings_dialog.dart": 845,
     "lib/features/sync/state/sync_providers.dart": 471
   },

@@ -10,12 +10,14 @@ import '../../../library/data/page_storage_service.dart';
 import '../../../library/domain/notebook.dart';
 import '../../domain/notebook_manifest.dart';
 import '../../domain/page_order_merger.dart';
+import '../../domain/sync_blob_paths.dart';
 import '../../domain/sync_remote_provider.dart';
 import '../sync_remote_lock_manager.dart';
 import 'local_manifest_builder.dart';
 import 'manifest_sync_models.dart';
 import 'manifest_sync_planner.dart';
-import 'manifest_sync_security.dart';
+import 'notebook_merge_helpers.dart';
+import 'page_conflict_copy_writer.dart';
 import 'page_merge_executor.dart';
 import 'sync_payload_transfer.dart';
 
@@ -49,6 +51,7 @@ final class NotebookMergeCoordinator {
     required this._manifestBuilder,
     required this._payloadTransfer,
     required this._pageMerger,
+    required this._conflictWriter,
     required this._logger,
     this.logSource = 'ManifestSyncEngine',
   });
@@ -59,6 +62,7 @@ final class NotebookMergeCoordinator {
   final LocalManifestBuilder _manifestBuilder;
   final SyncPayloadTransfer _payloadTransfer;
   final PageMergeExecutor _pageMerger;
+  final PageConflictCopyWriter _conflictWriter;
   final LocalLogService _logger;
   final String logSource;
 
@@ -84,8 +88,10 @@ final class NotebookMergeCoordinator {
     var updatedNotebook = localNotebook;
 
     // 1. Reconcile source.pdf.
-    final pdfResult = await _reconcileSourcePdf(
+    final pdfResult = await NotebookMergeHelpers.reconcileSourcePdf(
       provider: provider,
+      storage: _storage,
+      payloadTransfer: _payloadTransfer,
       notebookId: notebookId,
       notebook: updatedNotebook,
       local: local,
@@ -95,9 +101,8 @@ final class NotebookMergeCoordinator {
     updatedNotebook = pdfResult.notebook;
     notebookRecordChanged = pdfResult.changed;
 
-    // 2. Reconcile notebook-level metadata when remote changed and local did
-    //    not — skipped when remote carries future clock skew so local metadata
-    //    is never silently overwritten.
+    // 2. Reconcile notebook-level metadata and folderPath when remote changed
+    //    and local did not — skipped when remote carries future clock skew.
     if (base != null && !remoteClockSkewed) {
       final metaResult = _reconcileNotebookMetadata(
         notebook: updatedNotebook,
@@ -107,6 +112,16 @@ final class NotebookMergeCoordinator {
       );
       updatedNotebook = metaResult.notebook;
       notebookRecordChanged = notebookRecordChanged || metaResult.changed;
+
+      final folderResult = await NotebookMergeHelpers.reconcileFolderPath(
+        repository: _repository,
+        notebook: updatedNotebook,
+        local: local,
+        remote: remote,
+        base: base,
+      );
+      updatedNotebook = folderResult.notebook;
+      notebookRecordChanged = notebookRecordChanged || folderResult.changed;
     }
 
     if (notebookRecordChanged) {
@@ -114,8 +129,10 @@ final class NotebookMergeCoordinator {
     }
 
     // 3. Reconcile assets bidirectionally (verify SHA-256 on downloads).
-    await _reconcileAssets(
+    await NotebookMergeHelpers.reconcileAssets(
       provider: provider,
+      storage: _storage,
+      payloadTransfer: _payloadTransfer,
       notebookId: notebookId,
       local: local,
       remote: remote,
@@ -166,27 +183,33 @@ final class NotebookMergeCoordinator {
           },
     );
 
-    // 5. Merge page order deterministically & re-index active pages densely.
+    // 5. Merge page order deterministically and assemble canonical manifest
+    //    (including staged conflict copies and immutable remote blob paths)
+    //    BEFORE committing staged conflicts or remote deletes.
     final orderMerge = computeOrderMerge(
       survivingLocalIds: pageMerge.survivingLocalIds,
       survivingRemoteIds: pageMerge.survivingRemoteIds,
       newConflictCopiesByOriginal: pageMerge.newConflictCopiesByOriginal,
     );
-    await _reindexPagesDensely(notebookId, orderMerge.orderedPageIds);
 
-    // 6. Rebuild canonical manifest with deterministic HLC, revision & page
-    //    order metadata, persist locally, and upload to remote.
     final refreshedNotebook =
         await _repository.getNotebook(notebookId) ?? updatedNotebook;
-    final rebuilt = await _manifestBuilder.buildInIsolate(refreshedNotebook);
+    final rawRebuilt = await _manifestBuilder.buildInIsolate(refreshedNotebook);
+    final rebuiltWithStaged = NotebookMergeHelpers.attachStagedAndBlobPaths(
+      rebuilt: rawRebuilt,
+      remote: remote,
+      pageMerge: pageMerge,
+      orderedPageIds: orderMerge.orderedPageIds,
+    );
     final canonicalManifest = ManifestSyncPlanner.buildMergedCanonicalManifest(
-      rebuilt: rebuilt,
+      rebuilt: rebuiltWithStaged,
       local: local,
       remote: remote,
       orderMerge: orderMerge,
       conflictPageIds: pageMerge.conflictPageIds,
       notebookRecordChanged: notebookRecordChanged,
-      localPagesMutated: pageMerge.localPagesMutated,
+      localPagesMutated:
+          pageMerge.localPagesMutated || pageMerge.stagedConflicts.isNotEmpty,
       hasDeferredRemotePageDeletes:
           pageMerge.deferredRemotePageDeletes.isNotEmpty,
       uploadedPages: pageMerge.uploadedPages,
@@ -229,11 +252,17 @@ final class NotebookMergeCoordinator {
       );
     }
 
+    for (final staged in pageMerge.stagedConflicts) {
+      await _conflictWriter.commitStagedConflictCopy(staged);
+    }
+    await _reindexPagesDensely(notebookId, orderMerge.orderedPageIds);
     await canonicalManifest.writeAtomicallyToLocal(_storage);
 
-    // Delete remotely-removed page files ONLY AFTER the updated canonical
-    // manifest without those pages has been durably uploaded.
-    for (final path in pageMerge.deferredRemotePageDeletes) {
+    final referencedPaths = SyncBlobPaths.collectReferencedRemotePagePaths(
+      canonicalManifest,
+    );
+    for (final path in pageMerge.deferredRemotePageDeletes.toSet()) {
+      if (referencedPaths.contains(path)) continue;
       throwIfSyncCancelled(cancellationToken);
       await provider.deleteFile(path);
     }
@@ -245,41 +274,6 @@ final class NotebookMergeCoordinator {
       conflicts: pageMerge.conflicts,
       committed: true,
     );
-  }
-
-  Future<({Notebook notebook, bool changed})> _reconcileSourcePdf({
-    required SyncRemoteProvider provider,
-    required String notebookId,
-    required Notebook notebook,
-    required NotebookManifest local,
-    required NotebookManifest remote,
-    SyncCancellationToken? cancellationToken,
-  }) async {
-    if (local.sourcePdfSha256 == null && remote.sourcePdfSha256 != null) {
-      throwIfSyncCancelled(cancellationToken);
-      await _storage.directories.notebookDir(notebookId);
-      final pdfRelPath = PageStorageService.relativeSourcePdfPath(notebookId);
-      final pdfFile = await _storage.resolveFile(pdfRelPath);
-      await _payloadTransfer.downloadVerifiedFileAtomically(
-        provider: provider,
-        relativePath: pdfRelPath,
-        expectedSha256: remote.sourcePdfSha256!,
-        targetFile: pdfFile,
-        stagingPrefix: 'merge_pdf_',
-      );
-      return (
-        notebook: notebook.copyWith(sourcePdfRelPath: pdfRelPath),
-        changed: true,
-      );
-    }
-    if (local.sourcePdfSha256 != null && remote.sourcePdfSha256 == null) {
-      throwIfSyncCancelled(cancellationToken);
-      await _payloadTransfer.uploadLocalFileIfExists(
-        provider: provider,
-        relativePath: PageStorageService.relativeSourcePdfPath(notebookId),
-      );
-    }
-    return (notebook: notebook, changed: false);
   }
 
   static ({Notebook notebook, bool changed}) _reconcileNotebookMetadata({
@@ -325,62 +319,6 @@ final class NotebookMergeCoordinator {
       changed = true;
     }
     return (notebook: updated, changed: changed);
-  }
-
-  Future<void> _reconcileAssets({
-    required SyncRemoteProvider provider,
-    required String notebookId,
-    required NotebookManifest local,
-    required NotebookManifest remote,
-    SyncCancellationToken? cancellationToken,
-  }) async {
-    final localAssets = <String, String>{};
-    for (final entry in local.assetHashes.entries) {
-      localAssets[ManifestSyncSecurity.extractSafeAssetFileName(
-            notebookId,
-            entry.key,
-          )] =
-          entry.value;
-    }
-    final remoteAssets = <String, String>{};
-    for (final entry in remote.assetHashes.entries) {
-      remoteAssets[ManifestSyncSecurity.extractSafeAssetFileName(
-            notebookId,
-            entry.key,
-          )] =
-          entry.value;
-    }
-
-    for (final entry in remoteAssets.entries) {
-      if (!localAssets.containsKey(entry.key)) {
-        throwIfSyncCancelled(cancellationToken);
-        final assetRelPath = PageStorageService.relativeImageAssetPath(
-          notebookId,
-          entry.key,
-        );
-        await _storage.directories.notebookAssetsDir(notebookId);
-        final assetFile = await _storage.resolveFile(assetRelPath);
-        await _payloadTransfer.downloadVerifiedFileAtomically(
-          provider: provider,
-          relativePath: assetRelPath,
-          expectedSha256: entry.value,
-          targetFile: assetFile,
-          stagingPrefix: 'merge_asset_',
-        );
-      }
-    }
-    for (final assetName in localAssets.keys) {
-      if (!remoteAssets.containsKey(assetName)) {
-        throwIfSyncCancelled(cancellationToken);
-        await _payloadTransfer.uploadLocalFileIfExists(
-          provider: provider,
-          relativePath: PageStorageService.relativeImageAssetPath(
-            notebookId,
-            assetName,
-          ),
-        );
-      }
-    }
   }
 
   Future<void> _reindexPagesDensely(

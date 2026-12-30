@@ -172,4 +172,78 @@ abstract final class InkpackImportHelpers {
       }
     }
   }
+
+  /// Snapshots the local `<root>/elements` directory into a sibling backup
+  /// directory before mutating elements during `.inkpack` import so any
+  /// downstream commit failure can roll back cleanly.
+  static Future<
+    ({Directory targetDir, Directory backupDir, bool existedBefore})
+  >
+  snapshotElementsDirForRollback({
+    required Directory rootDir,
+    required String backupNonce,
+  }) async {
+    final targetDir = Directory(p.join(rootDir.path, 'elements'));
+    final existedBefore = await targetDir.exists();
+    final backupDir = Directory(
+      p.join(rootDir.path, '.inkpack_elements_rollback_$backupNonce'),
+    );
+    if (existedBefore) {
+      await _copyDirectoryRecursive(targetDir, backupDir);
+    }
+    return (
+      targetDir: targetDir,
+      backupDir: backupDir,
+      existedBefore: existedBefore,
+    );
+  }
+
+  /// Restores `<root>/elements` from a rollback [snapshot] after an import
+  /// failure, then removes the temporary backup directory.
+  static Future<void> restoreElementsDirFromRollback(
+    ({Directory targetDir, Directory backupDir, bool existedBefore}) snapshot, {
+    required LocalLogService logger,
+    required String logSource,
+  }) async {
+    try {
+      await deleteDirectoryBestEffort(
+        snapshot.targetDir,
+        logger: logger,
+        logSource: logSource,
+      );
+      if (snapshot.existedBefore && await snapshot.backupDir.exists()) {
+        await snapshot.backupDir.rename(snapshot.targetDir.path);
+      }
+    } on Object catch (e, st) {
+      logger.recordError(
+        e,
+        st,
+        context: '$logSource.restoreElementsDirFromRollback',
+      );
+    } finally {
+      await deleteDirectoryBestEffort(
+        snapshot.backupDir,
+        logger: logger,
+        logSource: logSource,
+      );
+    }
+  }
+
+  static Future<void> _copyDirectoryRecursive(
+    Directory source,
+    Directory destination,
+  ) async {
+    await destination.create(recursive: true);
+    await for (final entity in source.list(
+      recursive: false,
+      followLinks: false,
+    )) {
+      final childDest = p.join(destination.path, p.basename(entity.path));
+      if (entity is File) {
+        await entity.copy(childDest);
+      } else if (entity is Directory) {
+        await _copyDirectoryRecursive(entity, Directory(childDest));
+      }
+    }
+  }
 }

@@ -19,23 +19,26 @@ import '../domain/sync_remote_provider.dart';
 abstract final class SyncStreamingTransfer {
   static const int _ioBufferSize = 64 * 1024;
 
-  /// Uploads a local file at [relativePath] if it exists on disk, using
+  /// Uploads a local file at [relativePath] (optionally to a distinct
+  /// content-addressed [remoteRelativePath]) if it exists on disk, using
   /// [StreamingSyncRemoteProvider.uploadFileFromFile] whenever supported so
   /// large PDFs and assets never load into a single `Uint8List`.
   static Future<void> uploadLocalFileIfExists({
     required SyncRemoteProvider provider,
     required PageStorageService storage,
     required String relativePath,
+    String? remoteRelativePath,
   }) async {
     final file = await storage.resolveFile(relativePath);
     await storage.recoverOrphanTempFile(file);
     if (!await file.exists()) return;
+    final targetPath = remoteRelativePath ?? relativePath;
     if (provider is StreamingSyncRemoteProvider) {
-      await provider.uploadFileFromFile(relativePath, file);
+      await provider.uploadFileFromFile(targetPath, file);
       return;
     }
     final bytes = await file.readAsBytes();
-    await provider.uploadFile(relativePath, bytes);
+    await provider.uploadFile(targetPath, bytes);
   }
 
   /// Downloads [relativePath] into [stagingDir]/[stagedFileName], verifies its

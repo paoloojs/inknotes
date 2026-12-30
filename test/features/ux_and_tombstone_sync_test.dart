@@ -26,6 +26,7 @@ import 'package:ink_notes/features/sync/data/manifest_sync_engine.dart';
 import 'package:ink_notes/features/sync/data/sync_preferences_store.dart';
 import 'package:ink_notes/features/sync/domain/notebook_manifest.dart';
 import 'package:ink_notes/features/sync/domain/notebook_tombstone.dart';
+import 'package:ink_notes/features/sync/domain/sync_blob_paths.dart';
 import 'package:ink_notes/features/sync/domain/sync_remote_provider.dart';
 import 'package:ink_notes/features/sync/presentation/widgets/sync_settings_dialog.dart';
 import 'package:ink_notes/features/sync/state/sync_providers.dart';
@@ -483,11 +484,17 @@ void main() {
       expect(firstSync.deletedNotebooks, 0);
 
       final remoteManifestPath = PageStorageService.relativeManifestPath(nb.id);
-      final remoteInkPath = PageStorageService.relativeInkPath(
-        nb.id,
-        pages.first.id,
+      final remoteManifestBytes = await provider.downloadFile(
+        remoteManifestPath,
       );
-      expect(await provider.downloadFile(remoteManifestPath), isNotNull);
+      expect(remoteManifestBytes, isNotNull);
+      final remoteManifest = NotebookManifest.decodeJson(
+        utf8.decode(remoteManifestBytes!),
+      );
+      final remoteInkPath = SyncBlobPaths.resolveRemoteInkPath(
+        nb.id,
+        remoteManifest.pages.singleWhere((e) => e.id == pages.first.id),
+      );
       expect(await provider.downloadFile(remoteInkPath), isNotNull);
 
       // 2. Permanently delete notebook on Device A (records persistent tombstone).

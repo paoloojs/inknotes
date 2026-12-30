@@ -3,153 +3,18 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../shared/platform/app_directories.dart';
 import '../../library/data/library_repository.dart';
 import '../../library/data/page_storage_service.dart';
 import '../../library/domain/notebook.dart';
+import 'manifest_page_entry.dart';
 import 'notebook_tombstone.dart';
+import 'sync_blob_paths.dart';
 
+export 'manifest_page_entry.dart' show ManifestPageEntry, computeSha256Hex;
 export 'notebook_tombstone.dart' show HlcTimestamp;
-
-/// Computes the lowercase hexadecimal SHA-256 digest of [bytes].
-String computeSha256Hex(List<int> bytes) => sha256.convert(bytes).toString();
-
-/// Manifest snapshot of a single page inside a [NotebookManifest].
-final class ManifestPageEntry {
-  const ManifestPageEntry({
-    required this.id,
-    required this.pageIndex,
-    required this.widthPt,
-    required this.heightPt,
-    required this.templateType,
-    required this.backgroundType,
-    this.pdfPageNumber,
-    this.inkSha256,
-    this.sidecarSha256,
-    required this.updatedAt,
-    this.isConflictCopy = false,
-  });
-
-  final String id;
-  final int pageIndex;
-  final double widthPt;
-  final double heightPt;
-  final String templateType;
-  final String backgroundType;
-  final int? pdfPageNumber;
-  final String? inkSha256;
-  final String? sidecarSha256;
-  final DateTime updatedAt;
-  final bool isConflictCopy;
-
-  /// Deterministic content hash combining ink, sidecar, style, geometry, and
-  /// PDF page binding (independent of [pageIndex]) for per-page content
-  /// change and conflict detection.
-  String get contentHash => computeSha256Hex(
-    utf8.encode(
-      '${inkSha256 ?? ''}|${sidecarSha256 ?? ''}|$templateType|$backgroundType|$widthPt|$heightPt|${pdfPageNumber ?? ''}',
-    ),
-  );
-
-  /// Deterministic entry hash combining [pageIndex] with ink, sidecar, style,
-  /// geometry, and PDF page binding so page reorders are detected cleanly
-  /// during manifest comparison and 3-way merge.
-  String get combinedHash => computeSha256Hex(
-    utf8.encode(
-      '$pageIndex|${inkSha256 ?? ''}|${sidecarSha256 ?? ''}|$templateType|$backgroundType|$widthPt|$heightPt|${pdfPageNumber ?? ''}',
-    ),
-  );
-
-  ManifestPageEntry copyWith({
-    String? id,
-    int? pageIndex,
-    double? widthPt,
-    double? heightPt,
-    String? templateType,
-    String? backgroundType,
-    int? pdfPageNumber,
-    bool clearPdfPageNumber = false,
-    String? inkSha256,
-    bool clearInkSha256 = false,
-    String? sidecarSha256,
-    bool clearSidecarSha256 = false,
-    DateTime? updatedAt,
-    bool? isConflictCopy,
-  }) => ManifestPageEntry(
-    id: id ?? this.id,
-    pageIndex: pageIndex ?? this.pageIndex,
-    widthPt: widthPt ?? this.widthPt,
-    heightPt: heightPt ?? this.heightPt,
-    templateType: templateType ?? this.templateType,
-    backgroundType: backgroundType ?? this.backgroundType,
-    pdfPageNumber: clearPdfPageNumber
-        ? null
-        : (pdfPageNumber ?? this.pdfPageNumber),
-    inkSha256: clearInkSha256 ? null : (inkSha256 ?? this.inkSha256),
-    sidecarSha256: clearSidecarSha256
-        ? null
-        : (sidecarSha256 ?? this.sidecarSha256),
-    updatedAt: updatedAt ?? this.updatedAt,
-    isConflictCopy: isConflictCopy ?? this.isConflictCopy,
-  );
-
-  Map<String, Object?> toJson() => <String, Object?>{
-    'id': id,
-    'pageIndex': pageIndex,
-    'widthPt': widthPt,
-    'heightPt': heightPt,
-    'templateType': templateType,
-    'backgroundType': backgroundType,
-    if (pdfPageNumber != null) 'pdfPageNumber': pdfPageNumber,
-    if (inkSha256 != null) 'inkSha256': inkSha256,
-    if (sidecarSha256 != null) 'sidecarSha256': sidecarSha256,
-    'updatedAt': updatedAt.toUtc().toIso8601String(),
-    if (isConflictCopy) 'isConflictCopy': true,
-  };
-
-  factory ManifestPageEntry.fromJson(Map<String, Object?> json) {
-    final rawId = json['id'];
-    if (rawId is! String || rawId.trim().isEmpty) {
-      throw const FormatException('ManifestPageEntry missing valid "id".');
-    }
-    final normalizedId = AppDirectories.normalizeRelativePath(rawId.trim());
-    if (normalizedId.isEmpty ||
-        normalizedId.contains('/') ||
-        rawId.contains('/') ||
-        rawId.contains(r'\') ||
-        normalizedId.toLowerCase().contains('.sqlite')) {
-      throw FormatException('Invalid ManifestPageEntry id: "$rawId"');
-    }
-
-    final pageIndex = (json['pageIndex'] as num?)?.toInt() ?? 0;
-    final rawWidth = (json['widthPt'] as num?)?.toDouble() ?? 595.0;
-    final rawHeight = (json['heightPt'] as num?)?.toDouble() ?? 842.0;
-    final widthPt = rawWidth.isFinite && rawWidth > 0 ? rawWidth : 595.0;
-    final heightPt = rawHeight.isFinite && rawHeight > 0 ? rawHeight : 842.0;
-
-    final rawInk = json['inkSha256'] as String?;
-    final rawSidecar = json['sidecarSha256'] as String?;
-
-    return ManifestPageEntry(
-      id: normalizedId,
-      pageIndex: pageIndex < 0 ? 0 : pageIndex,
-      widthPt: widthPt,
-      heightPt: heightPt,
-      templateType: (json['templateType'] as String?) ?? 'dotted',
-      backgroundType: (json['backgroundType'] as String?) ?? 'white',
-      pdfPageNumber: (json['pdfPageNumber'] as num?)?.toInt(),
-      inkSha256: (rawInk != null && rawInk.isNotEmpty) ? rawInk : null,
-      sidecarSha256: (rawSidecar != null && rawSidecar.isNotEmpty)
-          ? rawSidecar
-          : null,
-      updatedAt: _parseIsoDateTime(json['updatedAt']),
-      isConflictCopy: (json['isConflictCopy'] as bool?) ?? false,
-    );
-  }
-}
 
 /// Self-contained per-notebook manifest (`notebooks/<id>/manifest.json`) used
 /// for offline-first 3-way sync without ever syncing `library.sqlite`.
@@ -476,7 +341,24 @@ final class NotebookManifest {
     if (rawPages is List<Object?>) {
       for (final item in rawPages) {
         if (item is Map<String, Object?>) {
-          pages.add(ManifestPageEntry.fromJson(item));
+          final entry = ManifestPageEntry.fromJson(item);
+          if (entry.inkBlobPath != null) {
+            SyncBlobPaths.validatePageBlobPath(
+              entry.inkBlobPath!,
+              notebookId: normalizedId,
+              pageId: entry.id,
+              expectedSuffix: '.ink',
+            );
+          }
+          if (entry.sidecarBlobPath != null) {
+            SyncBlobPaths.validatePageBlobPath(
+              entry.sidecarBlobPath!,
+              notebookId: normalizedId,
+              pageId: entry.id,
+              expectedSuffix: '.json',
+            );
+          }
+          pages.add(entry);
         }
       }
     }
