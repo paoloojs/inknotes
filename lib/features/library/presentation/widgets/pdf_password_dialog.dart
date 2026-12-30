@@ -86,6 +86,10 @@ class _PdfPasswordDialogState extends State<PdfPasswordDialog> {
               controller: _controller,
               autofocus: true,
               obscureText: _obscureText,
+              autocorrect: false,
+              enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
+              keyboardType: TextInputType.visiblePassword,
               textInputAction: TextInputAction.done,
               onChanged: (_) {
                 setState(() {

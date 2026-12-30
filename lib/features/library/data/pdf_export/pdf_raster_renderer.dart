@@ -66,14 +66,12 @@ abstract final class PdfRasterRenderer {
     final idx = pageNumber - 1;
     if (idx < 0 || idx >= pdfDoc.pages.length) return null;
     final pdfPage = pdfDoc.pages[idx];
-    final targetW = (widthPt * 2.0).round().clamp(1, 2400);
-    final targetH = (heightPt * 2.0).round().clamp(1, 3400);
-
+    final (w, h) = computePdfBackdropPngDimensions(widthPt, heightPt);
     final rendered = await pdfPage.render(
-      width: targetW,
-      height: targetH,
-      fullWidth: targetW.toDouble(),
-      fullHeight: targetH.toDouble(),
+      width: w,
+      height: h,
+      fullWidth: w.toDouble(),
+      fullHeight: h.toDouble(),
       backgroundColor: 0xFFFFFFFF,
     );
     if (rendered == null) return null;

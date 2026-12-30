@@ -10,7 +10,7 @@ import '../../../../core/ink_engine/ink_engine.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../rendering/geometry_tool_painter.dart';
 import '../../state/tools/geometry_tool_controller.dart';
-import 'geometry_tool_popover.dart';
+import 'geometry_tool_mini_bar.dart';
 
 /// Interactive page-space overlay for InkNotes' virtual geometry tools
 /// (Ruler, 45° Set Square, 30°/60° Set Square, Protractor).
@@ -27,6 +27,7 @@ class GeometryToolOverlay extends StatefulWidget {
     required this.pageHeight,
     required this.isDarkBackground,
     this.interactive = true,
+    this.unbounded = false,
     this.zoomListenable,
     this.onClaimPointer,
   });
@@ -36,6 +37,7 @@ class GeometryToolOverlay extends StatefulWidget {
   final double pageHeight;
   final bool isDarkBackground;
   final bool interactive;
+  final bool unbounded;
   final ValueListenable<double>? zoomListenable;
   final ValueChanged<int>? onClaimPointer;
 
@@ -107,6 +109,12 @@ class _GeometryToolOverlayState extends State<GeometryToolOverlay> {
         localPos = Vec2(0.0, -state.radiusPt - stemOffset);
     }
     final pagePt = RulerEngine.localToPage(localPos, state);
+    if (widget.unbounded) {
+      return Offset(
+        pagePt.x.isFinite ? pagePt.x : state.center.x,
+        pagePt.y.isFinite ? pagePt.y : state.center.y,
+      );
+    }
     const margin = 14.0;
     return Offset(
       pagePt.x
@@ -137,16 +145,22 @@ class _GeometryToolOverlayState extends State<GeometryToolOverlay> {
       maxY = state.center.y;
     }
 
+    final belowTop = maxY + 12.0;
+    final aboveTop = minY - _miniBarHeight - 12.0;
+    final handleIsBelow = rotateHandlePos.dy > maxY - 4.0;
+
+    if (widget.unbounded) {
+      final left = (minX + maxX) * 0.5 - _miniBarWidth * 0.5;
+      final top = handleIsBelow ? aboveTop : belowTop;
+      return Offset(left.isFinite ? left : 0.0, top.isFinite ? top : 0.0);
+    }
+
     final maxLeft = math.max(4.0, widget.pageWidth - _miniBarWidth - 4.0);
     final maxTop = math.max(4.0, widget.pageHeight - _miniBarHeight - 4.0);
 
     final left = ((minX + maxX) * 0.5 - _miniBarWidth * 0.5)
         .clamp(4.0, maxLeft)
         .toDouble();
-
-    final belowTop = maxY + 12.0;
-    final aboveTop = minY - _miniBarHeight - 12.0;
-    final handleIsBelow = rotateHandlePos.dy > maxY - 4.0;
 
     final double top;
     if (handleIsBelow) {
@@ -174,6 +188,8 @@ class _GeometryToolOverlayState extends State<GeometryToolOverlay> {
               controller: widget.controller,
               isDarkBackground: widget.isDarkBackground,
               readZoom: () => _currentZoom,
+              zoomListenable: widget.zoomListenable,
+              unbounded: widget.unbounded,
               formatCm: formatCm,
               formatDeg: formatDeg,
             ),
@@ -182,28 +198,40 @@ class _GeometryToolOverlayState extends State<GeometryToolOverlay> {
       ),
     );
 
+    final content = ValueListenableBuilder<GeometryToolState>(
+      valueListenable: widget.controller.stateListenable,
+      child: visualLayer,
+      builder: (context, state, cachedVisualLayer) {
+        final children = <Widget>[
+          cachedVisualLayer!,
+          Positioned.fill(
+            child: IgnorePointer(
+              ignoring: !widget.interactive,
+              child: _buildInteractiveControls(context, state, l10n),
+            ),
+          ),
+        ];
+        return widget.unbounded
+            ? _UnboundedGeometryStack(
+                clipBehavior: Clip.none,
+                children: children,
+              )
+            : Stack(clipBehavior: Clip.none, children: children);
+      },
+    );
+
+    if (widget.unbounded) {
+      return _UnboundedGeometryProxy(
+        key: const Key('geometry_tool_overlay'),
+        child: content,
+      );
+    }
+
     return SizedBox(
       key: const Key('geometry_tool_overlay'),
       width: widget.pageWidth,
       height: widget.pageHeight,
-      child: ValueListenableBuilder<GeometryToolState>(
-        valueListenable: widget.controller.stateListenable,
-        child: visualLayer,
-        builder: (context, state, cachedVisualLayer) {
-          return Stack(
-            clipBehavior: Clip.none,
-            children: [
-              cachedVisualLayer!,
-              Positioned.fill(
-                child: IgnorePointer(
-                  ignoring: !widget.interactive,
-                  child: _buildInteractiveControls(context, state, l10n),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+      child: content,
     );
   }
 
@@ -221,77 +249,75 @@ class _GeometryToolOverlayState extends State<GeometryToolOverlay> {
       final handleBorder = (1.8 / safeZoom).clamp(1.0, 3.2);
       final miniBarPos = _miniBarOrigin(state, handleCenter);
 
-      return Stack(
-        clipBehavior: Clip.none,
-        children: [
-          // 1. Exact interior body hit-region (inset by 5 pt so outer snap
-          // edges pass pointer events straight through to the ink canvas).
-          Positioned.fill(
-            child: _GeometryBodyHitRegion(
-              state: state,
-              insetPt: _bodyHitInsetPt,
-              child: Listener(
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.grab,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onPanUpdate: (details) => widget.controller.translateBy(
-                      Vec2(details.delta.dx, details.delta.dy),
-                    ),
-                    child: const SizedBox.expand(),
+      final handleChildren = <Widget>[
+        // 1. Exact interior body hit-region (inset by 5 pt so outer snap
+        // edges pass pointer events straight through to the ink canvas).
+        Positioned.fill(
+          child: _GeometryBodyHitRegion(
+            state: state,
+            insetPt: _bodyHitInsetPt,
+            unbounded: widget.unbounded,
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onPanUpdate: (details) => widget.controller.translateBy(
+                    Vec2(details.delta.dx, details.delta.dy),
                   ),
+                  child: const SizedBox.expand(),
                 ),
               ),
             ),
           ),
+        ),
 
-          // 2. Dedicated zoom-invariant rotation handle.
-          Positioned(
-            left: handleCenter.dx - handleHit * 0.5,
-            top: handleCenter.dy - handleHit * 0.5,
-            width: handleHit,
-            height: handleHit,
-            child: Listener(
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
-              child: Tooltip(
-                message:
-                    l10n?.geometryToolRotateHandleTooltip ??
-                    'Drag to rotate (snaps to 0°/45°/90°)',
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.grab,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onPanStart: _onRotateStart,
-                    onPanUpdate: _onRotateUpdate,
-                    onPanEnd: (_) => _onRotateEnd(),
-                    onPanCancel: _onRotateEnd,
-                    child: Center(
-                      child: Container(
-                        key: const Key('geometry_rotate_handle'),
-                        width: handleVisual,
-                        height: handleVisual,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white,
-                            width: handleBorder,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.28),
-                              blurRadius: (5.0 / safeZoom).clamp(2.0, 9.0),
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          Icons.rotate_right_rounded,
-                          size: (handleVisual * 0.62).clamp(10.0, 22.0),
+        // 2. Dedicated zoom-invariant rotation handle.
+        Positioned(
+          left: handleCenter.dx - handleHit * 0.5,
+          top: handleCenter.dy - handleHit * 0.5,
+          width: handleHit,
+          height: handleHit,
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+            child: Tooltip(
+              message:
+                  l10n?.geometryToolRotateHandleTooltip ??
+                  'Drag to rotate (snaps to 0°/45°/90°)',
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onPanStart: _onRotateStart,
+                  onPanUpdate: _onRotateUpdate,
+                  onPanEnd: (_) => _onRotateEnd(),
+                  onPanCancel: _onRotateEnd,
+                  child: Center(
+                    child: Container(
+                      key: const Key('geometry_rotate_handle'),
+                      width: handleVisual,
+                      height: handleVisual,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2563EB),
+                        shape: BoxShape.circle,
+                        border: Border.all(
                           color: Colors.white,
+                          width: handleBorder,
                         ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.28),
+                            blurRadius: (5.0 / safeZoom).clamp(2.0, 9.0),
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        Icons.rotate_right_rounded,
+                        size: (handleVisual * 0.62).clamp(10.0, 22.0),
+                        color: Colors.white,
                       ),
                     ),
                   ),
@@ -299,27 +325,34 @@ class _GeometryToolOverlayState extends State<GeometryToolOverlay> {
               ),
             ),
           ),
+        ),
 
-          // 3. Compact floating mini-bar (type switcher, +45°, +90°, Hide).
-          Positioned(
-            left: miniBarPos.dx,
-            top: miniBarPos.dy,
-            child: Listener(
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
-              child: _GeometryMiniBar(
-                activeType: state.type,
-                l10n: l10n,
-                onSelectType: (type) =>
-                    widget.controller.selectType(type, show: true),
-                onRotate45: () => widget.controller.rotateByDegrees(45.0),
-                onRotate90: () => widget.controller.rotateByDegrees(90.0),
-                onHide: () => widget.controller.setVisible(false),
-              ),
+        // 3. Compact floating mini-bar (type switcher, +45°, +90°, Hide).
+        Positioned(
+          left: miniBarPos.dx,
+          top: miniBarPos.dy,
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (e) => widget.onClaimPointer?.call(e.pointer),
+            child: GeometryToolMiniBar(
+              activeType: state.type,
+              l10n: l10n,
+              onSelectType: (type) =>
+                  widget.controller.selectType(type, show: true),
+              onRotate45: () => widget.controller.rotateByDegrees(45.0),
+              onRotate90: () => widget.controller.rotateByDegrees(90.0),
+              onHide: () => widget.controller.setVisible(false),
             ),
           ),
-        ],
-      );
+        ),
+      ];
+
+      return widget.unbounded
+          ? _UnboundedGeometryStack(
+              clipBehavior: Clip.none,
+              children: handleChildren,
+            )
+          : Stack(clipBehavior: Clip.none, children: handleChildren);
     }
 
     if (zoomListenable == null) {
@@ -332,194 +365,6 @@ class _GeometryToolOverlayState extends State<GeometryToolOverlay> {
   }
 }
 
-class _GeometryMiniBar extends StatelessWidget {
-  const _GeometryMiniBar({
-    required this.activeType,
-    required this.l10n,
-    required this.onSelectType,
-    required this.onRotate45,
-    required this.onRotate90,
-    required this.onHide,
-  });
-
-  final GeometryToolType activeType;
-  final AppLocalizations? l10n;
-  final ValueChanged<GeometryToolType> onSelectType;
-  final VoidCallback onRotate45;
-  final VoidCallback onRotate90;
-  final VoidCallback onHide;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFF161C27).withValues(alpha: 0.96),
-      elevation: 8,
-      shadowColor: Colors.black.withValues(alpha: 0.40),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: Color(0xFF2B3548)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _MiniTypeButton(
-              key: const Key('geometry_type_ruler'),
-              type: GeometryToolType.ruler,
-              tooltip: l10n?.geometryToolRuler ?? 'Ruler',
-              selected: activeType == GeometryToolType.ruler,
-              onTap: () => onSelectType(GeometryToolType.ruler),
-            ),
-            _MiniTypeButton(
-              key: const Key('geometry_type_setSquare45'),
-              type: GeometryToolType.setSquare45,
-              tooltip: l10n?.geometryToolSetSquare45 ?? '45° Square',
-              selected: activeType == GeometryToolType.setSquare45,
-              onTap: () => onSelectType(GeometryToolType.setSquare45),
-            ),
-            _MiniTypeButton(
-              key: const Key('geometry_type_setSquare3060'),
-              type: GeometryToolType.setSquare3060,
-              tooltip: l10n?.geometryToolSetSquare3060 ?? '30°/60° Square',
-              selected: activeType == GeometryToolType.setSquare3060,
-              onTap: () => onSelectType(GeometryToolType.setSquare3060),
-            ),
-            _MiniTypeButton(
-              key: const Key('geometry_type_protractor'),
-              type: GeometryToolType.protractor,
-              tooltip: l10n?.geometryToolProtractor ?? 'Protractor',
-              selected: activeType == GeometryToolType.protractor,
-              onTap: () => onSelectType(GeometryToolType.protractor),
-            ),
-            Container(
-              width: 1,
-              height: 16,
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              color: const Color(0xFF334155),
-            ),
-            _MiniTextButton(
-              key: const Key('geometry_rotate_45_button'),
-              label: l10n?.geometryToolRotate45 ?? '+45°',
-              tooltip: l10n?.geometryToolRotate45Tooltip ?? 'Rotate +45°',
-              onTap: onRotate45,
-            ),
-            const SizedBox(width: 2),
-            _MiniTextButton(
-              key: const Key('geometry_rotate_90_button'),
-              label: l10n?.geometryToolRotate90 ?? '+90°',
-              tooltip: l10n?.geometryToolRotate90Tooltip ?? 'Rotate +90°',
-              onTap: onRotate90,
-            ),
-            Container(
-              width: 1,
-              height: 16,
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              color: const Color(0xFF334155),
-            ),
-            Tooltip(
-              message:
-                  l10n?.geometryToolHideTooltip ?? 'Hide geometry tool (R)',
-              child: InkWell(
-                key: const Key('geometry_close_button'),
-                onTap: onHide,
-                borderRadius: BorderRadius.circular(6),
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: 15,
-                    color: Color(0xFFFCA5A5),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MiniTypeButton extends StatelessWidget {
-  const _MiniTypeButton({
-    super.key,
-    required this.type,
-    required this.tooltip,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final GeometryToolType type;
-  final String tooltip;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: Container(
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            color: selected
-                ? const Color(0xFF2563EB).withValues(alpha: 0.38)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-            border: selected
-                ? Border.all(color: const Color(0xFF60A5FA), width: 1.0)
-                : null,
-          ),
-          child: GeometryToolGlyph(
-            type: type,
-            size: 15,
-            color: selected ? Colors.white : const Color(0xFFCBD5E1),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MiniTextButton extends StatelessWidget {
-  const _MiniTextButton({
-    super.key,
-    required this.label,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final String label;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFFE2E8F0),
-              fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Custom hit-test proxy that only accepts pointer hits strictly inside
 /// [RulerEngine.hitTestBody] shrunk inward by [insetPt], allowing edge-band
 /// strokes to pass cleanly through to the drawing canvas beneath.
@@ -527,15 +372,21 @@ class _GeometryBodyHitRegion extends SingleChildRenderObjectWidget {
   const _GeometryBodyHitRegion({
     required this.state,
     required this.insetPt,
+    this.unbounded = false,
     required super.child,
   });
 
   final GeometryToolState state;
   final double insetPt;
+  final bool unbounded;
 
   @override
   _RenderGeometryBodyHitRegion createRenderObject(BuildContext context) =>
-      _RenderGeometryBodyHitRegion(state: state, insetPt: insetPt);
+      _RenderGeometryBodyHitRegion(
+        state: state,
+        insetPt: insetPt,
+        unbounded: unbounded,
+      );
 
   @override
   void updateRenderObject(
@@ -544,19 +395,25 @@ class _GeometryBodyHitRegion extends SingleChildRenderObjectWidget {
   ) {
     renderObject
       ..state = state
-      ..insetPt = insetPt;
+      ..insetPt = insetPt
+      ..unbounded = unbounded;
   }
 }
 
 class _RenderGeometryBodyHitRegion extends RenderProxyBox {
-  _RenderGeometryBodyHitRegion({required this.state, required this.insetPt});
+  _RenderGeometryBodyHitRegion({
+    required this.state,
+    required this.insetPt,
+    required this.unbounded,
+  });
 
   GeometryToolState state;
   double insetPt;
+  bool unbounded;
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    if (!size.contains(position)) return false;
+    if (!unbounded && !size.contains(position)) return false;
     if (!RulerEngine.hitTestBody(
       Vec2(position.dx, position.dy),
       state,
@@ -564,6 +421,54 @@ class _RenderGeometryBodyHitRegion extends RenderProxyBox {
     )) {
       return false;
     }
+    if (unbounded) {
+      if (hitTestChildren(result, position: position)) {
+        result.add(BoxHitTestEntry(this, position));
+        return true;
+      }
+      result.add(BoxHitTestEntry(this, position));
+      return true;
+    }
     return super.hitTest(result, position: position);
   }
+}
+
+class _UnboundedGeometryProxy extends SingleChildRenderObjectWidget {
+  const _UnboundedGeometryProxy({super.key, required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderUnboundedGeometryProxy();
+}
+
+class _RenderUnboundedGeometryProxy extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      hitTestChildren(result, position: position);
+}
+
+class _UnboundedGeometryStack extends Stack {
+  const _UnboundedGeometryStack({super.clipBehavior, super.children});
+
+  @override
+  RenderStack createRenderObject(BuildContext context) =>
+      _RenderUnboundedGeometryStack(
+        alignment: alignment,
+        textDirection: textDirection ?? Directionality.maybeOf(context),
+        fit: fit,
+        clipBehavior: clipBehavior,
+      );
+}
+
+class _RenderUnboundedGeometryStack extends RenderStack {
+  _RenderUnboundedGeometryStack({
+    super.alignment,
+    super.textDirection,
+    super.fit,
+    super.clipBehavior,
+  });
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      hitTestChildren(result, position: position);
 }

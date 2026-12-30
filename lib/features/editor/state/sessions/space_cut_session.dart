@@ -23,12 +23,16 @@ final class SpaceCutSession implements GestureSession {
     required this.previewNotifier,
     required this.activeNotifier,
   }) {
-    final cutY = startPos.y.clamp(0.0, host.document.pageHeight);
+    final rawCutY = startPos.y.isFinite ? startPos.y : 0.0;
+    final cutY = host.isWhiteboard
+        ? rawCutY
+        : rawCutY.clamp(0.0, host.document.pageHeight).toDouble();
     final plan = SpaceCutEngine.computePlan(
       cutY: cutY,
       rawDeltaY: 0.0,
       strokes: host.document.strokes,
       objects: host.pageObjects.currentPageObjects,
+      unbounded: host.isWhiteboard,
     );
     _cutY = cutY;
     _minAllowedDeltaY = plan.minAllowedDeltaY;

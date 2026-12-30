@@ -18,6 +18,8 @@ import 'stroke_cache_policy.dart';
 /// Layer 2a + Layer 2b painting on the same frame never double-schedule timers.
 final class StrokeBakeScheduler {
   int _generation = 0;
+  int _nextBakeToken = 0;
+  int? _activeBakeToken;
 
   // Single in-flight bake serialization state.
   bool _isBaking = false;
@@ -34,6 +36,7 @@ final class StrokeBakeScheduler {
   StrokeRenderDescriptor? _pendingMutationDescriptor;
 
   int get generation => _generation;
+  int? get activeBakeToken => _activeBakeToken;
   bool get isBaking => _isBaking;
   int get inFlightBakeCount => _isBaking ? 1 : 0;
   int get bakingPixelWidth => _bakingPixelWidth;
@@ -89,9 +92,21 @@ final class StrokeBakeScheduler {
     );
   }
 
-  /// Marks the single in-flight bake slot active with [request] metadata.
-  void beginBake(StrokeBakeRequest request, {required int revision}) {
+  /// Acquires the single in-flight bake slot and returns a monotonic token
+  /// identifying this execution so stale completions cannot release a newer
+  /// slot.
+  int acquireBakeSlot() {
+    final token = ++_nextBakeToken;
     _isBaking = true;
+    _activeBakeToken = token;
+    return token;
+  }
+
+  /// Records [request] metadata for the currently active in-flight bake.
+  void beginBake(StrokeBakeRequest request, {required int revision}) {
+    if (!_isBaking) {
+      acquireBakeSlot();
+    }
     _bakingDescriptor = StrokeRenderDescriptor(
       document: request.document,
       revision: revision,
@@ -118,34 +133,41 @@ final class StrokeBakeScheduler {
     unawaited(runRequest(request));
   }
 
-  /// Records [future] as the active in-flight bake future when this bake is
-  /// still active (without clobbering a chained follow-up bake started on an
-  /// early synchronous bailout).
+  /// Records [future] as the active in-flight bake future when [token] still
+  /// owns the active slot (without clobbering a chained follow-up bake started
+  /// on an early synchronous bailout).
   Future<CachedRasterImages?> trackActiveBake(
-    Future<CachedRasterImages?> future,
-  ) {
-    if (_isBaking && _activeBakeFuture == null) {
+    Future<CachedRasterImages?> future, {
+    required int token,
+  }) {
+    if (_isBaking && _activeBakeToken == token) {
       _activeBakeFuture = future;
     }
     return future;
   }
 
-  /// Awaits the currently active bake if one is in flight.
+  /// Awaits the currently active bake (and any chained follow-up) if in flight.
   Future<void> awaitActiveBake() async {
-    final active = _activeBakeFuture;
-    if (_isBaking && active != null) {
+    while (_isBaking && _activeBakeFuture != null) {
+      final active = _activeBakeFuture;
+      if (active == null) break;
       await active;
     }
   }
 
-  /// Releases the active bake slot and starts any queued latest-generation
-  /// [StrokeBakeRequest] if not disposed.
+  /// Releases the active bake slot owned by [token] and starts any queued
+  /// latest-generation [StrokeBakeRequest] if not disposed. Completions whose
+  /// [token] no longer matches `_activeBakeToken` are ignored.
   void finishBakeSlot({
+    required int token,
     required bool isDisposed,
     required Future<CachedRasterImages?> Function(StrokeBakeRequest) runRequest,
   }) {
-    clearBakingMetadata();
+    if (_activeBakeToken != token) return;
+    _isBaking = false;
+    _activeBakeToken = null;
     _activeBakeFuture = null;
+    clearBakingMetadata();
     if (isDisposed) {
       _pendingBakeRequest = null;
       return;
@@ -231,16 +253,17 @@ final class StrokeBakeScheduler {
     _pendingBakeRequest = null;
   }
 
-  /// Clears metadata describing the currently running bake.
+  /// Clears descriptor/dimension metadata for the currently running bake
+  /// without releasing the 1-slot `_isBaking` lock while `toImage` is in flight.
   void clearBakingMetadata() {
-    _isBaking = false;
     _bakingDescriptor = null;
     _bakingPixelWidth = 0;
     _bakingPixelHeight = 0;
   }
 
   /// Invalidates the current epoch, cancels all timers, drops queued requests,
-  /// and clears in-flight metadata.
+  /// and clears stale bake metadata while preserving `_isBaking` serialization
+  /// for any in-flight GPU `toImage` call.
   void invalidate() {
     _generation++;
     cancelAllTimers();

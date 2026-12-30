@@ -39,12 +39,14 @@ class ZoomboxPageContentStack extends StatelessWidget {
     required this.zoomNotifier,
     required this.devicePixelRatio,
     required this.resolveImageFile,
+    this.pdfZoomNotifier,
     this.hiddenObjectIds = const <String>{},
   });
 
   final EditorPageSession page;
   final PdfReadingFilter pdfReadingFilter;
   final ValueNotifier<double> zoomNotifier;
+  final ValueNotifier<double>? pdfZoomNotifier;
   final double devicePixelRatio;
   final Future<File?> Function(ImagePageObject img) resolveImageFile;
   final Set<String> hiddenObjectIds;
@@ -69,7 +71,7 @@ class ZoomboxPageContentStack extends StatelessWidget {
                 pageNumber: page.pdfPageNumber!,
                 pageWidth: page.width,
                 pageHeight: page.height,
-                zoomNotifier: zoomNotifier,
+                zoomNotifier: pdfZoomNotifier ?? zoomNotifier,
                 readingFilter: pdfReadingFilter,
               ),
             ),
@@ -99,7 +101,7 @@ class ZoomboxPageContentStack extends StatelessWidget {
                 layer: CommittedInkLayer.highlightersOnly,
                 zoomListenable: zoomNotifier,
                 devicePixelRatio: devicePixelRatio,
-                useRasterCache: true,
+                useRasterCache: false,
               ),
             ),
           ),
@@ -123,7 +125,7 @@ class ZoomboxPageContentStack extends StatelessWidget {
                 layer: CommittedInkLayer.pensOnly,
                 zoomListenable: zoomNotifier,
                 devicePixelRatio: devicePixelRatio,
-                useRasterCache: true,
+                useRasterCache: false,
               ),
             ),
           ),

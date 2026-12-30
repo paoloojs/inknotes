@@ -144,25 +144,24 @@ abstract final class ScribbleDetector {
   ) {
     final padSq = pad * pad;
 
-    // 1. Direct intersection or proximity to any border/arrow segment.
+    // 1. Direct intersection or proximity to any border/arrow segment
+    //    (including collinear and parallel lines/arrows within pad).
     if (shape.segments.isNotEmpty) {
       for (var i = 0; i < scribblePts.length - 1; i++) {
         final a1 = scribblePts[i];
         final a2 = scribblePts[i + 1];
         for (final (b1, b2) in shape.segments) {
-          if (_segmentsIntersect(a1, a2, b1, b2)) return true;
-          if (GeometryUtils.pointToSegmentDistanceSquared(a1, b1, b2) <=
-                  padSq ||
-              GeometryUtils.pointToSegmentDistanceSquared(a2, b1, b2) <=
-                  padSq) {
+          if (GeometryUtils.segmentToSegmentDistanceSquared(a1, a2, b1, b2) <=
+              padSq) {
             return true;
           }
         }
       }
     }
 
-    // 2. Closed shapes (ellipse / circle / square / triangle / diamond):
-    //    scribbling across the interior also erases the shape cleanly.
+    // 2. Closed shapes (ellipse / circle / square / triangle / diamond /
+    //    rotated polygon): scribbling across the true interior erases cleanly
+    //    without false positives in empty AABB corners.
     if (shape.isEllipse) {
       final cx = shape.bounds.center.x;
       final cy = shape.bounds.center.y;
@@ -178,31 +177,21 @@ abstract final class ScribbleDetector {
         }
       }
     } else if (shape.isClosedArea) {
+      final polygon = shape.segments.length >= 3
+          ? <Vec2>[for (final (v0, _) in shape.segments) v0]
+          : null;
       var insideCount = 0;
       for (final p in scribblePts) {
-        if (shape.bounds.contains(p)) {
+        final inside = polygon != null
+            ? GeometryUtils.pointInPolygon(p, polygon)
+            : shape.bounds.contains(p);
+        if (inside) {
           insideCount++;
           if (insideCount >= 2) return true;
         }
       }
     }
 
-    return false;
-  }
-
-  static bool _segmentsIntersect(Vec2 p1, Vec2 p2, Vec2 p3, Vec2 p4) {
-    double cross(Vec2 o, Vec2 a, Vec2 b) =>
-        (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-
-    final d1 = cross(p3, p4, p1);
-    final d2 = cross(p3, p4, p2);
-    final d3 = cross(p1, p2, p3);
-    final d4 = cross(p1, p2, p4);
-
-    if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
-        ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
-      return true;
-    }
     return false;
   }
 
@@ -451,7 +440,7 @@ abstract final class ScribbleDetector {
   }
 
   static Vec2? _segmentIntersectionPoint(Vec2 p1, Vec2 p2, Vec2 p3, Vec2 p4) {
-    if (!_segmentsIntersect(p1, p2, p3, p4)) return null;
+    if (!GeometryUtils.segmentsIntersect(p1, p2, p3, p4)) return null;
     final dx1 = p2.x - p1.x;
     final dy1 = p2.y - p1.y;
     final dx2 = p4.x - p3.x;

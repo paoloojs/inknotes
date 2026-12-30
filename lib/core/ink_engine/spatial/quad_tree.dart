@@ -162,6 +162,34 @@ final class QuadTreeSpatialIndex implements SpatialIndex {
     return false;
   }
 
+  /// Total node count in the tree (diagnostic helper for spatial compactness
+  /// verification).
+  int get nodeCount => _countNodes(_root);
+
+  int _countNodes(_QuadNode node) {
+    var count = 1;
+    final children = node.children;
+    if (children != null) {
+      for (final c in children) {
+        count += _countNodes(c);
+      }
+    }
+    return count;
+  }
+
+  _QuadNode? _singleOverlappingChild(_QuadNode node, Rect2D bounds) {
+    final children = node.children;
+    if (children == null) return null;
+    _QuadNode? match;
+    for (final child in children) {
+      if (child.bounds.overlaps(bounds)) {
+        if (match != null) return null; // Spans >= 2 quadrants: keep in parent.
+        match = child;
+      }
+    }
+    return match;
+  }
+
   void _insertIntoNode(_QuadNode node, Stroke stroke) {
     if (!node.bounds.overlaps(stroke.bounds)) return;
 
@@ -173,10 +201,11 @@ final class QuadTreeSpatialIndex implements SpatialIndex {
       return;
     }
 
-    for (final child in node.children!) {
-      if (child.bounds.overlaps(stroke.bounds)) {
-        _insertIntoNode(child, stroke);
-      }
+    final singleChild = _singleOverlappingChild(node, stroke.bounds);
+    if (singleChild != null) {
+      _insertIntoNode(singleChild, stroke);
+    } else {
+      node.items.add(stroke);
     }
   }
 
@@ -199,21 +228,21 @@ final class QuadTreeSpatialIndex implements SpatialIndex {
     final existing = List<Stroke>.of(node.items);
     node.items.clear();
     for (final s in existing) {
-      for (final child in node.children!) {
-        if (child.bounds.overlaps(s.bounds)) {
-          _insertIntoNode(child, s);
-        }
+      final singleChild = _singleOverlappingChild(node, s.bounds);
+      if (singleChild != null) {
+        _insertIntoNode(singleChild, s);
+      } else {
+        node.items.add(s);
       }
     }
   }
 
   void _removeFromNode(_QuadNode node, String strokeId, Rect2D bounds) {
     if (!node.bounds.overlaps(bounds)) return;
-    if (node.children == null) {
-      node.items.removeWhere((s) => s.id == strokeId);
-      return;
-    }
-    for (final child in node.children!) {
+    node.items.removeWhere((s) => s.id == strokeId);
+    final children = node.children;
+    if (children == null) return;
+    for (final child in children) {
       _removeFromNode(child, strokeId, bounds);
     }
   }
@@ -225,15 +254,14 @@ final class QuadTreeSpatialIndex implements SpatialIndex {
     List<Stroke> out,
   ) {
     if (!node.bounds.overlaps(region)) return;
-    if (node.children == null) {
-      for (final s in node.items) {
-        if (s.bounds.overlaps(region) && seen.add(s.id)) {
-          out.add(s);
-        }
+    for (final s in node.items) {
+      if (s.bounds.overlaps(region) && seen.add(s.id)) {
+        out.add(s);
       }
-      return;
     }
-    for (final child in node.children!) {
+    final children = node.children;
+    if (children == null) return;
+    for (final child in children) {
       _queryNode(child, region, seen, out);
     }
   }

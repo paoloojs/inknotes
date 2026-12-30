@@ -5408,6 +5408,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Link tool (tap page to place or drag links)'**
   String get internalLinkTapPlaceTooltip;
+
+  /// Error detail shown when attempting to capture a Lasso screenshot of an empty or out-of-bounds region.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected region is empty.'**
+  String get lassoScreenshotEmptyRegionError;
 }
 
 class _AppLocalizationsDelegate

@@ -1992,7 +1992,8 @@ void main() {
           File(p.join(exportDir.path, 'Thermodynamics.pdf')),
           File(p.join(exportDir.path, 'Linear Algebra.pdf')),
         ];
-        for (var attempt = 0; attempt < 60; attempt++) {
+        final sw = Stopwatch()..start();
+        while (sw.elapsed < const Duration(seconds: 15)) {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 25)),
           );

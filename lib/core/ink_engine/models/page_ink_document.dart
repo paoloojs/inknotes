@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:collection';
+
 import '../history/ink_command_stack.dart';
 import '../models/geometry.dart';
 import '../models/stroke.dart';
@@ -45,14 +47,23 @@ final class PageInkDocument implements InkDocumentTarget {
   final InkCommandStack _history;
 
   final Map<String, Stroke> _strokesById = <String, Stroke>{};
-  List<Stroke> _orderedStrokes = const <Stroke>[];
+  final List<Stroke> _orderedBuffer = <Stroke>[];
+  late final UnmodifiableListView<Stroke> _orderedView =
+      UnmodifiableListView<Stroke>(_orderedBuffer);
+  bool _orderedDirty = false;
   int _nextZIndex = 0;
   int _revision = 0;
 
   int get revision => _revision;
-  bool get isEmpty => _orderedStrokes.isEmpty;
-  int get strokeCount => _orderedStrokes.length;
-  List<Stroke> get strokes => _orderedStrokes;
+  bool get isEmpty => _strokesById.isEmpty;
+  int get strokeCount => _strokesById.length;
+  List<Stroke> get strokes {
+    if (_orderedDirty) {
+      _rebuildOrderedBuffer();
+    }
+    return _orderedView;
+  }
+
   SpatialIndex get spatialIndex => _spatialIndex;
 
   bool get canUndo => _history.canUndo;
@@ -201,9 +212,40 @@ final class PageInkDocument implements InkDocumentTarget {
     );
   }
 
+  /// Atomically applies a live eraser step (removing [removedIds] and inserting
+  /// split [addedStrokes]) with a single spatial update, lazy sort mark, and
+  /// single [revision] bump. Returns the snapshots of removed strokes.
+  List<Stroke> applyTransientErase({
+    Iterable<String> removedIds = const <String>[],
+    Iterable<Stroke> addedStrokes = const <Stroke>[],
+  }) {
+    final removed = <Stroke>[];
+    for (final id in removedIds) {
+      final existing = _strokesById.remove(id);
+      if (existing != null) {
+        _spatialIndex.remove(id);
+        removed.add(existing);
+      }
+    }
+    var addedAny = false;
+    for (final s in addedStrokes) {
+      _strokesById[s.id] = s;
+      _spatialIndex.insert(s);
+      if (s.zIndex >= _nextZIndex) {
+        _nextZIndex = s.zIndex + 1;
+      }
+      addedAny = true;
+    }
+    if (removed.isNotEmpty || addedAny) {
+      _orderedDirty = true;
+      _revision++;
+    }
+    return removed;
+  }
+
   void clearPage() {
-    if (_orderedStrokes.isEmpty) return;
-    _history.execute(ClearPageCommand(_orderedStrokes), this);
+    if (_strokesById.isEmpty) return;
+    _history.execute(ClearPageCommand(List<Stroke>.of(strokes)), this);
   }
 
   bool undo() => _history.undo(this);
@@ -213,15 +255,24 @@ final class PageInkDocument implements InkDocumentTarget {
   void insertStrokesInternal(Iterable<Stroke> strokes) {
     var changed = false;
     for (final s in strokes) {
+      final wasPresent = _strokesById.containsKey(s.id);
       _strokesById[s.id] = s;
       _spatialIndex.insert(s);
       if (s.zIndex >= _nextZIndex) {
         _nextZIndex = s.zIndex + 1;
       }
+      if (!_orderedDirty) {
+        if (!wasPresent &&
+            (_orderedBuffer.isEmpty ||
+                s.zIndex >= _orderedBuffer.last.zIndex)) {
+          _orderedBuffer.add(s);
+        } else {
+          _orderedDirty = true;
+        }
+      }
       changed = true;
     }
     if (changed) {
-      _sortStrokes();
       _revision++;
     }
   }
@@ -236,7 +287,7 @@ final class PageInkDocument implements InkDocumentTarget {
       }
     }
     if (changed) {
-      _sortStrokes();
+      _orderedDirty = true;
       _revision++;
     }
   }
@@ -250,19 +301,21 @@ final class PageInkDocument implements InkDocumentTarget {
       changed = true;
     }
     if (changed) {
-      _sortStrokes();
+      _orderedDirty = true;
       _revision++;
     }
   }
 
   void _rebuildOrderedAndSpatial() {
-    _sortStrokes();
-    _spatialIndex.rebuild(_orderedStrokes);
+    _rebuildOrderedBuffer();
+    _spatialIndex.rebuild(_orderedBuffer);
   }
 
-  void _sortStrokes() {
-    final list = _strokesById.values.toList(growable: false)
+  void _rebuildOrderedBuffer() {
+    _orderedBuffer
+      ..clear()
+      ..addAll(_strokesById.values)
       ..sort((a, b) => a.zIndex.compareTo(b.zIndex));
-    _orderedStrokes = List<Stroke>.unmodifiable(list);
+    _orderedDirty = false;
   }
 }

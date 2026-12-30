@@ -43,6 +43,39 @@ class PdfPageLayer extends StatefulWidget {
   /// vector PDF exports.
   final PdfReadingFilter readingFilter;
 
+  /// Maximum GPU texture edge (in physical pixels) allowed for rendered PDF
+  /// bitmaps so giant CAD/poster pages stay within VRAM limits.
+  static const double maxTextureEdgePx = 3072.0;
+
+  /// Safe lower floor for main-canvas render scale unless the page itself is
+  /// so large that even `0.05x` would exceed [maxTextureEdgePx].
+  static const double minSafeRenderScale = 0.05;
+
+  /// Computes the target PDFium rasterization scale for a page of
+  /// `[pageWidth] × [pageHeight]` points at [zoom] and [devicePixelRatio],
+  /// guaranteeing `max(width, height) * scale <= maxTextureEdgePx`.
+  @visibleForTesting
+  static double computeDesiredRenderScale({
+    required double pageWidth,
+    required double pageHeight,
+    required double zoom,
+    required double devicePixelRatio,
+    required bool isThumbnail,
+  }) {
+    final maxDim = math.max(1.0, math.max(pageWidth, pageHeight));
+    final maxAllowedScale = maxTextureEdgePx / maxDim;
+    if (isThumbnail) {
+      final desiredThumb = (240.0 / maxDim).clamp(minSafeRenderScale, 0.75);
+      return math.min(desiredThumb, maxAllowedScale);
+    }
+    final desired = (zoom * devicePixelRatio * 1.15).clamp(1.25, 4.0);
+    final capped = math.min(desired, maxAllowedScale);
+    if (capped < minSafeRenderScale) {
+      return math.max(1.0 / maxDim, capped);
+    }
+    return capped.clamp(minSafeRenderScale, 4.0);
+  }
+
   /// Tracks currently live PDFium display bitmaps across mounted [PdfPageLayer]s.
   static int get activeBitmapCount => _PdfPageLayerState._activeBitmapCount;
 
@@ -109,20 +142,15 @@ class _PdfPageLayerState extends State<PdfPageLayer> {
   }
 
   double _computeDesiredRenderScale() {
-    if (widget.isThumbnail) {
-      final maxDim = math.max(widget.pageWidth, widget.pageHeight);
-      return (240.0 / math.max(1.0, maxDim)).clamp(0.15, 0.75);
-    }
-
     final dpr = View.maybeOf(context)?.devicePixelRatio ?? 1.5;
     final zoom = widget.zoomNotifier?.value ?? 1.0;
-    final desired = (zoom * dpr * 1.15).clamp(1.25, 4.0);
-
-    // Cap pixel dimensions to keep GPU texture memory lean even at 500% zoom.
-    const maxTextureEdge = 3072.0;
-    final maxDim = math.max(widget.pageWidth, widget.pageHeight);
-    final maxAllowedScale = maxTextureEdge / math.max(1.0, maxDim);
-    return math.min(desired, maxAllowedScale).clamp(0.5, 4.0);
+    return PdfPageLayer.computeDesiredRenderScale(
+      pageWidth: widget.pageWidth,
+      pageHeight: widget.pageHeight,
+      zoom: zoom,
+      devicePixelRatio: dpr,
+      isThumbnail: widget.isThumbnail,
+    );
   }
 
   Future<void> _renderPage() async {

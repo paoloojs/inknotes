@@ -123,6 +123,9 @@ abstract final class OklchHighlighterColor {
 
   /// Converts [OklabColor] to a 32-bit ARGB sRGB integer.
   static int oklabToArgb(OklabColor lab, {int alpha = 0xFF}) {
+    if (!lab.l.isFinite || !lab.a.isFinite || !lab.b.isFinite) {
+      return alpha.clamp(0, 255) << 24;
+    }
     final lin = oklabToLinearRgb(lab);
     return _linearRgbToArgb(lin.r, lin.g, lin.b, alpha: alpha);
   }
@@ -131,6 +134,9 @@ abstract final class OklchHighlighterColor {
   /// preserving exact lightness `L` and hue `H` while reducing chroma only as
   /// far as needed to stay inside the sRGB gamut.
   static int oklchToArgb(OklchColor lch, {int alpha = 0xFF}) {
+    if (!lch.l.isFinite || !lch.c.isFinite || !lch.hDeg.isFinite) {
+      return alpha.clamp(0, 255) << 24;
+    }
     final clampedL = lch.l.clamp(0.0, 1.0);
     final targetC = math.max(0.0, lch.c);
     final rad = lch.hDeg * _radPerDeg;
@@ -302,9 +308,12 @@ abstract final class OklchHighlighterColor {
     double b, {
     int alpha = 0xFF,
   }) {
-    final ri = (linearToSrgb(r) * 255.0).round().clamp(0, 255);
-    final gi = (linearToSrgb(g) * 255.0).round().clamp(0, 255);
-    final bi = (linearToSrgb(b) * 255.0).round().clamp(0, 255);
+    final safeR = r.isFinite ? linearToSrgb(r) : 0.0;
+    final safeG = g.isFinite ? linearToSrgb(g) : 0.0;
+    final safeB = b.isFinite ? linearToSrgb(b) : 0.0;
+    final ri = (safeR * 255.0).round().clamp(0, 255);
+    final gi = (safeG * 255.0).round().clamp(0, 255);
+    final bi = (safeB * 255.0).round().clamp(0, 255);
     final ai = alpha.clamp(0, 255);
     return (ai << 24) | (ri << 16) | (gi << 8) | bi;
   }

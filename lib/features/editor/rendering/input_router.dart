@@ -297,7 +297,7 @@ final class _StripCanvasRoutingSurface implements InputRoutingSurface {
   bool get verifyHitBeforeTapSpawnUp => true;
 
   @override
-  bool get panTouchOutsideSlotsWhenDrawingAllowed => false;
+  bool get panTouchOutsideSlotsWhenDrawingAllowed => true;
 
   @override
   bool get cancelPendingSpawnOnClaimObjectPointer => true;

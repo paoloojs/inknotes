@@ -131,6 +131,7 @@ final class CanvasHoverCursorController {
       toolState: effectiveToolState,
       zoom: zoom,
       isDarkBackground: effectiveDarkSurface,
+      pageRotationQuarterTurns: page.rotationQuarterTurns,
       pageIndex: targetSlot.index,
     );
     if (_toolHover.value != nextHover) {

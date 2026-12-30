@@ -11,12 +11,8 @@ import 'ink_format_exceptions.dart';
 
 export 'ink_format_exceptions.dart' show UnsupportedFormatVersionException;
 
-/// Thrown when a compressed `.ink` payload expands beyond the configured
-/// decompressed byte safety limit.
-///
-/// Intentionally does **not** extend [FormatException] so callers can
-/// distinguish oversized legitimate canvases from corrupt/truncated payloads
-/// without quarantining or overwriting valid user files.
+/// Thrown when a compressed `.ink` payload expands beyond the configured byte
+/// limit (intentionally does not extend [FormatException]).
 final class InkPayloadTooLargeException implements Exception {
   const InkPayloadTooLargeException({
     required this.maxBytes,
@@ -32,18 +28,7 @@ final class InkPayloadTooLargeException implements Exception {
       '($observedBytes bytes) exceeds maximum allowed size ($maxBytes bytes).';
 }
 
-/// Compact, versioned pure-Dart binary codec for page strokes (`INK1`).
-///
-/// Format versions:
-/// - v1: original schema (`simulatePressure` flag byte).
-/// - v2: adds `colorFollowsTheme` bit in flags byte + `lineType` (`uint8`).
-/// - v3: adds `pressureSensitivity` (`float32`) and `InkToolType.pencil`.
-/// - v4: adds optional per-stroke compact `timestampMicros` section
-///   (`_flagHasTimestamps` bit 3 in flags byte) immediately following the
-///   `ptCount * 20` point float payload: `int64` LE base timestamp for point 0
-///   followed by ZigZag + unsigned LEB128 varint deltas for points `1..n-1`.
-///   Omitted (0 bytes overhead) when all points have `timestampMicros == 0`
-///   or the stroke has no points.
+/// Compact, versioned pure-Dart binary codec for page strokes (`INK1` v1–v4).
 abstract final class InkBinaryCodec {
   static const List<int> _magic = <int>[0x49, 0x4E, 0x4B, 0x31]; // "INK1"
   static const int currentVersion = 4;
@@ -60,11 +45,8 @@ abstract final class InkBinaryCodec {
   static const int _flagHighlighterTipShift = 4;
   static const int _flagHighlighterTipMask = 0x03 << _flagHighlighterTipShift;
 
-  /// Decompresses a ZLib-encoded ink payload in 16 KB chunks while strictly
-  /// bounding cumulative decompressed bytes to [maxBytes].
-  ///
-  /// Throws [InkPayloadTooLargeException] if cumulative decompressed output
-  /// exceeds [maxBytes], or [FormatException] if the stream is malformed.
+  /// Decompresses a ZLib-encoded ink payload in 16 KB chunks, bounding output
+  /// to [maxBytes] (throws [InkPayloadTooLargeException] or [FormatException]).
   static Uint8List decompressZlibBounded(
     List<int> compressed, {
     int maxBytes = maxDecompressedBytes,
@@ -78,17 +60,13 @@ abstract final class InkBinaryCodec {
     final outputSink = _BoundedBytesSink(maxBytes);
     final inputSink = ZLibDecoder().startChunkedConversion(outputSink);
     try {
-      for (
-        var offset = 0;
-        offset < compressed.length;
-        offset += _zlibChunkSize
-      ) {
-        final end = offset + _zlibChunkSize < compressed.length
-            ? offset + _zlibChunkSize
+      for (var off = 0; off < compressed.length; off += _zlibChunkSize) {
+        final end = off + _zlibChunkSize < compressed.length
+            ? off + _zlibChunkSize
             : compressed.length;
         final chunk = compressed is Uint8List
-            ? Uint8List.sublistView(compressed, offset, end)
-            : compressed.sublist(offset, end);
+            ? Uint8List.sublistView(compressed, off, end)
+            : compressed.sublist(off, end);
         inputSink.add(chunk);
       }
       inputSink.close();
@@ -102,17 +80,16 @@ abstract final class InkBinaryCodec {
     }
   }
 
-  /// Decompresses a ZLib-encoded `INK1` payload with bounded output size and
-  /// decodes its strokes.
   static List<Stroke> decodeZlib(
     List<int> compressed, {
     int maxBytes = maxDecompressedBytes,
   }) => decode(decompressZlibBounded(compressed, maxBytes: maxBytes));
 
+  static double _clampF(double v, double lo, double hi, [double fb = 0.0]) =>
+      !v.isFinite ? fb : (v < lo ? lo : (v > hi ? hi : v));
+
   static Uint8List encode(List<Stroke> strokes) {
     final builder = BytesBuilder(copy: false);
-
-    // Header: 4-byte magic + uint16 version + uint32 strokeCount
     final header = ByteData(10);
     for (var i = 0; i < 4; i++) {
       header.setUint8(i, _magic[i]);
@@ -120,94 +97,92 @@ abstract final class InkBinaryCodec {
     header.setUint16(4, currentVersion, Endian.little);
     header.setUint32(6, strokes.length, Endian.little);
     builder.add(header.buffer.asUint8List());
+    const lim = maxAbsCoordinate;
 
     for (final stroke in strokes) {
       final idBytes = utf8.encode(stroke.id);
-      // idLen(2) + id + tool(1) + color(4) + baseWidth(4) + opacity(4) +
-      // smoothing(4) + streamline(4) + pressureSensitivity(4) +
-      // flags(1) + lineType(1) + zIndex(4) + ptCount(4)
-      final metaSize =
-          2 + idBytes.length + 1 + 4 + 4 + 4 + 4 + 4 + 4 + 1 + 1 + 4 + 4;
-      final meta = ByteData(metaSize);
+      if (idBytes.length > 0xFFFF) {
+        throw ArgumentError.value(
+          stroke.id,
+          'stroke.id',
+          'UTF-8 stroke ID length (${idBytes.length}) exceeds 65535-byte limit.',
+        );
+      }
+      final meta = ByteData(37 + idBytes.length);
       var offset = 0;
-
       meta.setUint16(offset, idBytes.length, Endian.little);
       offset += 2;
       for (final b in idBytes) {
         meta.setUint8(offset++, b);
       }
 
-      meta.setUint8(offset++, stroke.style.toolType.index);
-      meta.setUint32(offset, stroke.style.colorArgb, Endian.little);
+      final st = stroke.style;
+      final bw = (st.baseWidth.isFinite && st.baseWidth > 0.0)
+          ? st.baseWidth.clamp(1e-4, maxBaseWidth).toDouble()
+          : 1.0;
+      void putF32(double v) {
+        meta.setFloat32(offset, v, Endian.little);
+        offset += 4;
+      }
+
+      meta.setUint8(offset++, st.toolType.index);
+      meta.setUint32(offset, st.colorArgb, Endian.little);
       offset += 4;
-      meta.setFloat32(offset, stroke.style.baseWidth, Endian.little);
-      offset += 4;
-      meta.setFloat32(offset, stroke.style.opacity, Endian.little);
-      offset += 4;
-      meta.setFloat32(offset, stroke.style.smoothing, Endian.little);
-      offset += 4;
-      meta.setFloat32(offset, stroke.style.streamline, Endian.little);
-      offset += 4;
-      meta.setFloat32(offset, stroke.style.pressureSensitivity, Endian.little);
-      offset += 4;
+      putF32(bw);
+      putF32(_clampF(st.opacity, 0.0, 1.0, 1.0));
+      putF32(_clampF(st.smoothing, -lim, lim));
+      putF32(_clampF(st.streamline, -lim, lim));
+      putF32(_clampF(st.pressureSensitivity, -lim, lim, 0.7));
 
       final hasTimestamps =
           stroke.points.isNotEmpty &&
           stroke.points.any((pt) => pt.timestampMicros != 0);
 
       var flags = 0;
-      if (stroke.style.simulatePressure) flags |= _flagSimulatePressure;
-      if (stroke.style.colorFollowsTheme) flags |= _flagColorFollowsTheme;
-      if (stroke.style.isUniformShape) flags |= _flagUniformShape;
+      if (st.simulatePressure) flags |= _flagSimulatePressure;
+      if (st.colorFollowsTheme) flags |= _flagColorFollowsTheme;
+      if (st.isUniformShape) flags |= _flagUniformShape;
       if (hasTimestamps) flags |= _flagHasTimestamps;
-      if (stroke.style.isHighlighter &&
-          stroke.style.highlighterTip != HighlighterTip.round) {
-        flags |=
-            (stroke.style.highlighterTip.index & 0x03) <<
-            _flagHighlighterTipShift;
+      if (st.isHighlighter && st.highlighterTip != HighlighterTip.round) {
+        flags |= (st.highlighterTip.index & 0x03) << _flagHighlighterTipShift;
       }
       meta.setUint8(offset++, flags);
-      meta.setUint8(offset++, stroke.style.lineType.index);
-
+      meta.setUint8(offset++, st.lineType.index);
       meta.setInt32(offset, stroke.zIndex, Endian.little);
       offset += 4;
       meta.setUint32(offset, stroke.points.length, Endian.little);
-
       builder.add(meta.buffer.asUint8List());
 
-      // Points payload: 5 float32 (x, y, pressure, tiltX, tiltY) = 20 bytes/pt
       final ptBytes = ByteData(stroke.points.length * 20);
       var pOff = 0;
       for (final pt in stroke.points) {
-        ptBytes.setFloat32(pOff, pt.x, Endian.little);
-        ptBytes.setFloat32(pOff + 4, pt.y, Endian.little);
-        ptBytes.setFloat32(pOff + 8, pt.pressure, Endian.little);
-        ptBytes.setFloat32(pOff + 12, pt.tiltX, Endian.little);
-        ptBytes.setFloat32(pOff + 16, pt.tiltY, Endian.little);
+        final sp = _clampF(pt.pressure, 0.0, 10.0, 0.5);
+        final stx = _clampF(pt.tiltX, -lim, lim);
+        final sty = _clampF(pt.tiltY, -lim, lim);
+        ptBytes.setFloat32(pOff, _clampF(pt.x, -lim, lim), Endian.little);
+        ptBytes.setFloat32(pOff + 4, _clampF(pt.y, -lim, lim), Endian.little);
+        ptBytes.setFloat32(pOff + 8, sp, Endian.little);
+        ptBytes.setFloat32(pOff + 12, stx, Endian.little);
+        ptBytes.setFloat32(pOff + 16, sty, Endian.little);
         pOff += 20;
       }
       builder.add(ptBytes.buffer.asUint8List());
 
-      // Optional v4 timestamp section immediately after point floats:
-      // int64 LE base timestamp + ZigZag/LEB128 deltas for points 1..n-1.
       if (hasTimestamps) {
         final tsBuilder = BytesBuilder();
         final baseTs = ByteData(8)
           ..setInt64(0, stroke.points.first.timestampMicros, Endian.little);
         tsBuilder.add(baseTs.buffer.asUint8List());
-
         var prevTs = stroke.points.first.timestampMicros;
         for (var i = 1; i < stroke.points.length; i++) {
           final currentTs = stroke.points[i].timestampMicros;
           final delta = currentTs - prevTs;
           prevTs = currentTs;
-          final zigzag = (delta << 1) ^ (delta >> 63);
-          _writeVarUint64(tsBuilder, zigzag);
+          _writeVarUint64(tsBuilder, (delta << 1) ^ (delta >> 63));
         }
         builder.add(tsBuilder.takeBytes());
       }
     }
-
     return builder.takeBytes();
   }
 

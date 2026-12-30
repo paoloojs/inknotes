@@ -263,6 +263,7 @@ class WhiteboardCanvasSurface extends StatelessWidget {
                           pageHeight: activePage.height,
                           isDarkBackground: activePage.isDarkBackground,
                           interactive: !readOnlyMode,
+                          unbounded: true,
                           zoomListenable: zoomNotifier,
                           onClaimPointer: (pointerId) =>
                               inputRouter.claimObjectPointer(
@@ -311,6 +312,8 @@ class WhiteboardCanvasSurface extends StatelessWidget {
                             controller: cc,
                             isDarkBackground: activePage.isDarkBackground,
                             readZoom: () => zoomNotifier.value,
+                            readVisibleWorldRect: () =>
+                                viewport.visibleWorldRect,
                             formatDeltaLabel:
                                 AppLocalizations.of(context)
                                     ?.spaceCutDeltaLabel ??

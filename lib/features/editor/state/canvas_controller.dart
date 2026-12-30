@@ -28,16 +28,11 @@ export 'input_diagnostics.dart';
 export 'tools/laser_trail.dart' show LaserSample;
 
 /// High-frequency facade and gesture router for a single page canvas.
-///
-/// Owns page-level infrastructure (`document`, `inkCache`, listenables,
-/// diagnostics tracker, and `PageObjectsBridge`), delegates persistent tool
-/// state to dedicated controllers (`LaserTrail`, `EraserHover`,
-/// `LassoSelectionController`), and routes ephemeral pointer gestures via
-/// [CanvasGestureRouter].
 final class CanvasController implements CanvasHost {
   CanvasController({
     double pageWidth = 595.0,
     double pageHeight = 842.0,
+    this.isWhiteboard = false,
     Iterable<Stroke> initialStrokes = const <Stroke>[],
     PageCacheBudget? cacheBudget,
   }) : document = PageInkDocument(
@@ -59,6 +54,8 @@ final class CanvasController implements CanvasHost {
   final PageInkDocument document;
   @override
   final PageInkCache inkCache;
+  @override
+  final bool isWhiteboard;
 
   final ValueNotifier<int> committedLayerVersion = ValueNotifier<int>(0);
   final ValueNotifier<SpaceCutPreviewState?> _spaceCutPreview =
@@ -77,6 +74,7 @@ final class CanvasController implements CanvasHost {
   late final GeometryToolController _geometryTool = GeometryToolController(
     pageWidth: document.pageWidth,
     pageHeight: document.pageHeight,
+    unbounded: isWhiteboard,
   );
   late final PolylineDraftController _polylineDraft = PolylineDraftController(
     this,

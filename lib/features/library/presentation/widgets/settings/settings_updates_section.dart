@@ -35,12 +35,14 @@ class _SettingsUpdatesSectionState extends State<SettingsUpdatesSection> {
   bool _isCheckingUpdates = false;
   UpdateCheckResult? _updateResult;
   String? _updateErrorFallback;
+  String? _launchErrorDetail;
 
   Future<void> _handleCheckForUpdates() async {
     if (_isCheckingUpdates) return;
     setState(() {
       _isCheckingUpdates = true;
       _updateErrorFallback = null;
+      _launchErrorDetail = null;
     });
     try {
       final result = await widget.onCheckForUpdates(widget.currentVersion);
@@ -68,14 +70,42 @@ class _SettingsUpdatesSectionState extends State<SettingsUpdatesSection> {
     final launcher =
         widget.onLaunchReleaseUrl ??
         ((uri) => launchUrl(uri, mode: LaunchMode.externalApplication));
+    if (mounted && _launchErrorDetail != null) {
+      setState(() => _launchErrorDetail = null);
+    }
     try {
-      await launcher(url);
+      final launched = await launcher(url);
+      if (!launched) {
+        (widget.logService ?? LocalLogService.instance).log(
+          'Platform URL launcher returned false for release URL: $url',
+          level: LogLevel.warn,
+          source: 'SettingsUpdatesSection',
+        );
+        _reportLaunchFailure(url.toString());
+      }
     } catch (error) {
       // Log platform URL launcher failures locally without crashing UI.
       (widget.logService ?? LocalLogService.instance).log(
         'Failed to open release URL: $error',
         level: LogLevel.warn,
         source: 'SettingsUpdatesSection',
+      );
+      _reportLaunchFailure('$error');
+    }
+  }
+
+  void _reportLaunchFailure(String detail) {
+    if (!mounted) return;
+    setState(() => _launchErrorDetail = detail);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final l10n = AppLocalizations.of(context);
+    if (messenger != null && l10n != null) {
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.settingsUpdateError(detail)),
+          behavior: SnackBarBehavior.floating,
+        ),
       );
     }
   }
@@ -122,6 +152,14 @@ class _SettingsUpdatesSectionState extends State<SettingsUpdatesSection> {
               errorFallback: _updateErrorFallback,
               onOpenRelease: _handleOpenReleaseUrl,
             ),
+          ),
+        ],
+        if (_launchErrorDetail != null) ...[
+          const SizedBox(height: 8),
+          SettingsStatusMessageBox(
+            key: const Key('settings_release_url_launch_error'),
+            message: l10n.settingsUpdateError(_launchErrorDetail!),
+            tone: SettingsBannerTone.error,
           ),
         ],
       ],

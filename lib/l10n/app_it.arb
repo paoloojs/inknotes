@@ -947,5 +947,6 @@
   "desktopOpenInkpackConfirmBody": "Vuoi importare \"{fileName}\" ({notebooks, plural, =1{1 quaderno} other{{notebooks} quaderni}}, {pages, plural, =1{1 pagina} other{{pages} pagine}}) nella tua libreria?",
   "desktopOpenInkpackConfirmButton": "Importa",
   "objectEditText": "Modifica testo",
-  "internalLinkTapPlaceTooltip": "Strumento Collegamento (tocca per posizionare o trascina i link)"
+  "internalLinkTapPlaceTooltip": "Strumento Collegamento (tocca per posizionare o trascina i link)",
+  "lassoScreenshotEmptyRegionError": "La regione selezionata è vuota."
 }

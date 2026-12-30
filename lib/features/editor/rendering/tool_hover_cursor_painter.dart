@@ -96,6 +96,7 @@ final class ToolHoverCursorPainter extends CustomPainter {
       baseWidth: s.baseWidth,
       zoom: s.zoom,
       tip: s.highlighterTip,
+      pageRotationQuarterTurns: s.pageRotationQuarterTurns,
     );
     final tint = Color(s.colorArgb);
     final fillPaint = Paint()

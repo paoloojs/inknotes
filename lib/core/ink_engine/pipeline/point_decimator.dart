@@ -72,61 +72,57 @@ abstract final class PointDecimator {
   }) {
     if (end <= start + 1) return;
 
-    final a = points[start];
-    final b = points[end];
-    final abLenSq = a.position.distanceSquaredTo(b.position);
+    final stack = <(int, int)>[(start, end)];
+    while (stack.isNotEmpty) {
+      final (segStart, segEnd) = stack.removeLast();
+      if (segEnd <= segStart + 1) continue;
 
-    var maxScore = 0.0;
-    var splitIndex = -1;
+      final a = points[segStart];
+      final b = points[segEnd];
+      final abLenSq = a.position.distanceSquaredTo(b.position);
 
-    for (var i = start + 1; i < end; i++) {
-      final p = points[i];
-      final distSq = GeometryUtils.pointToSegmentDistanceSquared(
-        p.position,
-        a.position,
-        b.position,
-      );
+      var maxScore = 0.0;
+      var splitIndex = -1;
 
-      var t = 0.0;
-      if (abLenSq > 1e-9) {
-        t =
-            (((p.x - a.x) * (b.x - a.x)) + ((p.y - a.y) * (b.y - a.y))) /
-            abLenSq;
-        t = t.clamp(0.0, 1.0);
-      }
-      final expectedPressure = a.pressure + (b.pressure - a.pressure) * t;
-      final pressureDiff = (p.pressure - expectedPressure).abs();
+      for (var i = segStart + 1; i < segEnd; i++) {
+        final p = points[i];
+        final distSq = GeometryUtils.pointToSegmentDistanceSquared(
+          p.position,
+          a.position,
+          b.position,
+        );
 
-      final posExceeded = distSq > epsSq;
-      final pressureExceeded = pressureDiff > pressureEps;
-      if (posExceeded || pressureExceeded) {
-        final score =
-            (distSq / (epsSq + 1e-9)) + (pressureDiff / (pressureEps + 1e-9));
-        if (score > maxScore) {
-          maxScore = score;
-          splitIndex = i;
+        var t = 0.0;
+        if (abLenSq > 1e-9) {
+          t =
+              (((p.x - a.x) * (b.x - a.x)) + ((p.y - a.y) * (b.y - a.y))) /
+              abLenSq;
+          t = t.clamp(0.0, 1.0);
+        }
+        final expectedPressure = a.pressure + (b.pressure - a.pressure) * t;
+        final pressureDiff = (p.pressure - expectedPressure).abs();
+
+        final posExceeded = distSq > epsSq;
+        final pressureExceeded = pressureDiff > pressureEps;
+        if (posExceeded || pressureExceeded) {
+          final score =
+              (distSq / (epsSq + 1e-9)) + (pressureDiff / (pressureEps + 1e-9));
+          if (score > maxScore) {
+            maxScore = score;
+            splitIndex = i;
+          }
         }
       }
-    }
 
-    if (splitIndex != -1) {
-      keep[splitIndex] = true;
-      _rdp(
-        points: points,
-        start: start,
-        end: splitIndex,
-        epsSq: epsSq,
-        pressureEps: pressureEps,
-        keep: keep,
-      );
-      _rdp(
-        points: points,
-        start: splitIndex,
-        end: end,
-        epsSq: epsSq,
-        pressureEps: pressureEps,
-        keep: keep,
-      );
+      if (splitIndex != -1) {
+        keep[splitIndex] = true;
+        if (segEnd > splitIndex + 1) {
+          stack.add((splitIndex, segEnd));
+        }
+        if (splitIndex > segStart + 1) {
+          stack.add((segStart, splitIndex));
+        }
+      }
     }
   }
 }

@@ -71,10 +71,15 @@ class EditorDocumentActions {
         page: page,
         region: bounds,
         resolveImageFile: notebookController.resolveImageFile,
+        pageLabelBuilder: l10n.internalLinkDefaultLabel,
       );
       if (!isMounted()) return;
       if (pngBytes == null || pngBytes.isEmpty) {
-        showMessage(l10n.lassoScreenshotErrorMessage('empty region'));
+        showMessage(
+          l10n.lassoScreenshotErrorMessage(
+            l10n.lassoScreenshotEmptyRegionError,
+          ),
+        );
         return;
       }
       final savedUri = await FilePicker.saveFile(
@@ -84,10 +89,10 @@ class EditorDocumentActions {
         mimeType: 'image/png',
       );
       if (!isMounted() || savedUri == null) return;
-      final displayPath = savedUri.isScheme('file')
+      final path = savedUri.isScheme('file')
           ? savedUri.toFilePath()
-          : savedUri.toString();
-      showMessage(l10n.lassoScreenshotSavedMessage(displayPath));
+          : '$savedUri';
+      showMessage(l10n.lassoScreenshotSavedMessage(path));
     } catch (e) {
       if (!isMounted()) return;
       showMessage(l10n.lassoScreenshotErrorMessage('$e'));
@@ -200,13 +205,25 @@ class EditorDocumentActions {
         if (page.objectById(id) case final obj?) obj.copyWithLocked(false),
     ];
     if (strokes.isEmpty && objects.isEmpty) return;
+    await _promptAndSaveElement(strokes: strokes, objects: objects);
+  }
 
+  Future<void> handleSaveObjectAsElement(PageObject object) async {
+    if (isReadOnly()) return;
+    await _promptAndSaveElement(
+      objects: <PageObject>[object.copyWithLocked(false)],
+    );
+  }
+
+  Future<void> _promptAndSaveElement({
+    List<Stroke> strokes = const <Stroke>[],
+    List<PageObject> objects = const <PageObject>[],
+  }) async {
     final result = await showSaveElementDialog(
       getContext(),
       existingCategories: ref.read(elementsCategoriesProvider),
     );
     if (!isMounted() || result == null) return;
-
     final element = ReusableElement.fromSelection(
       id: _uuid.v4(),
       title: result.title,
@@ -220,34 +237,7 @@ class EditorDocumentActions {
         .saveElement(element);
     if (!isMounted()) return;
     final l10n = AppLocalizations.of(getContext());
-    if (l10n != null) {
-      showMessage(l10n.elementsSavedMessage(saved.title));
-    }
-  }
-
-  Future<void> handleSaveObjectAsElement(PageObject object) async {
-    if (isReadOnly()) return;
-    final result = await showSaveElementDialog(
-      getContext(),
-      existingCategories: ref.read(elementsCategoriesProvider),
-    );
-    if (!isMounted() || result == null) return;
-
-    final element = ReusableElement.fromSelection(
-      id: _uuid.v4(),
-      title: result.title,
-      category: result.category,
-      tags: result.tags,
-      objects: <PageObject>[object.copyWithLocked(false)],
-    );
-    final saved = await ref
-        .read(elementsListProvider.notifier)
-        .saveElement(element);
-    if (!isMounted()) return;
-    final l10n = AppLocalizations.of(getContext());
-    if (l10n != null) {
-      showMessage(l10n.elementsSavedMessage(saved.title));
-    }
+    if (l10n != null) showMessage(l10n.elementsSavedMessage(saved.title));
   }
 
   Future<void> handleOpenElementsLibrary() async {

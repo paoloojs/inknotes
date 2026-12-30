@@ -17,18 +17,21 @@ import '../../sync/presentation/widgets/inkpack_collision_dialog.dart';
 import '../../sync/presentation/widgets/sync_report_message_formatter.dart';
 import '../../sync/presentation/widgets/sync_settings_dialog.dart';
 import '../../sync/state/sync_providers.dart';
+import '../data/bulk_pdf_export_coordinator.dart';
 import '../data/notebook_export_helper.dart';
 import '../data/pdf_export_service.dart';
 import '../domain/folder.dart';
 import '../domain/notebook.dart';
 import '../state/library_providers.dart';
 import 'widgets/backup_history_dialog.dart';
+import 'widgets/bulk_pdf_export_progress_dialog.dart';
 import 'widgets/create_notebook_dialog.dart';
 import 'widgets/create_speed_dial_fab.dart';
 import 'widgets/export_pdf_dialog.dart';
 import 'widgets/library_app_bar.dart';
 import 'widgets/library_grid_view.dart';
 import 'widgets/library_list_view.dart';
+import 'widgets/library_selection_action_bar.dart';
 import 'widgets/move_notebook_dialog.dart';
 import 'widgets/settings_dialog.dart';
 import 'widgets/text_prompt_dialog.dart';
@@ -40,12 +43,21 @@ class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({
     super.key,
     this.bulkExportDirectoryPicker,
+    this.bulkExportZipSaver,
+    this.useZipBulkExport,
     this.importInkpackFilePicker,
   });
 
   /// Optional destination-folder picker override for bulk PDF export
   /// (primarily used for deterministic widget tests).
   final Future<String?> Function()? bulkExportDirectoryPicker;
+
+  /// Optional ZIP-file saver override for Android / SAF bulk PDF export.
+  final BulkExportZipSaver? bulkExportZipSaver;
+
+  /// Optional override forcing ZIP-packaged bulk PDF export (defaults to
+  /// `Platform.isAndroid`, or automatically enabled for `content://` URIs).
+  final bool? useZipBulkExport;
 
   /// Optional `.inkpack` archive file picker override (primarily used for
   /// deterministic widget tests).
@@ -60,6 +72,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   StreamSubscription<IncomingIntentPayload>? _intentSub;
   bool _showingTrash = false;
   bool _isBusy = false;
+  bool _bulkExportInProgress = false;
   bool _selectionMode = false;
   final Set<String> _selectedNotebookIds = <String>{};
 
@@ -131,6 +144,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       }
 
       if (primaryNotebook != null) {
+        if (mounted) setState(() => _isBusy = false);
         await _openNotebook(primaryNotebook);
       }
     } on PdfPasswordException {
@@ -140,7 +154,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       if (!mounted) return;
       _showMessage(l10n.intentImportErrorMessage('$e'));
     } finally {
-      if (mounted) setState(() => _isBusy = false);
+      if (mounted && _isBusy) setState(() => _isBusy = false);
     }
   }
 
@@ -213,6 +227,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _handleImportPdfNotebook() async {
+    if (_isBusy) return;
     final l10n = AppLocalizations.of(context)!;
     try {
       final picked = await FilePicker.pickFile(
@@ -234,6 +249,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           .importPdfAsNotebook(sourcePdfPath: path, folderId: folderId);
       if (!mounted) return;
       _showMessage(l10n.libraryPdfImportedMessage(notebook.title));
+      setState(() => _isBusy = false);
       await _openNotebook(notebook);
     } on PdfPasswordException {
       if (!mounted) return;
@@ -242,7 +258,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       if (!mounted) return;
       _showMessage(l10n.libraryPdfImportError('$e'));
     } finally {
-      if (mounted) setState(() => _isBusy = false);
+      if (mounted && _isBusy) setState(() => _isBusy = false);
     }
   }
 
@@ -376,6 +392,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   Future<void> _handleMoveNotebookToTrash(Notebook notebook) async {
     final l10n = AppLocalizations.of(context)!;
     await ref.read(libraryRepositoryProvider).softDeleteNotebook(notebook.id);
+    if (mounted && _selectedNotebookIds.contains(notebook.id)) {
+      setState(() => _selectedNotebookIds.remove(notebook.id));
+    }
     _showMessage(l10n.libraryNotebookTrashedMessage(notebook.title));
   }
 
@@ -432,150 +451,158 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _handleBulkExportPdf() async {
-    if (_selectedNotebookIds.isEmpty || _isBusy) return;
+    if (_selectedNotebookIds.isEmpty || _isBusy || _bulkExportInProgress) {
+      return;
+    }
+    final selectedIds = _selectedNotebookIds.toList(growable: false);
     final l10n = AppLocalizations.of(context)!;
     final repo = ref.read(libraryRepositoryProvider);
     final visibleNotebooks =
         ref.read(currentNotebooksProvider).asData?.value ?? const <Notebook>[];
-    final visibleById = <String, Notebook>{
-      for (final nb in visibleNotebooks) nb.id: nb,
-    };
-
-    final selected = <Notebook>[];
-    for (final id in _selectedNotebookIds) {
-      final fromVisible = visibleById[id];
-      if (fromVisible != null) {
-        selected.add(fromVisible);
-      } else {
-        final loaded = await repo.getNotebook(id);
-        if (loaded != null) {
-          selected.add(loaded);
-        }
-      }
-    }
-    if (!mounted || selected.isEmpty) return;
-
-    final options = await showDialog<PdfExportOptions>(
-      context: context,
-      builder: (_) => ExportPdfDialog(
-        notebookTitle: selected.first.title,
-        pageCount: selected.length,
-        isWhiteboard: selected.any((n) => n.isWhiteboard),
-        isBulkExport: true,
-        bulkNotebookCount: selected.length,
-      ),
-    );
-    if (!mounted || options == null) return;
-
-    String? destinationDir;
-    if (widget.bulkExportDirectoryPicker != null) {
-      destinationDir = await widget.bulkExportDirectoryPicker!();
-    } else {
-      final pickedUri = await FilePicker.pickDirectory(
-        dialogTitle: l10n.libraryBulkExportPickFolder,
-      );
-      if (pickedUri != null) {
-        destinationDir = pickedUri.isScheme('file')
-            ? pickedUri.toFilePath()
-            : pickedUri.toString();
-      }
-    }
-    if (!mounted || destinationDir == null || destinationDir.trim().isEmpty) {
-      return;
-    }
-
-    final progressNotifier = ValueNotifier<BulkPdfExportProgress>(
-      BulkPdfExportProgress(
-        completedCount: 0,
-        totalCount: selected.length,
-        currentNotebookTitle: selected.first.title,
-      ),
-    );
-    setState(() => _isBusy = true);
-
-    var dialogOpen = true;
-    unawaited(
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => PopScope(
-          canPop: false,
-          child: ValueListenableBuilder<BulkPdfExportProgress>(
-            valueListenable: progressNotifier,
-            builder: (ctx, progress, _) {
-              final dialogL10n = AppLocalizations.of(ctx)!;
-              return AlertDialog(
-                title: Text(dialogL10n.libraryBulkExportProgressTitle),
-                content: SizedBox(
-                  width: 360,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      LinearProgressIndicator(value: progress.fraction),
-                      const SizedBox(height: 12),
-                      Text(
-                        dialogL10n.libraryBulkExportProgressDetail(
-                          progress.completedCount,
-                          progress.totalCount,
-                          progress.currentNotebookTitle,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ).whenComplete(() => dialogOpen = false),
-    );
-
-    try {
-      final result = await NotebookExportHelper.exportNotebooksToDirectory(
-        notebooks: selected,
-        destinationDirPath: destinationDir,
-        repository: repo,
-        exportService: ref.read(pdfExportServiceProvider),
-        options: options,
-        onProgress: (progress) {
-          progressNotifier.value = progress;
-        },
-      );
+    _bulkExportInProgress = true;
+    ValueNotifier<BulkPdfExportProgress>? progressNotifier;
+    var dialogOpen = false;
+    void closeProgressDialog() {
       if (mounted && dialogOpen) {
         Navigator.of(context, rootNavigator: true).pop();
       }
+    }
+
+    try {
+      final selected =
+          await BulkPdfExportCoordinator.resolveActiveSelectedNotebooks(
+            selectedIds: selectedIds,
+            visibleNotebooks: visibleNotebooks,
+            repository: repo,
+          );
+      if (!mounted || selected.isEmpty) return;
+
+      final options = await showDialog<PdfExportOptions>(
+        context: context,
+        builder: (_) => ExportPdfDialog(
+          notebookTitle: selected.first.title,
+          pageCount: selected.length,
+          isWhiteboard: selected.any((n) => n.isWhiteboard),
+          isBulkExport: true,
+          bulkNotebookCount: selected.length,
+        ),
+      );
+      if (!mounted || options == null) return;
+
+      var useZip = BulkPdfExportCoordinator.shouldUseZipExport(
+        override: widget.useZipBulkExport,
+      );
+      String? destinationDir;
+      if (!useZip) {
+        if (widget.bulkExportDirectoryPicker != null) {
+          destinationDir = await widget.bulkExportDirectoryPicker!();
+        } else {
+          final pickedUri = await FilePicker.pickDirectory(
+            dialogTitle: l10n.libraryBulkExportPickFolder,
+          );
+          if (pickedUri != null) {
+            destinationDir = pickedUri.isScheme('file')
+                ? pickedUri.toFilePath()
+                : pickedUri.toString();
+          }
+        }
+        if (!mounted ||
+            destinationDir == null ||
+            destinationDir.trim().isEmpty) {
+          return;
+        }
+        if (BulkPdfExportCoordinator.isSafContentUri(destinationDir)) {
+          useZip = true;
+        }
+      }
+
+      setState(() => _isBusy = true);
+      progressNotifier = ValueNotifier<BulkPdfExportProgress>(
+        BulkPdfExportProgress(
+          completedCount: 0,
+          totalCount: selected.length,
+          currentNotebookTitle: selected.first.title,
+        ),
+      );
+      dialogOpen = true;
+      unawaited(
+        showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => BulkPdfExportProgressDialog(
+            progressListenable: progressNotifier!,
+          ),
+        ).whenComplete(() => dialogOpen = false),
+      );
+
+      final BulkPdfExportResult result;
+      String displayDestination = destinationDir ?? '';
+      if (useZip) {
+        final outcome = await BulkPdfExportCoordinator.exportNotebooksAsZip(
+          notebooks: selected,
+          repository: repo,
+          exportService: ref.read(pdfExportServiceProvider),
+          options: options,
+          onProgress: (progress) => progressNotifier?.value = progress,
+          saveZipBytes: ({required fileName, required bytes}) async {
+            closeProgressDialog();
+            if (widget.bulkExportZipSaver != null) {
+              return widget.bulkExportZipSaver!(
+                fileName: fileName,
+                bytes: bytes,
+              );
+            }
+            final savedUri = await FilePicker.saveFile(
+              dialogTitle: l10n.libraryBulkExportPdf,
+              fileName: fileName,
+              bytes: bytes,
+              mimeType: 'application/zip',
+            );
+            if (savedUri == null) return null;
+            return savedUri.isScheme('file')
+                ? savedUri.toFilePath()
+                : savedUri.toString();
+          },
+        );
+        if (outcome.wasCancelled) return;
+        result = outcome.result;
+        displayDestination = outcome.savedDestination ?? '';
+      } else {
+        result = await NotebookExportHelper.exportNotebooksToDirectory(
+          notebooks: selected,
+          destinationDirPath: destinationDir!,
+          repository: repo,
+          exportService: ref.read(pdfExportServiceProvider),
+          options: options,
+          onProgress: (progress) => progressNotifier?.value = progress,
+        );
+      }
+
+      closeProgressDialog();
       if (!mounted) return;
       setState(() {
         _selectionMode = false;
         _selectedNotebookIds.clear();
       });
-      if (result.failureCount == 0) {
-        _showMessage(
-          l10n.libraryBulkExportDoneMessage(
-            result.successCount,
-            destinationDir,
-          ),
-        );
-      } else {
-        _showMessage(
-          l10n.libraryBulkExportPartialMessage(
-            result.successCount,
-            result.failureCount,
-          ),
-        );
-      }
+      _showMessage(
+        result.failureCount == 0
+            ? l10n.libraryBulkExportDoneMessage(
+                result.successCount,
+                displayDestination,
+              )
+            : l10n.libraryBulkExportPartialMessage(
+                result.successCount,
+                result.failureCount,
+              ),
+      );
     } catch (e) {
-      if (mounted && dialogOpen) {
-        Navigator.of(context, rootNavigator: true).pop();
-      }
+      closeProgressDialog();
       if (!mounted) return;
       _showMessage(l10n.libraryPdfExportError('$e'));
     } finally {
-      progressNotifier.dispose();
-      if (mounted) setState(() => _isBusy = false);
+      _bulkExportInProgress = false;
+      progressNotifier?.dispose();
+      if (mounted && _isBusy) setState(() => _isBusy = false);
     }
   }
 
@@ -690,91 +717,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
   }
 
-  Widget _buildSelectionActionBar(
-    BuildContext context,
-    AppLocalizations l10n,
-    bool isDark,
-    List<Notebook> visibleNotebooks,
-  ) {
-    final surfaceBg = isDark ? const Color(0xFF181F2B) : Colors.white;
-    final dividerColor = isDark
-        ? const Color(0xFF263042)
-        : const Color(0xFFE2E8F0);
-    final primaryText = isDark
-        ? const Color(0xFFF1F5F9)
-        : const Color(0xFF0F172A);
-    final allVisibleSelected =
-        visibleNotebooks.isNotEmpty &&
-        visibleNotebooks.every((n) => _selectedNotebookIds.contains(n.id));
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      decoration: BoxDecoration(
-        color: surfaceBg,
-        border: Border(bottom: BorderSide(color: dividerColor)),
-      ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.checklist_rounded,
-                size: 18,
-                color: Color(0xFF2563EB),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                l10n.librarySelectedCount(_selectedNotebookIds.length),
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: primaryText,
-                ),
-              ),
-            ],
-          ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              OutlinedButton(
-                key: const Key('library_select_all_button'),
-                onPressed: visibleNotebooks.isEmpty
-                    ? null
-                    : () => _toggleSelectAllVisible(visibleNotebooks),
-                child: Text(
-                  allVisibleSelected
-                      ? l10n.libraryClearSelection
-                      : l10n.librarySelectAll,
-                ),
-              ),
-              FilledButton.icon(
-                key: const Key('library_bulk_export_button'),
-                onPressed: _selectedNotebookIds.isEmpty || _isBusy
-                    ? null
-                    : _handleBulkExportPdf,
-                icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
-                label: Text(l10n.libraryBulkExportPdf),
-              ),
-              TextButton(
-                key: const Key('library_exit_select_mode_button'),
-                onPressed: _exitSelectionMode,
-                child: Text(l10n.commonCancel),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -838,11 +780,19 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 : Column(
                     children: [
                       if (_selectionMode)
-                        _buildSelectionActionBar(
-                          context,
-                          l10n,
-                          isDark,
-                          visibleNotebooks,
+                        LibrarySelectionActionBar(
+                          selectedCount: _selectedNotebookIds.length,
+                          hasVisibleNotebooks: visibleNotebooks.isNotEmpty,
+                          allVisibleSelected:
+                              visibleNotebooks.isNotEmpty &&
+                              visibleNotebooks.every(
+                                (n) => _selectedNotebookIds.contains(n.id),
+                              ),
+                          isBusy: _isBusy,
+                          onToggleSelectAll: () =>
+                              _toggleSelectAllVisible(visibleNotebooks),
+                          onBulkExportPdf: _handleBulkExportPdf,
+                          onExitSelectionMode: _exitSelectionMode,
                         ),
                       Expanded(
                         child: viewMode == LibraryViewMode.list
