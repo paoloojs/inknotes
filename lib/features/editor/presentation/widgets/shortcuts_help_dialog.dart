@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../../shared/platform/desktop_shortcut_platform.dart';
 
 /// Shows the grouped desktop-styled Keyboard Shortcuts Help modal dialog.
 Future<void> showShortcutsHelpDialog(BuildContext context) {
@@ -40,87 +43,149 @@ class ShortcutsHelpDialog extends StatelessWidget {
         ['2'],
         ['3'],
       ]),
-      _ShortcutEntry(l10n.shortcutHighlighter, const [
-        ['H'],
-      ]),
-      _ShortcutEntry(l10n.shortcutEraser, const [
-        ['E'],
-      ]),
-      _ShortcutEntry(l10n.shortcutLasso, const [
-        ['L'],
-      ]),
-      _ShortcutEntry(l10n.shortcutShapes, const [
-        ['S'],
-      ]),
-      _ShortcutEntry(l10n.shortcutGeometryTool, const [
-        ['R'],
-      ]),
-      _ShortcutEntry(l10n.shortcutInsertSpace, const [
-        ['I'],
-      ]),
-      _ShortcutEntry(l10n.shortcutTextBox, const [
-        ['T'],
-      ]),
-      _ShortcutEntry(l10n.shortcutEquation, const [
-        ['Q'],
-      ]),
-      _ShortcutEntry(l10n.shortcutStudyTape, const [
-        ['K'],
-      ]),
+      _ShortcutEntry.single(l10n.shortcutHighlighter, 'H'),
+      _ShortcutEntry.single(l10n.shortcutEraser, 'E'),
+      _ShortcutEntry.single(l10n.shortcutLasso, 'L'),
+      _ShortcutEntry.single(l10n.shortcutShapes, 'S'),
+      _ShortcutEntry.single(l10n.shortcutGeometryTool, 'R'),
+      _ShortcutEntry.single(l10n.shortcutInsertSpace, 'I'),
+      _ShortcutEntry.single(l10n.shortcutTextBox, 'T'),
+      _ShortcutEntry.single(l10n.shortcutEquation, 'Q'),
+      _ShortcutEntry.single(l10n.shortcutStudyTape, 'K'),
     ];
 
+    final mod = primaryModifierKeyLabel(Theme.of(context).platform);
     final navZoomEntries = <_ShortcutEntry>[
-      _ShortcutEntry(l10n.shortcutSearch, const [
-        ['Ctrl', 'F'],
-      ]),
-      _ShortcutEntry(l10n.shortcutGoToPage, const [
-        ['Ctrl', 'G'],
-      ]),
-      _ShortcutEntry(l10n.shortcutZoomIn, const [
-        ['Ctrl', '+'],
-      ]),
-      _ShortcutEntry(l10n.shortcutZoomOut, const [
-        ['Ctrl', '-'],
-      ]),
-      _ShortcutEntry(l10n.shortcutZoomReset, const [
-        ['Ctrl', '0'],
-      ]),
-      _ShortcutEntry(l10n.shortcutFitToContent, const [
-        ['F'],
-      ]),
-      _ShortcutEntry(l10n.shortcutToggleMinimap, const [
-        ['M'],
-      ]),
+      _ShortcutEntry.chord(l10n.shortcutSearch, [mod, 'F']),
+      _ShortcutEntry.chord(l10n.shortcutGoToPage, [mod, 'G']),
+      _ShortcutEntry.chord(l10n.shortcutZoomIn, [mod, '+']),
+      _ShortcutEntry.chord(l10n.shortcutZoomOut, [mod, '-']),
+      _ShortcutEntry.chord(l10n.shortcutZoomReset, [mod, '0']),
+      _ShortcutEntry.single(l10n.shortcutFitToContent, 'F'),
+      _ShortcutEntry.single(l10n.shortcutToggleMinimap, 'M'),
     ];
 
     final editingViewEntries = <_ShortcutEntry>[
-      _ShortcutEntry(l10n.shortcutUndo, const [
-        ['Ctrl', 'Z'],
+      _ShortcutEntry.chord(l10n.shortcutUndo, [mod, 'Z']),
+      _ShortcutEntry(l10n.shortcutRedo, [
+        [mod, 'Y'],
+        [mod, l10n.shortcutKeyShift, 'Z'],
       ]),
-      _ShortcutEntry(l10n.shortcutRedo, const [
-        ['Ctrl', 'Y'],
-        ['Ctrl', 'Shift', 'Z'],
-      ]),
-      _ShortcutEntry(l10n.shortcutCopyCutPaste, const [
-        ['Ctrl', 'C'],
+      _ShortcutEntry(l10n.shortcutCopyCutPaste, [
+        [mod, 'C'],
         ['X'],
         ['V'],
       ]),
-      _ShortcutEntry(l10n.shortcutDeleteSelection, const [
-        ['Del'],
-        ['Backspace'],
+      _ShortcutEntry(l10n.shortcutDeleteSelection, [
+        [l10n.shortcutKeyDelete],
+        [l10n.shortcutKeyBackspace],
       ]),
-      _ShortcutEntry(l10n.shortcutFullscreenZen, const [
-        ['F11'],
-      ]),
-      _ShortcutEntry(l10n.shortcutHelpDialog, const [
-        ['?'],
-      ]),
+      _ShortcutEntry.single(l10n.shortcutFullscreenZen, 'F11'),
+      _ShortcutEntry.single(l10n.shortcutHelpDialog, '?'),
     ];
 
-    final maxDialogHeight = (MediaQuery.sizeOf(context).height * 0.82).clamp(
-      320.0,
+    final maxDialogHeight = math.min(
       680.0,
+      math.max(120.0, MediaQuery.sizeOf(context).height * 0.82),
+    );
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: const Color(0xFF2563EB)
+                  .withValues(alpha: isDark ? 0.22 : 0.10),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              Icons.keyboard_rounded,
+              size: 20,
+              color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.shortcutsDialogTitle,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: fgPrimary,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  l10n.shortcutsDialogSubtitle,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.35,
+                    color: fgMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: l10n.commonClose,
+            onPressed: () => Navigator.of(context).pop(),
+            icon: Icon(Icons.close_rounded, size: 20, color: fgMuted),
+          ),
+        ],
+      ),
+    );
+    final sections = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final section in [
+            (l10n.shortcutsSectionTools, Icons.draw_rounded, toolsEntries),
+            (
+              l10n.shortcutsSectionNavigationZoom,
+              Icons.explore_outlined,
+              navZoomEntries,
+            ),
+            (
+              l10n.shortcutsSectionEditingView,
+              Icons.tune_rounded,
+              editingViewEntries,
+            ),
+          ]) ...[
+            if (section.$1 != l10n.shortcutsSectionTools)
+              const SizedBox(height: 12),
+            _ShortcutSection(
+              title: section.$1,
+              icon: section.$2,
+              entries: section.$3,
+              isDark: isDark,
+              sectionBg: sectionBg,
+              borderColor: borderColor,
+              fgPrimary: fgPrimary,
+              fgMuted: fgMuted,
+            ),
+          ],
+        ],
+      ),
+    );
+    final footer = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          FilledButton(
+            key: const Key('shortcuts_help_close_button'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l10n.commonClose),
+          ),
+        ],
+      ),
     );
 
     return Dialog(
@@ -133,126 +198,35 @@ class ShortcutsHelpDialog extends StatelessWidget {
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: 560, maxHeight: maxDialogHeight),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB)
-                          .withValues(alpha: isDark ? 0.22 : 0.10),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      Icons.keyboard_rounded,
-                      size: 20,
-                      color: isDark
-                          ? const Color(0xFF60A5FA)
-                          : const Color(0xFF2563EB),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.shortcutsDialogTitle,
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: fgPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          l10n.shortcutsDialogSubtitle,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            height: 1.35,
-                            color: fgMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: l10n.commonClose,
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close_rounded, size: 20, color: fgMuted),
-                  ),
-                ],
-              ),
-            ),
-            Divider(height: 1, color: borderColor),
-
-            // Scrollable grouped shortcut sections
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxHeight < 220) {
+              return SingleChildScrollView(
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _ShortcutSection(
-                      title: l10n.shortcutsSectionTools,
-                      icon: Icons.draw_rounded,
-                      entries: toolsEntries,
-                      isDark: isDark,
-                      sectionBg: sectionBg,
-                      borderColor: borderColor,
-                      fgPrimary: fgPrimary,
-                      fgMuted: fgMuted,
-                    ),
-                    const SizedBox(height: 12),
-                    _ShortcutSection(
-                      title: l10n.shortcutsSectionNavigationZoom,
-                      icon: Icons.explore_outlined,
-                      entries: navZoomEntries,
-                      isDark: isDark,
-                      sectionBg: sectionBg,
-                      borderColor: borderColor,
-                      fgPrimary: fgPrimary,
-                      fgMuted: fgMuted,
-                    ),
-                    const SizedBox(height: 12),
-                    _ShortcutSection(
-                      title: l10n.shortcutsSectionEditingView,
-                      icon: Icons.tune_rounded,
-                      entries: editingViewEntries,
-                      isDark: isDark,
-                      sectionBg: sectionBg,
-                      borderColor: borderColor,
-                      fgPrimary: fgPrimary,
-                      fgMuted: fgMuted,
-                    ),
+                    header,
+                    Divider(height: 1, color: borderColor),
+                    sections,
+                    Divider(height: 1, color: borderColor),
+                    footer,
                   ],
                 ),
-              ),
-            ),
-
-            Divider(height: 1, color: borderColor),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  FilledButton(
-                    key: const Key('shortcuts_help_close_button'),
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(l10n.commonClose),
-                  ),
-                ],
-              ),
-            ),
-          ],
+              );
+            }
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                Divider(height: 1, color: borderColor),
+                Flexible(child: SingleChildScrollView(child: sections)),
+                Divider(height: 1, color: borderColor),
+                footer,
+              ],
+            );
+          },
         ),
       ),
     );
@@ -261,6 +235,14 @@ class ShortcutsHelpDialog extends StatelessWidget {
 
 class _ShortcutEntry {
   const _ShortcutEntry(this.label, this.groups);
+
+  factory _ShortcutEntry.single(String label, String key) =>
+      _ShortcutEntry(label, [
+        [key],
+      ]);
+
+  factory _ShortcutEntry.chord(String label, List<String> keys) =>
+      _ShortcutEntry(label, [keys]);
 
   final String label;
 
@@ -306,13 +288,15 @@ class _ShortcutSection extends StatelessWidget {
             children: [
               Icon(icon, size: 15, color: fgMuted),
               const SizedBox(width: 6),
-              Text(
-                title.toUpperCase(),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.7,
-                  color: fgMuted,
+              Expanded(
+                child: Text(
+                  title.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.7,
+                    color: fgMuted,
+                  ),
                 ),
               ),
             ],

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../core/document_model/document_model.dart';
@@ -33,6 +35,8 @@ class TextBarMorePopover extends StatelessWidget {
     this.onBringToFront,
     this.onSendToBack,
     this.onClaimPointer,
+    this.maxWidth,
+    this.maxHeight,
   });
 
   final TextPageObject textObject;
@@ -54,6 +58,8 @@ class TextBarMorePopover extends StatelessWidget {
   final VoidCallback? onBringToFront;
   final VoidCallback? onSendToBack;
   final ValueChanged<int>? onClaimPointer;
+  final double? maxWidth;
+  final double? maxHeight;
 
   Widget _menuActionRow({
     Key? key,
@@ -141,64 +147,81 @@ class TextBarMorePopover extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final id = textObject.id;
 
+    final effectiveW = math.min(
+      288.0,
+      math.max(
+        160.0,
+        (maxWidth ?? MediaQuery.sizeOf(context).width - 20.0) - 16,
+      ),
+    );
+    final effectiveH = math.min(340.0, math.max(100.0, maxHeight ?? 340.0));
+
     return TextBarSubPillContainer(
       key: ValueKey('text_bar_more_popover_$id'),
       onClaimPointer: onClaimPointer,
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 288, maxHeight: 340),
+        constraints: BoxConstraints(
+          maxWidth: effectiveW,
+          maxHeight: effectiveH,
+        ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Clipboard compact icon strip
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ObjectMiniIconButton(
-                    key: ValueKey('text_bar_more_cut_$id'),
-                    icon: Icons.content_cut_rounded,
-                    tooltip: l10n.lassoActionCut,
-                    onClaimPointer: onClaimPointer,
-                    onTap: onCut,
-                  ),
-                  ObjectMiniIconButton(
-                    key: ValueKey('text_bar_more_copy_$id'),
-                    icon: Icons.content_copy_rounded,
-                    tooltip: l10n.lassoActionCopy,
-                    onClaimPointer: onClaimPointer,
-                    onTap: onCopy,
-                  ),
-                  ObjectMiniIconButton(
-                    key: ValueKey('text_bar_more_paste_$id'),
-                    icon: Icons.content_paste_rounded,
-                    tooltip: l10n.lassoActionPaste,
-                    onClaimPointer: onClaimPointer,
-                    onTap: onPaste,
-                  ),
-                  ObjectMiniIconButton(
-                    key: ValueKey('text_bar_more_paste_plain_$id'),
-                    icon: Icons.content_paste_go_rounded,
-                    tooltip: l10n.textBarPastePlainText,
-                    onClaimPointer: onClaimPointer,
-                    onTap: onPastePlainText,
-                  ),
-                  const ObjectToolbarSeparator(),
-                  ObjectMiniIconButton(
-                    key: ValueKey('text_bar_indent_dec_$id'),
-                    icon: Icons.format_indent_decrease_rounded,
-                    tooltip: l10n.textBarIndentDecrease,
-                    onClaimPointer: onClaimPointer,
-                    onTap: onIndentDecrease,
-                  ),
-                  ObjectMiniIconButton(
-                    key: ValueKey('text_bar_indent_inc_$id'),
-                    icon: Icons.format_indent_increase_rounded,
-                    tooltip: l10n.textBarIndentIncrease,
-                    onClaimPointer: onClaimPointer,
-                    onTap: onIndentIncrease,
-                  ),
-                ],
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ObjectMiniIconButton(
+                      key: ValueKey('text_bar_more_cut_$id'),
+                      icon: Icons.content_cut_rounded,
+                      tooltip: l10n.lassoActionCut,
+                      onClaimPointer: onClaimPointer,
+                      onTap: onCut,
+                    ),
+                    ObjectMiniIconButton(
+                      key: ValueKey('text_bar_more_copy_$id'),
+                      icon: Icons.content_copy_rounded,
+                      tooltip: l10n.lassoActionCopy,
+                      onClaimPointer: onClaimPointer,
+                      onTap: onCopy,
+                    ),
+                    ObjectMiniIconButton(
+                      key: ValueKey('text_bar_more_paste_$id'),
+                      icon: Icons.content_paste_rounded,
+                      tooltip: l10n.lassoActionPaste,
+                      onClaimPointer: onClaimPointer,
+                      onTap: onPaste,
+                    ),
+                    ObjectMiniIconButton(
+                      key: ValueKey('text_bar_more_paste_plain_$id'),
+                      icon: Icons.content_paste_go_rounded,
+                      tooltip: l10n.textBarPastePlainText,
+                      onClaimPointer: onClaimPointer,
+                      onTap: onPastePlainText,
+                    ),
+                    const ObjectToolbarSeparator(),
+                    ObjectMiniIconButton(
+                      key: ValueKey('text_bar_indent_dec_$id'),
+                      icon: Icons.format_indent_decrease_rounded,
+                      tooltip: l10n.textBarIndentDecrease,
+                      onClaimPointer: onClaimPointer,
+                      onTap: onIndentDecrease,
+                    ),
+                    ObjectMiniIconButton(
+                      key: ValueKey('text_bar_indent_inc_$id'),
+                      icon: Icons.format_indent_increase_rounded,
+                      tooltip: l10n.textBarIndentIncrease,
+                      onClaimPointer: onClaimPointer,
+                      onTap: onIndentIncrease,
+                    ),
+                  ],
+                ),
               ),
               const Divider(height: 8, color: Color(0xFF2B3548)),
 

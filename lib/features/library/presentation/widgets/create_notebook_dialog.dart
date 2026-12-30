@@ -143,7 +143,7 @@ class _CreateNotebookDialogState extends State<CreateNotebookDialog> {
   void _submit() {
     final l10n = AppLocalizations.of(context)!;
     final title = _titleController.text.trim();
-    final defaultTitle = _isDedicatedWhiteboard
+    final defaultTitle = _notebookType == NotebookType.whiteboard
         ? l10n.createWhiteboardDefaultTitle
         : l10n.createNotebookDefaultTitle;
     Navigator.of(context).pop(

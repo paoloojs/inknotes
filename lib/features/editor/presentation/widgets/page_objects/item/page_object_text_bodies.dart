@@ -74,9 +74,13 @@ class PageObjectTextBoxBody extends StatefulWidget {
       ),
       textDirection: dir,
     )..layout(minWidth: layoutWidth, maxWidth: layoutWidth);
-    if (textLocalPos.dy > painter.height + 6.0) return null;
-    final pos = painter.getPositionForOffset(textLocalPos);
-    return TextBoxSmartLists.toggleChecklistAtCharOffset(obj, pos.offset);
+    try {
+      if (textLocalPos.dy > painter.height + 6.0) return null;
+      final pos = painter.getPositionForOffset(textLocalPos);
+      return TextBoxSmartLists.toggleChecklistAtCharOffset(obj, pos.offset);
+    } finally {
+      painter.dispose();
+    }
   }
 
   @override
@@ -84,7 +88,14 @@ class PageObjectTextBoxBody extends StatefulWidget {
 }
 
 class _PageObjectTextBoxBodyState extends State<PageObjectTextBoxBody> {
+  final ScrollController _scrollController = ScrollController();
   Offset? _lastFieldPointerDownLocal;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   Widget _wrapBoxChrome(Widget child) {
     final obj = widget.textObject;
@@ -186,6 +197,7 @@ class _PageObjectTextBoxBodyState extends State<PageObjectTextBoxBody> {
                 child: TextField(
                   groupId: widget.tapRegionGroupId,
                   controller: widget.textController,
+                  scrollController: _scrollController,
                   focusNode: widget.focusNode,
                   stylusHandwritingEnabled: false,
                   maxLines: null,
@@ -207,10 +219,13 @@ class _PageObjectTextBoxBodyState extends State<PageObjectTextBoxBody> {
                       final current = latest is TextPageObject
                           ? latest
                           : textObject;
+                      final scrollOffset = _scrollController.hasClients
+                          ? _scrollController.offset
+                          : 0.0;
                       final toggled =
                           PageObjectTextBoxBody.tryToggleChecklistAtTextOffset(
                             obj: current,
-                            textLocalPos: tapPos,
+                            textLocalPos: tapPos + Offset(0.0, scrollOffset),
                             maxTextWidth: current.width - 12.0,
                             isDarkBackground: page.isDarkBackground,
                           );

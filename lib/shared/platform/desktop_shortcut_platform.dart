@@ -35,3 +35,8 @@ String formatPlatformTooltip(String tooltip, TargetPlatform platform) {
   if (isDesktopShortcutPlatform(platform)) return tooltip;
   return stripDesktopShortcutHint(tooltip);
 }
+
+/// Returns the primary command modifier keycap label (`Cmd` on macOS, `Ctrl`
+/// on Windows, Linux, and other platforms).
+String primaryModifierKeyLabel(TargetPlatform platform) =>
+    platform == TargetPlatform.macOS ? 'Cmd' : 'Ctrl';

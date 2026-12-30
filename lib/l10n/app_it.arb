@@ -948,5 +948,14 @@
   "desktopOpenInkpackConfirmButton": "Importa",
   "objectEditText": "Modifica testo",
   "internalLinkTapPlaceTooltip": "Strumento Collegamento (tocca per posizionare o trascina i link)",
-  "lassoScreenshotEmptyRegionError": "La regione selezionata è vuota."
+  "lassoScreenshotEmptyRegionError": "La regione selezionata è vuota.",
+  "libraryClearSearch": "Pulisci ricerca",
+  "textBarFormatBadge": "GC",
+  "shortcutKeyShift": "Maiusc",
+  "shortcutKeyDelete": "Canc",
+  "shortcutKeyBackspace": "Backspace",
+  "diagPressureHardware": "HW",
+  "diagPressureSimulated": "Sim",
+  "diagPressureTelemetry": "{mode} | grezza {raw} [{min}..{max}] | norm {norm} | filt {filt}",
+  "backupsCreateError": "Backup non riuscito: {error}"
 }

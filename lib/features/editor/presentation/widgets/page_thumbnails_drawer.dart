@@ -16,6 +16,7 @@ import '../../rendering/pdf_page_layer.dart';
 import '../../state/notebook_editor_controller.dart';
 import 'page_objects_layer.dart';
 import 'sidebar_outline_view.dart';
+import 'toolbar_action_buttons.dart' show ToolbarMenuRow;
 
 /// Active tab of the 3-tab Editor sidebar (`Thumbnails` | `Outline` | `Bookmarks`).
 enum EditorSidebarTab { thumbnails, outline, bookmarks }
@@ -254,6 +255,8 @@ class _PageThumbnailsDrawerState extends State<PageThumbnailsDrawer> {
                           icon: const Icon(Icons.add_rounded, size: 16),
                           label: Text(
                             l10n.thumbnailsAddPageBtn,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 12),
                           ),
                           style: FilledButton.styleFrom(
@@ -278,6 +281,8 @@ class _PageThumbnailsDrawerState extends State<PageThumbnailsDrawer> {
                           ),
                           label: Text(
                             l10n.commonPdf,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 12),
                           ),
                           style: OutlinedButton.styleFrom(
@@ -661,22 +666,26 @@ class _PageThumbnailTile extends StatelessWidget {
               ],
               if (page.isEffectiveConflictCopy) ...[
                 const SizedBox(width: 5),
-                Container(
-                  key: Key('conflict_badge_${page.id}'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    l10n.pageConflictBadge,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFFB45309),
+                Flexible(
+                  child: Container(
+                    key: Key('conflict_badge_${page.id}'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      l10n.pageConflictBadge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFB45309),
+                      ),
                     ),
                   ),
                 ),
@@ -710,35 +719,35 @@ class _PageThumbnailTile extends StatelessWidget {
                 itemBuilder: (context) => [
                   PopupMenuItem(
                     value: PageMenuAction.addBefore,
-                    child: _MenuRow(
+                    child: ToolbarMenuRow(
                       icon: Icons.first_page_rounded,
                       label: l10n.pageMenuAddBefore,
                     ),
                   ),
                   PopupMenuItem(
                     value: PageMenuAction.addAfter,
-                    child: _MenuRow(
+                    child: ToolbarMenuRow(
                       icon: Icons.last_page_rounded,
                       label: l10n.pageMenuAddAfter,
                     ),
                   ),
                   PopupMenuItem(
                     value: PageMenuAction.duplicate,
-                    child: _MenuRow(
+                    child: ToolbarMenuRow(
                       icon: Icons.copy_rounded,
                       label: l10n.pageMenuDuplicate,
                     ),
                   ),
                   PopupMenuItem(
                     value: PageMenuAction.rotate90,
-                    child: _MenuRow(
+                    child: ToolbarMenuRow(
                       icon: Icons.rotate_right_rounded,
                       label: l10n.pageMenuRotate90,
                     ),
                   ),
                   PopupMenuItem(
                     value: PageMenuAction.toggleBookmark,
-                    child: _MenuRow(
+                    child: ToolbarMenuRow(
                       icon: page.isBookmarked
                           ? Icons.bookmark_remove_rounded
                           : Icons.bookmark_add_outlined,
@@ -749,21 +758,21 @@ class _PageThumbnailTile extends StatelessWidget {
                   ),
                   PopupMenuItem(
                     value: PageMenuAction.editOutlineTitle,
-                    child: _MenuRow(
+                    child: ToolbarMenuRow(
                       icon: Icons.label_outline_rounded,
                       label: l10n.pageMenuEditOutlineTitle,
                     ),
                   ),
                   PopupMenuItem(
                     value: PageMenuAction.editTemplate,
-                    child: _MenuRow(
+                    child: ToolbarMenuRow(
                       icon: Icons.grid_on_rounded,
                       label: l10n.pageMenuEditTemplate,
                     ),
                   ),
                   PopupMenuItem(
                     value: PageMenuAction.exportSinglePdf,
-                    child: _MenuRow(
+                    child: ToolbarMenuRow(
                       icon: Icons.picture_as_pdf_outlined,
                       label: l10n.pageMenuExportSinglePdf,
                     ),
@@ -772,7 +781,7 @@ class _PageThumbnailTile extends StatelessWidget {
                     const PopupMenuDivider(),
                     PopupMenuItem(
                       value: PageMenuAction.delete,
-                      child: _MenuRow(
+                      child: ToolbarMenuRow(
                         icon: Icons.delete_outline_rounded,
                         label: l10n.pageMenuDelete,
                         color: const Color(0xFFEF4444),
@@ -785,26 +794,6 @@ class _PageThumbnailTile extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _MenuRow extends StatelessWidget {
-  const _MenuRow({required this.icon, required this.label, this.color});
-
-  final IconData icon;
-  final String label;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 17, color: color),
-        const SizedBox(width: 8),
-        Text(label, style: TextStyle(fontSize: 13, color: color)),
-      ],
     );
   }
 }

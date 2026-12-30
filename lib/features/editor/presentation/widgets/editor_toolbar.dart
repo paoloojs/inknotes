@@ -137,6 +137,16 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
     }
   }
 
+  void _selectModeAndClose(
+    EditorActiveMode mode,
+    EditorToolState state,
+    EditorToolNotifier notifier,
+  ) {
+    if (state.readOnlyMode) return;
+    notifier.selectMode(mode);
+    _setPopover(null);
+  }
+
   void _handleConfigureGeometry(
     EditorToolState state,
     CanvasController canvasController,
@@ -150,6 +160,17 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<EditorToolState>(editorToolProvider, (prev, next) {
+      if (prev == null || _activePopover == null) return;
+      if (next.readOnlyMode && !prev.readOnlyMode) {
+        _setPopover(null);
+        return;
+      }
+      if (prev.activeMode != next.activeMode &&
+          !ToolbarPopoverHost.matchesToolState(_activePopover!, next)) {
+        _setPopover(null);
+      }
+    });
     final state = ref.watch(editorToolProvider);
     final notifier = ref.read(editorToolProvider.notifier);
     final notebook = widget.notebookController;
@@ -185,20 +206,23 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
           widget.onInsertInternalLink,
         );
 
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final effectiveWidth = constraints.hasBoundedWidth
-                    ? constraints.maxWidth
-                    : fallbackWidth;
-                final metrics = ToolbarLayoutMetrics.forWidth(
-                  effectiveWidth,
-                  hasBackButton: widget.onBackToLibrary != null,
-                );
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final effectiveWidth = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : fallbackWidth;
+            final metrics = ToolbarLayoutMetrics.forWidth(
+              effectiveWidth,
+              hasBackButton: widget.onBackToLibrary != null,
+            );
+            final maxAvailableHeight = constraints.hasBoundedHeight
+                ? constraints.maxHeight
+                : null;
 
-                return Semantics(
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
                   container: true,
                   explicitChildNodes: true,
                   child: ConstrainedBox(
@@ -291,18 +315,16 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                                   notifier,
                                   openOnSelect: true,
                                 ),
-                                onSelectTextTool: () {
-                                  if (state.readOnlyMode) return;
-                                  notifier.selectMode(EditorActiveMode.textBox);
-                                  _setPopover(null);
-                                },
-                                onSelectStickyNote: () {
-                                  if (state.readOnlyMode) return;
-                                  notifier.selectMode(
-                                    EditorActiveMode.stickyNote,
-                                  );
-                                  _setPopover(null);
-                                },
+                                onSelectTextTool: () => _selectModeAndClose(
+                                  EditorActiveMode.textBox,
+                                  state,
+                                  notifier,
+                                ),
+                                onSelectStickyNote: () => _selectModeAndClose(
+                                  EditorActiveMode.stickyNote,
+                                  state,
+                                  notifier,
+                                ),
                                 onToggleInsertHub: () {
                                   if (!state.readOnlyMode) {
                                     _togglePopover(
@@ -366,53 +388,57 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                       ),
                     ),
                   ),
-                );
-              },
-            ),
-            if (_activePopover != null)
-              ToolbarPopoverHost(
-                activePopover: _activePopover,
-                state: state,
-                notifier: notifier,
-                notebook: notebook,
-                activePage: activePage,
-                canvasController: canvasController,
-                isDark: isDark,
-                barBg: barBg,
-                barBorder: barBorder,
-                fgPrimary: fgPrimary,
-                fgMuted: fgMuted,
-                onClose: () => _setPopover(null),
-                onSelectStickyNote: () {
-                  if (state.readOnlyMode) return;
-                  notifier.selectMode(EditorActiveMode.stickyNote);
-                  _setPopover(null);
-                },
-                onInsertPhoto: () {
-                  if (state.readOnlyMode) return;
-                  _setPopover(null);
-                  widget.onInsertImage();
-                },
-                onInsertEquation: handleInsertEquation,
-                onOpenElements: handleOpenElements,
-                onInsertInternalLink: handleInsertInternalLink,
-                onSelectInternalLinkTool: () {
-                  if (state.readOnlyMode) return;
-                  notifier.selectMode(EditorActiveMode.internalLink);
-                  _setPopover(null);
-                },
-                onSelectStudyHubTool: (tool) => _setPopover(
-                  ToolbarInteractionDispatcher.handleStudyHubPopoverPick(
-                    tool: tool,
-                    state: state,
-                    canvasController: canvasController,
-                    notifier: notifier,
-                  ),
                 ),
-                onConfigureGeometry: () =>
-                    _handleConfigureGeometry(state, canvasController, notifier),
-              ),
-          ],
+                if (_activePopover != null)
+                  ToolbarPopoverHost(
+                    activePopover: _activePopover,
+                    maxAvailableHeight: maxAvailableHeight,
+                    state: state,
+                    notifier: notifier,
+                    notebook: notebook,
+                    activePage: activePage,
+                    canvasController: canvasController,
+                    isDark: isDark,
+                    barBg: barBg,
+                    barBorder: barBorder,
+                    fgPrimary: fgPrimary,
+                    fgMuted: fgMuted,
+                    onClose: () => _setPopover(null),
+                    onSelectStickyNote: () => _selectModeAndClose(
+                      EditorActiveMode.stickyNote,
+                      state,
+                      notifier,
+                    ),
+                    onInsertPhoto: () {
+                      if (state.readOnlyMode) return;
+                      _setPopover(null);
+                      widget.onInsertImage();
+                    },
+                    onInsertEquation: handleInsertEquation,
+                    onOpenElements: handleOpenElements,
+                    onInsertInternalLink: handleInsertInternalLink,
+                    onSelectInternalLinkTool: () => _selectModeAndClose(
+                      EditorActiveMode.internalLink,
+                      state,
+                      notifier,
+                    ),
+                    onSelectStudyHubTool: (tool) => _setPopover(
+                      ToolbarInteractionDispatcher.handleStudyHubPopoverPick(
+                        tool: tool,
+                        state: state,
+                        canvasController: canvasController,
+                        notifier: notifier,
+                      ),
+                    ),
+                    onConfigureGeometry: () => _handleConfigureGeometry(
+                      state,
+                      canvasController,
+                      notifier,
+                    ),
+                  ),
+              ],
+            );
+          },
         );
       },
     );

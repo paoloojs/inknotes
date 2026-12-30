@@ -11,6 +11,25 @@ import '../../../domain/page_model.dart';
 import '../../../domain/page_objects.dart';
 import 'stylus_tap_target.dart';
 
+/// Result returned when the user confirms `CreateInternalLinkDialog`.
+final class CreateInternalLinkResult {
+  const CreateInternalLinkResult({
+    this.targetNotebookId,
+    this.targetNotebookTitle,
+    required this.targetPageId,
+    required this.targetPageIndex,
+    required this.label,
+    required this.colorArgb,
+  });
+
+  final String? targetNotebookId;
+  final String? targetNotebookTitle;
+  final String targetPageId;
+  final int targetPageIndex;
+  final String label;
+  final int colorArgb;
+}
+
 /// Deterministic placement helper for newly created [InternalLinkPageObject]s.
 ///
 /// Centers the link badge at [anchorCenter] (explicit page tap coordinates when

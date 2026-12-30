@@ -60,6 +60,7 @@ class _EditOutlineHeadingDialogState extends State<_EditOutlineHeadingDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.outlineDialogTitle(widget.pageNumber)),
       content: SizedBox(
         width: 360,

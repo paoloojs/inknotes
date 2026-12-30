@@ -13,9 +13,9 @@ abstract final class TextBoxAutoGrow {
   static const double minBoxHeight = 44.0;
   static const double horizontalPadding = 12.0;
 
-  /// Top drag strip (`18`) + vertical inner padding (`7`) + descender/caret
-  /// safety margin (`9`) so live editing and static display never clip text.
-  static const double verticalChrome = 34.0;
+  /// Top drag strip (`22`) + vertical inner padding (`12`) + descender/caret
+  /// safety margin (`8`) matching live `PageObjectTextBoxBody` chrome.
+  static const double verticalChrome = 42.0;
 
   /// Measures the minimum box height needed to display [obj] at [widthOverride]
   /// (or `obj.width`) without clipping any wrapped line.
@@ -39,10 +39,16 @@ abstract final class TextBoxAutoGrow {
         textDirection: dir,
       ),
       textDirection: dir,
-    )..layout(maxWidth: maxTextWidth);
+    );
+    var textHeight = 0.0;
+    try {
+      painter.layout(maxWidth: maxTextWidth);
+      textHeight = painter.height;
+    } finally {
+      painter.dispose();
+    }
 
     // Account for a trailing newline that opens a fresh editable line.
-    var textHeight = painter.height;
     if (obj.text.endsWith('\n')) {
       textHeight += obj.fontSize * TextBoxRichStyleHelper.lineHeight;
     }

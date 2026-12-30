@@ -218,14 +218,19 @@ abstract final class LatexCanvasGlyphs {
             ),
           ),
           textDirection: TextDirection.ltr,
-        )..layout();
-        if (tp.height > 0.0) {
-          final sy = (rect.height / tp.height).clamp(0.8, 3.0);
-          canvas.save();
-          canvas.translate(rect.center.dx, rect.center.dy);
-          canvas.scale(1.0, sy);
-          tp.paint(canvas, Offset(-tp.width * 0.5, -tp.height * 0.5));
-          canvas.restore();
+        );
+        try {
+          tp.layout();
+          if (tp.height > 0.0) {
+            final sy = (rect.height / tp.height).clamp(0.8, 3.0);
+            canvas.save();
+            canvas.translate(rect.center.dx, rect.center.dy);
+            canvas.scale(1.0, sy);
+            tp.paint(canvas, Offset(-tp.width * 0.5, -tp.height * 0.5));
+            canvas.restore();
+          }
+        } finally {
+          tp.dispose();
         }
     }
   }

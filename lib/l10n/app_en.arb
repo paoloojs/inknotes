@@ -4386,5 +4386,66 @@
   "lassoScreenshotEmptyRegionError": "Selected region is empty.",
   "@lassoScreenshotEmptyRegionError": {
     "description": "Error detail shown when attempting to capture a Lasso screenshot of an empty or out-of-bounds region."
+  },
+  "libraryClearSearch": "Clear search",
+  "@libraryClearSearch": {
+    "description": "Tooltip and accessibility label for the button that clears the library search query."
+  },
+  "textBarFormatBadge": "BI",
+  "@textBarFormatBadge": {
+    "description": "Short two-letter badge on the floating text toolbar format button (e.g., BI for Bold/Italic in English, GC for Grassetto/Corsivo in Italian)."
+  },
+  "shortcutKeyShift": "Shift",
+  "@shortcutKeyShift": {
+    "description": "Keycap label for the Shift modifier key in the keyboard shortcuts help dialog."
+  },
+  "shortcutKeyDelete": "Del",
+  "@shortcutKeyDelete": {
+    "description": "Keycap label for the Delete key in the keyboard shortcuts help dialog."
+  },
+  "shortcutKeyBackspace": "Backspace",
+  "@shortcutKeyBackspace": {
+    "description": "Keycap label for the Backspace key in the keyboard shortcuts help dialog."
+  },
+  "diagPressureHardware": "HW",
+  "@diagPressureHardware": {
+    "description": "Short tag in the diagnostics bar indicating hardware stylus pressure input."
+  },
+  "diagPressureSimulated": "Sim",
+  "@diagPressureSimulated": {
+    "description": "Short tag in the diagnostics bar indicating simulated velocity-based pressure input."
+  },
+  "diagPressureTelemetry": "{mode} | raw {raw} [{min}..{max}] | norm {norm} | filt {filt}",
+  "@diagPressureTelemetry": {
+    "description": "Formatted pressure telemetry readout in the editor diagnostics bar.",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "raw": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      },
+      "norm": {
+        "type": "String"
+      },
+      "filt": {
+        "type": "String"
+      }
+    }
+  },
+  "backupsCreateError": "Backup failed: {error}",
+  "@backupsCreateError": {
+    "description": "Error message shown inside the backup history dialog when manual backup creation fails.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   }
 }

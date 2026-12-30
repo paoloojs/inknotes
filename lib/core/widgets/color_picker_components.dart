@@ -1,53 +1,114 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Circular conic-gradient rainbow wheel button for opening the HSV color picker.
-class RainbowWheelButton extends StatelessWidget {
+/// Circular conic-gradient rainbow wheel button for opening the HSV color
+/// picker, backed by raw [Listener] events so Android stylus taps with
+/// `buttons == 0` trigger reliably.
+class RainbowWheelButton extends StatefulWidget {
   const RainbowWheelButton({
     super.key,
     required this.tooltip,
     required this.onTap,
     this.size = 26,
+    this.onClaimPointer,
   });
 
   final String tooltip;
   final VoidCallback onTap;
   final double size;
+  final ValueChanged<int>? onClaimPointer;
+
+  @override
+  State<RainbowWheelButton> createState() => _RainbowWheelButtonState();
+}
+
+class _RainbowWheelButtonState extends State<RainbowWheelButton> {
+  static const double _maxTapDriftPx = 28.0;
+
+  int? _activePointerId;
+  Offset? _downGlobalPos;
+
+  void _onPointerDown(PointerDownEvent event) {
+    if (event.kind == PointerDeviceKind.mouse &&
+        (event.buttons & kPrimaryMouseButton) == 0) {
+      return;
+    }
+    widget.onClaimPointer?.call(event.pointer);
+    _activePointerId = event.pointer;
+    _downGlobalPos = event.position;
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    if (event.pointer != _activePointerId || _downGlobalPos == null) return;
+    if ((event.position - _downGlobalPos!).distance > _maxTapDriftPx) {
+      _activePointerId = null;
+      _downGlobalPos = null;
+    }
+  }
+
+  void _onPointerUp(PointerUpEvent event) {
+    if (event.pointer != _activePointerId) return;
+    final start = _downGlobalPos;
+    _activePointerId = null;
+    _downGlobalPos = null;
+    if (start != null && (event.position - start).distance <= _maxTapDriftPx) {
+      widget.onTap();
+    }
+  }
+
+  void _onPointerCancel(PointerCancelEvent event) {
+    if (event.pointer != _activePointerId) return;
+    _activePointerId = null;
+    _downGlobalPos = null;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(size),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const SweepGradient(
-              colors: <Color>[
-                Color(0xFFFF3B30),
-                Color(0xFFFFCC00),
-                Color(0xFF34C759),
-                Color(0xFF00C7BE),
-                Color(0xFF007AFF),
-                Color(0xFFAF52DE),
-                Color(0xFFFF2D55),
-                Color(0xFFFF3B30),
-              ],
-            ),
-            border: Border.all(color: Colors.white54, width: 1.4),
-          ),
-          child: Center(
+    final size = widget.size;
+    return Semantics(
+      button: true,
+      label: widget.tooltip,
+      onTap: widget.onTap,
+      child: Tooltip(
+        message: widget.tooltip,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: _onPointerDown,
+            onPointerMove: _onPointerMove,
+            onPointerUp: _onPointerUp,
+            onPointerCancel: _onPointerCancel,
             child: Container(
-              width: size * 0.34,
-              height: size * 0.34,
-              decoration: const BoxDecoration(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Color(0xFF161C27),
+                gradient: const SweepGradient(
+                  colors: <Color>[
+                    Color(0xFFFF3B30),
+                    Color(0xFFFFCC00),
+                    Color(0xFF34C759),
+                    Color(0xFF00C7BE),
+                    Color(0xFF007AFF),
+                    Color(0xFFAF52DE),
+                    Color(0xFFFF2D55),
+                    Color(0xFFFF3B30),
+                  ],
+                ),
+                border: Border.all(color: Colors.white54, width: 1.4),
+              ),
+              child: Center(
+                child: Container(
+                  width: size * 0.34,
+                  height: size * 0.34,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0xFF161C27),
+                  ),
+                ),
               ),
             ),
           ),

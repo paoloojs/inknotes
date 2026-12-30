@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
@@ -92,7 +94,13 @@ class MoveNotebookDialog extends StatelessWidget {
             color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E293B),
           ),
           const SizedBox(width: 8),
-          Text(l10n.moveNotebookTitle),
+          Expanded(
+            child: Text(
+              l10n.moveNotebookTitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
       content: SizedBox(
@@ -106,50 +114,52 @@ class MoveNotebookDialog extends StatelessWidget {
               style: TextStyle(fontSize: 13, color: mutedColor),
             ),
             const SizedBox(height: 12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 320),
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  _DestinationTile(
-                    icon: Icons.home_outlined,
-                    iconColor: isDark
-                        ? const Color(0xFFCBD5E1)
-                        : const Color(0xFF334155),
-                    title: l10n.moveNotebookRootTitle,
-                    isCurrent: isCurrentlyAtRoot,
-                    indentLevel: 0,
-                    onTap: () => Navigator.of(context).pop(
-                      MoveNotebookDestination(
-                        folderId: null,
-                        label: l10n.moveNotebookRootLabel,
-                      ),
-                    ),
-                  ),
-                  if (entries.isNotEmpty) const Divider(height: 12),
-                  for (final entry in entries)
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 320),
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
                     _DestinationTile(
-                      icon: Icons.folder_rounded,
-                      iconColor: Color(entry.folder.colorArgb),
-                      title: entry.folder.name,
-                      isCurrent: currentFolderId == entry.folder.id,
-                      indentLevel: entry.depth,
+                      icon: Icons.home_outlined,
+                      iconColor: isDark
+                          ? const Color(0xFFCBD5E1)
+                          : const Color(0xFF334155),
+                      title: l10n.moveNotebookRootTitle,
+                      isCurrent: isCurrentlyAtRoot,
+                      indentLevel: 0,
                       onTap: () => Navigator.of(context).pop(
                         MoveNotebookDestination(
-                          folderId: entry.folder.id,
-                          label: entry.folder.name,
+                          folderId: null,
+                          label: l10n.moveNotebookRootLabel,
                         ),
                       ),
                     ),
-                  if (entries.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        l10n.moveNotebookNoFoldersHint,
-                        style: TextStyle(fontSize: 12.5, color: mutedColor),
+                    if (entries.isNotEmpty) const Divider(height: 12),
+                    for (final entry in entries)
+                      _DestinationTile(
+                        icon: Icons.folder_rounded,
+                        iconColor: Color(entry.folder.colorArgb),
+                        title: entry.folder.name,
+                        isCurrent: currentFolderId == entry.folder.id,
+                        indentLevel: entry.depth,
+                        onTap: () => Navigator.of(context).pop(
+                          MoveNotebookDestination(
+                            folderId: entry.folder.id,
+                            label: entry.folder.name,
+                          ),
+                        ),
                       ),
-                    ),
-                ],
+                    if (entries.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          l10n.moveNotebookNoFoldersHint,
+                          style: TextStyle(fontSize: 12.5, color: mutedColor),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -202,63 +212,81 @@ class _DestinationTile extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Material(
-        color: isCurrent ? currentBg : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            padding: EdgeInsets.fromLTRB(leftPadding, 10, 12, 10),
-            decoration: BoxDecoration(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final safeLeftPadding = constraints.hasBoundedWidth
+              ? math.min(
+                  leftPadding,
+                  math.max(12.0, constraints.maxWidth * 0.25),
+                )
+              : leftPadding;
+          return Material(
+            color: isCurrent ? currentBg : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            child: InkWell(
+              onTap: onTap,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: isCurrent ? currentBorder : Colors.transparent,
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(icon, size: 20, color: iconColor),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
-                      color: isCurrent ? currentFg : defaultFg,
-                    ),
+              child: Container(
+                padding: EdgeInsets.fromLTRB(safeLeftPadding, 10, 12, 10),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isCurrent ? currentBorder : Colors.transparent,
                   ),
                 ),
-                if (isCurrent) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: badgeBg,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      AppLocalizations.of(context)!.moveNotebookCurrentBadge,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: currentFg,
+                child: Row(
+                  children: [
+                    Icon(icon, size: 20, color: iconColor),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: isCurrent
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: isCurrent ? currentFg : defaultFg,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(Icons.check_rounded, size: 18, color: currentFg),
-                ],
-              ],
+                    if (isCurrent) ...[
+                      const SizedBox(width: 6),
+                      Flexible(
+                        flex: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: badgeBg,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            AppLocalizations.of(context)!
+                                .moveNotebookCurrentBadge,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: currentFg,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(Icons.check_rounded, size: 18, color: currentFg),
+                    ],
+                  ],
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

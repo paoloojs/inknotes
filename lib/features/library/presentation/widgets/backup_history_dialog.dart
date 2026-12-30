@@ -2,6 +2,7 @@
 // Copyright (c) 2026 InkNotes Contributors
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/logging/local_log_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../data/database_backup_service.dart';
 
@@ -27,6 +28,7 @@ class _BackupHistoryDialogState extends State<BackupHistoryDialog> {
   late List<DatabaseBackupInfo> _backups;
   bool _isCreating = false;
   bool _createdBackup = false;
+  String? _errorText;
 
   @override
   void initState() {
@@ -36,7 +38,10 @@ class _BackupHistoryDialogState extends State<BackupHistoryDialog> {
 
   Future<void> _handleCreateBackupNow() async {
     if (_isCreating) return;
-    setState(() => _isCreating = true);
+    setState(() {
+      _isCreating = true;
+      _errorText = null;
+    });
     try {
       final created = await widget.backupService.createBackupIfDue(force: true);
       final refreshed = await widget.backupService.listValidBackups();
@@ -46,6 +51,17 @@ class _BackupHistoryDialogState extends State<BackupHistoryDialog> {
         if (created != null) {
           _createdBackup = true;
         }
+      });
+    } catch (e, st) {
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'BackupHistoryDialog._handleCreateBackupNow',
+      );
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      setState(() {
+        _errorText = l10n?.backupsCreateError('$e') ?? '$e';
       });
     } finally {
       if (mounted) {
@@ -63,11 +79,18 @@ class _BackupHistoryDialogState extends State<BackupHistoryDialog> {
         : const Color(0xFF475569);
 
     return AlertDialog(
+      scrollable: true,
       title: Row(
         children: [
           const Icon(Icons.backup_rounded, color: Color(0xFF14B8A6)),
           const SizedBox(width: 8),
-          Text(l10n.backupsDialogTitle),
+          Flexible(
+            child: Text(
+              l10n.backupsDialogTitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
       content: SizedBox(
@@ -83,6 +106,18 @@ class _BackupHistoryDialogState extends State<BackupHistoryDialog> {
               ),
               style: TextStyle(fontSize: 12.5, color: mutedColor),
             ),
+            if (_errorText != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _errorText!,
+                key: const Key('backup_history_error_text'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFFEF4444),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             if (_backups.isEmpty)
               Text(l10n.backupsEmpty, style: const TextStyle(fontSize: 13))

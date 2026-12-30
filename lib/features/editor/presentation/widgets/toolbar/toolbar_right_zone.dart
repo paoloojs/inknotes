@@ -129,59 +129,62 @@ class ToolbarRightZone extends StatelessWidget {
             onTap: notifier.togglePalmRejection,
           ),
 
-        // 2. Add Page (+) [or Whiteboard Fit & Minimap]
-        if (isWhiteboard) ...[
-          if (onFitToContent != null)
+        // 2. Add Page (+) [or Whiteboard Fit & Minimap] — delegated to `•••`
+        //    menu on narrowFallback (< 480 dp) so the center tool strip stays wide.
+        if (!metrics.isNarrowFallback) ...[
+          if (isWhiteboard) ...[
+            if (onFitToContent != null)
+              CompactToolbarIconButton(
+                key: const Key('whiteboard_fit_to_content_button'),
+                icon: Icons.fit_screen_rounded,
+                tooltip: l10n.whiteboardFitToContentTooltip,
+                isDark: isDark,
+                width: btnW,
+                height: btnH,
+                iconSize: iconSz,
+                onTap: onFitToContent!,
+              ),
+            if (onToggleMinimap != null)
+              CompactToolbarIconButton(
+                key: const Key('whiteboard_minimap_toggle'),
+                icon: Icons.map_outlined,
+                tooltip: l10n.whiteboardToggleMinimapTooltip,
+                selected: isMinimapVisible,
+                subtleActiveFill: true,
+                isDark: isDark,
+                width: btnW,
+                height: btnH,
+                iconSize: iconSz,
+                onTap: onToggleMinimap!,
+              ),
+          ] else
             CompactToolbarIconButton(
-              key: const Key('whiteboard_fit_to_content_button'),
-              icon: Icons.fit_screen_rounded,
-              tooltip: l10n.whiteboardFitToContentTooltip,
+              key: const Key('toolbar_add_page_button'),
+              icon: Icons.note_add_outlined,
+              tooltip: l10n.toolbarNewPage,
+              enabled: !state.readOnlyMode,
               isDark: isDark,
               width: btnW,
               height: btnH,
               iconSize: iconSz,
-              onTap: onFitToContent!,
+              onTap: () {
+                if (!state.readOnlyMode) notebook.addBlankPage();
+              },
             ),
-          if (onToggleMinimap != null)
-            CompactToolbarIconButton(
-              key: const Key('whiteboard_minimap_toggle'),
-              icon: Icons.map_outlined,
-              tooltip: l10n.whiteboardToggleMinimapTooltip,
-              selected: isMinimapVisible,
-              subtleActiveFill: true,
-              isDark: isDark,
-              width: btnW,
-              height: btnH,
-              iconSize: iconSz,
-              onTap: onToggleMinimap!,
-            ),
-        ] else
-          CompactToolbarIconButton(
-            key: const Key('toolbar_add_page_button'),
-            icon: Icons.note_add_outlined,
-            tooltip: l10n.toolbarNewPage,
-            enabled: !state.readOnlyMode,
-            isDark: isDark,
-            width: btnW,
-            height: btnH,
-            iconSize: iconSz,
-            onTap: () {
-              if (!state.readOnlyMode) notebook.addBlankPage();
-            },
-          ),
 
-        // 3. Export / Share
-        if (onExportPdf != null)
-          CompactToolbarIconButton(
-            key: const Key('toolbar_export_button'),
-            icon: Icons.ios_share_rounded,
-            tooltip: l10n.toolbarExportVectorPdf,
-            isDark: isDark,
-            width: btnW,
-            height: btnH,
-            iconSize: iconSz - 1,
-            onTap: onExportPdf!,
-          ),
+          // 3. Export / Share
+          if (onExportPdf != null)
+            CompactToolbarIconButton(
+              key: const Key('toolbar_export_button'),
+              icon: Icons.ios_share_rounded,
+              tooltip: l10n.toolbarExportVectorPdf,
+              isDark: isDark,
+              width: btnW,
+              height: btnH,
+              iconSize: iconSz - 1,
+              onTap: onExportPdf!,
+            ),
+        ],
 
         // 4. Document Overflow Menu (•••)
         ToolbarOverflowMenuButton(
@@ -266,8 +269,11 @@ class _StudyTapeToggleAllPill extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 120),
-                height: 36,
-                padding: EdgeInsets.symmetric(horizontal: showLabel ? 8 : 8),
+                constraints: const BoxConstraints(minHeight: 36),
+                padding: EdgeInsets.symmetric(
+                  horizontal: showLabel ? 8 : 8,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: bg,
                   borderRadius: BorderRadius.circular(10),

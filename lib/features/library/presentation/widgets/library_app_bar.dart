@@ -112,34 +112,38 @@ class _LibraryAppBarState extends State<LibraryAppBar> {
     return Semantics(
       textField: true,
       label: l10n.librarySearchHint,
-      child: TextField(
-        controller: widget.searchController,
-        autofocus: autofocus,
-        onChanged: widget.onSearchChanged,
-        style: TextStyle(fontSize: 13, color: primaryText),
-        decoration: InputDecoration(
-          hintText: l10n.librarySearchHint,
-          prefixIcon: const Icon(Icons.search_rounded, size: 18),
-          suffixIcon: widget.searchController.text.isNotEmpty
-              ? IconButton(
-                  tooltip: l10n.libraryClearSelection,
-                  onPressed: widget.onClearSearch,
-                  icon: Semantics(
-                    label: l10n.libraryClearSelection,
-                    child: const Icon(Icons.close_rounded, size: 16),
-                  ),
-                )
-              : null,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 8,
-          ),
-          filled: true,
-          fillColor: searchFill,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide.none,
+      child: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: widget.searchController,
+        builder: (context, value, _) => TextField(
+          controller: widget.searchController,
+          autofocus: autofocus,
+          onChanged: widget.onSearchChanged,
+          style: TextStyle(fontSize: 13, color: primaryText),
+          decoration: InputDecoration(
+            hintText: l10n.librarySearchHint,
+            prefixIcon: const Icon(Icons.search_rounded, size: 18),
+            suffixIcon: value.text.isNotEmpty
+                ? IconButton(
+                    key: const Key('library_clear_search_button'),
+                    tooltip: l10n.libraryClearSearch,
+                    onPressed: widget.onClearSearch,
+                    icon: Semantics(
+                      label: l10n.libraryClearSearch,
+                      child: const Icon(Icons.close_rounded, size: 16),
+                    ),
+                  )
+                : null,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 8,
+            ),
+            filled: true,
+            fillColor: searchFill,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide.none,
+            ),
           ),
         ),
       ),
@@ -197,19 +201,23 @@ class _LibraryAppBarState extends State<LibraryAppBar> {
     final trashColor = isDark
         ? const Color(0xFFFCA5A5)
         : const Color(0xFFB91C1C);
-    final hasSearchQuery = widget.searchController.text.isNotEmpty;
-
     return [
       if (!widget.showingTrash)
-        _buildIconAction(
-          key: const Key('library_compact_search_button'),
-          tooltip: l10n.librarySearchHint,
-          onPressed: () => setState(() => _isCompactSearchOpen = true),
-          icon: Icons.search_rounded,
-          iconSize: 20,
-          color: hasSearchQuery ? activeColor : pillFg,
-          compact: true,
-          isSelected: hasSearchQuery,
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: widget.searchController,
+          builder: (context, value, _) {
+            final hasSearchQuery = value.text.isNotEmpty;
+            return _buildIconAction(
+              key: const Key('library_compact_search_button'),
+              tooltip: l10n.librarySearchHint,
+              onPressed: () => setState(() => _isCompactSearchOpen = true),
+              icon: Icons.search_rounded,
+              iconSize: 20,
+              color: hasSearchQuery ? activeColor : pillFg,
+              compact: true,
+              isSelected: hasSearchQuery,
+            );
+          },
         )
       else
         _buildIconAction(

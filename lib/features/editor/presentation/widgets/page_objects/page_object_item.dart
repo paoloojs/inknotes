@@ -102,6 +102,13 @@ class _PageObjectItemState extends State<PageObjectItem> {
       onDragEnd: () => widget.onDragEnd(),
       onItemTap: _handleItemTap,
       onItemDoubleTap: _handleItemDoubleTap,
+      onItemLongPress: () {
+        if (widget.object is InternalLinkPageObject &&
+            widget.interactive &&
+            !widget.suppressInternalLinkFollow) {
+          widget.onSelect();
+        }
+      },
     );
     _syncTextController();
     _syncActiveTextBinding();
@@ -174,6 +181,15 @@ class _PageObjectItemState extends State<PageObjectItem> {
 
   void _handleItemTap() {
     final obj = widget.object;
+    if (obj is TapePageObject) {
+      widget.onSelect();
+      widget.onToggleTape?.call(obj);
+      return;
+    }
+    if (obj is InternalLinkPageObject && !widget.suppressInternalLinkFollow) {
+      widget.onFollowInternalLink?.call(obj);
+      return;
+    }
     if (obj is TextPageObject && !obj.isLocked && !widget.isSelected) {
       final tapPos = _pointerTracker.lastTapLocalPosition;
       if (tapPos != null) {
@@ -219,6 +235,8 @@ class _PageObjectItemState extends State<PageObjectItem> {
       widget.onEditInternalLink?.call(obj);
     } else if (obj is EquationPageObject && widget.interactive) {
       widget.onEditEquation?.call(obj);
+    } else {
+      _handleItemTap();
     }
   }
 
@@ -388,61 +406,44 @@ class _PageObjectItemState extends State<PageObjectItem> {
       ),
     };
 
-    // Exclude non-editing visual bodies from Semantics because
-    // `PageSemanticsOverlay` provides structured, localized screen-reader
-    // nodes without duplicates; keep live `TextField` editing accessible.
-    final isLiveTextEditing = _isActivelyEditingText;
-
     final decorated = PageObjectSelectionChrome(
       objectId: obj.id,
       isLocked: obj.isLocked,
       isSelected: widget.isSelected,
       isThumbnail: widget.isThumbnail,
       interactive: widget.interactive,
-      child: ExcludeSemantics(excluding: !isLiveTextEditing, child: body),
+      child: ExcludeSemantics(excluding: !_isActivelyEditingText, child: body),
     );
-
-    // Selected TextBox and StickyNote only separate their dedicated drag bar
-    // from the TextField body while actively editing text; in selected
-    // non-editing state, the entire body drags immediately with zero TextField
-    // or Android TextMagnifier interference.
-    final useDedicatedDragHandle = _isActivelyEditingText && widget.interactive;
-
-    final interactiveChild = PageObjectInteractionWrapper(
-      object: obj,
-      isSelected: widget.isSelected,
-      isThumbnail: widget.isThumbnail,
-      interactive: widget.interactive,
-      useDedicatedDragHandle: useDedicatedDragHandle,
-      suppressInternalLinkFollow: widget.suppressInternalLinkFollow,
-      tapRegionGroupId: widget.tapRegionGroupId,
-      pointerTracker: _pointerTracker,
-      onClaimPointer: widget.onClaimPointer,
-      onSelect: widget.onSelect,
-      onDragStart: _handleDragStart,
-      onDragUpdate: _handleDragUpdate,
-      onDragEnd: _handleDragEnd,
-      onEditEquation: widget.onEditEquation,
-      onToggleTape: widget.onToggleTape,
-      onFollowInternalLink: widget.onFollowInternalLink,
-      onEditInternalLink: widget.onEditInternalLink,
-      child: decorated,
-    );
-
-    final Widget positionedChild = obj.rotationRadians != 0.0
-        ? Transform.rotate(
-            angle: obj.rotationRadians,
-            alignment: Alignment.center,
-            child: interactiveChild,
-          )
-        : interactiveChild;
 
     return Positioned(
       left: obj.x,
       top: obj.y,
       width: obj.width,
       height: obj.height,
-      child: positionedChild,
+      child: Transform.rotate(
+        angle: obj.rotationRadians,
+        alignment: Alignment.center,
+        child: PageObjectInteractionWrapper(
+          object: obj,
+          isSelected: widget.isSelected,
+          isThumbnail: widget.isThumbnail,
+          interactive: widget.interactive,
+          useDedicatedDragHandle: _isActivelyEditingText && widget.interactive,
+          suppressInternalLinkFollow: widget.suppressInternalLinkFollow,
+          tapRegionGroupId: widget.tapRegionGroupId,
+          pointerTracker: _pointerTracker,
+          onClaimPointer: widget.onClaimPointer,
+          onSelect: widget.onSelect,
+          onDragStart: _handleDragStart,
+          onDragUpdate: _handleDragUpdate,
+          onDragEnd: _handleDragEnd,
+          onEditEquation: widget.onEditEquation,
+          onToggleTape: widget.onToggleTape,
+          onFollowInternalLink: widget.onFollowInternalLink,
+          onEditInternalLink: widget.onEditInternalLink,
+          child: decorated,
+        ),
+      ),
     );
   }
 }

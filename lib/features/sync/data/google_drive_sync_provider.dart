@@ -37,6 +37,7 @@ final class GoogleDriveSyncProvider
     this._oauthClient,
     this._onTokensRefreshed,
     this._httpClient,
+    this._httpClientFactory,
     LocalLogService? logger,
     this.maxRetries = defaultMaxRetries,
     this.initialBackoff = defaultInitialBackoff,
@@ -138,6 +139,7 @@ final class GoogleDriveSyncProvider
   final GoogleDriveOAuthClient? _oauthClient;
   final void Function(GoogleDriveTokens refreshed)? _onTokensRefreshed;
   final HttpClient? _httpClient;
+  final HttpClient Function()? _httpClientFactory;
 
   final GoogleDriveSessionCache _sessionCache = GoogleDriveSessionCache();
 
@@ -147,6 +149,7 @@ final class GoogleDriveSyncProvider
     oauthClient: _oauthClient,
     onTokensRefreshed: _onTokensRefreshed,
     httpClient: _httpClient,
+    httpClientFactory: _httpClientFactory,
     logger: _logger,
     delayFn: _delayFn,
     receiveTimeout: receiveTimeout,
@@ -202,12 +205,17 @@ final class GoogleDriveSyncProvider
   @override
   void beginSyncSession() {
     _sessionCache.clear();
+    _http.beginSession();
   }
 
   @override
   void endSyncSession() {
     _sessionCache.clear();
+    _http.endSession();
   }
+
+  /// Releases any pooled session [HttpClient].
+  void dispose() => endSyncSession();
 
   @override
   String get providerId => 'google_drive';

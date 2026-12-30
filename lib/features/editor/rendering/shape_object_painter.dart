@@ -2,6 +2,7 @@
 // Copyright (c) 2026 InkNotes Contributors
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/ink_engine/ink_engine.dart';
@@ -286,7 +287,25 @@ final class SingleShapeObjectPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant SingleShapeObjectPainter oldDelegate) =>
-      oldDelegate.shape != shape ||
-      oldDelegate.isDarkBackground != isDarkBackground;
+  bool shouldRepaint(covariant SingleShapeObjectPainter oldDelegate) {
+    if (oldDelegate.isDarkBackground != isDarkBackground) return true;
+    final a = oldDelegate.shape;
+    final b = shape;
+    if (identical(a, b)) return false;
+    return a.shapeKind != b.shapeKind ||
+        a.strokeColorArgb != b.strokeColorArgb ||
+        a.colorFollowsTheme != b.colorFollowsTheme ||
+        a.strokeWidth != b.strokeWidth ||
+        a.fillColorArgb != b.fillColorArgb ||
+        a.lineStyle != b.lineStyle ||
+        a.width != b.width ||
+        a.height != b.height ||
+        a.cartesianAxesMode != b.cartesianAxesMode ||
+        a.cartesianTickCount != b.cartesianTickCount ||
+        a.vectorStartNorm != b.vectorStartNorm ||
+        a.vectorEndNorm != b.vectorEndNorm ||
+        a.bracketOrientation != b.bracketOrientation ||
+        a.polylineClosed != b.polylineClosed ||
+        !listEquals(a.polylinePoints, b.polylinePoints);
+  }
 }

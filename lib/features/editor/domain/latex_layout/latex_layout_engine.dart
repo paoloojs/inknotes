@@ -29,6 +29,9 @@ abstract final class LatexLayoutEngine {
     required LatexGlyphMeasurer measurer,
     bool isLeadingInGroup = false,
   }) {
+    if (!fontSize.isFinite || fontSize <= 0.0) {
+      return const LatexSpaceBox(width: 0.0, ascent: 0.0, descent: 0.0);
+    }
     LatexLayoutBox recurse(LatexNode child, {required double fontSize}) =>
         layout(child, fontSize: fontSize, measurer: measurer);
 

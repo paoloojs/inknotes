@@ -48,26 +48,36 @@ class PopoverStepperSlider extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFFCBD5E1),
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFCBD5E1),
+                      ),
+                    ),
+                  ),
+                  if (infoTooltip != null) ...[
+                    const SizedBox(width: 5),
+                    Tooltip(
+                      message: infoTooltip!,
+                      child: const Icon(
+                        Icons.info_outline_rounded,
+                        size: 14,
+                        color: Color(0xFF94A3B8),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-            if (infoTooltip != null) ...[
-              const SizedBox(width: 5),
-              Tooltip(
-                message: infoTooltip!,
-                child: const Icon(
-                  Icons.info_outline_rounded,
-                  size: 14,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-            ],
-            const Spacer(),
+            const SizedBox(width: 8),
             Text(
               valueText,
               style: const TextStyle(

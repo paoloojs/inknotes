@@ -80,39 +80,59 @@ class _JumpToPageDialogState extends State<_JumpToPageDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return AlertDialog(
-      title: Text(l10n.jumpToPageTitle),
-      content: SizedBox(
-        width: 280,
-        child: TextField(
-          key: const Key('jump_to_page_text_field'),
-          controller: _controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(
-            labelText: l10n.jumpToPageLabel(widget.totalPages),
-            errorText: _errorText,
-            border: const OutlineInputBorder(),
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 320),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.jumpToPageTitle,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('jump_to_page_text_field'),
+                controller: _controller,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: l10n.jumpToPageLabel(widget.totalPages),
+                  errorText: _errorText,
+                  border: const OutlineInputBorder(),
+                ),
+                onChanged: (_) {
+                  if (_errorText != null) {
+                    setState(() => _errorText = null);
+                  }
+                },
+                onSubmitted: (_) => _submit(),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(l10n.commonCancel),
+                  ),
+                  FilledButton(
+                    key: const Key('jump_to_page_confirm_button'),
+                    onPressed: _submit,
+                    child: Text(l10n.jumpToPageConfirm),
+                  ),
+                ],
+              ),
+            ],
           ),
-          onChanged: (_) {
-            if (_errorText != null) {
-              setState(() => _errorText = null);
-            }
-          },
-          onSubmitted: (_) => _submit(),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.commonCancel),
-        ),
-        FilledButton(
-          key: const Key('jump_to_page_confirm_button'),
-          onPressed: _submit,
-          child: Text(l10n.jumpToPageConfirm),
-        ),
-      ],
     );
   }
 }

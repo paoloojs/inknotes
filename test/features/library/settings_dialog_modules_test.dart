@@ -619,7 +619,17 @@ void main() {
           tester.element(find.byType(SettingsDiagnosticsSection)),
         )!;
 
-        await tester.tap(find.byKey(const Key('settings_export_logs_button')));
+        final exportBtn = find.byKey(const Key('settings_export_logs_button'));
+        await tester.tap(exportBtn);
+        for (var i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+          await tester.pump();
+          if (tester.widget<ButtonStyleButton>(exportBtn).onPressed != null) {
+            break;
+          }
+        }
         await tester.pumpAndSettle();
         expect(
           find.text(l10n.settingsLogsExportError('Bad state: write failed')),

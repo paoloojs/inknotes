@@ -26,15 +26,19 @@ class ShapePopoverHeader extends StatelessWidget {
 
     return Row(
       children: [
-        Text(
-          l10n.toolbarShapes,
-          style: const TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFFF1F5F9),
+        Flexible(
+          child: Text(
+            l10n.toolbarShapes,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFFF1F5F9),
+            ),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         _PageTabChip(
           key: const Key('shape_page_tab_0'),
           label: l10n.shapePage2D,

@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/page_objects.dart';
+import '../stylus_tap_target.dart';
 import 'page_object_drag_controller.dart';
 
 /// Decorates a page object body with its selection border and lock badge.
@@ -124,34 +125,32 @@ class PageObjectInteractionWrapper extends StatelessWidget {
   final ValueChanged<InternalLinkPageObject>? onEditInternalLink;
   final Widget child;
 
-  Widget _buildClaimedGesture({
-    Key? gestureKey,
+  Widget _buildStylusTapOnly({Key? tapKey, required VoidCallback onTap}) =>
+      StylusTapTarget(
+        key: tapKey,
+        onClaimPointer: onClaimPointer,
+        onTap: onTap,
+        builder: (_, _, _) => child,
+      );
+
+  Widget _buildTrackedListener({
+    Key? listenerKey,
     required MouseCursor cursor,
-    GestureTapCallback? onTap,
-    GestureLongPressCallback? onLongPress,
-    GestureTapCallback? onDoubleTap,
-    bool enablePan = false,
-  }) {
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (e) => onClaimPointer?.call(e.pointer),
-      child: MouseRegion(
-        cursor: cursor,
-        child: GestureDetector(
-          key: gestureKey,
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          onLongPress: onLongPress,
-          onDoubleTap: onDoubleTap,
-          onPanStart: enablePan ? onDragStart : null,
-          onPanUpdate: enablePan ? onDragUpdate : null,
-          onPanEnd: enablePan ? onDragEnd : null,
-          onPanCancel: enablePan ? onDragEnd : null,
-          child: child,
-        ),
-      ),
-    );
-  }
+    required bool allowDrag,
+    bool allowLongPress = false,
+  }) => Listener(
+    key: listenerKey,
+    behavior: HitTestBehavior.opaque,
+    onPointerDown: (e) => pointerTracker.handleItemPointerDown(
+      e,
+      allowDrag: allowDrag,
+      allowLongPress: allowLongPress,
+    ),
+    onPointerMove: pointerTracker.handleItemPointerMove,
+    onPointerUp: pointerTracker.handleItemPointerUp,
+    onPointerCancel: pointerTracker.handleItemPointerCancel,
+    child: MouseRegion(cursor: cursor, child: child),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -164,11 +163,9 @@ class PageObjectInteractionWrapper extends StatelessWidget {
     if (!interactive) {
       if (obj is TapePageObject) {
         // Study Tape remains tap-to-reveal even in Read-Only mode or when a
-        // drawing tool is active, claiming the pointer so canvas pan/ink never
-        // starts beneath it and exposing zero drag/resize handles.
-        return _buildClaimedGesture(
-          gestureKey: ValueKey('study_tape_tap_${obj.id}'),
-          cursor: SystemMouseCursors.click,
+        // drawing tool is active, accepting Android stylus `buttons == 0` taps.
+        return _buildStylusTapOnly(
+          tapKey: ValueKey('study_tape_tap_${obj.id}'),
           onTap: () => onToggleTape?.call(obj),
         );
       }
@@ -177,11 +174,9 @@ class PageObjectInteractionWrapper extends StatelessWidget {
           return IgnorePointer(child: child);
         }
         // Internal hyperlink pill stays tappable to navigate even in Read-Only
-        // mode or when a drawing tool is active, claiming the pointer so ink
-        // or canvas pan never initiates underneath it.
-        return _buildClaimedGesture(
-          gestureKey: ValueKey('internal_link_tap_${obj.id}'),
-          cursor: SystemMouseCursors.click,
+        // mode or when a drawing tool is active, accepting `buttons == 0` taps.
+        return _buildStylusTapOnly(
+          tapKey: ValueKey('internal_link_tap_${obj.id}'),
           onTap: () => onFollowInternalLink?.call(obj),
         );
       }
@@ -190,9 +185,8 @@ class PageObjectInteractionWrapper extends StatelessWidget {
 
     if (obj is InternalLinkPageObject) {
       if (obj.isLocked) {
-        return _buildClaimedGesture(
-          gestureKey: ValueKey('internal_link_tap_${obj.id}'),
-          cursor: SystemMouseCursors.click,
+        return _buildStylusTapOnly(
+          tapKey: ValueKey('internal_link_tap_${obj.id}'),
           onTap: () {
             onSelect();
             if (!suppressInternalLinkFollow) {
@@ -202,58 +196,41 @@ class PageObjectInteractionWrapper extends StatelessWidget {
         );
       }
       if (suppressInternalLinkFollow) {
-        return Listener(
-          key: ValueKey('internal_link_tap_${obj.id}'),
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: (e) =>
-              pointerTracker.handleItemPointerDown(e, allowDrag: true),
-          onPointerMove: pointerTracker.handleItemPointerMove,
-          onPointerUp: pointerTracker.handleItemPointerUp,
-          onPointerCancel: pointerTracker.handleItemPointerCancel,
-          child: MouseRegion(cursor: SystemMouseCursors.grab, child: child),
+        return _buildTrackedListener(
+          listenerKey: ValueKey('internal_link_tap_${obj.id}'),
+          cursor: SystemMouseCursors.grab,
+          allowDrag: true,
         );
       }
-      return _buildClaimedGesture(
-        gestureKey: ValueKey('internal_link_tap_${obj.id}'),
+      return _buildTrackedListener(
+        listenerKey: ValueKey('internal_link_tap_${obj.id}'),
         cursor: SystemMouseCursors.click,
-        onTap: () => onFollowInternalLink?.call(obj),
-        onLongPress: onSelect,
-        onDoubleTap: () => onEditInternalLink?.call(obj),
-        enablePan: true,
+        allowDrag: true,
+        allowLongPress: true,
       );
     }
 
     if (obj is TapePageObject) {
       if (obj.isLocked) {
-        return _buildClaimedGesture(
-          gestureKey: ValueKey('study_tape_tap_${obj.id}'),
-          cursor: SystemMouseCursors.click,
+        return _buildStylusTapOnly(
+          tapKey: ValueKey('study_tape_tap_${obj.id}'),
           onTap: () {
             onSelect();
             onToggleTape?.call(obj);
           },
         );
       }
-      return _buildClaimedGesture(
-        gestureKey: ValueKey('study_tape_tap_${obj.id}'),
+      return _buildTrackedListener(
+        listenerKey: ValueKey('study_tape_tap_${obj.id}'),
         cursor: SystemMouseCursors.grab,
-        onTap: () {
-          onSelect();
-          onToggleTape?.call(obj);
-        },
-        enablePan: true,
+        allowDrag: true,
       );
     }
 
     if (obj.isLocked) {
-      return Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: (e) =>
-            pointerTracker.handleItemPointerDown(e, allowDrag: false),
-        onPointerMove: pointerTracker.handleItemPointerMove,
-        onPointerUp: pointerTracker.handleItemPointerUp,
-        onPointerCancel: pointerTracker.handleItemPointerCancel,
-        child: MouseRegion(cursor: SystemMouseCursors.click, child: child),
+      return _buildTrackedListener(
+        cursor: SystemMouseCursors.click,
+        allowDrag: false,
       );
     }
 
@@ -268,23 +245,9 @@ class PageObjectInteractionWrapper extends StatelessWidget {
       );
     }
 
-    if (obj is EquationPageObject) {
-      return _buildClaimedGesture(
-        cursor: SystemMouseCursors.grab,
-        onTap: onSelect,
-        onDoubleTap: () => onEditEquation?.call(obj),
-        enablePan: true,
-      );
-    }
-
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: (e) =>
-          pointerTracker.handleItemPointerDown(e, allowDrag: true),
-      onPointerMove: pointerTracker.handleItemPointerMove,
-      onPointerUp: pointerTracker.handleItemPointerUp,
-      onPointerCancel: pointerTracker.handleItemPointerCancel,
-      child: MouseRegion(cursor: SystemMouseCursors.grab, child: child),
+    return _buildTrackedListener(
+      cursor: SystemMouseCursors.grab,
+      allowDrag: true,
     );
   }
 }

@@ -35,9 +35,7 @@ enum CommittedInkLayer {
 /// ([PageInkCache]) as an instant fallback / exact vector path.
 ///
 /// Replays highlighters first and opaque pen strokes second so ink and PDF text
-/// stay crisp. Only repaints when [CanvasController.committedLayerVersion]
-/// increments, when [isDarkBackground] changes, when switching pages, or once
-/// when an async raster bake finishes — NEVER per-frame during pinch-zoom.
+/// stay crisp, repainting only on committed layer, theme, or raster bake changes.
 final class CommittedInkPainter extends CustomPainter {
   CommittedInkPainter({
     required this.controller,
@@ -87,6 +85,7 @@ final class CommittedInkPainter extends CustomPainter {
         allowZoomReschedule: allowZoomReschedule,
       );
       if (snapshot != null) {
+        controller.inkCache.touchBudget();
         _drawRasterSnapshot(canvas, snapshot);
         return;
       }

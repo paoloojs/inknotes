@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/ink_engine/ink_engine.dart';
@@ -9,9 +7,9 @@ import '../../../../core/widgets/custom_color_picker_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../l10n/l10n_helpers.dart';
 import '../../domain/editor_tool_state.dart';
-import '../../rendering/stroke_renderer.dart';
 import '../../state/editor_providers.dart';
 import 'popover_stepper_slider.dart';
+import 'toolbar/pen_live_stroke_preview_painter.dart';
 
 /// Dark floating popover for configuring one of the 3 independent toolbar pens
 /// (`Pen 1` / `Pen 2` / `Pen 3`) with a live sinusoidal preview, pen type cards,
@@ -93,36 +91,44 @@ class PenSettingsPopover extends StatelessWidget {
                   children: [
                     _SlotIndicatorDot(slot: activeSlot),
                     const SizedBox(width: 8),
-                    Text(
-                      l10n.penSlotTitle(slotNumber),
-                      key: const Key('pen_popover_title'),
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFFF1F5F9),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1F2736),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFF2F3A4E)),
-                      ),
+                    Flexible(
                       child: Text(
-                        localizedPenLabel(l10n, activePen),
+                        l10n.penSlotTitle(slotNumber),
+                        key: const Key('pen_popover_title'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF94A3B8),
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFF1F5F9),
                         ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1F2736),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: const Color(0xFF2F3A4E)),
+                        ),
+                        child: Text(
+                          localizedPenLabel(l10n, activePen),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF94A3B8),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
                     if (onClose != null)
                       InkWell(
                         onTap: onClose,
@@ -152,7 +158,7 @@ class PenSettingsPopover extends StatelessWidget {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(11),
                     child: CustomPaint(
-                      painter: _LiveStrokePreviewPainter(style: previewStyle),
+                      painter: PenLiveStrokePreviewPainter(style: previewStyle),
                     ),
                   ),
                 ),
@@ -486,60 +492,6 @@ class _SlotIndicatorDot extends StatelessWidget {
             ),
     );
   }
-}
-
-class _LiveStrokePreviewPainter extends CustomPainter {
-  const _LiveStrokePreviewPainter({required this.style});
-
-  final StrokeStyle style;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final guidePaint = Paint()
-      ..color = const Color(0xFF232D3F)
-      ..strokeWidth = 0.8;
-    canvas.drawLine(
-      Offset(16, size.height * 0.5),
-      Offset(size.width - 16, size.height * 0.5),
-      guidePaint,
-    );
-
-    const sampleCount = 36;
-    const padX = 24.0;
-    final spanX = math.max(40.0, size.width - padX * 2);
-    final midY = size.height * 0.5;
-    final ampY = size.height * 0.28;
-
-    final points = <StrokePoint>[];
-    for (var i = 0; i < sampleCount; i++) {
-      final t = i / (sampleCount - 1);
-      final x = padX + spanX * t;
-      final y = midY - math.sin(t * math.pi * 2.0) * ampY;
-      final env = math.sin(t * math.pi);
-      final wave = 0.5 + 0.45 * math.sin(t * math.pi * 2.5 - 0.35);
-      final pressure = (0.14 + 0.84 * env * wave).clamp(0.10, 0.98);
-      points.add(
-        StrokePoint(x: x, y: y, pressure: pressure, timestampMicros: i * 11000),
-      );
-    }
-
-    final previewStyle = style.colorFollowsTheme
-        ? style
-        : (style.colorArgb == 0xFF1A1D24
-              ? style.copyWith(colorArgb: 0xFFF1F5F9)
-              : style);
-
-    StrokeRenderer.drawRawStroke(
-      canvas,
-      points,
-      previewStyle,
-      isDarkBackground: true,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _LiveStrokePreviewPainter oldDelegate) =>
-      oldDelegate.style != style;
 }
 
 class _PenTypeCard extends StatelessWidget {

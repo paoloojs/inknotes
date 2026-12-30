@@ -115,7 +115,8 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
       zoomNotifier: widget.zoomNotifier,
       vsync: this,
       currentPageIndexProvider: () => _notebook.currentPageIndex,
-      onActivePageChanged: _notebook.setCurrentPageIndexFromScroll,
+      onActivePageChanged: (idx) =>
+          _notebook.setCurrentPageIndexFromScroll(idx),
     )..setWhiteboardMode(_notebook.isWhiteboard);
     _inputRouter = InputRouter(
       viewport: _viewport,
@@ -153,8 +154,15 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.notebookController != widget.notebookController) {
       oldWidget.notebookController.removeListener(_syncCrossPageLassoBindings);
+      _inputRouter.updateNotebook(widget.notebookController);
+      _viewport.setWhiteboardMode(widget.notebookController.isWhiteboard);
       widget.notebookController.addListener(_syncCrossPageLassoBindings);
       _syncCrossPageLassoBindings();
+    }
+    if (oldWidget.zoomNotifier != widget.zoomNotifier) {
+      oldWidget.zoomNotifier.removeListener(_onZoomChanged);
+      widget.zoomNotifier.addListener(_onZoomChanged);
+      _onZoomChanged();
     }
   }
 
@@ -170,13 +178,9 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
 
   void _onMousePanningChanged() {
     final panning = _inputRouter.isMousePanning.value;
-    if (panning && !_mousePanInteractionActive) {
-      _mousePanInteractionActive = true;
-      _viewport.beginInteraction();
-    } else if (!panning && _mousePanInteractionActive) {
-      _mousePanInteractionActive = false;
-      _viewport.endInteraction();
-    }
+    if (panning == _mousePanInteractionActive) return;
+    _mousePanInteractionActive = panning;
+    panning ? _viewport.beginInteraction() : _viewport.endInteraction();
   }
 
   void _onViewportInteractingChanged() {
@@ -673,20 +677,15 @@ class PageCanvasViewState extends ConsumerState<PageCanvasView>
               Builder(
                 builder: (_) {
                   final selId = widget.selectedObjectId!;
-                  PageSlot? textSlot;
-                  if (activeSlot != null &&
-                      activeSlot.page.objectById(selId) is TextPageObject) {
-                    textSlot = activeSlot;
-                  } else {
-                    for (final s in layout.slots) {
-                      if (s.page.objectById(selId) is TextPageObject) {
-                        textSlot = s;
-                        break;
-                      }
-                    }
-                  }
-                  if (textSlot == null) return const SizedBox.shrink();
-                  final slot = textSlot;
+                  final slot =
+                      activeSlot?.page.objectById(selId) is TextPageObject
+                      ? activeSlot
+                      : layout.slots
+                            .where(
+                              (s) => s.page.objectById(selId) is TextPageObject,
+                            )
+                            .firstOrNull;
+                  if (slot == null) return const SizedBox.shrink();
                   return CanvasTextToolbarOverlay(
                     page: slot.page,
                     selectedObjectId: selId,

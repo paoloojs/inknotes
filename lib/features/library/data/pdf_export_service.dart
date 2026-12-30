@@ -15,6 +15,7 @@ import 'pdf_export/exportable_page_data.dart';
 import 'pdf_export/pdf_document_composer.dart';
 import 'pdf_export/pdf_export_dto.dart';
 import 'pdf_export/pdf_export_models.dart';
+import 'pdf_export/pdf_export_transfer.dart';
 import 'pdf_export/pdf_raster_renderer.dart';
 
 export 'pdf_export/exportable_page_data.dart';
@@ -257,7 +258,14 @@ final class PdfExportService {
 
   static Future<Uint8List> _runBuildPdfBytesIsolate(
     PdfBuildPayloadDto payload,
-  ) => Isolate.run(() => buildPdfBytesInIsolate(payload));
+  ) async {
+    final transferable = TransferablePdfBuildPayload.pack(payload);
+    final resultTransfer = await Isolate.run(() async {
+      final pdfBytes = await buildPdfBytesInIsolate(transferable.materialize());
+      return TransferableTypedData.fromList(<Uint8List>[pdfBytes]);
+    });
+    return resultTransfer.materialize().asUint8List();
+  }
 
   static VectorPdfPageDto _toWhiteboardDto(ExportablePageData page) =>
       VectorPdfPageDto(

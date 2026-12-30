@@ -175,11 +175,16 @@ abstract final class LassoScreenshotObjectPainter {
           textDirection: dir,
         ),
         textDirection: dir,
-      )..layout(minWidth: maxW, maxWidth: maxW);
-      canvas.save();
-      canvas.clipRRect(rrect);
-      painter.paint(canvas, Offset(textObj.x + 6.0, textObj.y + 6.0));
-      canvas.restore();
+      );
+      try {
+        painter.layout(minWidth: maxW, maxWidth: maxW);
+        canvas.save();
+        canvas.clipRRect(rrect);
+        painter.paint(canvas, Offset(textObj.x + 6.0, textObj.y + 6.0));
+        canvas.restore();
+      } finally {
+        painter.dispose();
+      }
     });
   }
 
@@ -215,11 +220,16 @@ abstract final class LassoScreenshotObjectPainter {
             ),
           ),
           textDirection: detectTextDirection(sticky.text),
-        )..layout(minWidth: maxW, maxWidth: maxW);
-        canvas.save();
-        canvas.clipRRect(rrect);
-        painter.paint(canvas, Offset(sticky.x + 8.0, sticky.y + 22.0));
-        canvas.restore();
+        );
+        try {
+          painter.layout(minWidth: maxW, maxWidth: maxW);
+          canvas.save();
+          canvas.clipRRect(rrect);
+          painter.paint(canvas, Offset(sticky.x + 8.0, sticky.y + 22.0));
+          canvas.restore();
+        } finally {
+          painter.dispose();
+        }
       }
     });
   }
@@ -308,11 +318,19 @@ abstract final class LassoScreenshotObjectPainter {
             maxLines: 1,
             ellipsis: '…',
             textDirection: detectTextDirection(labelText),
-          )..layout(minWidth: maxW, maxWidth: maxW);
-          painter.paint(
-            canvas,
-            Offset(tape.x + 8.0, tape.y + (tape.height - painter.height) * 0.5),
           );
+          try {
+            painter.layout(minWidth: maxW, maxWidth: maxW);
+            painter.paint(
+              canvas,
+              Offset(
+                tape.x + 8.0,
+                tape.y + (tape.height - painter.height) * 0.5,
+              ),
+            );
+          } finally {
+            painter.dispose();
+          }
         }
         return;
       }
@@ -395,14 +413,19 @@ abstract final class LassoScreenshotObjectPainter {
         maxLines: 1,
         ellipsis: '…',
         textDirection: detectTextDirection(label),
-      )..layout(minWidth: maxW, maxWidth: maxW);
-      canvas.save();
-      canvas.clipRRect(rrect);
-      painter.paint(
-        canvas,
-        Offset(link.x + 10.0, link.y + (link.height - painter.height) * 0.5),
       );
-      canvas.restore();
+      try {
+        painter.layout(minWidth: maxW, maxWidth: maxW);
+        canvas.save();
+        canvas.clipRRect(rrect);
+        painter.paint(
+          canvas,
+          Offset(link.x + 10.0, link.y + (link.height - painter.height) * 0.5),
+        );
+        canvas.restore();
+      } finally {
+        painter.dispose();
+      }
     });
   }
 }

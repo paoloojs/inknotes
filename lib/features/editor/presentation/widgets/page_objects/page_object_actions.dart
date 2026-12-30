@@ -112,12 +112,14 @@ abstract final class PageObjectActions {
       -sy * object.height * 0.5,
     );
 
-    final minW = object is ShapePageObject ? 32.0 : 48.0;
+    final minW = object is ShapePageObject
+        ? 32.0
+        : (object is InternalLinkPageObject ? 96.0 : 48.0);
     final minH = object is TextPageObject || object is StickyNotePageObject
         ? 44.0
-        : (object is TapePageObject || object is InternalLinkPageObject
-              ? 24.0
-              : 32.0);
+        : (object is InternalLinkPageObject
+              ? 32.0
+              : (object is TapePageObject ? 24.0 : 32.0));
 
     final nextW = sx == 0.0
         ? object.width

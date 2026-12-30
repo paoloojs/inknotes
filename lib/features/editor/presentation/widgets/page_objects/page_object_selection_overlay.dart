@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
@@ -99,6 +101,16 @@ class PageObjectSelectionOverlay extends StatelessWidget {
     return SystemMouseCursors.resizeUpRightDownLeft;
   }
 
+  Widget _handleScope(Object groupId, MouseCursor cursor, Widget child) =>
+      TapRegion(
+        groupId: groupId,
+        child: Focus(
+          canRequestFocus: false,
+          descendantsAreFocusable: false,
+          child: MouseRegion(cursor: cursor, child: child),
+        ),
+      );
+
   Widget _buildHandlesForZoom(double zoom) {
     final obj = selectedObject;
     final isShape = obj is ShapePageObject;
@@ -114,18 +126,16 @@ class PageObjectSelectionOverlay extends StatelessWidget {
     final rotateVisual = (visualSize * 1.35).clamp(14.0, 42.0);
     final groupId = PageObjectHandleGeometry.tapRegionGroupIdFor(obj.id);
 
-    final bottomCenter = PageObjectHandleGeometry.objectLocalToPage(
-      obj,
-      0.0,
-      obj.height * 0.5,
-    );
-    final rotateCenter = PageObjectHandleGeometry.objectRotateHandleCenterFor(
-      obj,
-      zoom,
-      page.width,
-      page.height,
-      unbounded: isUnbounded,
-    );
+    final rotatePlacement =
+        PageObjectHandleGeometry.objectRotateHandlePlacementFor(
+          obj,
+          zoom,
+          page.width,
+          page.height,
+          unbounded: isUnbounded,
+        );
+    final rotateAnchor = rotatePlacement.anchor;
+    final rotateCenter = rotatePlacement.center;
     final showTopDragBar =
         isTextEditing &&
         (obj is TextPageObject || obj is StickyNotePageObject) &&
@@ -152,7 +162,7 @@ class PageObjectSelectionOverlay extends StatelessWidget {
           child: IgnorePointer(
             child: CustomPaint(
               painter: RotateStemPainter(
-                start: bottomCenter,
+                start: rotateAnchor,
                 end: rotateCenter,
                 strokeWidth: (1.4 / zoom.clamp(0.5, 4.0)).clamp(0.8, 2.5),
               ),
@@ -182,31 +192,41 @@ class PageObjectSelectionOverlay extends StatelessWidget {
               final dotH = isSide
                   ? (sy == 0.0 ? visualSize * 1.1 : visualSize * 0.65)
                   : visualSize;
+              final maxInX = math.min(hitSize * 0.5, obj.width * 0.22);
+              final maxInY = math.min(hitSize * 0.5, obj.height * 0.22);
+              final boxLeft =
+                  center.dx -
+                  hitSize * 0.5 +
+                  (isSide ? 0.0 : sx * math.max(0.0, hitSize * 0.5 - maxInX));
+              final boxTop =
+                  center.dy -
+                  hitSize * 0.5 +
+                  (isSide ? 0.0 : sy * math.max(0.0, hitSize * 0.5 - maxInY));
               return Positioned(
-                left: center.dx - hitSize * 0.5,
-                top: center.dy - hitSize * 0.5,
+                left: boxLeft,
+                top: boxTop,
                 width: hitSize,
                 height: hitSize,
-                child: TapRegion(
-                  groupId: groupId,
-                  child: Focus(
-                    canRequestFocus: false,
-                    descendantsAreFocusable: false,
-                    child: MouseRegion(
-                      cursor: _cursorForHandle(sx, sy),
-                      child: Listener(
-                        key: ValueKey('hit_$keyName'),
-                        behavior: HitTestBehavior.opaque,
-                        onPointerDown: onResizePointerDown,
-                        onPointerMove: (e) =>
-                            onResizePointerMove(e, obj, sx, sy),
-                        onPointerUp: (e) => onHandlePointerEnd(e.pointer),
-                        onPointerCancel: (e) => onHandlePointerEnd(e.pointer),
-                        child: Center(
+                child: _handleScope(
+                  groupId,
+                  _cursorForHandle(sx, sy),
+                  Listener(
+                    key: ValueKey('hit_$keyName'),
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: onResizePointerDown,
+                    onPointerMove: (e) => onResizePointerMove(e, obj, sx, sy),
+                    onPointerUp: (e) => onHandlePointerEnd(e.pointer),
+                    onPointerCancel: (e) => onHandlePointerEnd(e.pointer),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned(
+                          left: (center.dx - boxLeft) - dotW * 0.5,
+                          top: (center.dy - boxTop) - dotH * 0.5,
+                          width: dotW,
+                          height: dotH,
                           child: Container(
                             key: ValueKey(keyName),
-                            width: dotW,
-                            height: dotH,
                             decoration: BoxDecoration(
                               color: isShape || isSide
                                   ? Colors.white
@@ -232,7 +252,7 @@ class PageObjectSelectionOverlay extends StatelessWidget {
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
@@ -257,42 +277,36 @@ class PageObjectSelectionOverlay extends StatelessWidget {
           top: rotateCenter.dy - rotateHit * 0.5,
           width: rotateHit,
           height: rotateHit,
-          child: TapRegion(
-            groupId: groupId,
-            child: Focus(
-              canRequestFocus: false,
-              descendantsAreFocusable: false,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.grab,
-                child: Listener(
-                  key: ValueKey('hit_rotate_handle_${obj.id}'),
-                  behavior: HitTestBehavior.opaque,
-                  onPointerDown: onRotatePointerDown,
-                  onPointerMove: (e) => onRotatePointerMove(e, obj),
-                  onPointerUp: (e) => onHandlePointerEnd(e.pointer),
-                  onPointerCancel: (e) => onHandlePointerEnd(e.pointer),
-                  child: Center(
-                    child: Container(
-                      key: ValueKey('rotate_handle_${obj.id}'),
-                      width: rotateVisual,
-                      height: rotateVisual,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: borderW),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.28),
-                            blurRadius: 5 / zoom.clamp(0.5, 4.0),
-                          ),
-                        ],
+          child: _handleScope(
+            groupId,
+            SystemMouseCursors.grab,
+            Listener(
+              key: ValueKey('hit_rotate_handle_${obj.id}'),
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: onRotatePointerDown,
+              onPointerMove: (e) => onRotatePointerMove(e, obj),
+              onPointerUp: (e) => onHandlePointerEnd(e.pointer),
+              onPointerCancel: (e) => onHandlePointerEnd(e.pointer),
+              child: Center(
+                child: Container(
+                  key: ValueKey('rotate_handle_${obj.id}'),
+                  width: rotateVisual,
+                  height: rotateVisual,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2563EB),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: borderW),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.28),
+                        blurRadius: 5 / zoom.clamp(0.5, 4.0),
                       ),
-                      child: Icon(
-                        Icons.rotate_right_rounded,
-                        size: (rotateVisual * 0.62).clamp(9.0, 24.0),
-                        color: Colors.white,
-                      ),
-                    ),
+                    ],
+                  ),
+                  child: Icon(
+                    Icons.rotate_right_rounded,
+                    size: (rotateVisual * 0.62).clamp(9.0, 24.0),
+                    color: Colors.white,
                   ),
                 ),
               ),

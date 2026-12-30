@@ -748,12 +748,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             .read(libraryPreferencesProvider.notifier)
             .toggleKeepFoldersOnTop(),
         onSearchChanged: (value) {
-          setState(() {});
           ref.read(librarySearchQueryProvider.notifier).setQuery(value);
         },
         onClearSearch: () {
           _searchController.clear();
-          setState(() {});
           ref.read(librarySearchQueryProvider.notifier).clear();
         },
         onShowSettings: _handleShowSettingsDialog,

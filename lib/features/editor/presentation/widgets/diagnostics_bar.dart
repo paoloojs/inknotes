@@ -64,18 +64,23 @@ class DiagnosticsBar extends StatelessWidget {
               ValueListenableBuilder<InputDiagnostics>(
                 valueListenable: controller.diagnostics,
                 builder: (context, d, _) {
-                  final pressureTag = d.hasHardwarePressure ? 'HW' : 'Sim';
+                  final pressureTag = d.hasHardwarePressure
+                      ? l10n.diagPressureHardware
+                      : l10n.diagPressureSimulated;
                   return Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(l10n.diagInput(_kindLabel(l10n, d.lastPointerKind))),
                       const _DotSep(),
                       Text(
-                        '$pressureTag | '
-                        'raw ${_formatRawPressure(d.rawPressure)} '
-                        '[${_formatRawPressure(d.pressureMin)}..${_formatRawPressure(d.pressureMax)}] | '
-                        'norm ${d.lastPressure.toStringAsFixed(2)} | '
-                        'filt ${d.filteredPressure.toStringAsFixed(2)}',
+                        l10n.diagPressureTelemetry(
+                          pressureTag,
+                          _formatRawPressure(d.rawPressure),
+                          _formatRawPressure(d.pressureMin),
+                          _formatRawPressure(d.pressureMax),
+                          d.lastPressure.toStringAsFixed(2),
+                          d.filteredPressure.toStringAsFixed(2),
+                        ),
                       ),
                       const _DotSep(),
                       Text(l10n.diagStrokes(d.strokeCount)),

@@ -131,208 +131,225 @@ class _HsvColorPickerDialogState extends State<_HsvColorPickerDialog> {
     final l10n = AppLocalizations.of(context)!;
     final previewColor = Color(_currentArgb);
 
-    return AlertDialog(
+    return Dialog(
       backgroundColor: const Color(0xFF161C27),
       surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: const BorderSide(color: Color(0xFF2B3548)),
       ),
-      title: Text(
-        l10n.colorPickerTitle,
-        style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          color: Color(0xFFF1F5F9),
-        ),
-      ),
-      content: SizedBox(
-        width: 280,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 2D Saturation / Value square
-            SizedBox(
-              height: 156,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  void pickAt(Offset local) {
-                    final s = (local.dx / math.max(1.0, constraints.maxWidth))
-                        .clamp(0.0, 1.0);
-                    final v =
-                        (1.0 - local.dy / math.max(1.0, constraints.maxHeight))
-                            .clamp(0.0, 1.0);
-                    _updateHsv(_hsv.withSaturation(s).withValue(v));
-                  }
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 320),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.colorPickerTitle,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFFF1F5F9),
+                ),
+              ),
+              const SizedBox(height: 14),
+              // 2D Saturation / Value square
+              SizedBox(
+                height: 156,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    void pickAt(Offset local) {
+                      final s = (local.dx / math.max(1.0, constraints.maxWidth))
+                          .clamp(0.0, 1.0);
+                      final v =
+                          (1.0 -
+                                  local.dy /
+                                      math.max(1.0, constraints.maxHeight))
+                              .clamp(0.0, 1.0);
+                      _updateHsv(_hsv.withSaturation(s).withValue(v));
+                    }
 
-                  return GestureDetector(
-                    key: const Key('color_picker_sv_box'),
-                    onPanDown: (d) => pickAt(d.localPosition),
-                    onPanUpdate: (d) => pickAt(d.localPosition),
-                    child: ClipRRect(
+                    return GestureDetector(
+                      key: const Key('color_picker_sv_box'),
+                      onPanDown: (d) => pickAt(d.localPosition),
+                      onPanUpdate: (d) => pickAt(d.localPosition),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: CustomPaint(painter: SvSquarePainter(hsv: _hsv)),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Hue rainbow bar
+              SizedBox(
+                height: 22,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    void pickHue(Offset local) {
+                      final hue =
+                          ((local.dx / math.max(1.0, constraints.maxWidth))
+                              .clamp(0.0, 1.0)) *
+                          360.0;
+                      _updateHsv(_hsv.withHue(hue % 360.0));
+                    }
+
+                    return GestureDetector(
+                      key: const Key('color_picker_hue_bar'),
+                      onPanDown: (d) => pickHue(d.localPosition),
+                      onPanUpdate: (d) => pickHue(d.localPosition),
+                      child: CustomPaint(painter: HueBarPainter(hue: _hsv.hue)),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Preview swatch + Hex text field
+              Row(
+                children: [
+                  Container(
+                    key: const Key('color_picker_preview_swatch'),
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: previewColor,
                       borderRadius: BorderRadius.circular(10),
-                      child: CustomPaint(painter: SvSquarePainter(hsv: _hsv)),
+                      border: Border.all(color: Colors.white30, width: 1.4),
                     ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Hue rainbow bar
-            SizedBox(
-              height: 22,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  void pickHue(Offset local) {
-                    final hue =
-                        ((local.dx / math.max(1.0, constraints.maxWidth)).clamp(
-                          0.0,
-                          1.0,
-                        )) *
-                        360.0;
-                    _updateHsv(_hsv.withHue(hue % 360.0));
-                  }
-
-                  return GestureDetector(
-                    key: const Key('color_picker_hue_bar'),
-                    onPanDown: (d) => pickHue(d.localPosition),
-                    onPanUpdate: (d) => pickHue(d.localPosition),
-                    child: CustomPaint(painter: HueBarPainter(hue: _hsv.hue)),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Preview swatch + Hex text field
-            Row(
-              children: [
-                Container(
-                  key: const Key('color_picker_preview_swatch'),
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: previewColor,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white30, width: 1.4),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    key: Key(
-                      widget.showSaveToPalette
-                          ? 'color_picker_hex_field'
-                          : 'custom_color_hex_field',
-                    ),
-                    controller: _hexController,
-                    onChanged: _onHexChanged,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(
-                        RegExp(r'[#0-9a-fA-F]'),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      key: Key(
+                        widget.showSaveToPalette
+                            ? 'color_picker_hex_field'
+                            : 'custom_color_hex_field',
                       ),
-                      LengthLimitingTextInputFormatter(7),
-                    ],
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFFF1F5F9),
-                      letterSpacing: 1.0,
-                    ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      prefixText: '#',
-                      prefixStyle: const TextStyle(
-                        color: Color(0xFF94A3B8),
-                        fontWeight: FontWeight.w700,
-                      ),
-                      labelText: l10n.colorPickerHexLabel,
-                      labelStyle: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF94A3B8),
-                      ),
-                      filled: true,
-                      fillColor: const Color(0xFF0E131B),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(9),
-                        borderSide: BorderSide(
-                          color: _hexHasError
-                              ? const Color(0xFFEF4444)
-                              : const Color(0xFF2B3548),
+                      controller: _hexController,
+                      onChanged: _onHexChanged,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r'[#0-9a-fA-F]'),
                         ),
+                        LengthLimitingTextInputFormatter(7),
+                      ],
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFF1F5F9),
+                        letterSpacing: 1.0,
                       ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(9),
-                        borderSide: BorderSide(
-                          color: _hexHasError
-                              ? const Color(0xFFEF4444)
-                              : const Color(0xFF60A5FA),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        prefixText: '#',
+                        prefixStyle: const TextStyle(
+                          color: Color(0xFF94A3B8),
+                          fontWeight: FontWeight.w700,
+                        ),
+                        labelText: l10n.colorPickerHexLabel,
+                        labelStyle: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF94A3B8),
+                        ),
+                        filled: true,
+                        fillColor: const Color(0xFF0E131B),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(9),
+                          borderSide: BorderSide(
+                            color: _hexHasError
+                                ? const Color(0xFFEF4444)
+                                : const Color(0xFF2B3548),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(9),
+                          borderSide: BorderSide(
+                            color: _hexHasError
+                                ? const Color(0xFFEF4444)
+                                : const Color(0xFF60A5FA),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(
+                      l10n.commonCancel,
+                      style: const TextStyle(color: Color(0xFF94A3B8)),
+                    ),
+                  ),
+                  if (widget.showSaveToPalette) ...[
+                    if (!widget.emphasizeSave)
+                      TextButton(
+                        key: const Key('color_picker_apply_button'),
+                        onPressed: _hexHasError
+                            ? null
+                            : () => Navigator.of(context).pop(
+                                ColorPickerResult(
+                                  argb: _currentArgb,
+                                  saveToPalette: false,
+                                ),
+                              ),
+                        child: Text(
+                          l10n.colorPickerApply,
+                          style: const TextStyle(color: Color(0xFF93C5FD)),
+                        ),
+                      ),
+                    FilledButton.icon(
+                      key: const Key('color_picker_save_button'),
+                      onPressed: _hexHasError
+                          ? null
+                          : () => Navigator.of(context).pop(
+                              ColorPickerResult(
+                                argb: _currentArgb,
+                                saveToPalette: true,
+                              ),
+                            ),
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: Text(l10n.colorPickerSaveToPalette),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF2563EB),
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ] else
+                    FilledButton(
+                      key: const Key('custom_color_apply_button'),
+                      onPressed: _hexHasError
+                          ? null
+                          : () => Navigator.of(context).pop(
+                              ColorPickerResult(
+                                argb: _currentArgb,
+                                saveToPalette: false,
+                              ),
+                            ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF2563EB),
+                        foregroundColor: Colors.white,
+                      ),
+                      child: Text(l10n.colorPickerApply),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-            l10n.commonCancel,
-            style: const TextStyle(color: Color(0xFF94A3B8)),
-          ),
-        ),
-        if (widget.showSaveToPalette) ...[
-          if (!widget.emphasizeSave)
-            TextButton(
-              key: const Key('color_picker_apply_button'),
-              onPressed: _hexHasError
-                  ? null
-                  : () => Navigator.of(context).pop(
-                      ColorPickerResult(
-                        argb: _currentArgb,
-                        saveToPalette: false,
-                      ),
-                    ),
-              child: Text(
-                l10n.colorPickerApply,
-                style: const TextStyle(color: Color(0xFF93C5FD)),
-              ),
-            ),
-          FilledButton.icon(
-            key: const Key('color_picker_save_button'),
-            onPressed: _hexHasError
-                ? null
-                : () => Navigator.of(context).pop(
-                    ColorPickerResult(argb: _currentArgb, saveToPalette: true),
-                  ),
-            icon: const Icon(Icons.add_rounded, size: 16),
-            label: Text(l10n.colorPickerSaveToPalette),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
-              foregroundColor: Colors.white,
-            ),
-          ),
-        ] else
-          FilledButton(
-            key: const Key('custom_color_apply_button'),
-            onPressed: _hexHasError
-                ? null
-                : () => Navigator.of(context).pop(
-                    ColorPickerResult(argb: _currentArgb, saveToPalette: false),
-                  ),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
-              foregroundColor: Colors.white,
-            ),
-            child: Text(l10n.colorPickerApply),
-          ),
-      ],
     );
   }
 }

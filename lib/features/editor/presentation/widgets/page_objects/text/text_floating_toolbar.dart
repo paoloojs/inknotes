@@ -15,17 +15,7 @@ import 'text_floating_toolbar_main_pill.dart';
 import 'text_floating_toolbar_more_menu.dart';
 import 'text_floating_toolbar_popovers.dart';
 
-/// Active sub-pill displayed directly beneath [TextFloatingToolbar].
-enum TextFloatingSubPopover {
-  none,
-  color,
-  fontSize,
-  format,
-  align,
-  lists,
-  highlightAndBox,
-  more,
-}
+export 'text_floating_toolbar_actions.dart' show TextFloatingSubPopover;
 
 /// Compact dark/adaptive Floating Text Formatting Bar anchored above a
 /// selected [TextPageObject].
@@ -53,6 +43,8 @@ class TextFloatingToolbar extends StatefulWidget {
     this.onSendToBack,
     this.onClaimPointer,
     this.openSubPopoversAbove = false,
+    this.maxPopoverWidth,
+    this.maxPopoverHeight,
   });
 
   static const double estimatedWidth = 296.0;
@@ -75,6 +67,8 @@ class TextFloatingToolbar extends StatefulWidget {
   final VoidCallback? onSendToBack;
   final ValueChanged<int>? onClaimPointer;
   final bool openSubPopoversAbove;
+  final double? maxPopoverWidth;
+  final double? maxPopoverHeight;
 
   static Offset computeClampedPosition({
     required Rect boxViewportRect,
@@ -180,6 +174,20 @@ class _TextFloatingToolbarState extends State<TextFloatingToolbar> {
     onPicked(opaque);
   }
 
+  void _closeSub() => setState(() => _openSub = TextFloatingSubPopover.none);
+
+  void _pickColor(
+    int initialArgb,
+    void Function(int opaqueArgb) onPicked, {
+    bool allowSaveToPalette = false,
+  }) => unawaited(
+    _openCustomColorPicker(
+      initialArgb: initialArgb,
+      allowSaveToPalette: allowSaveToPalette,
+      onPicked: onPicked,
+    ),
+  );
+
   Widget _buildActiveSubPopover(TextPageObject obj, EffectiveTextStyle eff) {
     final claim = widget.onClaimPointer;
     return switch (_openSub) {
@@ -188,29 +196,27 @@ class _TextFloatingToolbarState extends State<TextFloatingToolbar> {
         objectId: obj.id,
         effectiveStyle: eff,
         customColors: widget.customColors,
+        maxWidth: widget.maxPopoverWidth,
+        maxHeight: widget.maxPopoverHeight,
         onClaimPointer: claim,
         onSelectAdaptive: () {
           _applyStyle(setAdaptiveColor: true);
-          setState(() => _openSub = TextFloatingSubPopover.none);
+          _closeSub();
         },
         onSelectColor: (argb) {
           _applyStyle(colorValue: argb);
-          setState(() => _openSub = TextFloatingSubPopover.none);
+          _closeSub();
         },
-        onOpenCustomPicker: () => unawaited(
-          _openCustomColorPicker(
-            initialArgb: eff.colorArgb,
-            allowSaveToPalette: true,
-            onPicked: (opaque) {
+        onOpenCustomPicker: () =>
+            _pickColor(eff.colorArgb, allowSaveToPalette: true, (opaque) {
               _applyStyle(colorValue: opaque);
-              setState(() => _openSub = TextFloatingSubPopover.none);
-            },
-          ),
-        ),
+              _closeSub();
+            }),
       ),
       TextFloatingSubPopover.fontSize => TextBarFontSizePopover(
         objectId: obj.id,
         currentFontSize: eff.fontSize,
+        maxWidth: widget.maxPopoverWidth,
         onClaimPointer: claim,
         onSelectSize: (size) => _applyStyle(fontSize: size),
       ),
@@ -228,28 +234,28 @@ class _TextFloatingToolbarState extends State<TextFloatingToolbar> {
         objectId: obj.id,
         currentAlign: obj.align,
         onClaimPointer: claim,
-        onSelectAlign: (align) {
-          widget.onUpdate(_latestObject.copyWith(align: align));
-        },
+        onSelectAlign: (align) =>
+            widget.onUpdate(_latestObject.copyWith(align: align)),
       ),
       TextFloatingSubPopover.lists => TextBarListsPopover(
         objectId: obj.id,
         onClaimPointer: claim,
-        onToggleList: (kind) {
-          final updated = TextFloatingToolbarActions.toggleList(
+        onToggleList: (kind) => widget.onUpdate(
+          TextFloatingToolbarActions.toggleList(
             obj: _latestObject,
             binding: _currentBinding,
             page: widget.page,
             kind: kind,
-          );
-          widget.onUpdate(updated);
-        },
+          ),
+        ),
       ),
       TextFloatingSubPopover.highlightAndBox => TextBarHighlightAndBoxPopover(
         objectId: obj.id,
         effectiveHighlightArgb: eff.highlightColorValue,
         boxBackgroundArgb: obj.backgroundColorValue,
         boxBorderArgb: obj.borderColorValue,
+        maxWidth: widget.maxPopoverWidth,
+        maxHeight: widget.maxPopoverHeight,
         onClaimPointer: claim,
         onSetHighlight: (argb) => _applyStyle(
           highlightColorValue: argb,
@@ -267,51 +273,44 @@ class _TextFloatingToolbarState extends State<TextFloatingToolbar> {
             clearBorderColor: argb == null,
           ),
         ),
-        onPickCustomHighlight: () => unawaited(
-          _openCustomColorPicker(
-            initialArgb: eff.highlightColorValue ?? 0xFFFDE047,
-            onPicked: (opaque) => _applyStyle(
-              highlightColorValue: 0x66000000 | (opaque & 0x00FFFFFF),
+        onPickCustomHighlight: () => _pickColor(
+          eff.highlightColorValue ?? 0xFFFDE047,
+          (opaque) => _applyStyle(
+            highlightColorValue: 0x66000000 | (opaque & 0xFFFFFF),
+          ),
+        ),
+        onPickCustomBoxBackground: () => _pickColor(
+          obj.backgroundColorValue ?? 0xFFDBEAFE,
+          (opaque) => widget.onUpdate(
+            _latestObject.copyWith(
+              backgroundColorValue: 0xE6000000 | (opaque & 0xFFFFFF),
             ),
           ),
         ),
-        onPickCustomBoxBackground: () => unawaited(
-          _openCustomColorPicker(
-            initialArgb: obj.backgroundColorValue ?? 0xFFDBEAFE,
-            onPicked: (opaque) => widget.onUpdate(
-              _latestObject.copyWith(
-                backgroundColorValue: 0xE6000000 | (opaque & 0x00FFFFFF),
-              ),
-            ),
-          ),
-        ),
-        onPickCustomBoxBorder: () => unawaited(
-          _openCustomColorPicker(
-            initialArgb: obj.borderColorValue ?? 0xFF2563EB,
-            onPicked: (opaque) => widget.onUpdate(
-              _latestObject.copyWith(borderColorValue: opaque),
-            ),
-          ),
+        onPickCustomBoxBorder: () => _pickColor(
+          obj.borderColorValue ?? 0xFF2563EB,
+          (opaque) =>
+              widget.onUpdate(_latestObject.copyWith(borderColorValue: opaque)),
         ),
       ),
       TextFloatingSubPopover.more => _buildMorePopover(obj, eff),
     };
   }
 
-  void _runAsyncEdit(Future<TextPageObject?> future) {
-    unawaited(
-      future.then((updated) {
-        if (mounted && updated != null && _objectStillExists) {
-          widget.onUpdate(updated);
-        }
-      }),
-    );
-  }
+  void _runAsyncEdit(Future<TextPageObject?> future) => unawaited(
+    future.then((updated) {
+      if (mounted && updated != null && _objectStillExists) {
+        widget.onUpdate(updated);
+      }
+    }),
+  );
 
   Widget _buildMorePopover(TextPageObject obj, EffectiveTextStyle eff) =>
       TextBarMorePopover(
         textObject: obj,
         effectiveFontFamily: eff.fontFamily,
+        maxWidth: widget.maxPopoverWidth,
+        maxHeight: widget.maxPopoverHeight,
         onClaimPointer: widget.onClaimPointer,
         onCut: () => _runAsyncEdit(
           TextFloatingToolbarActions.cut(
@@ -364,18 +363,18 @@ class _TextFloatingToolbarState extends State<TextFloatingToolbar> {
         onInsertInternalLink: widget.onInsertInternalLink == null
             ? null
             : () {
-                setState(() => _openSub = TextFloatingSubPopover.none);
+                _closeSub();
                 widget.onInsertInternalLink!();
               },
         onSaveAsElement: widget.onSaveAsElement == null
             ? null
             : () {
-                setState(() => _openSub = TextFloatingSubPopover.none);
+                _closeSub();
                 widget.onSaveAsElement!();
               },
         onSetDefaultStyle: () {
           widget.onSetDefaultStyle?.call(_latestObject);
-          setState(() => _openSub = TextFloatingSubPopover.none);
+          _closeSub();
         },
         onBringToFront: widget.onBringToFront,
         onSendToBack: widget.onSendToBack,
@@ -415,6 +414,7 @@ class _TextFloatingToolbarState extends State<TextFloatingToolbar> {
                       textObject: obj,
                       effectiveStyle: eff,
                       openSub: _openSub,
+                      maxWidth: widget.maxPopoverWidth,
                       onToggleSub: _toggleSub,
                       onUnlock: () =>
                           widget.onUpdate(obj.copyWithLocked(false)),

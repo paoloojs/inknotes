@@ -82,7 +82,7 @@ class FloatingZoomPill extends StatelessWidget {
                 preferBelow: false,
                 child: InkWell(
                   key: const Key('zoom_percentage_button'),
-                  onTap: isZoomLocked ? null : onResetZoomInPlace,
+                  onTap: isZoomLocked ? onToggleLockZoom : onResetZoomInPlace,
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
