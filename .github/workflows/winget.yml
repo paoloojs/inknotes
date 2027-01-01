@@ -1,0 +1,72 @@
+name: Publish to WinGet
+
+# Submits a manifest update PR to microsoft/winget-pkgs whenever a stable
+# InkNotes release is published. The release workflow creates a *draft*
+# release, so this runs when that draft is published manually.
+#
+# One-time setup (repository owner):
+#   1. Create a *classic* Personal Access Token with the `public_repo` and
+#      `workflow` scopes (fine-grained tokens cannot open PRs to winget-pkgs;
+#      `workflow` lets Komac keep the paoloojs/winget-pkgs fork in sync).
+#   2. Store it as the `WINGET_TOKEN` secret in this repository
+#      (Settings -> Secrets and variables -> Actions).
+#
+# Until the first version (1.0.4, microsoft/winget-pkgs#498114) is merged,
+# the publish step is skipped with a warning instead of failing: re-run this
+# workflow manually with the version once the package exists in winget-pkgs.
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish to WinGet, without leading 'v' (e.g. 1.0.5). The matching GitHub release must already be published."
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winget-${{ github.event.release.tag_name || inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Submit WinGet manifest update
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check the package already exists in winget-pkgs
+        id: package-check
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $headers = @{
+            Authorization = "Bearer $env:GH_TOKEN"
+            Accept        = "application/vnd.github+json"
+          }
+          try {
+            Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/p/paoloojs/InkNotes" | Out-Null
+            "present=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            Write-Host "paoloojs.InkNotes is present in winget-pkgs; submitting the update."
+          } catch {
+            if ($_.Exception.Response.StatusCode.value__ -eq 404) {
+              "present=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+              Write-Host "::warning::paoloojs.InkNotes is not in winget-pkgs yet (initial submission still pending). Skipping the WinGet update; re-run this workflow manually once the first version is merged."
+            } else {
+              throw
+            }
+          }
+
+      - name: Publish to WinGet
+        if: steps.package-check.outputs.present == 'true'
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
+        with:
+          identifier: paoloojs.InkNotes
+          installers-regex: 'InkNotes-.*-windows-setup\.exe$'
+          release-tag: ${{ github.event.release.tag_name || format('v{0}', inputs.version) }}
+          release-notes-url: https://github.com/paoloojs/inknotes/releases/tag/${{ github.event.release.tag_name || format('v{0}', inputs.version) }}
+          token: ${{ secrets.WINGET_TOKEN }}
