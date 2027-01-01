@@ -77,6 +77,8 @@ winget install paoloojs.InkNotes
 
 ## Features
 
+Implemented through **Milestone M20 (`v1.0.4`)**.
+
 **Writing**
 - 4 calibrated pens (Fountain, Ballpoint, Brush, Pencil) in 3 quick slots, plus a translucent Highlighter rendered beneath ink
 - Hardware pressure & tilt with mouse fallback, optional stabilization, solid/dashed/dotted lines
