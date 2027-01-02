@@ -6,7 +6,7 @@
 Pressure-sensitive ink, offline LaTeX, and your notes in plain local files. Zero accounts, zero cloud lock-in, zero telemetry.
 
 [![CI](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml/badge.svg)](https://github.com/paoloojs/inknotes/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Release-v1.0.4-2563EB)](https://github.com/paoloojs/inknotes/releases/tag/v1.0.4)
+[![Release](https://img.shields.io/badge/Release-v1.0.5-2563EB)](https://github.com/paoloojs/inknotes/releases/tag/v1.0.5)
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](LICENSE)
 
 [Download](#download) · [Screenshots](#screenshots) · [Features](#features) · [Documentation](#project-documentation)
@@ -77,7 +77,7 @@ winget install paoloojs.InkNotes
 
 ## Features
 
-Implemented through **Milestone M20 (`v1.0.4`)**.
+Implemented through **Milestone M20 (`v1.0.5`)**.
 
 **Writing**
 - 4 calibrated pens (Fountain, Ballpoint, Brush, Pencil) in 3 quick slots, plus a translucent Highlighter rendered beneath ink
@@ -228,7 +228,7 @@ flutter build apk --release --target-platform android-arm64
 - [**docs/RELEASING.md**](docs/RELEASING.md) — Release checklist, version-bump files, GitHub Actions secrets, packaging, and artifact verification guide.
 - [**docs/DEVICE_MATRIX.md**](docs/DEVICE_MATRIX.md) — Hardware & stylus compatibility matrix (Samsung S Pen, Lenovo, Surface, Xiaomi, Linux/Wacom, experimental macOS status) and `1.0.0-rc.1` tester checklist.
 - [**docs/LATENCY_BASELINE.md**](docs/LATENCY_BASELINE.md) — Reproducible pen-to-frame software latency harness (`StylusLatencyTracker`), Windows baseline metrics, and standardized 240 fps camera protocol.
-- [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M20 through `v1.0.4`) and upcoming `v1.1` → `v2.0` features and distribution polish.
+- [**ROADMAP.md**](ROADMAP.md) — Incremental development plan across completed milestones (M1–M20 through `v1.0.5`) and upcoming `v1.1` → `v2.0` features and distribution polish.
 - [**CHANGELOG.md**](CHANGELOG.md) — Release history and notable changes in *Keep a Changelog* format.
 - [**PRIVACY.md**](PRIVACY.md) — Offline-first, zero-telemetry privacy policy and Google Drive opt-in OAuth scope disclosure.
 - [**CONTRIBUTING.md**](CONTRIBUTING.md) — Onboarding map, development workflow, benchmarks, code generation, and `.arb` translation guide.

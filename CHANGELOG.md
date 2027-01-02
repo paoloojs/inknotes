@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.5] - 2027-01-02
+
+### Fixed
+- **Android & Desktop Native Bridges, Release Supply-Chain & Tooling (`PR-H5` / #56):**
+  - Disabled Android 15/16 multi-instance system UI (`PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI=false`) and switched `MainActivity` to `launchMode="singleTask"` to prevent uncoordinated multi-engine SQLite/file writes, guarded `onCreate` against duplicate launch-intent re-imports on Activity recreation, added FIFO `ArrayDeque` + Dart readiness handshake across `IntentChannelBridge.kt` and `AndroidIntentService`, and enforced `ACTION_SEND_MULTIPLE` limits (`50` files, `250 MiB` cumulative).
+  - Removed the Windows UIPI bypass (`MSGFLT_ALLOW`) on `WM_COPYDATA`, extended `FindPrimaryInstanceWindow()` polling to `5 s`, added native cold-start file-open buffering (`getPendingFiles`) on Windows and Linux, added `WM_FONTCHANGE` null-checks and `OnDestroy` `HWND` preservation, made `DesktopFileOpenCoordinator._defaultOpenNotebook` non-blocking, added RFC 8089 `file://localhost/...` support, and aligned Windows/Linux/macOS metadata and packaging (`Runner.rc`, `inknotes.iss` `uninsdeletekeyifempty`, Linux `io.github.paoloojs.inknotes`, macOS `InkNotes.app` and `MainMenu.xib`).
+  - Pinned and verified the `appimagetool` `1.9.1` SHA-256 digest in `packaging/linux/package_linux.sh`, hardened `.github/workflows/release.yml` (hard fail on tag/pubspec version mismatch, full SPDX/ratchet/format/Kotlin unit-test gates, SLSA attestations & Draft Release restricted to release-signed tags, escaped `android/key.properties`) and `.github/workflows/ci.yml` (removed silent macOS `continue-on-error`, `-j 2` on `windows-verify`), extended `check_docs_sync.dart`/`generate_sbom.dart`/`verify.{ps1,sh}`/`wt.ps1`/`check_arch_ratchets.dart`/`REUSE.toml`, and hardened `integration_test/` teardown and monotonic benchmark timestamps.
+- **LaTeX Edge Cases, UI Responsiveness, Native Resource Cleanup & Hot-Path Performance (`PR-H6` / #57):**
+  - Fixed unclosed `\left` inside braced groups (`\frac{\left(a+b}{c}`) in `LatexParser`/`LatexCommandParser` and added finite / `> 0` `fontSize` guards in `LatexLayoutMetrics`/`LatexLayoutEngine`.
+  - Eliminated `RenderFlex` overflows across narrow split-screen (`320–360 dp`), landscape + IME, and `1.6x` text scaling in editor and library dialogs, toolbars (exposing full-notebook Export PDF and Search in the narrow overflow menu `< 480 dp`), popovers, Zoombox dock/header, Lasso/text toolbars, `ToolTuningPanel` (with `42 pt` highlighter support), `NotebookSearchBar`, `InternalLinkPageObject`, `NotebookCard`, and `TrashView`/`BackupHistoryDialog`/`MoveNotebookDialog`; fixed `CreateInternalLinkDialog` error fallback, scrolled checklist hit-testing, bottom-edge rotate handle flip, Android `buttons == 0` stylus taps, unconditional `Transform.rotate` with `file.stat()` image reload, wake-lock/Zen restoration after cross-notebook links, `FloatingZoomPill` tap-to-unlock, `untitledWhiteboard` default title, and localized the remaining 5 hardcoded UI strings (EN/IT).
+  - Closed native `TextPainter` (`ui.Paragraph`) and `ui.Codec` leaks across hot-path painters, LaTeX, `LassoScreenshotService` (`<= 2400 px` decode cap), and `PdfRasterRenderer`; moved PDF isolate handoff to zero-copy `TransferableTypedData`; added session `HttpClient`/`SecurityContext` pooling, `MKCOL` caching, and BFS directory/depth caps in `WebDavSyncProvider` and `GoogleDriveHttpClient`; made `LocalLogService` `initialize`/`hasLogs`/`readLogs` truly async with `flush: true` limited to `error`/`fatal`; and optimized raster cache LRU (`touchBudget()`), pending bake preservation, single-path dashed lasso rendering, `SingleShapeObjectPainter.shouldRepaint`, Whiteboard image `RepaintBoundary`, `WhiteboardMinimap`, night-mode overlay surfaces, and `LibraryAppBar` search updates.
+
+### Changed
+- **Hardware Verification & Release Alignment (`v1.0.5`):** Updated the **Lenovo Idea Tab 11 (Android 16)** entry in `docs/DEVICE_MATRIX.md` for `v1.0.5` re-testing and aligned `README.md`, `ROADMAP.md`, `SECURITY.md`, `PRIVACY.md`, and Windows/F-Droid packaging metadata for the `v1.0.5` (`1.0.5+29`) patch release.
+
 ## [1.0.4] - 2026-12-30
 
 ### Fixed
@@ -491,7 +506,8 @@ Initial open-source release covering **Milestones M1–M5**.
 - **Windows Distribution:**
   - Windows (x64) Inno Setup installer (`.exe`), portable archive (`.zip`), `SHA256SUMS.txt`, and automated GitHub Releases workflow.
 
-[Unreleased]: https://github.com/paoloojs/inknotes/compare/v1.0.4...HEAD
+[Unreleased]: https://github.com/paoloojs/inknotes/compare/v1.0.5...HEAD
+[1.0.5]: https://github.com/paoloojs/inknotes/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/paoloojs/inknotes/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/paoloojs/inknotes/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/paoloojs/inknotes/compare/v1.0.1...v1.0.2
