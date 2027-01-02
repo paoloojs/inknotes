@@ -34,6 +34,11 @@ class PageObjectImageBody extends StatefulWidget {
 class _PageObjectImageBodyState extends State<PageObjectImageBody> {
   File? _resolvedImageFile;
   String? _resolvedImageKey;
+  bool _hasResolvedImageKey = false;
+  DateTime? _resolvedModified;
+  int? _resolvedSize;
+  int _fileRevision = 0;
+  bool _checkingStat = false;
 
   @override
   void initState() {
@@ -51,12 +56,36 @@ class _PageObjectImageBodyState extends State<PageObjectImageBody> {
     if (!widget.renderImageRaster) return;
     final obj = widget.imageObject;
     final key = '${obj.imageRelPath}|${obj.fallbackAbsPath}';
-    if (_resolvedImageKey == key && _resolvedImageFile != null) return;
+    if (_hasResolvedImageKey && _resolvedImageKey == key) {
+      final existing = _resolvedImageFile;
+      if (existing != null) {
+        await _refreshIfFileChanged(existing, key);
+      }
+      return;
+    }
     _resolvedImageKey = key;
+    _hasResolvedImageKey = true;
     try {
       final file = await widget.resolveImageFile(obj);
       if (!mounted || _resolvedImageKey != key) return;
-      setState(() => _resolvedImageFile = file);
+      FileStat? stat;
+      if (file != null) {
+        try {
+          stat = await file.stat();
+        } catch (e, st) {
+          LocalLogService.instance.recordError(
+            e,
+            st,
+            context: 'PageObjectImageBody.stat',
+          );
+        }
+      }
+      if (!mounted || _resolvedImageKey != key) return;
+      setState(() {
+        _resolvedImageFile = file;
+        _resolvedModified = stat?.modified;
+        _resolvedSize = stat?.size;
+      });
     } catch (e, st) {
       LocalLogService.instance.recordError(
         e,
@@ -64,7 +93,53 @@ class _PageObjectImageBodyState extends State<PageObjectImageBody> {
         context: 'PageObjectItem.resolveImageFile',
       );
       if (!mounted || _resolvedImageKey != key) return;
-      setState(() => _resolvedImageFile = null);
+      setState(() {
+        _resolvedImageFile = null;
+        _resolvedModified = null;
+        _resolvedSize = null;
+      });
+    }
+  }
+
+  Future<void> _refreshIfFileChanged(File file, String key) async {
+    if (_checkingStat) return;
+    _checkingStat = true;
+    try {
+      final stat = await file.stat();
+      if (!mounted || _resolvedImageKey != key) return;
+      if (stat.type == FileSystemEntityType.notFound) {
+        setState(() {
+          _resolvedImageFile = null;
+          _resolvedModified = null;
+          _resolvedSize = null;
+        });
+        return;
+      }
+      if (stat.modified != _resolvedModified || stat.size != _resolvedSize) {
+        final rawProvider = FileImage(file);
+        final resizedProvider = ResizeImage(
+          rawProvider,
+          width: kMaxDecodedImageDimensionPx,
+          height: kMaxDecodedImageDimensionPx,
+          policy: ResizeImagePolicy.fit,
+        );
+        await resizedProvider.evict();
+        await rawProvider.evict();
+        if (!mounted || _resolvedImageKey != key) return;
+        setState(() {
+          _resolvedModified = stat.modified;
+          _resolvedSize = stat.size;
+          _fileRevision++;
+        });
+      }
+    } catch (e, st) {
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'PageObjectImageBody.refreshStat',
+      );
+    } finally {
+      _checkingStat = false;
     }
   }
 
@@ -88,6 +163,7 @@ class _PageObjectImageBodyState extends State<PageObjectImageBody> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(3),
       child: Image(
+        key: ValueKey('obj_img_${file.path}_$_fileRevision'),
         image: ResizeImage(
           FileImage(file),
           width: kMaxDecodedImageDimensionPx,
@@ -166,76 +242,99 @@ class PageObjectInternalLinkBody extends StatelessWidget {
         : Color.lerp(accent, const Color(0xFF0F172A), 0.22)!;
     final showSubtitle = isCrossNotebook && link.height >= 44.0;
 
-    final badge = Container(
-      key: ValueKey('internal_link_badge_${link.id}'),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: isDarkBackground ? 0.24 : 0.12),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: accent.withValues(alpha: 0.74), width: 1.4),
-        boxShadow: [
-          BoxShadow(
-            color: accent.withValues(alpha: isDarkBackground ? 0.16 : 0.08),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+    final badge = LayoutBuilder(
+      builder: (context, constraints) {
+        final compactW = constraints.maxWidth < 76.0;
+        final veryCompactW = constraints.maxWidth < 52.0;
+        final compactH = constraints.maxHeight < 28.0;
+        final effectiveShowSubtitle =
+            showSubtitle && constraints.maxHeight >= 40.0;
+        return Container(
+          key: ValueKey('internal_link_badge_${link.id}'),
+          padding: EdgeInsets.symmetric(
+            horizontal: compactW ? 4 : 10,
+            vertical: compactH ? 1 : 4,
           ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Icon(
-            isCrossNotebook ? Icons.open_in_new_rounded : Icons.link_rounded,
-            size: 15,
-            color: fg,
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  displayLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textDirection: detectTextDirection(
-                    displayLabel,
-                    fallback: Directionality.of(context),
-                  ),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: fg,
-                    height: 1.15,
-                  ),
-                ),
-                if (showSubtitle)
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textDirection: detectTextDirection(
-                      subtitle,
-                      fallback: Directionality.of(context),
-                    ),
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w500,
-                      color: fg.withValues(alpha: 0.78),
-                      height: 1.15,
-                    ),
-                  ),
-              ],
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: isDarkBackground ? 0.24 : 0.12),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: accent.withValues(alpha: 0.74),
+              width: 1.4,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: accent.withValues(alpha: isDarkBackground ? 0.16 : 0.08),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
-          const SizedBox(width: 4),
-          Icon(
-            Icons.arrow_forward_ios_rounded,
-            size: 11,
-            color: fg.withValues(alpha: 0.75),
+          child: Row(
+            children: [
+              if (!veryCompactW) ...[
+                Icon(
+                  isCrossNotebook
+                      ? Icons.open_in_new_rounded
+                      : Icons.link_rounded,
+                  size: compactH ? 12 : 15,
+                  color: fg,
+                ),
+                SizedBox(width: compactW ? 3 : 6),
+              ],
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      displayLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textScaler: TextScaler.noScaling,
+                      textDirection: detectTextDirection(
+                        displayLabel,
+                        fallback: Directionality.of(context),
+                      ),
+                      style: TextStyle(
+                        fontSize: compactH ? 10.5 : 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: fg,
+                        height: 1.15,
+                      ),
+                    ),
+                    if (effectiveShowSubtitle)
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textScaler: TextScaler.noScaling,
+                        textDirection: detectTextDirection(
+                          subtitle,
+                          fallback: Directionality.of(context),
+                        ),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                          color: fg.withValues(alpha: 0.78),
+                          height: 1.15,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (!compactW) ...[
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 11,
+                  color: fg.withValues(alpha: 0.75),
+                ),
+              ],
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
 
     if (isThumbnail || suppressFollowTooltip) {

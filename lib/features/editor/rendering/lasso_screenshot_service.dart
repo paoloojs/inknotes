@@ -92,12 +92,9 @@ abstract final class LassoScreenshotService {
         final file = await resolveImageFile(obj);
         if (file == null || !await file.exists()) continue;
         final bytes = await file.readAsBytes();
-        final codec = await ui.instantiateImageCodec(bytes);
-        try {
-          final frame = await codec.getNextFrame();
-          decodedImages[obj.id] = frame.image;
-        } finally {
-          codec.dispose();
+        final decoded = await _decodeCappedImage(bytes, maxDimension: 2400);
+        if (decoded != null) {
+          decodedImages[obj.id] = decoded;
         }
       }
 
@@ -291,6 +288,41 @@ abstract final class LassoScreenshotService {
       return await rendered.createImage();
     } finally {
       rendered.dispose();
+    }
+  }
+
+  static Future<ui.Image?> _decodeCappedImage(
+    Uint8List bytes, {
+    required int maxDimension,
+  }) async {
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    ui.ImageDescriptor? descriptor;
+    ui.Codec? codec;
+    try {
+      descriptor = await ui.ImageDescriptor.encoded(buffer);
+      final srcW = descriptor.width;
+      final srcH = descriptor.height;
+      int? targetW;
+      int? targetH;
+      if (srcW > maxDimension || srcH > maxDimension) {
+        if (srcW >= srcH) {
+          targetW = maxDimension;
+          targetH = math.max(1, (srcH * maxDimension / srcW).round());
+        } else {
+          targetH = maxDimension;
+          targetW = math.max(1, (srcW * maxDimension / srcH).round());
+        }
+      }
+      codec = await descriptor.instantiateCodec(
+        targetWidth: targetW,
+        targetHeight: targetH,
+      );
+      final frame = await codec.getNextFrame();
+      return frame.image;
+    } finally {
+      codec?.dispose();
+      descriptor?.dispose();
+      buffer.dispose();
     }
   }
 }

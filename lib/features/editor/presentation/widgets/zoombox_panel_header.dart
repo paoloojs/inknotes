@@ -63,8 +63,8 @@ class ZoomboxPanelHeader extends StatelessWidget {
         final magLabel = '${ctrl.magnification.toStringAsFixed(1)}×';
 
         return Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
           decoration: BoxDecoration(
             color: colorScheme.surfaceContainerHighest.withValues(
               alpha: isDark ? 0.65 : 0.85,
@@ -75,10 +75,14 @@ class ZoomboxPanelHeader extends StatelessWidget {
             children: [
               Icon(Icons.zoom_in_rounded, size: 16, color: colorScheme.primary),
               const SizedBox(width: 6),
-              Text(
-                labels.title,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  labels.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               const SizedBox(width: 6),
@@ -199,17 +203,17 @@ class ZoomboxPanelHeader extends StatelessWidget {
                           tooltip: labels.zoomInTooltip,
                           onTap: ctrl.zoomIn,
                         ),
-                        const SizedBox(width: 4),
-                        _ZoomboxIconButton(
-                          key: const Key('zoombox_btn_close'),
-                          icon: Icons.close_rounded,
-                          tooltip: labels.closeTooltip,
-                          onTap: onClose,
-                        ),
                       ],
                     ),
                   ),
                 ),
+              ),
+              const SizedBox(width: 4),
+              _ZoomboxIconButton(
+                key: const Key('zoombox_btn_close'),
+                icon: Icons.close_rounded,
+                tooltip: labels.closeTooltip,
+                onTap: onClose,
               ),
             ],
           ),

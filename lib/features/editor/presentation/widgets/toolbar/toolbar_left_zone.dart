@@ -65,36 +65,37 @@ class ToolbarLeftZone extends StatelessWidget {
             iconSize: metrics.iconSize,
             onTap: onBackToLibrary!,
           ),
-        if (isWhiteboard)
-          ToolbarHoverTooltip(
-            message: l10n.whiteboardBadge,
-            formatShortcuts: false,
-            child: Container(
-              key: const Key('toolbar_whiteboard_badge'),
-              width: metrics.buttonWidth,
-              height: metrics.buttonHeight,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF1E3A5F).withValues(alpha: 0.55)
-                    : const Color(0xFFEFF6FF),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
+        if (isWhiteboard) ...[
+          if (!metrics.isNarrowFallback)
+            ToolbarHoverTooltip(
+              message: l10n.whiteboardBadge,
+              formatShortcuts: false,
+              child: Container(
+                key: const Key('toolbar_whiteboard_badge'),
+                width: metrics.buttonWidth,
+                height: metrics.buttonHeight,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
                   color: isDark
-                      ? const Color(0xFF3B82F6).withValues(alpha: 0.45)
-                      : const Color(0xFFBFDBFE),
+                      ? const Color(0xFF1E3A5F).withValues(alpha: 0.55)
+                      : const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF3B82F6).withValues(alpha: 0.45)
+                        : const Color(0xFFBFDBFE),
+                  ),
+                ),
+                child: Icon(
+                  Icons.all_inclusive_rounded,
+                  size: metrics.iconSize,
+                  color: isDark
+                      ? const Color(0xFF93C5FD)
+                      : const Color(0xFF2563EB),
                 ),
               ),
-              child: Icon(
-                Icons.all_inclusive_rounded,
-                size: metrics.iconSize,
-                color: isDark
-                    ? const Color(0xFF93C5FD)
-                    : const Color(0xFF2563EB),
-              ),
             ),
-          )
-        else
+        ] else
           CompactToolbarIconButton(
             key: const Key('toolbar_sidebar_button'),
             icon: Icons.view_sidebar_outlined,
@@ -107,7 +108,7 @@ class ToolbarLeftZone extends StatelessWidget {
             iconSize: metrics.iconSize,
             onTap: onToggleThumbnails,
           ),
-        if (onToggleSearch != null)
+        if (onToggleSearch != null && !metrics.isNarrowFallback)
           CompactToolbarIconButton(
             key: const Key('toolbar_search_button'),
             icon: Icons.search_rounded,

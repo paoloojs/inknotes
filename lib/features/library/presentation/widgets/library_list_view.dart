@@ -299,17 +299,36 @@ class _NotebookListRow extends StatelessWidget {
     }
   }
 
-  Widget _badge(String label, Color bg, Color fg) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-    decoration: BoxDecoration(
-      color: bg,
-      borderRadius: BorderRadius.circular(5),
-    ),
-    child: Text(
-      label,
-      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: fg),
-    ),
-  );
+  Widget _badge(String label, Color bg, Color fg, {Key? key, IconData? icon}) =>
+      Container(
+        key: key,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 11, color: fg),
+              const SizedBox(width: 3),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: fg,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -364,276 +383,216 @@ class _NotebookListRow extends StatelessWidget {
                 width: showSelectedHighlight ? 2.0 : 1.0,
               ),
             ),
-            child: Row(
-              children: [
-                if (selectionMode) ...[
-                  Checkbox(
-                    key: Key('notebook_select_checkbox_${notebook.id}'),
-                    value: isSelected,
-                    onChanged: (_) => onToggleSelect?.call(),
-                    visualDensity: VisualDensity.compact,
-                    activeColor: const Color(0xFF2563EB),
-                  ),
-                  const SizedBox(width: 4),
-                ],
-                Container(
-                  key: Key('notebook_cover_${notebook.id}'),
-                  width: 36,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: cover,
-                    borderRadius: BorderRadius.circular(8),
-                    border: isLightCover
-                        ? Border.all(
-                            color: const Color(0xFF0F172A)
-                                .withValues(alpha: 0.14),
-                          )
-                        : null,
-                  ),
-                  child: Icon(coverIcon, size: 18, color: coverFg),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          if (notebook.isPinned) ...[
-                            Tooltip(
-                              message: l10n.notebookCardPinnedTooltip,
-                              child: Icon(
-                                Icons.push_pin_rounded,
-                                key: Key(
-                                  'notebook_pinned_badge_${notebook.id}',
-                                ),
-                                size: 14,
-                                color: pinColor,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                          ],
-                          Flexible(
-                            child: Text(
-                              notebook.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: isDark
-                                    ? const Color(0xFFF1F5F9)
-                                    : const Color(0xFF0F172A),
-                              ),
-                            ),
-                          ),
-                        ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 460;
+                final ultraCompact = constraints.maxWidth < 360;
+                return Row(
+                  children: [
+                    if (selectionMode) ...[
+                      Checkbox(
+                        key: Key('notebook_select_checkbox_${notebook.id}'),
+                        value: isSelected,
+                        onChanged: (_) => onToggleSelect?.call(),
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        activeColor: const Color(0xFF2563EB),
                       ),
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
+                      const SizedBox(width: 2),
+                    ],
+                    Container(
+                      key: Key('notebook_cover_${notebook.id}'),
+                      width: ultraCompact ? 30 : 36,
+                      height: ultraCompact ? 34 : 40,
+                      decoration: BoxDecoration(
+                        color: cover,
+                        borderRadius: BorderRadius.circular(8),
+                        border: isLightCover
+                            ? Border.all(
+                                color: const Color(0xFF0F172A)
+                                    .withValues(alpha: 0.14),
+                              )
+                            : null,
+                      ),
+                      child: Icon(coverIcon, size: 18, color: coverFg),
+                    ),
+                    SizedBox(width: ultraCompact ? 8 : 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _badge(
-                            '$templateLabel · ${localizedPageBackgroundLabel(l10n, notebook.defaultBackground)}',
-                            isDark
-                                ? const Color(0xFF222B3B)
-                                : const Color(0xFFF1F5F9),
-                            subtitleColor,
+                          Row(
+                            children: [
+                              if (notebook.isPinned) ...[
+                                Tooltip(
+                                  message: l10n.notebookCardPinnedTooltip,
+                                  child: Icon(
+                                    Icons.push_pin_rounded,
+                                    key: Key(
+                                      'notebook_pinned_badge_${notebook.id}',
+                                    ),
+                                    size: 14,
+                                    color: pinColor,
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  notebook.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? const Color(0xFFF1F5F9)
+                                        : const Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                          if (!notebook.isWhiteboard && !notebook.hasPdf)
-                            Container(
-                              key: Key('notebook_type_badge_${notebook.id}'),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              _badge(
+                                '$templateLabel · ${localizedPageBackgroundLabel(l10n, notebook.defaultBackground)}',
+                                isDark
+                                    ? const Color(0xFF222B3B)
+                                    : const Color(0xFFF1F5F9),
+                                subtitleColor,
                               ),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? const Color(0xFF334155)
-                                          .withValues(alpha: 0.55)
-                                    : const Color(0xFFE2E8F0),
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.menu_book_rounded,
-                                    size: 11,
-                                    color: isDark
-                                        ? const Color(0xFFCBD5E1)
-                                        : const Color(0xFF334155),
+                              if (!notebook.isWhiteboard && !notebook.hasPdf)
+                                _badge(
+                                  l10n.notebookTypeBadgeNotebook,
+                                  isDark
+                                      ? const Color(0xFF334155)
+                                            .withValues(alpha: 0.55)
+                                      : const Color(0xFFE2E8F0),
+                                  isDark
+                                      ? const Color(0xFFCBD5E1)
+                                      : const Color(0xFF334155),
+                                  key: Key(
+                                    'notebook_type_badge_${notebook.id}',
                                   ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    l10n.notebookTypeBadgeNotebook,
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      color: isDark
-                                          ? const Color(0xFFCBD5E1)
-                                          : const Color(0xFF334155),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          if (notebook.isWhiteboard)
-                            Container(
-                              key: Key('whiteboard_badge_${notebook.id}'),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? const Color(0xFF1E3A8A)
-                                          .withValues(alpha: 0.45)
-                                    : const Color(0xFFDBEAFE),
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.all_inclusive_rounded,
-                                    size: 11,
-                                    color: isDark
-                                        ? const Color(0xFF93C5FD)
-                                        : const Color(0xFF1D4ED8),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    l10n.whiteboardBadge,
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      color: isDark
-                                          ? const Color(0xFF93C5FD)
-                                          : const Color(0xFF1D4ED8),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          if (notebook.hasPdf)
-                            Container(
-                              key: Key('pdf_badge_${notebook.id}'),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? const Color(0xFF7F1D1D)
-                                          .withValues(alpha: 0.45)
-                                    : const Color(0xFFFEE2E2),
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.picture_as_pdf_rounded,
-                                    size: 11,
-                                    color: isDark
-                                        ? const Color(0xFFFCA5A5)
-                                        : const Color(0xFFB91C1C),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    l10n.commonPdf,
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      color: isDark
-                                          ? const Color(0xFFFCA5A5)
-                                          : const Color(0xFFB91C1C),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          if (notebook.isImportedCopy)
-                            Container(
-                              key: Key('imported_copy_badge_${notebook.id}'),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? const Color(0xFF134E4A)
-                                          .withValues(alpha: 0.5)
-                                    : const Color(0xFFCCFBF1),
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: Text(
-                                l10n.notebookImportedBadge,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: isDark
+                                  icon: Icons.menu_book_rounded,
+                                ),
+                              if (notebook.isWhiteboard)
+                                _badge(
+                                  l10n.whiteboardBadge,
+                                  isDark
+                                      ? const Color(0xFF1E3A8A)
+                                            .withValues(alpha: 0.45)
+                                      : const Color(0xFFDBEAFE),
+                                  isDark
+                                      ? const Color(0xFF93C5FD)
+                                      : const Color(0xFF1D4ED8),
+                                  key: Key('whiteboard_badge_${notebook.id}'),
+                                  icon: Icons.all_inclusive_rounded,
+                                ),
+                              if (notebook.hasPdf)
+                                _badge(
+                                  l10n.commonPdf,
+                                  isDark
+                                      ? const Color(0xFF7F1D1D)
+                                            .withValues(alpha: 0.45)
+                                      : const Color(0xFFFEE2E2),
+                                  isDark
+                                      ? const Color(0xFFFCA5A5)
+                                      : const Color(0xFFB91C1C),
+                                  key: Key('pdf_badge_${notebook.id}'),
+                                  icon: Icons.picture_as_pdf_rounded,
+                                ),
+                              if (notebook.isImportedCopy)
+                                _badge(
+                                  l10n.notebookImportedBadge,
+                                  isDark
+                                      ? const Color(0xFF134E4A)
+                                            .withValues(alpha: 0.5)
+                                      : const Color(0xFFCCFBF1),
+                                  isDark
                                       ? const Color(0xFF5EEAD4)
                                       : const Color(0xFF0F766E),
+                                  key: Key(
+                                    'imported_copy_badge_${notebook.id}',
+                                  ),
                                 ),
-                              ),
-                            ),
+                              if (compact)
+                                Text(
+                                  updatedLabel,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: subtitleColor,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ],
                       ),
+                    ),
+                    if (!compact) ...[
+                      const SizedBox(width: 10),
+                      Text(
+                        updatedLabel,
+                        style: TextStyle(fontSize: 11.5, color: subtitleColor),
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        tooltip: notebook.isPinned
+                            ? l10n.notebookCardUnpin
+                            : l10n.notebookCardPin,
+                        onPressed: onTogglePinned,
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          notebook.isPinned
+                              ? Icons.push_pin_rounded
+                              : Icons.push_pin_outlined,
+                          size: 18,
+                          color: notebook.isPinned ? pinColor : subtitleColor,
+                        ),
+                      ),
                     ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  updatedLabel,
-                  style: TextStyle(fontSize: 11.5, color: subtitleColor),
-                ),
-                const SizedBox(width: 4),
-                IconButton(
-                  tooltip: notebook.isPinned
-                      ? l10n.notebookCardUnpin
-                      : l10n.notebookCardPin,
-                  onPressed: onTogglePinned,
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    notebook.isPinned
-                        ? Icons.push_pin_rounded
-                        : Icons.push_pin_outlined,
-                    size: 18,
-                    color: notebook.isPinned ? pinColor : subtitleColor,
-                  ),
-                ),
-                IconButton(
-                  tooltip: notebook.isFavorite
-                      ? l10n.notebookCardRemoveFavorite
-                      : l10n.notebookCardAddFavorite,
-                  onPressed: onToggleFavorite,
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    notebook.isFavorite
-                        ? Icons.star_rounded
-                        : Icons.star_border_rounded,
-                    size: 19,
-                    color: notebook.isFavorite
-                        ? const Color(0xFFFACC15)
-                        : subtitleColor,
-                  ),
-                ),
-                PopupMenuButton<NotebookCardAction>(
-                  tooltip: l10n.notebookCardOptionsTooltip,
-                  iconSize: 18,
-                  iconColor: subtitleColor,
-                  onSelected: _handleAction,
-                  itemBuilder: (_) => buildNotebookMenuItems(
-                    l10n,
-                    isPinned: notebook.isPinned,
-                    includePinAction: true,
-                  ),
-                ),
-              ],
+                    if (!ultraCompact || !selectionMode)
+                      IconButton(
+                        tooltip: notebook.isFavorite
+                            ? l10n.notebookCardRemoveFavorite
+                            : l10n.notebookCardAddFavorite,
+                        onPressed: onToggleFavorite,
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.all(4),
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                        icon: Icon(
+                          notebook.isFavorite
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
+                          size: 19,
+                          color: notebook.isFavorite
+                              ? const Color(0xFFFACC15)
+                              : subtitleColor,
+                        ),
+                      ),
+                    PopupMenuButton<NotebookCardAction>(
+                      tooltip: l10n.notebookCardOptionsTooltip,
+                      iconSize: 18,
+                      iconColor: subtitleColor,
+                      padding: const EdgeInsets.all(4),
+                      onSelected: _handleAction,
+                      itemBuilder: (_) => buildNotebookMenuItems(
+                        l10n,
+                        isPinned: notebook.isPinned,
+                        includePinAction: true,
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),

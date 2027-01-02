@@ -215,6 +215,7 @@ class ShapeColorSubPopover extends StatelessWidget {
                   RainbowWheelButton(
                     size: 22,
                     tooltip: l10n.penPopoverColorWheelTooltip,
+                    onClaimPointer: onClaimPointer,
                     onTap: () => onOpenColorPicker(emphasizeSave: false),
                   ),
                 ],

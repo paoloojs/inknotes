@@ -26,11 +26,15 @@ final class LatexParser implements LatexParseContext {
   final List<String> envStack = <String>[];
 
   int _matrixEnvDepth = 0;
+  int _braceGroupDepth = 0;
 
   late final LatexCommandParser _commands = LatexCommandParser(this);
 
   @override
   bool get inMatrixEnvironment => _matrixEnvDepth > 0;
+
+  @override
+  bool get inBracedGroup => _braceGroupDepth > 0;
 
   @override
   void pushEnvironment(String envName, {required bool isMatrix}) {
@@ -65,6 +69,7 @@ final class LatexParser implements LatexParseContext {
     required bool stopAtCloseBrace,
     required bool stopAtRightCommand,
     required bool stopAtCloseBracket,
+    bool stopBeforeCloseBrace = false,
     bool stopAtMatrixSeparators = false,
     bool stopAtEndCommand = false,
   }) {
@@ -77,6 +82,9 @@ final class LatexParser implements LatexParseContext {
       final ch = scanner.peekChar;
       if (stopAtCloseBrace && ch == '}') {
         scanner.advance();
+        break;
+      }
+      if (stopBeforeCloseBrace && ch == '}') {
         break;
       }
       if (stopAtCloseBracket && ch == ']') {
@@ -251,13 +259,18 @@ final class LatexParser implements LatexParseContext {
     // Braced group `{ ... }`
     if (ch == '{') {
       scanner.advance();
-      final children = parseSequence(
-        depth: depth + 1,
-        stopAtCloseBrace: true,
-        stopAtRightCommand: false,
-        stopAtCloseBracket: false,
-      );
-      return LatexGroupNode(List<LatexNode>.unmodifiable(children));
+      _braceGroupDepth++;
+      try {
+        final children = parseSequence(
+          depth: depth + 1,
+          stopAtCloseBrace: true,
+          stopAtRightCommand: false,
+          stopAtCloseBracket: false,
+        );
+        return LatexGroupNode(List<LatexNode>.unmodifiable(children));
+      } finally {
+        _braceGroupDepth--;
+      }
     }
 
     // Stray closing brace at top-level or inside non-brace context
@@ -307,13 +320,18 @@ final class LatexParser implements LatexParseContext {
     // Braced argument `{ ... }`
     if (ch == '{') {
       scanner.advance();
-      final children = parseSequence(
-        depth: depth + 1,
-        stopAtCloseBrace: true,
-        stopAtRightCommand: false,
-        stopAtCloseBracket: false,
-      );
-      return collapseNodes(children);
+      _braceGroupDepth++;
+      try {
+        final children = parseSequence(
+          depth: depth + 1,
+          stopAtCloseBrace: true,
+          stopAtRightCommand: false,
+          stopAtCloseBracket: false,
+        );
+        return collapseNodes(children);
+      } finally {
+        _braceGroupDepth--;
+      }
     }
 
     // Unexpected closing brace / bracket or matrix boundary when argument is missing

@@ -11,6 +11,18 @@ import 'text_box_auto_grow.dart';
 import 'text_box_smart_lists.dart';
 import 'text_floating_toolbar_clipboard.dart';
 
+/// Active sub-pill displayed directly beneath `TextFloatingToolbar`.
+enum TextFloatingSubPopover {
+  none,
+  color,
+  fontSize,
+  format,
+  align,
+  lists,
+  highlightAndBox,
+  more,
+}
+
 /// Stateless formatting, list, indent, and clipboard operations executed by
 /// `TextFloatingToolbar` while keeping `TextField` focus and selection intact.
 abstract final class TextFloatingToolbarActions {

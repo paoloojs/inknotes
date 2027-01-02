@@ -3147,4 +3147,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lassoScreenshotEmptyRegionError => 'Selected region is empty.';
+
+  @override
+  String get libraryClearSearch => 'Clear search';
+
+  @override
+  String get textBarFormatBadge => 'BI';
+
+  @override
+  String get shortcutKeyShift => 'Shift';
+
+  @override
+  String get shortcutKeyDelete => 'Del';
+
+  @override
+  String get shortcutKeyBackspace => 'Backspace';
+
+  @override
+  String get diagPressureHardware => 'HW';
+
+  @override
+  String get diagPressureSimulated => 'Sim';
+
+  @override
+  String diagPressureTelemetry(
+    String mode,
+    String raw,
+    String min,
+    String max,
+    String norm,
+    String filt,
+  ) {
+    return '$mode | raw $raw [$min..$max] | norm $norm | filt $filt';
+  }
+
+  @override
+  String backupsCreateError(String error) {
+    return 'Backup failed: $error';
+  }
 }

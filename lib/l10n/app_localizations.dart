@@ -5414,6 +5414,67 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Selected region is empty.'**
   String get lassoScreenshotEmptyRegionError;
+
+  /// Tooltip and accessibility label for the button that clears the library search query.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get libraryClearSearch;
+
+  /// Short two-letter badge on the floating text toolbar format button (e.g., BI for Bold/Italic in English, GC for Grassetto/Corsivo in Italian).
+  ///
+  /// In en, this message translates to:
+  /// **'BI'**
+  String get textBarFormatBadge;
+
+  /// Keycap label for the Shift modifier key in the keyboard shortcuts help dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift'**
+  String get shortcutKeyShift;
+
+  /// Keycap label for the Delete key in the keyboard shortcuts help dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Del'**
+  String get shortcutKeyDelete;
+
+  /// Keycap label for the Backspace key in the keyboard shortcuts help dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Backspace'**
+  String get shortcutKeyBackspace;
+
+  /// Short tag in the diagnostics bar indicating hardware stylus pressure input.
+  ///
+  /// In en, this message translates to:
+  /// **'HW'**
+  String get diagPressureHardware;
+
+  /// Short tag in the diagnostics bar indicating simulated velocity-based pressure input.
+  ///
+  /// In en, this message translates to:
+  /// **'Sim'**
+  String get diagPressureSimulated;
+
+  /// Formatted pressure telemetry readout in the editor diagnostics bar.
+  ///
+  /// In en, this message translates to:
+  /// **'{mode} | raw {raw} [{min}..{max}] | norm {norm} | filt {filt}'**
+  String diagPressureTelemetry(
+    String mode,
+    String raw,
+    String min,
+    String max,
+    String norm,
+    String filt,
+  );
+
+  /// Error message shown inside the backup history dialog when manual backup creation fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup failed: {error}'**
+  String backupsCreateError(String error);
 }
 
 class _AppLocalizationsDelegate

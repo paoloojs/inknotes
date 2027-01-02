@@ -196,15 +196,15 @@ class EditorTopBarOverlay extends StatelessWidget {
 
     return Positioned(
       top: 12,
+      bottom: 12,
       left: horizontalInset,
       right: horizontalInset,
       child: ValueListenableBuilder<bool>(
         valueListenable: isZenMode,
         builder: (context, isZen, _) {
-          if (isZen) {
-            return EditorExitZenButton(onExitZen: onExitZen);
-          }
-          return Center(
+          if (isZen) return EditorExitZenButton(onExitZen: onExitZen);
+          return Align(
+            alignment: Alignment.topCenter,
             child: ListenableBuilder(
               listenable: Listenable.merge(<Listenable>[
                 isThumbnailsOpen,

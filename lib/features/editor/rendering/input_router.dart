@@ -105,7 +105,11 @@ final class InputRouter {
   static const int postStylusPalmCooldownMicros = kDefaultPalmCooldownMs * 1000;
 
   final ViewportController viewport;
-  final NotebookEditorController notebook;
+  NotebookEditorController notebook;
+
+  /// Updates the active [NotebookEditorController] reference when
+  /// `PageCanvasView` receives a new controller via `didUpdateWidget`.
+  void updateNotebook(NotebookEditorController next) => notebook = next;
   final EditorToolState Function() readToolState;
   final String? Function() readSelectedObjectId;
   final ValueChanged<String?>? onSelectObject;

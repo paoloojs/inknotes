@@ -129,7 +129,11 @@ class ZoomboxPageContentStack extends StatelessWidget {
               ),
             ),
           ),
-          ZoomboxPageObjectsLayer(page: page, hiddenObjectIds: hiddenObjectIds),
+          ZoomboxPageObjectsLayer(
+            page: page,
+            hiddenObjectIds: hiddenObjectIds,
+            isDarkBackground: effectiveDarkSurface,
+          ),
           RepaintBoundary(
             child: IgnorePointer(
               child: CustomPaint(
@@ -179,10 +183,12 @@ class ZoomboxPageObjectsLayer extends StatelessWidget {
     super.key,
     required this.page,
     this.hiddenObjectIds = const <String>{},
+    this.isDarkBackground,
   });
 
   final EditorPageSession page;
   final Set<String> hiddenObjectIds;
+  final bool? isDarkBackground;
 
   @override
   Widget build(BuildContext context) {
@@ -221,7 +227,8 @@ class ZoomboxPageObjectsLayer extends StatelessWidget {
                                       ))
                                   ? obj.copyWithRect(y: obj.y + preview.deltaY)
                                   : obj,
-                              isDarkBackground: page.isDarkBackground,
+                              isDarkBackground:
+                                  isDarkBackground ?? page.isDarkBackground,
                             ),
                         ],
                       );

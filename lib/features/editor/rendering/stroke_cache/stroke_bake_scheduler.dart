@@ -54,22 +54,51 @@ final class StrokeBakeScheduler {
   /// Returns `true` if [generation] matches the current epoch.
   bool isCurrentGeneration(int generation) => generation == _generation;
 
-  /// Returns `true` if an in-flight bake already targets the exact render state.
+  /// Returns `true` if an in-flight bake or queued latest-generation follow-up
+  /// bake already targets the exact render state.
   bool matchesBaking({
     required PageInkDocument document,
     required ui.Rect logicalBounds,
     required Set<String> hiddenStrokeIds,
     required bool isDarkBackground,
   }) {
-    if (!_isBaking) return false;
-    return StrokeCachePolicy.matchesDescriptor(
-      _bakingDescriptor,
+    if (_isBaking &&
+        StrokeCachePolicy.matchesDescriptor(
+          _bakingDescriptor,
+          document: document,
+          revision: document.revision,
+          logicalBounds: logicalBounds,
+          hiddenStrokeIds: hiddenStrokeIds,
+          isDarkBackground: isDarkBackground,
+        )) {
+      return true;
+    }
+    return matchesPendingBake(
       document: document,
-      revision: document.revision,
       logicalBounds: logicalBounds,
       hiddenStrokeIds: hiddenStrokeIds,
       isDarkBackground: isDarkBackground,
     );
+  }
+
+  /// Returns `true` if a queued latest-generation [_pendingBakeRequest]
+  /// already targets the exact render state.
+  bool matchesPendingBake({
+    required PageInkDocument document,
+    required ui.Rect logicalBounds,
+    required Set<String> hiddenStrokeIds,
+    required bool isDarkBackground,
+  }) {
+    final pending = _pendingBakeRequest;
+    if (pending == null || pending.generation != _generation) return false;
+    return identical(pending.document, document) &&
+        pending.revision == document.revision &&
+        pending.logicalBounds == logicalBounds &&
+        pending.isDarkBackground == isDarkBackground &&
+        StrokeCachePolicy.sameStrokeIdSet(
+          pending.hiddenStrokeIds,
+          hiddenStrokeIds,
+        );
   }
 
   /// Returns `true` if a debounced mutation timer is already pending for the

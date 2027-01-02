@@ -16,6 +16,8 @@ abstract interface class LatexParseContext {
 
   bool get inMatrixEnvironment;
 
+  bool get inBracedGroup;
+
   List<String> get envStack;
 
   List<LatexNode> parseSequence({
@@ -23,6 +25,7 @@ abstract interface class LatexParseContext {
     required bool stopAtCloseBrace,
     required bool stopAtRightCommand,
     required bool stopAtCloseBracket,
+    bool stopBeforeCloseBrace = false,
     bool stopAtMatrixSeparators = false,
     bool stopAtEndCommand = false,
   });
@@ -191,6 +194,7 @@ final class LatexCommandParser {
       stopAtCloseBrace: false,
       stopAtRightCommand: true,
       stopAtCloseBracket: false,
+      stopBeforeCloseBrace: _context.inBracedGroup,
       stopAtMatrixSeparators: _context.inMatrixEnvironment,
       stopAtEndCommand: _context.inMatrixEnvironment,
     );

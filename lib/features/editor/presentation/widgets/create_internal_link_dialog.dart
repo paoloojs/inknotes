@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/logging/local_log_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../library/data/library_repository.dart';
 import '../../../library/domain/notebook.dart';
@@ -11,30 +12,8 @@ import '../../domain/page_objects.dart';
 import '../../state/notebook_editor_controller.dart';
 import 'page_objects/internal_link_color_picker.dart';
 
-/// Result returned when the user confirms [CreateInternalLinkDialog].
-final class CreateInternalLinkResult {
-  const CreateInternalLinkResult({
-    this.targetNotebookId,
-    this.targetNotebookTitle,
-    required this.targetPageId,
-    required this.targetPageIndex,
-    required this.label,
-    required this.colorArgb,
-  });
-
-  /// `null` when targeting the currently open notebook; otherwise the target
-  /// local notebook's ID.
-  final String? targetNotebookId;
-
-  /// Cached title of the target notebook when cross-notebook (`null` for same
-  /// notebook).
-  final String? targetNotebookTitle;
-
-  final String targetPageId;
-  final int targetPageIndex;
-  final String label;
-  final int colorArgb;
-}
+export 'page_objects/internal_link_color_picker.dart'
+    show CreateInternalLinkResult;
 
 /// Shows a modal dialog for creating or editing an [InternalLinkPageObject].
 Future<CreateInternalLinkResult?> showCreateInternalLinkDialog(
@@ -112,19 +91,21 @@ class _CreateInternalLinkDialogState extends State<CreateInternalLinkDialog> {
     final initialIsSameNotebook =
         initial == null ||
         initial.isSameNotebook(widget.notebookController.notebookId);
-    if (!initialIsSameNotebook && initial.targetNotebookId != null) {
+    if (widget.repository != null &&
+        !initialIsSameNotebook &&
+        initial.targetNotebookId != null) {
       _selectedNotebookKey = initial.targetNotebookId!;
     } else {
       _selectedNotebookKey = _currentNotebookSentinel;
     }
-
     if (_isCurrentNotebookSelected) {
       _loadCurrentNotebookPages(
-        preferredPageId: initial?.targetPageId,
-        preferredPageIndex: initial?.targetPageIndex,
+        preferredPageId: initialIsSameNotebook ? initial?.targetPageId : null,
+        preferredPageIndex: initialIsSameNotebook
+            ? initial?.targetPageIndex
+            : null,
       );
     }
-
     if (widget.repository != null) {
       unawaited(_loadRemoteNotebooksAndPages());
     }
@@ -208,8 +189,20 @@ class _CreateInternalLinkDialogState extends State<CreateInternalLinkDialog> {
           preferredPageIndex: widget.initialLink?.targetPageIndex,
         );
       }
-    } catch (_) {
-      // Keep current-notebook options available even if repository query fails.
+    } catch (e, st) {
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'CreateInternalLinkDialog._loadRemoteNotebooksAndPages',
+      );
+      if (!mounted) return;
+      if (!_isCurrentNotebookSelected || _pageOptions.isEmpty) {
+        setState(() {
+          _selectedNotebookKey = _currentNotebookSentinel;
+          _loadingPages = false;
+          _loadCurrentNotebookPages();
+        });
+      }
     }
   }
 
@@ -245,7 +238,12 @@ class _CreateInternalLinkDialogState extends State<CreateInternalLinkDialog> {
           preferredPageIndex: preferredPageIndex,
         );
       });
-    } catch (_) {
+    } catch (e, st) {
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'CreateInternalLinkDialog._loadRemotePagesForNotebook',
+      );
       if (_isStaleLoad(gen, notebookId)) return;
       setState(() {
         _loadingPages = false;

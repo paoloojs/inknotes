@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
@@ -90,18 +92,10 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
 
   static List<LatexStemChip> _mergeStemChips() {
     final seen = <String>{};
-    final result = <LatexStemChip>[];
-    for (final chip in LatexEngine.stemChips) {
-      if (seen.add(chip.id)) {
-        result.add(chip);
-      }
-    }
-    for (final chip in _extraStemChips) {
-      if (seen.add(chip.id)) {
-        result.add(chip);
-      }
-    }
-    return List<LatexStemChip>.unmodifiable(result);
+    return List<LatexStemChip>.unmodifiable([
+      for (final chip in [...LatexEngine.stemChips, ..._extraStemChips])
+        if (seen.add(chip.id)) chip,
+    ]);
   }
 
   late final TextEditingController _controller;
@@ -196,9 +190,9 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
         ? const Color(0xFF94A3B8)
         : const Color(0xFF64748B);
 
-    final maxDialogHeight = (MediaQuery.sizeOf(context).height * 0.86).clamp(
-      360.0,
+    final maxDialogHeight = math.min(
       700.0,
+      math.max(120.0, MediaQuery.sizeOf(context).height * 0.86),
     );
 
     return Dialog(
@@ -211,57 +205,57 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: 560, maxHeight: maxDialogHeight),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB)
-                          .withValues(alpha: isDark ? 0.22 : 0.10),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      Icons.functions_rounded,
-                      size: 19,
-                      color: isDark
-                          ? const Color(0xFF60A5FA)
-                          : const Color(0xFF2563EB),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      isEditing
-                          ? l10n.equationDialogEditTitle
-                          : l10n.equationDialogTitle,
-                      style: TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w700,
-                        color: fgPrimary,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2563EB)
+                            .withValues(alpha: isDark ? 0.22 : 0.10),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.functions_rounded,
+                        size: 19,
+                        color: isDark
+                            ? const Color(0xFF60A5FA)
+                            : const Color(0xFF2563EB),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: l10n.commonCancel,
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close_rounded, size: 20, color: fgMuted),
-                  ),
-                ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        isEditing
+                            ? l10n.equationDialogEditTitle
+                            : l10n.equationDialogTitle,
+                        style: TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w700,
+                          color: fgPrimary,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: l10n.commonCancel,
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: Icon(Icons.close_rounded, size: 20, color: fgMuted),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Divider(height: 1, color: borderColor),
+              Divider(height: 1, color: borderColor),
 
-            // Body
-            Flexible(
-              child: SingleChildScrollView(
+              // Body
+              Padding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -448,40 +442,41 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                   ],
                 ),
               ),
-            ),
 
-            Divider(height: 1, color: borderColor),
+              Divider(height: 1, color: borderColor),
 
-            // Footer actions
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(l10n.commonCancel),
-                  ),
-                  const SizedBox(width: 8),
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _controller,
-                    builder: (context, value, child) {
-                      final canSubmit = value.text.trim().isNotEmpty;
-                      return FilledButton(
-                        key: const Key('equation_confirm_button'),
-                        onPressed: canSubmit ? _submit : null,
-                        child: Text(
-                          isEditing
-                              ? l10n.commonSave
-                              : l10n.equationDialogInsert,
-                        ),
-                      );
-                    },
-                  ),
-                ],
+              // Footer actions
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(l10n.commonCancel),
+                    ),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _controller,
+                      builder: (context, value, child) {
+                        final canSubmit = value.text.trim().isNotEmpty;
+                        return FilledButton(
+                          key: const Key('equation_confirm_button'),
+                          onPressed: canSubmit ? _submit : null,
+                          child: Text(
+                            isEditing
+                                ? l10n.commonSave
+                                : l10n.equationDialogInsert,
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

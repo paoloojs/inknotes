@@ -157,8 +157,12 @@ abstract final class PageObjectHandleGeometry {
     );
   }
 
-  /// Computes the page-space center for the dedicated rotation handle of [obj].
-  static Offset objectRotateHandleCenterFor(
+  /// Computes both the stem anchor on the object edge and the page-space center
+  /// for the dedicated rotation handle of [obj], flipping to the opposite edge
+  /// when the default bottom placement would collide with a bounded page border
+  /// and overlap the bottom resize handle.
+  static ({Offset anchor, Offset center, bool flippedToTop})
+  objectRotateHandlePlacementFor(
     PageObject obj,
     double zoom,
     double pageWidth,
@@ -167,13 +171,50 @@ abstract final class PageObjectHandleGeometry {
   }) {
     final safeZoom = zoom.clamp(0.35, 5.0);
     final stemOffset = (26.0 / safeZoom).clamp(10.0, 56.0);
-    final p = objectLocalToPage(obj, 0.0, obj.height * 0.5 + stemOffset);
-    if (unbounded) return p;
-    return Offset(
+    final bottomAnchor = objectLocalToPage(obj, 0.0, obj.height * 0.5);
+    final rawBottom = objectLocalToPage(
+      obj,
+      0.0,
+      obj.height * 0.5 + stemOffset,
+    );
+    if (unbounded) {
+      return (anchor: bottomAnchor, center: rawBottom, flippedToTop: false);
+    }
+    Offset clampToPage(Offset p) => Offset(
       p.dx.clamp(10.0, math.max(10.0, pageWidth - 10.0)),
       p.dy.clamp(10.0, math.max(10.0, pageHeight - 10.0)),
     );
+    final clampedBottom = clampToPage(rawBottom);
+    final bottomClearance = (clampedBottom - bottomAnchor).distance;
+    if (bottomClearance < stemOffset * 0.65) {
+      final topAnchor = objectLocalToPage(obj, 0.0, -obj.height * 0.5);
+      final rawTop = objectLocalToPage(
+        obj,
+        0.0,
+        -(obj.height * 0.5 + stemOffset),
+      );
+      final clampedTop = clampToPage(rawTop);
+      if ((clampedTop - topAnchor).distance > bottomClearance + 2.0) {
+        return (anchor: topAnchor, center: clampedTop, flippedToTop: true);
+      }
+    }
+    return (anchor: bottomAnchor, center: clampedBottom, flippedToTop: false);
   }
+
+  /// Computes the page-space center for the dedicated rotation handle of [obj].
+  static Offset objectRotateHandleCenterFor(
+    PageObject obj,
+    double zoom,
+    double pageWidth,
+    double pageHeight, {
+    bool unbounded = false,
+  }) => objectRotateHandlePlacementFor(
+    obj,
+    zoom,
+    pageWidth,
+    pageHeight,
+    unbounded: unbounded,
+  ).center;
 
   /// Returns all active resize handle descriptors `(key, sx, sy)` for [obj].
   static List<(String key, double sx, double sy)> activeResizeHandlesFor(

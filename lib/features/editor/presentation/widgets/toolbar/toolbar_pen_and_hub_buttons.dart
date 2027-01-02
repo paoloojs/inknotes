@@ -18,6 +18,7 @@ class CompactPenSlotButton extends StatelessWidget {
     required this.isPopoverOpen,
     required this.isDark,
     required this.onTap,
+    this.enabled = true,
     this.width = 40.0,
     this.height = 40.0,
   });
@@ -28,13 +29,16 @@ class CompactPenSlotButton extends StatelessWidget {
   final bool isPopoverOpen;
   final bool isDark;
   final VoidCallback onTap;
+  final bool enabled;
   final double width;
   final double height;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final fg = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
+    final fg = !enabled
+        ? (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1))
+        : (isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B));
     final penLabel =
         '${l10n.penSlotTitle(slotNumber)} — ${localizedPenLabel(l10n, slot.penMode)}';
     final borderColor = selected
@@ -72,10 +76,10 @@ class CompactPenSlotButton extends StatelessWidget {
       container: true,
       button: true,
       selected: selected,
-      enabled: true,
+      enabled: enabled,
       label: penLabel,
       tooltip: penLabel,
-      onTap: onTap,
+      onTap: enabled ? onTap : null,
       excludeSemantics: true,
       child: ToolbarHoverTooltip(
         message: penLabel,
@@ -85,55 +89,60 @@ class CompactPenSlotButton extends StatelessWidget {
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: onTap,
+              onTap: enabled ? onTap : null,
               borderRadius: BorderRadius.circular(10),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
-                width: width,
-                height: height,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? const Color(0xFF2563EB)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: borderColor,
-                    width: selected ? 1.4 : 1.0,
+              child: Opacity(
+                opacity: enabled ? 1.0 : 0.48,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  width: width,
+                  height: height,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? const Color(0xFF2563EB)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: borderColor,
+                      width: selected ? 1.4 : 1.0,
+                    ),
                   ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      penModeIcon(slot.penMode),
-                      size: 15,
-                      color: selected ? Colors.white : fg,
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: dotDecoration,
-                        ),
-                        const SizedBox(width: 2.5),
-                        Text(
-                          '$slotNumber',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            height: 1.0,
-                            fontWeight: selected
-                                ? FontWeight.w800
-                                : FontWeight.w700,
-                            color: selected ? Colors.white : fg,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        penModeIcon(slot.penMode),
+                        size: 15,
+                        color: selected ? Colors.white : fg,
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: dotDecoration,
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          const SizedBox(width: 2.5),
+                          Text(
+                            '$slotNumber',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              height: 1.0,
+                              fontWeight: selected
+                                  ? FontWeight.w800
+                                  : FontWeight.w700,
+                              color: selected ? Colors.white : fg,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -154,6 +163,7 @@ class CompactPenQuickSwitcher extends StatelessWidget {
     required this.activeSlotIndex,
     required this.isDark,
     required this.onCycleSlot,
+    this.enabled = true,
     this.width = 22.0,
     this.height = 40.0,
   });
@@ -162,6 +172,7 @@ class CompactPenQuickSwitcher extends StatelessWidget {
   final int activeSlotIndex;
   final bool isDark;
   final VoidCallback onCycleSlot;
+  final bool enabled;
   final double width;
   final double height;
 
@@ -175,10 +186,10 @@ class CompactPenQuickSwitcher extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      enabled: true,
+      enabled: enabled,
       label: tooltip,
       tooltip: tooltip,
-      onTap: onCycleSlot,
+      onTap: enabled ? onCycleSlot : null,
       excludeSemantics: true,
       child: ToolbarHoverTooltip(
         message: tooltip,
@@ -188,28 +199,31 @@ class CompactPenQuickSwitcher extends StatelessWidget {
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: onCycleSlot,
+              onTap: enabled ? onCycleSlot : null,
               borderRadius: BorderRadius.circular(8),
-              child: Container(
-                width: width,
-                height: height,
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: border),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < penSlots.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 3.5),
-                      _SlotMiniDot(
-                        slot: penSlots[i],
-                        active: i == activeSlotIndex,
-                        isDark: isDark,
-                      ),
+              child: Opacity(
+                opacity: enabled ? 1.0 : 0.45,
+                child: Container(
+                  width: width,
+                  height: height,
+                  decoration: BoxDecoration(
+                    color: bg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: border),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < penSlots.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 3.5),
+                        _SlotMiniDot(
+                          slot: penSlots[i],
+                          active: i == activeSlotIndex,
+                          isDark: isDark,
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),

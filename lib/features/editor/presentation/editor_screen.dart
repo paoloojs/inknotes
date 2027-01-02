@@ -113,7 +113,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       selectedObjectId: _selectedObjectId,
       isReadOnly: () => _isReadOnly,
       computeVisiblePageCenter: _computeVisiblePageCenter,
-      onResetViewport: () => _canvasKey.currentState?.resetViewport(),
+      onResetViewport: _resetViewport,
       showMessage: _showMessage,
     );
     _lifecycleListener = AppLifecycleListener(
@@ -473,37 +473,28 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     }
   }
 
-  void _handleUndoShortcut() {
+  void _applyHistoryStep({required bool redo, required bool checkTextField}) {
     if (_isReadOnly ||
-        _isTypingInTextField() ||
+        (checkTextField && _isTypingInTextField()) ||
         !_notebookController.hasPages) {
       return;
     }
-    _notebookController.currentPage.canvasController.undo();
+    final canvas = _notebookController.currentPage.canvasController;
+    redo ? canvas.redo() : canvas.undo();
     _syncSelectionAfterHistoryChange();
   }
 
-  void _handleRedoShortcut() {
-    if (_isReadOnly ||
-        _isTypingInTextField() ||
-        !_notebookController.hasPages) {
-      return;
-    }
-    _notebookController.currentPage.canvasController.redo();
-    _syncSelectionAfterHistoryChange();
-  }
+  void _handleUndoShortcut() =>
+      _applyHistoryStep(redo: false, checkTextField: true);
 
-  void _handleMultiFingerUndo() {
-    if (_isReadOnly || !_notebookController.hasPages) return;
-    _notebookController.currentPage.canvasController.undo();
-    _syncSelectionAfterHistoryChange();
-  }
+  void _handleRedoShortcut() =>
+      _applyHistoryStep(redo: true, checkTextField: true);
 
-  void _handleMultiFingerRedo() {
-    if (_isReadOnly || !_notebookController.hasPages) return;
-    _notebookController.currentPage.canvasController.redo();
-    _syncSelectionAfterHistoryChange();
-  }
+  void _handleMultiFingerUndo() =>
+      _applyHistoryStep(redo: false, checkTextField: false);
+
+  void _handleMultiFingerRedo() =>
+      _applyHistoryStep(redo: true, checkTextField: false);
 
   void _toggleSearchOverlay() {
     if (!_notebookController.hasPages) return;
@@ -609,6 +600,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             ),
           ),
         );
+        if (!mounted) return;
+        unawaited(
+          _wakeLockService.setEnabled(
+            ref.read(editorToolProvider).keepScreenOn,
+          ),
+        );
+        if (_isZenMode.value) _applySystemUiForZen(true);
       case InternalLinkBroken(:final reason):
         final l10n = AppLocalizations.of(context);
         if (l10n == null) return;
@@ -968,18 +966,23 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                       // Floating async in-notebook search bar (Ctrl+F)
                       Positioned(
                         top: 68,
+                        left: 16,
                         right: 16,
-                        child: ValueListenableBuilder<bool>(
-                          valueListenable: _isSearchOpen,
-                          builder: (context, isOpen, _) {
-                            if (!isOpen) return const SizedBox.shrink();
-                            return NotebookSearchBar(
-                              notebookController: _notebookController,
-                              searchService: _searchService,
-                              onSelectResult: _handleSearchResultSelected,
-                              onClose: () => _isSearchOpen.value = false,
-                            );
-                          },
+                        bottom: 16,
+                        child: Align(
+                          alignment: Alignment.topRight,
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable: _isSearchOpen,
+                            builder: (context, isOpen, _) {
+                              if (!isOpen) return const SizedBox.shrink();
+                              return NotebookSearchBar(
+                                notebookController: _notebookController,
+                                searchService: _searchService,
+                                onSelectResult: _handleSearchResultSelected,
+                                onClose: () => _isSearchOpen.value = false,
+                              );
+                            },
+                          ),
                         ),
                       ),
 
@@ -1030,22 +1033,14 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 },
               );
 
-              final viewportHeight = MediaQuery.sizeOf(context).height;
-              final zoomboxHeight = (viewportHeight * 0.34).clamp(200.0, 340.0);
-
-              final editorWorkspace = Column(
-                children: [
-                  Expanded(child: editorCanvasStack),
-                  if (!_notebookController.isWhiteboard)
-                    EditorZoomboxDock(
-                      zoomboxController: _zoomboxController,
-                      notebookController: _notebookController,
-                      zoomNotifier: _zoomNotifier,
-                      height: zoomboxHeight,
-                      stylusSideButtonController: _stylusSideButtonController,
-                      onSelectObject: _setSelectedObjectId,
-                    ),
-                ],
+              final editorWorkspace = EditorWorkspaceWithZoombox(
+                canvas: editorCanvasStack,
+                showZoombox: !_notebookController.isWhiteboard,
+                zoomboxController: _zoomboxController,
+                notebookController: _notebookController,
+                zoomNotifier: _zoomNotifier,
+                stylusSideButtonController: _stylusSideButtonController,
+                onSelectObject: _setSelectedObjectId,
               );
 
               // Side-by-side persistent drawer on desktop wide screens (paginated notebooks only)

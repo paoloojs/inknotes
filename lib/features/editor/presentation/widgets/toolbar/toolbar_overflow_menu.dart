@@ -16,8 +16,10 @@ import '../toolbar_action_buttons.dart';
 import 'toolbar_icon_buttons.dart';
 
 enum _OverflowMenuAction {
-  editTemplate,
-  importPdf,
+  exportPdf,
+  toggleSearch,
+  editTemplate(mutative: true),
+  importPdf(mutative: true),
   togglePageLayout,
   toggleZoombox,
   toggleReadOnly,
@@ -28,24 +30,23 @@ enum _OverflowMenuAction {
   showShortcuts,
   whiteboardFitToContent,
   whiteboardToggleMinimap,
-  pageAddBefore,
-  pageAddAfter,
-  pageDuplicate,
-  pageRotate90,
-  pageToggleBookmark,
-  pageEditOutlineTitle,
+  pageAddBefore(mutative: true),
+  pageAddAfter(mutative: true),
+  pageDuplicate(mutative: true),
+  pageRotate90(mutative: true),
+  pageToggleBookmark(mutative: true),
+  pageEditOutlineTitle(mutative: true),
   pageGoToPage,
   pageExportSinglePdf,
   pageToggleScrollDirection,
-  clearPage,
-  pageDelete,
+  clearPage(mutative: true),
+  pageDelete(mutative: true);
+
+  const _OverflowMenuAction({this.mutative = false});
+  final bool mutative;
 }
 
 /// Organized `•••` document overflow menu in the right zone of the toolbar.
-///
-/// Places primary document, view, settings, and diagnostic controls at the top
-/// with compact item density (`36 dp`) so everything is reachable without
-/// scrolling on tablet screens, followed by current-page management actions.
 class ToolbarOverflowMenuButton extends StatelessWidget {
   const ToolbarOverflowMenuButton({
     super.key,
@@ -61,6 +62,8 @@ class ToolbarOverflowMenuButton extends StatelessWidget {
     required this.onResetZoom,
     required this.onToggleReadOnly,
     required this.onToggleTuning,
+    this.onExportPdf,
+    this.onToggleSearch,
     this.onGoToPage,
     this.onEditCurrentPageOutlineTitle,
     this.isZoomboxEnabled = false,
@@ -90,6 +93,8 @@ class ToolbarOverflowMenuButton extends StatelessWidget {
   final VoidCallback onResetZoom;
   final VoidCallback onToggleReadOnly;
   final VoidCallback onToggleTuning;
+  final VoidCallback? onExportPdf;
+  final VoidCallback? onToggleSearch;
   final VoidCallback? onGoToPage;
   final VoidCallback? onEditCurrentPageOutlineTitle;
   final bool isZoomboxEnabled;
@@ -119,24 +124,14 @@ class ToolbarOverflowMenuButton extends StatelessWidget {
     child: ToolbarMenuRow(icon: icon, label: label, color: color),
   );
 
-  static bool _isMutativeAction(_OverflowMenuAction action) => switch (action) {
-    _OverflowMenuAction.editTemplate ||
-    _OverflowMenuAction.importPdf ||
-    _OverflowMenuAction.pageAddBefore ||
-    _OverflowMenuAction.pageAddAfter ||
-    _OverflowMenuAction.pageDuplicate ||
-    _OverflowMenuAction.pageRotate90 ||
-    _OverflowMenuAction.pageToggleBookmark ||
-    _OverflowMenuAction.pageEditOutlineTitle ||
-    _OverflowMenuAction.clearPage ||
-    _OverflowMenuAction.pageDelete => true,
-    _ => false,
-  };
-
   void _handleSelected(_OverflowMenuAction action) {
-    if (state.readOnlyMode && _isMutativeAction(action)) return;
+    if (state.readOnlyMode && action.mutative) return;
     final idx = notebook.currentPageIndex;
     switch (action) {
+      case _OverflowMenuAction.exportPdf:
+        onExportPdf?.call();
+      case _OverflowMenuAction.toggleSearch:
+        onToggleSearch?.call();
       case _OverflowMenuAction.editTemplate:
         onEditCurrentPageTemplate();
       case _OverflowMenuAction.importPdf:
@@ -203,7 +198,6 @@ class ToolbarOverflowMenuButton extends StatelessWidget {
         : const Color(0xFFB45309);
     final isSpread = effectiveLayoutMode == EditorPageLayoutMode.twoPageSpread;
     final canEdit = !state.readOnlyMode;
-
     final button = context.findRenderObject()! as RenderBox;
     final overlay =
         Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
@@ -227,6 +221,20 @@ class ToolbarOverflowMenuButton extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 256, maxHeight: 560),
       items: <PopupMenuEntry<_OverflowMenuAction>>[
         // --- Document & View ---
+        if (onExportPdf != null)
+          _item(
+            _OverflowMenuAction.exportPdf,
+            key: const Key('overflow_menu_export_pdf'),
+            icon: Icons.ios_share_rounded,
+            label: l10n.toolbarExportVectorPdf,
+          ),
+        if (onToggleSearch != null)
+          _item(
+            _OverflowMenuAction.toggleSearch,
+            key: const Key('overflow_menu_search'),
+            icon: Icons.search_rounded,
+            label: formatPlatformTooltip(l10n.toolbarSearchTooltip, platform),
+          ),
         _item(
           _OverflowMenuAction.editTemplate,
           key: const Key('overflow_menu_template'),

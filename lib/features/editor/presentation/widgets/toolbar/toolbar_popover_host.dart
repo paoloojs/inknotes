@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/editor_tool_state.dart';
@@ -54,6 +56,7 @@ class ToolbarPopoverHost extends StatelessWidget {
     this.onOpenElements,
     this.onInsertInternalLink,
     this.onSelectInternalLinkTool,
+    this.maxAvailableHeight,
   });
 
   final ToolbarPopoverKind? activePopover;
@@ -76,10 +79,34 @@ class ToolbarPopoverHost extends StatelessWidget {
   final VoidCallback? onOpenElements;
   final VoidCallback? onInsertInternalLink;
   final VoidCallback? onSelectInternalLinkTool;
+  final double? maxAvailableHeight;
+
+  /// Whether [kind] remains valid for [next] after an active-mode transition.
+  static bool matchesToolState(ToolbarPopoverKind kind, EditorToolState next) =>
+      switch (kind) {
+        ToolbarPopoverKind.pen => next.isPenActive,
+        ToolbarPopoverKind.highlighter =>
+          next.activeMode == EditorActiveMode.highlighter,
+        ToolbarPopoverKind.eraser =>
+          next.activeMode == EditorActiveMode.strokeEraser,
+        ToolbarPopoverKind.lasso => next.activeMode == EditorActiveMode.lasso,
+        ToolbarPopoverKind.shape => next.activeMode == EditorActiveMode.shape,
+        ToolbarPopoverKind.geometry ||
+        ToolbarPopoverKind.insertHub ||
+        ToolbarPopoverKind.studyHub ||
+        ToolbarPopoverKind.tuning => false,
+      };
 
   @override
   Widget build(BuildContext context) {
-    return switch (activePopover) {
+    final mq = MediaQuery.of(context);
+    final maxPopoverHeight = math.max(
+      120.0,
+      maxAvailableHeight != null
+          ? maxAvailableHeight! - 72.0
+          : mq.size.height - mq.viewInsets.bottom - 84.0,
+    );
+    final popover = switch (activePopover) {
       ToolbarPopoverKind.pen when state.isPenActive && !state.readOnlyMode =>
         PenSettingsPopover(state: state, notifier: notifier, onClose: onClose),
       ToolbarPopoverKind.highlighter
@@ -93,24 +120,30 @@ class ToolbarPopoverHost extends StatelessWidget {
       ToolbarPopoverKind.eraser
           when state.activeMode == EditorActiveMode.strokeEraser &&
               !state.readOnlyMode =>
-        EraserSettingsPopover(
-          state: state,
-          notifier: notifier,
-          canClearPage: !canvasController.document.isEmpty,
-          onClearPage: () {
-            canvasController.clearPage();
-            onClose();
-          },
+        ListenableBuilder(
+          listenable: canvasController.toolbarStateListenable,
+          builder: (context, _) => EraserSettingsPopover(
+            state: state,
+            notifier: notifier,
+            canClearPage: !canvasController.document.isEmpty,
+            onClearPage: () {
+              canvasController.clearPage();
+              onClose();
+            },
+          ),
         ),
       ToolbarPopoverKind.lasso
           when state.activeMode == EditorActiveMode.lasso &&
               !state.readOnlyMode =>
         LassoSettingsPopover(state: state, notifier: notifier),
-      ToolbarPopoverKind.shape when !state.readOnlyMode => ShapeSettingsPopover(
-        state: state,
-        notifier: notifier,
-        onClose: onClose,
-      ),
+      ToolbarPopoverKind.shape
+          when state.activeMode == EditorActiveMode.shape &&
+              !state.readOnlyMode =>
+        ShapeSettingsPopover(
+          state: state,
+          notifier: notifier,
+          onClose: onClose,
+        ),
       ToolbarPopoverKind.geometry when !state.readOnlyMode =>
         ValueListenableBuilder<bool>(
           valueListenable: canvasController.geometryTool.visibleListenable,
@@ -169,7 +202,12 @@ class ToolbarPopoverHost extends StatelessWidget {
         fgPrimary: fgPrimary,
         fgMuted: fgMuted,
       ),
-      _ => const SizedBox.shrink(),
+      _ => null,
     };
+    if (popover == null) return const SizedBox.shrink();
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxPopoverHeight),
+      child: popover,
+    );
   }
 }

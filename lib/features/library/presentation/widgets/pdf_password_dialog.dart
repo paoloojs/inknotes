@@ -66,6 +66,7 @@ class _PdfPasswordDialogState extends State<PdfPasswordDialog> {
     final errorText = _showRetryError ? l10n.pdfPasswordIncorrectError : null;
 
     return AlertDialog(
+      scrollable: true,
       title: Row(
         children: [
           const Icon(Icons.lock_outline_rounded),

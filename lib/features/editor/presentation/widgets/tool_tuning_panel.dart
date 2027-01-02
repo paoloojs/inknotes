@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
@@ -40,8 +42,12 @@ class ToolTuningPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final viewportSize = MediaQuery.sizeOf(context);
+    final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
     final maxWidth = (viewportSize.width - 24).clamp(240.0, 680.0);
-    final maxHeight = (viewportSize.height - 160).clamp(220.0, 560.0);
+    final maxHeight = math.max(
+      120.0,
+      math.min(560.0, viewportSize.height - viewInsetsBottom - 100.0),
+    );
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: ConstrainedBox(
@@ -126,10 +132,10 @@ class ToolTuningPanel extends StatelessWidget {
                         '${state.highlighterWidth.toStringAsFixed(1)} pt',
                     value: state.highlighterWidth,
                     min: 6.0,
-                    max: 36.0,
+                    max: 42.0,
                     fgPrimary: fgPrimary,
                     fgMuted: fgMuted,
-                    onChanged: notifier.setStrokeWidth,
+                    onChanged: notifier.setHighlighterWidth,
                   ),
                 ] else ...[
                   _TuningSliderRow(
@@ -174,37 +180,22 @@ class ToolTuningPanel extends StatelessWidget {
                     key: const Key('tuning_pdf_filter_section'),
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Text(
-                            l10n.pdfReadingFilterLabel,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: fgPrimary,
+                      _TuningChipSection(
+                        label: l10n.pdfReadingFilterLabel,
+                        fgPrimary: fgPrimary,
+                        chips: [
+                          for (final filter in PdfReadingFilter.values)
+                            ChoiceChip(
+                              key: Key('pdf_filter_${filter.name}'),
+                              label: Text(
+                                localizedPdfReadingFilterLabel(l10n, filter),
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              selected: state.pdfReadingFilter == filter,
+                              onSelected: (_) =>
+                                  notifier.setPdfReadingFilter(filter),
+                              visualDensity: VisualDensity.compact,
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Wrap(
-                            spacing: 6,
-                            children: [
-                              for (final filter in PdfReadingFilter.values)
-                                ChoiceChip(
-                                  key: Key('pdf_filter_${filter.name}'),
-                                  label: Text(
-                                    localizedPdfReadingFilterLabel(
-                                      l10n,
-                                      filter,
-                                    ),
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                  selected: state.pdfReadingFilter == filter,
-                                  onSelected: (_) =>
-                                      notifier.setPdfReadingFilter(filter),
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                            ],
-                          ),
                         ],
                       ),
                       const SizedBox(height: 2),
@@ -217,86 +208,55 @@ class ToolTuningPanel extends StatelessWidget {
                   const SizedBox(height: 8),
                 ],
                 if (!activePage.hasPdf) ...[
-                  Row(
-                    children: [
-                      Text(
-                        l10n.tuningPaperBackground,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: fgPrimary,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          for (final bg in PageBackground.values)
-                            ChoiceChip(
-                              label: Text(
-                                localizedPageBackgroundLabel(l10n, bg),
-                                style: const TextStyle(fontSize: 12),
+                  _TuningChipSection(
+                    label: l10n.tuningPaperBackground,
+                    fgPrimary: fgPrimary,
+                    chips: [
+                      for (final bg in PageBackground.values)
+                        ChoiceChip(
+                          label: Text(
+                            localizedPageBackgroundLabel(l10n, bg),
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          avatar: Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: Color(bg.colorArgb),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: const Color(0xFF94A3B8),
                               ),
-                              avatar: Container(
-                                width: 12,
-                                height: 12,
-                                decoration: BoxDecoration(
-                                  color: Color(bg.colorArgb),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: const Color(0xFF94A3B8),
-                                  ),
-                                ),
-                              ),
-                              selected: activePage.background == bg,
-                              onSelected: (_) {
-                                notebook.setCurrentPageBackground(bg);
-                                notifier.setPageBackground(bg);
-                              },
-                              visualDensity: VisualDensity.compact,
                             ),
-                        ],
-                      ),
+                          ),
+                          selected: activePage.background == bg,
+                          onSelected: (_) {
+                            notebook.setCurrentPageBackground(bg);
+                            notifier.setPageBackground(bg);
+                          },
+                          visualDensity: VisualDensity.compact,
+                        ),
                     ],
                   ),
                   const SizedBox(height: 8),
                 ],
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        l10n.tuningTemplate,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: fgPrimary,
+                _TuningChipSection(
+                  label: l10n.tuningTemplate,
+                  fgPrimary: fgPrimary,
+                  chips: [
+                    for (final t in PaperTemplate.values)
+                      ChoiceChip(
+                        label: Text(
+                          localizedPaperTemplateLabel(l10n, t),
+                          style: const TextStyle(fontSize: 12),
                         ),
+                        selected: activePage.template == t,
+                        onSelected: (_) {
+                          notebook.setCurrentPageTemplate(t);
+                          notifier.setPaperTemplate(t);
+                        },
+                        visualDensity: VisualDensity.compact,
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final t in PaperTemplate.values)
-                            ChoiceChip(
-                              label: Text(
-                                localizedPaperTemplateLabel(l10n, t),
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                              selected: activePage.template == t,
-                              onSelected: (_) {
-                                notebook.setCurrentPageTemplate(t);
-                                notifier.setPaperTemplate(t);
-                              },
-                              visualDensity: VisualDensity.compact,
-                            ),
-                        ],
-                      ),
-                    ),
                   ],
                 ),
               ],
@@ -304,6 +264,50 @@ class ToolTuningPanel extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _TuningChipSection extends StatelessWidget {
+  const _TuningChipSection({
+    required this.label,
+    required this.fgPrimary,
+    required this.chips,
+  });
+
+  final String label;
+  final Color fgPrimary;
+  final List<Widget> chips;
+
+  @override
+  Widget build(BuildContext context) {
+    final labelWidget = Text(
+      label,
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: fgPrimary,
+      ),
+    );
+    final chipWrap = Wrap(spacing: 6, runSpacing: 6, children: chips);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 380) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [labelWidget, const SizedBox(height: 6), chipWrap],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(padding: const EdgeInsets.only(top: 6), child: labelWidget),
+            const SizedBox(width: 10),
+            Expanded(child: chipWrap),
+          ],
+        );
+      },
     );
   }
 }
@@ -331,33 +335,70 @@ class _TuningSliderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 210,
-          child: Text(label, style: TextStyle(fontSize: 13, color: fgMuted)),
-        ),
-        Expanded(
-          child: Slider(
-            value: value.clamp(min, max),
-            min: min,
-            max: max,
-            onChanged: onChanged,
-          ),
-        ),
-        SizedBox(
-          width: 48,
-          child: Text(
-            valueText,
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: fgPrimary,
+    final slider = Slider(
+      value: value.clamp(min, max),
+      min: min,
+      max: max,
+      onChanged: onChanged,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 380) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: fgMuted),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    valueText,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: fgPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              slider,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            SizedBox(
+              width: 210,
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 13, color: fgMuted),
+              ),
             ),
-          ),
-        ),
-      ],
+            Expanded(child: slider),
+            SizedBox(
+              width: 48,
+              child: Text(
+                valueText,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: fgPrimary,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

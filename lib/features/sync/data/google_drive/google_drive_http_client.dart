@@ -24,6 +24,7 @@ final class GoogleDriveHttpClient {
     this._oauthClient,
     this._onTokensRefreshed,
     this._httpClient,
+    this._httpClientFactory,
     LocalLogService? logger,
     Future<void> Function(Duration delay)? delayFn,
     this.receiveTimeout = GoogleDriveConstants.defaultReceiveTimeout,
@@ -41,8 +42,37 @@ final class GoogleDriveHttpClient {
   final GoogleDriveOAuthClient? _oauthClient;
   final void Function(GoogleDriveTokens refreshed)? _onTokensRefreshed;
   final HttpClient? _httpClient;
+  final HttpClient Function()? _httpClientFactory;
   final LocalLogService _logger;
   final Future<void> Function(Duration delay) _delayFn;
+  bool _sessionActive = false;
+  HttpClient? _sessionClient;
+
+  /// Begins a connection-pooled sync session that reuses a single [HttpClient].
+  void beginSession() {
+    _closeSessionClient();
+    _sessionActive = true;
+  }
+
+  /// Ends the active sync session and closes any pooled [HttpClient].
+  void endSession() {
+    _sessionActive = false;
+    _closeSessionClient();
+  }
+
+  /// Closes any pooled [HttpClient].
+  void dispose() => endSession();
+
+  void _closeSessionClient() {
+    final client = _sessionClient;
+    _sessionClient = null;
+    client?.close(force: true);
+  }
+
+  HttpClient _createClient() =>
+      _httpClientFactory?.call() ??
+      (HttpClient()
+        ..connectionTimeout = GoogleDriveConstants.connectionTimeout);
 
   /// Latest OAuth token snapshot (updated in place after token refresh).
   GoogleDriveTokens get currentTokens => _tokens;
@@ -79,19 +109,22 @@ final class GoogleDriveHttpClient {
     return _tokens.accessToken;
   }
 
-  /// Runs [action] with the injected [HttpClient] or a short-lived client that
-  /// is forcibly closed in a `finally` block.
+  /// Runs [action] with the injected [HttpClient], a session-pooled client
+  /// when inside `beginSession()`..`endSession()`, or a short-lived client
+  /// closed in a `finally` block.
   Future<T> withClient<T>(Future<T> Function(HttpClient client) action) async {
-    final client =
-        _httpClient ??
-        (HttpClient()
-          ..connectionTimeout = GoogleDriveConstants.connectionTimeout);
+    if (_httpClient != null) {
+      return action(_httpClient);
+    }
+    if (_sessionActive) {
+      final client = _sessionClient ??= _createClient();
+      return action(client);
+    }
+    final client = _createClient();
     try {
       return await action(client);
     } finally {
-      if (_httpClient == null) {
-        client.close(force: true);
-      }
+      client.close(force: true);
     }
   }
 

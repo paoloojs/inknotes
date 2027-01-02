@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -89,6 +90,7 @@ class PageObjectPointerTracker {
     required this.onDragEnd,
     required this.onItemTap,
     this.onItemDoubleTap,
+    this.onItemLongPress,
   });
 
   static const double dragBarStartSlopPx = 1.5;
@@ -97,6 +99,7 @@ class PageObjectPointerTracker {
   static const double touchOrStylusDragThresholdPx = 12.0;
   static const int doubleTapTimeoutMs = 320;
   static const double doubleTapMaxDistancePx = 28.0;
+  static const Duration longPressDuration = Duration(milliseconds: 500);
 
   final ValueChanged<int> onClaimPointer;
   final VoidCallback onSelect;
@@ -105,6 +108,7 @@ class PageObjectPointerTracker {
   final VoidCallback onDragEnd;
   final VoidCallback onItemTap;
   final VoidCallback? onItemDoubleTap;
+  final VoidCallback? onItemLongPress;
 
   int? _itemPointerId;
   Offset? _itemDownGlobalPos;
@@ -112,6 +116,8 @@ class PageObjectPointerTracker {
   Offset _itemPendingLocalDelta = Offset.zero;
   bool _itemDragStarted = false;
   bool _itemAllowsDrag = false;
+  bool _itemLongPressFired = false;
+  Timer? _longPressTimer;
   Duration? _lastCompletedTapTimeStamp;
   Offset? _lastCompletedTapGlobalPos;
 
@@ -138,15 +144,22 @@ class PageObjectPointerTracker {
       event.kind != PointerDeviceKind.mouse ||
       (event.buttons & kPrimaryMouseButton) != 0;
 
+  void _cancelLongPressTimer() {
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
+  }
+
   /// Cancels any active body or drag-bar pointer tracking, firing [onDragEnd]
   /// if a drag had already started.
   void cancelActiveTracking() {
+    _cancelLongPressTimer();
     final wasDragging = _itemDragStarted || _dragBarStarted;
     _itemPointerId = null;
     _itemDownGlobalPos = null;
     _itemPendingLocalDelta = Offset.zero;
     _itemDragStarted = false;
     _itemAllowsDrag = false;
+    _itemLongPressFired = false;
     _lastCompletedTapTimeStamp = null;
     _lastCompletedTapGlobalPos = null;
     _dragBarPointerId = null;
@@ -160,16 +173,28 @@ class PageObjectPointerTracker {
   void handleItemPointerDown(
     PointerDownEvent event, {
     required bool allowDrag,
+    bool allowLongPress = false,
   }) {
     if (!isAllowedPrimaryPointer(event)) return;
     onClaimPointer(event.pointer);
     if (_itemPointerId != null) return;
+    _cancelLongPressTimer();
     _itemPointerId = event.pointer;
     _itemDownGlobalPos = event.position;
     _lastTapLocalPos = event.localPosition;
     _itemPendingLocalDelta = Offset.zero;
     _itemDragStarted = false;
     _itemAllowsDrag = allowDrag;
+    _itemLongPressFired = false;
+    if (allowLongPress && onItemLongPress != null) {
+      final pointerId = event.pointer;
+      _longPressTimer = Timer(longPressDuration, () {
+        _longPressTimer = null;
+        if (_itemPointerId != pointerId || _itemDragStarted) return;
+        _itemLongPressFired = true;
+        onItemLongPress!();
+      });
+    }
   }
 
   void handleItemPointerMove(PointerMoveEvent event) {
@@ -177,6 +202,7 @@ class PageObjectPointerTracker {
     final globalDist = (event.position - _itemDownGlobalPos!).distance;
     if (!_itemAllowsDrag) {
       if (globalDist > lockedTapMaxDriftPx) {
+        _cancelLongPressTimer();
         _itemPointerId = null;
         _itemDownGlobalPos = null;
         _itemPendingLocalDelta = Offset.zero;
@@ -189,6 +215,7 @@ class PageObjectPointerTracker {
         : touchOrStylusDragThresholdPx;
     if (!_itemDragStarted) {
       if (globalDist < dragThreshold) return;
+      _cancelLongPressTimer();
       _itemDragStarted = true;
       _lastCompletedTapTimeStamp = null;
       _lastCompletedTapGlobalPos = null;
@@ -203,7 +230,9 @@ class PageObjectPointerTracker {
 
   void handleItemPointerUp(PointerUpEvent event) {
     if (event.pointer != _itemPointerId) return;
+    _cancelLongPressTimer();
     final wasDragging = _itemDragStarted;
+    final longPressFired = _itemLongPressFired;
     final start = _itemDownGlobalPos;
     final allowsDrag = _itemAllowsDrag;
     _itemPointerId = null;
@@ -211,10 +240,12 @@ class PageObjectPointerTracker {
     _itemPendingLocalDelta = Offset.zero;
     _itemDragStarted = false;
     _itemAllowsDrag = false;
+    _itemLongPressFired = false;
     if (wasDragging) {
       onDragEnd();
       return;
     }
+    if (longPressFired) return;
     if (allowsDrag ||
         start == null ||
         (event.position - start).distance <= lockedTapMaxDriftPx) {
@@ -242,12 +273,14 @@ class PageObjectPointerTracker {
 
   void handleItemPointerCancel(PointerCancelEvent event) {
     if (event.pointer != _itemPointerId) return;
+    _cancelLongPressTimer();
     final wasDragging = _itemDragStarted;
     _itemPointerId = null;
     _itemDownGlobalPos = null;
     _itemPendingLocalDelta = Offset.zero;
     _itemDragStarted = false;
     _itemAllowsDrag = false;
+    _itemLongPressFired = false;
     if (wasDragging) {
       onDragEnd();
     }

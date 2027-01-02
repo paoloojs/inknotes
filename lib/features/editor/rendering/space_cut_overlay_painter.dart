@@ -161,55 +161,61 @@ final class SpaceCutOverlayPainter extends CustomPainter {
         ),
       ),
       textDirection: TextDirection.ltr,
-    )..layout();
+    );
+    final Rect pillRect;
+    final double centerY;
+    final double gripRadius = (8.5 * invZoom).clamp(4.5, 16.0);
+    final double gripGap = (6.0 * invZoom).clamp(3.0, 12.0);
+    final double margin = (6.0 * invZoom).clamp(3.0, 12.0);
+    try {
+      tp.layout();
 
-    final padX = (9.0 * invZoom).clamp(4.5, 16.0);
-    final padY = (4.5 * invZoom).clamp(2.5, 9.0);
-    final gripRadius = (8.5 * invZoom).clamp(4.5, 16.0);
-    final gripGap = (6.0 * invZoom).clamp(3.0, 12.0);
+      final padX = (9.0 * invZoom).clamp(4.5, 16.0);
+      final padY = (4.5 * invZoom).clamp(2.5, 9.0);
+      final pillWidth = tp.width + padX * 2.0;
+      final pillHeight = tp.height + padY * 2.0;
+      final pillRadius = (pillHeight * 0.5).clamp(6.0, 18.0);
 
-    final pillWidth = tp.width + padX * 2.0;
-    final pillHeight = tp.height + padY * 2.0;
-    final pillRadius = (pillHeight * 0.5).clamp(6.0, 18.0);
+      final halfBadgeExtent = math.max(pillHeight * 0.5, gripRadius);
+      final minCenterY = worldRect.top + halfBadgeExtent + margin;
+      final maxCenterY = math.max(
+        minCenterY,
+        worldRect.bottom - halfBadgeExtent - margin,
+      );
+      centerY = currentY.clamp(minCenterY, maxCenterY).toDouble();
+      final centerX = worldRect.center.dx;
 
-    final halfBadgeExtent = math.max(pillHeight * 0.5, gripRadius);
-    final margin = (6.0 * invZoom).clamp(3.0, 12.0);
-    final minCenterY = worldRect.top + halfBadgeExtent + margin;
-    final maxCenterY = math.max(
-      minCenterY,
-      worldRect.bottom - halfBadgeExtent - margin,
-    );
-    final centerY = currentY.clamp(minCenterY, maxCenterY).toDouble();
-    final centerX = worldRect.center.dx;
+      pillRect = Rect.fromCenter(
+        center: Offset(centerX, centerY),
+        width: pillWidth,
+        height: pillHeight,
+      );
+      final pillRRect = RRect.fromRectAndRadius(
+        pillRect,
+        Radius.circular(pillRadius),
+      );
 
-    final pillRect = Rect.fromCenter(
-      center: Offset(centerX, centerY),
-      width: pillWidth,
-      height: pillHeight,
-    );
-    final pillRRect = RRect.fromRectAndRadius(
-      pillRect,
-      Radius.circular(pillRadius),
-    );
-
-    canvas.drawRRect(
-      pillRRect,
-      Paint()
-        ..color = const Color(0xFF0F172A).withValues(alpha: 0.92)
-        ..style = PaintingStyle.fill,
-    );
-    canvas.drawRRect(
-      pillRRect,
-      Paint()
-        ..color = accent
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = (1.4 * invZoom).clamp(0.8, 2.6)
-        ..isAntiAlias = true,
-    );
-    tp.paint(
-      canvas,
-      Offset(centerX - tp.width * 0.5, centerY - tp.height * 0.5),
-    );
+      canvas.drawRRect(
+        pillRRect,
+        Paint()
+          ..color = const Color(0xFF0F172A).withValues(alpha: 0.92)
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawRRect(
+        pillRRect,
+        Paint()
+          ..color = accent
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (1.4 * invZoom).clamp(0.8, 2.6)
+          ..isAntiAlias = true,
+      );
+      tp.paint(
+        canvas,
+        Offset(centerX - tp.width * 0.5, centerY - tp.height * 0.5),
+      );
+    } finally {
+      tp.dispose();
+    }
 
     // Circular directional grip badge to the left of the pill on the cut line.
     final minGripX = worldRect.left + gripRadius + margin;

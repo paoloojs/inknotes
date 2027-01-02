@@ -453,9 +453,22 @@ void main() {
         await tester.ensureVisible(exportBtn);
         await tester.pumpAndSettle();
 
+        Future<void> flushAsyncLogIo() async {
+          for (var i = 0; i < 40; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 5)),
+            );
+            await tester.pump();
+            if (tester.widget<ButtonStyleButton>(exportBtn).onPressed != null) {
+              break;
+            }
+          }
+          await tester.pumpAndSettle();
+        }
+
         // 1. Empty logs: displays localized empty notice and skips picker.
         await tester.tap(exportBtn);
-        await tester.pumpAndSettle();
+        await flushAsyncLogIo();
         expect(capturedExports, isEmpty);
         expect(find.text(l10n.settingsLogsEmptyMessage), findsOneWidget);
 
@@ -466,7 +479,7 @@ void main() {
         nextExportReturnPath = null;
 
         await tester.tap(exportBtn);
-        await tester.pumpAndSettle();
+        await flushAsyncLogIo();
         expect(capturedExports.length, 1);
         expect(
           find.byKey(const Key('settings_export_logs_status_banner')),
@@ -476,7 +489,7 @@ void main() {
         // 3. Successful export displays localized path banner and valid log payload.
         nextExportReturnPath = '/exports/inknotes_logs.log';
         await tester.tap(exportBtn);
-        await tester.pumpAndSettle();
+        await flushAsyncLogIo();
 
         expect(capturedExports.length, 2);
         expect(

@@ -127,6 +127,7 @@ abstract final class LassoSelectionFramePainter {
         ..strokeWidth = (1.4 / zoom.clamp(0.5, 3.0)).clamp(0.8, 2.5)
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
+      zoom: zoom,
     );
 
     final handleRadius = AdvancedLassoEngine.handleVisualRadiusForZoom(zoom);
@@ -215,25 +216,30 @@ abstract final class LassoSelectionFramePainter {
         ),
       ),
       textDirection: TextDirection.ltr,
-    )..layout();
-    final padX = (6.0 / zoom.clamp(0.5, 3.0)).clamp(3.0, 12.0);
-    final padY = (3.0 / zoom.clamp(0.5, 3.0)).clamp(1.5, 6.0);
-    final pill = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: Offset(center.x, center.y),
-        width: tp.width + padX * 2,
-        height: tp.height + padY * 2,
-      ),
-      Radius.circular((8.0 / zoom.clamp(0.5, 3.0)).clamp(4.0, 14.0)),
     );
-    canvas.drawRRect(
-      pill,
-      Paint()..color = const Color(0xFF0F172A).withValues(alpha: 0.88),
-    );
-    tp.paint(
-      canvas,
-      Offset(center.x - tp.width * 0.5, center.y - tp.height * 0.5),
-    );
+    try {
+      tp.layout();
+      final padX = (6.0 / zoom.clamp(0.5, 3.0)).clamp(3.0, 12.0);
+      final padY = (3.0 / zoom.clamp(0.5, 3.0)).clamp(1.5, 6.0);
+      final pill = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(center.x, center.y),
+          width: tp.width + padX * 2,
+          height: tp.height + padY * 2,
+        ),
+        Radius.circular((8.0 / zoom.clamp(0.5, 3.0)).clamp(4.0, 14.0)),
+      );
+      canvas.drawRRect(
+        pill,
+        Paint()..color = const Color(0xFF0F172A).withValues(alpha: 0.88),
+      );
+      tp.paint(
+        canvas,
+        Offset(center.x - tp.width * 0.5, center.y - tp.height * 0.5),
+      );
+    } finally {
+      tp.dispose();
+    }
   }
 
   static Float64List transform2DToMatrix4(Transform2D t) =>
@@ -350,16 +356,24 @@ abstract final class LassoSelectionFramePainter {
     );
   }
 
-  static void drawDashedPath(Canvas canvas, ui.Path source, Paint paint) {
-    const dashLen = 6.0;
-    const gapLen = 4.0;
+  static void drawDashedPath(
+    Canvas canvas,
+    ui.Path source,
+    Paint paint, {
+    double zoom = 1.0,
+  }) {
+    final invZoom = 1.0 / zoom.clamp(0.5, 3.0);
+    final dashLen = (6.0 * invZoom).clamp(2.0, 18.0);
+    final gapLen = (4.0 * invZoom).clamp(1.5, 12.0);
+    final dashed = ui.Path();
     for (final metric in source.computeMetrics()) {
       var dist = 0.0;
       while (dist < metric.length) {
         final end = (dist + dashLen).clamp(0.0, metric.length);
-        canvas.drawPath(metric.extractPath(dist, end), paint);
+        dashed.addPath(metric.extractPath(dist, end), Offset.zero);
         dist += dashLen + gapLen;
       }
     }
+    canvas.drawPath(dashed, paint);
   }
 }

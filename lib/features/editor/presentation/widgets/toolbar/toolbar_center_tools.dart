@@ -115,6 +115,7 @@ class ToolbarCenterTools extends StatelessWidget {
                   state.isPenActive &&
                   enabled &&
                   state.activePenSlotIndex == i,
+              enabled: enabled,
               isDark: isDark,
               width: btnW >= 40 ? 40 : 37,
               height: btnH,
@@ -132,6 +133,7 @@ class ToolbarCenterTools extends StatelessWidget {
                   activePopover == ToolbarPopoverKind.pen &&
                   state.isPenActive &&
                   enabled,
+              enabled: enabled,
               isDark: isDark,
               width: btnW >= 40 ? 38 : 36,
               height: btnH,
@@ -142,6 +144,7 @@ class ToolbarCenterTools extends StatelessWidget {
             key: const Key('toolbar_pen_slot_quick_switch'),
             penSlots: state.penSlots,
             activeSlotIndex: activeSlotIdx,
+            enabled: enabled,
             isDark: isDark,
             width: 20,
             height: btnH,
@@ -160,6 +163,7 @@ class ToolbarCenterTools extends StatelessWidget {
               activePopover == ToolbarPopoverKind.highlighter &&
               state.activeMode == EditorActiveMode.highlighter &&
               enabled,
+          enabled: enabled,
           indicatorColor: Color(state.highlighterColorArgb),
           isDark: isDark,
           width: btnW,
@@ -177,9 +181,11 @@ class ToolbarCenterTools extends StatelessWidget {
           ),
           iconWidget: EraserVectorIcon(
             size: iconSz - 1,
-            color: state.activeMode == EditorActiveMode.strokeEraser && enabled
-                ? Colors.white
-                : fgPrimary,
+            color: !enabled
+                ? (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1))
+                : (state.activeMode == EditorActiveMode.strokeEraser
+                      ? Colors.white
+                      : fgPrimary),
             accentColor: state.eraserMode == EraserMode.precision
                 ? EraserSettingsPopover.precisionAccent
                 : EraserSettingsPopover.wholeStrokeAccent,
@@ -190,6 +196,7 @@ class ToolbarCenterTools extends StatelessWidget {
               activePopover == ToolbarPopoverKind.eraser &&
               state.activeMode == EditorActiveMode.strokeEraser &&
               enabled,
+          enabled: enabled,
           isDark: isDark,
           width: btnW,
           height: btnH,
@@ -211,6 +218,7 @@ class ToolbarCenterTools extends StatelessWidget {
               activePopover == ToolbarPopoverKind.lasso &&
               state.activeMode == EditorActiveMode.lasso &&
               enabled,
+          enabled: enabled,
           isDark: isDark,
           width: btnW,
           height: btnH,
@@ -227,7 +235,11 @@ class ToolbarCenterTools extends StatelessWidget {
             localizedShapeKindLabel(l10n, state.selectedShapeKind),
           ),
           selected: state.activeMode == EditorActiveMode.shape && enabled,
-          isPopoverOpen: activePopover == ToolbarPopoverKind.shape && enabled,
+          isPopoverOpen:
+              activePopover == ToolbarPopoverKind.shape &&
+              state.activeMode == EditorActiveMode.shape &&
+              enabled,
+          enabled: enabled,
           indicatorColor: state.shapeColorFollowsTheme
               ? (isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1A1D24))
               : Color(state.shapeColorArgb),

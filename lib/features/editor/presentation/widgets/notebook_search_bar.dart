@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/logging/local_log_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/notebook_navigation.dart';
 import '../../state/notebook_editor_controller.dart';
@@ -38,6 +39,7 @@ class _NotebookSearchBarState extends State<NotebookSearchBar> {
   Timer? _debounce;
   int _generation = 0;
   bool _isSearching = false;
+  String? _lastSearchedQuery;
   List<NotebookSearchResult> _results = const <NotebookSearchResult>[];
   int _activeIndex = -1;
 
@@ -63,6 +65,7 @@ class _NotebookSearchBarState extends State<NotebookSearchBar> {
     final trimmed = value.trim();
     if (trimmed.isEmpty) {
       _generation++;
+      _lastSearchedQuery = null;
       setState(() {
         _isSearching = false;
         _results = const <NotebookSearchResult>[];
@@ -79,18 +82,36 @@ class _NotebookSearchBarState extends State<NotebookSearchBar> {
 
   Future<void> _runSearch(String query) async {
     final myGen = ++_generation;
-    final found = await widget.searchService.search(
-      notebook: widget.notebookController,
-      query: query,
-      isCancelled: () => !mounted || myGen != _generation,
-    );
-    if (!mounted || myGen != _generation) return;
-
-    setState(() {
-      _isSearching = false;
-      _results = found;
-      _activeIndex = found.isNotEmpty ? 0 : -1;
-    });
+    try {
+      final found = await widget.searchService.search(
+        notebook: widget.notebookController,
+        query: query,
+        isCancelled: () => !mounted || myGen != _generation,
+      );
+      if (!mounted || myGen != _generation) return;
+      _lastSearchedQuery = query;
+      setState(() {
+        _isSearching = false;
+        _results = found;
+        _activeIndex = found.isNotEmpty ? 0 : -1;
+      });
+    } catch (e, st) {
+      LocalLogService.instance.recordError(
+        e,
+        st,
+        context: 'NotebookSearchBar._runSearch',
+      );
+      if (!mounted || myGen != _generation) return;
+      setState(() {
+        _isSearching = false;
+        _results = const <NotebookSearchResult>[];
+        _activeIndex = -1;
+      });
+    } finally {
+      if (mounted && myGen == _generation && _isSearching) {
+        setState(() => _isSearching = false);
+      }
+    }
   }
 
   void _stepResult(int delta) {
@@ -182,10 +203,16 @@ class _NotebookSearchBarState extends State<NotebookSearchBar> {
                         ),
                         onChanged: _onQueryChanged,
                         onSubmitted: (_) {
-                          if (_results.isNotEmpty) {
+                          _debounce?.cancel();
+                          final trimmed = _queryController.text.trim();
+                          if (trimmed.isEmpty) return;
+                          if (trimmed == _lastSearchedQuery &&
+                              !_isSearching &&
+                              _results.isNotEmpty) {
                             _stepResult(1);
-                          } else if (_queryController.text.trim().isNotEmpty) {
-                            unawaited(_runSearch(_queryController.text.trim()));
+                          } else {
+                            setState(() => _isSearching = true);
+                            unawaited(_runSearch(trimmed));
                           }
                         },
                       ),
@@ -266,96 +293,102 @@ class _NotebookSearchBarState extends State<NotebookSearchBar> {
               ),
               if (_results.isNotEmpty) ...[
                 Divider(height: 1, color: border),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 240),
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    itemCount: _results.length,
-                    separatorBuilder: (_, _) => Divider(
-                      height: 1,
-                      color: border.withValues(alpha: 0.5),
-                    ),
-                    itemBuilder: (context, index) {
-                      final r = _results[index];
-                      final selected = index == _activeIndex;
-                      final rowBg = selected
-                          ? (isDark
-                                ? const Color(0xFF1E3A5F)
-                                      .withValues(alpha: 0.65)
-                                : const Color(0xFFEFF6FF))
-                          : Colors.transparent;
-                      return Material(
-                        color: rowBg,
-                        child: InkWell(
-                          key: ValueKey('search_result_$index'),
-                          onTap: () => _selectIndex(index),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(_kindIcon(r.kind), size: 15, color: muted),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      _HighlightedSnippet(
-                                        snippet: r.snippet,
-                                        matchStart: r.matchStart,
-                                        matchLength: r.matchLength,
-                                        textColor: fg,
-                                        isDark: isDark,
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        _kindLabel(l10n, r.kind),
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w600,
-                                          color: muted,
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 240),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      itemCount: _results.length,
+                      separatorBuilder: (_, _) => Divider(
+                        height: 1,
+                        color: border.withValues(alpha: 0.5),
+                      ),
+                      itemBuilder: (context, index) {
+                        final r = _results[index];
+                        final selected = index == _activeIndex;
+                        final rowBg = selected
+                            ? (isDark
+                                  ? const Color(0xFF1E3A5F)
+                                        .withValues(alpha: 0.65)
+                                  : const Color(0xFFEFF6FF))
+                            : Colors.transparent;
+                        return Material(
+                          color: rowBg,
+                          child: InkWell(
+                            key: ValueKey('search_result_$index'),
+                            onTap: () => _selectIndex(index),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    _kindIcon(r.kind),
+                                    size: 15,
+                                    color: muted,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _HighlightedSnippet(
+                                          snippet: r.snippet,
+                                          matchStart: r.matchStart,
+                                          matchLength: r.matchLength,
+                                          textColor: fg,
+                                          isDark: isDark,
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: selected
-                                        ? const Color(0xFF2563EB)
-                                        : (isDark
-                                              ? const Color(0xFF222B3B)
-                                              : const Color(0xFFF1F5F9)),
-                                    borderRadius: BorderRadius.circular(5),
-                                  ),
-                                  child: Text(
-                                    l10n.searchPageBadge(r.pageIndex + 1),
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: selected ? Colors.white : muted,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          _kindLabel(l10n, r.kind),
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: muted,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: selected
+                                          ? const Color(0xFF2563EB)
+                                          : (isDark
+                                                ? const Color(0xFF222B3B)
+                                                : const Color(0xFFF1F5F9)),
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                    child: Text(
+                                      l10n.searchPageBadge(r.pageIndex + 1),
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: selected ? Colors.white : muted,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                 ),
               ],

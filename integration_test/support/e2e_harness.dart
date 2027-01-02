@@ -296,22 +296,22 @@ Future<void> drawStylusStrokeOnCanvas(
   await tester.pump(const Duration(milliseconds: 80));
 }
 
-/// Triggers the Editor PDF export action cleanly in both wide and compact
-/// (`< 680 px`) toolbar layouts.
+/// Triggers the Editor PDF export action cleanly in both wide and narrow
+/// (`< 480 dp`) toolbar layouts.
 Future<void> tapEditorExportPdfAction(WidgetTester tester) async {
-  final directButton = find.byIcon(Icons.ios_share_rounded);
+  final directButton = find.byKey(const Key('toolbar_export_button'));
   if (directButton.evaluate().isNotEmpty) {
     await tester.tap(directButton.first);
     await tester.pump(const Duration(milliseconds: 120));
     return;
   }
 
-  final overflowMenu = find.byKey(const Key('toolbar_compact_overflow_menu'));
+  final overflowMenu = find.byKey(const Key('toolbar_overflow_menu_button'));
   await pumpUntilFound(tester, overflowMenu);
   await tester.tap(overflowMenu);
   await tester.pump(const Duration(milliseconds: 180));
 
-  final menuItem = find.byIcon(Icons.ios_share_rounded);
+  final menuItem = find.byKey(const Key('overflow_menu_export_pdf'));
   await pumpUntilFound(tester, menuItem);
   await tester.tap(menuItem.last);
   await tester.pump(const Duration(milliseconds: 120));

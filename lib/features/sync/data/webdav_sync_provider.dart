@@ -10,8 +10,8 @@ import '../../../core/logging/local_log_service.dart';
 import '../../../shared/platform/app_directories.dart';
 import '../domain/sync_remote_provider.dart';
 import 'webdav_multistatus_parser.dart';
+import 'webdav_session_state.dart';
 import 'webdav_streaming_helper.dart';
-import 'webdav_tls_context.dart';
 
 /// Configuration for a WebDAV remote sync endpoint (e.g. Nextcloud, ownCloud,
 /// Synology NAS, or a self-hosted WebDAV server).
@@ -43,18 +43,32 @@ final class WebDavConfig {
 /// network activity. Network requests occur strictly when methods are invoked
 /// by explicit user actions (e.g. Test Connection / Sync Now).
 final class WebDavSyncProvider
-    implements ConditionalSyncRemoteProvider, StreamingSyncRemoteProvider {
+    implements
+        ConditionalSyncRemoteProvider,
+        StreamingSyncRemoteProvider,
+        SyncSessionCacheAware {
   WebDavSyncProvider({
     required this.config,
-    this._httpClient,
+    HttpClient? httpClient,
+    HttpClient Function()? httpClientFactory,
     this.connectionTimeout = defaultConnectionTimeout,
     this.receiveTimeout = defaultReceiveTimeout,
     this.maxBinaryResponseBytes = defaultMaxBinaryResponseBytes,
     this.maxMetadataResponseBytes = defaultMaxMetadataResponseBytes,
+    this.maxBfsDirectories = WebDavSessionState.defaultMaxBfsDirectories,
+    this.maxBfsDepth = WebDavSessionState.defaultMaxBfsDepth,
   }) : assert(connectionTimeout > Duration.zero),
        assert(receiveTimeout > Duration.zero),
        assert(maxBinaryResponseBytes > 0),
-       assert(maxMetadataResponseBytes > 0);
+       assert(maxMetadataResponseBytes > 0),
+       assert(maxBfsDirectories > 0),
+       assert(maxBfsDepth > 0),
+       _session = WebDavSessionState(
+         customCaCertPem: config.customCaCertPem,
+         connectionTimeout: connectionTimeout,
+         externalClient: httpClient,
+         clientFactory: httpClientFactory,
+       );
 
   /// Default timeout for establishing a TCP/TLS connection.
   static const Duration defaultConnectionTimeout = Duration(seconds: 15);
@@ -87,11 +101,22 @@ final class WebDavSyncProvider
       '</d:propfind>';
 
   final WebDavConfig config;
-  final HttpClient? _httpClient;
+  final WebDavSessionState _session;
   final Duration connectionTimeout;
   final Duration receiveTimeout;
   final int maxBinaryResponseBytes;
   final int maxMetadataResponseBytes;
+  final int maxBfsDirectories;
+  final int maxBfsDepth;
+
+  @override
+  void beginSyncSession() => _session.beginSession();
+
+  @override
+  void endSyncSession() => _session.endSession();
+
+  /// Releases any pooled session [HttpClient].
+  void dispose() => _session.dispose();
 
   @override
   String get providerId => 'webdav';
@@ -184,21 +209,8 @@ final class WebDavSyncProvider
     return _buildUriForSegments(baseUri, allSegments, isDirectory: isDirectory);
   }
 
-  Future<T> _withClient<T>(Future<T> Function(HttpClient client) action) async {
-    final client =
-        _httpClient ??
-        WebDavTlsContext.createHttpClient(
-          customCaCertPem: config.customCaCertPem,
-          connectionTimeout: connectionTimeout,
-        );
-    try {
-      return await action(client);
-    } finally {
-      if (_httpClient == null) {
-        client.close(force: true);
-      }
-    }
-  }
+  Future<T> _withClient<T>(Future<T> Function(HttpClient client) action) =>
+      _session.withClient(action);
 
   void _applyAuthHeaders(HttpClientRequest request) {
     if (config.username.isNotEmpty || config.password.isNotEmpty) {
@@ -216,128 +228,16 @@ final class WebDavSyncProvider
     return maxBinaryResponseBytes;
   }
 
-  Future<void> _cancelResponseStream(HttpClientResponse response) async {
-    try {
-      final subscription = response.listen(
-        (_) {},
-        onError: (_) {},
-        cancelOnError: true,
-      );
-      await subscription.cancel();
-    } catch (e) {
-      // Non-fatal teardown failure on a rejected response stream.
-      LocalLogService.instance.log(
-        'WebDAV response stream cancel warning (${e.runtimeType}).',
-        level: LogLevel.warn,
-        source: 'WebDavSyncProvider',
-      );
-    }
-  }
-
   Future<Uint8List> _readResponseBytes(
     HttpClientResponse response, {
     required int maxBytes,
     required Uri uri,
-  }) async {
-    final declaredLength = response.contentLength;
-    if (declaredLength > 0 && declaredLength > maxBytes) {
-      await _cancelResponseStream(response);
-      throw HttpException(
-        'WebDAV response Content-Length ($declaredLength bytes) exceeds '
-        'maximum allowed size ($maxBytes bytes)',
-        uri: uri,
-      );
-    }
-
-    final builder = BytesBuilder(copy: false);
-    var totalBytes = 0;
-    var finished = false;
-    final completer = Completer<Uint8List>();
-    late final StreamSubscription<List<int>> subscription;
-    Timer? idleTimer;
-
-    void cancelTimer() {
-      idleTimer?.cancel();
-      idleTimer = null;
-    }
-
-    Future<void> abortAndFail(Object error) async {
-      if (finished) return;
-      finished = true;
-      cancelTimer();
-      try {
-        await subscription.cancel();
-      } catch (cancelErr) {
-        // Non-fatal cancel failure while aborting oversized or stalled streams.
-        LocalLogService.instance.log(
-          'WebDAV abort stream cancel warning (${cancelErr.runtimeType}).',
-          level: LogLevel.warn,
-          source: 'WebDavSyncProvider',
-        );
-      }
-      if (!completer.isCompleted) {
-        completer.completeError(error);
-      }
-    }
-
-    void resetIdleTimer() {
-      idleTimer?.cancel();
-      idleTimer = Timer(receiveTimeout, () {
-        unawaited(
-          abortAndFail(
-            TimeoutException(
-              'WebDAV response body timed out after '
-              '${receiveTimeout.inMilliseconds}ms ($uri)',
-              receiveTimeout,
-            ),
-          ),
-        );
-      });
-    }
-
-    resetIdleTimer();
-    subscription = response.listen(
-      (chunk) {
-        if (finished) return;
-        if (chunk.isEmpty) return;
-        if (totalBytes + chunk.length > maxBytes) {
-          subscription.pause();
-          unawaited(
-            abortAndFail(
-              HttpException(
-                'WebDAV response body exceeded maximum allowed size '
-                '($maxBytes bytes)',
-                uri: uri,
-              ),
-            ),
-          );
-          return;
-        }
-        totalBytes += chunk.length;
-        builder.add(chunk);
-        resetIdleTimer();
-      },
-      onDone: () {
-        if (finished) return;
-        finished = true;
-        cancelTimer();
-        if (!completer.isCompleted) {
-          completer.complete(builder.takeBytes());
-        }
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        if (finished) return;
-        finished = true;
-        cancelTimer();
-        if (!completer.isCompleted) {
-          completer.completeError(error, stackTrace);
-        }
-      },
-      cancelOnError: true,
-    );
-
-    return completer.future;
-  }
+  }) => WebDavSessionState.readResponseBytes(
+    response,
+    maxBytes: maxBytes,
+    uri: uri,
+    receiveTimeout: receiveTimeout,
+  );
 
   Future<({int statusCode, Uint8List body, String? etag})> _sendRequest(
     HttpClient client,
@@ -383,7 +283,7 @@ final class WebDavSyncProvider
       );
     }
     if (response.statusCode >= 300 && response.statusCode < 400) {
-      await _cancelResponseStream(response);
+      await WebDavSessionState.cancelResponseStream(response);
       throw HttpException(
         'WebDAV $method redirect refused (HTTP ${response.statusCode}); '
         'redirects are disabled to protect credentials.',
@@ -418,6 +318,8 @@ final class WebDavSyncProvider
         cumulative,
         isDirectory: true,
       );
+      final rootKey = _canonicalDirKey(rootUri);
+      if (_session.isDirEnsured(rootKey)) return HttpStatus.ok;
       final resp = await _sendRequest(
         client,
         'MKCOL',
@@ -431,6 +333,7 @@ final class WebDavSyncProvider
           uri: rootUri,
         );
       }
+      _session.markDirEnsured(rootKey);
       return lastStatus;
     }
 
@@ -441,6 +344,8 @@ final class WebDavSyncProvider
         cumulative,
         isDirectory: true,
       );
+      final dirKey = _canonicalDirKey(dirUri);
+      if (_session.isDirEnsured(dirKey)) continue;
       final resp = await _sendRequest(
         client,
         'MKCOL',
@@ -454,6 +359,7 @@ final class WebDavSyncProvider
           uri: dirUri,
         );
       }
+      _session.markDirEnsured(dirKey);
     }
     return lastStatus;
   }
@@ -591,16 +497,18 @@ final class WebDavSyncProvider
     required String normalizedPrefix,
     required List<int> propfindBytes,
   }) async {
-    final queue = Queue<Uri>()..add(startUri);
+    final queue = Queue<({Uri uri, int depth})>()
+      ..add((uri: startUri, depth: 0));
     final visitedDirs = <String>{_canonicalDirKey(startUri)};
     final filesByPath = <String, SyncRemoteFile>{};
+    var capLogged = false;
 
     while (queue.isNotEmpty) {
-      final currentUri = queue.removeFirst();
+      final entry = queue.removeFirst();
       final resp = await _sendRequest(
         client,
         'PROPFIND',
-        currentUri,
+        entry.uri,
         headers: const <String, String>{
           'Depth': '1',
           HttpHeaders.contentTypeHeader: 'application/xml; charset=utf-8',
@@ -615,13 +523,13 @@ final class WebDavSyncProvider
       if (resp.statusCode != 207 && resp.statusCode != HttpStatus.ok) {
         throw HttpException(
           'WebDAV PROPFIND (Depth: 1) failed with HTTP ${resp.statusCode}',
-          uri: currentUri,
+          uri: entry.uri,
         );
       }
 
       final parsed = WebDavMultistatusParser.parse(
         utf8.decode(resp.body, allowMalformed: true),
-        requestUri: currentUri,
+        requestUri: entry.uri,
         rootFullSegments: rootFullSegments,
         normalizedPrefix: normalizedPrefix,
       );
@@ -630,11 +538,33 @@ final class WebDavSyncProvider
         filesByPath[file.relativePath] = file;
       }
 
+      if (entry.depth >= maxBfsDepth) {
+        if (!capLogged) {
+          capLogged = true;
+          LocalLogService.instance.log(
+            'WebDAV BFS reached max depth ($maxBfsDepth); skipping deeper subdirectories.',
+            level: LogLevel.warn,
+            source: 'WebDavSyncProvider',
+          );
+        }
+        continue;
+      }
+
       for (final childRelDir in parsed.collectionRelPaths) {
+        if (visitedDirs.length >= maxBfsDirectories) {
+          if (!capLogged) {
+            capLogged = true;
+            LocalLogService.instance.log(
+              'WebDAV BFS reached max directories ($maxBfsDirectories); stopping traversal.',
+              level: LogLevel.warn,
+              source: 'WebDavSyncProvider',
+            );
+          }
+          break;
+        }
         final childUri = _resolveUri(baseUri, childRelDir, isDirectory: true);
-        final key = _canonicalDirKey(childUri);
-        if (visitedDirs.add(key)) {
-          queue.add(childUri);
+        if (visitedDirs.add(_canonicalDirKey(childUri))) {
+          queue.add((uri: childUri, depth: entry.depth + 1));
         }
       }
     }

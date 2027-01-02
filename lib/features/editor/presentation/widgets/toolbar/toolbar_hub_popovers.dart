@@ -288,7 +288,7 @@ class _HubPopoverShell extends StatelessWidget {
             side: BorderSide(color: barBorder),
           ),
           clipBehavior: Clip.antiAlias,
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,

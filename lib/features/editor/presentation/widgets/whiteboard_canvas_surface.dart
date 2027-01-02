@@ -105,18 +105,18 @@ class WhiteboardCanvasSurface extends StatelessWidget {
                     ),
                   ),
                   IgnorePointer(
-                    child: RepaintBoundary(
-                      child: ListenableBuilder(
-                        listenable: viewport,
+                    child: ListenableBuilder(
+                      listenable: viewport,
+                      child: RepaintBoundary(
                         child: PageImageRasterLayer(
                           page: activePage,
                           resolveImageFile: resolveImageFile,
                         ),
-                        builder: (context, child) => Transform(
-                          transform: viewport.transformMatrix,
-                          alignment: Alignment.topLeft,
-                          child: child,
-                        ),
+                      ),
+                      builder: (context, child) => Transform(
+                        transform: viewport.transformMatrix,
+                        alignment: Alignment.topLeft,
+                        child: child,
                       ),
                     ),
                   ),

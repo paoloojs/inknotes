@@ -43,6 +43,7 @@ class LassoFloatingToolbar extends StatefulWidget {
     this.onFollowInternalLink,
     this.onEditInternalLink,
     this.onClaimPointer,
+    this.maxWidth,
   });
 
   final AdvancedLassoSelection selection;
@@ -62,6 +63,7 @@ class LassoFloatingToolbar extends StatefulWidget {
   final VoidCallback? onFollowInternalLink;
   final VoidCallback? onEditInternalLink;
   final ValueChanged<int>? onClaimPointer;
+  final double? maxWidth;
 
   static const double estimatedWidth = 360.0;
   static const double unifiedSingleObjectEstimatedWidth = 460.0;
@@ -211,6 +213,26 @@ class _LassoFloatingToolbarState extends State<LassoFloatingToolbar> {
     if (mounted) setState(() => _openObjectSub = UnifiedLassoSubPopover.none);
   }
 
+  Widget _btn({
+    Key? key,
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+    bool active = false,
+    Color? color,
+  }) => ObjectMiniIconButton(
+    key: key,
+    icon: icon,
+    tooltip: tooltip,
+    onTap: onTap,
+    onClaimPointer: widget.onClaimPointer,
+    active: active,
+    color: color ?? (active ? Colors.white : const Color(0xFFE2E8F0)),
+    iconSize: 17.0,
+    minWidth: 31.0,
+    minHeight: 31.0,
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -227,152 +249,152 @@ class _LassoFloatingToolbarState extends State<LassoFloatingToolbar> {
             singleObj is EquationPageObject);
     final claim = widget.onClaimPointer;
 
-    final mainBar = Material(
-      key: const Key('lasso_floating_toolbar'),
-      color: const Color(0xFF161C27).withValues(alpha: 0.97),
-      elevation: 10,
-      shadowColor: Colors.black.withValues(alpha: 0.45),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFF2B3548)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (singleObj != null && !singleObj.isLocked)
-                    LassoUnifiedObjectControls(
-                      object: singleObj,
-                      openSub: _openObjectSub,
-                      onToggleSub: _toggleObjectSub,
-                      onUpdate: widget.onUpdateObject!,
-                      onClaimPointer: claim,
-                      onEditEquation: widget.onEditEquation,
-                      onFollowInternalLink: widget.onFollowInternalLink,
-                      onEditInternalLink: widget.onEditInternalLink,
-                    ),
-                  if (canMutate) ...[
-                    _LassoActionBtn(
-                      key: const Key('lasso_action_duplicate'),
-                      icon: Icons.control_point_duplicate_rounded,
-                      tooltip: l10n.lassoActionDuplicate,
-                      onClaimPointer: claim,
-                      onTap: widget.onDuplicate,
-                    ),
-                    if (showGenericRecolor)
-                      _LassoActionBtn(
-                        key: const Key('lasso_action_recolor'),
-                        icon: Icons.palette_outlined,
-                        tooltip: l10n.lassoActionRecolor,
-                        active: _showRecolorSwatches,
+    final barMaxWidth = math.max(
+      120.0,
+      widget.maxWidth ??
+          (MediaQuery.sizeOf(context).width -
+              2 * LassoFloatingToolbar.edgeMargin),
+    );
+    final mainBar = ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: barMaxWidth),
+      child: Material(
+        key: const Key('lasso_floating_toolbar'),
+        color: const Color(0xFF161C27).withValues(alpha: 0.97),
+        elevation: 10,
+        shadowColor: Colors.black.withValues(alpha: 0.45),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: Color(0xFF2B3548)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (singleObj != null && !singleObj.isLocked)
+                      LassoUnifiedObjectControls(
+                        object: singleObj,
+                        openSub: _openObjectSub,
+                        onToggleSub: _toggleObjectSub,
+                        onUpdate: widget.onUpdateObject!,
                         onClaimPointer: claim,
-                        onTap: () => setState(
-                          () => _showRecolorSwatches = !_showRecolorSwatches,
+                        onEditEquation: widget.onEditEquation,
+                        onFollowInternalLink: widget.onFollowInternalLink,
+                        onEditInternalLink: widget.onEditInternalLink,
+                      ),
+                    if (canMutate) ...[
+                      _btn(
+                        key: const Key('lasso_action_duplicate'),
+                        icon: Icons.control_point_duplicate_rounded,
+                        tooltip: l10n.lassoActionDuplicate,
+                        onTap: widget.onDuplicate,
+                      ),
+                      if (showGenericRecolor)
+                        _btn(
+                          key: const Key('lasso_action_recolor'),
+                          icon: Icons.palette_outlined,
+                          tooltip: l10n.lassoActionRecolor,
+                          active: _showRecolorSwatches,
+                          onTap: () => setState(
+                            () => _showRecolorSwatches = !_showRecolorSwatches,
+                          ),
+                        ),
+                    ],
+                    if (sel.hasObjects)
+                      _btn(
+                        key: const Key('lasso_action_lock'),
+                        icon: allLocked || sel.hasLockedObjects
+                            ? Icons.lock_open_rounded
+                            : Icons.lock_outline_rounded,
+                        tooltip: allLocked || sel.hasLockedObjects
+                            ? l10n.lassoActionUnlock
+                            : l10n.lassoActionLock,
+                        color: allLocked || sel.hasLockedObjects
+                            ? const Color(0xFFF59E0B)
+                            : null,
+                        onTap: () => widget.onToggleLock(
+                          !(allLocked || sel.hasLockedObjects),
                         ),
                       ),
-                  ],
-                  if (sel.hasObjects)
-                    _LassoActionBtn(
-                      key: const Key('lasso_action_lock'),
-                      icon: allLocked || sel.hasLockedObjects
-                          ? Icons.lock_open_rounded
-                          : Icons.lock_outline_rounded,
-                      tooltip: allLocked || sel.hasLockedObjects
-                          ? l10n.lassoActionUnlock
-                          : l10n.lassoActionLock,
-                      color: allLocked || sel.hasLockedObjects
-                          ? const Color(0xFFF59E0B)
-                          : null,
-                      onClaimPointer: claim,
-                      onTap: () => widget.onToggleLock(
-                        !(allLocked || sel.hasLockedObjects),
+                    _btn(
+                      key: const Key('lasso_action_screenshot'),
+                      icon: Icons.screenshot_rounded,
+                      tooltip: l10n.lassoActionScreenshot,
+                      onTap: widget.onScreenshot,
+                    ),
+                    if (widget.onSaveToElements != null)
+                      Semantics(
+                        button: true,
+                        label: l10n.elementsSaveAction,
+                        child: _btn(
+                          key: const Key('lasso_save_to_elements_button'),
+                          icon: Icons.bookmark_add_outlined,
+                          tooltip: l10n.elementsSaveAction,
+                          onTap: widget.onSaveToElements!,
+                        ),
                       ),
-                    ),
-                  _LassoActionBtn(
-                    key: const Key('lasso_action_screenshot'),
-                    icon: Icons.screenshot_rounded,
-                    tooltip: l10n.lassoActionScreenshot,
-                    onClaimPointer: claim,
-                    onTap: widget.onScreenshot,
-                  ),
-                  if (widget.onSaveToElements != null)
-                    Semantics(
-                      button: true,
-                      label: l10n.elementsSaveAction,
-                      child: _LassoActionBtn(
-                        key: const Key('lasso_save_to_elements_button'),
-                        icon: Icons.bookmark_add_outlined,
-                        tooltip: l10n.elementsSaveAction,
-                        onClaimPointer: claim,
-                        onTap: widget.onSaveToElements!,
-                      ),
-                    ),
-                  const ObjectToolbarSeparator(),
-                  if (canMutate)
-                    _LassoActionBtn(
-                      key: const Key('lasso_action_cut'),
-                      icon: Icons.content_cut_rounded,
-                      tooltip: l10n.lassoActionCut,
-                      onClaimPointer: claim,
-                      onTap: widget.onCut,
-                    ),
-                  _LassoActionBtn(
-                    key: const Key('lasso_action_copy'),
-                    icon: Icons.content_copy_rounded,
-                    tooltip: l10n.lassoActionCopy,
-                    onClaimPointer: claim,
-                    onTap: widget.onCopy,
-                  ),
-                  if (widget.hasClipboard)
-                    _LassoActionBtn(
-                      key: const Key('lasso_action_paste'),
-                      icon: Icons.content_paste_rounded,
-                      tooltip: l10n.lassoActionPaste,
-                      onClaimPointer: claim,
-                      onTap: widget.onPaste,
-                    ),
-                  if (canMutate) ...[
                     const ObjectToolbarSeparator(),
-                    _LassoActionBtn(
-                      key: const Key('lasso_action_delete'),
-                      icon: Icons.delete_outline_rounded,
-                      tooltip: l10n.lassoActionDelete,
-                      color: const Color(0xFFF87171),
-                      onClaimPointer: claim,
-                      onTap: widget.onDelete,
+                    if (canMutate)
+                      _btn(
+                        key: const Key('lasso_action_cut'),
+                        icon: Icons.content_cut_rounded,
+                        tooltip: l10n.lassoActionCut,
+                        onTap: widget.onCut,
+                      ),
+                    _btn(
+                      key: const Key('lasso_action_copy'),
+                      icon: Icons.content_copy_rounded,
+                      tooltip: l10n.lassoActionCopy,
+                      onTap: widget.onCopy,
                     ),
+                    if (widget.hasClipboard)
+                      _btn(
+                        key: const Key('lasso_action_paste'),
+                        icon: Icons.content_paste_rounded,
+                        tooltip: l10n.lassoActionPaste,
+                        onTap: widget.onPaste,
+                      ),
+                    if (canMutate) ...[
+                      const ObjectToolbarSeparator(),
+                      _btn(
+                        key: const Key('lasso_action_delete'),
+                        icon: Icons.delete_outline_rounded,
+                        tooltip: l10n.lassoActionDelete,
+                        color: const Color(0xFFF87171),
+                        onTap: widget.onDelete,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-          if (_showRecolorSwatches && showGenericRecolor)
-            LassoRecolorRow(
-              onClaimPointer: claim,
-              onRecolor: (argb, {colorFollowsTheme = false}) {
-                widget.onRecolor(argb, colorFollowsTheme: colorFollowsTheme);
-                setState(() => _showRecolorSwatches = false);
-              },
-            ),
-          if (singleObj != null &&
-              _openObjectSub == UnifiedLassoSubPopover.textColor)
-            LassoUnifiedSubPopoverHost(
-              object: singleObj,
-              openSub: _openObjectSub,
-              customColors: _sessionCustomColors,
-              onClaimPointer: claim,
-              onUpdate: widget.onUpdateObject!,
-              onAddCustomColor: _addCustomColor,
-              onCloseSub: _closeObjectSub,
-            ),
-        ],
+            if (_showRecolorSwatches && showGenericRecolor)
+              LassoRecolorRow(
+                onClaimPointer: claim,
+                onRecolor: (argb, {colorFollowsTheme = false}) {
+                  widget.onRecolor(argb, colorFollowsTheme: colorFollowsTheme);
+                  setState(() => _showRecolorSwatches = false);
+                },
+              ),
+            if (singleObj != null &&
+                _openObjectSub == UnifiedLassoSubPopover.textColor)
+              LassoUnifiedSubPopoverHost(
+                object: singleObj,
+                openSub: _openObjectSub,
+                customColors: _sessionCustomColors,
+                onClaimPointer: claim,
+                onUpdate: widget.onUpdateObject!,
+                onAddCustomColor: _addCustomColor,
+                onCloseSub: _closeObjectSub,
+              ),
+          ],
+        ),
       ),
     );
 
@@ -408,39 +430,5 @@ class _LassoFloatingToolbarState extends State<LassoFloatingToolbar> {
       );
     }
     return content;
-  }
-}
-
-class _LassoActionBtn extends StatelessWidget {
-  const _LassoActionBtn({
-    super.key,
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    this.onClaimPointer,
-    this.active = false,
-    this.color,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-  final ValueChanged<int>? onClaimPointer;
-  final bool active;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    return ObjectMiniIconButton(
-      icon: icon,
-      tooltip: tooltip,
-      onTap: onTap,
-      onClaimPointer: onClaimPointer,
-      active: active,
-      color: color ?? (active ? Colors.white : const Color(0xFFE2E8F0)),
-      iconSize: 17.0,
-      minWidth: 31.0,
-      minHeight: 31.0,
-    );
   }
 }

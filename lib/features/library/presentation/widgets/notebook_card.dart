@@ -185,6 +185,48 @@ class NotebookCard extends StatelessWidget {
     }
   }
 
+  Widget _buildCoverBadge({
+    required Key badgeKey,
+    required String label,
+    required Color foreground,
+    required Color background,
+    IconData? icon,
+    Color? borderColor,
+    double fontSize = 9.5,
+  }) {
+    final text = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: fontSize,
+        fontWeight: FontWeight.w800,
+        color: foreground,
+      ),
+    );
+    return ExcludeSemantics(
+      child: Container(
+        key: badgeKey,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(6),
+          border: borderColor != null ? Border.all(color: borderColor) : null,
+        ),
+        child: icon == null
+            ? text
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 11, color: foreground),
+                  const SizedBox(width: 3),
+                  Flexible(child: text),
+                ],
+              ),
+      ),
+    );
+  }
+
   Future<void> _showContextMenu(
     BuildContext context,
     TapDownDetails details,
@@ -395,153 +437,64 @@ class NotebookCard extends StatelessWidget {
                               runSpacing: 4,
                               children: [
                                 if (!notebook.isWhiteboard && !notebook.hasPdf)
-                                  ExcludeSemantics(
-                                    child: Container(
-                                      key: Key(
-                                        'notebook_type_badge_${notebook.id}',
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: isLightCover
-                                            ? const Color(0xFF0F172A)
-                                                  .withValues(alpha: 0.10)
-                                            : Colors.white.withValues(
-                                                alpha: 0.9,
-                                              ),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.menu_book_rounded,
-                                            size: 11,
-                                            color: isLightCover
-                                                ? const Color(0xFF0F172A)
-                                                : const Color(0xFF334155),
-                                          ),
-                                          const SizedBox(width: 3),
-                                          Text(
-                                            l10n.notebookTypeBadgeNotebook,
-                                            style: TextStyle(
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: isLightCover
-                                                  ? const Color(0xFF0F172A)
-                                                  : const Color(0xFF334155),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                  _buildCoverBadge(
+                                    badgeKey: Key(
+                                      'notebook_type_badge_${notebook.id}',
                                     ),
+                                    label: l10n.notebookTypeBadgeNotebook,
+                                    icon: Icons.menu_book_rounded,
+                                    foreground: isLightCover
+                                        ? const Color(0xFF0F172A)
+                                        : const Color(0xFF334155),
+                                    background: isLightCover
+                                        ? const Color(0xFF0F172A)
+                                              .withValues(alpha: 0.10)
+                                        : Colors.white.withValues(alpha: 0.9),
                                   ),
                                 if (notebook.isWhiteboard)
-                                  ExcludeSemantics(
-                                    child: Container(
-                                      key: Key(
-                                        'whiteboard_badge_${notebook.id}',
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.92,
-                                        ),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: isLightCover
-                                            ? Border.all(
-                                                color: const Color(0xFF1D4ED8)
-                                                    .withValues(alpha: 0.22),
-                                              )
-                                            : null,
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(
-                                            Icons.all_inclusive_rounded,
-                                            size: 11,
-                                            color: Color(0xFF1D4ED8),
-                                          ),
-                                          const SizedBox(width: 3),
-                                          Text(
-                                            l10n.whiteboardBadge,
-                                            style: const TextStyle(
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: Color(0xFF1D4ED8),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                  _buildCoverBadge(
+                                    badgeKey: Key(
+                                      'whiteboard_badge_${notebook.id}',
                                     ),
+                                    label: l10n.whiteboardBadge,
+                                    icon: Icons.all_inclusive_rounded,
+                                    foreground: const Color(0xFF1D4ED8),
+                                    background: Colors.white.withValues(
+                                      alpha: 0.92,
+                                    ),
+                                    borderColor: isLightCover
+                                        ? const Color(0xFF1D4ED8)
+                                              .withValues(alpha: 0.22)
+                                        : null,
                                   ),
                                 if (notebook.hasPdf)
-                                  ExcludeSemantics(
-                                    child: Container(
-                                      key: Key('pdf_badge_${notebook.id}'),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.92,
-                                        ),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: isLightCover
-                                            ? Border.all(
-                                                color: const Color(0xFFB91C1C)
-                                                    .withValues(alpha: 0.22),
-                                              )
-                                            : null,
-                                      ),
-                                      child: Text(
-                                        l10n.commonPdf,
-                                        style: const TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFFB91C1C),
-                                        ),
-                                      ),
+                                  _buildCoverBadge(
+                                    badgeKey: Key('pdf_badge_${notebook.id}'),
+                                    label: l10n.commonPdf,
+                                    foreground: const Color(0xFFB91C1C),
+                                    background: Colors.white.withValues(
+                                      alpha: 0.92,
                                     ),
+                                    borderColor: isLightCover
+                                        ? const Color(0xFFB91C1C)
+                                              .withValues(alpha: 0.22)
+                                        : null,
+                                    fontSize: 10,
                                   ),
                                 if (notebook.isImportedCopy)
-                                  ExcludeSemantics(
-                                    child: Container(
-                                      key: Key(
-                                        'imported_copy_badge_${notebook.id}',
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.92,
-                                        ),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: isLightCover
-                                            ? Border.all(
-                                                color: const Color(0xFF0F766E)
-                                                    .withValues(alpha: 0.24),
-                                              )
-                                            : null,
-                                      ),
-                                      child: Text(
-                                        l10n.notebookImportedBadge,
-                                        style: const TextStyle(
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFF0F766E),
-                                        ),
-                                      ),
+                                  _buildCoverBadge(
+                                    badgeKey: Key(
+                                      'imported_copy_badge_${notebook.id}',
                                     ),
+                                    label: l10n.notebookImportedBadge,
+                                    foreground: const Color(0xFF0F766E),
+                                    background: Colors.white.withValues(
+                                      alpha: 0.92,
+                                    ),
+                                    borderColor: isLightCover
+                                        ? const Color(0xFF0F766E)
+                                              .withValues(alpha: 0.24)
+                                        : null,
                                   ),
                                 Semantics(
                                   container: true,

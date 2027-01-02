@@ -109,7 +109,9 @@ abstract final class LatexLayoutMetrics {
   static double delimiterWidth(String symbol, double fontSize, double height) {
     final trimmed = symbol.trim();
     if (trimmed.isEmpty || trimmed == '.') return 0.0;
-    final scaleFactor = (height / (fontSize * 1.1)).clamp(1.0, 1.55);
+    if (!fontSize.isFinite || fontSize <= 0.0) return 0.0;
+    final safeHeight = height.isFinite && height > 0.0 ? height : 0.0;
+    final scaleFactor = (safeHeight / (fontSize * 1.1)).clamp(1.0, 1.55);
     return switch (trimmed) {
       '|' => math.max(3.5, fontSize * 0.22),
       '||' || '‖' || '∥' => math.max(6.0, fontSize * 0.36),

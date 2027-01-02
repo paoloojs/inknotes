@@ -4,7 +4,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
+
+import 'log_path_redactor.dart';
 
 /// Severity level for entries written by [LocalLogService].
 enum LogLevel {
@@ -57,75 +60,17 @@ class LocalLogService {
   static const String rotatedLogFileName = 'inknotes.log.1';
 
   /// Replacement token used when redacting user-identifying local paths.
-  static const String redactedPathPlaceholder = '<redacted>';
+  static const String redactedPathPlaceholder =
+      LogPathRedactor.redactedPathPlaceholder;
 
   static const int _maxPendingPreInitEntries = 50;
-
-  // Windows user home paths with escaped double backslashes (`C:\\Users\\name`).
-  static final RegExp _windowsEscapedUserPathPattern = RegExp(
-    r'(?<=^|[\s\x27"`(\[{=,;:]|file:///|\\\\\?\\)'
-    r'[A-Za-z]:\\\\Users\\\\'
-    r'(?:[^\s\\/\x27"<>|:,;)\]]+(?: [^\s\\/\x27"<>|:,;)\]]+){0,2}?(?=\\\\)|[^\s\\/\x27"<>|:,;)\]]+)',
-    caseSensitive: false,
-  );
-
-  // Windows user home paths with backslashes (`C:\Users\name`).
-  static final RegExp _windowsBackslashUserPathPattern = RegExp(
-    r'(?<=^|[\s\x27"`(\[{=,;:]|file:///|\\\\\?\\)'
-    r'[A-Za-z]:\\Users\\'
-    r'(?:[^\s\\/\x27"<>|:,;)\]]+(?: [^\s\\/\x27"<>|:,;)\]]+){0,2}?(?=\\)|[^\s\\/\x27"<>|:,;)\]]+)',
-    caseSensitive: false,
-  );
-
-  // Windows user home paths with forward slashes (`C:/Users/name` or `file:///C:/Users/name`).
-  static final RegExp _windowsSlashUserPathPattern = RegExp(
-    r'(?<=^|[\s\x27"`(\[{=,;:]|file:///)'
-    r'[A-Za-z]:/Users/'
-    r'(?:[^\s\\/\x27"<>|:,;)\]]+(?: [^\s\\/\x27"<>|:,;)\]]+){0,2}?(?=/)|[^\s\\/\x27"<>|:,;)\]]+)',
-    caseSensitive: false,
-  );
-
-  // macOS user home paths (`/Users/name`).
-  static final RegExp _macOsUserPathPattern = RegExp(
-    r'(?<=^|[\s\x27"`(\[{=,;:]|file://)'
-    r'/Users/'
-    r'(?:[^\s\\/\x27"<>|:,;)\]]+(?: [^\s\\/\x27"<>|:,;)\]]+){0,2}?(?=/)|[^\s\\/\x27"<>|:,;)\]]+)',
-  );
-
-  // Linux user home paths (`/home/name`).
-  static final RegExp _linuxUserPathPattern = RegExp(
-    r'(?<=^|[\s\x27"`(\[{=,;:]|file://)'
-    r'/home/'
-    r'(?:[^\s\\/\x27"<>|:,;)\]]+(?: [^\s\\/\x27"<>|:,;)\]]+){0,2}?(?=/)|[^\s\\/\x27"<>|:,;)\]]+)',
-  );
-
-  // Android app data user profile paths (`/data/user/<n>`).
-  static final RegExp _androidDataUserPathPattern = RegExp(
-    r'(?<=^|[\s\x27"`(\[{=,;:]|file://)'
-    r'/data/user/\d+(?=/|[\s\x27"`)\]},;:]|$)',
-  );
-
-  // Android external storage user profile paths (`/storage/emulated/<n>`).
-  static final RegExp _androidStorageUserPathPattern = RegExp(
-    r'(?<=^|[\s\x27"`(\[{=,;:]|file://)'
-    r'/storage/emulated/\d+(?=/|[\s\x27"`)\]},;:]|$)',
-  );
 
   /// Redacts sensitive user-identifying local filesystem prefixes (Windows
   /// `<Drive>:\Users\<name>`, macOS `/Users/<name>`, Linux `/home/<name>`,
   /// Android `/data/user/<n>` and `/storage/emulated/<n>`) from [input]
   /// before exporting diagnostic logs.
-  static String redactSensitivePaths(String input) {
-    if (input.isEmpty) return input;
-    return input
-        .replaceAll(_windowsEscapedUserPathPattern, redactedPathPlaceholder)
-        .replaceAll(_windowsBackslashUserPathPattern, redactedPathPlaceholder)
-        .replaceAll(_windowsSlashUserPathPattern, redactedPathPlaceholder)
-        .replaceAll(_macOsUserPathPattern, redactedPathPlaceholder)
-        .replaceAll(_linuxUserPathPattern, redactedPathPlaceholder)
-        .replaceAll(_androidDataUserPathPattern, redactedPathPlaceholder)
-        .replaceAll(_androidStorageUserPathPattern, redactedPathPlaceholder);
-  }
+  static String redactSensitivePaths(String input) =>
+      LogPathRedactor.redactSensitivePaths(input);
 
   /// Shared application-wide default instance.
   static final LocalLogService instance = LocalLogService();
@@ -135,7 +80,18 @@ class LocalLogService {
 
   final DateTime Function() _clock;
   Directory? _logsDir;
-  final List<String> _pendingEntries = <String>[];
+  final List<({String entry, bool flush})> _pendingEntries =
+      <({String entry, bool flush})>[];
+  int _syncFlushWriteCount = 0;
+  int _bufferedWriteCount = 0;
+
+  /// Number of log writes executed with `flush: true` (error/fatal only).
+  @visibleForTesting
+  int get syncFlushWriteCount => _syncFlushWriteCount;
+
+  /// Number of log writes executed with `flush: false` (debug/info/warn).
+  @visibleForTesting
+  int get bufferedWriteCount => _bufferedWriteCount;
 
   /// Whether this logger has been initialized with a storage directory.
   bool get isInitialized => _logsDir != null;
@@ -154,8 +110,27 @@ class LocalLogService {
 
   /// Initializes the log directory under `<rootDirectory>/logs` asynchronously
   /// and flushes any buffered pre-initialization log entries.
+  ///
+  /// Never throws.
   Future<void> initialize(Directory rootDirectory) async {
-    initializeSync(rootDirectory);
+    try {
+      final dir = Directory(p.join(rootDirectory.path, logsSubdirectoryName));
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
+      }
+      _logsDir = dir;
+      if (_pendingEntries.isNotEmpty) {
+        final buffered = List<({String entry, bool flush})>.from(
+          _pendingEntries,
+        );
+        _pendingEntries.clear();
+        for (final item in buffered) {
+          _writeEntrySync(item.entry, flush: item.flush);
+        }
+      }
+    } catch (_) {
+      // Logging initialization must never crash the application.
+    }
   }
 
   /// Initializes the log directory under `<rootDirectory>/logs` synchronously
@@ -170,10 +145,12 @@ class LocalLogService {
       }
       _logsDir = dir;
       if (_pendingEntries.isNotEmpty) {
-        final buffered = List<String>.from(_pendingEntries);
+        final buffered = List<({String entry, bool flush})>.from(
+          _pendingEntries,
+        );
         _pendingEntries.clear();
-        for (final entry in buffered) {
-          _writeEntrySync(entry);
+        for (final item in buffered) {
+          _writeEntrySync(item.entry, flush: item.flush);
         }
       }
     } catch (_) {
@@ -191,7 +168,8 @@ class LocalLogService {
         message: message,
         source: source,
       );
-      _writeEntrySync(entry);
+      final shouldFlush = level == LogLevel.error || level == LogLevel.fatal;
+      _writeEntrySync(entry, flush: shouldFlush);
     } catch (_) {
       // Logging must never crash the application.
     }
@@ -214,7 +192,7 @@ class LocalLogService {
         source: context,
         stack: stack,
       );
-      _writeEntrySync(entry);
+      _writeEntrySync(entry, flush: true);
     } catch (_) {
       // Error logging must never crash the application.
     }
@@ -238,9 +216,36 @@ class LocalLogService {
     return files;
   }
 
+  Future<List<File>> _existingLogFilesAsync() async {
+    final candidates = <File>[?rotatedLogFile, ?activeLogFile];
+    if (candidates.isEmpty) return const <File>[];
+    final flags = await Future.wait(
+      candidates.map((f) async {
+        try {
+          return await f.exists();
+        } catch (_) {
+          return false;
+        }
+      }),
+    );
+    return <File>[
+      for (var i = 0; i < candidates.length; i++)
+        if (flags[i]) candidates[i],
+    ];
+  }
+
   /// Whether any non-empty diagnostic log file currently exists on disk.
   Future<bool> hasLogs() async {
-    return hasLogsSync();
+    try {
+      for (final file in await _existingLogFilesAsync()) {
+        if (await file.length() > 0) {
+          return true;
+        }
+      }
+    } catch (_) {
+      // Ignore I/O failures.
+    }
+    return false;
   }
 
   /// Synchronous variant of [hasLogs].
@@ -267,7 +272,20 @@ class LocalLogService {
   /// Returns an empty string if no logs exist or if the service is not
   /// initialized.
   Future<String> readLogs({bool redactPaths = true}) async {
-    return readLogsSync(redactPaths: redactPaths);
+    try {
+      final files = await _existingLogFilesAsync();
+      if (files.isEmpty) return '';
+      final buffer = StringBuffer();
+      for (final file in files) {
+        final bytes = await file.readAsBytes();
+        if (bytes.isEmpty) continue;
+        buffer.write(utf8.decode(bytes, allowMalformed: true));
+      }
+      final combined = buffer.toString();
+      return redactPaths ? redactSensitivePaths(combined) : combined;
+    } catch (_) {
+      return '';
+    }
   }
 
   /// Synchronous variant of [readLogs].
@@ -354,13 +372,13 @@ class LocalLogService {
     return buffer.toString();
   }
 
-  void _writeEntrySync(String entry) {
+  void _writeEntrySync(String entry, {required bool flush}) {
     final dir = _logsDir;
     if (dir == null) {
       if (_pendingEntries.length >= _maxPendingPreInitEntries) {
         _pendingEntries.removeAt(0);
       }
-      _pendingEntries.add(entry);
+      _pendingEntries.add((entry: entry, flush: flush));
       return;
     }
 
@@ -382,7 +400,12 @@ class LocalLogService {
         _rotateFilesSync(active: active, rotated: rotated);
       }
 
-      active.writeAsBytesSync(bytes, mode: FileMode.append, flush: true);
+      active.writeAsBytesSync(bytes, mode: FileMode.append, flush: flush);
+      if (flush) {
+        _syncFlushWriteCount++;
+      } else {
+        _bufferedWriteCount++;
+      }
     } catch (_) {
       // Never allow log writes or rotation to crash the app.
     }

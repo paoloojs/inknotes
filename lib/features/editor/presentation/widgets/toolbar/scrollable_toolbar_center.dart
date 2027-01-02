@@ -62,18 +62,28 @@ class _ScrollableToolbarCenterState extends State<ScrollableToolbarCenter> {
 
   void _handlePointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent || !_scrollController.hasClients) return;
+    if (event.scrollDelta.dy == 0.0) return;
     final pos = _scrollController.position;
     if (!pos.hasContentDimensions || pos.maxScrollExtent <= 0.0) return;
 
-    final delta = event.scrollDelta.dy != 0.0
-        ? event.scrollDelta.dy
-        : event.scrollDelta.dx;
-    if (delta == 0.0) return;
-
-    final target = (pos.pixels + delta).clamp(0.0, pos.maxScrollExtent);
-    if (target != pos.pixels) {
-      _scrollController.jumpTo(target);
-    }
+    GestureBinding.instance.pointerSignalResolver.register(event, (
+      PointerSignalEvent resolved,
+    ) {
+      if (resolved is! PointerScrollEvent || !_scrollController.hasClients) {
+        return;
+      }
+      final current = _scrollController.position;
+      if (!current.hasContentDimensions || current.maxScrollExtent <= 0.0) {
+        return;
+      }
+      final target = (current.pixels + resolved.scrollDelta.dy).clamp(
+        0.0,
+        current.maxScrollExtent,
+      );
+      if (target != current.pixels) {
+        _scrollController.jumpTo(target);
+      }
+    });
   }
 
   @override

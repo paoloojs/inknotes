@@ -49,21 +49,23 @@ enum StrokeBakeKind {
 
 /// Immutable job specification passed to the async rasterization pipeline.
 final class StrokeBakeRequest {
-  const StrokeBakeRequest({
+  StrokeBakeRequest({
     required this.kind,
     required this.generation,
     required this.document,
+    int? revision,
     required this.logicalBounds,
     required this.pixelWidth,
     required this.pixelHeight,
     required this.rasterScale,
     required this.hiddenStrokeIds,
     required this.isDarkBackground,
-  });
+  }) : revision = revision ?? document.revision;
 
   final StrokeBakeKind kind;
   final int generation;
   final PageInkDocument document;
+  final int revision;
   final ui.Rect logicalBounds;
   final int pixelWidth;
   final int pixelHeight;

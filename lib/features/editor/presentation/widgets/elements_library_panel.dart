@@ -8,8 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../elements/domain/reusable_element.dart';
 import '../../../elements/state/elements_providers.dart';
-import '../../domain/page_objects.dart';
-import '../../rendering/shape_object_painter.dart';
+import 'element_preview_painter.dart';
 
 /// User-entered metadata returned by [showSaveElementDialog].
 final class SaveElementDialogResult {
@@ -55,12 +54,17 @@ Future<void> showElementsLibraryPanel(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (sheetContext) => ElementsLibraryPanel(
-      onSelectElement: (element) {
-        Navigator.of(sheetContext).pop();
-        onSelectElement(element);
-      },
-      onClose: () => Navigator.of(sheetContext).pop(),
+    builder: (sheetContext) => Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+      ),
+      child: ElementsLibraryPanel(
+        onSelectElement: (element) {
+          Navigator.of(sheetContext).pop();
+          onSelectElement(element);
+        },
+        onClose: () => Navigator.of(sheetContext).pop(),
+      ),
     ),
   );
 }
@@ -88,19 +92,29 @@ class _SaveElementDialogState extends State<_SaveElementDialog> {
   late final TextEditingController _titleController;
   late final TextEditingController _categoryController;
   late final TextEditingController _tagsController;
+  bool _initializedCategory = false;
 
   @override
   void initState() {
     super.initState();
     _titleController = TextEditingController(text: widget.initialTitle);
-    _categoryController = TextEditingController(
-      text: widget.initialCategory.trim().isEmpty
-          ? ReusableElement.defaultCategory
-          : widget.initialCategory,
-    );
+    _categoryController = TextEditingController();
     _tagsController = TextEditingController(
       text: widget.initialTags.join(', '),
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initializedCategory) return;
+    _initializedCategory = true;
+    final l10n = AppLocalizations.of(context)!;
+    final raw = widget.initialCategory.trim();
+    _categoryController.text =
+        raw.isEmpty || raw == ReusableElement.defaultCategory
+        ? l10n.elementsCategoryGeneral
+        : raw;
   }
 
   @override
@@ -112,11 +126,17 @@ class _SaveElementDialogState extends State<_SaveElementDialog> {
   }
 
   void _submit() {
+    final l10n = AppLocalizations.of(context)!;
     final title = _titleController.text.trim();
     if (title.isEmpty) return;
-    final category = ReusableElement.normalizeCategory(
-      _categoryController.text,
-    );
+    final typedCategory = _categoryController.text.trim();
+    final canonicalInput =
+        typedCategory.isEmpty ||
+            typedCategory.toLowerCase() ==
+                l10n.elementsCategoryGeneral.trim().toLowerCase()
+        ? ReusableElement.defaultCategory
+        : typedCategory;
+    final category = ReusableElement.normalizeCategory(canonicalInput);
     final rawTags = _tagsController.text.split(',');
     final tags = ReusableElement.normalizeTags(rawTags);
     Navigator.of(context).pop(
@@ -134,6 +154,7 @@ class _SaveElementDialogState extends State<_SaveElementDialog> {
 
     return AlertDialog(
       key: const Key('save_element_dialog'),
+      scrollable: true,
       title: Text(
         widget.isRename
             ? l10n.elementsRenameDialogTitle
@@ -187,7 +208,10 @@ class _SaveElementDialogState extends State<_SaveElementDialog> {
                         ),
                         visualDensity: VisualDensity.compact,
                         onPressed: () {
-                          _categoryController.text = cat;
+                          _categoryController.text =
+                              cat == ReusableElement.defaultCategory
+                              ? l10n.elementsCategoryGeneral
+                              : cat;
                           setState(() {});
                         },
                       ),
@@ -324,7 +348,11 @@ class _ElementsLibraryPanelState extends ConsumerState<ElementsLibraryPanel> {
     final searchQuery = ref.watch(elementsSearchQueryProvider);
 
     final viewportSize = MediaQuery.sizeOf(context);
-    final maxHeight = math.min(620.0, viewportSize.height * 0.78);
+    final availableHeight = math.max(
+      120.0,
+      viewportSize.height - MediaQuery.viewInsetsOf(context).bottom,
+    );
+    final maxHeight = math.min(620.0, availableHeight * 0.85);
 
     return Center(
       child: ConstrainedBox(
@@ -337,197 +365,240 @@ class _ElementsLibraryPanelState extends ConsumerState<ElementsLibraryPanel> {
             side: BorderSide(color: border),
           ),
           clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 10, 8),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.auto_awesome_mosaic_outlined,
-                      size: 20,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        l10n.elementsLibraryTitle,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    if (widget.onClose != null)
-                      Semantics(
-                        button: true,
-                        label: l10n.commonClose,
-                        child: IconButton(
-                          key: const Key('elements_panel_close_button'),
-                          tooltip: l10n.commonClose,
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: widget.onClose,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-
-              // Search field
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: TextField(
-                  key: const Key('elements_search_field'),
-                  controller: _searchController,
-                  decoration: InputDecoration(
-                    hintText: l10n.elementsSearchHint,
-                    prefixIcon: const Icon(Icons.search_rounded, size: 19),
-                    suffixIcon: searchQuery.isNotEmpty
-                        ? IconButton(
-                            key: const Key('elements_search_clear_button'),
-                            tooltip: l10n.commonClose,
-                            icon: const Icon(Icons.clear_rounded, size: 18),
-                            onPressed: () {
-                              _searchController.clear();
-                              ref
-                                  .read(elementsSearchQueryProvider.notifier)
-                                  .clear();
-                            },
-                          )
-                        : null,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onChanged: (value) => ref
-                      .read(elementsSearchQueryProvider.notifier)
-                      .setQuery(value),
-                ),
-              ),
-
-              // Category filter chips
-              if (categories.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth >= 540 ? 3 : 2;
+              return CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        // Header
                         Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
-                            key: const Key('elements_category_all'),
-                            label: Text(l10n.elementsCategoryAll),
-                            selected: selectedCategory == null,
-                            onSelected: (_) => ref
-                                .read(elementsSelectedCategoryProvider.notifier)
-                                .clear(),
+                          padding: const EdgeInsets.fromLTRB(16, 14, 10, 8),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.auto_awesome_mosaic_outlined,
+                                size: 20,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  l10n.elementsLibraryTitle,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              if (widget.onClose != null)
+                                Semantics(
+                                  button: true,
+                                  label: l10n.commonClose,
+                                  child: IconButton(
+                                    key: const Key(
+                                      'elements_panel_close_button',
+                                    ),
+                                    tooltip: l10n.commonClose,
+                                    icon: const Icon(Icons.close_rounded),
+                                    onPressed: widget.onClose,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                        for (final cat in categories)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              key: ValueKey('elements_category_$cat'),
-                              label: Text(
-                                cat == ReusableElement.defaultCategory
-                                    ? l10n.elementsCategoryGeneral
-                                    : cat,
+
+                        // Search field
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: TextField(
+                            key: const Key('elements_search_field'),
+                            controller: _searchController,
+                            decoration: InputDecoration(
+                              hintText: l10n.elementsSearchHint,
+                              prefixIcon: const Icon(
+                                Icons.search_rounded,
+                                size: 19,
                               ),
-                              selected: selectedCategory == cat,
-                              onSelected: (_) => ref
-                                  .read(
-                                    elementsSelectedCategoryProvider.notifier,
-                                  )
-                                  .select(cat),
+                              suffixIcon: searchQuery.isNotEmpty
+                                  ? IconButton(
+                                      key: const Key(
+                                        'elements_search_clear_button',
+                                      ),
+                                      tooltip: l10n.commonClose,
+                                      icon: const Icon(
+                                        Icons.clear_rounded,
+                                        size: 18,
+                                      ),
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        ref
+                                            .read(
+                                              elementsSearchQueryProvider
+                                                  .notifier,
+                                            )
+                                            .clear();
+                                      },
+                                    )
+                                  : null,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onChanged: (value) => ref
+                                .read(elementsSearchQueryProvider.notifier)
+                                .setQuery(value),
+                          ),
+                        ),
+
+                        // Category filter chips
+                        if (categories.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: ChoiceChip(
+                                      key: const Key('elements_category_all'),
+                                      label: Text(l10n.elementsCategoryAll),
+                                      selected: selectedCategory == null,
+                                      onSelected: (_) => ref
+                                          .read(
+                                            elementsSelectedCategoryProvider
+                                                .notifier,
+                                          )
+                                          .clear(),
+                                    ),
+                                  ),
+                                  for (final cat in categories)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: ChoiceChip(
+                                        key: ValueKey('elements_category_$cat'),
+                                        label: Text(
+                                          cat == ReusableElement.defaultCategory
+                                              ? l10n.elementsCategoryGeneral
+                                              : cat,
+                                        ),
+                                        selected: selectedCategory == cat,
+                                        onSelected: (_) => ref
+                                            .read(
+                                              elementsSelectedCategoryProvider
+                                                  .notifier,
+                                            )
+                                            .select(cat),
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
+
+                        const SizedBox(height: 8),
+                        Divider(height: 1, color: border),
                       ],
                     ),
                   ),
-                ),
 
-              const SizedBox(height: 8),
-              Divider(height: 1, color: border),
-
-              // Catalog body
-              Expanded(
-                child: filteredAsync.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (err, _) => Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        '$err',
-                        style: TextStyle(color: fgMuted),
-                        textAlign: TextAlign.center,
+                  // Catalog body
+                  filteredAsync.when(
+                    loading: () => const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: CircularProgressIndicator(),
+                        ),
                       ),
                     ),
-                  ),
-                  data: (elements) {
-                    final totalCount =
-                        allElementsAsync.asData?.value.length ?? 0;
-                    if (totalCount == 0) {
-                      return Center(
+                    error: (err, _) => SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
                         child: Padding(
-                          padding: const EdgeInsets.all(28),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.collections_bookmark_outlined,
-                                size: 42,
-                                color: fgMuted.withValues(alpha: 0.65),
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            '$err',
+                            style: TextStyle(color: fgMuted),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ),
+                    data: (elements) {
+                      final totalCount =
+                          allElementsAsync.asData?.value.length ?? 0;
+                      if (totalCount == 0) {
+                        return SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.collections_bookmark_outlined,
+                                    size: 42,
+                                    color: fgMuted.withValues(alpha: 0.65),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    l10n.elementsEmptyTitle,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    l10n.elementsEmptyHint,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: fgMuted,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 12),
-                              Text(
-                                l10n.elementsEmptyTitle,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                l10n.elementsEmptyHint,
+                            ),
+                          ),
+                        );
+                      }
+                      if (elements.isEmpty) {
+                        return SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                l10n.elementsNoSearchResults,
                                 style: TextStyle(
-                                  fontSize: 12.5,
+                                  fontSize: 13.5,
                                   color: fgMuted,
                                 ),
                                 textAlign: TextAlign.center,
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                      );
-                    }
-                    if (elements.isEmpty) {
-                      return Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(
-                            l10n.elementsNoSearchResults,
-                            style: TextStyle(fontSize: 13.5, color: fgMuted),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      );
-                    }
+                        );
+                      }
 
-                    return LayoutBuilder(
-                      builder: (context, constraints) {
-                        final cols = constraints.maxWidth >= 540 ? 3 : 2;
-                        return GridView.builder(
-                          padding: const EdgeInsets.all(14),
+                      return SliverPadding(
+                        padding: const EdgeInsets.all(14),
+                        sliver: SliverGrid(
                           gridDelegate:
                               SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: cols,
@@ -535,8 +606,10 @@ class _ElementsLibraryPanelState extends ConsumerState<ElementsLibraryPanel> {
                                 mainAxisSpacing: 12,
                                 childAspectRatio: 0.92,
                               ),
-                          itemCount: elements.length,
-                          itemBuilder: (context, index) {
+                          delegate: SliverChildBuilderDelegate((
+                            context,
+                            index,
+                          ) {
                             final element = elements[index];
                             return _ElementCard(
                               element: element,
@@ -545,14 +618,14 @@ class _ElementsLibraryPanelState extends ConsumerState<ElementsLibraryPanel> {
                               onRename: () => _handleRename(element),
                               onDelete: () => _handleDelete(element),
                             );
-                          },
-                        );
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
+                          }, childCount: elements.length),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -617,7 +690,7 @@ class _ElementCard extends StatelessWidget {
                     child: RepaintBoundary(
                       child: CustomPaint(
                         size: Size.infinite,
-                        painter: _ElementPreviewPainter(
+                        painter: ElementPreviewPainter(
                           element: element,
                           isDarkPaper: isDark,
                         ),
@@ -737,175 +810,4 @@ class _ElementCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Lightweight vector preview painter for a normalized [ReusableElement].
-final class _ElementPreviewPainter extends CustomPainter {
-  const _ElementPreviewPainter({
-    required this.element,
-    required this.isDarkPaper,
-  });
-
-  final ReusableElement element;
-  final bool isDarkPaper;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
-    const pad = 8.0;
-    final availW = math.max(1.0, size.width - pad * 2);
-    final availH = math.max(1.0, size.height - pad * 2);
-    final srcW = math.max(1.0, element.width);
-    final srcH = math.max(1.0, element.height);
-
-    final scale = math.min(availW / srcW, availH / srcH);
-    final drawW = srcW * scale;
-    final drawH = srcH * scale;
-    final dx = pad + (availW - drawW) * 0.5;
-    final dy = pad + (availH - drawH) * 0.5;
-
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    canvas.translate(dx, dy);
-    canvas.scale(scale, scale);
-
-    final invScale = 1.0 / math.max(1e-4, scale);
-
-    // 1. Simplified stroke preview (highlighters first, then pens).
-    for (final pass in const <bool>[true, false]) {
-      for (final stroke in element.strokes) {
-        if (stroke.isEmpty || stroke.style.isHighlighter != pass) continue;
-        final pts = stroke.points;
-        final baseColor = Color(
-          stroke.style.resolvedColorArgb(isDarkBackground: isDarkPaper),
-        );
-        final color = pass ? baseColor.withValues(alpha: 0.35) : baseColor;
-        final width = math.max(stroke.style.baseWidth, 1.3 * invScale);
-
-        if (pts.length == 1) {
-          canvas.drawCircle(
-            Offset(pts.first.x, pts.first.y),
-            math.max(width * 0.5, 1.2 * invScale),
-            Paint()..color = color,
-          );
-          continue;
-        }
-        final path = Path()..moveTo(pts.first.x, pts.first.y);
-        final step = pts.length > 48 ? (pts.length / 48).ceil() : 1;
-        for (var i = step; i < pts.length - 1; i += step) {
-          path.lineTo(pts[i].x, pts[i].y);
-        }
-        path.lineTo(pts.last.x, pts.last.y);
-
-        canvas.drawPath(
-          path,
-          Paint()
-            ..color = color
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = width
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round
-            ..isAntiAlias = true,
-        );
-      }
-    }
-
-    // 2. Simplified page object previews.
-    for (final obj in element.objects) {
-      final rect = Rect.fromLTWH(obj.x, obj.y, obj.width, obj.height);
-      switch (obj) {
-        case final ShapePageObject shape:
-          ShapeVectorPainter.drawShapeObject(
-            canvas,
-            shape,
-            bounds: rect,
-            isDarkBackground: isDarkPaper,
-            applyRotation: true,
-          );
-        case final StickyNotePageObject sticky:
-          final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
-          canvas.drawRRect(
-            rrect,
-            Paint()..color = Color(sticky.noteColor.fillArgb),
-          );
-          canvas.drawRRect(
-            rrect,
-            Paint()
-              ..color = Color(sticky.noteColor.borderArgb)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = math.max(1.2, 1.0 * invScale),
-          );
-        case final TextPageObject textObj:
-          final textColor = Color(
-            textObj.resolvedColorArgb(isDarkBackground: isDarkPaper),
-          );
-          final fill = textObj.backgroundColorValue != null
-              ? Color(textObj.backgroundColorValue!)
-              : textColor.withValues(alpha: 0.14);
-          final border = textObj.borderColorValue != null
-              ? Color(textObj.borderColorValue!)
-              : textColor.withValues(alpha: 0.55);
-          canvas.drawRect(rect, Paint()..color = fill);
-          canvas.drawRect(
-            rect,
-            Paint()
-              ..color = border
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = math.max(1.0, 0.9 * invScale),
-          );
-        case final EquationPageObject eq:
-          final eqColor = Color(
-            eq.resolvedColorArgb(isDarkBackground: isDarkPaper),
-          );
-          canvas.drawRect(
-            rect,
-            Paint()..color = eqColor.withValues(alpha: 0.14),
-          );
-          canvas.drawRect(
-            rect,
-            Paint()
-              ..color = eqColor.withValues(alpha: 0.72)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = math.max(1.0, 0.9 * invScale),
-          );
-        case ImagePageObject _:
-          canvas.drawRect(
-            rect,
-            Paint()..color = const Color(0xFF0EA5E9).withValues(alpha: 0.22),
-          );
-          canvas.drawRect(
-            rect,
-            Paint()
-              ..color = const Color(0xFF0284C7).withValues(alpha: 0.75)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = math.max(1.0, 0.9 * invScale),
-          );
-        case final TapePageObject tape:
-          final c = Color(tape.colorArgb);
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(rect, const Radius.circular(6)),
-            Paint()..color = c.withValues(alpha: tape.isRevealed ? 0.20 : 0.85),
-          );
-        case final InternalLinkPageObject link:
-          final c = Color(link.colorArgb);
-          final rr = RRect.fromRectAndRadius(rect, const Radius.circular(8));
-          canvas.drawRRect(rr, Paint()..color = c.withValues(alpha: 0.22));
-          canvas.drawRRect(
-            rr,
-            Paint()
-              ..color = c
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = math.max(1.2, 1.0 * invScale),
-          );
-      }
-    }
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _ElementPreviewPainter oldDelegate) =>
-      oldDelegate.element.id != element.id ||
-      oldDelegate.element.updatedAt != element.updatedAt ||
-      oldDelegate.isDarkPaper != isDarkPaper;
 }

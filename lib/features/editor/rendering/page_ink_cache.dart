@@ -135,6 +135,10 @@ final class PageInkCache {
   bool get hasCachedPictures =>
       _highlighterPicture != null && _penPicture != null;
 
+  /// Refreshes this page's LRU recency in the shared [PageCacheBudget]
+  /// (for example on a GPU raster-cache hit that skips `obtainPictures`).
+  void touchBudget() => _budget.touch(this);
+
   CachedInkPictures obtainPictures(
     PageInkDocument document, {
     Set<String> hiddenStrokeIds = const <String>{},

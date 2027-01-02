@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -93,6 +95,14 @@ class CanvasTextToolbarOverlay extends ConsumerWidget {
                 visibleBottom -
                 (origin.dy + TextFloatingToolbar.estimatedHeight);
             final openAbove = spaceBelow < 280.0 && origin.dy > 260.0;
+            final maxPopoverW = math.max(
+              160.0,
+              viewportSize.width - 2 * TextFloatingToolbar.edgeMargin,
+            );
+            final availH = openAbove
+                ? origin.dy - TextFloatingToolbar.topSafeInset
+                : spaceBelow;
+            final maxPopoverH = math.max(100.0, math.min(340.0, availH - 8.0));
 
             return Positioned(
               left: origin.dx,
@@ -107,6 +117,8 @@ class CanvasTextToolbarOverlay extends ConsumerWidget {
                 activeBindingListenable: activeBindingListenable,
                 customColors: customColors,
                 openSubPopoversAbove: openAbove,
+                maxPopoverWidth: maxPopoverW,
+                maxPopoverHeight: maxPopoverH,
                 onClaimPointer: onClaimPointer,
                 onUpdate: (updated) {
                   if (!context.mounted || page.objectById(updated.id) == null) {

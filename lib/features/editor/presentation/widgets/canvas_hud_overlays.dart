@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 InkNotes Contributors
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/ink_engine/ink_engine.dart';
@@ -98,18 +100,27 @@ class CanvasLassoToolbarOverlay extends StatelessWidget {
                     ),
                   )
                 : null;
+            final maxBarW = math.max(
+              120.0,
+              viewportSize.width - 2 * LassoFloatingToolbar.edgeMargin,
+            );
+            final estBarW = math.min(
+              singleObj != null
+                  ? LassoFloatingToolbar.unifiedSingleObjectEstimatedWidth
+                  : LassoFloatingToolbar.estimatedWidth,
+              maxBarW,
+            );
             final origin = LassoFloatingToolbar.computeClampedPosition(
               selectionViewportRect: viewportRect,
               viewportSize: viewportSize,
               avoidViewportRect: rotateHandleViewportRect,
-              toolbarWidth: singleObj != null
-                  ? LassoFloatingToolbar.unifiedSingleObjectEstimatedWidth
-                  : LassoFloatingToolbar.estimatedWidth,
+              toolbarWidth: estBarW,
             );
             return Positioned(
               left: origin.dx,
               top: origin.dy,
               child: LassoFloatingToolbar(
+                maxWidth: maxBarW,
                 selection: sel,
                 hasClipboard: notebook.hasLassoClipboard,
                 singleSelectedObject: singleObj,

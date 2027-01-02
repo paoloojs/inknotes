@@ -34,7 +34,11 @@ abstract final class LatexCanvasRenderer {
       fontSize: fontSize,
       measurer: FlutterLatexGlyphMeasurer(color: color),
     );
-    return Size(box.width, box.height);
+    try {
+      return Size(box.width, box.height);
+    } finally {
+      _disposeBoxPainters(box);
+    }
   }
 
   /// Paints [latex] centered inside [bounds].
@@ -60,29 +64,73 @@ abstract final class LatexCanvasRenderer {
       fontSize: fontSize,
       measurer: FlutterLatexGlyphMeasurer(color: color),
     );
-    if (box.width <= 0.0 || box.height <= 0.0) return;
+    try {
+      if (box.width <= 0.0 || box.height <= 0.0) return;
 
-    var scale = 1.0;
-    if (fitToBounds) {
-      final scaleX = bounds.width / box.width;
-      final scaleY = bounds.height / box.height;
-      scale = math.min(1.0, math.min(scaleX, scaleY));
-      if (!scale.isFinite || scale <= 0.0) return;
+      var scale = 1.0;
+      if (fitToBounds) {
+        final scaleX = bounds.width / box.width;
+        final scaleY = bounds.height / box.height;
+        scale = math.min(1.0, math.min(scaleX, scaleY));
+        if (!scale.isFinite || scale <= 0.0) return;
+      }
+
+      final scaledW = box.width * scale;
+      final scaledH = box.height * scale;
+      final dx = bounds.left + (bounds.width - scaledW) * 0.5;
+      final dy = bounds.top + (bounds.height - scaledH) * 0.5;
+
+      canvas.save();
+      canvas.clipRect(bounds);
+      canvas.translate(dx, dy);
+      if (scale != 1.0) {
+        canvas.scale(scale, scale);
+      }
+      _paintBox(canvas, box, Offset(0.0, box.ascent), color);
+      canvas.restore();
+    } finally {
+      _disposeBoxPainters(box);
     }
+  }
 
-    final scaledW = box.width * scale;
-    final scaledH = box.height * scale;
-    final dx = bounds.left + (bounds.width - scaledW) * 0.5;
-    final dy = bounds.top + (bounds.height - scaledH) * 0.5;
-
-    canvas.save();
-    canvas.clipRect(bounds);
-    canvas.translate(dx, dy);
-    if (scale != 1.0) {
-      canvas.scale(scale, scale);
+  static void _disposeBoxPainters(LatexLayoutBox box) {
+    switch (box) {
+      case LatexSpaceBox():
+        return;
+      case LatexGroupBox():
+        for (final child in box.children) {
+          _disposeBoxPainters(child);
+        }
+      case LatexTextBox():
+        (box.glyphPayload as TextPainter?)?.dispose();
+      case LatexFractionBox():
+        _disposeBoxPainters(box.numerator);
+        _disposeBoxPainters(box.denominator);
+      case LatexSqrtBox():
+        if (box.index != null) _disposeBoxPainters(box.index!);
+        _disposeBoxPainters(box.radicand);
+      case LatexScriptBox():
+        _disposeBoxPainters(box.base);
+        if (box.superscript != null) _disposeBoxPainters(box.superscript!);
+        if (box.subscript != null) _disposeBoxPainters(box.subscript!);
+      case LatexStackedScriptBox():
+        _disposeBoxPainters(box.base);
+        if (box.superscript != null) _disposeBoxPainters(box.superscript!);
+        if (box.subscript != null) _disposeBoxPainters(box.subscript!);
+      case LatexDelimitedBox():
+        _disposeBoxPainters(box.body);
+      case LatexMatrixBox():
+        for (final row in box.rows) {
+          for (final cell in row) {
+            _disposeBoxPainters(cell);
+          }
+        }
+      case LatexAccentBox():
+        _disposeBoxPainters(box.body);
+      case LatexBinomBox():
+        _disposeBoxPainters(box.top);
+        _disposeBoxPainters(box.bottom);
     }
-    _paintBox(canvas, box, Offset(0.0, box.ascent), color);
-    canvas.restore();
   }
 
   static void _paintBox(
