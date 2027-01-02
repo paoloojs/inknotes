@@ -492,6 +492,33 @@ void main() {
         ),
       );
       expect(releaseYml, contains('./gradlew :app:testDebugUnitTest'));
+      final testGateEnd = releaseYml.indexOf('\n  build-windows:');
+      expect(testGateEnd, greaterThan(0));
+      final testGateSection = releaseYml.substring(0, testGateEnd);
+      final bootstrapIdx = testGateSection.indexOf(
+        'flutter build apk --debug --config-only --no-pub',
+      );
+      final kotlinTestIdx = testGateSection.indexOf(
+        './gradlew :app:testDebugUnitTest',
+      );
+      final androidWorkDirIdx = testGateSection.indexOf(
+        'working-directory: android',
+      );
+      expect(
+        bootstrapIdx,
+        greaterThan(-1),
+        reason: 'release.yml test-gate must bootstrap gitignored Android Gradle wrapper via --config-only before Kotlin unit tests',
+      );
+      expect(
+        androidWorkDirIdx,
+        greaterThan(bootstrapIdx),
+        reason: 'working-directory: android must be configured for the Kotlin unit test step after bootstrap',
+      );
+      expect(
+        kotlinTestIdx,
+        greaterThan(androidWorkDirIdx),
+        reason: 'Android Gradle wrapper bootstrap must run before :app:testDebugUnitTest',
+      );
       expect(releaseYml, contains('android_release_signed'));
       expect(releaseYml, contains('def escape_prop('));
       expect(
