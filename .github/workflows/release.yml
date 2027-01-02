@@ -122,6 +122,10 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: flutter test --exclude-tags golden
 
+      - name: Bootstrap Android Gradle wrapper (Ubuntu)
+        if: matrix.os == 'ubuntu-latest'
+        run: flutter build apk --debug --config-only --no-pub
+
       - name: Run Android Kotlin unit tests (Ubuntu)
         if: matrix.os == 'ubuntu-latest'
         working-directory: android
