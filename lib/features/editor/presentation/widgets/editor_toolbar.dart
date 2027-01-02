@@ -367,6 +367,7 @@ class _EditorToolbarState extends ConsumerState<EditorToolbar> {
                             onExportCurrentPagePdf:
                                 widget.onExportCurrentPagePdf,
                             onExportPdf: widget.onExportPdf,
+                            onToggleSearch: widget.onToggleSearch,
                             onResetZoom: widget.onResetZoom,
                             onGoToPage: widget.onGoToPage,
                             onEditCurrentPageOutlineTitle:

@@ -36,6 +36,7 @@ class ToolbarRightZone extends StatelessWidget {
     required this.onToggleReadOnly,
     required this.onToggleTuning,
     this.onExportPdf,
+    this.onToggleSearch,
     this.onGoToPage,
     this.onEditCurrentPageOutlineTitle,
     this.onShowShortcuts,
@@ -62,6 +63,7 @@ class ToolbarRightZone extends StatelessWidget {
   final VoidCallback onToggleReadOnly;
   final VoidCallback onToggleTuning;
   final VoidCallback? onExportPdf;
+  final VoidCallback? onToggleSearch;
   final VoidCallback? onGoToPage;
   final VoidCallback? onEditCurrentPageOutlineTitle;
   final VoidCallback? onShowShortcuts;
@@ -200,6 +202,8 @@ class ToolbarRightZone extends StatelessWidget {
           onResetZoom: onResetZoom,
           onToggleReadOnly: onToggleReadOnly,
           onToggleTuning: onToggleTuning,
+          onExportPdf: onExportPdf,
+          onToggleSearch: metrics.isNarrowFallback ? onToggleSearch : null,
           onGoToPage: onGoToPage,
           onEditCurrentPageOutlineTitle: onEditCurrentPageOutlineTitle,
           isZoomboxEnabled: isZoomboxEnabled,

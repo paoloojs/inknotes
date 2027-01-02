@@ -1236,5 +1236,105 @@ void main() {
         expect(saved!.category, ReusableElement.defaultCategory);
       },
     );
+
+    testWidgets(
+      'Android narrow viewports (411x915 and 360x640) render EditorToolbar in normal & PDF modes with zero overflow and working Export PDF & Search via toolbar_overflow_menu_button',
+      (tester) async {
+        for (final viewport in const <Size>[Size(411, 915), Size(360, 640)]) {
+          for (final isPdfMode in const <bool>[false, true]) {
+            final nb = NotebookEditorController(
+              title: isPdfMode ? 'Imported PDF' : 'Lecture Notes',
+              initialTemplate: isPdfMode
+                  ? PaperTemplate.blank
+                  : PaperTemplate.dotted,
+            );
+            if (isPdfMode) {
+              nb.addBlankPage(template: PaperTemplate.blank);
+              nb.selectPage(0);
+              nb.setPdfOutlineEntriesForTesting(const <PdfOutlineEntry>[
+                PdfOutlineEntry(title: 'Chapter 1', pdfPageNumber: 1),
+              ]);
+            }
+            addTearDown(nb.dispose);
+            var exportCalls = 0;
+            var searchCalls = 0;
+
+            await _pumpWithMatrix(
+              tester,
+              Align(
+                alignment: Alignment.topCenter,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 12,
+                  ),
+                  child: EditorToolbar(
+                    notebookController: nb,
+                    isThumbnailsOpen: false,
+                    onToggleThumbnails: () {},
+                    onImportPdf: () {},
+                    onInsertImage: () {},
+                    onEditCurrentPageTemplate: () {},
+                    onExportCurrentPagePdf: () {},
+                    onExportPdf: () => exportCalls++,
+                    onToggleSearch: () => searchCalls++,
+                    onResetZoom: () {},
+                    onBackToLibrary: () {},
+                  ),
+                ),
+              ),
+              size: viewport,
+              textScale: 1.0,
+              platform: TargetPlatform.android,
+            );
+
+            // Narrow fallback delegates export/search into `•••` so center tools stay wide.
+            expect(
+              find.byKey(const Key('toolbar_export_button')),
+              findsNothing,
+            );
+            expect(
+              find.byKey(const Key('toolbar_search_button')),
+              findsNothing,
+            );
+            final overflowBtn = find.byKey(
+              const Key('toolbar_overflow_menu_button'),
+            );
+            expect(overflowBtn, findsOneWidget);
+
+            // Tap `•••` -> tap Export PDF (same flow as tapEditorExportPdfAction).
+            await tester.tap(overflowBtn);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+
+            final exportItem = find.byKey(
+              const Key('overflow_menu_export_pdf'),
+            );
+            expect(exportItem, findsOneWidget);
+            expect(
+              find.descendant(
+                of: exportItem,
+                matching: find.byIcon(Icons.ios_share_rounded),
+              ),
+              findsOneWidget,
+            );
+            await tester.tap(exportItem);
+            await tester.pumpAndSettle();
+            expect(exportCalls, 1);
+            expect(tester.takeException(), isNull);
+
+            // Tap `•••` -> tap Search to confirm narrow-delegated search is reachable too.
+            await tester.tap(overflowBtn);
+            await tester.pumpAndSettle();
+            final searchItem = find.byKey(const Key('overflow_menu_search'));
+            expect(searchItem, findsOneWidget);
+            await tester.tap(searchItem);
+            await tester.pumpAndSettle();
+            expect(searchCalls, 1);
+            expect(tester.takeException(), isNull);
+          }
+        }
+      },
+    );
   });
 }
